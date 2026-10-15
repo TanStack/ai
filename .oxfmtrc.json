@@ -17,6 +17,7 @@
     "packages/ai-fal/src/image/generated/",
     "packages/ai-fal/src/model3d/generated/",
     "scripts/lovable-gateway.models.json",
+    "scripts/modelschemas.models.json",
     "pnpm-lock.yaml",
     ".angular",
     ".github"
