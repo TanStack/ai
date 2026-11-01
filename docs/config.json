@@ -1063,6 +1063,16 @@
           "updatedAt": "2026-12-16"
         },
         {
+          "label": "Live Transcription",
+          "to": "media/live-transcription",
+          "addedAt": "2026-11-02"
+        },
+        {
+          "label": "Live Transcription: Advanced",
+          "to": "media/live-transcription-advanced",
+          "addedAt": "2026-11-02"
+        },
+        {
           "label": "Voice Creation",
           "to": "media/voice-creation",
           "addedAt": "2026-09-16",
@@ -2003,6 +2013,11 @@
           "to": "adapters/ollaya",
           "addedAt": "2026-09-29",
           "updatedAt": "2026-10-22"
+        },
+        {
+          "label": "Deepgram",
+          "to": "adapters/deepgram",
+          "addedAt": "2026-11-02"
         },
         {
           "label": "ElevenLabs",
