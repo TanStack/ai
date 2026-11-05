@@ -94,6 +94,7 @@ Each tutorial builds one small app from start to finish:
 - [Computer Use](../tutorials/computer-use): let the model use a web page from screenshots.
 - [TanDive](../tutorials/tandive) plugs your own desktop into a chat.
 - [Sign In Without the Model](../tutorials/computer-use-login): let the model sign in to a site, and keep the password away from it.
+- [Voice Support Agent](../tutorials/voice-support-agent): a phone agent that answers questions from the docs.
 
 ## Reference
 
