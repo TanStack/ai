@@ -93,6 +93,7 @@ Each tutorial builds one small app from start to finish:
 - [Build an MCP Server](../tutorials/mcp-server): serve a tool, a resource, and a prompt.
 - [Computer Use](../tutorials/computer-use): let the model use a web page from screenshots.
 - [Sign In Without the Model](../tutorials/computer-use-login): let the model sign in to a site, and keep the password away from it.
+- [Voice Support Agent](../tutorials/voice-support-agent): a phone agent that answers questions from the docs.
 
 ## Reference
 

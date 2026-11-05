@@ -135,6 +135,11 @@
           "label": "Sandbox a Tool and an Endpoint",
           "to": "tutorials/secure-sandbox-tools",
           "addedAt": "2026-11-24"
+        },
+        {
+          "label": "Voice Support Agent",
+          "to": "tutorials/voice-support-agent",
+          "addedAt": "2026-11-05"
         }
       ]
     },
@@ -216,6 +221,11 @@
           "label": "Secure Sandbox Tools",
           "to": "framework/react/examples/secure-sandbox-tools",
           "addedAt": "2026-11-24"
+        },
+        {
+          "label": "Voice Support Agent",
+          "to": "framework/react/examples/voice-support-agent",
+          "addedAt": "2026-11-05"
         }
       ]
     },
@@ -1020,7 +1030,8 @@
         {
           "label": "Live Transcription",
           "to": "media/live-transcription",
-          "addedAt": "2026-11-02"
+          "addedAt": "2026-11-02",
+          "updatedAt": "2026-11-05"
         },
         {
           "label": "Live Transcription: Advanced",
