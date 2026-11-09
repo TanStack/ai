@@ -30,30 +30,30 @@ import type { AzureClientOptions } from 'openai/azure'
 import type {
   ChatCompletion,
   ChatCompletionChunk,
-  ChatCompletionCreateParamsBase,
 } from 'openai/resources/chat/completions/completions'
 import type {
   Response as OpenAIResponse,
-  ResponseCreateParamsBase,
   ResponseStreamEvent,
 } from 'openai/resources/responses/responses'
+import type { CreateEmbeddingResponse } from 'openai/resources/embeddings'
 import type {
-  CreateEmbeddingResponse,
-  EmbeddingCreateParams,
-} from 'openai/resources/embeddings'
-import type {
-  ImageEditParamsBase,
   ImageEditStreamEvent,
   ImageGenStreamEvent,
-  ImageGenerateParamsBase,
   ImagesResponse,
 } from 'openai/resources/images'
 import type {
   Transcription,
-  TranscriptionCreateParamsBase,
   TranscriptionStreamEvent,
   TranscriptionVerbose,
 } from 'openai/resources/audio/transcriptions'
+import type {
+  OpenaiPostAudioTranscriptionsBody,
+  OpenaiPostChatCompletionsBody,
+  OpenaiPostEmbeddingsBody,
+  OpenaiPostImagesEditsBody,
+  OpenaiPostImagesGenerationsBody,
+  OpenaiPostResponsesBody,
+} from '../generated/client/types'
 import type {
   Base64EmbeddingResponse,
   OpenAIClientLike,
@@ -154,12 +154,6 @@ const DEPLOYMENT_PATHS = new Set([
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/**
- * The one cast between the SDK param types (the public API) and the types of
- * the generated client. Both describe the same request body.
- */
-const wire = <T>(body: unknown) => body as T
 
 /** The SDK `readEnv`: the trimmed value, or `undefined` when unset or empty. */
 const readEnv = (name: string) =>
@@ -274,13 +268,20 @@ function appendFormValue(form: FormData, key: string, value: unknown) {
   }
 }
 
-function toFormData(body: object) {
+function toFormData(body: unknown) {
   const form = new FormData()
-  for (const [key, value] of Object.entries(body)) {
+  for (const [key, value] of Object.entries(isRecord(body) ? body : {})) {
     appendFormValue(form, key, value)
   }
   return form
 }
+
+/**
+ * The body serializer of the multipart operations. It keeps the SDK form
+ * keys (`image[]`, `key[name]`), where the Kubb default repeats `image` and
+ * sends objects as JSON.
+ */
+const multipart = { body: ({ body }: { body: unknown }) => toFormData(body) }
 
 /** The SDK `addRequestID`: a hidden `_request_id` on a JSON object. */
 function addRequestID(value: unknown, response: Response) {
@@ -663,11 +664,11 @@ function buildClient(send: Send, baseURL: string) {
     chat: {
       completions: {
         create: (
-          body: ChatCompletionCreateParamsBase,
+          body: OpenaiPostChatCompletionsBody,
           requestOptions?: RequestOptions,
         ) =>
           generated<ChatCompletion & AsyncIterable<ChatCompletionChunk>>(
-            (client) => openaiPostChatCompletions({ client, body: wire(body) }),
+            (client) => openaiPostChatCompletions({ client, body }),
             options(requestOptions, {
               model: body.model,
               stream: Boolean(body.stream),
@@ -678,11 +679,11 @@ function buildClient(send: Send, baseURL: string) {
     },
     responses: {
       create: (
-        body: ResponseCreateParamsBase,
+        body: OpenaiPostResponsesBody,
         requestOptions?: RequestOptions,
       ) =>
         generated<OpenAIResponse & AsyncIterable<ResponseStreamEvent>>(
-          (client) => openaiPostResponses({ client, body: wire(body) }),
+          (client) => openaiPostResponses({ client, body }),
           options(requestOptions, {
             model: body.model,
             stream: Boolean(body.stream),
@@ -691,21 +692,24 @@ function buildClient(send: Send, baseURL: string) {
         ),
       compact: (body, requestOptions) =>
         generated(
-          (client) => openaiPostResponsesCompact({ client, body: wire(body) }),
+          (client) => openaiPostResponsesCompact({ client, body }),
           options(requestOptions, { model: body.model ?? undefined }),
         ),
     },
     embeddings: {
-      create: (body: EmbeddingCreateParams, requestOptions?: RequestOptions) =>
+      create: (
+        body: OpenaiPostEmbeddingsBody,
+        requestOptions?: RequestOptions,
+      ) =>
         generated<CreateEmbeddingResponse & Base64EmbeddingResponse>(
           // The SDK asks for base64 when no format is set, then decodes it.
           (client) =>
             openaiPostEmbeddings({
               client,
-              body: wire({
+              body: {
                 ...body,
                 encoding_format: body.encoding_format || 'base64',
-              }),
+              },
             }),
           options(requestOptions, { model: body.model }),
           body.encoding_format ? undefined : decodeEmbeddings,
@@ -713,20 +717,23 @@ function buildClient(send: Send, baseURL: string) {
     },
     images: {
       generate: (
-        body: ImageGenerateParamsBase,
+        body: OpenaiPostImagesGenerationsBody,
         requestOptions?: RequestOptions,
       ) =>
         generated<ImagesResponse & AsyncIterable<ImageGenStreamEvent>>(
-          (client) => openaiPostImagesGenerations({ client, body: wire(body) }),
+          (client) => openaiPostImagesGenerations({ client, body }),
           options(requestOptions, {
             model: body.model ?? undefined,
             stream: Boolean(body.stream),
           }),
         ),
-      edit: (body: ImageEditParamsBase, requestOptions?: RequestOptions) =>
+      edit: (
+        body: OpenaiPostImagesEditsBody,
+        requestOptions?: RequestOptions,
+      ) =>
         generated<ImagesResponse & AsyncIterable<ImageEditStreamEvent>>(
           (client) =>
-            openaiPostImagesEdits({ client, body: wire(toFormData(body)) }),
+            openaiPostImagesEdits({ client, body, serializer: multipart }),
           options(requestOptions, {
             model: body.model ?? undefined,
             stream: Boolean(body.stream),
@@ -737,7 +744,7 @@ function buildClient(send: Send, baseURL: string) {
       speech: {
         create: (body, requestOptions) =>
           generated(
-            (client) => openaiPostAudioSpeech({ client, body: wire(body) }),
+            (client) => openaiPostAudioSpeech({ client, body }),
             options(requestOptions, {
               model: body.model,
               accept: 'application/octet-stream',
@@ -747,7 +754,7 @@ function buildClient(send: Send, baseURL: string) {
       },
       transcriptions: {
         create: (
-          body: TranscriptionCreateParamsBase,
+          body: OpenaiPostAudioTranscriptionsBody,
           requestOptions?: RequestOptions,
         ) =>
           generated<
@@ -759,7 +766,8 @@ function buildClient(send: Send, baseURL: string) {
             (client) =>
               openaiPostAudioTranscriptions({
                 client,
-                body: wire(toFormData(body)),
+                body,
+                serializer: multipart,
               }),
             options(requestOptions, {
               model: body.model,
@@ -779,8 +787,7 @@ function buildClient(send: Send, baseURL: string) {
     videos: {
       create: (body, requestOptions) =>
         generated(
-          (client) =>
-            openaiPostVideos({ client, body: wire(toFormData(body)) }),
+          (client) => openaiPostVideos({ client, body, serializer: multipart }),
           options(requestOptions),
         ),
       retrieve: (videoID, options) =>
