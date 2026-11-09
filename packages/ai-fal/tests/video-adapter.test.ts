@@ -341,10 +341,10 @@ describe('Fal Video Adapter', () => {
     })
 
     it('types duration as the model-specific union at compile time', () => {
-      const kling = falVideo('fal-ai/kling-video/v2.6/pro/text-to-video', {
+      const wan = falVideo('fal-ai/wan-25-preview/text-to-video', {
         apiKey: 'test',
       })
-      expectTypeOf(kling.snapDuration).returns.toEqualTypeOf<
+      expectTypeOf(wan.snapDuration).returns.toEqualTypeOf<
         '5' | '10' | undefined
       >()
       expectTypeOf<

@@ -18,9 +18,11 @@
  * re-run. A unit test compares the recorded endpoints.d.ts hash against the
  * installed SDK to catch staleness.
  *
- * The same run also writes the mesh input field map
- * (`packages/ai-fal/src/model3d/generated/mesh-field-overrides.ts`). It lists
- * every 3D endpoint that takes an existing mesh, and the field name for that
+ * Image-field overrides are generated from modelschemas
+ * (`pnpm generate:provider-clients`). This script only writes the mesh
+ * input field map
+ * (`packages/ai-fal/src/model3d/generated/mesh-field-overrides.ts`): every
+ * 3D endpoint that takes an existing mesh, and the field name for that
  * mesh (`model_url`, `mesh_url` or `input_file_url`).
  *
  * Usage:
@@ -459,10 +461,10 @@ ${entries}
 
 const endpoints = extractEndpointInputs()
 const stamp = readSdkStamp()
-const overrides = computeOverrides(endpoints)
 const meshFields = computeMeshFields(endpoints)
+// Image-field overrides come from modelschemas (`pnpm generate:provider-clients`).
+// This script only regenerates the 3D mesh field map.
 const outputs = [
-  { file: OUT_FILE, content: render(overrides, stamp) },
   { file: MESH_OUT_FILE, content: renderMesh(meshFields, stamp) },
 ]
 
@@ -480,7 +482,7 @@ if (process.argv.includes('--check')) {
     process.exit(1)
   }
   console.log(
-    'image-field-overrides.ts and mesh-field-overrides.ts are up to date.',
+    'mesh-field-overrides.ts is up to date.',
   )
 } else {
   for (const { file, content } of outputs) {
