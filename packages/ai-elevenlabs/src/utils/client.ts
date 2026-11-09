@@ -31,6 +31,8 @@ export interface ElevenLabsClientConfig {
   defaultHeaders?: Record<string, string>
   /** Alias of `defaultHeaders`. */
   headers?: Record<string, string>
+  /** A custom fetch implementation, like the SDK `fetch` option. */
+  fetch?: typeof fetch
 }
 
 /** `ElevenLabsClientConfig` plus the options of one adapter. */
