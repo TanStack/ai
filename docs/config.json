@@ -1036,7 +1036,8 @@
         {
           "label": "Live Transcription: Advanced",
           "to": "media/live-transcription-advanced",
-          "addedAt": "2026-11-02"
+          "addedAt": "2026-11-02",
+          "updatedAt": "2026-11-05"
         },
         {
           "label": "Voice Creation",
@@ -1784,7 +1785,7 @@
           "label": "Debug Logging",
           "to": "advanced/debug-logging",
           "addedAt": "2026-04-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-05"
         },
         {
           "label": "Multimodal Content",
