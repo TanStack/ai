@@ -86,11 +86,13 @@ const stream = chat({
 for await (const chunk of stream) {
   if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
     process.stdout.write(chunk.delta)
+  } else if (chunk.type === 'RUN_ERROR') {
+    console.error('Run failed:', chunk.message)
   }
 }
 ```
 
-The agent starts when you read the stream. It clones the repo, installs the dependencies, and works in its own microVM. If the sandbox of this thread is gone later, the framework restores the snapshot from after setup and skips the install.
+The agent starts when you read the stream. It clones the repo, installs the dependencies, and works in its own microVM. For when the framework restores the snapshot from after setup and skips the install, see [Lifecycle](../sandbox/lifecycle).
 
 ## What the provider supports
 
