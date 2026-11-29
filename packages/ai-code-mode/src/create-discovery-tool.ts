@@ -78,13 +78,13 @@ export function createDiscoveryTool(
         )
         .join(', ')
 
-  const discover = async ({
-    toolNames,
-    query,
-  }: {
-    toolNames?: Array<string>
-    query?: string
-  }) => {
+  // JSONSchema infers `unknown` args. The names catalog uses Zod and still
+  // accepts this handler because `unknown` is a valid parameter supertype.
+  const discover = async (args: unknown) => {
+    const { toolNames, query } = (args ?? {}) as {
+      toolNames?: Array<string>
+      query?: string
+    }
     const tools: Array<{
       name: string
       description: string
