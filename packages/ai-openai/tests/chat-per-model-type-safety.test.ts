@@ -357,9 +357,29 @@ describe('OpenAI per-model chat modelOptions gating', () => {
     })
   })
 
+  describe.each(['o3-deep-research', 'o4-mini-deep-research'] as const)(
+    '%s',
+    (model) => {
+      it('rejects the sampling options', () => {
+        chat({
+          threadId: 'thread-1',
+          adapter: openaiText(model),
+          messages: [{ role: 'user', content: 'hi' }],
+          // @ts-expect-error - the adapter drops temperature on this model
+          modelOptions: { temperature: 0.2 },
+        })
+      })
+    },
+  )
+
   describe('service_tier', () => {
-    it('accepts the known tiers and new tier names', () => {
-      for (const service_tier of ['flex', 'priority', 'ultrafast'] as const) {
+    it('accepts the tiers of the OpenAI SDK', () => {
+      for (const service_tier of [
+        'flex',
+        'priority',
+        'fast',
+        'ultrafast',
+      ] as const) {
         chat({
           threadId: 'thread-1',
           adapter: openaiText('gpt-6-astra'),
@@ -367,6 +387,16 @@ describe('OpenAI per-model chat modelOptions gating', () => {
           modelOptions: { service_tier },
         })
       }
+    })
+
+    it('rejects an unknown tier', () => {
+      chat({
+        threadId: 'thread-1',
+        adapter: openaiText('gpt-6-astra'),
+        messages: [{ role: 'user', content: 'hi' }],
+        // @ts-expect-error - 'priorty' is not a service tier
+        modelOptions: { service_tier: 'priorty' },
+      })
     })
   })
 

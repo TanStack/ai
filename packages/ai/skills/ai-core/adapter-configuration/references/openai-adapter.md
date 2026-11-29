@@ -60,7 +60,7 @@ chat({
     // Sampling: temperature, top_p and top_logprobs need reasoning: 'off'
     max_output_tokens: 1000,
     // Service tier
-    service_tier: 'auto', // 'auto' | 'default' | 'flex' | 'priority' | 'ultrafast'
+    service_tier: 'auto', // 'auto' | 'default' | 'flex' | 'scale' | 'priority' | 'fast' | 'ultrafast'
     // Response storage
     store: true,
     // Truncation strategy

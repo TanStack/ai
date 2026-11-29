@@ -7,6 +7,7 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 import type {
   OpenAIBaseOptions,
   OpenAIMetadataOptions,
+  OpenAIReasoningSamplingKeys,
   OpenAIStreamingOptions,
   OpenAIStructuredOutputOptions,
   OpenAIToolsOptions,
@@ -3046,8 +3047,18 @@ export type OpenAIChatModelProviderOptionsByName = {
   [O3_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O3_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O4_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O3_DEEP_RESEARCH.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O4_MINI_DEEP_RESEARCH.name]: OpenAIBaseOptions & OpenAIMetadataOptions
+  // No reasoning data and no `off` level, so the sampling keys are never
+  // sent. `openAIModelRejectsSamplingParams` matches these by name.
+  [O3_DEEP_RESEARCH.name]: Omit<
+    OpenAIBaseOptions,
+    OpenAIReasoningSamplingKeys
+  > &
+    OpenAIMetadataOptions
+  [O4_MINI_DEEP_RESEARCH.name]: Omit<
+    OpenAIBaseOptions,
+    OpenAIReasoningSamplingKeys
+  > &
+    OpenAIMetadataOptions
   [O1.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O1_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
 

@@ -1,5 +1,8 @@
 import type OpenAI from 'openai'
-import type { ResponseInput } from 'openai/resources/responses/responses'
+import type {
+  ResponseInput,
+  ServiceTier,
+} from 'openai/resources/responses/responses'
 import type { ApplyPatchToolConfig } from '../tools/apply-patch-tool'
 import type { CodeInterpreterToolConfig } from '../tools/code-interpreter-tool'
 import type { ComputerUseToolConfig } from '../tools/computer-use-tool'
@@ -33,6 +36,15 @@ export interface OpenAISamplingOptions {
    */
   max_output_tokens?: number
 }
+
+/**
+ * The `modelOptions` keys that an OpenAI reasoning model rejects unless
+ * reasoning effort is `none`. The adapter removes them at runtime too.
+ */
+export type OpenAIReasoningSamplingKeys =
+  | 'temperature'
+  | 'top_p'
+  | 'top_logprobs'
 
 // Core, always-available options for Responses API
 export interface OpenAIBaseOptions extends OpenAISamplingOptions {
@@ -109,21 +121,14 @@ https://platform.openai.com/docs/api-reference/responses/create#responses_create
 
 If set to 'auto', then the request will be processed with the service tier configured in the Project settings. Unless otherwise configured, the Project will use 'default'.
 If set to 'default', then the request will be processed with the standard pricing and performance for the selected model.
-If set to 'flex', 'priority' or 'ultrafast', then the request will be processed with the corresponding service tier.
-Not every model has every tier. Other tier names are accepted for tiers that are newer than this list.
+Other values select the service tier with that name. Not every model has every tier.
 When not set, the default behavior is 'auto'.
 When the service_tier parameter is set, the response body will include the service_tier value based on the processing mode actually used to serve the request. This response value may be different from the value set in the parameter.
 
 https://platform.openai.com/docs/api-reference/responses/create#responses_create-service_tier
 @default 'auto'
    */
-  service_tier?:
-    | 'auto'
-    | 'default'
-    | 'flex'
-    | 'priority'
-    | 'ultrafast'
-    | (string & {})
+  service_tier?: NonNullable<ServiceTier>
 
   /**
    * Whether to store the generated model response for later retrieval via API.

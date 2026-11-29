@@ -360,8 +360,8 @@ const stream = chat({
 - This rule applies to these model ids:
   - The `o` models (`o1`, `o3`, `o4-mini`, and more).
   - Every `gpt-5` and `gpt-6` model, except ids that end in `-chat-latest`.
-- Some models have no `"off"` level (for example `gpt-6.1-sol`). On these models, the three options are always a type error.
-- `service_tier` takes `"auto"`, `"default"`, `"flex"`, `"priority"`, `"ultrafast"`, or a newer tier name. Not every model has every tier.
+- Some models have no `"off"` level (for example `gpt-6.1-sol`, `o3-deep-research`, and `o4-mini-deep-research`). On these models, the three options are always a type error.
+- `service_tier` takes the tiers of the OpenAI SDK: `"auto"`, `"default"`, `"flex"`, `"scale"`, `"priority"`, `"fast"`, and `"ultrafast"`. Not every model has every tier.
 - With `openaiChatCompletions`, the token limit is `max_tokens`.
 - Sampling options do not go at the root of `chat()`. See [Moving Sampling Options into modelOptions](../migration/sampling-options-to-model-options).
 

@@ -49,6 +49,7 @@ function readModels(file: string): Array<MetaModel> {
 function typeMapEntry(file: string, typeName: string, constName: string) {
   const content = readFileSync(resolve(ROOT, file), 'utf8')
   const start = content.indexOf(`export type ${typeName} = {`)
+  if (start === -1) throw new Error(`${file} has no type ${typeName}`)
   const block = content.slice(start, content.indexOf('\n}\n', start))
   const match = new RegExp(
     `\\[${constName}\\.(?:id|name)\\]: ([\\s\\S]*?)(?=\\n {2}\\[|\\n {2}//|$)`,
@@ -56,14 +57,18 @@ function typeMapEntry(file: string, typeName: string, constName: string) {
   return match?.[1]
 }
 
+/** The catalog row of a model. A `:batch` or `:free` row counts when it is the only one. */
 function catalogParams(provider: 'openai' | 'anthropic', model: string) {
-  const entry = catalog.find(
+  const rows = catalog.filter(
     (row) =>
       row.id.startsWith(`${provider}/`) &&
-      !row.id.includes(':') &&
-      toNativeProviderId(row.id.slice(provider.length + 1), provider) === model,
+      toNativeProviderId(
+        row.id.slice(provider.length + 1).split(':')[0]!,
+        provider,
+      ) === model,
   )
-  return entry?.supported_parameters
+  return (rows.find((row) => !row.id.includes(':')) ?? rows[0])
+    ?.supported_parameters
 }
 
 const PROVIDERS = [
@@ -80,9 +85,17 @@ const PROVIDERS = [
 ] as const
 
 describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
-  const models = readModels(config.file).flatMap((meta) => {
+  const all = readModels(config.file)
+  // Models that OpenRouter does not list cannot be checked here.
+  const models = all.flatMap((meta) => {
     const params = catalogParams(config.provider, meta.model)
     return params ? [{ ...meta, params }] : []
+  })
+
+  it('reads every model constant of the file', () => {
+    const content = readFileSync(resolve(ROOT, config.file), 'utf8')
+    const declared = content.match(/^const \w+ = \{\n {2}(?:name|id): '/gm)
+    expect(all.length).toBe(declared?.length)
   })
 
   it('finds the models of the catalog', () => {
@@ -111,9 +124,12 @@ describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
           config.optionsType,
           meta.constName,
         )
+        if (entry === undefined) {
+          return [`${meta.model}: no entry in ${config.optionsType}`]
+        }
         return [
           ['constant', meta.source],
-          ['type map', entry ?? ''],
+          ['type map', entry],
         ]
           .filter(
             ([, source]) =>

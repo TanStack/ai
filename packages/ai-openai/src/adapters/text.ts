@@ -35,6 +35,7 @@ import type {
 import type {
   ExternalTextProviderOptions,
   InternalTextProviderOptions,
+  OpenAIReasoningSamplingKeys,
 } from '../text/text-provider-options'
 import type { OpenAIMessageMetadataByModality } from '../message-types'
 import type { OpenAIClientConfig } from '../utils/client'
@@ -85,15 +86,16 @@ type ResolveInputModalities<TModel extends string> =
 
 /**
  * The reasoning levels of a model, for `chat({ reasoning })`. `never`: none.
- * A reasoning model takes the sampling options only with `reasoning: 'off'`,
- * the same rule as `openAIModelRejectsSamplingParams`.
+ * A reasoning model takes the sampling options only with `reasoning: 'off'`.
+ * `openAIModelRejectsSamplingParams` uses the same rule at runtime. A model
+ * that it matches by name only has no sampling options in its type.
  */
 type ResolveReasoning<TModel extends string> =
   TModel extends keyof OpenAIModelReasoningByName
     ? TModel extends `${string}-chat-latest`
       ? OpenAIModelReasoningByName[TModel]
       : OpenAIModelReasoningByName[TModel] & {
-          offOnlyOptions: 'temperature' | 'top_p' | 'top_logprobs'
+          offOnlyOptions: OpenAIReasoningSamplingKeys
         }
     : never
 
