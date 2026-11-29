@@ -201,17 +201,18 @@ function applyMaxLength(
       merged.options && typeof merged.options === 'object'
         ? (merged.options as Record<string, unknown>)
         : undefined
-    // The merge is one level deep, so default `options` keep their identity.
-    const callerOptions = existing !== defaults?.options
-    if (
-      KNOWN_MAX_TOKENS_KEYS.some(callerSet) ||
-      (callerOptions && typeof existing?.num_predict === 'number')
-    ) {
+    const defaultOptions =
+      defaults?.options && typeof defaults.options === 'object'
+        ? (defaults.options as Record<string, unknown>)
+        : undefined
+    // applyDefaultTemperature may replace `options`, so do not use identity.
+    const callerSetNumPredict =
+      typeof existing?.num_predict === 'number' &&
+      existing.num_predict !== defaultOptions?.num_predict
+    if (KNOWN_MAX_TOKENS_KEYS.some(callerSet) || callerSetNumPredict) {
       return merged
     }
-    merged.options = callerOptions
-      ? { num_predict: maxLength, ...existing }
-      : { ...existing, num_predict: maxLength }
+    merged.options = { ...existing, num_predict: maxLength }
     return merged
   }
 
