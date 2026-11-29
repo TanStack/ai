@@ -62,6 +62,7 @@ import type {
   ResponseFunctionWebSearch,
   ResponseInput,
   ResponseInputContent,
+  ResponseOutputItem,
   ResponseOutputMessage,
   ResponseOutputText,
   ResponseStreamEvent,
@@ -1645,6 +1646,41 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
     }
 
+    // Some streams omit text deltas and include text only in terminal output.
+    const emitTerminalText = function* (
+      responseOutput: Array<ResponseOutputItem>,
+    ): Generator<AdapterYieldChunk> {
+      const terminalText = responseOutput
+        .flatMap((item) => (item.type === 'message' ? item.content : []))
+        .filter((part) => part.type === 'output_text')
+        .map((part) => part.text)
+        .join('')
+
+      if (accumulatedContent.length === 0 && terminalText.length > 0) {
+        if (!hasEmittedTextMessageStart) {
+          hasEmittedTextMessageStart = true
+          yield {
+            type: EventType.TEXT_MESSAGE_START,
+            messageId: aguiState.messageId,
+            model: model || options.model,
+            timestamp: Date.now(),
+            role: 'assistant',
+          }
+        }
+
+        accumulatedContent = terminalText
+        hasStreamedContentDeltas = true
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT,
+          messageId: aguiState.messageId,
+          model: model || options.model,
+          timestamp: Date.now(),
+          delta: terminalText,
+          content: accumulatedContent,
+        }
+      }
+    }
+
     const captureReasoningItem = (item: unknown) => {
       const parsed = readReasoningItem(item)
       if (!parsed) return
@@ -1893,31 +1929,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         // response.failed and response.incomplete are TERMINAL events for
         // the current response. Close any open AG-UI message lifecycle FIRST
         // so consumers tracking start/end pairs don't see an unbalanced
-        // TEXT_MESSAGE_START. Then surface the error and mark the run as
-        // finished so the post-loop synthetic terminal block doesn't emit
-        // a duplicate RUN_FINISHED on top of RUN_ERROR.
+        // TEXT_MESSAGE_START. Emit a single terminal event for the run.
         if (
           chunk.type === 'response.failed' ||
           chunk.type === 'response.incomplete'
         ) {
-          if (chunk.type === 'response.incomplete') {
-            for (const [index, item] of (
-              chunk.response.output ?? []
-            ).entries()) {
-              recordProviderWebSearchCall(item, index)
-            }
-            yield* emitProviderWebSearchCalls(undefined, true)
-          }
-          yield* closeReasoning()
-          if (hasEmittedTextMessageStart) {
-            yield {
-              type: EventType.TEXT_MESSAGE_END,
-              messageId: aguiState.messageId,
-              model: chunk.response.model,
-              timestamp: Date.now(),
-            }
-            hasEmittedTextMessageStart = false
-          }
           // A response cut off by a known limit is a finished-but-capped
           // answer, not a failure: end it like the chat-completions adapter
           // does for finish_reason 'length' / 'content_filter', keeping usage.
@@ -1930,7 +1946,32 @@ export abstract class OpenAIBaseResponsesTextAdapter<
                   ? ('content_filter' as const)
                   : undefined
               : undefined
+          if (chunk.type === 'response.incomplete') {
+            for (const [index, item] of (
+              chunk.response.output ?? []
+            ).entries()) {
+              recordProviderWebSearchCall(item, index)
+            }
+            yield* emitProviderWebSearchCalls(undefined, true)
+          }
+          yield* closeReasoning()
           if (cappedFinishReason) {
+            yield* emitTerminalText(chunk.response.output ?? [])
+          }
+          if (hasEmittedTextMessageStart) {
+            yield {
+              type: EventType.TEXT_MESSAGE_END,
+              messageId: aguiState.messageId,
+              model: chunk.response.model,
+              timestamp: Date.now(),
+            }
+            hasEmittedTextMessageStart = false
+          }
+          if (cappedFinishReason) {
+            const usage = this.responsesTokenUsage(
+              chunk.response.usage,
+              chunk.response,
+            )
             yield {
               type: EventType.RUN_FINISHED,
               ...(responseId ? { responseId } : {}),
@@ -1938,12 +1979,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
               threadId: aguiState.threadId,
               model: chunk.response.model || options.model,
               timestamp: Date.now(),
-              ...(chunk.response.usage && {
-                usage: this.responsesTokenUsage(
-                  chunk.response.usage,
-                  chunk.response,
-                ),
-              }),
+              ...(usage && { usage }),
               finishReason: cappedFinishReason,
             }
             runFinishedEmitted = true
@@ -2449,39 +2485,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             }
           }
 
-          // Some Responses API streams, notably reasoning-model responses,
-          // can omit text deltas and carry the successful final text only in
-          // response.completed.output. Recover that text so consumers never
-          // observe an empty result for a successful response.
-          const completedText = responseOutput
-            .flatMap((item) => (item.type === 'message' ? item.content : []))
-            .filter((part) => part.type === 'output_text')
-            .map((part) => part.text)
-            .join('')
-
-          if (accumulatedContent.length === 0 && completedText.length > 0) {
-            if (!hasEmittedTextMessageStart) {
-              hasEmittedTextMessageStart = true
-              yield {
-                type: EventType.TEXT_MESSAGE_START,
-                messageId: aguiState.messageId,
-                model: model || options.model,
-                timestamp: Date.now(),
-                role: 'assistant',
-              }
-            }
-
-            accumulatedContent = completedText
-            hasStreamedContentDeltas = true
-            yield {
-              type: EventType.TEXT_MESSAGE_CONTENT,
-              messageId: aguiState.messageId,
-              model: model || options.model,
-              timestamp: Date.now(),
-              delta: completedText,
-              content: accumulatedContent,
-            }
-          }
+          yield* emitTerminalText(responseOutput)
 
           for (const item of responseOutput) {
             captureReasoningItem(item)

@@ -2413,7 +2413,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       }
     })
 
-    it('emits RUN_FINISHED with finishReason length and usage on a max_output_tokens response.incomplete', async () => {
+    it('recovers terminal-only text and finishes with length and usage on a max_output_tokens response.incomplete', async () => {
       const streamChunks = [
         {
           type: 'response.incomplete',
@@ -2424,6 +2424,21 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
             incomplete_details: {
               reason: 'max_output_tokens',
             },
+            output: [
+              {
+                type: 'message',
+                id: 'msg-123',
+                role: 'assistant',
+                status: 'incomplete',
+                content: [
+                  {
+                    type: 'output_text',
+                    text: 'A partial answer',
+                    annotations: [],
+                  },
+                ],
+              },
+            ],
             usage: {
               input_tokens: 19,
               input_tokens_details: { cached_tokens: 0 },
@@ -2449,6 +2464,17 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       }
 
       expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+      const text = chunks.filter((c) => c.type.startsWith('TEXT_MESSAGE_'))
+      expect(text.map((c) => c.type)).toEqual([
+        'TEXT_MESSAGE_START',
+        'TEXT_MESSAGE_CONTENT',
+        'TEXT_MESSAGE_END',
+      ])
+      expect(text[1]).toMatchObject({
+        delta: 'A partial answer',
+        content: 'A partial answer',
+      })
+      expect(chunks.at(-2)).toBe(text[2])
       const finished = chunks.filter((c) => c.type === 'RUN_FINISHED')
       expect(finished).toHaveLength(1)
       expect(finished[0]).toMatchObject({
@@ -2539,7 +2565,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
               status: type === 'response.failed' ? 'failed' : 'incomplete',
               ...(type === 'response.failed'
                 ? { error: { message: 'Server error', code: 'server_error' } }
-                : { incomplete_details: { reason: 'content_filter' } }),
+                : { incomplete_details: { reason: 'max_messages' } }),
               usage: { input_tokens: 11, output_tokens: 3, total_tokens: 14 },
             },
           },
