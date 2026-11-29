@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createGeminiAudio } from '../src/adapters/audio'
 import { createGeminiEmbedding } from '../src/adapters/embedding'
-import { createGeminiDecider } from '../src/adapters/evaluate'
 import { createGeminiImage } from '../src/adapters/image'
 import { createGeminiChat } from '../src/adapters/text'
 import { createGeminiSummarize } from '../src/adapters/summarize'
@@ -58,6 +57,12 @@ describe('Gemini defaultModelOptions', () => {
 
     expect(adapter.defaultModelOptions).toEqual({ store: false })
     expect(sdkClientOptions()).toEqual({ apiKey: 'test-key' })
+
+    // previous_interaction_id names one response, so it is per call only.
+    createGeminiTextInteractions('gemini-2.5-flash', 'test-key', {
+      // @ts-expect-error not allowed as an adapter default
+      defaultModelOptions: { previous_interaction_id: 'int_1' },
+    })
   })
 
   it('audio adapter stores the defaults and keeps them out of the SDK client', () => {
@@ -109,15 +114,6 @@ describe('Gemini defaultModelOptions', () => {
 
     expect(adapter.defaultModelOptions).toEqual({ numberOfVideos: 1 })
     expect(sdkClientOptions()).toEqual({ apiKey: 'test-key' })
-  })
-
-  it('evaluate adapter stores the defaults', () => {
-    const defaults = {}
-    const adapter = createGeminiDecider('gemini-decision-1', 'test-key', {
-      defaultModelOptions: defaults,
-    })
-
-    expect(adapter.defaultModelOptions).toBe(defaults)
   })
 })
 

@@ -177,42 +177,48 @@ function applyDefaultTemperature(
  * cap reaches the wire. This favours never clobbering a migration leftover over
  * guaranteeing a cap; the prompt-level hint still asks the model to stay under
  * `maxLength`. Rename the key to the provider-native spelling to forward it.
+ *
+ * A limit that only came from the adapter's `defaultModelOptions` is not
+ * caller-set: the per-call `maxLength` replaces it.
  */
 function applyMaxLength(
   adapterName: string,
   maxLength: number,
   modelOptions: Record<string, unknown>,
-  maxTokensKey?: string,
+  maxTokensKey: string | undefined,
+  defaults: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...modelOptions }
+  // ponytail: value equality, so a call that repeats the default limit and
+  // also passes maxLength gets maxLength. Both are explicit, so either is fine.
+  const callerSet = (k: string) =>
+    typeof merged[k] === 'number' && merged[k] !== defaults?.[k]
 
   if (adapterName === 'ollama' && maxTokensKey === undefined) {
     // Honor a caller-set limit in either shape: a recognised flat key (e.g.
     // left over from a migration) or the nested `options.num_predict`.
-    const callerSetFlatLimit = KNOWN_MAX_TOKENS_KEYS.some(
-      (k) => typeof merged[k] === 'number',
-    )
     const existing =
       merged.options && typeof merged.options === 'object'
         ? (merged.options as Record<string, unknown>)
         : undefined
+    // The merge is one level deep, so default `options` keep their identity.
+    const callerOptions = existing !== defaults?.options
     if (
-      callerSetFlatLimit ||
-      (existing && typeof existing.num_predict === 'number')
+      KNOWN_MAX_TOKENS_KEYS.some(callerSet) ||
+      (callerOptions && typeof existing?.num_predict === 'number')
     ) {
       return merged
     }
-    merged.options = { num_predict: maxLength, ...existing }
+    merged.options = callerOptions
+      ? { num_predict: maxLength, ...existing }
+      : { ...existing, num_predict: maxLength }
     return merged
   }
 
   const key = maxTokensKey ?? MAX_TOKENS_KEY_BY_ADAPTER[adapterName]
   if (key === undefined) return merged
 
-  const callerSetLimit =
-    typeof merged[key] === 'number' ||
-    KNOWN_MAX_TOKENS_KEYS.some((k) => typeof merged[k] === 'number')
-  if (callerSetLimit) return merged
+  if (callerSet(key) || KNOWN_MAX_TOKENS_KEYS.some(callerSet)) return merged
 
   merged[key] = maxLength
   return merged
@@ -408,6 +414,7 @@ export class ChatStreamSummarizeAdapter<
         options.maxLength,
         working,
         this.textAdapter.maxTokensKey,
+        this.defaultModelOptions as Record<string, unknown> | undefined,
       )
     }
     const modelOptions = working as TProviderOptions

@@ -1917,7 +1917,8 @@
         {
           "label": "Uthana",
           "to": "adapters/uthana",
-          "addedAt": "2026-11-19"
+          "addedAt": "2026-11-19",
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Meshy",

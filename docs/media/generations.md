@@ -324,7 +324,13 @@ const draft = await generateImage({
 })
 ```
 
-Every media adapter takes `defaultModelOptions`: image, speech, transcription, video, audio, voice, 3D, and world.
+Media adapters take `defaultModelOptions` for each kind:
+
+- image, video, and live video
+- speech, transcription, audio, and voice
+- 3D model, 3D motion, and world
+
+Reactor is the one exception. Send its options with `sendCommand`.
 
 The activity merges the defaults under the call's `modelOptions`, one level deep. A key that the call sets replaces the default key in full.
 

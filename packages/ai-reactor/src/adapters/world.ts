@@ -16,16 +16,6 @@ import type {
   ReactorWorldProviderOptions,
 } from '../model-meta'
 
-/** Configuration for the Reactor world adapter. */
-export interface ReactorWorldConfig extends ReactorClientConfig {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: ReactorWorldProviderOptions
-}
-
 export type { ReactorClientConfig }
 
 /**
@@ -49,14 +39,11 @@ export class ReactorWorldAdapter<
   readonly name = 'reactor' as const
   private readonly clientConfig: ReactorClientConfig
   private readonly apiKey: string
-  readonly defaultModelOptions: ReactorWorldProviderOptions | undefined
 
-  constructor(model: TModel, config: ReactorWorldConfig = {}) {
+  constructor(model: TModel, config: ReactorClientConfig = {}) {
     super(model, {})
-    const { defaultModelOptions, ...clientConfig } = config
-    this.apiKey = resolveReactorApiKey(clientConfig)
-    this.clientConfig = clientConfig
-    this.defaultModelOptions = defaultModelOptions
+    this.apiKey = resolveReactorApiKey(config)
+    this.clientConfig = config
   }
 
   async createWorld(
@@ -111,7 +98,7 @@ export class ReactorWorldAdapter<
  */
 export function reactorWorld<TModel extends ReactorWorldModel>(
   model: TModel,
-  config?: ReactorWorldConfig,
+  config?: ReactorClientConfig,
 ): ReactorWorldAdapter<TModel> {
   return new ReactorWorldAdapter(model, config ?? {})
 }
@@ -122,7 +109,7 @@ export function reactorWorld<TModel extends ReactorWorldModel>(
 export function createReactorWorld<TModel extends ReactorWorldModel>(
   model: TModel,
   apiKey: string,
-  config?: Omit<ReactorWorldConfig, 'apiKey'>,
+  config?: Omit<ReactorClientConfig, 'apiKey'>,
 ): ReactorWorldAdapter<TModel> {
   return new ReactorWorldAdapter(model, { ...config, apiKey })
 }

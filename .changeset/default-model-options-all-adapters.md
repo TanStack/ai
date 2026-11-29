@@ -26,7 +26,6 @@
 '@tanstack/ai-openai': minor
 '@tanstack/ai-opencode': minor
 '@tanstack/ai-openrouter': minor
-'@tanstack/ai-reactor': minor
 '@tanstack/ai-tripo': minor
 '@tanstack/ai-typesafe': minor
 '@tanstack/ai-uthana': minor
@@ -36,7 +35,7 @@
 '@tanstack/openai-base': minor
 ---
 
-Every adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. The middleware, the devtools events, and the adapter all get the merged value.
+Every first-party adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Reactor, and the Gemini and OpenRouter evaluate adapters, have no model options to send, so they do not take it. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. A call key set to `undefined` keeps the default. The middleware, the devtools events or logs, and the adapter all get the merged value.
 
 ```ts
 const adapter = openaiImage('gpt-image-2.6-flare', {
@@ -44,10 +43,12 @@ const adapter = openaiImage('gpt-image-2.6-flare', {
 })
 ```
 
-`summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature.
+`summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature. A per-call `maxLength` replaces a token limit that only comes from the defaults.
 
 The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOptions` in the request. Before, they did not send them.
 
-`ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of Anthropic, Gemini, Ollama, and Vertex take `defaultModelOptions` too.
+`ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of every text provider take `defaultModelOptions` too.
+
+`ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
 
 `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.

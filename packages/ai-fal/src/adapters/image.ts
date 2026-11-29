@@ -128,16 +128,17 @@ export class FalImageAdapter<TModel extends FalModel> extends BaseImageAdapter<
     resolved: ResolvedMediaPrompt,
   ): FalModelInput<TModel> {
     const sizeParams = mapSizeToFalFormat(options.size)
-    // Order matters: size and derived image-input fields first, then
-    // modelOptions (so explicit user overrides win for mask_url /
-    // control_image_url / reference_image_urls), then the call-controlled
-    // prompt. Set num_images only when the call sets numberOfImages so a
-    // default num_images is not replaced with undefined.
+    // Order matters: derived image-input fields first, then modelOptions
+    // (so explicit user overrides win for mask_url / control_image_url /
+    // reference_image_urls), then the call-controlled size, prompt and
+    // count. A call `size` therefore beats an `image_size` default. Set
+    // num_images only when the call sets numberOfImages so a default
+    // num_images is not replaced with undefined.
     const inputFields = mapImageInputsToFalFields(this.model, resolved.images)
     const input = {
-      ...sizeParams,
       ...inputFields,
       ...options.modelOptions,
+      ...sizeParams,
       // Media-only prompts (e.g. upscalers, background removal) omit the
       // prompt field entirely rather than sending an empty string.
       ...(resolved.text ? { prompt: resolved.text } : {}),

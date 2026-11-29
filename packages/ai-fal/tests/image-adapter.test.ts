@@ -155,6 +155,27 @@ describe('Fal Image Adapter', () => {
     expect(options.input.num_images).toBe(2)
   })
 
+  it('lets an explicit size replace a default image_size', async () => {
+    mockSubscribe.mockResolvedValueOnce(
+      createMockImageResponse([{ url: 'https://fal.media/files/image1.png' }]),
+    )
+
+    const adapter = falImage('fal-ai/flux/dev', {
+      apiKey: 'test-key',
+      defaultModelOptions: { image_size: 'square_hd' },
+    })
+
+    await generateImage({
+      threadId: 'thread-1',
+      adapter,
+      prompt: 'A cute robot mascot',
+      size: 'landscape_4_3',
+    })
+
+    const [, options] = mockSubscribe.mock.calls[0]!
+    expect(options.input.image_size).toBe('landscape_4_3')
+  })
+
   it('handles base64 image responses', async () => {
     const base64Data =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='

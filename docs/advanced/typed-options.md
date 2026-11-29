@@ -134,13 +134,22 @@ const stream = chat({
 })
 ```
 
-When more than one place sets the same key, the value closest to the request wins:
-
-1. `defaultModelOptions` on the adapter.
-2. `modelOptions` on the `chat()` call, spread options included.
-3. The config that a middleware returns from `onConfig`.
+A key in the `chat()` call's `modelOptions` replaces the same key in `defaultModelOptions`. A call key set to `undefined` keeps the default.
 
 `chat()` merges one level deep. A nested key, like `text`, is replaced in full.
+
+A middleware sees the merged value in `onConfig`. If it returns `modelOptions`, that object replaces the merged one in full. Spread `config.modelOptions` to keep the defaults and the call's keys:
+
+```ts
+import type { ChatMiddleware } from '@tanstack/ai'
+
+const lowTemperature: ChatMiddleware = {
+  name: 'low-temperature',
+  onConfig: (_ctx, config) => ({
+    modelOptions: { ...config.modelOptions, temperature: 0 },
+  }),
+}
+```
 
 ## When to use it
 

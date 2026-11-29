@@ -8,8 +8,7 @@ export {
   reactorVideo,
   createReactorVideo,
 } from './adapters/video'
-export type { ReactorClientConfig, ReactorWorldConfig } from './adapters/world'
-export type { ReactorVideoConfig } from './adapters/video'
+export type { ReactorClientConfig } from './adapters/world'
 
 export {
   REACTOR_WORLD_MODELS,

@@ -294,6 +294,32 @@ describe('summarize with ChatStreamSummarizeAdapter', () => {
     })
   })
 
+  it('lets the call maxLength replace a default token limit', async () => {
+    const run = async (modelOptions?: Record<string, unknown>) => {
+      const { textAdapter, calls } = fakeTextAdapter({
+        max_tokens: 4096,
+      } as ModelOptions)
+      await drain(
+        summarize({
+          adapter: new ChatStreamSummarizeAdapter<'fake-text', ModelOptions>(
+            textAdapter,
+            'fake-text',
+            'anthropic',
+          ),
+          text: 'long text',
+          threadId: 'thread-1',
+          stream: true,
+          maxLength: 50,
+          modelOptions,
+        }),
+      )
+      return calls[0]?.modelOptions
+    }
+    expect(await run()).toMatchObject({ max_tokens: 50 })
+    // A limit the call sets itself still wins over maxLength.
+    expect(await run({ max_tokens: 200 })).toMatchObject({ max_tokens: 200 })
+  })
+
   it('keeps the call modelOptions when the text adapter has no defaults', async () => {
     const seen = await runChatStreamSummarize({ modelOptions: { level: 2 } })
     expect(seen).toEqual({

@@ -48,6 +48,16 @@ describe('withDefaultModelOptions', () => {
     })
   })
 
+  it('keeps a default when the call sets that key to undefined', () => {
+    const result = withDefaultModelOptions(
+      createOptions({
+        defaultModelOptions: defaults,
+        modelOptions: { temperature: undefined },
+      }),
+    )
+    expect(result.modelOptions).toEqual(defaults)
+  })
+
   it('keeps the call modelOptions when the defaults are empty', () => {
     const result = withDefaultModelOptions(
       createOptions({

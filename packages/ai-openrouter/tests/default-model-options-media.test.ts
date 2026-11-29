@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createOpenRouterDecider } from '../src/adapters/evaluate'
 import { createOpenRouterImage } from '../src/adapters/image'
 import { createOpenRouterRerank } from '../src/adapters/rerank'
 import { createOpenRouterVideo } from '../src/adapters/video'
@@ -40,18 +39,6 @@ beforeEach(() => {
 })
 
 describe('OpenRouter media adapters defaultModelOptions', () => {
-  it('evaluate adapter stores the defaults', () => {
-    const adapter = createOpenRouterDecider(
-      '~typesafe/jev-latest',
-      'test-key',
-      {
-        defaultModelOptions: {},
-      },
-    )
-
-    expect(adapter.defaultModelOptions).toEqual({})
-  })
-
   it.each([
     {
       name: 'image',
