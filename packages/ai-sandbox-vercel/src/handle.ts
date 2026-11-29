@@ -172,7 +172,8 @@ export class VercelHandle implements SandboxHandle {
       spawn: (command, opts) => this.spawnProcess(command, opts),
     }
 
-    // The native file calls take no abort signal, so each call checks it first.
+    // The exec-backed file calls take no abort signal, so each call checks it
+    // first. `write` also passes the signal to `writeFiles`.
     this.fs = {
       read: async (p, o) => {
         o?.signal?.throwIfAborted()
@@ -194,10 +195,16 @@ export class VercelHandle implements SandboxHandle {
         const path = target.startsWith('/')
           ? target
           : `${this.workdir}/${target}`
-        await this.sandbox.writeFiles(
-          [{ path, content: data }],
-          o?.signal ? { signal: o.signal } : undefined,
-        )
+        try {
+          await this.sandbox.writeFiles([{ path, content: data }], {
+            signal: o?.signal,
+          })
+        } catch (error) {
+          if (o?.signal?.aborted) throw error
+          // The SDK error says only "Status code N is not ok". Name the path.
+          const reason = error instanceof Error ? error.message : String(error)
+          throw new Error(`write failed: ${path}: ${reason}`, { cause: error })
+        }
       },
       list: async (p, o) => {
         o?.signal?.throwIfAborted()

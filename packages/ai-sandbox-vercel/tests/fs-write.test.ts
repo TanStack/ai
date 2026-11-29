@@ -37,7 +37,7 @@ describe('VercelHandle.fs.write', () => {
     expect(writeFiles).toHaveBeenCalledTimes(1)
     expect(writeFiles).toHaveBeenCalledWith(
       [{ path: '/vercel/sandbox/big.bin', content: payload }],
-      undefined,
+      { signal: undefined },
     )
   })
 
@@ -57,6 +57,19 @@ describe('VercelHandle.fs.write', () => {
 
     await handle.fs.write('/tmp/x.txt', 'x', { signal: ac.signal })
 
-    expect(writeFiles.mock.calls[0]?.[1]).toEqual({ signal: ac.signal })
+    expect(writeFiles.mock.calls[0]?.[1]?.signal).toBe(ac.signal)
+  })
+
+  it('rejects with the path when the upload fails', async () => {
+    const { handle, writeFiles } = recordingSandbox()
+    const cause = new Error('Status code 403 is not ok')
+    writeFiles.mockRejectedValueOnce(cause)
+
+    const write = handle.fs.write('/workspace/x.txt', 'x')
+
+    await expect(write).rejects.toThrow(
+      'write failed: /vercel/sandbox/x.txt: Status code 403 is not ok',
+    )
+    await expect(write).rejects.toMatchObject({ cause })
   })
 })
