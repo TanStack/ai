@@ -467,6 +467,51 @@ describe('definition pools', () => {
     },
   )
 
+  it.each(['$defs', 'definitions'])(
+    'gives an optional $ref a null alternative so recursion can end (%s)',
+    (pool) => {
+      const ref = { $ref: `#/${pool}/node` }
+      const schema = {
+        type: 'object',
+        properties: { root: ref, extra: ref },
+        required: ['root'],
+        [pool]: {
+          node: {
+            type: 'object',
+            properties: { label: { type: 'string' }, next: ref },
+            required: ['label'],
+          },
+        },
+      }
+
+      const { schema: result, nullWideningMap } =
+        makeStructuredOutputCompatibleWithMap(schema, ['root'])
+
+      const nullable = { anyOf: [ref, { type: 'null' }] }
+      expect(result[pool].node.required).toEqual(['label', 'next'])
+      expect(result[pool].node.properties.next).toEqual(nullable)
+      expect(result.properties.root).toEqual(ref)
+      expect(result.properties.extra).toEqual(nullable)
+      expect(nullWideningMap?.properties?.extra).toEqual({ widened: true })
+    },
+  )
+
+  it('does not mark an optional $ref to a nullable definition as widened', () => {
+    const schema = {
+      type: 'object',
+      properties: { value: { $ref: '#/$defs/maybe' } },
+      required: [],
+      $defs: { maybe: { type: ['string', 'null'] } },
+    }
+
+    const { nullWideningMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      [],
+    )
+
+    expect(nullWideningMap?.properties?.value?.widened).toBeFalsy()
+  })
+
   it('does not mutate the input definitions', () => {
     const schema = {
       type: 'object',
