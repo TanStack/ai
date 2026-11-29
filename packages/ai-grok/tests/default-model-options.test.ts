@@ -4,7 +4,7 @@ import { createGrokText } from '../src/adapters/text'
 import { createGrokTranscription } from '../src/adapters/transcription'
 import { createGrokSpeech } from '../src/adapters/tts'
 import { createGrokVideo } from '../src/adapters/video'
-import { grokVertexText } from '../src/vertex'
+import { grokVertexSummarize, grokVertexText } from '../src/vertex'
 
 const mocks = vi.hoisted(() => ({
   clientOptionsSpy: vi.fn<(options: object) => void>(),
@@ -51,6 +51,17 @@ describe('Grok defaultModelOptions', () => {
 
     expect(adapter.defaultModelOptions).toEqual({ temperature: 0.4 })
     expect(sdkClientOptions()).not.toHaveProperty('defaultModelOptions')
+  })
+
+  it('vertex summarize adapter stores the defaults of its text adapter', () => {
+    const adapter = grokVertexSummarize('grok-4.3', {
+      project: 'test-project',
+      location: 'global',
+      getAccessToken: async () => 'test-token',
+      defaultModelOptions: { temperature: 0.4 },
+    })
+
+    expect(adapter.defaultModelOptions).toEqual({ temperature: 0.4 })
   })
 
   it('image adapter stores the defaults and keeps them out of the SDK client', () => {

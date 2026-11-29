@@ -118,7 +118,11 @@ export function grokVertexText<TModel extends GrokVertexChatModel>(
  */
 export function grokVertexSummarize<TModel extends GrokVertexChatModel>(
   model: TModel,
-  config: GrokVertexConfig = {},
+  config: GrokVertexConfig &
+    Pick<
+      GrokTextConfig<ResolveProviderOptions<TModel>>,
+      'defaultModelOptions'
+    > = {},
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<GrokTextAdapter<TModel>>
