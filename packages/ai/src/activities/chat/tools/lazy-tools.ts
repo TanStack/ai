@@ -92,8 +92,10 @@ export function searchLazyTools<
 
 /**
  * Discovery input when `lazyToolsConfig.catalog` is `'search'`.
- * One of `query` or `toolNames` is required. Each `anyOf` branch has a
- * `type`, so OpenAI can send the tool with `strict: true`.
+ * `query` and `toolNames` are both optional. The handler rejects a call
+ * that has neither. Root `properties` keep the fields visible to providers
+ * that copy only `type` / `properties` / `required`. There is no `anyOf`:
+ * a sibling `anyOf` is unsatisfiable after OpenAI strict conversion.
  */
 export const lazySearchInputSchema: JSONSchema = {
   type: 'object',
@@ -109,18 +111,4 @@ export const lazySearchInputSchema: JSONSchema = {
       description: 'Exact names of tools to discover.',
     },
   },
-  anyOf: [
-    {
-      type: 'object',
-      properties: { query: { type: 'string' } },
-      required: ['query'],
-    },
-    {
-      type: 'object',
-      properties: {
-        toolNames: { type: 'array', items: { type: 'string' } },
-      },
-      required: ['toolNames'],
-    },
-  ],
 }

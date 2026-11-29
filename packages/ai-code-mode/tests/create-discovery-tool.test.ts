@@ -70,16 +70,18 @@ describe("createDiscoveryTool — catalog 'search'", () => {
     lazy: true,
   }).server(async () => ({}))
 
-  it('lists no names and publishes a typed one-of schema', () => {
+  it('lists no names and publishes query and toolNames properties', () => {
     const tool = createDiscoveryTool([lazyA, lazyB], { catalog: 'search' })
     expect(tool.description).not.toContain('fetchStocks')
     expect(tool.description).not.toContain('sendEmail')
     expect(tool.inputSchema).toMatchObject({
-      anyOf: [
-        { type: 'object', required: ['query'] },
-        { type: 'object', required: ['toolNames'] },
-      ],
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        toolNames: { type: 'array', items: { type: 'string' } },
+      },
     })
+    expect(tool.inputSchema).not.toHaveProperty('anyOf')
   })
 
   it('returns type stubs for the functions that match a query', async () => {

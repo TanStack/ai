@@ -553,12 +553,13 @@ describe("LazyToolManager — catalog 'search'", () => {
     expect(discovery.description).not.toContain('search_inventory')
     expect(discovery.description).not.toContain('check_stock')
     expect(discovery.inputSchema).toMatchObject({
-      properties: { query: { type: 'string' } },
-      anyOf: [
-        { type: 'object', required: ['query'] },
-        { type: 'object', required: ['toolNames'] },
-      ],
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        toolNames: { type: 'array', items: { type: 'string' } },
+      },
     })
+    expect(discovery.inputSchema).not.toHaveProperty('anyOf')
   })
 
   it('discovers the tools that match a query, sent from the next step', async () => {
