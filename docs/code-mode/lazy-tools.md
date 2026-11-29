@@ -15,7 +15,7 @@ keywords:
 
 Lazy Code Mode tools load a type stub only when the program imports that tool. The system prompt stays small when you register many tools.
 
-Mark the rarely used tools `lazy: true`. The prompt then lists only their names. When the model needs one, it calls `discover_tools` to get the signature, then uses the tool in `execute_typescript`.
+Mark the rarely used tools `lazy: true`. By default the prompt lists only their names. Set `lazyToolsConfig.catalog` to `'search'` to list no names. The model then finds a tool with a query. It calls `discover_tools` for the signature, then uses the tool in `execute_typescript`.
 
 ## Quick setup
 
@@ -149,7 +149,7 @@ const { tools, systemPrompt } = createCodeMode({
 
 - The "Discoverable APIs" section of the prompt and the description of `discover_tools` tell the model to search. They list no tools.
 - The model calls `discover_tools` with a `query`, for example `{ query: "weather archive for a date range" }`.
-- The result has the type stubs of the 10 best matching tools. A tool scores one point for each query word in its name or description.
+- The result has the type stubs of at most 10 matching tools. A tool scores one point for each query word in its name or description. Common words such as "a", "to", and "tool" do not score.
 - The model can still pass `toolNames` when it knows a name.
 
 ## Lazy tools with no Code Mode
@@ -183,7 +183,7 @@ If no tool is lazy, `tools` holds only `execute_typescript`. So you can always p
 
 ### `discover_tools` input and output
 
-- **Input:** `{ toolNames: Array<string> }`. Each name can be `fetchArchive` or `external_fetchArchive`. With `catalog: 'search'`, the input is `{ query?: string, toolNames?: Array<string> }`.
+- **Input:** `{ toolNames: Array<string> }`. Each name can be `fetchArchive` or `external_fetchArchive`. With `catalog: 'search'`, pass a `query`, or `toolNames`, or both. An empty call is an error.
 - **Output:** `{ tools: Array<{ name, description, typeStub }>, errors? }`. An unknown name adds an entry to `errors` that lists the tools that the model can discover. With `catalog: 'search'`, the entry lists no tools, and a query with no match adds an entry too.
 
 `discover_tools` is a separate tool call. It is not a function inside `execute_typescript`.

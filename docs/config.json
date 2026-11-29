@@ -448,7 +448,7 @@
           "label": "Lazy Tool Discovery",
           "to": "tools/lazy-tool-discovery",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-11-30"
         },
         {
           "label": "Tool Architecture",
@@ -1113,7 +1113,7 @@
           "label": "Lazy Tools",
           "to": "code-mode/lazy-tools",
           "addedAt": "2026-06-08",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-11-30"
         }
       ],
       "tab": "guides"

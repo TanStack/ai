@@ -1,5 +1,9 @@
 import { convertSchemaToJsonSchema } from './schema-converter'
-import { renderLazyCatalogEntry, searchLazyTools } from './lazy-tools'
+import {
+  lazySearchInputSchema,
+  renderLazyCatalogEntry,
+  searchLazyTools,
+} from './lazy-tools'
 import type { AnyTool, LazyToolsConfig, Tool } from '../../../types'
 
 /**
@@ -256,22 +260,7 @@ export class LazyToolManager {
       name: DISCOVERY_TOOL_NAME,
       description,
       inputSchema: search
-        ? {
-            type: 'object',
-            properties: {
-              query: {
-                type: 'string',
-                description:
-                  'What you need to do, in a few words. Returns the best matching tools.',
-              },
-              toolNames: {
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Exact names of tools to discover.',
-              },
-            },
-            anyOf: [{ required: ['query'] }, { required: ['toolNames'] }],
-          }
+        ? lazySearchInputSchema
         : {
             type: 'object',
             properties: {
@@ -296,17 +285,27 @@ export class LazyToolManager {
         const query = args.query?.trim() ?? ''
         if (search && !query && names.size === 0) {
           errors.push('Pass a query or toolNames.')
-        } else if (query) {
-          const found = searchLazyTools(
-            Array.from(lazyToolMap.values()).filter(
-              (t) => !manager.discoveredTools.has(t.name),
-            ),
+        } else if (search && query) {
+          const ranked = searchLazyTools(
+            lazyToolMap.values(),
             query,
+            lazyToolMap.size,
           )
-          if (found.length === 0) {
-            errors.push(`No tools match '${query}'. Try other words.`)
+          const fresh = ranked
+            .filter((tool) => !manager.discoveredTools.has(tool.name))
+            .slice(0, 10)
+          if (ranked.length === 0) {
+            errors.push(
+              `No tools match '${query.slice(0, 80)}'. Try other words.`,
+            )
+          } else if (fresh.length === 0) {
+            const listed = ranked
+              .slice(0, 10)
+              .map((tool) => tool.name)
+              .join(', ')
+            errors.push(`Already available: ${listed}.`)
           }
-          for (const tool of found) names.add(tool.name)
+          for (const tool of fresh) names.add(tool.name)
         }
 
         for (const name of names) {

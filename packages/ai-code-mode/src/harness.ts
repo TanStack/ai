@@ -335,8 +335,10 @@ These functions check the permission rules before they run, as a direct tool cal
  * moves a tool with `needsApproval`, or a tool that the rules deny.
  *
  * With `lazy: true`, the model gets only the names of the moved tools and
- * asks `discover_tools` for the signatures. With `directCalls: 'keep'`, the
- * model can still call the moved tools directly.
+ * asks `discover_tools` for the signatures. With `lazyToolsConfig.catalog`
+ * set to `'search'`, the prompt lists no names and the model finds tools
+ * with a query. With `directCalls: 'keep'`, the model can still call the
+ * moved tools directly.
  *
  * @example
  * ```ts

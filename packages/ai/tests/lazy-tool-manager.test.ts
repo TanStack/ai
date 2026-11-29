@@ -554,7 +554,10 @@ describe("LazyToolManager — catalog 'search'", () => {
     expect(discovery.description).not.toContain('check_stock')
     expect(discovery.inputSchema).toMatchObject({
       properties: { query: { type: 'string' } },
-      anyOf: [{ required: ['query'] }, { required: ['toolNames'] }],
+      anyOf: [
+        { type: 'object', required: ['query'] },
+        { type: 'object', required: ['toolNames'] },
+      ],
     })
   })
 
@@ -599,6 +602,27 @@ describe("LazyToolManager — catalog 'search'", () => {
     await discoveryOf(mgr).execute!({ query: 'stock level' })
     const result = await discoveryOf(mgr).execute!({ query: 'guitar' })
     expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'search_inventory',
+    ])
+  })
+
+  it('says tools are already available when a repeat query has no new match', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    await discoveryOf(mgr).execute!({ query: 'stock level' })
+    const result = await discoveryOf(mgr).execute!({ query: 'stock level' })
+    expect(result.tools).toEqual([])
+    expect(result.errors?.[0]).toContain('Already available: check_stock')
+    expect(result.errors?.[0]).not.toContain('No tools match')
+  })
+
+  it('returns a query match and an exact name together', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    const result = await discoveryOf(mgr).execute!({
+      query: 'stock level',
+      toolNames: ['search_inventory'],
+    })
+    expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      'check_stock',
       'search_inventory',
     ])
   })

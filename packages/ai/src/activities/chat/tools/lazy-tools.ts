@@ -1,4 +1,4 @@
-import type { LazyToolsConfig } from '../../../types'
+import type { JSONSchema, LazyToolsConfig } from '../../../types'
 
 /**
  * Extract the first sentence of a description (up to the first ., !, or ?
@@ -32,6 +32,28 @@ export function renderLazyCatalogEntry(
   return desc ? `${name} — ${desc}` : name
 }
 
+/**
+ * Words that show up in almost every tool description ("A tool to…").
+ * They must not decide the top 10.
+ */
+const STOP_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'to',
+  'for',
+  'of',
+  'and',
+  'or',
+  'in',
+  'on',
+  'with',
+  'tool',
+  'tools',
+  'function',
+  'functions',
+])
+
 /** Lowercase words of a text, split at non-alphanumerics and camelCase. */
 function words(text: string): Set<string> {
   return new Set(
@@ -39,13 +61,14 @@ function words(text: string): Set<string> {
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
-      .filter(Boolean),
+      .filter((word) => word.length > 0 && !STOP_WORDS.has(word)),
   )
 }
 
 /**
  * Lazy tools that match a search query, best match first. A tool scores one
- * point for each query word in its name or description.
+ * point for each query word in its name or description. Common words such
+ * as "a", "to", and "tool" do not score. At most `limit` tools (default 10).
  */
 // ponytail: keyword overlap, no stemming or synonyms. Swap in BM25 or
 // embeddings here if recall on large catalogs is not good enough.
@@ -53,6 +76,7 @@ export function searchLazyTools<
   TTool extends { name: string; description: string },
 >(tools: Iterable<TTool>, query: string, limit = 10): Array<TTool> {
   const asked = words(query)
+  if (asked.size === 0) return []
   return Array.from(tools)
     .map((tool) => {
       const own = words(`${tool.name} ${tool.description}`)
@@ -64,4 +88,39 @@ export function searchLazyTools<
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((match) => match.tool)
+}
+
+/**
+ * Discovery input when `lazyToolsConfig.catalog` is `'search'`.
+ * One of `query` or `toolNames` is required. Each `anyOf` branch has a
+ * `type`, so OpenAI can send the tool with `strict: true`.
+ */
+export const lazySearchInputSchema: JSONSchema = {
+  type: 'object',
+  properties: {
+    query: {
+      type: 'string',
+      description:
+        'What you need to do, in a few words. Returns the best matching tools.',
+    },
+    toolNames: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Exact names of tools to discover.',
+    },
+  },
+  anyOf: [
+    {
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+    },
+    {
+      type: 'object',
+      properties: {
+        toolNames: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['toolNames'],
+    },
+  ],
 }

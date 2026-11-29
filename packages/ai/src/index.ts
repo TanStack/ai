@@ -540,6 +540,7 @@ export type { Scope } from './scope'
 
 export {
   firstSentence,
+  lazySearchInputSchema,
   renderLazyCatalogEntry,
   searchLazyTools,
 } from './activities/chat/tools/lazy-tools'

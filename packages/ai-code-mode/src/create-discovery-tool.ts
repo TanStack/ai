@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  lazySearchInputSchema,
   renderLazyCatalogEntry,
   searchLazyTools,
   toolDefinition,
@@ -18,29 +19,6 @@ const discoverInputSchema = z.object({
         'and "fetchStocks" resolve.',
     ),
 })
-
-/** Input for `catalog: 'search'`: a query, exact names, or both. */
-const discoverSearchInputSchema = z
-  .object({
-    query: z
-      .string()
-      .optional()
-      .describe(
-        'What you need to do, in a few words. Returns the best matching functions.',
-      ),
-    toolNames: z
-      .array(z.string())
-      .optional()
-      .describe(
-        'Exact function names to discover. The external_ prefix is optional.',
-      ),
-  })
-  .refine(
-    (value) =>
-      Boolean(value.query?.trim()) ||
-      Boolean(value.toolNames && value.toolNames.length > 0),
-    { message: 'Pass a query or toolNames.' },
-  )
 
 const discoverOutputSchema = z.object({
   tools: z.array(
@@ -118,10 +96,10 @@ export function createDiscoveryTool(
     const q = query?.trim() ?? ''
     if (search && !q && names.size === 0) {
       errors.push('Pass a query or toolNames.')
-    } else if (q) {
+    } else if (search && q) {
       const found = searchLazyTools(lazyTools, q)
       if (found.length === 0) {
-        errors.push(`No functions match '${q}'. Try other words.`)
+        errors.push(`No functions match '${q.slice(0, 80)}'. Try other words.`)
       }
       for (const tool of found) names.add(tool.name)
     }
@@ -156,7 +134,7 @@ export function createDiscoveryTool(
         `pass a query that says what you need to do, and get the best matching ` +
         `functions with their full TypeScript signatures. You can also pass ` +
         `exact names (the external_ prefix is optional).`,
-      inputSchema: discoverSearchInputSchema,
+      inputSchema: lazySearchInputSchema,
       outputSchema: discoverOutputSchema,
     }).server(discover)
   }
