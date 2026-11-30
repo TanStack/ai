@@ -4,7 +4,6 @@ import {
   createSignal,
   on,
   onCleanup,
-  onMount,
   untrack,
 } from 'solid-js'
 
@@ -18,6 +17,7 @@ import type {
   StructuredOutputPart,
 } from '@tanstack/ai-client'
 import type {
+  AnyActivityTypeDefinition,
   AnyClientTool,
   InterruptDefinition,
   InferSchemaType,
@@ -41,9 +41,11 @@ export function useChat<
   const TInterrupts extends ReadonlyArray<
     InterruptDefinition<any, any, any, any>
   > = readonly [],
+  const TActivities extends ReadonlyArray<AnyActivityTypeDefinition> =
+    readonly [],
 >(
-  options: UseChatOptions<TTools, TSchema, TContext, TInterrupts>,
-): UseChatReturn<TTools, TSchema, TInterrupts> {
+  options: UseChatOptions<TTools, TSchema, TContext, TInterrupts, TActivities>,
+): UseChatReturn<TTools, TSchema, TInterrupts, TActivities> {
   // The hook's identity is its `threadId`. Reload with the same `threadId`
   // restores the same conversation.
 
@@ -68,7 +70,9 @@ export function useChat<
     const transport = options.connection
       ? { connection: options.connection }
       : { fetcher: options.fetcher }
-    const instance = new ChatClient<TTools, TContext, TInterrupts>({
+    // ponytail: `activities` only types `messages`. The client does not read
+    // it, so it is not passed on.
+    return new ChatClient<TTools, TContext, TInterrupts, TActivities>({
       devtoolsBridgeFactory: createChatDevtoolsBridge,
       ...transport,
       ...(options.initialMessages !== undefined && {
@@ -127,7 +131,6 @@ export function useChat<
         options.onInterruptStateChange?.(nextInterruptState, context)
       },
     })
-    return instance
   }
   // Rebuild the client only when `threadId` changes. `on` runs `createClient`
   // untracked, so a reactive `forwardedProps` change does not start a
@@ -167,11 +170,20 @@ export function useChat<
     if (tools !== undefined) client().updateOptions({ tools })
   })
 
+  // Track which client instance we subscribed so initial `live: false` never
+  // calls `unsubscribe()` and cancels an in-flight resume.
+  let subscribedClient: ChatClient<
+    TTools,
+    TContext,
+    TInterrupts,
+    TActivities
+  > | null = null
+
   // Apply initial live mode immediately on hook creation.
   if (options.live) {
-    client().subscribe()
-  } else {
-    client().unsubscribe()
+    const target = client()
+    target.subscribe()
+    subscribedClient = target
   }
 
   // First paint must see constructor hydration (sync store / resume snapshot)
@@ -180,34 +192,33 @@ export function useChat<
   setSnapshot(client().getSnapshot())
 
   createEffect(() => {
+    const target = client()
     if (options.live) {
-      client().subscribe()
-    } else {
-      client().unsubscribe()
+      target.subscribe()
+      subscribedClient = target
+    } else if (subscribedClient === target) {
+      target.unsubscribe()
+      subscribedClient = null
     }
   })
 
-  onMount(() => {
-    // START TAILING HERE, not in the constructor. A client is idle until a view
-    // attaches it, so a client that gets built and thrown away never opens a
-    // connection — an unreachable stream would hold one of the browser's ~6
-    // connections per origin until the page reloaded.
-    client().attach()
-    client().mountDevtools()
-  })
-
-  // Cleanup on unmount: stop any in-flight requests.
-  onCleanup(() => {
-    // Release the connection first: `detach` is the counterpart of the `attach`
-    // above, and it keeps the transcript and resume pointer so a later mount can
-    // pick the run back up from the durable log.
-    client().detach()
-    if (options.live) {
-      client().unsubscribe()
-    } else {
-      client().stop()
-    }
-    client().dispose()
+  // Attach on client mount and on every threadId swap. Detach and dispose
+  // without calling `stop()` so durable runs and pending interrupts survive
+  // navigation and thread switching.
+  createEffect(() => {
+    const target = client()
+    untrack(() => {
+      target.attach()
+      target.mountDevtools()
+    })
+    onCleanup(() => {
+      target.detach()
+      if (subscribedClient === target) {
+        target.unsubscribe()
+        subscribedClient = null
+      }
+      target.dispose()
+    })
   })
 
   // Callback options are read through `options.xxx` at call time, so reactive
@@ -255,6 +266,9 @@ export function useChat<
   }) => {
     await client().addToolResult(result)
   }
+
+  const respondToSandboxApproval = (approvalId: string, granted: boolean) =>
+    client().respondToSandboxApproval(approvalId, granted)
 
   const cancelQueued = (id: string) => client().cancelQueued(id)
 
@@ -349,6 +363,7 @@ export function useChat<
     setMessages: setMessagesManually,
     clear,
     addToolResult,
+    respondToSandboxApproval,
     cancelQueued,
     runId: pick('runId'),
     interrupts,
@@ -360,5 +375,5 @@ export function useChat<
     resumeInterruptsUnsafe,
     partial,
     final,
-  } as unknown as UseChatReturn<TTools, TSchema, TInterrupts>
+  } as unknown as UseChatReturn<TTools, TSchema, TInterrupts, TActivities>
 }
