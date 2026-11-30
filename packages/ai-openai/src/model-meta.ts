@@ -2739,7 +2739,7 @@ const GPT_6_1_TERRA_PRO = {
       normal: 5,
     },
   },
-  reasoning: EFFORT_NONE_LOW_TO_MAX,
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
     OpenAIStructuredOutputOptions &

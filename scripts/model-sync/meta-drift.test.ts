@@ -7,13 +7,16 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { OPENAI_MODEL_REASONING } from '../../packages/ai-openai/src/model-meta'
 import { toNativeProviderId } from './ids'
+import { formatReasoningShape, openAIReasoningShape } from './reasoning-shapes'
 
 const ROOT = resolve(__dirname, '../..')
 
 interface CatalogModel {
   id: string
   supported_parameters?: Array<string>
+  reasoning?: { supported_efforts?: Array<string> }
 }
 
 const catalog: Array<CatalogModel> = JSON.parse(
@@ -58,7 +61,7 @@ function typeMapEntry(file: string, typeName: string, constName: string) {
 }
 
 /** The catalog row of a model. A `:batch` or `:free` row counts when it is the only one. */
-function catalogParams(provider: 'openai' | 'anthropic', model: string) {
+function catalogRow(provider: 'openai' | 'anthropic', model: string) {
   const rows = catalog.filter(
     (row) =>
       row.id.startsWith(`${provider}/`) &&
@@ -67,8 +70,7 @@ function catalogParams(provider: 'openai' | 'anthropic', model: string) {
         provider,
       ) === model,
   )
-  return (rows.find((row) => !row.id.includes(':')) ?? rows[0])
-    ?.supported_parameters
+  return rows.find((row) => !row.id.includes(':')) ?? rows[0]
 }
 
 const PROVIDERS = [
@@ -88,8 +90,9 @@ describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
   const all = readModels(config.file)
   // Models that OpenRouter does not list cannot be checked here.
   const models = all.flatMap((meta) => {
-    const params = catalogParams(config.provider, meta.model)
-    return params ? [{ ...meta, params }] : []
+    const row = catalogRow(config.provider, meta.model)
+    const params = row?.supported_parameters
+    return row && params ? [{ ...meta, row, params }] : []
   })
 
   it('reads every model constant of the file', () => {
@@ -110,6 +113,24 @@ describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
       .filter((model) => !EXCEPTIONS[`${config.provider}:${model}:reasoning`])
     expect(missing).toEqual([])
   })
+
+  // The sync writes this shape for a new model, so a hand-kept one must match.
+  it.runIf(config.provider === 'openai')(
+    'has the reasoning levels that OpenRouter lists',
+    () => {
+      const wrong = models.flatMap((meta) => {
+        const expected = openAIReasoningShape(
+          meta.row.reasoning?.supported_efforts,
+        )
+        if (!expected) return []
+        const actual = OPENAI_MODEL_REASONING[meta.model]
+        const got = actual ? formatReasoningShape(actual) : 'none'
+        const want = formatReasoningShape(expected)
+        return got === want ? [] : [`${meta.model}: ${got}, want ${want}`]
+      })
+      expect(wrong).toEqual([])
+    },
+  )
 
   it.runIf(config.provider === 'anthropic')(
     'has sampling options only for models that OpenRouter says take them',

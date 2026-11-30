@@ -246,10 +246,10 @@ describe('OpenAI per-model chat modelOptions gating', () => {
   })
 
   describe.each(['gpt-6.1-terra', 'gpt-6.1-terra-pro'] as const)(
-    '%s — reasoning none to max',
+    '%s — reasoning low to max',
     (model) => {
       it('accepts its reasoning levels', () => {
-        for (const reasoning of ['off', 'low', 'max'] as const) {
+        for (const reasoning of ['low', 'max'] as const) {
           chat({
             threadId: 'thread-1',
             adapter: openaiText(model),
@@ -260,6 +260,23 @@ describe('OpenAI per-model chat modelOptions gating', () => {
       })
     },
   )
+
+  it('gpt-6.1-terra can turn reasoning off, gpt-6.1-terra-pro cannot', () => {
+    const messages = [{ role: 'user' as const, content: 'hi' }]
+    chat({
+      threadId: 'thread-1',
+      adapter: openaiText('gpt-6.1-terra'),
+      messages,
+      reasoning: 'off',
+    })
+    chat({
+      threadId: 'thread-1',
+      adapter: openaiText('gpt-6.1-terra-pro'),
+      messages,
+      // @ts-expect-error - OpenRouter lists no 'none' effort for gpt-6.1-terra-pro
+      reasoning: 'off',
+    })
+  })
 
   describe('sampling options and reasoning', () => {
     const messages = [{ role: 'user' as const, content: 'hi' }]
