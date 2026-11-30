@@ -507,7 +507,10 @@ function shouldPreserveTrailingAssistant(
     }
   }
   if (!hasToolOrSubagent) return false
+  // A reasoning chunk's messageId names the thinking step, not the assistant
+  // message, so it cannot show that the replay builds a different message.
   if (
+    !chunk.type.startsWith('REASONING_') &&
     'messageId' in chunk &&
     typeof chunk.messageId === 'string' &&
     chunk.messageId !== '' &&
@@ -2664,6 +2667,15 @@ export class ChatClient<
       const connectTimer = setTimeout(() => {
         if (!attached) controller.abort()
       }, REJOIN_CONNECT_DEADLINE_MS)
+      // The replay starts the run over. Stream state from an earlier pass
+      // over it would send chunks to rows that hydration or the drop removed.
+      this.processor.prepareAssistantMessage()
+      // Captured before the replay: chunks before the first rebuild trigger
+      // (reasoning start with metadata) can already append the replay's own
+      // assistant message, which must survive the drop.
+      const hydrated = this.processor.getMessages().at(-1)
+      const hydratedAssistantId =
+        hydrated?.role === 'assistant' ? hydrated.id : undefined
       try {
         for await (const chunk of joinRun(
           runId,
@@ -2677,7 +2689,9 @@ export class ChatClient<
           }
           if (!rebuilt && rebuildsAssistantMessage(chunk)) {
             rebuilt = true
-            this.dropTrailingInFlightAssistant(runId, chunk)
+            if (hydratedAssistantId !== undefined) {
+              this.dropHydratedAssistant(hydratedAssistantId, runId, chunk)
+            }
           }
           if (chunk.type === 'RUN_ERROR') {
             sawRunError = true
@@ -2753,22 +2767,27 @@ export class ChatClient<
   }
 
   /**
-   * Drop a hydrated, still-in-flight assistant turn so a resume replay can
-   * rebuild it cleanly. Preserves earlier settled assistant turns (such as an
-   * interrupted turn with tool calls when joining a continuation run).
+   * Drop the hydrated, still-in-flight assistant turn so a resume replay can
+   * rebuild it cleanly. `id` is the trailing assistant message from before the
+   * replay (the shape a reload-mid-stream leaves); a thread whose last turn was
+   * a user message (run never produced, or already settled) has none to drop.
+   * Preserves a settled earlier turn (such as an interrupted turn with tool
+   * calls when joining a continuation run).
    */
-  private dropTrailingInFlightAssistant(
+  private dropHydratedAssistant(
+    id: string,
     joinedRunId: string,
     chunk: StreamChunk,
   ): void {
     const messages = this.processor.getMessages()
-    const last = messages[messages.length - 1]
+    const hydrated = messages.find((message) => message.id === id)
     if (
-      last &&
-      last.role === 'assistant' &&
-      !shouldPreserveTrailingAssistant(last, joinedRunId, chunk)
+      hydrated &&
+      !shouldPreserveTrailingAssistant(hydrated, joinedRunId, chunk)
     ) {
-      this.processor.setMessages(messages.slice(0, -1))
+      this.processor.setMessages(
+        messages.filter((message) => message !== hydrated),
+      )
     }
   }
 
