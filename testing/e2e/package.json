@@ -101,6 +101,6 @@
     "@vitejs/plugin-react": "^6.3.0",
     "miniflare": "^4.20260609.0",
     "typescript": "5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }
