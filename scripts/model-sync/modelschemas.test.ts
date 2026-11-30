@@ -11,7 +11,18 @@ function clientReturning(respond: (provider: string) => Response) {
   })
 }
 
-const row = (rawId: string) => ({ rawId, firstSeenAt: 1, deprecatedAt: null })
+const row = (rawId: string) => ({
+  rawId,
+  activity: 'chat',
+  firstSeenAt: 1,
+  deprecatedAt: null,
+  contextWindow: null,
+  maxOutput: null,
+  modalities: null,
+  capabilities: null,
+  reasoning: null,
+  serverTools: null,
+})
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {

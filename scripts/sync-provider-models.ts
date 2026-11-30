@@ -3,8 +3,9 @@
  *
  * For each synced provider, this script:
  * 1. Lists that provider's models from modelschemas (`@modelschemas/client`)
- * 2. Uses the native row's limits, modalities, and capabilities. A field the
- *    row leaves empty stays empty, and a row with no modalities is skipped
+ * 2. Uses the native row's limits, modalities, capabilities and server tools.
+ *    A field the row leaves `null` writes nothing, and a row that does not
+ *    state text output for text or media input is skipped
  * 3. Identifies models missing from the provider's model-meta.ts
  * 4. Generates and inserts new model constants, array entries, and type map entries
  *
@@ -31,12 +32,8 @@ import { execFileSync } from 'node:child_process'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  alreadySynced,
-  outputsText,
-  selectNativeInserts,
-} from './model-sync/catalog'
-import type { CatalogModel, SyncModel } from './model-sync/catalog'
+import { alreadySynced, selectNativeInserts } from './model-sync/catalog'
+import type { CatalogModel } from './model-sync/catalog'
 import { toModelConstName } from './model-sync/ids'
 import {
   applyChatModelCatalogInserts,
@@ -44,6 +41,7 @@ import {
 } from './model-sync/native-insert'
 import { createSyncClient, fetchSyncCatalogs } from './model-sync/modelschemas'
 import {
+  SYNCED_PROVIDERS,
   buildAnthropicProviderOptionsType,
   buildProviderSupportsBody,
 } from './model-sync/provider-supports'
@@ -96,14 +94,10 @@ interface ProviderConfig {
   referenceSatisfies: string
   /** The type string for provider options map entries */
   referenceProviderOptionsEntry: string
-  /** Whether this provider has both name AND id fields */
-  hasBothNameAndId: boolean
   /** Whether the provider options type is a mapped type (skip insertion) */
   providerOptionsIsMappedType: boolean
   /** Raw-id prefixes to always skip */
   skipPatterns: Array<string>
-  /** Activities to insert. `null` means the catalog left activity unset. */
-  acceptedActivities: Array<string | null>
   outputTokenField: 'max_output_tokens' | 'max_completion_tokens'
 }
 
@@ -122,16 +116,8 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
       'ModelMeta<OpenAIBaseOptions & OpenAIStructuredOutputOptions & OpenAIToolsOptions & OpenAIStreamingOptions & OpenAIMetadataOptions>',
     referenceProviderOptionsEntry:
       'OpenAIBaseOptions & OpenAIStructuredOutputOptions & OpenAIToolsOptions & OpenAIStreamingOptions & OpenAIMetadataOptions',
-    hasBothNameAndId: false,
     providerOptionsIsMappedType: false,
-    skipPatterns: [
-      'gpt-3.5-', // Legacy GPT-3.5 models
-      'gpt-4-', // Legacy GPT-4 base models (not 4.1+)
-      'gpt-4o', // GPT-4o variants (4o, 4o-mini, 4o-audio, etc.)
-      'gpt-oss-', // Open-source/experimental models
-      'chatgpt-', // ChatGPT branded models
-    ],
-    acceptedActivities: ['chat'],
+    skipPatterns: ['gpt-4o'],
     outputTokenField: 'max_output_tokens',
   },
   anthropic: {
@@ -150,10 +136,8 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
       'ModelMeta<AnthropicContainerOptions & AnthropicContextManagementOptions & AnthropicMCPOptions & AnthropicServiceTierOptions & AnthropicStopSequencesOptions & AnthropicToolChoiceOptions & AnthropicSamplingOptions>',
     referenceProviderOptionsEntry:
       'AnthropicContainerOptions & AnthropicContextManagementOptions & AnthropicMCPOptions & AnthropicServiceTierOptions & AnthropicStopSequencesOptions & AnthropicToolChoiceOptions & AnthropicSamplingOptions',
-    hasBothNameAndId: true,
     providerOptionsIsMappedType: false,
     skipPatterns: [],
-    acceptedActivities: ['chat'],
     outputTokenField: 'max_output_tokens',
   },
   gemini: {
@@ -170,12 +154,10 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
       'ModelMeta<GeminiToolConfigOptions & GeminiSafetyOptions & GeminiCommonConfigOptions & GeminiCachedContentOptions & GeminiStructuredOutputOptions>',
     referenceProviderOptionsEntry:
       'GeminiToolConfigOptions & GeminiSafetyOptions & GeminiCommonConfigOptions & GeminiCachedContentOptions & GeminiStructuredOutputOptions',
-    hasBothNameAndId: false,
     providerOptionsIsMappedType: false,
     skipPatterns: [
-      'gemma-', // Gemma open-source models (not Gemini API models)
+      'gemma-', // Gemma open-weights models, not Gemini models
     ],
-    acceptedActivities: ['chat'],
     outputTokenField: 'max_output_tokens',
   },
   grok: {
@@ -190,10 +172,8 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     validInputModalities: ['text', 'image', 'audio', 'video', 'document'],
     referenceSatisfies: 'ModelMeta',
     referenceProviderOptionsEntry: 'GrokProviderOptions',
-    hasBothNameAndId: false,
     providerOptionsIsMappedType: true,
     skipPatterns: [],
-    acceptedActivities: ['chat'],
     outputTokenField: 'max_output_tokens',
   },
   groq: {
@@ -208,10 +188,8 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     validInputModalities: ['text', 'image', 'audio'],
     referenceSatisfies: 'ModelMeta<GroqTextProviderOptions>',
     referenceProviderOptionsEntry: 'GroqTextProviderOptions',
-    hasBothNameAndId: false,
     providerOptionsIsMappedType: true,
-    skipPatterns: ['whisper-', 'canopylabs/'],
-    acceptedActivities: [null, 'chat'],
+    skipPatterns: [],
     outputTokenField: 'max_completion_tokens',
   },
   mistral: {
@@ -225,21 +203,16 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     validInputModalities: ['text', 'image', 'audio', 'document'],
     referenceSatisfies: 'ModelMeta<MistralTextProviderOptions>',
     referenceProviderOptionsEntry: 'MistralTextProviderOptions',
-    hasBothNameAndId: false,
     providerOptionsIsMappedType: false,
     skipPatterns: [
-      'mistral-embed',
-      'codestral-embed',
-      'mistral-ocr',
-      'mistral-moderation',
       'voxtral-',
       'mistral-vibe',
-      'mistral-code-fim',
       'mistral-code-',
+      // ponytail: prefixes for hosted third-party models, because
+      // @modelschemas/client does not type `maker` yet.
       'glm-',
       'zai-',
     ],
-    acceptedActivities: [null, 'chat'],
     outputTokenField: 'max_completion_tokens',
   },
   byteplus: {
@@ -253,10 +226,8 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     validInputModalities: ['text', 'image', 'audio', 'video', 'document'],
     referenceSatisfies: 'ModelMeta',
     referenceProviderOptionsEntry: 'BytePlusTextProviderOptions',
-    hasBothNameAndId: false,
     providerOptionsIsMappedType: true,
     skipPatterns: [],
-    acceptedActivities: ['chat'],
     outputTokenField: 'max_output_tokens',
   },
 }
@@ -273,37 +244,27 @@ const MODALITY_MAP: Record<string, InputModality> = {
 }
 
 function mapInputModalities(modalities: Array<string>): Array<InputModality> {
-  const mapped = modalities
+  return modalities
     .map((m) => MODALITY_MAP[m.toLowerCase()])
     .filter((m): m is InputModality => m !== undefined)
-  if (!mapped.includes('text')) {
-    mapped.unshift('text')
-  }
-  return mapped
-}
-
-function anthropicOptionsType(model: SyncModel): string {
-  return buildAnthropicProviderOptionsType({
-    supportedParameters: model.supportedParameters,
-  })
 }
 
 function providerOptionsEntryFor(
-  model: SyncModel,
+  model: CatalogModel,
   provider: SyncedProvider,
   config: ProviderConfig,
 ): string {
-  if (provider === 'anthropic') return anthropicOptionsType(model)
+  if (provider === 'anthropic') return buildAnthropicProviderOptionsType(model)
   return config.referenceProviderOptionsEntry
 }
 
 function satisfiesClause(
-  model: SyncModel,
+  model: CatalogModel,
   provider: SyncedProvider,
   config: ProviderConfig,
 ): string {
   if (provider === 'anthropic') {
-    return `ModelMeta<${anthropicOptionsType(model)}>`
+    return `ModelMeta<${buildAnthropicProviderOptionsType(model)}>`
   }
   return config.referenceSatisfies
 }
@@ -343,27 +304,27 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && 'code' in error
 }
 
-async function writeLastRunTimestamp(): Promise<void> {
-  const now = Math.floor(Date.now() / 1000)
+async function writeLastRunTimestamp(now: number): Promise<void> {
   await writeFile(LAST_RUN_FILE, String(now) + '\n', 'utf-8')
 }
 
 function generateModelConstant(
-  model: SyncModel,
+  model: CatalogModel,
   provider: SyncedProvider,
   config: ProviderConfig,
 ): string {
-  const constName = toModelConstName(model.nativeId)
+  // `toModelConstName` throws on an id that is not safe to write into source.
+  const constName = toModelConstName(model.rawId)
 
-  const inputModalities = mapInputModalities(model.inputModalities).filter(
-    (m) => config.validInputModalities.includes(m),
-  )
+  const inputModalities = mapInputModalities(
+    model.modalities?.input ?? [],
+  ).filter((m) => config.validInputModalities.includes(m))
 
   const lines: Array<string> = []
   lines.push(`const ${constName} = {`)
-  lines.push(`  name: '${model.nativeId}',`)
-  if (config.hasBothNameAndId) {
-    lines.push(`  id: '${model.nativeId}',`)
+  lines.push(`  name: '${model.rawId}',`)
+  if (config.arrayRef === '.id') {
+    lines.push(`  id: '${model.rawId}',`)
   }
   if (isPositive(model.contextWindow)) {
     lines.push(
@@ -376,15 +337,7 @@ function generateModelConstant(
     )
   }
   lines.push(`  supports: {`)
-  lines.push(
-    buildProviderSupportsBody({
-      provider,
-      inputModalities,
-      outputModalities: model.outputModalities,
-      supportedParameters: model.supportedParameters,
-      reasoningMandatory: model.reasoningMandatory,
-    }),
-  )
+  lines.push(buildProviderSupportsBody({ provider, model, inputModalities }))
   lines.push(`  },`)
   lines.push(`} as const satisfies ${satisfiesClause(model, provider, config)}`)
   return lines.join('\n')
@@ -399,7 +352,7 @@ function formatNumber(n: number): string {
   return n.toLocaleString('en-US').replaceAll(',', '_')
 }
 
-/** Packages the fetch scripts changed, so the changeset covers them too. */
+/** Every package with a changed file: this sync's and the fetch scripts'. */
 function detectChangedPackages(): Set<string> {
   const diff = execFileSync(
     'git',
@@ -413,14 +366,14 @@ function detectChangedPackages(): Set<string> {
   return changed
 }
 
+/** The provider's model-meta with its new models, or `null` when it has none. */
 async function syncModelMeta(
   provider: SyncedProvider,
-  config: ProviderConfig,
-  catalogs: Record<SyncedProvider, Array<CatalogModel>>,
+  rows: Array<CatalogModel>,
   cutoffTimestamp: number,
-): Promise<number> {
+): Promise<{ content: string; added: number } | null> {
+  const config = PROVIDER_MAP[provider]
   console.log(`\nProcessing provider: ${provider}`)
-  const rows = catalogs[provider]
   console.log(`  Found ${rows.length} modelschemas models for '${provider}'`)
 
   let content = await readFile(config.metaFile, 'utf-8')
@@ -433,7 +386,7 @@ async function syncModelMeta(
   const { inserts, skipped } = selectNativeInserts(
     rows,
     { ...config, provider, cutoffTimestamp },
-    (nativeId) => alreadySynced(nativeId, existingIds, existingConstNames),
+    (rawId) => alreadySynced(rawId, existingIds, existingConstNames),
   )
   const skipCounts = Object.entries(skipped)
     .map(([reason, count]) => `${reason}=${count}`)
@@ -442,34 +395,29 @@ async function syncModelMeta(
 
   if (inserts.length === 0) {
     console.log('  No new models to add.')
-    return 0
+    return null
   }
 
   console.log(`  Adding ${inserts.length} new models:`)
-  for (const { model } of inserts) {
-    console.log(`    - ${model.nativeId} (${toModelConstName(model.nativeId)})`)
+  for (const model of inserts) {
+    console.log(`    - ${model.rawId} (${toModelConstName(model.rawId)})`)
   }
 
   content = insertConstants(
     content,
-    inserts.map(({ model }) => generateModelConstant(model, provider, config)),
+    inserts.map((model) => generateModelConstant(model, provider, config)),
   )
   content = applyChatModelCatalogInserts(
     content,
     config,
-    inserts
-      .filter(({ model, activity }) => outputsText(model, activity))
-      .map(({ model }) => ({
-        constName: toModelConstName(model.nativeId),
-        providerOptionsEntry: providerOptionsEntryFor(model, provider, config),
-        hasMaxOutputTokens: isPositive(model.maxOutput),
-        acceptsCombinedToolsAndSchema: !model.nativeId.endsWith('-fast'),
-      })),
+    inserts.map((model) => ({
+      constName: toModelConstName(model.rawId),
+      providerOptionsEntry: providerOptionsEntryFor(model, provider, config),
+      hasMaxOutputTokens: isPositive(model.maxOutput),
+      acceptsCombinedToolsAndSchema: !model.rawId.endsWith('-fast'),
+    })),
   )
-
-  await writeFile(config.metaFile, content, 'utf-8')
-  console.log(`  Wrote updated file: ${config.metaFile}`)
-  return inserts.length
+  return { content, added: inserts.length }
 }
 
 async function main() {
@@ -480,7 +428,7 @@ async function main() {
     .toISOString()
     .split('T')[0]
   console.log(
-    `Model age cutoff: ${cutoffDate} (skipping models created before this date)`,
+    `Model age cutoff: ${cutoffDate} (skipping models released, or first seen, before this date)`,
   )
 
   const catalogs = await fetchSyncCatalogs(createSyncClient())
@@ -489,32 +437,35 @@ async function main() {
     .join(', ')
   console.log(`Fetched modelschemas catalogs: ${counts}`)
 
-  const changedPackages = new Set<string>()
+  // Build every file before writing any. A provider that throws then leaves
+  // no half-written sync behind for the workflow to commit.
+  const writes: Array<{ metaFile: string; content: string }> = []
   let totalAdded = 0
-  for (const [provider, config] of Object.entries(PROVIDER_MAP) as Array<
-    [SyncedProvider, ProviderConfig]
-  >) {
-    const added = await syncModelMeta(
+  for (const provider of SYNCED_PROVIDERS) {
+    const result = await syncModelMeta(
       provider,
-      config,
-      catalogs,
+      catalogs[provider],
       cutoffTimestamp,
     )
-    totalAdded += added
-    if (added > 0) changedPackages.add(config.packageName)
+    if (!result) continue
+    totalAdded += result.added
+    writes.push({
+      metaFile: PROVIDER_MAP[provider].metaFile,
+      content: result.content,
+    })
   }
 
+  for (const { metaFile, content } of writes) {
+    await writeFile(metaFile, content, 'utf-8')
+    console.log(`Wrote updated file: ${metaFile}`)
+  }
   console.log(`\nDone. Added ${totalAdded} new models total.`)
 
-  await writeLastRunTimestamp()
+  await writeLastRunTimestamp(now)
 
-  const allChangedPackages = detectChangedPackages()
-  for (const pkg of changedPackages) {
-    allChangedPackages.add(pkg)
-  }
-
-  if (allChangedPackages.size > 0) {
-    await createChangeset(allChangedPackages)
+  const changedPackages = detectChangedPackages()
+  if (changedPackages.size > 0) {
+    await createChangeset(changedPackages)
   }
 }
 

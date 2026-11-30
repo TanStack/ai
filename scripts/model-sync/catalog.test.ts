@@ -1,303 +1,152 @@
 import { describe, expect, it } from 'vitest'
 import {
   alreadySynced,
-  hasImageOutput,
-  outputsText,
   parseCatalogModels,
+  reasons,
   selectNativeInserts,
   skipNativeModelReason,
-  toSyncModel,
 } from './catalog'
-import type { CatalogModel } from './catalog'
+import type { CatalogModel, NativeInsertRules } from './catalog'
+
+const cutoff = 1_000
 
 function native(overrides: Partial<CatalogModel> = {}): CatalogModel {
   return {
-    provider: 'anthropic',
-    rawId: 'claude-sonnet-5',
+    rawId: 'model-a',
     activity: 'chat',
-    firstSeenAt: 1_780_000_000,
+    firstSeenAt: cutoff + 1,
     deprecatedAt: null,
-    contextWindow: null,
-    maxOutput: null,
-    inputModalities: ['text'],
-    outputModalities: ['text'],
-    capabilities: [],
-    reasoningMandatory: false,
+    contextWindow: 200_000,
+    maxOutput: 8_000,
+    modalities: { input: ['text'], output: ['text'] },
+    capabilities: { tools: true },
+    reasoning: null,
+    serverTools: null,
     ...overrides,
   }
 }
 
-describe('parseCatalogModels', () => {
-  it('reads modelschemas listModels payloads and drops rows without rawId', () => {
-    const models = parseCatalogModels({
-      count: 2,
-      models: [
-        {
-          provider: 'openai',
-          rawId: 'gpt-5',
-          activity: 'chat',
-          contextWindow: 400_000,
-          maxOutput: 128_000,
-          modalities: { input: ['text', 'image'], output: ['text'] },
-          capabilities: { tools: true, reasoning: true, temperature: false },
-          firstSeenAt: 1_754_425_777,
-          deprecatedAt: null,
-        },
-        { provider: 'openai', activity: 'chat' },
-      ],
-    })
-    expect(models).toHaveLength(1)
-    expect(models[0]).toMatchObject({
-      rawId: 'gpt-5',
-      contextWindow: 400_000,
-      inputModalities: ['text', 'image'],
-      capabilities: ['tools', 'reasoning'],
-    })
-  })
-
-  it('maps BytePlus object capabilities onto supported_parameters', () => {
-    const models = parseCatalogModels({
-      models: [
-        {
-          rawId: 'deepseek-v4-pro-ga-260813',
-          activity: 'chat',
-          firstSeenAt: 1_790_000_000,
-          deprecatedAt: null,
-          capabilities: {
-            tools: { function_calling: true },
-            structured_outputs: { json_schema: false, json_object: false },
-            maxReasoningTokens: 393216,
-          },
-        },
-      ],
-    })
-    expect(models[0]?.capabilities).toEqual([
-      'tools',
-      'tool_choice',
-      'reasoning',
-      'include_reasoning',
-    ])
-  })
+const rules = (
+  overrides: Partial<NativeInsertRules> = {},
+): NativeInsertRules => ({
+  provider: 'openai',
+  skipPatterns: [],
+  cutoffTimestamp: cutoff,
+  ...overrides,
 })
 
-describe('parseCatalogModels drift', () => {
-  const row = { rawId: 'm', firstSeenAt: 1, deprecatedAt: null }
-
-  it('reads reasoning.mandatory', () => {
-    const [model] = parseCatalogModels({
-      models: [{ ...row, reasoning: { mode: 'adaptive', mandatory: true } }],
-    })
-    expect(model?.reasoningMandatory).toBe(true)
+describe('parseCatalogModels', () => {
+  it('returns the rows of a valid payload', () => {
+    expect(parseCatalogModels({ models: [native()] })).toEqual([native()])
   })
 
-  it('throws when no row has a rawId', () => {
-    expect(() => parseCatalogModels({ models: [{ id: 'm' }] })).toThrow(
-      'none of 1 rows has a rawId',
+  it('throws on a payload with no models array', () => {
+    expect(() => parseCatalogModels({ data: [] })).toThrow('no models array')
+  })
+
+  // One bad row among good ones must throw. Each of these once passed as
+  // "no new models", or let a row past a check.
+  it.each([
+    ['rawId', { rawId: undefined }],
+    ['firstSeenAt', { firstSeenAt: null }],
+    ['firstSeenAt', { firstSeenAt: undefined }],
+    ['deprecatedAt', { deprecatedAt: '2026-01-01' }],
+    ['deprecatedAt', { deprecatedAt: undefined }],
+    ['activity', { activity: undefined }],
+    ['modalities', { modalities: undefined }],
+    ['modalities', { modalities: { input: 'text' } }],
+    ['capabilities', { capabilities: { tools: true, maxTokens: 4096 } }],
+    ['capabilities', { capabilities: { tools: { function_calling: true } } }],
+    ['serverTools', { serverTools: [{ type: 'web_search' }] }],
+    ['reasoning', { reasoning: true }],
+  ])('throws on one row with a bad %s', (field, bad) => {
+    const rows = [native(), { ...native({ rawId: 'model-b' }), ...bad }]
+    expect(() => parseCatalogModels({ models: rows })).toThrow(
+      `row 1 (${JSON.stringify('rawId' in bad ? undefined : 'model-b')}) has a missing or invalid '${field}'`,
     )
   })
-
-  it('throws when firstSeenAt is gone, so the age check cannot pass everything', () => {
-    expect(() =>
-      parseCatalogModels({ models: [{ rawId: 'm', deprecatedAt: null }] }),
-    ).toThrow('no row has a firstSeenAt')
-  })
-
-  it('throws when deprecatedAt is gone, so deprecated rows cannot pass', () => {
-    expect(() =>
-      parseCatalogModels({ models: [{ rawId: 'm', firstSeenAt: 1 }] }),
-    ).toThrow('no row has a deprecatedAt key')
-  })
-
-  it('accepts an empty models array', () => {
-    expect(parseCatalogModels({ models: [] })).toEqual([])
-  })
 })
 
-describe('toSyncModel', () => {
-  it('takes every field from the native row, and fills nothing', () => {
+describe('reasons', () => {
+  it('is true for a reasoning object or the per-model flag', () => {
     expect(
-      toSyncModel(
-        native({
-          rawId: 'grok-5',
-          provider: 'grok',
-          contextWindow: 2_000_000,
-          capabilities: ['tools'],
-        }),
-        'grok',
-      ),
-    ).toEqual({
-      nativeId: 'grok-5',
-      contextWindow: 2_000_000,
-      maxOutput: null,
-      inputModalities: ['text'],
-      outputModalities: ['text'],
-      supportedParameters: ['tools'],
-      reasoningMandatory: false,
+      reasons(native({ reasoning: { mode: 'effort', mandatory: false } })),
+    ).toBe(true)
+    expect(reasons(native({ capabilities: { reasoning: true } }))).toBe(true)
+  })
+
+  it('is false when only the endpoint accepts a reasoning parameter', () => {
+    const model = native({
+      capabilities: { reasoning_effort: true, include_reasoning: true },
     })
+    expect(reasons(model)).toBe(false)
   })
 })
 
 describe('skipNativeModelReason', () => {
-  const cutoff = 1_700_000_000
-
-  it('skips dated Anthropic snapshots, non-chat activity, and old rows', () => {
-    expect(
-      skipNativeModelReason(
-        native({ rawId: 'claude-haiku-4-5-20251001' }),
-        'anthropic',
-        [],
-        cutoff,
-        ['chat'],
-      ),
-    ).toBe('dated snapshot')
-    expect(
-      skipNativeModelReason(
-        native({ activity: 'image', rawId: 'grok-imagine-image' }),
-        'grok',
-        [],
-        cutoff,
-        ['chat'],
-      ),
-    ).toBe('activity image')
-    expect(
-      skipNativeModelReason(
-        native({ firstSeenAt: cutoff - 1 }),
-        'anthropic',
-        [],
-        cutoff,
-        ['chat'],
-      ),
-    ).toBe('too old')
+  it.each<[string, Partial<CatalogModel>, Partial<NativeInsertRules>]>([
+    ['deprecated', { deprecatedAt: 5 }, {}],
+    ['activity image', { activity: 'image' }, {}],
+    ['activity null', { activity: null }, {}],
+    ['no input modalities', { modalities: null }, {}],
+    [
+      'no input modalities',
+      { modalities: { input: [], output: ['text'] } },
+      {},
+    ],
+    ['no text output', { modalities: { input: ['text'] } }, {}],
+    [
+      'no text output',
+      { modalities: { input: ['text'], output: ['audio'] } },
+      {},
+    ],
+    [
+      'image output',
+      { modalities: { input: ['text'], output: ['text', 'image'] } },
+      {},
+    ],
+    ['skip pattern', { rawId: 'gpt-4o-mini' }, { skipPatterns: ['gpt-4o'] }],
+    [
+      'dated snapshot',
+      { rawId: 'claude-opus-4-5-20251101' },
+      { provider: 'anthropic' },
+    ],
+    ['too old', { firstSeenAt: cutoff - 1 }, {}],
+  ])('skips with %s', (reason, model, rule) => {
+    expect(skipNativeModelReason(native(model), rules(rule))).toBe(reason)
   })
 
-  it('keeps a current chat model', () => {
+  it('keeps a current chat model, and a dated id outside Anthropic', () => {
+    expect(skipNativeModelReason(native(), rules())).toBeNull()
     expect(
-      skipNativeModelReason(native(), 'anthropic', [], cutoff, ['chat']),
+      skipNativeModelReason(native({ rawId: 'gpt-9-20260101' }), rules()),
     ).toBeNull()
-  })
-
-  it('treats transcribe ids as non-chat even when activity is chat', () => {
-    expect(
-      skipNativeModelReason(
-        native({ rawId: 'gemini-3.5-transcribe', provider: 'gemini' }),
-        'gemini',
-        [],
-        cutoff,
-        ['chat'],
-      ),
-    ).toBe('non-chat family')
-  })
-
-  it('skips a row with no input modalities instead of guessing them', () => {
-    expect(
-      skipNativeModelReason(
-        native({ inputModalities: [] }),
-        'gemini',
-        [],
-        cutoff,
-        ['chat'],
-      ),
-    ).toBe('no modalities')
-  })
-
-  it('keeps Groq rows with no activity', () => {
-    expect(
-      skipNativeModelReason(
-        native({ activity: null, rawId: 'qwen/qwen3.8-27b' }),
-        'groq',
-        [],
-        cutoff,
-        [null],
-      ),
-    ).toBeNull()
-  })
-})
-
-describe('outputsText', () => {
-  it('treats empty modalities plus unset activity as chat', () => {
-    const model = toSyncModel(
-      native({
-        activity: null,
-        rawId: 'qwen/qwen3.8-27b',
-        outputModalities: [],
-      }),
-      'groq',
-    )
-    expect(outputsText(model, null)).toBe(true)
   })
 })
 
 describe('selectNativeInserts', () => {
-  const rules = {
-    provider: 'anthropic' as const,
-    skipPatterns: ['claude-legacy-'],
-    acceptedActivities: ['chat'],
-    cutoffTimestamp: 0,
-  }
-
-  it('inserts a new model with no price and no second source', () => {
-    const selection = selectNativeInserts(
-      [native({ rawId: 'claude-new-1' })],
-      rules,
-      () => false,
-    )
-    expect(selection.inserts.map(({ model }) => model.nativeId)).toEqual([
-      'claude-new-1',
-    ])
-  })
-
-  it('skips a model that is already in the file', () => {
-    const selection = selectNativeInserts(
-      [native({ rawId: 'claude-new-1' })],
-      rules,
-      () => true,
-    )
-    expect(selection.skipped).toEqual({ 'already synced': 1 })
-  })
-
-  it('counts every other skip by reason', () => {
+  it('inserts new rows and counts every skip by reason', () => {
     const selection = selectNativeInserts(
       [
-        native({ rawId: 'claude-art-1', outputModalities: ['image'] }),
-        native({ rawId: 'claude-old-1', deprecatedAt: 1 }),
-        native({ rawId: 'claude-sonnet-6:thinking' }),
-        native({ rawId: 'claude-legacy-2' }),
-        native({ rawId: 'claude-blank-1', inputModalities: [] }),
+        native({ rawId: 'new-model' }),
+        native({ rawId: 'known-model' }),
+        native({ rawId: 'old-a', firstSeenAt: 1 }),
+        native({ rawId: 'old-b', firstSeenAt: 1 }),
       ],
-      rules,
-      () => false,
+      rules(),
+      (rawId) => rawId === 'known-model',
     )
-    expect(selection.inserts).toEqual([])
-    expect(selection.skipped).toEqual({
-      'image output': 1,
-      deprecated: 1,
-      'routing variant': 1,
-      'skip pattern': 1,
-      'no modalities': 1,
-    })
+    expect(selection.inserts.map((model) => model.rawId)).toEqual(['new-model'])
+    expect(selection.skipped).toEqual({ 'already synced': 1, 'too old': 2 })
   })
 })
 
-describe('hasImageOutput / alreadySynced', () => {
-  it('treats image activity and image output as image models', () => {
-    expect(hasImageOutput(native({ activity: 'image' }))).toBe(true)
+describe('alreadySynced', () => {
+  it('matches a dotted id against a dashed one, and by constant name', () => {
     expect(
-      hasImageOutput(native({ outputModalities: ['image', 'text'] })),
+      alreadySynced('claude-opus-4.6', new Set(['claude-opus-4-6']), new Set()),
     ).toBe(true)
-    expect(hasImageOutput(native({ outputModalities: ['text'] }))).toBe(false)
-  })
-
-  it('matches existing ids with dots or dashes', () => {
-    expect(
-      alreadySynced(
-        'claude-sonnet-4.5',
-        new Set(['claude-sonnet-4-5']),
-        new Set(),
-      ),
-    ).toBe(true)
-    expect(
-      alreadySynced('gpt-5.6-luna', new Set(), new Set(['GPT_5_6_LUNA'])),
-    ).toBe(true)
-    expect(alreadySynced('gpt-5.6-luna', new Set(), new Set())).toBe(false)
+    expect(alreadySynced('gpt-5.2', new Set(), new Set(['GPT_5_2']))).toBe(true)
+    expect(alreadySynced('gpt-5.2', new Set(), new Set())).toBe(false)
   })
 })

@@ -3,134 +3,129 @@ import {
   buildAnthropicProviderOptionsType,
   buildProviderSupportsBody,
 } from './provider-supports'
+import type { CatalogModel } from './catalog'
+import type { SyncedProvider } from './provider-supports'
+
+function model(overrides: Partial<CatalogModel> = {}): CatalogModel {
+  return {
+    rawId: 'model-a',
+    activity: 'chat',
+    firstSeenAt: 1,
+    deprecatedAt: null,
+    contextWindow: null,
+    maxOutput: null,
+    modalities: { input: ['text'], output: ['text'] },
+    capabilities: null,
+    reasoning: null,
+    serverTools: null,
+    ...overrides,
+  }
+}
+
+const body = (provider: SyncedProvider, overrides: Partial<CatalogModel>) =>
+  buildProviderSupportsBody({
+    provider,
+    model: model(overrides),
+    inputModalities: ['text'],
+  })
 
 describe('buildProviderSupportsBody', () => {
-  it('lists the OpenAI server tools when the catalog accepts tools', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'openai',
-      inputModalities: ['text', 'image'],
-      supportedParameters: ['temperature', 'tools', 'response_format'],
+  it('writes only the server tools the row states, as adapter tool kinds', () => {
+    const openai = body('openai', {
+      capabilities: { tools: true, structured_outputs: true },
+      serverTools: ['web_search', 'computer', 'tool_search'],
     })
-    expect(body).toContain("'web_search'")
-    expect(body).toContain("'file_search'")
-    expect(body).toContain("'code_interpreter'")
-    expect(body).toContain("'mcp'")
-    expect(body).toContain("'computer_use', 'computer'")
-    expect(body).toContain("endpoints: ['chat', 'chat-completions']")
-    expect(body).toContain('function_calling')
-    expect(body).toContain('structured_outputs')
+    expect(openai).toContain(
+      "tools: ['web_search', 'computer_use', 'computer'],",
+    )
+    expect(openai).toContain(
+      "features: ['streaming', 'function_calling', 'structured_outputs'],",
+    )
+
+    expect(
+      body('anthropic', {
+        serverTools: [
+          'web_search_20250305',
+          'web_search_20260209',
+          'computer_20251124',
+          'mcp_toolset',
+        ],
+      }),
+    ).toContain("tools: ['web_search', 'computer', 'computer_use_20251124'],")
+
+    expect(
+      body('gemini', {
+        serverTools: ['googleSearch', 'urlContext', 'mcpServer'],
+      }),
+    ).toContain("tools: ['google_search', 'url_context'],")
   })
 
-  it('leaves OpenAI tools empty when the catalog has no tools param', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'openai',
-      inputModalities: ['text'],
-      supportedParameters: ['temperature'],
-    })
-    expect(body).toContain('tools: []')
-    expect(body).not.toContain("'computer'")
+  it('writes no tools when the row does not state them', () => {
+    for (const provider of ['openai', 'anthropic', 'gemini', 'grok'] as const) {
+      expect(body(provider, { capabilities: { tools: true } })).toContain(
+        'tools: [],',
+      )
+    }
   })
 
-  it('lists Anthropic server tools and budget-thinking flags', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'anthropic',
-      inputModalities: ['text', 'image', 'document'],
-      supportedParameters: ['max_tokens', 'temperature', 'tools'],
-    })
-    expect(body).toContain("'web_search'")
-    expect(body).toContain("'web_fetch'")
-    expect(body).toContain("'code_execution'")
-    expect(body).toContain("'computer', 'computer_toolset'")
-    expect(body).not.toContain("'computer_use'")
-    expect(body).toContain('extended_thinking: true')
-    expect(body).toContain('priority_tier: true')
-    expect(body).not.toContain('adaptive_thinking')
+  it('claims reasoning from the model, never from an endpoint parameter', () => {
+    const endpointOnly = {
+      capabilities: { tools: true, reasoning_effort: true },
+    }
+    expect(body('mistral', endpointOnly)).toContain(
+      "features: ['streaming', 'tools'],",
+    )
+    expect(body('grok', endpointOnly)).toContain(
+      "capabilities: ['tool_calling'],",
+    )
+    expect(body('gemini', endpointOnly)).not.toContain('thinking')
+
+    const reasoning = {
+      reasoning: { mode: 'effort' as const, mandatory: false },
+    }
+    expect(body('mistral', reasoning)).toContain("'reasoning'")
+    expect(body('gemini', reasoning)).toContain("capabilities: ['thinking'],")
   })
 
-  it('marks adaptive-only Anthropic models', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'anthropic',
-      inputModalities: ['text'],
-      supportedParameters: ['reasoning', 'tools'],
-      reasoningMandatory: true,
+  it('writes Groq features and no hosted tools', () => {
+    const groq = body('groq', {
+      capabilities: { tools: true, structured_outputs: true },
+      serverTools: ['browser_search'],
     })
-    expect(body).toContain('extended_thinking: false')
-    expect(body).toContain('adaptive_thinking: true')
+    expect(groq).toContain(
+      "features: ['streaming', 'tools', 'json_object', 'json_schema'],",
+    )
+    expect(groq).toContain('tools: [] as const')
+    expect(groq).not.toContain('browser_search')
   })
 
-  it('lists Gemini server tools', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'gemini',
-      inputModalities: ['text'],
-      supportedParameters: ['tools', 'include_reasoning'],
+  it('writes BytePlus output from an allow-list, and no structured outputs', () => {
+    const byteplus = body('byteplus', {
+      modalities: { input: ['text'], output: ['text', "x'] }, evil: ['"] },
+      capabilities: { tools: true, reasoning: true, structured_outputs: true },
     })
-    expect(body).toContain("'code_execution'")
-    expect(body).toContain("'google_search'")
-    expect(body).toContain("'url_context'")
-    expect(body).toContain('function_calling')
-    expect(body).toContain('thinking')
-  })
-
-  it('writes Groq features without copying hosted tools', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'groq',
-      inputModalities: ['text'],
-      supportedParameters: ['tools', 'structured_outputs'],
-    })
-    expect(body).toContain("endpoints: ['chat']")
-    expect(body).toContain('tools: [] as const')
-    expect(body).toContain("'json_schema'")
-    expect(body).not.toContain('browser_search')
-  })
-
-  it('writes BytePlus capabilities but leaves structured outputs to the probed list', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'byteplus',
-      inputModalities: ['text', 'image'],
-      outputModalities: ['text'],
-      supportedParameters: ['tools', 'reasoning', 'structured_outputs'],
-    })
-    expect(body).toContain('tool_calling')
-    expect(body).toContain('reasoning')
-    expect(body).toContain('tools: [] as const')
-    expect(body).not.toContain('structured_outputs')
-  })
-
-  it('lists Grok server tools', () => {
-    const body = buildProviderSupportsBody({
-      provider: 'grok',
-      inputModalities: ['text', 'image'],
-      supportedParameters: ['tools', 'include_reasoning'],
-    })
-    expect(body).toContain("'web_search'")
-    expect(body).toContain("'x_search'")
-    expect(body).toContain('tool_calling')
-    expect(body).toContain('reasoning')
+    expect(byteplus).toContain("output: ['text'],")
+    expect(byteplus).toContain("capabilities: ['reasoning', 'tool_calling'],")
+    expect(byteplus).not.toContain('evil')
+    expect(byteplus).not.toContain('structured_outputs')
   })
 })
 
 describe('buildAnthropicProviderOptionsType', () => {
-  it('uses max_tokens and no sampling when sampling is not listed', () => {
-    const type = buildAnthropicProviderOptionsType({
-      supportedParameters: ['max_tokens', 'reasoning', 'tools'],
-    })
+  it('uses max_tokens when no sampling flag is true', () => {
+    const type = buildAnthropicProviderOptionsType(
+      model({ capabilities: { temperature: false, reasoning: true } }),
+    )
     expect(type).toContain('AnthropicCacheControlOptions')
     expect(type).toContain('AnthropicMaxTokensOptions')
-    expect(type).not.toContain('AnthropicSamplingOptions')
+    expect(type).not.toMatch(/Sampling|Thinking|OutputConfig|Effort/)
   })
 
-  it('keeps sampling when temperature is listed', () => {
-    const type = buildAnthropicProviderOptionsType({
-      supportedParameters: ['temperature', 'top_p', 'top_k', 'max_tokens'],
-    })
+  it('keeps sampling when temperature is true', () => {
+    const type = buildAnthropicProviderOptionsType(
+      model({ capabilities: { temperature: true } }),
+    )
     expect(type).toContain('AnthropicSamplingOptions')
     expect(type).not.toContain('AnthropicMaxTokensOptions')
-  })
-
-  it('never emits thinking types: chat({ reasoning }) owns thinking', () => {
-    const type = buildAnthropicProviderOptionsType({
-      supportedParameters: ['max_tokens', 'reasoning', 'reasoning_effort'],
-    })
-    expect(type).not.toMatch(/Thinking|OutputConfig|Effort/)
   })
 })
