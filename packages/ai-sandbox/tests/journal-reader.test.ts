@@ -411,7 +411,9 @@ describe('readJournal — poll strategy', () => {
           controller.signal.addEventListener(
             'abort',
             () =>
-              reject(new DOMException('The operation was aborted', 'AbortError')),
+              reject(
+                new DOMException('The operation was aborted', 'AbortError'),
+              ),
             { once: true },
           )
         })
