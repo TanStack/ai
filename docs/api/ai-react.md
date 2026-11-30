@@ -86,6 +86,7 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `live` | Subscribe on mount and unsubscribe on unmount. |
 | `queue` | What `sendMessage` does while a run is busy. Default: queue the message. See [Queueing](../chat/queueing). |
 | `interrupts` | Definitions from `defineInterrupt()`. See [Interrupts](../interrupts/overview). |
+| `activities` | Definitions from `defineActivityType()`, for types only. They type the activity parts in `messages`. See [Activities](../chat/activities). |
 | `subagents` | Agents from `defineAgent()`, for types only. See [Subagents](../chat/subagents). |
 | `byok`, `byokProvider` | A keyring from `defineByok()`. See [Bring Your Own Key](../advanced/byok). |
 | `devtools` | Display options for TanStack AI Devtools. |
@@ -109,6 +110,7 @@ State values are plain React values. The hook renders again when they change.
 | `reload()` | Sends the last user message again. |
 | `append(message)` | Adds a `UIMessage` or `ModelMessage` and starts a run. |
 | `addToolResult(result)` | Gives the result of a client tool by hand: `{ toolCallId, tool, output, state?, errorText? }`. |
+| `respondToSandboxApproval(approvalId, granted)` | Answers a pending `sandbox.approval` row, then starts the next run. `true` allows the action. `false` denies it. See [Show an approval prompt](../sandbox/events#show-an-approval-prompt). |
 | `setMessages(messages)`, `clear()` | Replace or clear the messages. |
 | `queue`, `cancelQueued(id)` | Messages that wait while a run is busy. See [Queueing](../chat/queueing). |
 | `runId` | The id of the run in flight, or `null`. |
@@ -120,6 +122,44 @@ State values are plain React values. The hook renders again when they change.
 | `isSubscribed`, `connectionStatus`, `sessionGenerating` | State of the live subscription. |
 | `partial`, `final` | Structured output. Only when you pass `outputSchema`. |
 | `subagents` | Live child-agent runs. See [Subagents](../chat/subagents). |
+
+### Hidden views
+
+You can keep a chat mounted while it is hidden, for example in `<Activity mode="hidden">`. A hidden chat holds no connection to the server.
+
+When the chat shows again, `useChat` starts a new client for the same thread, with the messages that were on screen. With `persistence: true`, the client loads the thread again and joins the run that is in progress.
+
+```tsx
+import { Activity, useState } from "react";
+import { useChat, fetchServerSentEvents } from "@tanstack/ai-react";
+
+function Chat() {
+  const { messages } = useChat({
+    connection: fetchServerSentEvents("/api/chat"),
+    threadId: "support-chat",
+    persistence: true,
+  });
+
+  return <p>{messages.length} messages</p>;
+}
+
+export function Tabs() {
+  const [tab, setTab] = useState<"chat" | "settings">("chat");
+
+  return (
+    <div>
+      <button onClick={() => setTab(tab === "chat" ? "settings" : "chat")}>
+        Switch tab
+      </button>
+      <Activity mode={tab === "chat" ? "visible" : "hidden"}>
+        <Chat />
+      </Activity>
+    </div>
+  );
+}
+```
+
+To join a run, the server needs the `GET` handler from [Resumable Streams](../resumable-streams/overview).
 
 ### Example: tool approval
 

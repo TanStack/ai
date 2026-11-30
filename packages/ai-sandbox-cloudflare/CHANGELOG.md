@@ -1,5 +1,36 @@
 # @tanstack/ai-sandbox-cloudflare
 
+## 1.1.1
+
+### Patch Changes
+
+- [#1982](https://github.com/TanStack/ai/pull/1982) [`d595931`](https://github.com/TanStack/ai/commit/d5959314c65622ba82937837666d98976c250a48) - Run each `exec` and `spawn` command in a subshell. Cloudflare runs every command in one shared shell session, so a command that called `exit` ended the session and every later command failed. This broke the `@tanstack/ai-computer-sandbox` driver on Cloudflare.
+
+- Updated dependencies [[`d595931`](https://github.com/TanStack/ai/commit/d5959314c65622ba82937837666d98976c250a48), [`92e8799`](https://github.com/TanStack/ai/commit/92e8799d48bb80106234df5d700674f318c56bef), [`e5bb4d5`](https://github.com/TanStack/ai/commit/e5bb4d5e666663664321ea2d3c6cf06176c3d942), [`dfbacd1`](https://github.com/TanStack/ai/commit/dfbacd1be4ee72c875e740bb35794ff3b80be379), [`f25954a`](https://github.com/TanStack/ai/commit/f25954a2867ceacaad11c0a5995ba742e2201934), [`a686f36`](https://github.com/TanStack/ai/commit/a686f360090bec30263ec194742b11333b4d9621), [`c695ada`](https://github.com/TanStack/ai/commit/c695ada5091e7022bf13b235220645ceb65d43b0)]:
+  - @tanstack/ai-sandbox@1.6.0
+  - @tanstack/ai@1.9.0
+  - @tanstack/ai-sandbox-local-process@1.0.1
+
+## 1.1.0
+
+### Minor Changes
+
+- [#2136](https://github.com/TanStack/ai/pull/2136) [`701ec9c`](https://github.com/TanStack/ai/commit/701ec9c01e1007657088286a2f06ee191e9a214d) - Checkpoint a sandbox workspace at any time, and restore it after a crash.
+  - `@tanstack/ai-sandbox`:
+    - New `captureSandboxCheckpoint`, `restoreSandboxCheckpoint` and `sweepSandboxBlobs`. They work on any `SandboxHandle`, also with `sandboxWorkspaceBackend`.
+    - Snapshots now keep file permission bits (for example `+x` scripts) and symlinks. A link that points outside the workspace fails the capture. `exclude` now runs before this check, so an excluded path never fails a capture.
+    - `withSandbox` with portable snapshots now also writes a checkpoint when a run fails or is aborted. This is best effort: a failed capture is logged and the run error stays.
+    - New optional `deleteCheckpoints` on `SandboxCheckpointStore`, implemented by `InMemorySandboxCheckpointStore`, with conformance cases.
+  - `@tanstack/ai-sandbox-cloudflare`:
+    - New `@tanstack/ai-sandbox-cloudflare/container` entry with `containerSandbox`. It works over a container that your Durable Object starts (`ctx.container` plus `Files` from `@cloudflare/sandbox` 1.x). It never starts or stops the container and sets no egress. Pass a `DirectoryBackup` to get native snapshots.
+    - `@tanstack/ai-sandbox-local-process` is now an optional peer dependency.
+
+### Patch Changes
+
+- Updated dependencies [[`701ec9c`](https://github.com/TanStack/ai/commit/701ec9c01e1007657088286a2f06ee191e9a214d)]:
+  - @tanstack/ai-sandbox@1.3.0
+  - @tanstack/ai-sandbox-local-process@1.0.0
+
 ## 1.0.0
 
 ### Major Changes
