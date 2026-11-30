@@ -37,6 +37,7 @@ describe('ANTHROPIC_VERTEX_CHAT_MODELS', () => {
     expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-sonnet-5-5')
     expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-haiku-5-5')
     expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-fable-5-1')
+    expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-fable-5-2')
   })
 })
 
