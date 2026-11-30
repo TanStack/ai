@@ -1,5 +1,11 @@
 # @tanstack/ai
 
+## 1.10.1
+
+### Patch Changes
+
+- [#2079](https://github.com/TanStack/ai/pull/2079) [`b6fd9fe`](https://github.com/TanStack/ai/commit/b6fd9fe43259a339f31cf058312132b7565f1b9b) - Structured output now applies the strict conversion to schemas inside `$defs` and `definitions`, and undoes it after the response. An optional field inside a definition comes back as an omitted key, not as `null`, so a `.optional()` field passes validation. This also works for recursive schemas, for example a zod 4 `next?: Node`: an optional `$ref` gets a `null` branch so the chain can end, and zod's `allOf: [{ $ref }]` form becomes a bare `$ref`, because strict mode does not support `allOf`. Fields that are really nullable keep their `null`.
+
 ## 1.10.0
 
 ### Minor Changes
