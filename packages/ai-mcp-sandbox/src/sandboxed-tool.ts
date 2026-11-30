@@ -166,9 +166,7 @@ export function sandboxedTool(config: SandboxedToolConfig) {
       // and give the client only the kind of stop.
       audit(run.kind, run.injectedCalls, 0, run.error)
       const reason =
-        run.kind === 'limit'
-          ? 'a sandbox limit was hit'
-          : 'the snippet failed'
+        run.kind === 'limit' ? 'a sandbox limit was hit' : 'the snippet failed'
       throw new Error(`sandboxed tool "${manifest.name}" blocked: ${reason}`, {
         cause: run.error,
       })
