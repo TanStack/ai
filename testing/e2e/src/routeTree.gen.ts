@@ -240,6 +240,7 @@ import { Route as ApiWorldRouteImport } from './routes/api.world'
 import { Route as ApiWrapFetchWireRouteImport } from './routes/api.wrap-fetch-wire'
 import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-resume.$'
 import { Route as ApiAudioStreamRouteImport } from './routes/api.audio.stream'
+import { Route as ApiGeminiAbnormalFinishReasonSplatRouteImport } from './routes/api.gemini-abnormal-finish-reason.$'
 import { Route as ApiGeminiIncompleteStreamSplatRouteImport } from './routes/api.gemini-incomplete-stream.$'
 import { Route as ApiHarnessHandoffSplatRouteImport } from './routes/api.harness-handoff.$'
 import { Route as ApiHarnessObservabilitySplatRouteImport } from './routes/api.harness-observability.$'
@@ -1463,6 +1464,12 @@ const ApiAudioStreamRoute = ApiAudioStreamRouteImport.update({
   path: '/stream',
   getParentRoute: () => ApiAudioRoute,
 } as any)
+const ApiGeminiAbnormalFinishReasonSplatRoute =
+  ApiGeminiAbnormalFinishReasonSplatRouteImport.update({
+    id: '/api/gemini-abnormal-finish-reason/$',
+    path: '/api/gemini-abnormal-finish-reason/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiIncompleteStreamSplatRoute =
   ApiGeminiIncompleteStreamSplatRouteImport.update({
     id: '/api/gemini-incomplete-stream/$',
@@ -1749,6 +1756,7 @@ export interface FileRoutesByFullPath {
   '/$provider/': typeof ProviderIndexRoute
   '/api/ai-sdk-resume/$': typeof ApiAiSdkResumeSplatRoute
   '/api/audio/stream': typeof ApiAudioStreamRoute
+  '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -1992,6 +2000,7 @@ export interface FileRoutesByTo {
   '/$provider': typeof ProviderIndexRoute
   '/api/ai-sdk-resume/$': typeof ApiAiSdkResumeSplatRoute
   '/api/audio/stream': typeof ApiAudioStreamRoute
+  '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -2236,6 +2245,7 @@ export interface FileRoutesById {
   '/$provider/': typeof ProviderIndexRoute
   '/api/ai-sdk-resume/$': typeof ApiAiSdkResumeSplatRoute
   '/api/audio/stream': typeof ApiAudioStreamRoute
+  '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -2481,6 +2491,7 @@ export interface FileRouteTypes {
     | '/$provider/'
     | '/api/ai-sdk-resume/$'
     | '/api/audio/stream'
+    | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -2724,6 +2735,7 @@ export interface FileRouteTypes {
     | '/$provider'
     | '/api/ai-sdk-resume/$'
     | '/api/audio/stream'
+    | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -2967,6 +2979,7 @@ export interface FileRouteTypes {
     | '/$provider/'
     | '/api/ai-sdk-resume/$'
     | '/api/audio/stream'
+    | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -3210,6 +3223,7 @@ export interface RootRouteChildren {
   ApiWrapFetchWireRoute: typeof ApiWrapFetchWireRoute
   ProviderIndexRoute: typeof ProviderIndexRoute
   ApiAiSdkResumeSplatRoute: typeof ApiAiSdkResumeSplatRoute
+  ApiGeminiAbnormalFinishReasonSplatRoute: typeof ApiGeminiAbnormalFinishReasonSplatRoute
   ApiGeminiIncompleteStreamSplatRoute: typeof ApiGeminiIncompleteStreamSplatRoute
   ApiHarnessHandoffSplatRoute: typeof ApiHarnessHandoffSplatRoute
   ApiHarnessObservabilitySplatRoute: typeof ApiHarnessObservabilitySplatRoute
@@ -4837,6 +4851,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAudioStreamRouteImport
       parentRoute: typeof ApiAudioRoute
     }
+    '/api/gemini-abnormal-finish-reason/$': {
+      id: '/api/gemini-abnormal-finish-reason/$'
+      path: '/api/gemini-abnormal-finish-reason/$'
+      fullPath: '/api/gemini-abnormal-finish-reason/$'
+      preLoaderRoute: typeof ApiGeminiAbnormalFinishReasonSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-incomplete-stream/$': {
       id: '/api/gemini-incomplete-stream/$'
       path: '/api/gemini-incomplete-stream/$'
@@ -5206,6 +5227,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWrapFetchWireRoute: ApiWrapFetchWireRoute,
   ProviderIndexRoute: ProviderIndexRoute,
   ApiAiSdkResumeSplatRoute: ApiAiSdkResumeSplatRoute,
+  ApiGeminiAbnormalFinishReasonSplatRoute:
+    ApiGeminiAbnormalFinishReasonSplatRoute,
   ApiGeminiIncompleteStreamSplatRoute: ApiGeminiIncompleteStreamSplatRoute,
   ApiHarnessHandoffSplatRoute: ApiHarnessHandoffSplatRoute,
   ApiHarnessObservabilitySplatRoute: ApiHarnessObservabilitySplatRoute,
