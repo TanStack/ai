@@ -126,8 +126,12 @@ export abstract class SessionInputs<
   private pendingCheck: InputCheck | undefined
   /** The offer that the next `accept` applies. See `applyOffer`. */
   private applying: ApplyingOffer | undefined
-  /** The last `accept` with `rejectIf`. The next one decides after it. */
-  private deciding: Promise<void> = Promise.resolve()
+  /**
+   * The last `accept` with `rejectIf` while it is in flight. The next one
+   * decides after it. `undefined` when none is in flight, so a lone input
+   * decides at once.
+   */
+  private deciding: Promise<void> | undefined
   /** The drain of the input lane that runs. See `drainOffers`. */
   private draining: Promise<void> | undefined
   /** An offer came while the drain ran: the drain reads the lane again. */
@@ -660,10 +664,15 @@ export abstract class SessionInputs<
     const accepted = this.acceptAfter(previous, inputId, input, user, options)
     // ponytail: one chain per session. The appends of these inputs do not
     // overlap. Track what is in flight if that gets too slow.
-    this.deciding = accepted.then(
+    const settled = accepted.then(
       () => {},
       () => {},
     )
+    this.deciding = settled
+    // Runs after the caller reacted to `accepted`, so it is safe to clear.
+    void settled.then(() => {
+      if (this.deciding === settled) this.deciding = undefined
+    })
     return accepted
   }
 
