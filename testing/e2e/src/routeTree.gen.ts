@@ -11,6 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ActivityTestRouteImport } from './routes/activity-test'
+import { Route as AiSdkClientRouteImport } from './routes/ai-sdk-client'
+import { Route as AiSdkClientBridgeRouteImport } from './routes/ai-sdk-client-bridge'
+import { Route as AiSdkResumeRouteImport } from './routes/ai-sdk-resume'
+import { Route as AiSdkServerRouteImport } from './routes/ai-sdk-server'
 import { Route as ByokRouteImport } from './routes/byok'
 import { Route as CallOwnershipRouteImport } from './routes/call-ownership'
 import { Route as ChatClientDefaultBridgeRouteImport } from './routes/chat-client-default-bridge'
@@ -56,6 +60,9 @@ import { Route as ProviderFeatureRouteImport } from './routes/$provider/$feature
 import { Route as Api3dModelRouteImport } from './routes/api.3d-model'
 import { Route as ApiActivityTestRouteImport } from './routes/api.activity-test'
 import { Route as ApiAdapterInputModalitiesRouteImport } from './routes/api.adapter-input-modalities'
+import { Route as ApiAiSdkClientRouteImport } from './routes/api.ai-sdk-client'
+import { Route as ApiAiSdkClientBridgeRouteImport } from './routes/api.ai-sdk-client-bridge'
+import { Route as ApiAiSdkServerRouteImport } from './routes/api.ai-sdk-server'
 import { Route as ApiAnthropicAuthWireRouteImport } from './routes/api.anthropic-auth-wire'
 import { Route as ApiAnthropicBugTestRouteImport } from './routes/api.anthropic-bug-test'
 import { Route as ApiAnthropicComputerToolsetWireRouteImport } from './routes/api.anthropic-computer-toolset-wire'
@@ -88,6 +95,7 @@ import { Route as ApiChatConsumerStopRouteImport } from './routes/api.chat-consu
 import { Route as ApiClientToolResumeStoreRouteImport } from './routes/api.client-tool-resume-store'
 import { Route as ApiCloudflareBindingHeadersWireRouteImport } from './routes/api.cloudflare-binding-headers-wire'
 import { Route as ApiCloudflareBindingWireRouteImport } from './routes/api.cloudflare-binding-wire'
+import { Route as ApiCloudflareEvaluateWireRouteImport } from './routes/api.cloudflare-evaluate-wire'
 import { Route as ApiCodingToolsRouteImport } from './routes/api.coding-tools'
 import { Route as ApiCodingWorkspaceRouteImport } from './routes/api.coding-workspace'
 import { Route as ApiCompactionUsageWireRouteImport } from './routes/api.compaction-usage-wire'
@@ -103,6 +111,7 @@ import { Route as ApiDurableTakeoverRouteImport } from './routes/api.durable-tak
 import { Route as ApiEffectChatRouteImport } from './routes/api.effect-chat'
 import { Route as ApiEmbeddingRouteImport } from './routes/api.embedding'
 import { Route as ApiEmbeddingAbortRouteImport } from './routes/api.embedding-abort'
+import { Route as ApiEvaluateGeminiRouteImport } from './routes/api.evaluate-gemini'
 import { Route as ApiEvaluateHttpStatusRouteImport } from './routes/api.evaluate-http-status'
 import { Route as ApiEvaluateRefusalRouteImport } from './routes/api.evaluate-refusal'
 import { Route as ApiEvaluateUsageOnFailureRouteImport } from './routes/api.evaluate-usage-on-failure'
@@ -178,6 +187,7 @@ import { Route as ApiOpenaiResponsesUsageRouteImport } from './routes/api.openai
 import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.openai-shell-skills-wire'
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
 import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-usage-details'
+import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterJsonObjectWireRouteImport } from './routes/api.openrouter-json-object-wire'
 import { Route as ApiOpenrouterReasoningWireRouteImport } from './routes/api.openrouter-reasoning-wire'
@@ -200,9 +210,12 @@ import { Route as ApiProviderToolDispatchWireRouteImport } from './routes/api.pr
 import { Route as ApiReasoningWireRouteImport } from './routes/api.reasoning-wire'
 import { Route as ApiResponsesAnswerItemsWireRouteImport } from './routes/api.responses-answer-items-wire'
 import { Route as ApiRetryAfterRouteImport } from './routes/api.retry-after'
+import { Route as ApiSandboxBridgeActivityRouteImport } from './routes/api.sandbox-bridge-activity'
 import { Route as ApiSandboxDurabilityRouteImport } from './routes/api.sandbox-durability'
 import { Route as ApiSandboxFilePersistenceRouteImport } from './routes/api.sandbox-file-persistence'
+import { Route as ApiSandboxLocalProcessExecRouteImport } from './routes/api.sandbox-local-process-exec'
 import { Route as ApiSandboxToolHistoryRouteImport } from './routes/api.sandbox-tool-history'
+import { Route as ApiSandboxedChatToolRouteImport } from './routes/api.sandboxed-chat-tool'
 import { Route as ApiServerToolStoreWireRouteImport } from './routes/api.server-tool-store-wire'
 import { Route as ApiStructuredOutputLengthWireRouteImport } from './routes/api.structured-output-length-wire'
 import { Route as ApiSubagentsTestRouteImport } from './routes/api.subagents-test'
@@ -222,6 +235,7 @@ import { Route as ApiVoiceRouteImport } from './routes/api.voice'
 import { Route as ApiWebMcpPageToolsRouteImport } from './routes/api.web-mcp-page-tools'
 import { Route as ApiWorldRouteImport } from './routes/api.world'
 import { Route as ApiWrapFetchWireRouteImport } from './routes/api.wrap-fetch-wire'
+import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-resume.$'
 import { Route as ApiAudioStreamRouteImport } from './routes/api.audio.stream'
 import { Route as ApiGeminiIncompleteStreamSplatRouteImport } from './routes/api.gemini-incomplete-stream.$'
 import { Route as ApiHarnessHandoffSplatRouteImport } from './routes/api.harness-handoff.$'
@@ -242,6 +256,26 @@ const IndexRoute = IndexRouteImport.update({
 const ActivityTestRoute = ActivityTestRouteImport.update({
   id: '/activity-test',
   path: '/activity-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiSdkClientRoute = AiSdkClientRouteImport.update({
+  id: '/ai-sdk-client',
+  path: '/ai-sdk-client',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiSdkClientBridgeRoute = AiSdkClientBridgeRouteImport.update({
+  id: '/ai-sdk-client-bridge',
+  path: '/ai-sdk-client-bridge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiSdkResumeRoute = AiSdkResumeRouteImport.update({
+  id: '/ai-sdk-resume',
+  path: '/ai-sdk-resume',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiSdkServerRoute = AiSdkServerRouteImport.update({
+  id: '/ai-sdk-server',
+  path: '/ai-sdk-server',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ByokRoute = ByokRouteImport.update({
@@ -473,6 +507,21 @@ const ApiAdapterInputModalitiesRoute =
     path: '/api/adapter-input-modalities',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAiSdkClientRoute = ApiAiSdkClientRouteImport.update({
+  id: '/api/ai-sdk-client',
+  path: '/api/ai-sdk-client',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiSdkClientBridgeRoute = ApiAiSdkClientBridgeRouteImport.update({
+  id: '/api/ai-sdk-client-bridge',
+  path: '/api/ai-sdk-client-bridge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiSdkServerRoute = ApiAiSdkServerRouteImport.update({
+  id: '/api/ai-sdk-server',
+  path: '/api/ai-sdk-server',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAnthropicAuthWireRoute = ApiAnthropicAuthWireRouteImport.update({
   id: '/api/anthropic-auth-wire',
   path: '/api/anthropic-auth-wire',
@@ -650,6 +699,12 @@ const ApiCloudflareBindingWireRoute =
     path: '/api/cloudflare-binding-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCloudflareEvaluateWireRoute =
+  ApiCloudflareEvaluateWireRouteImport.update({
+    id: '/api/cloudflare-evaluate-wire',
+    path: '/api/cloudflare-evaluate-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCodingToolsRoute = ApiCodingToolsRouteImport.update({
   id: '/api/coding-tools',
   path: '/api/coding-tools',
@@ -724,6 +779,11 @@ const ApiEmbeddingRoute = ApiEmbeddingRouteImport.update({
 const ApiEmbeddingAbortRoute = ApiEmbeddingAbortRouteImport.update({
   id: '/api/embedding-abort',
   path: '/api/embedding-abort',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEvaluateGeminiRoute = ApiEvaluateGeminiRouteImport.update({
+  id: '/api/evaluate-gemini',
+  path: '/api/evaluate-gemini',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiEvaluateHttpStatusRoute = ApiEvaluateHttpStatusRouteImport.update({
@@ -1117,6 +1177,11 @@ const ApiOpenaiUsageDetailsRoute = ApiOpenaiUsageDetailsRouteImport.update({
   path: '/api/openai-usage-details',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOpencodeEventsRoute = ApiOpencodeEventsRouteImport.update({
+  id: '/api/opencode-events',
+  path: '/api/opencode-events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpenrouterCostRoute = ApiOpenrouterCostRouteImport.update({
   id: '/api/openrouter-cost',
   path: '/api/openrouter-cost',
@@ -1238,6 +1303,12 @@ const ApiRetryAfterRoute = ApiRetryAfterRouteImport.update({
   path: '/api/retry-after',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSandboxBridgeActivityRoute =
+  ApiSandboxBridgeActivityRouteImport.update({
+    id: '/api/sandbox-bridge-activity',
+    path: '/api/sandbox-bridge-activity',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSandboxDurabilityRoute = ApiSandboxDurabilityRouteImport.update({
   id: '/api/sandbox-durability',
   path: '/api/sandbox-durability',
@@ -1249,9 +1320,20 @@ const ApiSandboxFilePersistenceRoute =
     path: '/api/sandbox-file-persistence',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSandboxLocalProcessExecRoute =
+  ApiSandboxLocalProcessExecRouteImport.update({
+    id: '/api/sandbox-local-process-exec',
+    path: '/api/sandbox-local-process-exec',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSandboxToolHistoryRoute = ApiSandboxToolHistoryRouteImport.update({
   id: '/api/sandbox-tool-history',
   path: '/api/sandbox-tool-history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSandboxedChatToolRoute = ApiSandboxedChatToolRouteImport.update({
+  id: '/api/sandboxed-chat-tool',
+  path: '/api/sandboxed-chat-tool',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiServerToolStoreWireRoute = ApiServerToolStoreWireRouteImport.update({
@@ -1351,6 +1433,11 @@ const ApiWrapFetchWireRoute = ApiWrapFetchWireRouteImport.update({
   path: '/api/wrap-fetch-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiSdkResumeSplatRoute = ApiAiSdkResumeSplatRouteImport.update({
+  id: '/api/ai-sdk-resume/$',
+  path: '/api/ai-sdk-resume/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAudioStreamRoute = ApiAudioStreamRouteImport.update({
   id: '/stream',
   path: '/stream',
@@ -1413,6 +1500,10 @@ const ApiVideoStreamRoute = ApiVideoStreamRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/activity-test': typeof ActivityTestRoute
+  '/ai-sdk-client': typeof AiSdkClientRoute
+  '/ai-sdk-client-bridge': typeof AiSdkClientBridgeRoute
+  '/ai-sdk-resume': typeof AiSdkResumeRoute
+  '/ai-sdk-server': typeof AiSdkServerRoute
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
@@ -1457,6 +1548,9 @@ export interface FileRoutesByFullPath {
   '/api/3d-model': typeof Api3dModelRoute
   '/api/activity-test': typeof ApiActivityTestRoute
   '/api/adapter-input-modalities': typeof ApiAdapterInputModalitiesRoute
+  '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
+  '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
+  '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -1489,6 +1583,7 @@ export interface FileRoutesByFullPath {
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
+  '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
   '/api/coding-tools': typeof ApiCodingToolsRoute
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
@@ -1504,6 +1599,7 @@ export interface FileRoutesByFullPath {
   '/api/effect-chat': typeof ApiEffectChatRoute
   '/api/embedding': typeof ApiEmbeddingRoute
   '/api/embedding-abort': typeof ApiEmbeddingAbortRoute
+  '/api/evaluate-gemini': typeof ApiEvaluateGeminiRoute
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
@@ -1579,6 +1675,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
@@ -1601,9 +1698,12 @@ export interface FileRoutesByFullPath {
   '/api/reasoning-wire': typeof ApiReasoningWireRoute
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
+  '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
   '/api/sandbox-file-persistence': typeof ApiSandboxFilePersistenceRoute
+  '/api/sandbox-local-process-exec': typeof ApiSandboxLocalProcessExecRoute
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
+  '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -1624,6 +1724,7 @@ export interface FileRoutesByFullPath {
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider/': typeof ProviderIndexRoute
+  '/api/ai-sdk-resume/$': typeof ApiAiSdkResumeSplatRoute
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
@@ -1639,6 +1740,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/activity-test': typeof ActivityTestRoute
+  '/ai-sdk-client': typeof AiSdkClientRoute
+  '/ai-sdk-client-bridge': typeof AiSdkClientBridgeRoute
+  '/ai-sdk-resume': typeof AiSdkResumeRoute
+  '/ai-sdk-server': typeof AiSdkServerRoute
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
@@ -1683,6 +1788,9 @@ export interface FileRoutesByTo {
   '/api/3d-model': typeof Api3dModelRoute
   '/api/activity-test': typeof ApiActivityTestRoute
   '/api/adapter-input-modalities': typeof ApiAdapterInputModalitiesRoute
+  '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
+  '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
+  '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -1715,6 +1823,7 @@ export interface FileRoutesByTo {
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
+  '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
   '/api/coding-tools': typeof ApiCodingToolsRoute
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
@@ -1730,6 +1839,7 @@ export interface FileRoutesByTo {
   '/api/effect-chat': typeof ApiEffectChatRoute
   '/api/embedding': typeof ApiEmbeddingRoute
   '/api/embedding-abort': typeof ApiEmbeddingAbortRoute
+  '/api/evaluate-gemini': typeof ApiEvaluateGeminiRoute
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
@@ -1805,6 +1915,7 @@ export interface FileRoutesByTo {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
@@ -1827,9 +1938,12 @@ export interface FileRoutesByTo {
   '/api/reasoning-wire': typeof ApiReasoningWireRoute
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
+  '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
   '/api/sandbox-file-persistence': typeof ApiSandboxFilePersistenceRoute
+  '/api/sandbox-local-process-exec': typeof ApiSandboxLocalProcessExecRoute
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
+  '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -1850,6 +1964,7 @@ export interface FileRoutesByTo {
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider': typeof ProviderIndexRoute
+  '/api/ai-sdk-resume/$': typeof ApiAiSdkResumeSplatRoute
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
@@ -1866,6 +1981,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/activity-test': typeof ActivityTestRoute
+  '/ai-sdk-client': typeof AiSdkClientRoute
+  '/ai-sdk-client-bridge': typeof AiSdkClientBridgeRoute
+  '/ai-sdk-resume': typeof AiSdkResumeRoute
+  '/ai-sdk-server': typeof AiSdkServerRoute
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
@@ -1910,6 +2029,9 @@ export interface FileRoutesById {
   '/api/3d-model': typeof Api3dModelRoute
   '/api/activity-test': typeof ApiActivityTestRoute
   '/api/adapter-input-modalities': typeof ApiAdapterInputModalitiesRoute
+  '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
+  '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
+  '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -1942,6 +2064,7 @@ export interface FileRoutesById {
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
+  '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
   '/api/coding-tools': typeof ApiCodingToolsRoute
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
@@ -1957,6 +2080,7 @@ export interface FileRoutesById {
   '/api/effect-chat': typeof ApiEffectChatRoute
   '/api/embedding': typeof ApiEmbeddingRoute
   '/api/embedding-abort': typeof ApiEmbeddingAbortRoute
+  '/api/evaluate-gemini': typeof ApiEvaluateGeminiRoute
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
@@ -2032,6 +2156,7 @@ export interface FileRoutesById {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
@@ -2054,9 +2179,12 @@ export interface FileRoutesById {
   '/api/reasoning-wire': typeof ApiReasoningWireRoute
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
+  '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
   '/api/sandbox-file-persistence': typeof ApiSandboxFilePersistenceRoute
+  '/api/sandbox-local-process-exec': typeof ApiSandboxLocalProcessExecRoute
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
+  '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -2077,6 +2205,7 @@ export interface FileRoutesById {
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider/': typeof ProviderIndexRoute
+  '/api/ai-sdk-resume/$': typeof ApiAiSdkResumeSplatRoute
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
@@ -2094,6 +2223,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/activity-test'
+    | '/ai-sdk-client'
+    | '/ai-sdk-client-bridge'
+    | '/ai-sdk-resume'
+    | '/ai-sdk-server'
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
@@ -2138,6 +2271,9 @@ export interface FileRouteTypes {
     | '/api/3d-model'
     | '/api/activity-test'
     | '/api/adapter-input-modalities'
+    | '/api/ai-sdk-client'
+    | '/api/ai-sdk-client-bridge'
+    | '/api/ai-sdk-server'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -2170,6 +2306,7 @@ export interface FileRouteTypes {
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
+    | '/api/cloudflare-evaluate-wire'
     | '/api/coding-tools'
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
@@ -2185,6 +2322,7 @@ export interface FileRouteTypes {
     | '/api/effect-chat'
     | '/api/embedding'
     | '/api/embedding-abort'
+    | '/api/evaluate-gemini'
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
@@ -2260,6 +2398,7 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/opencode-events'
     | '/api/openrouter-cost'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-reasoning-wire'
@@ -2282,9 +2421,12 @@ export interface FileRouteTypes {
     | '/api/reasoning-wire'
     | '/api/responses-answer-items-wire'
     | '/api/retry-after'
+    | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
     | '/api/sandbox-file-persistence'
+    | '/api/sandbox-local-process-exec'
     | '/api/sandbox-tool-history'
+    | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -2305,6 +2447,7 @@ export interface FileRouteTypes {
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider/'
+    | '/api/ai-sdk-resume/$'
     | '/api/audio/stream'
     | '/api/gemini-incomplete-stream/$'
     | '/api/harness-handoff/$'
@@ -2320,6 +2463,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/activity-test'
+    | '/ai-sdk-client'
+    | '/ai-sdk-client-bridge'
+    | '/ai-sdk-resume'
+    | '/ai-sdk-server'
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
@@ -2364,6 +2511,9 @@ export interface FileRouteTypes {
     | '/api/3d-model'
     | '/api/activity-test'
     | '/api/adapter-input-modalities'
+    | '/api/ai-sdk-client'
+    | '/api/ai-sdk-client-bridge'
+    | '/api/ai-sdk-server'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -2396,6 +2546,7 @@ export interface FileRouteTypes {
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
+    | '/api/cloudflare-evaluate-wire'
     | '/api/coding-tools'
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
@@ -2411,6 +2562,7 @@ export interface FileRouteTypes {
     | '/api/effect-chat'
     | '/api/embedding'
     | '/api/embedding-abort'
+    | '/api/evaluate-gemini'
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
@@ -2486,6 +2638,7 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/opencode-events'
     | '/api/openrouter-cost'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-reasoning-wire'
@@ -2508,9 +2661,12 @@ export interface FileRouteTypes {
     | '/api/reasoning-wire'
     | '/api/responses-answer-items-wire'
     | '/api/retry-after'
+    | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
     | '/api/sandbox-file-persistence'
+    | '/api/sandbox-local-process-exec'
     | '/api/sandbox-tool-history'
+    | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -2531,6 +2687,7 @@ export interface FileRouteTypes {
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider'
+    | '/api/ai-sdk-resume/$'
     | '/api/audio/stream'
     | '/api/gemini-incomplete-stream/$'
     | '/api/harness-handoff/$'
@@ -2546,6 +2703,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/activity-test'
+    | '/ai-sdk-client'
+    | '/ai-sdk-client-bridge'
+    | '/ai-sdk-resume'
+    | '/ai-sdk-server'
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
@@ -2590,6 +2751,9 @@ export interface FileRouteTypes {
     | '/api/3d-model'
     | '/api/activity-test'
     | '/api/adapter-input-modalities'
+    | '/api/ai-sdk-client'
+    | '/api/ai-sdk-client-bridge'
+    | '/api/ai-sdk-server'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -2622,6 +2786,7 @@ export interface FileRouteTypes {
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
+    | '/api/cloudflare-evaluate-wire'
     | '/api/coding-tools'
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
@@ -2637,6 +2802,7 @@ export interface FileRouteTypes {
     | '/api/effect-chat'
     | '/api/embedding'
     | '/api/embedding-abort'
+    | '/api/evaluate-gemini'
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
@@ -2712,6 +2878,7 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/opencode-events'
     | '/api/openrouter-cost'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-reasoning-wire'
@@ -2734,9 +2901,12 @@ export interface FileRouteTypes {
     | '/api/reasoning-wire'
     | '/api/responses-answer-items-wire'
     | '/api/retry-after'
+    | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
     | '/api/sandbox-file-persistence'
+    | '/api/sandbox-local-process-exec'
     | '/api/sandbox-tool-history'
+    | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -2757,6 +2927,7 @@ export interface FileRouteTypes {
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider/'
+    | '/api/ai-sdk-resume/$'
     | '/api/audio/stream'
     | '/api/gemini-incomplete-stream/$'
     | '/api/harness-handoff/$'
@@ -2773,6 +2944,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ActivityTestRoute: typeof ActivityTestRoute
+  AiSdkClientRoute: typeof AiSdkClientRoute
+  AiSdkClientBridgeRoute: typeof AiSdkClientBridgeRoute
+  AiSdkResumeRoute: typeof AiSdkResumeRoute
+  AiSdkServerRoute: typeof AiSdkServerRoute
   ByokRoute: typeof ByokRoute
   CallOwnershipRoute: typeof CallOwnershipRoute
   ChatClientDefaultBridgeRoute: typeof ChatClientDefaultBridgeRoute
@@ -2817,6 +2992,9 @@ export interface RootRouteChildren {
   Api3dModelRoute: typeof Api3dModelRoute
   ApiActivityTestRoute: typeof ApiActivityTestRoute
   ApiAdapterInputModalitiesRoute: typeof ApiAdapterInputModalitiesRoute
+  ApiAiSdkClientRoute: typeof ApiAiSdkClientRoute
+  ApiAiSdkClientBridgeRoute: typeof ApiAiSdkClientBridgeRoute
+  ApiAiSdkServerRoute: typeof ApiAiSdkServerRoute
   ApiAnthropicAuthWireRoute: typeof ApiAnthropicAuthWireRoute
   ApiAnthropicBugTestRoute: typeof ApiAnthropicBugTestRoute
   ApiAnthropicComputerToolsetWireRoute: typeof ApiAnthropicComputerToolsetWireRoute
@@ -2849,6 +3027,7 @@ export interface RootRouteChildren {
   ApiClientToolResumeStoreRoute: typeof ApiClientToolResumeStoreRoute
   ApiCloudflareBindingHeadersWireRoute: typeof ApiCloudflareBindingHeadersWireRoute
   ApiCloudflareBindingWireRoute: typeof ApiCloudflareBindingWireRoute
+  ApiCloudflareEvaluateWireRoute: typeof ApiCloudflareEvaluateWireRoute
   ApiCodingToolsRoute: typeof ApiCodingToolsRoute
   ApiCodingWorkspaceRoute: typeof ApiCodingWorkspaceRoute
   ApiCompactionUsageWireRoute: typeof ApiCompactionUsageWireRoute
@@ -2864,6 +3043,7 @@ export interface RootRouteChildren {
   ApiEffectChatRoute: typeof ApiEffectChatRoute
   ApiEmbeddingRoute: typeof ApiEmbeddingRoute
   ApiEmbeddingAbortRoute: typeof ApiEmbeddingAbortRoute
+  ApiEvaluateGeminiRoute: typeof ApiEvaluateGeminiRoute
   ApiEvaluateHttpStatusRoute: typeof ApiEvaluateHttpStatusRoute
   ApiEvaluateRefusalRoute: typeof ApiEvaluateRefusalRoute
   ApiEvaluateUsageOnFailureRoute: typeof ApiEvaluateUsageOnFailureRoute
@@ -2939,6 +3119,7 @@ export interface RootRouteChildren {
   ApiOpenaiShellSkillsWireRoute: typeof ApiOpenaiShellSkillsWireRoute
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
   ApiOpenaiUsageDetailsRoute: typeof ApiOpenaiUsageDetailsRoute
+  ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterJsonObjectWireRoute: typeof ApiOpenrouterJsonObjectWireRoute
   ApiOpenrouterReasoningWireRoute: typeof ApiOpenrouterReasoningWireRoute
@@ -2961,9 +3142,12 @@ export interface RootRouteChildren {
   ApiReasoningWireRoute: typeof ApiReasoningWireRoute
   ApiResponsesAnswerItemsWireRoute: typeof ApiResponsesAnswerItemsWireRoute
   ApiRetryAfterRoute: typeof ApiRetryAfterRoute
+  ApiSandboxBridgeActivityRoute: typeof ApiSandboxBridgeActivityRoute
   ApiSandboxDurabilityRoute: typeof ApiSandboxDurabilityRoute
   ApiSandboxFilePersistenceRoute: typeof ApiSandboxFilePersistenceRoute
+  ApiSandboxLocalProcessExecRoute: typeof ApiSandboxLocalProcessExecRoute
   ApiSandboxToolHistoryRoute: typeof ApiSandboxToolHistoryRoute
+  ApiSandboxedChatToolRoute: typeof ApiSandboxedChatToolRoute
   ApiServerToolStoreWireRoute: typeof ApiServerToolStoreWireRoute
   ApiStructuredOutputLengthWireRoute: typeof ApiStructuredOutputLengthWireRoute
   ApiSubagentsTestRoute: typeof ApiSubagentsTestRoute
@@ -2984,6 +3168,7 @@ export interface RootRouteChildren {
   ApiWorldRoute: typeof ApiWorldRoute
   ApiWrapFetchWireRoute: typeof ApiWrapFetchWireRoute
   ProviderIndexRoute: typeof ProviderIndexRoute
+  ApiAiSdkResumeSplatRoute: typeof ApiAiSdkResumeSplatRoute
   ApiGeminiIncompleteStreamSplatRoute: typeof ApiGeminiIncompleteStreamSplatRoute
   ApiHarnessHandoffSplatRoute: typeof ApiHarnessHandoffSplatRoute
   ApiHarnessObservabilitySplatRoute: typeof ApiHarnessObservabilitySplatRoute
@@ -3006,6 +3191,34 @@ declare module '@tanstack/react-router' {
       path: '/activity-test'
       fullPath: '/activity-test'
       preLoaderRoute: typeof ActivityTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-sdk-client': {
+      id: '/ai-sdk-client'
+      path: '/ai-sdk-client'
+      fullPath: '/ai-sdk-client'
+      preLoaderRoute: typeof AiSdkClientRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-sdk-client-bridge': {
+      id: '/ai-sdk-client-bridge'
+      path: '/ai-sdk-client-bridge'
+      fullPath: '/ai-sdk-client-bridge'
+      preLoaderRoute: typeof AiSdkClientBridgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-sdk-resume': {
+      id: '/ai-sdk-resume'
+      path: '/ai-sdk-resume'
+      fullPath: '/ai-sdk-resume'
+      preLoaderRoute: typeof AiSdkResumeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-sdk-server': {
+      id: '/ai-sdk-server'
+      path: '/ai-sdk-server'
+      fullPath: '/ai-sdk-server'
+      preLoaderRoute: typeof AiSdkServerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/byok': {
@@ -3323,6 +3536,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdapterInputModalitiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai-sdk-client': {
+      id: '/api/ai-sdk-client'
+      path: '/api/ai-sdk-client'
+      fullPath: '/api/ai-sdk-client'
+      preLoaderRoute: typeof ApiAiSdkClientRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-sdk-client-bridge': {
+      id: '/api/ai-sdk-client-bridge'
+      path: '/api/ai-sdk-client-bridge'
+      fullPath: '/api/ai-sdk-client-bridge'
+      preLoaderRoute: typeof ApiAiSdkClientBridgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-sdk-server': {
+      id: '/api/ai-sdk-server'
+      path: '/api/ai-sdk-server'
+      fullPath: '/api/ai-sdk-server'
+      preLoaderRoute: typeof ApiAiSdkServerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/anthropic-auth-wire': {
       id: '/api/anthropic-auth-wire'
       path: '/api/anthropic-auth-wire'
@@ -3547,6 +3781,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCloudflareBindingWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cloudflare-evaluate-wire': {
+      id: '/api/cloudflare-evaluate-wire'
+      path: '/api/cloudflare-evaluate-wire'
+      fullPath: '/api/cloudflare-evaluate-wire'
+      preLoaderRoute: typeof ApiCloudflareEvaluateWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/coding-tools': {
       id: '/api/coding-tools'
       path: '/api/coding-tools'
@@ -3650,6 +3891,13 @@ declare module '@tanstack/react-router' {
       path: '/api/embedding-abort'
       fullPath: '/api/embedding-abort'
       preLoaderRoute: typeof ApiEmbeddingAbortRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/evaluate-gemini': {
+      id: '/api/evaluate-gemini'
+      path: '/api/evaluate-gemini'
+      fullPath: '/api/evaluate-gemini'
+      preLoaderRoute: typeof ApiEvaluateGeminiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/evaluate-http-status': {
@@ -4177,6 +4425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenaiUsageDetailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/opencode-events': {
+      id: '/api/opencode-events'
+      path: '/api/opencode-events'
+      fullPath: '/api/opencode-events'
+      preLoaderRoute: typeof ApiOpencodeEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openrouter-cost': {
       id: '/api/openrouter-cost'
       path: '/api/openrouter-cost'
@@ -4331,6 +4586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRetryAfterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sandbox-bridge-activity': {
+      id: '/api/sandbox-bridge-activity'
+      path: '/api/sandbox-bridge-activity'
+      fullPath: '/api/sandbox-bridge-activity'
+      preLoaderRoute: typeof ApiSandboxBridgeActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sandbox-durability': {
       id: '/api/sandbox-durability'
       path: '/api/sandbox-durability'
@@ -4345,11 +4607,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSandboxFilePersistenceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sandbox-local-process-exec': {
+      id: '/api/sandbox-local-process-exec'
+      path: '/api/sandbox-local-process-exec'
+      fullPath: '/api/sandbox-local-process-exec'
+      preLoaderRoute: typeof ApiSandboxLocalProcessExecRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sandbox-tool-history': {
       id: '/api/sandbox-tool-history'
       path: '/api/sandbox-tool-history'
       fullPath: '/api/sandbox-tool-history'
       preLoaderRoute: typeof ApiSandboxToolHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sandboxed-chat-tool': {
+      id: '/api/sandboxed-chat-tool'
+      path: '/api/sandboxed-chat-tool'
+      fullPath: '/api/sandboxed-chat-tool'
+      preLoaderRoute: typeof ApiSandboxedChatToolRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/server-tool-store-wire': {
@@ -4483,6 +4759,13 @@ declare module '@tanstack/react-router' {
       path: '/api/wrap-fetch-wire'
       fullPath: '/api/wrap-fetch-wire'
       preLoaderRoute: typeof ApiWrapFetchWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-sdk-resume/$': {
+      id: '/api/ai-sdk-resume/$'
+      path: '/api/ai-sdk-resume/$'
+      fullPath: '/api/ai-sdk-resume/$'
+      preLoaderRoute: typeof ApiAiSdkResumeSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/audio/stream': {
@@ -4626,6 +4909,10 @@ const ApiVideoRouteWithChildren = ApiVideoRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ActivityTestRoute: ActivityTestRoute,
+  AiSdkClientRoute: AiSdkClientRoute,
+  AiSdkClientBridgeRoute: AiSdkClientBridgeRoute,
+  AiSdkResumeRoute: AiSdkResumeRoute,
+  AiSdkServerRoute: AiSdkServerRoute,
   ByokRoute: ByokRoute,
   CallOwnershipRoute: CallOwnershipRoute,
   ChatClientDefaultBridgeRoute: ChatClientDefaultBridgeRoute,
@@ -4670,6 +4957,9 @@ const rootRouteChildren: RootRouteChildren = {
   Api3dModelRoute: Api3dModelRoute,
   ApiActivityTestRoute: ApiActivityTestRoute,
   ApiAdapterInputModalitiesRoute: ApiAdapterInputModalitiesRoute,
+  ApiAiSdkClientRoute: ApiAiSdkClientRoute,
+  ApiAiSdkClientBridgeRoute: ApiAiSdkClientBridgeRoute,
+  ApiAiSdkServerRoute: ApiAiSdkServerRoute,
   ApiAnthropicAuthWireRoute: ApiAnthropicAuthWireRoute,
   ApiAnthropicBugTestRoute: ApiAnthropicBugTestRoute,
   ApiAnthropicComputerToolsetWireRoute: ApiAnthropicComputerToolsetWireRoute,
@@ -4707,6 +4997,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiClientToolResumeStoreRoute: ApiClientToolResumeStoreRoute,
   ApiCloudflareBindingHeadersWireRoute: ApiCloudflareBindingHeadersWireRoute,
   ApiCloudflareBindingWireRoute: ApiCloudflareBindingWireRoute,
+  ApiCloudflareEvaluateWireRoute: ApiCloudflareEvaluateWireRoute,
   ApiCodingToolsRoute: ApiCodingToolsRoute,
   ApiCodingWorkspaceRoute: ApiCodingWorkspaceRoute,
   ApiCompactionUsageWireRoute: ApiCompactionUsageWireRoute,
@@ -4722,6 +5013,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEffectChatRoute: ApiEffectChatRoute,
   ApiEmbeddingRoute: ApiEmbeddingRoute,
   ApiEmbeddingAbortRoute: ApiEmbeddingAbortRoute,
+  ApiEvaluateGeminiRoute: ApiEvaluateGeminiRoute,
   ApiEvaluateHttpStatusRoute: ApiEvaluateHttpStatusRoute,
   ApiEvaluateRefusalRoute: ApiEvaluateRefusalRoute,
   ApiEvaluateUsageOnFailureRoute: ApiEvaluateUsageOnFailureRoute,
@@ -4797,6 +5089,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiShellSkillsWireRoute: ApiOpenaiShellSkillsWireRoute,
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
   ApiOpenaiUsageDetailsRoute: ApiOpenaiUsageDetailsRoute,
+  ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterJsonObjectWireRoute: ApiOpenrouterJsonObjectWireRoute,
   ApiOpenrouterReasoningWireRoute: ApiOpenrouterReasoningWireRoute,
@@ -4820,9 +5113,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReasoningWireRoute: ApiReasoningWireRoute,
   ApiResponsesAnswerItemsWireRoute: ApiResponsesAnswerItemsWireRoute,
   ApiRetryAfterRoute: ApiRetryAfterRoute,
+  ApiSandboxBridgeActivityRoute: ApiSandboxBridgeActivityRoute,
   ApiSandboxDurabilityRoute: ApiSandboxDurabilityRoute,
   ApiSandboxFilePersistenceRoute: ApiSandboxFilePersistenceRoute,
+  ApiSandboxLocalProcessExecRoute: ApiSandboxLocalProcessExecRoute,
   ApiSandboxToolHistoryRoute: ApiSandboxToolHistoryRoute,
+  ApiSandboxedChatToolRoute: ApiSandboxedChatToolRoute,
   ApiServerToolStoreWireRoute: ApiServerToolStoreWireRoute,
   ApiStructuredOutputLengthWireRoute: ApiStructuredOutputLengthWireRoute,
   ApiSubagentsTestRoute: ApiSubagentsTestRoute,
@@ -4843,6 +5139,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWorldRoute: ApiWorldRoute,
   ApiWrapFetchWireRoute: ApiWrapFetchWireRoute,
   ProviderIndexRoute: ProviderIndexRoute,
+  ApiAiSdkResumeSplatRoute: ApiAiSdkResumeSplatRoute,
   ApiGeminiIncompleteStreamSplatRoute: ApiGeminiIncompleteStreamSplatRoute,
   ApiHarnessHandoffSplatRoute: ApiHarnessHandoffSplatRoute,
   ApiHarnessObservabilitySplatRoute: ApiHarnessObservabilitySplatRoute,

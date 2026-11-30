@@ -2,6 +2,7 @@ import {
   EventType,
   getChunkRunId as getNormalizedChunkRunId,
   restoreInboundChunk,
+  tanstackMetadata,
   uiMessagesToWire,
   withTanstackMetadata,
 } from '@tanstack/ai/client'
@@ -12,10 +13,12 @@ import {
 } from './response-stream'
 import { parseSseDataLine } from './sse-utils'
 import type {
+  AnyClientTool,
   ModelMessage,
   RunAgentInput,
   RunAgentResumeItem,
   RunErrorEvent,
+  SchemaInput,
   StreamChunk,
   UIMessage,
 } from '@tanstack/ai/client'
@@ -880,6 +883,25 @@ function fetchEventSource(
  * This engine is transport-agnostic: fetch/XHR × SSE/NDJSON all share it, the
  * only difference being the {@link StreamEventSource} they pass in.
  */
+/**
+ * True when a chunk ends the durable stream. An intermediate `tool_calls`
+ * `RUN_FINISHED` without an interrupt or loop stop continues in a later model
+ * turn, so a clean transport drop after it must still reconnect.
+ */
+function isTerminalStreamChunk(chunk: StreamChunk): boolean {
+  if (chunk.type === 'RUN_ERROR') return true
+  if (chunk.type !== 'RUN_FINISHED') return false
+  if (chunk.outcome?.type === 'interrupt') return true
+  const tanstack = tanstackMetadata(chunk)
+  if (tanstack?.loopStopped === true) return true
+  const extra = chunk as StreamChunk & { finishReason?: unknown }
+  const finishReason =
+    extra.finishReason !== undefined
+      ? extra.finishReason
+      : tanstack?.finishReason
+  return finishReason !== 'tool_calls'
+}
+
 async function* resumableStream(
   openEventSource: StreamEventSource,
   abortSignal?: AbortSignal,
@@ -903,7 +925,7 @@ async function* resumableStream(
       )) {
         if (tracker.note(id) === 'duplicate') continue
         progressed = true
-        if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
+        if (isTerminalStreamChunk(chunk)) {
           sawTerminal = true
         }
         yield chunk
@@ -1002,6 +1024,22 @@ export interface RunAgentInputContext {
   forwardedProps?: Record<string, unknown>
   /** Extra request headers for this run (e.g. BYOK keys). POST only. */
   headers?: Record<string, string>
+  /** The chat config of this run. See {@link ChatRunConfig}. */
+  config?: ChatRunConfig
+}
+
+/**
+ * The chat config that the client gives the connection, so an adapter needs
+ * no copy of it. `connect` gets it as `runContext.config`, and `joinRun` gets
+ * it as its third argument. Fields are only added, never removed.
+ */
+export interface ChatRunConfig {
+  /** The chat `threadId`. */
+  threadId: string
+  /** The client tools, as passed to `useChat({ tools })`. */
+  tools: ReadonlyArray<AnyClientTool>
+  /** The schema passed to `useChat({ outputSchema })`. */
+  outputSchema?: SchemaInput
 }
 
 export interface ConnectConnectionAdapter {
@@ -1043,6 +1081,7 @@ export interface ConnectConnectionAdapter {
   joinRun?: (
     runId: string,
     abortSignal?: AbortSignal,
+    config?: ChatRunConfig,
   ) => AsyncIterable<StreamChunk>
   /**
    * Fetch server-driven hydration for a chat `threadId`: the stored transcript
@@ -1142,6 +1181,7 @@ export interface ResumableConnectConnectionAdapter extends ConnectConnectionAdap
   joinRun: (
     runId: string,
     abortSignal?: AbortSignal,
+    config?: ChatRunConfig,
   ) => AsyncIterable<StreamChunk>
   /**
    * Fetch server-authoritative hydration for `threadId`: the stored transcript,
@@ -1181,6 +1221,7 @@ export interface SubscribeConnectionAdapter {
   joinRun?: (
     runId: string,
     abortSignal?: AbortSignal,
+    config?: ChatRunConfig,
   ) => AsyncIterable<StreamChunk>
   /**
    * Server-authoritative hydration for a thread (transcript + in-flight-run
@@ -1397,10 +1438,15 @@ export function normalizeConnectionAdapter(
     ...(typeof (connection as ResumableConnectConnectionAdapter).joinRun ===
     'function'
       ? {
-          joinRun: (runId: string, abortSignal?: AbortSignal) =>
+          joinRun: (
+            runId: string,
+            abortSignal?: AbortSignal,
+            config?: ChatRunConfig,
+          ) =>
             (connection as ResumableConnectConnectionAdapter).joinRun(
               runId,
               abortSignal,
+              config,
             ),
         }
       : {}),
@@ -1571,10 +1617,12 @@ function buildRunAgentInputBody(
     )
   }
   // Server snapshots also use uiMessagesToWire and keep all the metadata,
-  // so the strip is done here.
-  const wireMessages = uiMessagesToWire(messages).map((row) =>
-    row.role === 'tool' ? withReservedMetadataOnly(row) : row,
-  )
+  // so the strip is done here. Activity rows go out as given: ChatClient
+  // sends only decided `sandbox.approval` rows, which carry the user's
+  // decision to the server.
+  const wireMessages = uiMessagesToWire(messages, {
+    includeActivity: true,
+  }).map((row) => (row.role === 'tool' ? withReservedMetadataOnly(row) : row))
   const forwardedProps = {
     ...options.body,
     ...runContext.forwardedProps,
@@ -2791,7 +2839,7 @@ export function webSocket(
         if (session.runId === undefined) {
           session.runId = getChunkRunId(chunk)
         }
-        if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
+        if (isTerminalStreamChunk(chunk)) {
           session.sawTerminal = true
         }
       }
