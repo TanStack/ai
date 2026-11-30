@@ -71,6 +71,12 @@ function assertServable(
  * Turn a signed snippet + manifest into a plain `ServerTool` that runs the
  * snippet inside an isolate, capability-scoped per caller. Drops straight into
  * `createMCPServer({ tools: [...] })` alongside trusted tools.
+ *
+ * A blocked run (timeout, injected-call limit, a thrown error such as an
+ * undefined facade, oversized result) throws, so the MCP client sees a normal
+ * tool error. The message the client sees names only the kind of stop; the raw
+ * text, which can carry facade internals, goes to the audit record and to
+ * `error.cause` for host logs.
  */
 export function sandboxedTool(config: SandboxedToolConfig) {
   const {
@@ -156,8 +162,16 @@ export function sandboxedTool(config: SandboxedToolConfig) {
     }
 
     if (!run.ok) {
+      // The raw text can carry facade internals: audit it, keep it on `cause`,
+      // and give the client only the kind of stop.
       audit(run.kind, run.injectedCalls, 0, run.error)
-      throw new Error(run.error)
+      const reason =
+        run.kind === 'limit'
+          ? 'a sandbox limit was hit'
+          : 'the snippet failed'
+      throw new Error(`sandboxed tool "${manifest.name}" blocked: ${reason}`, {
+        cause: run.error,
+      })
     }
     audit('ok', run.injectedCalls, byteLength(run.value))
     return run.value
