@@ -551,11 +551,13 @@ These rules apply to both `toolFilter` forms and to `needsApproval`:
   apply to `callTool()`.
 - `needsApproval` does not change `tools([defs])`: each `toolDefinition` keeps
   its own `needsApproval`.
-- In `useChat`, a gated MCP call arrives as `kind: 'server-tool-approval'`
-  (`toolName: string`, `originalArgs: unknown`, `resolveInterrupt(approved)`).
-  `inputSchema` holds the MCP tool's JSON Schema; render the args from it.
-  The browser needs no tool definition. The chat route must forward
-  `parentRunId` and `resume` to `chat()`.
+- In `useChat`, a gated MCP call with no same-name client tool arrives as
+  `kind: 'server-tool-approval'` (`toolName: string`, `originalArgs: unknown`,
+  `resolveInterrupt(approved)`). `inputSchema` is optional. When it is set, it
+  holds the MCP tool's JSON Schema; render the args from it. A same-name client
+  tool gives `tool-approval`, or `generic` when its schemas differ. The
+  browser needs no tool definition. The chat route must forward `parentRunId`
+  and `resume` to `chat()`.
 - MCP Apps widget calls have no approval step, so the call handler refuses a
   tool that `needsApproval` marks (`{ ok: false, error: 'Tool needs approval: <name>' }`).
 - Annotations are server-declared hints. For an untrusted server, use a
