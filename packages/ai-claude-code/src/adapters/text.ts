@@ -9,8 +9,10 @@ import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import {
   SandboxCapability,
   alignedIfAttaching,
+  approvalDecisionActivities,
   approvalId,
-  buildApprovalRequestedEvent,
+  emitPendingApproval,
+  withApprovalContinuation,
   createBridgeEventChannel,
   createRunScopedIdGen,
   encodeRunId,
@@ -165,6 +167,21 @@ function toolsForChoice(options: TextOptions<ClaudeCodeTextProviderOptions>) {
     return tools.filter((tool) => tool.name === toolChoice.name)
   }
   return tools
+}
+
+/**
+ * Yield `extra` right after the `RUN_STARTED` of `chunks`. Wrap the translated
+ * stream with it, inside the replay alignment, so a takeover replay makes the
+ * same chunks at the same place in the log.
+ */
+async function* afterRunStarted(
+  chunks: AsyncIterable<AdapterYieldChunk>,
+  extra: ReadonlyArray<AdapterYieldChunk>,
+) {
+  for await (const chunk of chunks) {
+    yield chunk
+    if (chunk.type === EventType.RUN_STARTED) yield* extra
+  }
 }
 
 /** Format a host tool-bridge as claude's `--mcp-config` JSON. */
@@ -372,13 +389,14 @@ export class ClaudeCodeTextAdapter<
    * Build the permission-prompt resolver the host MCP bridge exposes to claude
    * (`--permission-prompt-tool`). Maps claude's permission request onto the
    * sandbox policy + client approvals; on an `ask` action with no decision yet,
-   * records an approval-requested event and denies (the client re-runs to grant).
+   * records an approval-requested event and a pending `sandbox.approval` row,
+   * and denies (the client re-runs to grant).
    */
   private buildPermissionResolver(
     policy: SandboxPolicy | undefined,
     approvals: ReadonlyMap<string, boolean> | undefined,
     scripts: Record<string, string> | undefined,
-    sink: Array<AdapterYieldChunk>,
+    channel: BridgeEventChannel,
     threadId: string,
     runId: string,
   ): (input: { tool_name?: string; input?: unknown }) => PermissionToolResult {
@@ -414,15 +432,14 @@ export class ClaudeCodeTextAdapter<
         ...(capability !== undefined ? { capability } : {}),
       })
       if (outcome.needsApproval) {
-        sink.push(
-          buildApprovalRequestedEvent({
-            approvalId: id,
-            title: `Approve ${toolName}${command !== undefined ? `: ${command}` : ''}`,
-            threadId,
-            runId,
-            detail: { provider: 'claude-code', toolName },
-          }),
-        )
+        const approval = {
+          approvalId: id,
+          title: `Approve ${toolName}${command !== undefined ? `: ${command}` : ''}`,
+          threadId,
+          runId,
+          detail: { provider: 'claude-code', toolName },
+        }
+        emitPendingApproval(channel, approval)
         return {
           behavior: 'deny',
           message:
@@ -441,7 +458,6 @@ export class ClaudeCodeTextAdapter<
     const { logger } = options
     let bridge: HostToolBridge | undefined
     let channel: BridgeEventChannel | undefined
-    const approvalRequests: Array<AdapterYieldChunk> = []
     // Temp files written for the run (bridge MCP config, redirected prompt) that
     // carry the bearer token / prompt; removed in `finally` so they don't linger
     // in the sandbox after the run.
@@ -505,7 +521,7 @@ export class ClaudeCodeTextAdapter<
                 policy,
                 options.approvals,
                 projection?.scripts,
-                approvalRequests,
+                channel,
                 threadId,
                 runId,
               ),
@@ -525,6 +541,7 @@ export class ClaudeCodeTextAdapter<
           threadId,
           context: options.context,
           emitCustomEvent: channel.emitCustomEvent,
+          emitActivity: channel.emitActivity,
           ...(permission !== undefined ? { permission } : {}),
           ...(options.abortController?.signal
             ? { signal: options.abortController.signal }
@@ -535,7 +552,7 @@ export class ClaudeCodeTextAdapter<
       }
 
       const built = buildPrompt(
-        options.messages,
+        withApprovalContinuation(options.messages, options.approvals),
         options.modelOptions?.sessionId,
       )
       const resume = built.resume
@@ -553,6 +570,10 @@ export class ClaudeCodeTextAdapter<
       // id spells. Computed once so the two filenames cannot drift apart.
       const runIdSegment = encodeRunId(runId)
 
+      // The files below are independent, so write them in parallel: on a remote
+      // sandbox each write is a round trip.
+      const pendingWrites: Array<Promise<void>> = []
+
       // The bridge MCP config carries the per-run bearer token. Write it to a
       // file and pass claude the PATH, so the token never appears in argv (where
       // any process in the sandbox could read it via `ps` / `/proc/<pid>/cmdline`).
@@ -566,7 +587,9 @@ export class ClaudeCodeTextAdapter<
         // found". The bare filename resolves correctly on every provider.
         const mcpConfigFile = `.tanstack-mcp-bridge-${runIdSegment}.json`
         const mcpConfigPath = `${cwd}/${mcpConfigFile}`
-        await sandbox.fs.write(mcpConfigPath, bridgeToMcpConfig(bridge))
+        pendingWrites.push(
+          sandbox.fs.write(mcpConfigPath, bridgeToMcpConfig(bridge)),
+        )
         tempFiles.push(mcpConfigPath)
         mcpConfigArg = mcpConfigFile
       }
@@ -574,11 +597,15 @@ export class ClaudeCodeTextAdapter<
       if (options.outputSchema !== undefined) {
         jsonSchemaFile = `tanstack-output-schema-${runIdSegment}.json`
         const schemaPath = `${cwd}/${jsonSchemaFile}`
-        await sandbox.fs.write(schemaPath, JSON.stringify(options.outputSchema))
+        pendingWrites.push(
+          sandbox.fs.write(schemaPath, JSON.stringify(options.outputSchema)),
+        )
         tempFiles.push(schemaPath)
       }
       const runnerFile = `tanstack-claude-run-${runIdSegment}.mjs`
-      await sandbox.fs.write(`${cwd}/${runnerFile}`, CLAUDE_RUNNER_SOURCE)
+      pendingWrites.push(
+        sandbox.fs.write(`${cwd}/${runnerFile}`, CLAUDE_RUNNER_SOURCE),
+      )
       tempFiles.push(`${cwd}/${runnerFile}`)
       const argv = this.buildArgv(
         options,
@@ -593,7 +620,9 @@ export class ClaudeCodeTextAdapter<
       // Filenames only on the shell line. JSON (schema, system prompt, MCP
       // config path) lives in the argv file so git-bash cannot retokenize it.
       const argvFile = `tanstack-claude-argv-${runIdSegment}.json`
-      await sandbox.fs.write(`${cwd}/${argvFile}`, JSON.stringify(argv))
+      pendingWrites.push(
+        sandbox.fs.write(`${cwd}/${argvFile}`, JSON.stringify(argv)),
+      )
       tempFiles.push(`${cwd}/${argvFile}`)
       const command =
         jsonSchemaFile === undefined
@@ -608,11 +637,17 @@ export class ClaudeCodeTextAdapter<
       let stdinInput: string | undefined = prompt
       if (sandbox.capabilities.writableStdin === false) {
         const promptPath = `/tmp/tanstack-claude-prompt-${runIdSegment}`
-        await sandbox.fs.write(promptPath, prompt)
+        pendingWrites.push(sandbox.fs.write(promptPath, prompt))
         tempFiles.push(promptPath)
         runCommand = `${command} < ${q(promptPath)}`
         stdinInput = undefined
       }
+      // Settle every write before a failure reaches `finally`, so no write can
+      // land after its file was removed.
+      const failedWrite = (await Promise.allSettled(pendingWrites)).find(
+        (result) => result.status === 'rejected',
+      )
+      if (failedWrite) throw failedWrite.reason
 
       logger.request(
         `activity=chat provider=claude-code model=${this.model} sandbox=${sandbox.provider} messages=${options.messages.length} resume=${resume ?? 'none'}`,
@@ -678,27 +713,37 @@ export class ClaudeCodeTextAdapter<
       // pre-merge translated stream alone would compare against a log it never
       // produced. On a non-attaching run this is a pure passthrough (see
       // `alignedIfAttaching`'s `attach` guard).
+      //
+      // Right after `RUN_STARTED`, each client decision of an earlier run sets
+      // its `sandbox.approval` row to `granted` or `denied`.
       yield* alignedIfAttaching(
         mergeChunkStreams(
-          translateSdkStream(asMessages(), {
-            model: this.model,
-            runId,
-            threadId,
-            ...(options.parentRunId !== undefined && {
-              parentRunId: options.parentRunId,
-            }),
-            // Deterministic on the journaled path: two translations of the same
-            // journal prefix from a fresh generator seeded with the same
-            // `runId` mint the same message ids (unlike `this.generateId()`,
-            // which mixes in `Date.now()` / `Math.random()`). See
-            // `createRunScopedIdGen` in `@tanstack/ai-sandbox`.
-            genId: createRunScopedIdGen(runId),
-            ...(options.outputSchema ? { expectStructuredOutput: true } : {}),
-            onSdkMessage: (message) =>
-              logger.provider(`provider=claude-code type=${message.type}`, {
-                chunk: message,
+          afterRunStarted(
+            translateSdkStream(asMessages(), {
+              model: this.model,
+              runId,
+              threadId,
+              ...(options.parentRunId !== undefined && {
+                parentRunId: options.parentRunId,
               }),
-          }),
+              // Deterministic on the journaled path: two translations of the
+              // same journal prefix from a fresh generator seeded with the same
+              // `runId` mint the same message ids (unlike `this.generateId()`,
+              // which mixes in `Date.now()` / `Math.random()`). See
+              // `createRunScopedIdGen` in `@tanstack/ai-sandbox`.
+              genId: createRunScopedIdGen(runId),
+              ...(options.outputSchema ? { expectStructuredOutput: true } : {}),
+              onSdkMessage: (message) =>
+                logger.provider(`provider=claude-code type=${message.type}`, {
+                  chunk: message,
+                }),
+            }),
+            approvalDecisionActivities(options.approvals, {
+              provider: 'claude-code',
+              threadId,
+              runId,
+            }),
+          ),
           channel.stream,
         ),
         durability,
@@ -725,10 +770,6 @@ export class ClaudeCodeTextAdapter<
           // not a git repo / git unavailable — skip the diff event
         }
       }
-
-      // Surface any pending approval requests (policy `ask` actions awaiting a
-      // client decision); the client approves and re-runs to continue.
-      for (const event of approvalRequests) yield event
     } catch (error: unknown) {
       const err = error as Error & { code?: string }
       const rawEvent = toRunErrorRawEvent(error)
@@ -754,13 +795,10 @@ export class ClaudeCodeTextAdapter<
       // Remove the per-run token/prompt files. Best-effort: a cleanup failure
       // must not mask the run's own outcome.
       if (cleanupSandbox) {
-        for (const path of tempFiles) {
-          try {
-            await cleanupSandbox.fs.remove(path)
-          } catch {
-            // file already gone / sandbox torn down — nothing to clean up
-          }
-        }
+        const sandbox = cleanupSandbox
+        await Promise.allSettled(
+          tempFiles.map((path) => sandbox.fs.remove(path)),
+        )
       }
     }
   }

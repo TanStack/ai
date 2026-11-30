@@ -191,8 +191,11 @@ export class TurnHandoffs {
       humans: boolean
       /** `routing.giveModelsHandoffTool`: the root agents get the `handoff` tool. */
       tool: boolean
-      /** `routing.handoffTool`: makes the handoff tool of each speaker. */
-      handoffTool?: (ctx: HandoffToolContext) => AnyTool
+      /**
+       * `routing.handoffTool`: makes the handoff tool of each speaker.
+       * `undefined` gives that speaker the built-in tool.
+       */
+      handoffTool?: (ctx: HandoffToolContext) => AnyTool | undefined
       /** `ctx.harness.state`: the shared state that the handoff tool gets. */
       state: HarnessAgentContext['state']
       /**
@@ -322,7 +325,8 @@ export class TurnHandoffs {
 
   /**
    * The handoff tool of `from`: the main model (`null`) or a root agent.
-   * `routing.handoffTool` makes it, else the built-in `handoff` tool. Its
+   * `routing.handoffTool` makes it. When it is not set or returns
+   * `undefined`, the speaker gets the built-in `handoff` tool. Its
    * targets are the root agents, and `'main'` for an agent, but not `from`.
    * With `routing.allowHandoffToHuman`, `{ human: true }` hands the
    * conversation to a person. Each speaker gets one tool per turn.

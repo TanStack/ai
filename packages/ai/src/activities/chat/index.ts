@@ -102,6 +102,7 @@ import {
 import {
   hashSchemaInput,
   normalizeApprovalSchema,
+  schemaInputToJsonSchema,
 } from './tools/approval-schema'
 import {
   combineStrategies,
@@ -109,10 +110,14 @@ import {
   untilFinishReason,
 } from './agent-loop-strategies'
 import { isCancelRequestedReason } from './cancel'
+import { sandboxApprovalActivity } from '../../activity-types'
 import {
   applyActivityDeltaToRecords,
   applyActivitySnapshotToRecords,
   interleaveActivityRecords,
+  isActivityChunk,
+  isUnchangedActivityDelta,
+  mergeActivityRecords,
   peelInboundActivities,
 } from './activity-records'
 import {
@@ -1032,6 +1037,24 @@ function waitOrAbort(ms: number, signal: AbortSignal | undefined) {
   })
 }
 
+/**
+ * Add the decision of each granted or denied `sandbox.approval` row to
+ * `approvals`, for the harness adapter. A decision that `approvals` already
+ * has wins, for example the decision of a tool-call part.
+ */
+function addSandboxDecisions(
+  approvals: Map<string, ToolApprovalResolution>,
+  records: ReadonlyArray<ActivityRecord>,
+) {
+  for (const record of records) {
+    if (!sandboxApprovalActivity.is(record)) continue
+    const { approvalId, status } = record.content
+    if (status === 'pending') continue
+    if (approvals.has(approvalId)) continue
+    approvals.set(approvalId, status === 'granted')
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -1179,6 +1202,8 @@ class TextEngine<
   // observe both cancellation sources via ctx.abortSignal.
   private readonly toolAbortSignal?: AbortSignal
   private terminalHookCalled = false
+  /** The consumer stopped iterating (`break` or `return()`), so nothing may yield. */
+  private consumerStopped = false
   /**
    * Latched the first time the delivery socket closes; see `notifyDisconnected`.
    * Also read by `subscribe` so a listener registered AFTER the disconnect (a
@@ -1274,6 +1299,7 @@ class TextEngine<
     // Convert messages to ModelMessage format (handles both UIMessage and ModelMessage input)
     // This ensures consistent internal format regardless of what the client sends
     this.activities = peelInboundActivities(config.params.messages ?? [])
+    addSandboxDecisions(this.initialApprovals, this.activities)
     this.messages = convertMessagesToModelMessages(config.params.messages)
     this.providerMessages = this.messages
 
@@ -1344,12 +1370,12 @@ class TextEngine<
         this.retryModelCall = true
       },
       emitCustomEvent: (name, value, options) => {
-        this.middlewareCustomQueue.push(
+        this.queueMiddlewareChunk(
           this.createCustomEventChunk(name, value, options),
         )
-        const waiters = this.middlewareCustomWaiters
-        this.middlewareCustomWaiters = []
-        for (const waiter of waiters) waiter()
+      },
+      emitActivity: (definition, id, content) => {
+        this.queueMiddlewareChunk(definition.snapshot(id, content))
       },
       context: config.context as TContext,
       defer: (promise: Promise<unknown>) => {
@@ -1511,7 +1537,7 @@ class TextEngine<
     }
   }
 
-  private async runTerminalHook(): Promise<void> {
+  private async *runTerminalHook(): AsyncGenerator<StreamChunk> {
     if (this.terminalHookCalled || this.isCancelled()) return
 
     this.terminalHookCalled = true
@@ -1535,51 +1561,90 @@ class TextEngine<
           enumerable: true,
         })
       }
-      await this.middlewareRunner.runOnError(this.middlewareCtx, {
-        error: errForHook,
-        duration: Date.now() - this.streamStartTime,
-      })
+      yield* this.runWhileYielding(
+        this.middlewareRunner.runOnError(this.middlewareCtx, {
+          error: errForHook,
+          duration: Date.now() - this.streamStartTime,
+        }),
+      )
       return
     }
 
     this.addTerminalAssistantMessages()
-    await this.middlewareRunner.runOnFinish(this.middlewareCtx, {
-      finishReason: this.lastFinishReason,
-      duration: Date.now() - this.streamStartTime,
-      content: this.accumulatedContent,
-      usage: rebuildTokenUsage(
-        this.finishedEvent?.usage,
-        tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
-      ),
-    })
+    yield* this.runWhileYielding(
+      this.middlewareRunner.runOnFinish(this.middlewareCtx, {
+        finishReason: this.lastFinishReason,
+        duration: Date.now() - this.streamStartTime,
+        content: this.accumulatedContent,
+        usage: rebuildTokenUsage(
+          this.finishedEvent?.usage,
+          tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
+        ),
+      }),
+    )
   }
 
   async *run(): AsyncGenerator<StreamChunk> {
     const steps = this.runSteps()
-    for await (const chunk of steps) {
-      let resumed = false
-      try {
-        yield chunk
-        resumed = true
-      } finally {
-        // The consumer stopped iterating (`break` or `return()`).
-        if (!resumed) {
-          if (
-            chunk.type === EventType.RUN_ERROR ||
-            (chunk.type === EventType.RUN_FINISHED &&
-              chunk.outcome?.type === 'interrupt')
-          ) {
-            // A yielded error or a pause ends this invocation. Finish it
-            // unseen so it reports `onError` or `onFinish`, as a drained run
-            // does. A pause keeps its paused state.
-            for await (const _chunk of steps) {
-              // discard
-            }
-          } else {
-            // Abort before the loop closes `runSteps`, so its `finally`
-            // reports `onAbort`.
-            this.middlewareAbortController?.abort()
+    // AG-UI allows no event after RUN_FINISHED except a new RUN_STARTED or a
+    // RUN_ERROR. A terminal hook (onFinish, onAbort) runs after RUN_FINISHED
+    // went out, and its emitActivity or emitCustomEvent chunks drain then.
+    // Hold RUN_FINISHED, and send those chunks before it.
+    let heldFinish: StreamChunk | undefined
+    try {
+      for await (const chunk of steps) {
+        if (
+          heldFinish &&
+          (isActivityChunk(chunk) || chunk.type === EventType.CUSTOM)
+        ) {
+          yield* this.yieldRunChunk(chunk, steps)
+          continue
+        }
+        if (heldFinish) yield* this.yieldRunChunk(heldFinish, steps)
+        heldFinish = undefined
+        if (chunk.type === EventType.RUN_FINISHED) {
+          heldFinish = chunk
+          continue
+        }
+        yield* this.yieldRunChunk(chunk, steps)
+      }
+    } catch (error) {
+      // A terminal hook threw after the model run finished. Send the
+      // RUN_FINISHED it held first, as the run did before the hold.
+      if (heldFinish) yield heldFinish
+      throw error
+    }
+    if (heldFinish) yield* this.yieldRunChunk(heldFinish, steps)
+  }
+
+  /** Yield one public chunk, and finish or abort the run if the consumer stops at it. */
+  private async *yieldRunChunk(
+    chunk: StreamChunk,
+    steps: AsyncGenerator<StreamChunk>,
+  ): AsyncGenerator<StreamChunk> {
+    let resumed = false
+    try {
+      yield chunk
+      resumed = true
+    } finally {
+      // The consumer stopped iterating (`break` or `return()`).
+      if (!resumed) {
+        if (
+          chunk.type === EventType.RUN_ERROR ||
+          (chunk.type === EventType.RUN_FINISHED &&
+            chunk.outcome?.type === 'interrupt')
+        ) {
+          // A yielded error or a pause ends this invocation. Finish it
+          // unseen so it reports `onError` or `onFinish`, as a drained run
+          // does. A pause keeps its paused state.
+          for await (const _chunk of steps) {
+            // discard
           }
+        } else {
+          // Abort before the loop closes `runSteps`, so its `finally`
+          // reports `onAbort`.
+          this.consumerStopped = true
+          this.middlewareAbortController?.abort()
         }
       }
     }
@@ -1626,15 +1691,17 @@ class TextEngine<
         yield* this.emitSuccessfulEarlyTermination()
         if (!this.terminalHookCalled) {
           this.terminalHookCalled = true
-          await this.middlewareRunner.runOnFinish(this.middlewareCtx, {
-            finishReason: this.lastFinishReason,
-            duration: Date.now() - this.streamStartTime,
-            content: this.accumulatedContent,
-            usage: rebuildTokenUsage(
-              this.finishedEvent?.usage,
-              tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
-            ),
-          })
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnFinish(this.middlewareCtx, {
+              finishReason: this.lastFinishReason,
+              duration: Date.now() - this.streamStartTime,
+              content: this.accumulatedContent,
+              usage: rebuildTokenUsage(
+                this.finishedEvent?.usage,
+                tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
+              ),
+            }),
+          )
         }
         return
       }
@@ -1646,7 +1713,7 @@ class TextEngine<
       const hasResumedTools = this.getPendingToolCallsFromMessages().length > 0
       const pendingPhase = yield* this.checkForPendingToolCalls()
       if (pendingPhase === 'stop' || pendingPhase === 'wait') {
-        await this.runTerminalHook()
+        yield* this.runTerminalHook()
         return
       }
       // The resumed tools are a tool phase too: middleware `onShouldContinue`
@@ -1718,7 +1785,7 @@ class TextEngine<
                 )
               ) {
                 this.setToolPhase('wait')
-                await this.runTerminalHook()
+                yield* this.runTerminalHook()
                 return
               }
 
@@ -1734,7 +1801,7 @@ class TextEngine<
               )
             ) {
               this.setToolPhase('wait')
-              await this.runTerminalHook()
+              yield* this.runTerminalHook()
               return
             }
             if (this.shouldExecuteToolPhase()) {
@@ -1808,7 +1875,7 @@ class TextEngine<
       // Structured-output finalization stays paused until the caller submits
       // the result in a new invocation, but middleware must still observe one
       // terminal hook for the current invocation.
-      await this.runTerminalHook()
+      yield* this.runTerminalHook()
     } catch (error: unknown) {
       if (
         error instanceof Error &&
@@ -1837,10 +1904,12 @@ class TextEngine<
           error,
           threadId: this.middlewareCtx.threadId,
         })
-        await this.middlewareRunner.runOnError(this.middlewareCtx, {
-          error: interruptFailure.error,
-          duration: Date.now() - this.streamStartTime,
-        })
+        yield* this.runWhileYielding(
+          this.middlewareRunner.runOnError(this.middlewareCtx, {
+            error: interruptFailure.error,
+            duration: Date.now() - this.streamStartTime,
+          }),
+        )
         yield this.buildInterruptRunErrorChunk(error)
         return
       }
@@ -1849,21 +1918,25 @@ class TextEngine<
         if (error instanceof MiddlewareAbortError) {
           // Middleware abort decision — call onAbort, not onError
           this.abortReason = error.message
-          await this.middlewareRunner.runOnAbort(this.middlewareCtx, {
-            reason: error.message,
-            duration: Date.now() - this.streamStartTime,
-            cancelRequested: isCancelRequestedReason(error.message),
-          })
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnAbort(this.middlewareCtx, {
+              reason: error.message,
+              duration: Date.now() - this.streamStartTime,
+              cancelRequested: isCancelRequestedReason(error.message),
+            }),
+          )
         } else {
           // Genuine error — call onError
           this.logger.errors('chat run failed', {
             error,
             threadId: this.middlewareCtx.threadId,
           })
-          await this.middlewareRunner.runOnError(this.middlewareCtx, {
-            error,
-            duration: Date.now() - this.streamStartTime,
-          })
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnError(this.middlewareCtx, {
+              error,
+              duration: Date.now() - this.streamStartTime,
+            }),
+          )
         }
       }
       // Don't rethrow middleware abort errors — the run just stops gracefully
@@ -1875,11 +1948,22 @@ class TextEngine<
       if (!this.terminalHookCalled && this.isCancelled()) {
         this.terminalHookCalled = true
         const reason = this.resolveAbortReason()
-        await this.middlewareRunner.runOnAbort(this.middlewareCtx, {
+        const onAbort = this.middlewareRunner.runOnAbort(this.middlewareCtx, {
           reason,
           duration: Date.now() - this.streamStartTime,
           cancelRequested: isCancelRequestedReason(reason),
         })
+        if (this.consumerStopped) {
+          // This `finally` runs inside `return()`. A yield here would leave
+          // the generator suspended, so run the hook's chunks through
+          // middleware (persistence still saves them) and send none.
+          const hook = this.runWhileYielding(onAbort)
+          while (!(await hook.next()).done) {
+            // the consumer is gone
+          }
+        } else {
+          yield* this.runWhileYielding(onAbort)
+        }
       }
 
       // Await deferred promises (non-blocking side effects)
@@ -2102,6 +2186,9 @@ class TextEngine<
         : undefined
 
     const { approvals } = this.collectClientState()
+    // Stored rows count too. With history paging, a later request does not
+    // carry the row that the client decided in an earlier run.
+    addSandboxDecisions(approvals, this.activities)
     const adapterApprovals = new Map<string, boolean>()
     for (const [approvalId, resolution] of approvals) {
       adapterApprovals.set(
@@ -2176,6 +2263,10 @@ class TextEngine<
       }
 
       this.totalChunkCount++
+
+      // A harness adapter sends each decision again at the start of each run.
+      // A delta that changes no row is not sent and not saved again.
+      if (isUnchangedActivityDelta(this.activities, raw)) continue
 
       this.handleStreamChunk(raw)
 
@@ -2380,15 +2471,8 @@ class TextEngine<
         break
 
       case 'ACTIVITY_SNAPSHOT':
-        this.setActivities(
-          applyActivitySnapshotToRecords(
-            this.activities,
-            chunk as Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
-            interleaveActivityRecords(
-              modelMessagesToUIMessages(this.messages),
-              this.activities,
-            ).length,
-          ),
+        this.handleActivitySnapshotEvent(
+          chunk as Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
         )
         break
 
@@ -2408,6 +2492,37 @@ class TextEngine<
     }
   }
 
+  /**
+   * Add or replace the activity row of a snapshot. An activity is its own
+   * message, so an id that a transcript message already has is a bug in the
+   * code that sent the snapshot.
+   *
+   * @throws Error when a transcript message already has the id.
+   */
+  private handleActivitySnapshotEvent(
+    chunk: Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
+  ) {
+    const { messageId } = chunk
+    const isTranscriptMessageId =
+      messageId === this.currentMessageId ||
+      this.messages.some((message) => message.id === messageId)
+    if (isTranscriptMessageId) {
+      throw new Error(
+        `ACTIVITY_SNAPSHOT id '${messageId}' (activity type '${chunk.activityType}') is the id of a message. Give the activity an id that no message has.`,
+      )
+    }
+    this.setActivities(
+      applyActivitySnapshotToRecords(
+        this.activities,
+        chunk,
+        interleaveActivityRecords(
+          modelMessagesToUIMessages(this.messages),
+          this.activities,
+        ).length,
+      ),
+    )
+  }
+
   private setActivities(activities: Array<ActivityRecord>): void {
     this.activities = activities
     this.middlewareCtx.activities = this.activities
@@ -2415,20 +2530,15 @@ class TextEngine<
 
   /**
    * Apply an activity event that middleware put on the public stream.
-   * `applied` is the adapter chunk `handleStreamChunk` already applied; a
-   * pass-through or field-for-field copy of it is skipped so a delta lands
+   * `applied` is the chunk that the engine already applied before `onChunk`;
+   * a pass-through or field-for-field copy of it is skipped so a delta lands
    * once.
    */
   private recordPublicActivity(
     chunk: StreamChunk,
     applied?: AdapterYieldChunk,
   ): void {
-    if (
-      chunk.type !== EventType.ACTIVITY_SNAPSHOT &&
-      chunk.type !== EventType.ACTIVITY_DELTA
-    ) {
-      return
-    }
+    if (!isActivityChunk(chunk)) return
     if (
       applied &&
       (chunk === applied || JSON.stringify(chunk) === JSON.stringify(applied))
@@ -2451,11 +2561,7 @@ class TextEngine<
       return chunk
     // Activity records keep their own metadata. The call metadata is for the
     // assistant message.
-    if (
-      chunk.type === EventType.ACTIVITY_SNAPSHOT ||
-      chunk.type === EventType.ACTIVITY_DELTA
-    )
-      return chunk
+    if (isActivityChunk(chunk)) return chunk
     const incoming = tanstackMetadata(chunk)
     if (incoming?.source !== undefined) metadata.source = incoming.source
     if (incoming?.stopReason !== undefined)
@@ -2749,6 +2855,10 @@ class TextEngine<
   private handleReasoningMessageContentEvent(
     chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_CONTENT' }>,
   ): void {
+    // An empty delta (a block whose text the provider omits, then signs) must
+    // not note a position: the signature that follows would note a second one,
+    // and the unfilled placeholder drops the turn's block order.
+    if (chunk.delta === '') return
     this.noteThinkingStepPosition()
     this.currentThinkingContent += chunk.delta
   }
@@ -3765,6 +3875,9 @@ class TextEngine<
         tool?.approvalSchema,
         tool?.inputSchema,
       )
+      // Lets a client without the tool's definition (an MCP tool, for
+      // example) show the arguments. It hashes to `inputSchemaHash`.
+      const inputSchema = schemaInputToJsonSchema(tool?.inputSchema)
       interrupts.push({
         id: approval.approvalId,
         // Display hint only. `reason` is free-form AG-UI text that another
@@ -3778,6 +3891,7 @@ class TextEngine<
           kind: 'approval',
           toolName: approval.toolName,
           input: approval.input,
+          ...(inputSchema !== undefined && { inputSchema }),
           [interruptBindingMetadataKey]: {
             v: INTERRUPT_BINDING_VERSION,
             kind: 'tool-approval',
@@ -5990,7 +6104,12 @@ class TextEngine<
     this.applyResumeToolState(config.resumeToolState)
     this.messages = config.messages
     if (config.activities !== undefined) {
-      this.setActivities(config.activities)
+      // Persistence can move a row of `setup` to its stored place, because
+      // `chat()` gave the row its place from the request only. Keep that
+      // place, with the live content.
+      this.setActivities(
+        mergeActivityRecords(config.activities, this.activities),
+      )
     }
     this.providerMessages = config.providerMessages ?? config.messages
     this.systemPrompts = config.systemPrompts
@@ -6182,13 +6301,15 @@ class TextEngine<
   /**
    * Spec-normalize middleware output, then yield to the public iterable.
    * Engine state and `onChunk` already saw the raw chunk, except activity
-   * events: no caller applies those first, so they are applied here.
+   * events: they are applied here. A copy of `applied`, the chunk that the
+   * caller applied before `onChunk`, is skipped.
    */
   private *emitPublicChunks(
     outputs: Array<StreamChunk>,
+    applied?: AdapterYieldChunk,
   ): Generator<StreamChunk, void, void> {
     for (const output of outputs) {
-      this.recordPublicActivity(output)
+      this.recordPublicActivity(output, applied)
       for (const spec of normalizeStreamChunk(output as AdapterYieldChunk)) {
         restorePublicUsage(spec)
         if (spec.type === EventType.RUN_STARTED) {
@@ -6208,25 +6329,43 @@ class TextEngine<
 
   /**
    * Pipe a single internal chunk through middleware, then spec-normalize
-   * before the public `for await` stream.
+   * before the public `for await` stream. An activity chunk is recorded
+   * before `onChunk`, so each middleware reads a current `ctx.activities`.
+   * The adapter path does the same in `handleStreamChunk`.
    */
   private async *pipeThroughMiddleware(
     chunk: AdapterYieldChunk,
   ): AsyncGenerator<StreamChunk, void, void> {
+    this.recordPublicActivity(chunk)
     const afterMw = await this.middlewareRunner.runOnChunk(
       this.middlewareCtx,
       chunk,
     )
-    yield* this.emitPublicChunks(afterMw)
+    // Skip `chunk` after the chain, so a delta lands once. A chunk that a
+    // middleware adds is recorded here, as before.
+    yield* this.emitPublicChunks(afterMw, chunk)
     if (!this.drainingMiddlewareCustom) {
       yield* this.drainMiddlewareCustomQueue()
     }
   }
 
   /**
-   * Drain CUSTOM chunks pushed by `ctx.emitCustomEvent` through middleware
-   * and into the public stream. If the run has not yet sent `RUN_STARTED`,
-   * emit that first so CUSTOM events are not the first wire event.
+   * Queue a chunk from `ctx.emitCustomEvent` or `ctx.emitActivity`, and wake
+   * `runWhileYielding`, so the chunk goes out while the hook still runs.
+   * After the run ended, nothing drains the queue, so the chunk is not sent.
+   */
+  private queueMiddlewareChunk(chunk: StreamChunk) {
+    this.middlewareCustomQueue.push(chunk)
+    const waiters = this.middlewareCustomWaiters
+    this.middlewareCustomWaiters = []
+    for (const waiter of waiters) waiter()
+  }
+
+  /**
+   * Drain the chunks of `ctx.emitCustomEvent` and `ctx.emitActivity` through
+   * middleware and into the public stream. If the run has not yet sent
+   * `RUN_STARTED`, emit that first so these chunks are not the first wire
+   * event.
    */
   private async *drainMiddlewareCustomQueue(): AsyncGenerator<StreamChunk> {
     if (this.drainingMiddlewareCustom) return
@@ -7067,7 +7206,12 @@ async function* runRoutedSubagents(
     if (abortSignal?.aborted) {
       const error = new Error('Aborted')
       error.name = 'AbortError'
-      await subagentPersistence?.abort({ threadId, runId, error })
+      await subagentPersistence?.abort({
+        threadId,
+        runId,
+        error,
+        usage: sink.total,
+      })
       yield withChildUsage(
         {
           type: EventType.RUN_FINISHED,
@@ -7089,6 +7233,7 @@ async function* runRoutedSubagents(
         threadId,
         runId,
         error: new Error(message),
+        usage: sink.total,
       })
       yield withChildUsage(
         {
@@ -7111,6 +7256,7 @@ async function* runRoutedSubagents(
         runId,
         interrupts,
         ...(childResumeIds ? { interruptIds: childResumeIds } : {}),
+        usage: sink.total,
       })
       yield withChildUsage(
         {
@@ -7135,6 +7281,7 @@ async function* runRoutedSubagents(
         runId,
         ...(childResumeIds ? { interruptIds: childResumeIds } : {}),
         handoffToMain: true,
+        usage: sink.total,
       })
       yield* streamWithChildUsage(
         runChatEngine(
@@ -7163,7 +7310,7 @@ async function* runRoutedSubagents(
       return
     }
 
-    await subagentPersistence?.finish({ threadId, runId })
+    await subagentPersistence?.finish({ threadId, runId, usage: sink.total })
     yield withChildUsage(
       {
         type: EventType.RUN_FINISHED,

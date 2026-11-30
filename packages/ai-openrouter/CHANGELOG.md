@@ -1,5 +1,16 @@
 # @tanstack/ai-openrouter
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2266](https://github.com/TanStack/ai/pull/2266) [`38a98fb`](https://github.com/TanStack/ai/commit/38a98fb7a5c83a7184608849b998052fb92cb49b) - Report `length`, not `tool_calls`, when the output limit cuts a streamed Chat Completions tool call. With `tool_calls`, the engine ran the cut call when its partial arguments happened to parse; with `length` it closes the call without running it, as with the other OpenAI-compatible adapters.
+
+- [#2268](https://github.com/TanStack/ai/pull/2268) [`3b09c46`](https://github.com/TanStack/ai/commit/3b09c46a50ce9f7803292100bbc7439c9c94dee3) - fix(ai-openrouter): set `errorType` on the Responses adapter's `RUN_ERROR` from the `error_type` of a `response.failed` event
+
+- Updated dependencies [[`7a5d2fe`](https://github.com/TanStack/ai/commit/7a5d2fe0647b60c5502dde06f89f7928859402f9), [`53cbb4c`](https://github.com/TanStack/ai/commit/53cbb4cc4ad9772c94394cf236723795898bb993), [`f6a2e66`](https://github.com/TanStack/ai/commit/f6a2e66ca2695550ef1c10c2e5fae94c686e8b0f), [`27fcd3f`](https://github.com/TanStack/ai/commit/27fcd3f6fa0551e1fd3bbf7ab655a4d4b0b7aee7), [`7cfd902`](https://github.com/TanStack/ai/commit/7cfd90249c6c53909e8addc6e15959936bfaa3b1), [`52c3a23`](https://github.com/TanStack/ai/commit/52c3a23878e8e25fcef53c4079fef6bb5a945e8d), [`de3cf8e`](https://github.com/TanStack/ai/commit/de3cf8e9cfc78280c9390b13e52eb51101f34bbd), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai@1.10.0
+
 ## 1.1.2
 
 ### Patch Changes
