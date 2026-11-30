@@ -52,17 +52,13 @@ export class FalTranscriptionAdapter<
 > {
   readonly name = 'fal' as const
   private readonly client: FalClient
-  readonly defaultModelOptions:
-    | FalTranscriptionProviderOptions<TModel>
-    | undefined
 
   constructor(
     model: TModel,
     config?: FalAdapterConfig<FalTranscriptionProviderOptions<TModel>>,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createAdapterFalClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async transcribe(

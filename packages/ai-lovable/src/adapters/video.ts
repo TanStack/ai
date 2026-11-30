@@ -71,15 +71,13 @@ export class LovableVideoAdapter<
 
   protected client: OpenAIClientLike
   protected clientConfig: Omit<LovableVideoConfig, 'defaultModelOptions'>
-  readonly defaultModelOptions: LovableVideoProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: LovableVideoConfig,
     model: TModel,
   ) {
-    super({}, model)
+    super({ defaultModelOptions }, model)
     this.clientConfig = config
-    this.defaultModelOptions = defaultModelOptions
     const { allowUrlFetch: _allowUrlFetch, ...clientOptions } = config
     this.client = createOpenAIClient(withLovableDefaults(clientOptions))
   }

@@ -267,14 +267,11 @@ export class VercelGatewayEvaluateAdapter<
   private readonly evaluateUrl: string
   private readonly extraHeaders: Record<string, string>
 
-  readonly defaultModelOptions: VercelGatewayEvaluateProviderOptions | undefined
-
   constructor(
     { defaultModelOptions, ...config }: VercelGatewayEvaluateConfig,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    super({ defaultModelOptions }, model)
     const defaults = withVercelGatewayDefaults(config)
     this.apiKey = config.apiKey
     this.evaluateUrl = resolveEvaluateUrl(defaults.baseURL)

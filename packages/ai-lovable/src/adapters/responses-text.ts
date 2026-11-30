@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseResponsesTextAdapter,
   createOpenAIClient,
@@ -20,14 +21,10 @@ import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 export interface LovableResponsesTextConfig<
   TProviderOptions = ExternalResponsesProviderOptions,
 >
-  extends LovableClientConfig, OpenAIBaseTextAdapterOptions {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+  extends
+    LovableClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 export type LovableResponsesTextProviderOptions =
   ExternalResponsesProviderOptions

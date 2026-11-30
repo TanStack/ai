@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
   createOpenAIClient,
@@ -48,14 +49,10 @@ type ResolveToolCapabilities<TModel extends string> =
 export interface LLMGatewayTextConfig<
   TProviderOptions = ExternalTextProviderOptions,
 >
-  extends LLMGatewayClientConfig, OpenAIBaseTextAdapterOptions {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+  extends
+    LLMGatewayClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Re-export of the public provider options type

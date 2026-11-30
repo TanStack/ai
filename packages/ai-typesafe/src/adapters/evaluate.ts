@@ -60,17 +60,15 @@ export class TypesafeEvaluateAdapter<
   private readonly baseUrl: string
   private readonly headers: Record<string, string>
   private readonly fetchFn: typeof fetch | undefined
-  readonly defaultModelOptions: Record<string, unknown> | undefined
 
   constructor(config: TypesafeEvaluateConfig, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...clientConfig } = config
+    super({ defaultModelOptions }, model)
     this.apiKey = clientConfig.apiKey
     const transport = resolveTypesafeTransport(clientConfig)
     this.baseUrl = transport.baseUrl
     this.headers = transport.headers
     this.fetchFn = clientConfig.fetch
-    this.defaultModelOptions = defaultModelOptions
   }
 
   /**

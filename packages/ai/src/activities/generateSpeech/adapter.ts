@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   ListVoicesOptions,
   ListVoicesResult,
@@ -118,9 +119,14 @@ export abstract class BaseTTSAdapter<
   }
 
   protected config: TTSAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: TTSAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: TTSAdapterConfig & DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

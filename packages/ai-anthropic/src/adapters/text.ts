@@ -708,14 +708,21 @@ export class AnthropicTextAdapter<
   /** The adapter's own client. An injected client cannot take a fetch. */
   private readonly sdkClient: AnthropicClient | undefined
   private readonly baseFetch: typeof fetch | undefined
-  readonly defaultModelOptions: ResolveProviderOptions<TModel> | undefined
 
   constructor(
     { defaultModelOptions, ...config }: AnthropicTextAdapterConfig<TModel>,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider = config.provider ?? this.name
     this.allowEmptySignature = config.allowEmptySignature ?? false
     // On by default only on Anthropic's own API: a proxy, a gateway, Vertex,

@@ -33,7 +33,6 @@ export class CloudflareEmbeddingAdapter<
   readonly name = 'cloudflare' as const
 
   private readonly cfConfig: CloudflareConfig
-  readonly defaultModelOptions: CloudflareEmbeddingProviderOptions | undefined
 
   constructor(
     {
@@ -45,9 +44,8 @@ export class CloudflareEmbeddingAdapter<
     >,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.cfConfig = cfConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createEmbeddings(

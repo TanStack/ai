@@ -97,14 +97,12 @@ export class LovableImageAdapter<
 
   protected client: OpenAIClientLike
   private readonly allowUrlFetch: boolean
-  readonly defaultModelOptions: LovableImageProviderOptions | undefined
 
   constructor(config: LovableImageConfig, model: TModel) {
-    super(model, {})
     const { allowUrlFetch, defaultModelOptions, ...clientOptions } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(clientOptions))
     this.allowUrlFetch = allowUrlFetch ?? false
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateImages(

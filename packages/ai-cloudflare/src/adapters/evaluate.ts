@@ -35,7 +35,6 @@ export class CloudflareEvaluateAdapter<
   readonly name = 'cloudflare' as const
 
   private readonly cfConfig: CloudflareConfig
-  readonly defaultModelOptions: CloudflareEvaluateProviderOptions | undefined
 
   constructor(
     {
@@ -47,9 +46,8 @@ export class CloudflareEvaluateAdapter<
     >,
     model: TModel,
   ) {
-    super({}, model)
+    super({ defaultModelOptions }, model)
     this.cfConfig = cfConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async evaluate(options: EvaluateOptions<CloudflareEvaluateProviderOptions>) {

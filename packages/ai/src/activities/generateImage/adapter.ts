@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   ImageGenerationOptions,
   ImageGenerationResult,
@@ -129,9 +130,15 @@ export abstract class BaseImageAdapter<
   }
 
   protected config: ImageAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: ImageAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: ImageAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

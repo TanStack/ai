@@ -43,14 +43,12 @@ export class GrokSpeechAdapter<
   private readonly apiKey: string
   private readonly baseURL: string
   private readonly defaultHeaders: Record<string, string>
-  readonly defaultModelOptions: GrokTTSProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GrokSpeechConfig,
     model: TModel,
   ) {
-    super(model, config)
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { ...config, defaultModelOptions })
     this.apiKey = config.apiKey
     this.baseURL = (config.baseURL ?? DEFAULT_GROK_BASE_URL).replace(/\/+$/, '')
     this.defaultHeaders = config.defaultHeaders ?? {}

@@ -89,9 +89,6 @@ export class CloudflareTranscriptionAdapter<
   readonly name = 'cloudflare' as const
 
   private readonly cfConfig: CloudflareConfig
-  readonly defaultModelOptions:
-    | CloudflareTranscriptionProviderOptions
-    | undefined
 
   constructor(
     {
@@ -103,9 +100,8 @@ export class CloudflareTranscriptionAdapter<
     >,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.cfConfig = cfConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async transcribe(

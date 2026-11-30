@@ -247,8 +247,6 @@ export class ChatStreamSummarizeAdapter<
   TProviderOptions extends object = Record<string, unknown>,
 > extends BaseSummarizeAdapter<TModel, TProviderOptions> {
   readonly name: string
-  /** The wrapped text adapter's default `modelOptions`. */
-  readonly defaultModelOptions: TProviderOptions | undefined
 
   private readonly textAdapter: ChatStreamCapable
 
@@ -257,15 +255,20 @@ export class ChatStreamSummarizeAdapter<
     model: TModel,
     name: string = 'chat-stream-summarize',
   ) {
-    super({}, model)
-    this.name = name
-    this.textAdapter = textAdapter
+    // Expose the wrapped text adapter's defaults as this adapter's own.
     // ponytail: the provider factory pins TProviderOptions to the text
     // adapter's own options, so its defaults have that type. A generic
     // ChatStreamCapable cannot check this when the model is generic.
-    this.defaultModelOptions = textAdapter.defaultModelOptions as
-      | TProviderOptions
-      | undefined
+    super(
+      {
+        defaultModelOptions: textAdapter.defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
+    this.name = name
+    this.textAdapter = textAdapter
   }
 
   async summarize(

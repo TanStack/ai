@@ -65,13 +65,11 @@ export class WorldLabsWorldAdapter<
 > extends BaseWorldAdapter<TModel, WorldLabsWorldProviderOptions> {
   readonly name = 'worldlabs' as const
   private readonly client: Client
-  readonly defaultModelOptions: WorldLabsWorldProviderOptions | undefined
 
   constructor(model: TModel, config: WorldLabsWorldConfig = {}) {
-    super(model, {})
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.client = createWorldLabsClient(clientConfig).client
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createWorld(

@@ -67,14 +67,12 @@ export class BedrockRerankAdapter<
     BedrockRerankConfig,
     'defaultModelOptions'
   >
-  readonly defaultModelOptions: BedrockRerankProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: BedrockRerankConfig,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    super({ defaultModelOptions }, model)
     this.clientConfig = config
     this.region = config.region ?? 'us-east-1'
     this.baseURL = (

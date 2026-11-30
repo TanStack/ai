@@ -166,14 +166,12 @@ export class BytePlusImageAdapter<
   private readonly clientConfig: Omit<BytePlusArkConfig, 'baseURL'> & {
     baseURL: string
   }
-  readonly defaultModelOptions: BytePlusImageProviderOptions | undefined
 
   constructor(
     model: TModel,
     { defaultModelOptions, ...config }: BytePlusImageConfig,
   ) {
-    super(model, {})
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { defaultModelOptions })
     this.clientConfig = withBytePlusArkDefaults(config)
   }
 

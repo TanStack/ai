@@ -135,13 +135,11 @@ export class OpenAIEvaluateAdapter<
   readonly name = 'openai' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: OpenAIEvaluateProviderOptions | undefined
 
   constructor(config: OpenAIEvaluateConfig, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...clientConfig } = config
+    super({ defaultModelOptions }, model)
     this.client = createOpenAIClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async evaluate(options: EvaluateOptions<OpenAIEvaluateProviderOptions>) {

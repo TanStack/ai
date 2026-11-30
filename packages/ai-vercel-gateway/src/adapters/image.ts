@@ -52,15 +52,12 @@ export class VercelGatewayImageAdapter<
 
   protected client: OpenAIClientLike
 
-  readonly defaultModelOptions: VercelGatewayImageProviderOptions | undefined
-
   constructor(
     { defaultModelOptions, ...config }: VercelGatewayImageConfig,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withVercelGatewayDefaults(config))
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateImages(

@@ -187,16 +187,12 @@ export class OpenRouterResponsesTextAdapter<
 
   protected orClient: Pick<OpenRouterClient, 'beta'>
   private readonly sdkOptions: SDKOptions
-  readonly defaultModelOptions:
-    | OpenRouterResponsesTextProviderOptions
-    | undefined
 
   constructor(config: OpenRouterResponsesConfig, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
     this.sdkOptions = sdkOptions
     this.orClient = createOpenRouterResponsesClient(sdkOptions)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async *chatStream(

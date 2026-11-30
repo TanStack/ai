@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { getApiKeyFromEnv } from '@tanstack/ai-utils'
 import type { ClientOptions } from 'openai'
 
@@ -78,14 +79,8 @@ export interface BytePlusVoiceConfig {
 }
 
 /** A BytePlus config plus the options of one adapter. */
-export type BytePlusAdapterConfig<TConfig, TProviderOptions> = TConfig & {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+export type BytePlusAdapterConfig<TConfig, TProviderOptions> = TConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 /**
  * Gets the BytePlus Ark API key from environment variables, preferring

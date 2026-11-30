@@ -52,3 +52,7 @@ The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOp
 `ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
 
 `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.
+
+`ai-ollama`: for a model name that is not in the model list, `modelOptions` no longer accepts `model`. The adapter sets the model.
+
+Custom adapters: each `Base*Adapter` class in `@tanstack/ai/adapters` takes `defaultModelOptions` in its constructor config and stores it. Pass it to `super()`. Do not declare the field again in the subclass. `DefaultModelOptionsConfig<TProviderOptions>` is the config type to extend.

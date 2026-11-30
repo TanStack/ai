@@ -53,14 +53,12 @@ export class MistralEmbeddingAdapter<
   readonly name = 'mistral' as const
 
   protected client: MistralClient
-  readonly defaultModelOptions: MistralEmbeddingProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: MistralEmbeddingConfig,
     model: TModel,
   ) {
-    super(model, {})
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { defaultModelOptions })
     this.client = createMistralClient(config)
   }
 

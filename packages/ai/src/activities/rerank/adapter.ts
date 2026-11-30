@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { RerankAdapterResult, RerankOptions } from '../../types'
 
 /**
@@ -81,9 +82,15 @@ export abstract class BaseRerankAdapter<
   }
 
   protected config: RerankAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: RerankAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: RerankAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

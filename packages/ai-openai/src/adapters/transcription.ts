@@ -160,13 +160,11 @@ export class OpenAITranscriptionAdapter<
   readonly name = 'openai' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: OpenAITranscriptionProviderOptions | undefined
 
   constructor(config: OpenAITranscriptionConfig, model: TModel) {
-    super(model, {})
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async transcribe(

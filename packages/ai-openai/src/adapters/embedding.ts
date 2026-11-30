@@ -61,13 +61,11 @@ export class OpenAIEmbeddingAdapter<
   readonly name = 'openai' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: OpenAIEmbeddingProviderOptions | undefined
 
   constructor(config: OpenAIEmbeddingConfig, model: TModel) {
-    super(model, {})
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createEmbeddings(

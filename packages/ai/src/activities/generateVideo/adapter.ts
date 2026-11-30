@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { snapToDurationOption } from './snap'
 import type {
@@ -246,9 +247,15 @@ export abstract class BaseVideoAdapter<
   }
 
   protected config: VideoAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: VideoAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: VideoAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

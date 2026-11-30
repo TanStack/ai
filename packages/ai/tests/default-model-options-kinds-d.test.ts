@@ -28,12 +28,10 @@ function recordingMiddleware() {
 /** A 3D model provider stand-in that records each create request. */
 class FakeModel3dAdapter extends BaseModel3dAdapter<'fake-model', Options> {
   readonly name = 'fake-3d'
-  readonly defaultModelOptions: Options | undefined
   readonly received: Array<Options | undefined> = []
 
   constructor(defaultModelOptions: Options | undefined) {
-    super({}, 'fake-model')
-    this.defaultModelOptions = defaultModelOptions
+    super({ defaultModelOptions }, 'fake-model')
   }
 
   async create3dModelJob(options: Model3dGenerationOptions<Options>) {

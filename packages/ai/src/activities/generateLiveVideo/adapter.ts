@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   LiveVideoGenerationOptions,
   LiveVideoGenerationResult,
@@ -90,9 +91,15 @@ export abstract class BaseLiveVideoAdapter<
   }
 
   protected config: LiveVideoAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: LiveVideoAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: LiveVideoAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

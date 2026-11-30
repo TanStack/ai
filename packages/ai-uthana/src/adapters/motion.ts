@@ -131,14 +131,12 @@ export class UthanaMotion3dAdapter<
   readonly name = 'uthana' as const
   private readonly config: ResolvedUthanaConfig
   private readonly defaults: UthanaMotion3dProviderOptions
-  readonly defaultModelOptions: UthanaMotion3dProviderOptions | undefined
 
   constructor(model: TModel, config: UthanaMotion3dConfig = {}) {
-    super(model)
     const { defaults, defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.config = resolveUthanaConfig(clientConfig)
     this.defaults = defaults ?? {}
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async create3dMotionJob(

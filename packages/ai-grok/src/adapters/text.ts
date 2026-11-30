@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { fileReferenceFor, isFileSource } from '@tanstack/ai'
 import {
   OpenAIBaseResponsesTextAdapter,
@@ -44,16 +45,8 @@ type ResolveToolCapabilities<TModel extends string> =
 /**
  * Configuration for Grok text adapter
  */
-export interface GrokTextConfig<
-  TProviderOptions = GrokProviderOptions,
-> extends GrokClientConfig {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+export interface GrokTextConfig<TProviderOptions = GrokProviderOptions>
+  extends GrokClientConfig, DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Alias for TextProviderOptions for external use

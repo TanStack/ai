@@ -20,17 +20,15 @@ export class CartesiaSpeechAdapter<
 > extends BaseTTSAdapter<TModel, CartesiaSpeechOptions> {
   readonly name = 'cartesia' as const
   private readonly client: Cartesia
-  readonly defaultModelOptions: CartesiaSpeechOptions | undefined
 
   /** Configure the model and API connection for speech generation. */
   constructor(
     model: TModel,
     config: CartesiaAdapterConfig<CartesiaSpeechOptions> = {},
   ) {
-    super(model)
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.client = createCartesiaClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   /** Generate audio for text using the requested voice and format. */

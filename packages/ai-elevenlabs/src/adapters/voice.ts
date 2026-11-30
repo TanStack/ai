@@ -84,16 +84,14 @@ export class ElevenLabsVoiceAdapter<
   readonly name = 'elevenlabs' as const
 
   private readonly client: ElevenLabsClient
-  readonly defaultModelOptions: ElevenLabsVoiceProviderOptions | undefined
 
   constructor(
     model: TModel,
     config: ElevenLabsAdapterConfig<ElevenLabsVoiceProviderOptions> = {},
   ) {
     const { defaultModelOptions, ...clientConfig } = config
-    super(model, clientConfig)
+    super(model, { ...clientConfig, defaultModelOptions })
     this.client = createElevenLabsClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateVoice(

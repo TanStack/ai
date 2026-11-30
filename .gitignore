@@ -88,7 +88,3 @@ packages/ai-persistence/skills-test/.generated
 .agentsroom/
 .opencode/
 .agent/research/
-
-# Local Node/corepack caches
-.tmp/
-.corepack/

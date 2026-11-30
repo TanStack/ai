@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { WorldGenerationOptions, WorldGenerationResult } from '../../types'
 
 /**
@@ -89,9 +90,15 @@ export abstract class BaseWorldAdapter<
   }
 
   protected config: WorldAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: WorldAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: WorldAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

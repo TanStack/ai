@@ -82,15 +82,13 @@ export class LovableTranscriptionAdapter<
   readonly name = 'lovable' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: LovableTranscriptionProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: LovableTranscriptionConfig,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(config))
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async transcribe(

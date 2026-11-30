@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
   createOpenAIClient,
@@ -38,14 +39,10 @@ type ResolveToolCapabilities<TModel extends string> =
  * Configuration for Groq text adapter
  */
 export interface GroqTextConfig<TProviderOptions = GroqTextProviderOptions>
-  extends GroqClientConfig, OpenAIBaseTextAdapterOptions {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+  extends
+    GroqClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Re-export of the public provider options type

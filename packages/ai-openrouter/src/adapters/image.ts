@@ -100,17 +100,15 @@ export class OpenRouterImageAdapter<
   readonly name = 'openrouter' as const
 
   private readonly client: Pick<OpenRouterClient, 'chat'>
-  readonly defaultModelOptions: OpenRouterImageProviderOptions | undefined
 
   constructor(config: OpenRouterImageConfig, model: TModel) {
-    super(model, {})
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenRouterChatClient({
       ...clientConfig,
       apiKey: clientConfig.apiKey,
       serverURL: clientConfig.baseURL,
     })
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateImages(

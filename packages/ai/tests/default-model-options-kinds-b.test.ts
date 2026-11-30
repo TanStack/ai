@@ -46,9 +46,9 @@ class FakeImageAdapter extends BaseImageAdapter<'fake-image', FakeOptions> {
   readonly name = 'fake'
   constructor(
     private readonly seen: Seen,
-    readonly defaultModelOptions: FakeOptions | undefined,
+    defaultModelOptions: FakeOptions | undefined,
   ) {
-    super('fake-image')
+    super('fake-image', { defaultModelOptions })
   }
   async generateImages(options: ImageGenerationOptions<FakeOptions>) {
     this.seen.sent.push(options.modelOptions)
@@ -60,9 +60,9 @@ class FakeVideoAdapter extends BaseVideoAdapter<'fake-video', FakeOptions> {
   readonly name = 'fake'
   constructor(
     private readonly seen: Seen,
-    readonly defaultModelOptions: FakeOptions | undefined,
+    defaultModelOptions: FakeOptions | undefined,
   ) {
-    super({}, 'fake-video')
+    super({ defaultModelOptions }, 'fake-video')
   }
   async createVideoJob(options: VideoGenerationOptions<FakeOptions>) {
     this.seen.sent.push(options.modelOptions)
@@ -83,9 +83,9 @@ class FakeLiveVideoAdapter extends BaseLiveVideoAdapter<
   readonly name = 'fake'
   constructor(
     private readonly seen: Seen,
-    readonly defaultModelOptions: FakeOptions | undefined,
+    defaultModelOptions: FakeOptions | undefined,
   ) {
-    super('fake-live')
+    super('fake-live', { defaultModelOptions })
   }
   async createLiveVideo(options: LiveVideoGenerationOptions<FakeOptions>) {
     this.seen.sent.push(options.modelOptions)
@@ -104,9 +104,9 @@ class FakeWorldAdapter extends BaseWorldAdapter<'fake-world', FakeOptions> {
   readonly name = 'fake'
   constructor(
     private readonly seen: Seen,
-    readonly defaultModelOptions: FakeOptions | undefined,
+    defaultModelOptions: FakeOptions | undefined,
   ) {
-    super('fake-world')
+    super('fake-world', { defaultModelOptions })
   }
   async createWorld(options: WorldGenerationOptions<FakeOptions>) {
     this.seen.sent.push(options.modelOptions)

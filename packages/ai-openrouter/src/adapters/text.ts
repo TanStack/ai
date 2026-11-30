@@ -182,15 +182,13 @@ export class OpenRouterTextAdapter<
   protected orClient: Pick<OpenRouterClient, 'chat'>
   private readonly sdkOptions: SDKOptions
   private readonly retryCodes: Array<string> | undefined
-  readonly defaultModelOptions: ResolveProviderOptions<TModel> | undefined
 
   constructor(config: OpenRouterTextConfig<TModel>, model: TModel) {
-    super({}, model)
     const { retryCodes, defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
     this.sdkOptions = sdkOptions
     this.orClient = createOpenRouterChatClient(sdkOptions)
     this.retryCodes = retryCodes
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async *chatStream(

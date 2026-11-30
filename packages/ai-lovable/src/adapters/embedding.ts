@@ -39,15 +39,13 @@ export class LovableEmbeddingAdapter<
   readonly name = 'lovable' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: LovableEmbeddingProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: LovableEmbeddingConfig,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(config))
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createEmbeddings(

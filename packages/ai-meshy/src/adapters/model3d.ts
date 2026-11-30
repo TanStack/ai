@@ -413,17 +413,15 @@ export class MeshyModel3dAdapter<
   override readonly supportsFileSources = true
   private readonly client: MeshyClient
   private readonly aiModel: MeshyAiModelFor<E> | undefined
-  readonly defaultModelOptions: MeshyModel3dProviderOptions<E> | undefined
 
   constructor(
     endpoint: E,
     aiModel: MeshyAiModelFor<E> | undefined,
     config?: MeshyAdapterConfig<MeshyModel3dProviderOptions<E>>,
   ) {
-    super({}, endpoint)
+    super({ defaultModelOptions: config?.defaultModelOptions }, endpoint)
     this.aiModel = aiModel
     this.client = createMeshyClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   private taskPath(jobId: string) {

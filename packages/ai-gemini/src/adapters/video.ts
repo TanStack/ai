@@ -289,16 +289,12 @@ export class GeminiVideoAdapter<
   protected client: GeminiClient
   private readonly allowUrlFetch: boolean
   private readonly timeoutMs: number | undefined
-  readonly defaultModelOptions:
-    | GeminiVideoModelProviderOptionsByName[TModel]
-    | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiVideoConfig<TModel>,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    super({ defaultModelOptions }, model)
     this.client = createGeminiClient(config)
     this.allowUrlFetch = config.allowUrlFetch ?? false
     this.timeoutMs = config.httpOptions?.timeout

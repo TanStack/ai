@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
   createOpenAIClient,
@@ -26,14 +27,10 @@ import type { ExternalTextProviderOptions } from '../text/text-provider-options'
 export interface BedrockTextConfig<
   TProviderOptions = ExternalTextProviderOptions,
 >
-  extends BedrockClientConfig, OpenAIBaseTextAdapterOptions {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+  extends
+    BedrockClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 export type { ExternalTextProviderOptions as BedrockTextProviderOptions } from '../text/text-provider-options'
 

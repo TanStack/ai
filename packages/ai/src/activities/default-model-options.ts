@@ -1,3 +1,13 @@
+/** The `defaultModelOptions` field of every adapter factory config. */
+export interface DefaultModelOptionsConfig<TProviderOptions> {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: TProviderOptions | undefined
+}
+
 /**
  * Puts the adapter's `defaultModelOptions` under the call's `modelOptions`.
  *

@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { BaseEmbeddingAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import {
@@ -36,14 +37,10 @@ import type {
  */
 export interface BedrockEmbeddingConfig<
   TProviderOptions = BedrockEmbeddingProviderOptions,
-> extends Pick<BedrockClientConfig, 'apiKey' | 'region' | 'auth' | 'baseURL'> {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+>
+  extends
+    Pick<BedrockClientConfig, 'apiKey' | 'region' | 'auth' | 'baseURL'>,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /** InvokeModel calls issued concurrently during a per-item fan-out. */
 const MAX_CONCURRENT_INVOCATIONS = 5
@@ -97,7 +94,6 @@ export class BedrockEmbeddingAdapter<
     BedrockClientConfig,
     'apiKey' | 'region' | 'auth' | 'baseURL'
   >
-  readonly defaultModelOptions: TProviderOptions | undefined
 
   constructor(
     {
@@ -106,8 +102,7 @@ export class BedrockEmbeddingAdapter<
     }: BedrockEmbeddingConfig<TProviderOptions>,
     model: TModel,
   ) {
-    super(model, {})
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { defaultModelOptions })
     // Defer client construction and auth resolution: the AWS SDK is Node/
     // server-only, so we must not pull it into the static graph here. The
     // client (and its dynamic import) is built lazily on first SDK call.

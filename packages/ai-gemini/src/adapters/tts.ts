@@ -136,14 +136,12 @@ export class GeminiTTSAdapter<
   override readonly capabilities: TTSCapabilities = { maxSpeakers: 2 }
 
   private readonly client: GeminiClient
-  readonly defaultModelOptions: GeminiTTSProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiTTSConfig,
     model: TModel,
   ) {
-    super(model, config)
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { ...config, defaultModelOptions })
     this.client = createGeminiClient(config)
   }
 

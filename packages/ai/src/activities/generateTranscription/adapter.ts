@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { TranscriptionOptions, TranscriptionResult } from '../../types'
 
 /**
@@ -80,9 +81,15 @@ export abstract class BaseTranscriptionAdapter<
   }
 
   protected config: TranscriptionAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: TranscriptionAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: TranscriptionAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

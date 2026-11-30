@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   StreamChunk,
   SummarizationOptions,
@@ -93,9 +94,15 @@ export abstract class BaseSummarizeAdapter<
   }
 
   protected config: SummarizeAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: SummarizeAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: SummarizeAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

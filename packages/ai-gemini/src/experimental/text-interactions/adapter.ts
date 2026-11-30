@@ -240,16 +240,21 @@ export class GeminiTextInteractionsAdapter<
   // single user message — anything else is a follow-up). Errors evict
   // immediately so a failed turn never chains into the next one.
   private readonly interactionIdByThread = new Map<string, string>()
-  readonly defaultModelOptions:
-    | Omit<ResolveProviderOptions, 'previous_interaction_id'>
-    | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiTextInteractionsConfig,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'

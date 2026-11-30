@@ -109,16 +109,14 @@ export class FalLiveVideoAdapter<
   readonly name = 'fal' as const
   private readonly clientConfig: FalClientConfig | undefined
   private readonly apiKey: string
-  readonly defaultModelOptions: FalLiveVideoProviderOptions | undefined
 
   constructor(
     model: TModel,
     config?: FalAdapterConfig<FalLiveVideoProviderOptions>,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.apiKey = resolveFalLiveApiKey(config)
     this.clientConfig = config
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async createLiveVideo(

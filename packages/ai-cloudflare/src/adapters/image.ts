@@ -37,7 +37,6 @@ export class CloudflareImageAdapter<
   readonly name = 'cloudflare' as const
 
   private readonly cfConfig: CloudflareConfig
-  readonly defaultModelOptions: CloudflareImageProviderOptions | undefined
 
   constructor(
     {
@@ -49,9 +48,8 @@ export class CloudflareImageAdapter<
     >,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.cfConfig = cfConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateImages(

@@ -48,14 +48,12 @@ export class GroqTTSAdapter<TModel extends GroqTTSModel> extends BaseTTSAdapter<
   readonly name = 'groq' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: GroqTTSProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GroqTTSConfig,
     model: TModel,
   ) {
-    super(model, {})
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withGroqDefaults(config))
   }
 

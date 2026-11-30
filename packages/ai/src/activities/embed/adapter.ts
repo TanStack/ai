@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   EmbeddingModelInputModalitiesByName,
   EmbeddingOptions,
@@ -109,9 +110,15 @@ export abstract class BaseEmbeddingAdapter<
   }
 
   protected config: EmbeddingAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: EmbeddingAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: EmbeddingAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

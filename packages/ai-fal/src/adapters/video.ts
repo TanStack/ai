@@ -140,7 +140,6 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
   override readonly kind = 'video' as const
   readonly name = 'fal' as const
   private readonly client: FalClient
-  readonly defaultModelOptions: FalVideoProviderOptions<TModel> | undefined
   // Consumes fal storage URLs uploaded via falFiles().
   override readonly supportsFileSources = true
 
@@ -148,9 +147,8 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
     model: TModel,
     config?: FalAdapterConfig<FalVideoProviderOptions<TModel>>,
   ) {
-    super({}, model)
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     this.client = createAdapterFalClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async createVideoJob(

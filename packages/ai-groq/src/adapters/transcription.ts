@@ -73,14 +73,12 @@ export class GroqTranscriptionAdapter<
   private readonly apiKey: string
   private readonly baseURL: string
   private readonly defaultHeaders: Record<string, string>
-  readonly defaultModelOptions: GroqTranscriptionProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GroqTranscriptionConfig,
     model: TModel,
   ) {
-    super(model, {})
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { defaultModelOptions })
     const resolved = withGroqDefaults(config)
     this.apiKey = resolved.apiKey
     this.baseURL = resolved.baseURL ?? 'https://api.groq.com/openai/v1'

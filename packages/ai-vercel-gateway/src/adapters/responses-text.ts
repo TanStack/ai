@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseResponsesTextAdapter,
   createOpenAIClient,
@@ -27,14 +28,10 @@ import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 export interface VercelGatewayResponsesTextConfig<
   TProviderOptions = ExternalResponsesProviderOptions,
 >
-  extends VercelGatewayClientConfig, OpenAIBaseTextAdapterOptions {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+  extends
+    VercelGatewayClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 export type VercelGatewayResponsesTextProviderOptions =
   ExternalResponsesProviderOptions

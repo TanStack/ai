@@ -39,13 +39,11 @@ export class OpenRouterRerankAdapter<
   readonly name = 'openrouter' as const
 
   private readonly client: Pick<OpenRouterClient, 'rerank'>
-  readonly defaultModelOptions: OpenRouterRerankProviderOptions | undefined
 
   constructor(config: OpenRouterRerankConfig, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
     this.client = createOpenRouterRerankClient(sdkOptions)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async rerank(

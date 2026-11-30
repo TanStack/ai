@@ -233,19 +233,15 @@ export class OpenRouterVideoAdapter<
   readonly name = 'openrouter' as const
 
   private readonly client: Pick<OpenRouterClient, 'videoGeneration'>
-  readonly defaultModelOptions:
-    | OpenRouterVideoModelProviderOptionsByName[TModel]
-    | undefined
 
   constructor(config: OpenRouterVideoConfig<TModel>, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...clientConfig } = config
+    super({ defaultModelOptions }, model)
     this.client = createOpenRouterVideoClient({
       ...clientConfig,
       apiKey: clientConfig.apiKey,
       serverURL: clientConfig.baseURL,
     })
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createVideoJob(

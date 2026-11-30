@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseResponsesTextAdapter,
   createOpenAIClient,
@@ -22,14 +23,10 @@ import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 export interface NeonResponsesTextConfig<
   TProviderOptions = NeonResponsesProviderOptions,
 >
-  extends NeonClientConfig, OpenAIBaseTextAdapterOptions {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+  extends
+    NeonClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Neon AI Gateway adapter for the OpenAI Responses route

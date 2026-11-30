@@ -329,7 +329,6 @@ export class TripoModel3dAdapter<
   private readonly client: TripoClient
   private readonly tripoModel: TripoModelFor<E> | undefined
   private readonly convertFormats = new Map<string, Model3dFormat>()
-  readonly defaultModelOptions: TripoModel3dProviderOptions<E, M> | undefined
 
   // ponytail: `M` only types `modelOptions`. `tripo3dModel()` infers it from
   // the model argument, so the constructor takes any model of the endpoint.
@@ -338,11 +337,10 @@ export class TripoModel3dAdapter<
     model: TripoModelFor<E> | undefined,
     config?: TripoModel3dConfig<E, M>,
   ) {
-    super({}, endpoint)
     const { defaultModelOptions, ...clientConfig } = config ?? {}
+    super({ defaultModelOptions }, endpoint)
     this.tripoModel = model
     this.client = createTripoClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   private readTask(jobId: string, signal: AbortSignal | undefined) {

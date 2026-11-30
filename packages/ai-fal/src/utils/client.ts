@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { generateId as _generateId, getApiKeyFromEnv } from '@tanstack/ai-utils'
 import { createFalClient } from '../client/index'
 import { createBillingFetch } from './billing'
@@ -15,14 +16,8 @@ export interface FalClientConfig {
 }
 
 /** `FalClientConfig` plus the options of one adapter. */
-export type FalAdapterConfig<TProviderOptions> = FalClientConfig & {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under the
-   * call's `modelOptions`. A key the call sets replaces the default key in
-   * full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+export type FalAdapterConfig<TProviderOptions> = FalClientConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 export function getFalApiKeyFromEnv(): string {
   return getApiKeyFromEnv('FAL_KEY')

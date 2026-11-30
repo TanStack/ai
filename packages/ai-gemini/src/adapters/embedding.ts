@@ -58,14 +58,12 @@ export class GeminiEmbeddingAdapter<
   readonly name = 'gemini' as const
 
   protected client: GeminiClient
-  readonly defaultModelOptions: GeminiEmbeddingProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiEmbeddingConfig,
     model: TModel,
   ) {
-    super(model, {})
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { defaultModelOptions })
     this.client = createGeminiClient(config)
   }
 

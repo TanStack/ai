@@ -41,15 +41,13 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
 > {
   readonly name = 'fal' as const
   private readonly client: FalClient
-  readonly defaultModelOptions: FalSpeechProviderOptions<TModel> | undefined
 
   constructor(
     model: TModel,
     config?: FalAdapterConfig<FalSpeechProviderOptions<TModel>>,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createAdapterFalClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async generateSpeech(

@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { VoiceGenerationOptions, VoiceResult } from '../../types'
 
 /**
@@ -80,9 +81,15 @@ export abstract class BaseVoiceAdapter<
   }
 
   protected config: VoiceAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: VoiceAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: VoiceAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

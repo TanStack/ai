@@ -103,15 +103,13 @@ export class FalMotion3dAdapter<
 > extends BaseMotion3dAdapter<TModel, FalMotion3dProviderOptions<TModel>> {
   readonly name = 'fal' as const
   private readonly client: FalClient
-  readonly defaultModelOptions: FalMotion3dProviderOptions<TModel> | undefined
 
   constructor(
     model: TModel,
     config?: FalAdapterConfig<FalMotion3dProviderOptions<TModel>>,
   ) {
-    super(model)
+    super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createAdapterFalClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async create3dMotionJob(

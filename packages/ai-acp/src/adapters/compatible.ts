@@ -261,22 +261,19 @@ export class AcpCompatibleTextAdapter<
   /** `toolChoice` warnings that this instance already logged. */
   private readonly toolChoiceWarnings = new Set<string>()
 
-  readonly defaultModelOptions: ResolvedOptions<TModelOptions> | undefined
-
   constructor(
     config: AcpCompatibleConfig<ReadonlyArray<string>, TModelOptions>,
     model: TModel,
   ) {
-    super({}, model)
+    const { defaultModelOptions, ...harness } = config
+    super({ defaultModelOptions }, model)
     if (config.command === undefined && config.openTransport === undefined) {
       throw new Error(
         `acpCompatible("${config.name}") needs either a "command" or an "openTransport".`,
       )
     }
-    const { defaultModelOptions, ...harness } = config
     this.harness = harness
     this.name = config.name
-    this.defaultModelOptions = defaultModelOptions
   }
 
   supportsCombinedToolsAndSchema(): boolean {

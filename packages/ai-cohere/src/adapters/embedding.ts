@@ -128,13 +128,11 @@ export class CohereEmbeddingAdapter<
   readonly name = 'cohere' as const
 
   protected clientConfig: CohereClientConfig
-  readonly defaultModelOptions: CohereEmbeddingProviderOptions | undefined
 
   constructor(config: CohereEmbeddingConfig, model: TModel) {
-    super(model, {})
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.clientConfig = clientConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createEmbeddings(

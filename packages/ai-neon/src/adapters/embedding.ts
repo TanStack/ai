@@ -46,15 +46,13 @@ export class NeonEmbeddingAdapter<
   readonly name = 'neon' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: NeonEmbeddingProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: NeonEmbeddingConfig,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withNeonDefaults(config, 'chat'))
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createEmbeddings(

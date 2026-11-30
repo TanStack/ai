@@ -41,7 +41,6 @@ export class CloudflareTTSAdapter<
   readonly name = 'cloudflare' as const
 
   private readonly cfConfig: CloudflareConfig
-  readonly defaultModelOptions: CloudflareTTSProviderOptions | undefined
 
   constructor(
     {
@@ -50,9 +49,8 @@ export class CloudflareTTSAdapter<
     }: CloudflareAdapterConfig<CloudflareConfig, CloudflareTTSProviderOptions>,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.cfConfig = cfConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateSpeech(

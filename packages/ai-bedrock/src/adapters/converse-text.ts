@@ -49,6 +49,7 @@ import type {
   Tool,
 } from '@tanstack/ai'
 import type {
+  DefaultModelOptionsConfig,
   StructuredOutputOptions,
   StructuredOutputResult,
 } from '@tanstack/ai/adapters'
@@ -69,14 +70,8 @@ import type {
 /** Config for the Converse adapter — same client config as the chat adapter. */
 export interface BedrockConverseConfig<
   TProviderOptions = BedrockConverseProviderOptions,
-> extends BedrockClientConfig {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+>
+  extends BedrockClientConfig, DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Bedrock Converse text adapter. Wires the Converse translation modules (message
@@ -138,14 +133,12 @@ export class BedrockConverseTextAdapter<
   }
   private clientPromise?: Promise<BedrockRuntimeClient>
   private readonly clientConfig: BedrockClientConfig
-  readonly defaultModelOptions: TProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: BedrockConverseConfig<TProviderOptions>,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    super({ defaultModelOptions }, model)
     // Defer client construction and auth resolution: the AWS SDK is Node/
     // server-only, so we must not pull it into the static graph here. The
     // client (and its dynamic import) is built lazily on first SDK call.

@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { getApiKeyFromEnv } from '@tanstack/ai-utils'
 import { createHttpClient } from '@tanstack/ai-utils/http'
 
@@ -29,14 +30,8 @@ export interface MeshyClientConfig {
  *
  * @experimental Meshy support is experimental and may change.
  */
-export type MeshyAdapterConfig<TProviderOptions> = MeshyClientConfig & {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under the
-   * call's `modelOptions`. A key the call sets replaces the default key in
-   * full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+export type MeshyAdapterConfig<TProviderOptions> = MeshyClientConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 /**
  * The error for a Meshy response that is not 2xx. `status` is the HTTP status.

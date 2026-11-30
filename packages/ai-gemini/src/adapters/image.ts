@@ -91,14 +91,12 @@ export class GeminiImageAdapter<
   }
 
   private readonly client: GeminiClient
-  readonly defaultModelOptions: GeminiNativeImageProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiImageConfig,
     model: TModel,
   ) {
-    super(model, config)
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { ...config, defaultModelOptions })
     this.client = createGeminiClient(config)
   }
 

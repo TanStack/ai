@@ -241,13 +241,10 @@ export class ClaudeCodeTextAdapter<
   /** Set after the first `toolChoice: 'required'` warning. */
   private warnedRequired = false
 
-  readonly defaultModelOptions: ClaudeCodeTextProviderOptions | undefined
-
   constructor(config: ClaudeCodeTextConfig, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...adapterConfig } = config
+    super({ defaultModelOptions }, model)
     this.adapterConfig = adapterConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   private sandboxFrom(

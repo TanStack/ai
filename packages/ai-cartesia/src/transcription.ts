@@ -16,17 +16,15 @@ export class CartesiaTranscriptionAdapter<
 > extends BaseTranscriptionAdapter<TModel, CartesiaTranscriptionOptions> {
   readonly name = 'cartesia' as const
   private readonly client: Cartesia
-  readonly defaultModelOptions: CartesiaTranscriptionOptions | undefined
 
   /** Configure the model and API connection for transcription. */
   constructor(
     model: TModel,
     config: CartesiaAdapterConfig<CartesiaTranscriptionOptions> = {},
   ) {
-    super(model)
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.client = createCartesiaClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   /** Transcribe audio and return text and available word timings. */

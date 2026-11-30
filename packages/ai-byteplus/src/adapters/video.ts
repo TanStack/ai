@@ -209,14 +209,12 @@ export class BytePlusVideoAdapter<
   private readonly clientConfig: Omit<BytePlusArkConfig, 'baseURL'> & {
     baseURL: string
   }
-  readonly defaultModelOptions: BytePlusVideoProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: BytePlusVideoConfig,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    super({ defaultModelOptions }, model)
     this.clientConfig = withBytePlusArkDefaults(config)
   }
 

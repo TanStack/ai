@@ -478,14 +478,21 @@ export class GeminiTextAdapter<
 
   private readonly client: GeminiClient
   private readonly timeoutMs: number | undefined
-  readonly defaultModelOptions: ResolveProviderOptions<TModel> | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiTextConfig<TModel>,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'

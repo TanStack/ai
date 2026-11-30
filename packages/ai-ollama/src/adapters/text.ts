@@ -153,7 +153,6 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private readonly client: Ollama
   /** The config of the adapter's own client. An injected client has none. */
   private readonly clientConfig: OllamaClientConfig | undefined
-  readonly defaultModelOptions: ResolveModelOptions<TModel> | undefined
 
   constructor(
     hostOrClientOrConfig:
@@ -163,7 +162,12 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       | undefined,
     model: TModel,
   ) {
-    super({}, model)
+    const config =
+      typeof hostOrClientOrConfig === 'object' &&
+      !('chat' in hostOrClientOrConfig)
+        ? hostOrClientOrConfig
+        : undefined
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     if (
       typeof hostOrClientOrConfig === 'string' ||
       hostOrClientOrConfig === undefined
@@ -175,10 +179,10 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       this.client = hostOrClientOrConfig
     } else {
       // OllamaTextConfig object
-      const { defaultModelOptions, ...clientConfig } = hostOrClientOrConfig
+      const { defaultModelOptions: _defaults, ...clientConfig } =
+        hostOrClientOrConfig
       this.clientConfig = clientConfig
       this.client = createOllamaClient(clientConfig)
-      this.defaultModelOptions = defaultModelOptions
     }
   }
 

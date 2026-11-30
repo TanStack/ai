@@ -62,15 +62,13 @@ export class Fal3dModelAdapter<
   // Consumes fal storage URLs uploaded via falFiles().
   override readonly supportsFileSources = true
   private readonly client: FalClient
-  readonly defaultModelOptions: Fal3dModelProviderOptions<TModel> | undefined
 
   constructor(
     model: TModel,
     config?: FalAdapterConfig<Fal3dModelProviderOptions<TModel>>,
   ) {
-    super({}, model)
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     this.client = createAdapterFalClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async create3dModelJob(

@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   getApiKeyFromEnv,
   generateId as sharedGenerateId,
@@ -33,15 +34,8 @@ export interface ElevenLabsClientConfig {
 }
 
 /** `ElevenLabsClientConfig` plus the options of one adapter. */
-export type ElevenLabsAdapterConfig<TProviderOptions> =
-  ElevenLabsClientConfig & {
-    /**
-     * Default `modelOptions` for every call. The activity merges them under the
-     * call's `modelOptions`. A key the call sets replaces the default key in
-     * full.
-     */
-    defaultModelOptions?: TProviderOptions
-  }
+export type ElevenLabsAdapterConfig<TProviderOptions> = ElevenLabsClientConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 interface EnvObject {
   ELEVENLABS_API_KEY?: string

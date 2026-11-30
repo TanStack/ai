@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   Motion3dGenerationOptions,
   Motion3dGenerationResult,
@@ -94,8 +95,14 @@ export abstract class BaseMotion3dAdapter<
     providerOptions: TProviderOptions
   }
 
-  constructor(model: TModel) {
+  readonly defaultModelOptions: TProviderOptions | undefined
+
+  constructor(
+    model: TModel,
+    config: DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.model = model
+    this.defaultModelOptions = config.defaultModelOptions
   }
 
   abstract create3dMotionJob(

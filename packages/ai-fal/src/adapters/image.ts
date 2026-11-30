@@ -54,7 +54,6 @@ export class FalImageAdapter<TModel extends FalModel> extends BaseImageAdapter<
   override readonly kind = 'image' as const
   readonly name = 'fal' as const
   private readonly client: FalClient
-  readonly defaultModelOptions: FalImageProviderOptions<TModel> | undefined
   // Consumes fal storage URLs uploaded via falFiles().
   override readonly supportsFileSources = true
 
@@ -62,9 +61,8 @@ export class FalImageAdapter<TModel extends FalModel> extends BaseImageAdapter<
     model: TModel,
     config?: FalAdapterConfig<FalImageProviderOptions<TModel>>,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createAdapterFalClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async generateImages(

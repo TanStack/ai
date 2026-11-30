@@ -80,18 +80,14 @@ export class ElevenLabsTranscriptionAdapter<
   readonly name = 'elevenlabs' as const
 
   private readonly client: ElevenLabsClient
-  readonly defaultModelOptions:
-    | ElevenLabsTranscriptionProviderOptions
-    | undefined
 
   constructor(
     model: TModel,
     config: ElevenLabsAdapterConfig<ElevenLabsTranscriptionProviderOptions> = {},
   ) {
     const { defaultModelOptions, ...clientConfig } = config
-    super(model, clientConfig)
+    super(model, { ...clientConfig, defaultModelOptions })
     this.client = createElevenLabsClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async transcribe(

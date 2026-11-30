@@ -49,17 +49,12 @@ export class VercelGatewayEmbeddingAdapter<
 
   protected client: OpenAIClientLike
 
-  readonly defaultModelOptions:
-    | VercelGatewayEmbeddingProviderOptions
-    | undefined
-
   constructor(
     { defaultModelOptions, ...config }: VercelGatewayEmbeddingConfig,
     model: TModel,
   ) {
-    super(model, {})
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withVercelGatewayDefaults(config))
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createEmbeddings(

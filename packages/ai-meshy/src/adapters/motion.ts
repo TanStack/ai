@@ -41,12 +41,10 @@ export class MeshyMotion3dAdapter<
 > extends BaseMotion3dAdapter<TMode, Record<string, never>> {
   readonly name = 'meshy' as const
   private readonly client: MeshyClient
-  readonly defaultModelOptions: Record<string, never> | undefined
 
   constructor(mode: TMode, config?: MeshyAdapterConfig<Record<string, never>>) {
-    super(mode)
+    super(mode, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createMeshyClient(config)
-    this.defaultModelOptions = config?.defaultModelOptions
   }
 
   async create3dMotionJob(

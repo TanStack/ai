@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseResponsesTextAdapter,
   createOpenAIClient,
@@ -46,7 +47,10 @@ import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 export interface OpenAITextConfig<
   TProviderOptions extends Record<string, any> = OpenAITextProviderOptions,
 >
-  extends OpenAIClientConfig, OpenAIBaseTextAdapterOptions {
+  extends
+    OpenAIClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {
   /**
    * The mid-conversation channels (`additional_tools` and a mid-conversation
    * `developer` message) of the models that have them. When absent, they are
@@ -56,12 +60,6 @@ export interface OpenAITextConfig<
    * `false` turns them off, so every request is built as before.
    */
   midConversationChannels?: boolean
-  /**
-   * Default `modelOptions` for every call. The activity merges them under
-   * the call's `modelOptions`. A key the call sets replaces the default key
-   * in full.
-   */
-  defaultModelOptions?: TProviderOptions
 }
 
 /**

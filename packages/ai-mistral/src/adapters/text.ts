@@ -326,14 +326,22 @@ export class MistralTextAdapter<
 
   private readonly client: MistralClient
   private readonly rawConfig: MistralClientConfig
-  readonly defaultModelOptions: ResolveProviderOptions<TModel> | undefined
 
   constructor(
     { defaultModelOptions, ...config }: MistralTextConfig<TModel>,
     model: TModel,
   ) {
-    super(config, model)
-    this.defaultModelOptions = defaultModelOptions
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        ...config,
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     // The client serves `structuredOutput` (non-streaming). The streaming
     // path uses `fetchRawMistralStream`, which reads partial tool-call
     // argument deltas as they come.

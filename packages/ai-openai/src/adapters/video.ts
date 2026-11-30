@@ -79,21 +79,19 @@ export class OpenAIVideoAdapter<
 
   protected client: OpenAIClientLike
   protected clientConfig: OpenAIVideoConfig
-  readonly defaultModelOptions: OpenAIVideoProviderOptions | undefined
 
   constructor(config: OpenAIVideoConfig, model: TModel) {
     // `VideoAdapterConfig` declares its optional fields without `| undefined`,
     // which collides with `OpenAIClientConfig` fields like `timeout?: number | undefined`.
-    // We hold our own typed copy on `clientConfig` and pass an empty object up.
-    super({}, model)
-    this.clientConfig = config
+    // We hold our own typed copy on `clientConfig` and pass only the defaults up.
     const {
       allowUrlFetch: _allowUrlFetch,
       defaultModelOptions,
       ...clientOptions
     } = config
+    super({ defaultModelOptions }, model)
+    this.clientConfig = config
     this.client = createOpenAIClient(clientOptions)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async createVideoJob(

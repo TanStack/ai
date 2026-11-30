@@ -135,7 +135,6 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
    * call's `modelOptions`. A key the call sets replaces the default key in
    * full.
    */
-  readonly defaultModelOptions: TProviderOptions | undefined
 
   /**
    * `options.fetch` must be the fetch that the client uses. A `wrapFetch`
@@ -150,12 +149,11 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       defaultModelOptions?: TProviderOptions | undefined
     } = {},
   ) {
-    super({}, model)
+    super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
     this.strictFallbackWarning = options.strictFallbackWarning ?? true
     this.baseFetch = options.fetch
-    this.defaultModelOptions = options.defaultModelOptions
   }
 
   async *chatStream(

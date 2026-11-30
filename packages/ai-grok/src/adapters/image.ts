@@ -113,14 +113,12 @@ export class GrokImageAdapter<
 
   protected client: OpenAIClientLike
   private readonly clientConfig: GrokClientConfig
-  readonly defaultModelOptions: GrokImagineImageProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GrokImageConfig,
     model: TModel,
   ) {
-    super(model, {})
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { defaultModelOptions })
     this.clientConfig = withGrokDefaults(config)
     this.client = createOpenAIClient(this.clientConfig)
   }

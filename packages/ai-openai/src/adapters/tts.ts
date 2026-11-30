@@ -44,13 +44,11 @@ export class OpenAITTSAdapter<
   readonly name = 'openai' as const
 
   protected client: OpenAIClientLike
-  readonly defaultModelOptions: OpenAITTSProviderOptions | undefined
 
   constructor(config: OpenAITTSConfig, model: TModel) {
-    super(model, {})
     const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(clientConfig)
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateSpeech(

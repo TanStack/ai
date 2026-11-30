@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { AudioGenerationOptions, AudioGenerationResult } from '../../types'
 
 /**
@@ -80,9 +81,15 @@ export abstract class BaseAudioAdapter<
   }
 
   protected config: AudioAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: AudioAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: AudioAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

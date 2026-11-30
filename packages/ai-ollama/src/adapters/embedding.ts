@@ -57,13 +57,17 @@ export class OllamaEmbeddingAdapter<
   protected client: Ollama
   /** The config of the adapter's own client. An injected client has none. */
   private readonly clientConfig: OllamaClientConfig | undefined
-  readonly defaultModelOptions: OllamaEmbeddingProviderOptions | undefined
 
   constructor(
     hostOrClientOrConfig: string | Ollama | OllamaEmbeddingConfig | undefined,
     model: TModel,
   ) {
-    super(model, {})
+    const config =
+      typeof hostOrClientOrConfig === 'object' &&
+      !('embed' in hostOrClientOrConfig)
+        ? hostOrClientOrConfig
+        : undefined
+    super(model, { defaultModelOptions: config?.defaultModelOptions })
     if (
       typeof hostOrClientOrConfig === 'string' ||
       hostOrClientOrConfig === undefined
@@ -75,10 +79,10 @@ export class OllamaEmbeddingAdapter<
       this.client = hostOrClientOrConfig
     } else {
       // OllamaEmbeddingConfig object
-      const { defaultModelOptions, ...clientConfig } = hostOrClientOrConfig
+      const { defaultModelOptions: _defaults, ...clientConfig } =
+        hostOrClientOrConfig
       this.clientConfig = clientConfig
       this.client = createOllamaClient(clientConfig)
-      this.defaultModelOptions = defaultModelOptions
     }
   }
 

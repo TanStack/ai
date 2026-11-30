@@ -66,19 +66,15 @@ export class CohereRerankAdapter<
   private readonly apiKey: string
   private readonly baseUrl: string
   private readonly headers: Record<string, string>
-  readonly defaultModelOptions:
-    | InferCohereRerankProviderOptions<TModel>
-    | undefined
 
   constructor(config: CohereRerankConfig<TModel>, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...clientConfig } = config
+    super({ defaultModelOptions }, model)
     this.apiKey = clientConfig.apiKey
     this.timeout = clientConfig.timeout ?? 30_000
     const transport = resolveCohereTransport(clientConfig)
     this.baseUrl = transport.baseUrl
     this.headers = transport.headers
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async rerank(

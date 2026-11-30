@@ -177,13 +177,10 @@ export class GrokBuildTextAdapter<
   /** `toolChoice` warnings that this instance already logged. */
   private readonly toolChoiceWarnings = new Set<string>()
 
-  readonly defaultModelOptions: GrokBuildTextProviderOptions | undefined
-
   constructor(config: GrokBuildTextConfig, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...adapterConfig } = config
+    super({ defaultModelOptions }, model)
     this.adapterConfig = adapterConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   /**

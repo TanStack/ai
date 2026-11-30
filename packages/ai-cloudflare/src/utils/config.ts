@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { getApiKeyFromEnv } from '@tanstack/ai-utils'
 import type { Ai, GatewayOptions } from '@cloudflare/workers-types'
 import type { ClientOptions } from 'openai'
@@ -56,14 +57,8 @@ export type CloudflareTextConfig = (
   OpenAIBaseTextAdapterOptions
 
 /** A Cloudflare config plus the options of one adapter. */
-export type CloudflareAdapterConfig<TConfig, TProviderOptions> = TConfig & {
-  /**
-   * Default `modelOptions` for every call. The activity merges them under the
-   * call's `modelOptions`. A key the call sets replaces the default key in
-   * full.
-   */
-  defaultModelOptions?: TProviderOptions
-}
+export type CloudflareAdapterConfig<TConfig, TProviderOptions> = TConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 /**
  * What the env-reading factories accept: a binding, or REST fields with any

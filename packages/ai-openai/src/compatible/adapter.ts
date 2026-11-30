@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
   OpenAIBaseResponsesTextAdapter,
@@ -25,14 +26,9 @@ export type OpenAICompatibleAdapterOptions<
   TReasoning extends ReasoningCapability = never,
   TProviderOptions extends Record<string, any> = Record<string, any>,
 > = OpenAIBaseTextAdapterOptions &
-  Pick<ClientOptions, 'fetch'> & {
-    /**
-     * Default `modelOptions` for every call. The activity merges them under
-     * the call's `modelOptions`. A key the call sets replaces the default
-     * key in full.
-     */
-    defaultModelOptions?: TProviderOptions
-  } & ([TReasoning] extends [never]
+  Pick<ClientOptions, 'fetch'> &
+  DefaultModelOptionsConfig<TProviderOptions> &
+  ([TReasoning] extends [never]
     ? { reasoning?: never }
     : {
         /** The provider value to send for each level of `chat({ reasoning })`. */
@@ -51,9 +47,9 @@ export type OptionsArg<
   : [options: OpenAICompatibleAdapterOptions<TReasoning, TProviderOptions>]
 
 type UntypedOptions<TProviderOptions> = OpenAIBaseTextAdapterOptions &
-  Pick<ClientOptions, 'fetch'> & {
+  Pick<ClientOptions, 'fetch'> &
+  DefaultModelOptionsConfig<TProviderOptions> & {
     reasoning?: ModelReasoning
-    defaultModelOptions?: TProviderOptions
   }
 
 /**

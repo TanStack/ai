@@ -81,16 +81,12 @@ export class OpenAIImageAdapter<
 
   protected client: OpenAIClientLike
   private readonly allowUrlFetch: boolean
-  readonly defaultModelOptions:
-    | OpenAIImageModelProviderOptionsByName[TModel]
-    | undefined
 
   constructor(config: OpenAIImageConfig<TModel>, model: TModel) {
-    super(model, {})
     const { allowUrlFetch, defaultModelOptions, ...clientOptions } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(clientOptions)
     this.allowUrlFetch = allowUrlFetch ?? false
-    this.defaultModelOptions = defaultModelOptions
   }
 
   async generateImages(

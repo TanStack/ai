@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { InternalLogger } from '../../logger/internal-logger'
 import type { TokenUsage } from '../../types'
 
@@ -283,9 +284,15 @@ export abstract class BaseEvaluateAdapter<
   }
 
   protected config: EvaluateAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: EvaluateAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: EvaluateAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

@@ -173,13 +173,10 @@ export class CodexTextAdapter<
   /** `toolChoice` warnings that this instance already logged. */
   private readonly toolChoiceWarnings = new Set<string>()
 
-  readonly defaultModelOptions: CodexTextProviderOptions | undefined
-
   constructor(config: CodexTextConfig, model: TModel) {
-    super({}, model)
     const { defaultModelOptions, ...adapterConfig } = config
+    super({ defaultModelOptions }, model)
     this.adapterConfig = adapterConfig
-    this.defaultModelOptions = defaultModelOptions
   }
 
   /**

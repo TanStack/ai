@@ -75,14 +75,12 @@ export class GeminiAudioAdapter<
   readonly name = 'gemini' as const
 
   private readonly client: GeminiClient
-  readonly defaultModelOptions: GeminiAudioProviderOptions | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiAudioConfig,
     model: TModel,
   ) {
-    super(model, config)
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { ...config, defaultModelOptions })
     this.client = createGeminiClient(config)
   }
 

@@ -151,16 +151,12 @@ export class GrokVideoAdapter<
   readonly name = 'grok' as const
 
   private readonly clientConfig: GrokClientConfig
-  readonly defaultModelOptions:
-    | GrokVideoModelProviderOptionsByName[TModel]
-    | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GrokVideoConfig<TModel>,
     model: TModel,
   ) {
-    super({}, model)
-    this.defaultModelOptions = defaultModelOptions
+    super({ defaultModelOptions }, model)
     this.clientConfig = withGrokDefaults(config)
   }
 

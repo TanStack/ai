@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   AnyTool,
   DefaultMessageMetadataByModality,
@@ -313,9 +314,15 @@ export abstract class BaseTextAdapter<
   }
 
   protected config: TextAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: TextAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: TextAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

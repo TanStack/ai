@@ -147,8 +147,6 @@ export class BytePlusTTSAdapter<
   private readonly defaultHeaders: Record<string, string>
   private readonly fetchImpl: typeof fetch
 
-  readonly defaultModelOptions: BytePlusTTSProviderOptions | undefined
-
   constructor(
     model: TModel,
     {
@@ -156,8 +154,7 @@ export class BytePlusTTSAdapter<
       ...config
     }: BytePlusAdapterConfig<BytePlusVoiceConfig, BytePlusTTSProviderOptions>,
   ) {
-    super(model, config)
-    this.defaultModelOptions = defaultModelOptions
+    super(model, { ...config, defaultModelOptions })
     const resolved = withBytePlusVoiceDefaults(config)
     this.apiKey = resolved.apiKey
     this.baseURL = resolved.baseURL ?? BYTEPLUS_VOICE_BASE_URL
