@@ -785,6 +785,10 @@ export const ANTHROPIC_MODELS = [
  * Source: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models
  */
 export const ANTHROPIC_VERTEX_CHAT_MODELS = [
+  CLAUDE_HAIKU_5_5.id,
+  CLAUDE_SONNET_5_5.id,
+  CLAUDE_OPUS_5_5.id,
+  CLAUDE_FABLE_5_1.id,
   CLAUDE_OPUS_5.id,
   CLAUDE_SONNET_5.id,
   CLAUDE_FABLE_5.id,
