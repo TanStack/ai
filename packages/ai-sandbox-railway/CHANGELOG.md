@@ -1,5 +1,14 @@
 # @tanstack/ai-sandbox-railway
 
+## 1.1.1
+
+### Patch Changes
+
+- [#2278](https://github.com/TanStack/ai/pull/2278) [`c2a892a`](https://github.com/TanStack/ai/commit/c2a892a3f47aebc8c2794986ca6bea936541a203) - Require `railway` 3.17 or newer, which looks up the environment from a project token. With `RAILWAY_TOKEN` set to a project token, `environmentId` and `RAILWAY_ENVIRONMENT_ID` are no longer needed. An account or workspace token (`RAILWAY_API_TOKEN`) still needs one of them.
+
+- Updated dependencies [[`59dbea4`](https://github.com/TanStack/ai/commit/59dbea4fdca072edbdd021ee0243e2812dcfae38), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai-sandbox@1.7.0
+
 ## 1.1.0
 
 ### Minor Changes
