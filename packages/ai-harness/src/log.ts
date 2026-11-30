@@ -2491,8 +2491,11 @@ export class SharedLog<TState = unknown> {
     try {
       await this.catchUp()
     } catch (error) {
-      // Not caught up, so it does not write: the log goes back.
-      await this.ownership.release(this.logId, epoch).catch(() => {})
+      // Not caught up, so it does not write: the log goes back, with a
+      // wake, so a sweep after the wait tries again.
+      await this.ownership
+        .release(this.logId, epoch, OPEN_RETRY_MS)
+        .catch(() => {})
       throw error
     }
     this.epoch = epoch
