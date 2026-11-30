@@ -409,6 +409,18 @@ function coerceStrictSchema(
 
     for (const propName of allPropertyNames) {
       let prop = properties[propName]
+      // zod 4 writes a recursive reference as `allOf: [{ $ref }]`. Strict
+      // mode has no `allOf`, so use the bare `$ref`.
+      if (
+        isSchemaObject(prop) &&
+        Array.isArray(prop.allOf) &&
+        prop.allOf.length === 1 &&
+        isSchemaObject(prop.allOf[0]) &&
+        typeof prop.allOf[0].$ref === 'string'
+      ) {
+        const { allOf, ...rest } = prop
+        prop = { ...rest, ...allOf[0] }
+      }
       const wasOptional = !required.includes(propName)
       let childMap: NullWideningMap | undefined
       let widenedHere = false
@@ -552,8 +564,9 @@ function coerceStrictSchema(
 
   // Definition pools (`$defs`, or `definitions` in draft-7) are reached through
   // `$ref`, so they need the same strict conversion as the inline schemas.
-  // The null-widening map is positional and cannot follow a `$ref`, so widening
-  // inside a definition is not tracked here.
+  // The map returned here does not follow a `$ref`. Structured output undoes
+  // the widening with the map from `@tanstack/ai`, which does. Tools with a
+  // `$ref` are sent with `strict: false`, so they are not widened.
   for (const defsKey of ['$defs', 'definitions']) {
     const defs = result[defsKey]
     if (!isSchemaObject(defs)) continue

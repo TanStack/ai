@@ -496,6 +496,28 @@ describe('definition pools', () => {
     },
   )
 
+  it('unwraps the zod 4 allOf form of an optional $ref', () => {
+    const ref = { $ref: '#/definitions/node' }
+    const schema = {
+      type: 'object',
+      properties: { root: ref },
+      required: ['root'],
+      definitions: {
+        node: {
+          type: 'object',
+          properties: { label: { type: 'string' }, next: { allOf: [ref] } },
+          required: ['label'],
+        },
+      },
+    }
+
+    const result: any = makeStructuredOutputCompatible(schema, ['root'])
+
+    expect(result.definitions.node.properties.next).toEqual({
+      anyOf: [ref, { type: 'null' }],
+    })
+  })
+
   it('does not mark an optional $ref to a nullable definition as widened', () => {
     const schema = {
       type: 'object',
