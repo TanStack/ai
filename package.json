@@ -85,7 +85,7 @@
     "kiira": "0.6.0",
     "knip": "^6.26.0",
     "markdown-link-extractor": "^4.0.3",
-    "nx": "23.3.2",
+    "nx": "23.3.3",
     "oxfmt": "^0.59.0",
     "oxlint": "^1.89.0",
     "oxlint-plugin-eslint": "^1.89.0",
@@ -96,7 +96,7 @@
     "tinyglobby": "^0.2.17",
     "tsx": "^4.23.15",
     "typescript": "7.0.2",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vitest": "^4.1.12"
   }
 }
