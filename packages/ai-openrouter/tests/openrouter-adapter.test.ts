@@ -15,24 +15,17 @@ let mockSend: any
 // reach the SDK rather than being silently dropped by the adapter.
 let lastOpenRouterConfig: any
 
-// Mock the SDK using a constructor function rather than a `class`.
-// `useDefineForClassFields: true` emits real ES2022 class fields, and vitest's
-// mock-hoister mis-rewrites a field named `chat` because that identifier is
-// also a named import on line 2. A plain constructor function with `this.*`
-// assignments sidesteps the collision entirely.
-// eslint-disable-next-line @typescript-eslint/require-await
-vi.mock('@openrouter/sdk', async () => {
-  function OpenRouter(
-    this: { chat: { send: (...args: Array<unknown>) => unknown } },
-    config?: unknown,
-  ) {
+// Mock the fetch client. Keep the config so tests can check what reaches it.
+vi.mock('../src/client', () => ({
+  createOpenRouterChatClient: (config?: unknown) => {
     lastOpenRouterConfig = config
-    this.chat = {
-      send: (...args: Array<unknown>) => mockSend(...args),
+    return {
+      chat: {
+        send: (...args: Array<unknown>) => mockSend(...args),
+      },
     }
-  }
-  return { OpenRouter }
-})
+  },
+}))
 
 const createAdapter = () =>
   createOpenRouterText('openai/gpt-4o-mini', 'test-key')
@@ -527,6 +520,54 @@ describe('OpenRouter adapter option mapping', () => {
       expect(toolCallEndChunk.toolCallName).toBe('lookup_weather')
       expect(toolCallEndChunk.input).toEqual({ location: 'Berlin' })
     }
+  })
+
+  it('reports length, not tool_calls, when the output limit cuts a tool call', async () => {
+    setupMockSdkClient([
+      {
+        id: 'chatcmpl-cut',
+        model: 'openai/gpt-4o-mini',
+        choices: [
+          {
+            delta: {
+              toolCalls: [
+                {
+                  index: 0,
+                  id: 'call_cut',
+                  type: 'function',
+                  function: {
+                    name: 'lookup_weather',
+                    arguments: '{"location":"Ber',
+                  },
+                },
+              ],
+            },
+            finishReason: null,
+          },
+        ],
+      },
+      {
+        id: 'chatcmpl-cut',
+        model: 'openai/gpt-4o-mini',
+        choices: [{ delta: {}, finishReason: 'length' }],
+        usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+      },
+    ])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createAdapter().chatStream({
+      threadId: 'thread-1',
+      model: 'openai/gpt-4o-mini',
+      messages: [{ role: 'user', content: 'What is the weather in Berlin?' }],
+      tools: [weatherTool],
+      logger: testLogger,
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.filter((c) => c.type === 'TOOL_CALL_END')).toHaveLength(1)
+    const runFinished = chunks.find((c) => c.type === 'RUN_FINISHED')
+    expect(runFinished).toMatchObject({ finishReason: 'length' })
   })
 
   // finishReason=null closes the call in the post-stream drain.

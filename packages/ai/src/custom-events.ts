@@ -22,7 +22,20 @@ export const CUSTOM_EVENT = {
   APPROVAL_REQUESTED: 'approval.requested',
   APPROVAL_RESOLVED: 'approval.resolved',
   ARTIFACT_CREATED: 'artifact.created',
+  /**
+   * @deprecated Use the `sandbox.status` activity (`sandboxStatusActivity`)
+   * with the status `'starting'`. This event is still sent.
+   */
+  SANDBOX_STARTING: 'sandbox.starting',
+  /**
+   * @deprecated Use the `sandbox.status` activity (`sandboxStatusActivity`)
+   * with the status `'ready'` and `resumed: false`. This event is still sent.
+   */
   SANDBOX_CREATED: 'sandbox.created',
+  /**
+   * @deprecated Use the `sandbox.status` activity (`sandboxStatusActivity`)
+   * with the status `'ready'` and `resumed: true`. This event is still sent.
+   */
   SANDBOX_RESUMED: 'sandbox.resumed',
 } as const
 
@@ -73,6 +86,14 @@ export interface ArtifactCreatedPayload {
   size: number
 }
 
+/**
+ * Sent before the sandbox is created or resumed. The sandbox id is not known
+ * yet, so the payload has only the provider name.
+ */
+export interface SandboxStartingPayload {
+  provider: string
+}
+
 export interface SandboxLifecyclePayload {
   sandboxId: string
   provider: string
@@ -87,6 +108,7 @@ export interface CustomEventPayloads {
   [CUSTOM_EVENT.APPROVAL_REQUESTED]: ApprovalRequestedPayload
   [CUSTOM_EVENT.APPROVAL_RESOLVED]: ApprovalResolvedPayload
   [CUSTOM_EVENT.ARTIFACT_CREATED]: ArtifactCreatedPayload
+  [CUSTOM_EVENT.SANDBOX_STARTING]: SandboxStartingPayload
   [CUSTOM_EVENT.SANDBOX_CREATED]: SandboxLifecyclePayload
   [CUSTOM_EVENT.SANDBOX_RESUMED]: SandboxLifecyclePayload
 }

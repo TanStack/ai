@@ -25,11 +25,11 @@
   <a href="https://github.com/TanStack/ai" target="_parent">
     <img alt="GitHub stars" src="https://img.shields.io/github/stars/TanStack/ai.svg?style=social&label=Star" />
   </a>
-  <a href="https://github.com/TanStack/ai/releases" target="_parent">
-    <img alt="Release" src="https://img.shields.io/github/v/release/tanstack/ai" />
+  <a href="https://www.npmjs.com/package/@tanstack/ai-angular" target="_parent">
+    <img alt="npm version" src="https://img.shields.io/npm/v/@tanstack/ai-angular.svg" />
   </a>
-  <a href="https://bundlephobia.com/result?p=@tanstack/ai-angular@latest" target="_parent">
-    <img alt="Bundle size" src="https://badgen.net/bundlephobia/minzip/@tanstack/ai-angular@latest" />
+  <a href="https://bundlejs.com/?q=%40tanstack%2Fai-angular" target="_parent">
+    <img alt="Bundle size" src="https://deno.bundlejs.com/?q=%40tanstack%2Fai-angular&badge" />
   </a>
   <a href="https://twitter.com/tan_stack">
     <img alt="Follow @TanStack" src="https://img.shields.io/twitter/follow/tan_stack.svg?style=social" />
@@ -128,16 +128,17 @@ export async function POST(request: Request) {
 
 ## Available Functions
 
-| Function               | Description                                                      |
-| ---------------------- | ---------------------------------------------------------------- |
-| `injectChat`           | Streaming chat with messages, tool calls, and structured outputs |
-| `injectGeneration`     | Generic generation client (streaming or one-shot)                |
-| `injectGenerateImage`  | Image generation                                                 |
-| `injectGenerateAudio`  | Audio generation                                                 |
-| `injectGenerateVideo`  | Video generation                                                 |
-| `injectGenerateSpeech` | Text-to-speech                                                   |
-| `injectSummarize`      | Summarization                                                    |
-| `injectTranscription`  | Audio transcription                                              |
+| Function                | Description                                                      |
+| ----------------------- | ---------------------------------------------------------------- |
+| `injectChat`            | Streaming chat with messages, tool calls, and structured outputs |
+| `injectGeneration`      | Generic generation client (streaming or one-shot)                |
+| `injectGenerateImage`   | Image generation                                                 |
+| `injectGenerateAudio`   | Audio generation                                                 |
+| `injectGenerateVideo`   | Video generation                                                 |
+| `injectGenerate3dModel` | 3D model generation (experimental)                               |
+| `injectGenerateSpeech`  | Text-to-speech                                                   |
+| `injectSummarize`       | Summarization                                                    |
+| `injectTranscription`   | Audio transcription                                              |
 
 All generation functions return signals (`result`, `isLoading`, `error`, `status`) and methods (`generate`, `stop`, `reset`).
 

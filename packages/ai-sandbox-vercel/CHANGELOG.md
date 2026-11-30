@@ -1,5 +1,23 @@
 # @tanstack/ai-sandbox-vercel
 
+## 1.0.2
+
+### Patch Changes
+
+- [#2256](https://github.com/TanStack/ai/pull/2256) [`4d74fea`](https://github.com/TanStack/ai/commit/4d74fea71f7f23be5d62f30cc78b54fceae2b65f) - `fs.write` now uploads the file with one `sandbox.writeFiles` call. It used to run one `exec` per 32 KiB chunk, so a 1 MiB file took 33 round trips, and a failed write left a truncated file. The abort signal now reaches the upload. A failed upload throws `write failed: <path>: <reason>`, with the SDK error as `cause`.
+
+- Updated dependencies [[`59dbea4`](https://github.com/TanStack/ai/commit/59dbea4fdca072edbdd021ee0243e2812dcfae38), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai-sandbox@1.7.0
+
+## 1.0.1
+
+### Patch Changes
+
+- [#1976](https://github.com/TanStack/ai/pull/1976) [`5f62940`](https://github.com/TanStack/ai/commit/5f62940bb15c871a205de70e4e6b58fbe5016960) - `create` now stops a sandbox that comes after the signal aborted. Before, that sandbox kept running with no owner.
+
+- Updated dependencies [[`5f62940`](https://github.com/TanStack/ai/commit/5f62940bb15c871a205de70e4e6b58fbe5016960), [`4caefd7`](https://github.com/TanStack/ai/commit/4caefd7cb6783766fb2bdb9d34d65b367624dd32), [`4caefd7`](https://github.com/TanStack/ai/commit/4caefd7cb6783766fb2bdb9d34d65b367624dd32)]:
+  - @tanstack/ai-sandbox@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

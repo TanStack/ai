@@ -1,8 +1,8 @@
-import { fal } from '@fal-ai/client'
 import { resolveMediaPrompt } from '@tanstack/ai'
 import { BaseVideoAdapter } from '@tanstack/ai/adapters'
 import {
-  configureFalClient,
+  createAdapterFalClient,
+  falValidationMessage,
   generateId as utilGenerateId,
 } from '../utils/client'
 import { buildFalUsage, takeBillableUnits } from '../utils/billing'
@@ -33,6 +33,7 @@ import type {
   FalVideoProviderOptions,
 } from '../model-meta'
 import type { FalClientConfig } from '../utils/client'
+import type { FalClient } from '../client/index'
 
 /**
  * Map video conditioning inputs onto fal field names.
@@ -127,8 +128,6 @@ function mapFalStatusToVideoStatus(
  *
  * Uses fal.ai's comprehensive type system to provide autocomplete
  * and type safety for all supported video models.
- *
- * @experimental Video generation is an experimental feature and may change.
  */
 export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
   TModel,
@@ -140,12 +139,13 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
 > {
   override readonly kind = 'video' as const
   readonly name = 'fal' as const
+  private readonly client: FalClient
   // Consumes fal storage URLs uploaded via falFiles().
   override readonly supportsFileSources = true
 
   constructor(model: TModel, config?: FalClientConfig) {
     super({}, model)
-    configureFalClient(config)
+    this.client = createAdapterFalClient(config)
   }
 
   async createVideoJob(
@@ -186,9 +186,9 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
         ...(duration !== undefined ? { duration } : {}),
       } as FalModelInput<TModel>
 
-      // Submit to queue and get request ID. Request-specific abortSignal only —
-      // never via fal.config() (global; would cancel concurrent jobs).
-      const { request_id } = await fal.queue.submit(this.model, {
+      // Submit to the queue and get the request ID. Pass the abortSignal per
+      // request, not in the client config, so it cannot cancel other jobs.
+      const { request_id } = await this.client.queue.submit(this.model, {
         input,
         ...(options.abortSignal ? { abortSignal: options.abortSignal } : {}),
       })
@@ -212,10 +212,28 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
     return getFalVideoDurationOptions(this.model)
   }
 
-  async getVideoStatus(jobId: string): Promise<VideoStatusResult> {
-    const statusResponse = (await fal.queue.status(this.model, {
+  /**
+   * Cancels a queued request with the fal queue cancel endpoint. fal can refuse when the
+   * request already runs, and then this rejects.
+   */
+  async cancelVideoJob(
+    jobId: string,
+    options?: { abortSignal?: AbortSignal },
+  ): Promise<void> {
+    await this.client.queue.cancel(this.model, {
+      requestId: jobId,
+      ...(options?.abortSignal ? { abortSignal: options.abortSignal } : {}),
+    })
+  }
+
+  async getVideoStatus(
+    jobId: string,
+    options?: { abortSignal?: AbortSignal },
+  ): Promise<VideoStatusResult> {
+    const statusResponse = (await this.client.queue.status(this.model, {
       requestId: jobId,
       logs: true,
+      ...(options?.abortSignal ? { abortSignal: options.abortSignal } : {}),
     })) as FalStatusResponse
 
     return {
@@ -229,24 +247,26 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
     }
   }
 
-  override async getVideo(jobId: string): Promise<VideoUrlResult> {
+  override async getVideo(
+    jobId: string,
+    options?: { abortSignal?: AbortSignal },
+  ): Promise<VideoUrlResult> {
     let result
     try {
-      result = await fal.queue.result(this.model, {
+      result = await this.client.queue.result(this.model, {
         requestId: jobId,
+        ...(options?.abortSignal ? { abortSignal: options.abortSignal } : {}),
       })
     } catch (error: unknown) {
+      // A cancelled call is not a provider failure: keep the abort error.
+      if (options?.abortSignal?.aborted) throw error
       // fal.ai may report COMPLETED status but throw on result fetch
       // (e.g. 422 validation errors). Extract the detailed error info.
-      const err = error as { body?: { detail?: unknown }; message?: string }
-      const detail = err.body?.detail
-      if (Array.isArray(detail)) {
-        const messages = detail.map(
-          (d: { msg?: string; loc?: Array<string> }) =>
-            d.loc ? `${d.loc.join('.')}: ${d.msg}` : d.msg,
-        )
-        throw new Error(`Video generation failed: ${messages.join('; ')}`)
+      const validation = falValidationMessage(error)
+      if (validation) {
+        throw new Error(`Video generation failed: ${validation}`)
       }
+      const err = error as { message?: string }
       throw new Error(
         `Failed to retrieve video result: ${err.message || String(error)}`,
       )
@@ -276,8 +296,6 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
 
 /**
  * Create a fal.ai video adapter with an explicit API key.
- *
- * @experimental Video generation is an experimental feature and may change.
  */
 export function createFalVideo<TModel extends FalModel>(
   model: TModel,
@@ -288,8 +306,6 @@ export function createFalVideo<TModel extends FalModel>(
 
 /**
  * Create a fal.ai video adapter using config.apiKey or the FAL_KEY environment variable.
- *
- * @experimental Video generation is an experimental feature and may change.
  */
 export function falVideo<TModel extends FalModel>(
   model: TModel,

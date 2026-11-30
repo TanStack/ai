@@ -454,7 +454,6 @@ const GPT5_CODEX = {
 
 /**
  * Sora-2 video generation model.
- * @experimental Video generation is an experimental feature and may change.
  */
 const SORA2 = {
   name: 'sora-2',
@@ -470,7 +469,6 @@ const SORA2 = {
 
 /**
  * Sora-2-Pro video generation model (higher quality).
- * @experimental Video generation is an experimental feature and may change.
  */
 const SORA2_PRO = {
   name: 'sora-2-pro',
@@ -506,6 +504,30 @@ const GPT_IMAGE_1_MINI = {
     output: ['image'],
     endpoints: ['image-generation', 'image-edit'],
 
+    features: [],
+  },
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
+>
+
+const GPT_IMAGE_2_6_FLARE = {
+  name: 'gpt-image-2.6-flare',
+  supports: {
+    input: ['text', 'image'],
+    output: ['image'],
+    endpoints: ['image-generation', 'image-edit'],
+    features: [],
+  },
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
+>
+
+const GPT_IMAGE_2_6_SUNBURST = {
+  name: 'gpt-image-2.6-sunburst',
+  supports: {
+    input: ['text', 'image'],
+    output: ['image'],
+    endpoints: ['image-generation', 'image-edit'],
     features: [],
   },
 } as const satisfies ModelMeta<
@@ -1984,7 +2006,71 @@ const GPT_6_1_SOL_PRO = {
     OpenAIMetadataOptions
 >
 
+const GPT_6_1_TERRA = {
+  name: 'gpt-6.1-terra',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_1_TERRA_PRO = {
+  name: 'gpt-6.1-terra-pro',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
 export const OPENAI_CHAT_MODELS = [
+  GPT_6_1_TERRA.name,
+  GPT_6_1_TERRA_PRO.name,
   GPT_6_1_SOL.name,
   GPT_6_1_SOL_PRO.name,
   GPT_6_LUNA.name,
@@ -2088,6 +2174,8 @@ export function openAIModelUsesExplicitPromptCache(model: string) {
 
 // Image generation models (based on endpoints: "image-generation" or "image-edit")
 export const OPENAI_IMAGE_MODELS = [
+  GPT_IMAGE_2_6_FLARE.name,
+  GPT_IMAGE_2_6_SUNBURST.name,
   GPT_IMAGE_2_5_FLARE.name,
   GPT_IMAGE_2_5_SUNBURST.name,
   GPT_IMAGE_2.name,
@@ -2123,7 +2211,6 @@ export type OpenAIImageModel = (typeof OPENAI_IMAGE_MODELS)[number]
 
 /**
  * Video generation models (based on endpoints: "video")
- * @experimental Video generation is an experimental feature and may change.
  */
 export const OPENAI_VIDEO_MODELS = [SORA2.name, SORA2_PRO.name] as const
 
@@ -2421,6 +2508,16 @@ export type OpenAIChatModelProviderOptionsByName = {
     OpenAIToolsOptions &
     OpenAIStreamingOptions &
     OpenAIMetadataOptions
+  [GPT_6_1_TERRA.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_1_TERRA_PRO.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
 }
 
 /**
@@ -2479,6 +2576,8 @@ export type OpenAIChatModelToolCapabilitiesByName = {
   [GPT_6_SOL_PRO.name]: typeof GPT_6_SOL_PRO.supports.tools
   [GPT_6_1_SOL.name]: typeof GPT_6_1_SOL.supports.tools
   [GPT_6_1_SOL_PRO.name]: typeof GPT_6_1_SOL_PRO.supports.tools
+  [GPT_6_1_TERRA.name]: typeof GPT_6_1_TERRA.supports.tools
+  [GPT_6_1_TERRA_PRO.name]: typeof GPT_6_1_TERRA_PRO.supports.tools
 }
 
 /**
@@ -2549,6 +2648,8 @@ export type OpenAIModelInputModalitiesByName = {
   [GPT_6_SOL_PRO.name]: typeof GPT_6_SOL_PRO.supports.input
   [GPT_6_1_SOL.name]: typeof GPT_6_1_SOL.supports.input
   [GPT_6_1_SOL_PRO.name]: typeof GPT_6_1_SOL_PRO.supports.input
+  [GPT_6_1_TERRA.name]: typeof GPT_6_1_TERRA.supports.input
+  [GPT_6_1_TERRA_PRO.name]: typeof GPT_6_1_TERRA_PRO.supports.input
 }
 
 /**
@@ -2612,6 +2713,8 @@ export const OPENAI_MODEL_INPUT_MODALITIES: Readonly<
   [GPT_6_SOL_PRO.name]: GPT_6_SOL_PRO.supports.input,
   [GPT_6_1_SOL.name]: GPT_6_1_SOL.supports.input,
   [GPT_6_1_SOL_PRO.name]: GPT_6_1_SOL_PRO.supports.input,
+  [GPT_6_1_TERRA.name]: GPT_6_1_TERRA.supports.input,
+  [GPT_6_1_TERRA_PRO.name]: GPT_6_1_TERRA_PRO.supports.input,
 } satisfies OpenAIModelInputModalitiesByName
 
 // Reasoning

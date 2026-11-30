@@ -465,7 +465,6 @@ const GEMINI_2_5_FLASH_LITE = {
 
 /**
  * Veo video generation models.
- * @experimental Veo video generation is an experimental feature and may change.
  */
 const VEO_3_1_PREVIEW = {
   name: 'veo-3.1-generate-preview',
@@ -513,17 +512,41 @@ const VEO_3_1_LITE_PREVIEW = {
 >
 
 /**
- * Gemini Omni 1.1 Flash — GA. Multimodal video generation with
- * conversational editing. Serves only the Interactions API
- * (`generateContent` rejects it), so it routes through the
- * interactions-based path of the video adapter, not Veo's
- * `:predictLongRunning` flow. 360p / 720p (default) / 1080p / 4k at 24 FPS, 3–10 second
- * clips (default 10s).
+ * Gemini Omni 1.1 Flash. Multimodal video generation with conversational
+ * editing. Serves only the Interactions API (`generateContent` rejects
+ * it), so it routes through the interactions-based path of the video
+ * adapter, not Veo's `:predictLongRunning` flow. 360p / 720p (default) /
+ * 1080p / 4k at 24 FPS, 3–10 second clips (default 10s).
+ *
+ * @deprecated Google keeps this id until 2026-12-03, then routes it to
+ * `gemini-omni-1.2-flash` and bills at 1.2 rates. Use
+ * {@link GEMINI_OMNI_1_2_FLASH}.
  * @see https://ai.google.dev/gemini-api/docs/models/gemini-omni-flash
- * @experimental Omni video generation is an experimental feature and may change.
  */
 const GEMINI_OMNI_1_1_FLASH = {
   name: 'gemini-omni-1.1-flash',
+  max_input_tokens: 1_048_576,
+  max_output_tokens: 1,
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['video', 'audio'],
+  },
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions
+>
+
+/**
+ * Gemini Omni 1.2 Flash. Same Interactions API path as Omni 1.1.
+ * 3–15 second clips (default 10s).
+ * `generation_config.video_config.task: 'extend'` appends 3–10 seconds
+ * per turn, up to 30 seconds total.
+ * @see https://ai.google.dev/gemini-api/docs/omni
+ */
+const GEMINI_OMNI_1_2_FLASH = {
+  name: 'gemini-omni-1.2-flash',
   max_input_tokens: 1_048_576,
   max_output_tokens: 1,
   supports: {
@@ -833,21 +856,21 @@ export type GeminiTTSVoice = (typeof GEMINI_TTS_VOICES)[number]
  * Video generation models. Veo models run on the long-running
  * `:predictLongRunning` flow; Gemini Omni Flash runs on the Interactions
  * API — the video adapter routes by model.
- * @experimental Video generation is an experimental feature and may change.
  */
 export const GEMINI_VIDEO_MODELS = [
   VEO_3_1_PREVIEW.name,
   VEO_3_1_FAST_PREVIEW.name,
   VEO_3_1_LITE_PREVIEW.name,
+  GEMINI_OMNI_1_2_FLASH.name,
   GEMINI_OMNI_1_1_FLASH.name,
 ] as const
 
 /**
  * Video models served by the Interactions API rather than Veo's
  * `:predictLongRunning` operations flow.
- * @experimental Omni video generation is an experimental feature and may change.
  */
 export const GEMINI_INTERACTIONS_VIDEO_MODELS = [
+  GEMINI_OMNI_1_2_FLASH.name,
   GEMINI_OMNI_1_1_FLASH.name,
 ] as const
 

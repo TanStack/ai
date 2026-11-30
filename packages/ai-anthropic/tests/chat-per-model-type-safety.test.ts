@@ -323,12 +323,15 @@ describe('Anthropic per-model chat reasoning gating', () => {
 
 describe('Anthropic provider options shape assertions', () => {
   describe('fallbacks', () => {
-    it('is accepted on the five Claude 5 models that support it', () => {
+    it('is accepted on the six Claude 5 models that support it', () => {
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName['claude-fable-5']
       >().toHaveProperty('fallbacks')
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName['claude-fable-5-1']
+      >().toHaveProperty('fallbacks')
+      expectTypeOf<
+        AnthropicChatModelProviderOptionsByName['claude-fable-5-2']
       >().toHaveProperty('fallbacks')
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName['claude-opus-5']

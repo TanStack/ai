@@ -66,6 +66,27 @@ export interface InterruptManagerOptions<
 
 type UnknownObject = { [key: string]: unknown }
 
+/**
+ * The tool's input schema from the descriptor, only when it hashes to the
+ * binding's `inputSchemaHash`. Anything else is not the schema the server
+ * checks against, so it is not shown.
+ */
+function verifiedInputSchema(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+  binding: Extract<InterruptBinding, { kind: 'tool-approval' }>,
+): Readonly<Record<string, unknown>> | undefined {
+  const schema = metadata?.['inputSchema']
+  if (!isUnknownObject(schema)) return undefined
+  const hash = digestInterruptJson(canonicalInterruptJson(schema))
+  return hash === binding.inputSchemaHash
+    ? cloneAndDeepFreezeJson(schema)
+    : undefined
+}
+
+/** The binding hash of an approval that takes no payload on either branch. */
+const PAYLOADLESS_APPROVAL_SCHEMA_HASH =
+  normalizeApprovalSchema(undefined).approvalSchemaHash
+
 type RuntimeKind =
   | 'generic'
   | 'tool-approval'
@@ -476,7 +497,7 @@ export class InterruptManager<
   private resuming = false
   private readonly warnedSchemaMismatches = new Set<string>()
   private tools: TTools | undefined
-  private readonly interruptDefinitions: ReadonlyMap<
+  private interruptDefinitions: ReadonlyMap<
     string,
     InterruptDefinition<any, any, any, any>
   >
@@ -485,36 +506,32 @@ export class InterruptManager<
     private readonly options: InterruptManagerOptions<TTools, TInterrupts>,
   ) {
     this.tools = options.tools
+    this.interruptDefinitions = this.buildInterruptDefinitions(
+      options.interrupts,
+    )
+  }
+
+  private buildInterruptDefinitions(
+    interrupts: TInterrupts | undefined,
+  ): ReadonlyMap<string, InterruptDefinition<any, any, any, any>> {
     const definitions = new Map<
       string,
       InterruptDefinition<any, any, any, any>
     >()
-    for (const definition of options.interrupts ?? []) {
+    for (const definition of interrupts ?? []) {
       if (definitions.has(definition.id)) {
         throw new Error(`Duplicate interrupt definition id: ${definition.id}`)
       }
       definitions.set(definition.id, definition)
     }
-    this.interruptDefinitions = definitions
+    return definitions
   }
 
-  updateTools(tools: TTools): void {
-    this.tools = tools
-  }
-
-  hydrate(
-    hydration: InterruptManagerHydration,
-    source: InterruptManagerChangeSource = 'live',
-  ): void {
-    this.activeSubmissionOperation = undefined
-    this.hydration = {
-      threadId: hydration.threadId,
-      interruptedRunId: hydration.interruptedRunId,
-      generation: hydration.generation,
-      interrupts: cloneAndDeepFreezeJson(hydration.interrupts),
-    }
+  private countFirstPartyIndexes(
+    interrupts: ReadonlyArray<Interrupt>,
+  ): Map<number, number> {
     const firstPartyIndexes = new Map<number, number>()
-    for (const interrupt of hydration.interrupts) {
+    for (const interrupt of interrupts) {
       const binding = getDescriptorBinding(interrupt)
       if (
         binding?.kind === 'generic' &&
@@ -528,6 +545,67 @@ export class InterruptManager<
         )
       }
     }
+    return firstPartyIndexes
+  }
+
+  /** Re-classify open pending items after async tools or interrupt definitions arrive. */
+  private rehydrateOpenItems(): void {
+    if (!this.hydration || this.resuming || this.activeTransaction) return
+    const firstPartyIndexes = this.countFirstPartyIndexes(
+      this.hydration.interrupts,
+    )
+    let shouldPublish = false
+    for (let i = 0; i < this.items.length; i++) {
+      const prev = this.items[i]
+      if (!prev || prev.status !== 'pending' || prev.resolution !== undefined) {
+        continue
+      }
+      const next = this.hydrateInterrupt(
+        prev.descriptor,
+        this.hydration,
+        firstPartyIndexes,
+      )
+      const changed =
+        prev.kind !== next.kind ||
+        prev.definition?.id !== next.definition?.id ||
+        prev.canResolve !== next.canResolve ||
+        prev.resumable !== next.resumable ||
+        prev.status !== next.status
+      if (changed) {
+        this.items[i] = next
+        shouldPublish = true
+      } else {
+        prev.tool = next.tool
+        prev.definition = next.definition
+      }
+    }
+    if (shouldPublish) {
+      this.publish('hydrate')
+    }
+  }
+
+  updateTools(tools: TTools): void {
+    this.tools = tools
+    this.rehydrateOpenItems()
+  }
+
+  updateInterrupts(interrupts: TInterrupts): void {
+    this.interruptDefinitions = this.buildInterruptDefinitions(interrupts)
+    this.rehydrateOpenItems()
+  }
+
+  hydrate(
+    hydration: InterruptManagerHydration,
+    source: InterruptManagerChangeSource = 'live',
+  ): void {
+    this.activeSubmissionOperation = undefined
+    this.hydration = {
+      threadId: hydration.threadId,
+      interruptedRunId: hydration.interruptedRunId,
+      generation: hydration.generation,
+      interrupts: cloneAndDeepFreezeJson(hydration.interrupts),
+    }
+    const firstPartyIndexes = this.countFirstPartyIndexes(hydration.interrupts)
     this.items = hydration.interrupts.map((interrupt) =>
       this.hydrateInterrupt(interrupt, hydration, firstPartyIndexes),
     )
@@ -554,6 +632,28 @@ export class InterruptManager<
     return this.items.some(
       (item) => item.kind === 'generic' && item.definition !== undefined,
     )
+  }
+
+  /** True when at least one interrupt is owned by this client and resumable. */
+  hasResumableInterrupts(): boolean {
+    return this.items.some(isClientOwnedInterrupt)
+  }
+
+  /** True when every client-owned interrupt is actively submitting. */
+  isSubmitting(): boolean {
+    const owned = this.items.filter(isClientOwnedInterrupt)
+    return (
+      owned.length > 0 && owned.every((item) => item.status === 'submitting')
+    )
+  }
+
+  hasClientToolInterrupt(toolCallId: string): boolean {
+    return this.findClientToolItem(toolCallId) !== undefined
+  }
+
+  isClientToolPending(toolCallId: string): boolean {
+    const item = this.findClientToolItem(toolCallId)
+    return item !== undefined && item.status === 'pending'
   }
 
   reset(options?: {
@@ -653,13 +753,8 @@ export class InterruptManager<
     })
   }
 
-  private resolveClientToolResult(
-    toolCallId: string,
-    result:
-      | { state: 'output-available'; output: unknown }
-      | { state: 'output-error'; errorText: string },
-  ): boolean {
-    const item =
+  private findClientToolItem(toolCallId: string): RuntimeInterrupt | undefined {
+    return (
       this.items.find(
         (candidate) =>
           candidate.kind === 'client-tool-execution' &&
@@ -674,6 +769,16 @@ export class InterruptManager<
           candidate.canResolve &&
           candidate.descriptor.toolCallId === toolCallId,
       )
+    )
+  }
+
+  private resolveClientToolResult(
+    toolCallId: string,
+    result:
+      | { state: 'output-available'; output: unknown }
+      | { state: 'output-error'; errorText: string },
+  ): boolean {
+    const item = this.findClientToolItem(toolCallId)
     if (!item) return false
     if (result.state === 'output-available') {
       this.resolveItem(item.descriptor.id, result.output)
@@ -823,6 +928,24 @@ export class InterruptManager<
       const tool = this.tools?.find(
         (configured) => configured.name === candidate.toolName,
       )
+      // A tool only the server knows (an MCP tool, for example) has no client
+      // definition to type it. Keep it an approval, untyped, when it takes no
+      // payload. The server checks the decision against its own definition.
+      if (
+        tool === undefined &&
+        interrupt.toolCallId === candidate.toolCallId &&
+        candidate.approvalSchemaHash === PAYLOADLESS_APPROVAL_SCHEMA_HASH
+      ) {
+        return {
+          descriptor: interrupt,
+          binding: cloneAndDeepFreezeJson(candidate),
+          kind: 'tool-approval',
+          status: 'pending',
+          canResolve: true,
+          resumable: true,
+          validationGeneration: 0,
+        }
+      }
       // Gated on the binding and the schema hashes below, not on
       // `interrupt.reason` — that string is free-form AG-UI text another
       // producer can also use, so it cannot be what decides ownership.
@@ -1004,10 +1127,19 @@ export class InterruptManager<
           item.binding.kind === 'tool-approval'
         ) {
           const binding = cloneAndDeepFreezeJson(item.binding)
+          const inputSchema =
+            item.tool === undefined
+              ? verifiedInputSchema(item.descriptor.metadata, binding)
+              : undefined
           const snapshot = {
             ...base,
-            kind: 'tool-approval' as const,
+            // No client tool means a server-only tool: untyped public kind.
+            kind:
+              item.tool === undefined
+                ? ('server-tool-approval' as const)
+                : ('tool-approval' as const),
             binding,
+            ...(inputSchema !== undefined && { inputSchema }),
             toolName: item.binding.toolName,
             toolCallId: item.binding.toolCallId,
             originalArgs: cloneAndDeepFreezeJson(item.binding.originalArgs),
@@ -1184,7 +1316,12 @@ export class InterruptManager<
     // owns them. Including them in the completeness gate would deadlock the
     // batch, so the run's own interrupts could never be answered once a
     // foreign one shared the stream.
-    const hasGeneric = this.items.some((item) => item.kind === 'generic')
+    // Check the server binding kind, not the runtime fallback kind. A
+    // schema-mismatched tool-approval falls back to generic at runtime, but it
+    // must not omit client-tool-execution items from the resume batch.
+    const hasGeneric = this.items.some(
+      (item) => getDescriptorBinding(item.descriptor)?.kind === 'generic',
+    )
     const ours = this.items.filter(
       (item) =>
         isClientOwnedInterrupt(item) &&
