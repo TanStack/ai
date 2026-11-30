@@ -1,5 +1,6 @@
 import type {
   ActivityPart,
+  AnyActivityTypeDefinition,
   AnyClientTool,
   ApprovalCapabilityOf,
   ApprovalSchemaOf,
@@ -13,6 +14,7 @@ import type {
   InterruptDefinition,
   InferToolInput,
   InferToolOutput,
+  InferToolResultMetadata,
   InputSchemaOf,
   Interrupt,
   InterruptBinding,
@@ -26,6 +28,7 @@ import type {
   SubagentHandleData,
   SubagentStatus,
   ToolResultOutcome,
+  TypedActivityPart,
   UIResourcePart,
   VideoPart,
 } from '@tanstack/ai/client'
@@ -373,8 +376,12 @@ export interface ChatClientSnapshot<
   TTools extends ReadonlyArray<AnyClientTool> = any,
   TInterrupts extends ReadonlyArray<InterruptDefinition<any, any, any, any>> =
     readonly [],
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
+    readonly [],
 > {
-  readonly messages: ReadonlyArray<UIMessage<TTools>>
+  readonly messages: ReadonlyArray<
+    UIMessage<TTools, unknown, undefined, TActivities>
+  >
   readonly status: ChatClientState
   readonly isLoading: boolean
   readonly error: Error | undefined
@@ -552,6 +559,7 @@ type ToolCallPartForNamedTool<T extends { name: string }> = {
   input?: InferToolInput<T>
   state: ToolCallState
   output?: InferToolOutput<T>
+  resultMetadata?: InferToolResultMetadata<T>
 }
 
 /**
@@ -570,6 +578,8 @@ type ToolCallPartForTool<T> = T extends AnyClientTool
       state: ToolCallState
       /** Tool execution output (for client tools or after approval) */
       output?: InferToolOutput<T>
+      /** App data the server tool set with `setResultMetadata` (typed from resultMetadataSchema) */
+      resultMetadata?: InferToolResultMetadata<T>
     } & (NonNullable<T['needsApproval']> extends true
       ? {
           /**
@@ -609,6 +619,7 @@ type UntypedToolCallPart = {
     approved?: boolean
   }
   output?: any
+  resultMetadata?: unknown
 }
 
 /**
@@ -763,10 +774,23 @@ export type SubagentPartOf<
         subagent: SubagentHandles<TAgents>
       }
 
+/**
+ * One part of a {@link UIMessage}.
+ *
+ * `TActivities` sets the type of an activity part:
+ * - `undefined` (the default): the loose `ActivityPart`, so a message from
+ *   `@tanstack/ai` or from storage fits.
+ * - An array of `defineActivityType` definitions, `readonly []` included: the
+ *   typed union. `part.activityType === 'sandbox.status'` narrows `content`
+ *   for a built-in type or a declared type. Read other types with the `is()`
+ *   of their definition.
+ */
 export type MessagePart<
   TTools extends ReadonlyArray<{ name: string }> = any,
   TData = unknown,
   TSubagents extends ReadonlyArray<SubagentClientAgent> | undefined = undefined,
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
+    undefined,
 > =
   | TextPart
   | ImagePart
@@ -776,7 +800,9 @@ export type MessagePart<
   | ToolCallPart<TTools>
   | ToolResultPart
   | ThinkingPart
-  | ActivityPart
+  | ([TActivities] extends [undefined]
+      ? ActivityPart
+      : TypedActivityPart<TActivities>)
   | StructuredOutputPart<TData>
   | UIResourcePart
   | SubagentPartOf<TSubagents>
@@ -792,16 +818,21 @@ export type MessagePart<
  * everywhere; the hook layer (`useChat({ outputSchema })`) substitutes it on
  * the public return so `m.parts.find(p => p.type === 'structured-output').data`
  * is typed without manual casts.
+ *
+ * `TActivities` types the activity parts. See {@link MessagePart}. A message
+ * with typed activity parts is still assignable to a plain `UIMessage`.
  */
 export interface UIMessage<
   TTools extends ReadonlyArray<{ name: string }> = any,
   TData = unknown,
   TSubagents extends ReadonlyArray<SubagentClientAgent> | undefined = undefined,
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
+    undefined,
 > {
   id: string
   role: 'system' | 'user' | 'assistant' | 'activity'
   name?: string
-  parts: Array<MessagePart<TTools, TData, TSubagents>>
+  parts: Array<MessagePart<TTools, TData, TSubagents, TActivities>>
   createdAt?: Date
   /**
    * Optional AG-UI metadata bag. TanStack writes the `tanstack` key.
@@ -1000,6 +1031,8 @@ export interface ChatClientBaseOptions<
   TContext = unknown,
   TInterrupts extends ReadonlyArray<InterruptDefinition<any, any, any, any>> =
     readonly [],
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
+    readonly [],
 > {
   /**
    * Initial messages to populate the chat
@@ -1180,8 +1213,23 @@ export interface ChatClientBaseOptions<
    */
   tools?: TTools
 
+  /**
+   * The schema of the structured answer, as passed to
+   * `useChat({ outputSchema })`. The client gives it to the connection in
+   * `runContext.config`. It does not validate the answer.
+   */
+  outputSchema?: SchemaInput
+
   /** First-party generic interrupts this client can type and resolve. */
   interrupts?: TInterrupts
+
+  /**
+   * Activity types from `defineActivityType`, for types only. They type the
+   * activity parts of the messages that the client gives back. The built-in
+   * types are typed without this option. The client does not check the
+   * content that it receives.
+   */
+  activities?: TActivities
 
   /**
    * Devtools hook metadata for this client instance.
@@ -1220,8 +1268,10 @@ export type ChatClientOptions<
   TContext = InferredClientContext<TTools>,
   TInterrupts extends ReadonlyArray<InterruptDefinition<any, any, any, any>> =
     readonly [],
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
+    readonly [],
 > = DistributedOmit<
-  ChatClientBaseOptions<TTools, TContext, TInterrupts>,
+  ChatClientBaseOptions<TTools, TContext, TInterrupts, TActivities>,
   'context'
 > &
   ClientContextOptionFromTools<TTools, TContext> &
@@ -1277,9 +1327,12 @@ export function createChatClientOptions<
   const TInterrupts extends ReadonlyArray<
     InterruptDefinition<any, any, any, any>
   > = readonly [],
+  const TActivities extends
+    | ReadonlyArray<AnyActivityTypeDefinition>
+    | undefined = readonly [],
 >(
-  options: ChatClientOptions<TTools, TContext, TInterrupts>,
-): ChatClientOptions<TTools, TContext, TInterrupts> {
+  options: ChatClientOptions<TTools, TContext, TInterrupts, TActivities>,
+): ChatClientOptions<TTools, TContext, TInterrupts, TActivities> {
   return options
 }
 
@@ -1297,8 +1350,10 @@ export function createChatClientOptions<
  * type MyMessages = InferChatMessages<typeof chatOptions>
  * // MyMessages is now Array<UIMessage<[typeof myTool1, typeof myTool2]>>
  * ```
+ *
+ * The `activities` of the options type the activity parts.
  */
 export type InferChatMessages<T> =
-  T extends ChatClientOptions<infer TTools, any>
-    ? Array<UIMessage<TTools>>
+  T extends ChatClientOptions<infer TTools, any, any, infer TActivities>
+    ? Array<UIMessage<TTools, unknown, undefined, TActivities>>
     : never
