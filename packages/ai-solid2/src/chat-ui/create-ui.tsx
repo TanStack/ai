@@ -28,7 +28,6 @@ import type {
   ChatUIPartOf,
   ChatUISchemaOf,
   ChatUISelectedPart,
-  ChatUISelectedPartOf,
   ChatUIToolApproval,
   ChatUIToolName,
   ChatUIToolsOf,
@@ -318,14 +317,14 @@ export function createChatUI<
     return chat
   }
 
-  function usePartContext<TKey extends ChatUIPartKey = ChatUIPartKey>() {
+  function usePartContext() {
     const selected = useContext(PartContext)
     if (!selected) {
       throw new Error(
         '`usePartContext` must be used within `UI.Part` or an automatic part.',
       )
     }
-    return selected as ChatUISelectedPartOf<TOptions, TKey>
+    return selected
   }
 
   function useInterruptContext<

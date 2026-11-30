@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-preact",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Preact hooks for TanStack AI streaming chat and typed messages.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -74,7 +74,7 @@
     "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^27.4.0",
     "preact": "^11.0.1",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "peerDependencies": {
     "@mcp-ui/client": "^7",
