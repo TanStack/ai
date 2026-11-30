@@ -345,8 +345,22 @@ function isSchemaObject(schema: unknown): schema is Record<string, any> {
   return typeof schema === 'object' && schema !== null && !Array.isArray(schema)
 }
 
+/** Target of a `$ref` to the root or to a root definition pool entry. */
+function resolveRef(ref: string, root: Record<string, any>): unknown {
+  if (ref === '#') return root
+  const match = /^#\/(\$defs|definitions)\/([^/]+)$/.exec(ref)
+  if (!match) return undefined
+  const [, pool = '', pointer = ''] = match
+  const name = pointer.replace(/~1/g, '/').replace(/~0/g, '~')
+  return root[pool]?.[name]
+}
+
 /** Whether every active JSON Schema constraint at this node admits null. */
-function acceptsNull(schema: unknown): boolean {
+function acceptsNull(
+  schema: unknown,
+  root: Record<string, any>,
+  seen: ReadonlySet<unknown> = new Set(),
+): boolean {
   if (schema === true) return true
   if (!isSchemaObject(schema)) return false
 
@@ -358,9 +372,17 @@ function acceptsNull(schema: unknown): boolean {
 
   if (
     Array.isArray(schema.anyOf) &&
-    !schema.anyOf.some((variant: unknown) => acceptsNull(variant))
+    !schema.anyOf.some((variant: unknown) => acceptsNull(variant, root, seen))
   ) {
     return false
+  }
+
+  // An unresolvable or circular `$ref` is assumed to admit null.
+  if (typeof schema.$ref === 'string') {
+    const target = resolveRef(schema.$ref, root)
+    if (target !== undefined && !seen.has(target)) {
+      return acceptsNull(target, root, new Set(seen).add(target))
+    }
   }
 
   return true
@@ -369,6 +391,7 @@ function acceptsNull(schema: unknown): boolean {
 function coerceStrictSchema(
   schema: Record<string, any>,
   originalRequired?: Array<string>,
+  root: Record<string, any> = schema,
 ): CoercedStrictSchema {
   const result = { ...schema }
   const nullWideningMap: NullWideningMap = {}
@@ -386,23 +409,35 @@ function coerceStrictSchema(
 
     for (const propName of allPropertyNames) {
       let prop = properties[propName]
+      // zod 4 writes a recursive reference as `allOf: [{ $ref }]`. Strict
+      // mode has no `allOf`, so use the bare `$ref`.
+      if (
+        isSchemaObject(prop) &&
+        Array.isArray(prop.allOf) &&
+        prop.allOf.length === 1 &&
+        isSchemaObject(prop.allOf[0]) &&
+        typeof prop.allOf[0].$ref === 'string'
+      ) {
+        const { allOf, ...rest } = prop
+        prop = { ...rest, ...allOf[0] }
+      }
       const wasOptional = !required.includes(propName)
       let childMap: NullWideningMap | undefined
       let widenedHere = false
 
       // Step 1: Recurse into nested structures
       if (isSchemaObject(prop) && prop.type === 'object' && prop.properties) {
-        const nested = coerceStrictSchema(prop, prop.required || [])
+        const nested = coerceStrictSchema(prop, prop.required || [], root)
         prop = nested.schema
         childMap = nested.nullWideningMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
       } else if (isSchemaObject(prop) && prop.type === 'array') {
-        const nested = coerceStrictSchema(prop, [])
+        const nested = coerceStrictSchema(prop, [], root)
         prop = nested.schema
         childMap = nested.nullWideningMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
       } else if (isSchemaObject(prop) && prop.anyOf) {
-        const nested = coerceStrictSchema(prop, prop.required || [])
+        const nested = coerceStrictSchema(prop, prop.required || [], root)
         prop = nested.schema
         childMap = nested.nullWideningMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
@@ -414,7 +449,7 @@ function coerceStrictSchema(
 
       // Step 2: Apply null-widening for optional properties (after recursion)
       if (wasOptional) {
-        const originallyAcceptedNull = acceptsNull(prop)
+        const originallyAcceptedNull = acceptsNull(prop, root)
 
         // `type: [..., 'null']` alone does not make null valid when an enum or
         // const still excludes it; strict decoding would be forced to emit the
@@ -433,8 +468,14 @@ function coerceStrictSchema(
         if (isSchemaObject(prop) && prop.anyOf) {
           // A genuine null branch can use type, enum, or const. Only add a
           // provider omission marker when the original union rejected null.
-          if (!acceptsNull(prop)) {
+          if (!acceptsNull(prop, root)) {
             prop = { ...prop, anyOf: [...prop.anyOf, { type: 'null' }] }
+          }
+        } else if (isSchemaObject(prop) && typeof prop.$ref === 'string') {
+          // A required bare `$ref` back to an enclosing object can never
+          // terminate, so give the omitted case an explicit null branch.
+          if (!acceptsNull(prop, root)) {
+            prop = { anyOf: [prop, { type: 'null' }] }
           }
         } else if (
           isSchemaObject(prop) &&
@@ -450,7 +491,7 @@ function coerceStrictSchema(
           prop = { ...prop, type: [...prop.type, 'null'] }
         }
 
-        widenedHere = !originallyAcceptedNull && acceptsNull(prop)
+        widenedHere = !originallyAcceptedNull && acceptsNull(prop, root)
       }
 
       properties[propName] = prop
@@ -481,7 +522,7 @@ function coerceStrictSchema(
           itemMaps.push({})
           return item
         }
-        const nested = coerceStrictSchema(item, item.required || [])
+        const nested = coerceStrictSchema(item, item.required || [], root)
         itemMaps.push(nested.nullWideningMap ?? {})
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
         return nested.schema
@@ -493,6 +534,7 @@ function coerceStrictSchema(
       const nested = coerceStrictSchema(
         result.items,
         result.items.required || [],
+        root,
       )
       result.items = nested.schema
       if (nested.nullWideningMap) {
@@ -504,7 +546,7 @@ function coerceStrictSchema(
 
   if (result.anyOf && Array.isArray(result.anyOf)) {
     const variants = result.anyOf.map((variant) =>
-      coerceStrictSchema(variant, variant.required || []),
+      coerceStrictSchema(variant, variant.required || [], root),
     )
     result.anyOf = variants.map((variant) => variant.schema)
     hasUntrackableAnyOfWidening ||= variants.some(
@@ -517,6 +559,24 @@ function coerceStrictSchema(
   if (result.oneOf) {
     throw new Error(
       'oneOf is not supported in OpenAI structured output schemas. Check the supported outputs here: https://platform.openai.com/docs/guides/structured-outputs#supported-types',
+    )
+  }
+
+  // Definition pools (`$defs`, or `definitions` in draft-7) are reached through
+  // `$ref`, so they need the same strict conversion as the inline schemas.
+  // The map returned here does not follow a `$ref`. Structured output undoes
+  // the widening with the map from `@tanstack/ai`, which does. Tools with a
+  // `$ref` are sent with `strict: false`, so they are not widened.
+  for (const defsKey of ['$defs', 'definitions']) {
+    const defs = result[defsKey]
+    if (!isSchemaObject(defs)) continue
+    result[defsKey] = Object.fromEntries(
+      Object.entries(defs).map(([name, def]) => {
+        if (!isSchemaObject(def)) return [name, def]
+        const nested = coerceStrictSchema(def, def.required || [], root)
+        hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
+        return [name, nested.schema]
+      }),
     )
   }
 
