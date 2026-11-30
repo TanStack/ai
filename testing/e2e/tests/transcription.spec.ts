@@ -1,6 +1,19 @@
+import type { APIRequestContext } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { clickGenerate, waitForGenerationComplete, featureUrl } from './helpers'
 import { providersFor } from './test-matrix'
+
+async function holdTranscriptionStream(
+  request: APIRequestContext,
+  testId: string,
+  aimockPort: number,
+) {
+  const response = await request.post(
+    `http://127.0.0.1:${aimockPort}/transcription-stream/hold`,
+    { headers: { 'x-test-id': testId } },
+  )
+  expect(response.status()).toBe(204)
+}
 
 for (const provider of providersFor('transcription')) {
   test.describe(`${provider} -- transcription`, () => {
@@ -13,6 +26,9 @@ for (const provider of providersFor('transcription')) {
       await page.goto(
         featureUrl(provider, 'transcription', testId, aimockPort, 'sse'),
       )
+      if (provider === 'openai') {
+        await holdTranscriptionStream(request, testId, aimockPort)
+      }
       await clickGenerate(page)
       if (provider === 'openai') {
         let assertionsPassed = false
@@ -57,6 +73,9 @@ for (const provider of providersFor('transcription')) {
           'http-stream',
         ),
       )
+      if (provider === 'openai') {
+        await holdTranscriptionStream(request, testId, aimockPort)
+      }
       await clickGenerate(page)
       if (provider === 'openai') {
         let assertionsPassed = false
@@ -110,6 +129,7 @@ for (const provider of providersFor('transcription')) {
         await page.goto(
           featureUrl(provider, 'transcription', testId, aimockPort, 'sse'),
         )
+        await holdTranscriptionStream(request, testId, aimockPort)
         let assertionsPassed = false
         try {
           const cancellationCompleted = await page.evaluate(

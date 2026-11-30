@@ -369,6 +369,8 @@ function openaiTranscriptionStreamMount(): Mountable {
   const pendingCompletions = new Map<string, () => void>()
   const closedByClient = new Map<string, boolean>()
   const closedWhilePending = new Map<string, boolean>()
+  // ponytail: only tests that POST /hold wait for /release. Other callers finish.
+  const held = new Set<string>()
 
   return {
     async handleRequest(
@@ -391,12 +393,22 @@ function openaiTranscriptionStreamMount(): Mountable {
         return true
       }
 
-      if (pathname === '/release' && req.method === 'POST') {
+      if (
+        (pathname === '/hold' || pathname === '/release') &&
+        req.method === 'POST'
+      ) {
         const testId = req.headers['x-test-id']
+        if (pathname === '/hold') {
+          if (typeof testId === 'string') held.add(testId)
+          res.statusCode = 204
+          res.end()
+          return true
+        }
         const release =
           typeof testId === 'string'
             ? pendingCompletions.get(testId)
             : undefined
+        if (typeof testId === 'string') held.delete(testId)
         if (release) {
           release()
           res.statusCode = 204
@@ -427,7 +439,11 @@ function openaiTranscriptionStreamMount(): Mountable {
       const text = 'I would like to buy a Fender Stratocaster please'
       const testId = req.headers['x-test-id']
       let completion: Promise<void> | undefined
-      if (streamValue === 'true' && typeof testId === 'string') {
+      if (
+        streamValue === 'true' &&
+        typeof testId === 'string' &&
+        held.has(testId)
+      ) {
         closedByClient.set(testId, false)
         closedWhilePending.set(testId, false)
         res.on('close', () => {
