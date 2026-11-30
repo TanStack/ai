@@ -507,7 +507,10 @@ function shouldPreserveTrailingAssistant(
     }
   }
   if (!hasToolOrSubagent) return false
+  // A reasoning chunk's messageId names the thinking step, not the assistant
+  // message, so it cannot show that the replay builds a different message.
   if (
+    !chunk.type.startsWith('REASONING_') &&
     'messageId' in chunk &&
     typeof chunk.messageId === 'string' &&
     chunk.messageId !== '' &&
