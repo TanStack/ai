@@ -397,6 +397,11 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   /** The open skipped recovery: another host owned the thread then. */
   protected recoveryDeferred = false
   /**
+   * The call stack is applying an offered input whose record has no user.
+   * Entry points then keep that absence. They do not use `this.user`.
+   */
+  protected anonymousOffer = false
+  /**
    * Agent runs that another host runs for an input that this host offered.
    * They wait for the log, so they do not keep the thread busy here.
    */
@@ -789,6 +794,40 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   }
 
   /**
+   * @internal Events of one operation, from `from` (or its run start in the
+   * log), ending once the operation settles so already-finished or retried
+   * runs do not hang open streams.
+   */
+  operationEvents(
+    operationId: string,
+    options?: { from?: Cursor; signal?: AbortSignal },
+  ): AsyncIterable<SessionEvent> {
+    const live = this.operations.get(operationId)
+    if (live) return live.events(options)
+    const from = options?.from ?? this.runStart(operationId) ?? '0'
+    const isDone = () => {
+      const input = [...this.writer.state.inputs.values()].find(
+        (entry) => entry.operationId === operationId,
+      )
+      if (input?.status === 'settled' || input?.status === 'rejected') {
+        return true
+      }
+      const run = this.writer.state.thread.runs.get(operationId)
+      return (
+        run !== undefined &&
+        run.status !== 'running' &&
+        run.status !== 'interrupted'
+      )
+    }
+    return this.feed.read({
+      ...(options?.signal ? { signal: options.signal } : {}),
+      from,
+      filter: (entry) => entry.operationId === operationId,
+      until: isDone,
+    })
+  }
+
+  /**
    * The token usage of this thread: every model call of its turns, their
    * subagents, and its agent runs, in total, by `provider/model`, and by
    * sender. `cost` is the sum of what the providers reported. The log keeps
@@ -902,12 +941,27 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   }
 
   /**
-   * Who sent the input of the running turn, else the user that opened
+   * Who sent the input of the running turn. While a turn runs, that is
+   * `turnUser`, also when the input has no user. Else the user that opened
    * the session. Turns run one at a time, so one value is enough. It never
    * picks credentials or keys: those come from the run context of each run.
    */
   protected sender(): HarnessUser | undefined {
-    return this.turnUser ?? this.user
+    if (this.activeTurn) return this.turnUser
+    return this.user
+  }
+
+  /**
+   * The user an input runs as. While `anonymousOffer` is set, the input
+   * has no user. Else `user` when the caller passed one, else `fallback`
+   * (the user that opened the session).
+   */
+  protected actor(
+    user: HarnessUser | undefined,
+    fallback: HarnessUser | undefined = this.user,
+  ): HarnessUser | undefined {
+    if (this.anonymousOffer) return undefined
+    return user ?? fallback
   }
 
   /**

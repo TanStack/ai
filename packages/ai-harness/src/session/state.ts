@@ -1,6 +1,7 @@
 import {
   INTERRUPT_BINDING_METADATA_KEY,
   convertSchemaToJsonSchema,
+  stableJson,
   validateJsonSchema,
   validateWithStandardSchema,
 } from '@tanstack/ai'
@@ -11,7 +12,7 @@ import { transcriptText } from '../first-party/session-tools'
 import { LogOwnedElsewhereError } from '../ownership'
 import { isRecord } from '../utils'
 import { changedEntry } from '../session-entry'
-import { messageIdsOfUser, stableJson, visibleMessages } from '../log'
+import { messageIdsOfUser, visibleMessages } from '../log'
 import { agentRunThread, isHumanTarget } from '../log-records'
 import { mediaIdOf, mediaOfMessage, mediaPart } from '../media-ref'
 import {
@@ -39,6 +40,7 @@ import {
   isOfferedInputRecord,
   scopeOf,
   loggedChildWaits,
+  loggedTurn,
   snapshotFrom,
   storedUser,
   changeSettings,
@@ -236,6 +238,22 @@ export abstract class SessionState<
    * opens and ends. After a failed write the fold is behind, so memory wins.
    */
   protected stoppedTurn(): InterruptedTurn | undefined {
+    const writer = this.readsTheLog()
+    if (!writer) return this.interrupted
+    return writer.state.thread.interrupted ?? undefined
+  }
+
+  /**
+   * The turn that another host runs, as the log has it. `undefined` while
+   * this host owns the log: its own `activeTurn` says it then.
+   */
+  protected otherHostTurn() {
+    const writer = this.readsTheLog()
+    return writer ? loggedTurn(writer.state.inputs) : undefined
+  }
+
+  /** The log writer, when this host does not own the log: the log has the turns. */
+  private readsTheLog() {
     const writer = this.logWriter
     if (
       !writer ||
@@ -243,9 +261,9 @@ export abstract class SessionState<
       this.activeTurn ||
       writer.epoch !== NO_OWNER_EPOCH
     ) {
-      return this.interrupted
+      return undefined
     }
-    return writer.state.thread.interrupted ?? undefined
+    return writer
   }
 
   snapshot(): SessionSnapshot {
@@ -255,10 +273,13 @@ export abstract class SessionState<
         !operation.isSettled() && !this.joinedTo.get(operation)?.isSettled(),
     )
     const stopped = this.stoppedTurn()
-    const pendingInterrupts =
-      this.activeResume && !this.activeTurn?.isSettled()
-        ? []
-        : (stopped?.interrupts ?? [])
+    const logged = this.otherHostTurn()
+    // A resolve that runs answered the interrupts of the stopped turn. They
+    // stay in the stopped turn until its turn ends.
+    const resuming =
+      (this.activeResume && !this.activeTurn?.isSettled()) ||
+      logged?.input.op === 'resolve'
+    const pendingInterrupts = resuming ? [] : (stopped?.interrupts ?? [])
     // The saved state of a plugin that this host did not set up yet (a turn
     // plugin before its first turn here) comes from the log.
     const saved = [...(this.logWriter?.state.thread.plugins ?? [])].filter(
@@ -283,7 +304,7 @@ export abstract class SessionState<
         ? loggedChildWaits(this.logWriter, this.threadId)
         : [],
       live: {
-        isRunning: this.activeTurn !== undefined,
+        isRunning: this.activeTurn !== undefined || logged !== undefined,
         activeOperations: active.map((operation) => ({
           id: operation.id,
           kind: operation.kind,
@@ -605,10 +626,11 @@ export abstract class SessionState<
     user?: HarnessUser
     controlId?: string
   }): Promise<Receipt> {
+    const sender = this.actor(user)
     const { admission, input } = await this.accept(
       inputId,
       { op: 'config', key: sent.key, value: sent.value },
-      user,
+      sender,
     )
     if (admission !== 'new') return this.duplicateReceipt(inputId, admission)
     // `acceptInput` can change the input.
@@ -630,7 +652,7 @@ export abstract class SessionState<
         key,
         value: checked,
         inputId,
-        ...storedUser(user ?? this.user),
+        ...storedUser(sender),
       },
     ])
     this.feed.publish(
@@ -666,7 +688,7 @@ export abstract class SessionState<
     options: ConfigureOptions & { user?: HarnessUser },
   ): Promise<Receipt> {
     const inputId = options.inputId ?? createInputId()
-    const user = options.user ?? this.user
+    const user = this.actor(options.user)
     const { admission, input } = await this.accept(
       inputId,
       { op: 'configure', settings: options.settings },
@@ -1132,7 +1154,7 @@ export abstract class SessionState<
     const isSecret = asked?.secret ?? (!logged || logged.secret === true)
     const isHidden = ref !== undefined || isSecret
     if (asked?.secret) this.redactor.add(sent)
-    const sender = user ?? this.user
+    const sender = this.actor(user)
     let accepted
     try {
       accepted = await this.accept(
@@ -1142,7 +1164,7 @@ export abstract class SessionState<
           questionId: asking,
           value: isHidden ? SECRET_ANSWER : sent,
         },
-        user,
+        sender,
         isHidden && ref === undefined
           ? {
               offer: () =>
@@ -2089,10 +2111,13 @@ export abstract class SessionState<
             previous.handoff
               ? { handoff: previous.handoff }
               : {}),
+            // An older interrupted record has no sender. The input of that
+            // run still has one. A record that names no user, and an input
+            // that names no user, stay with no user.
             ...storedUser(
-              previous !== undefined && previous.runId === runId
+              (previous !== undefined && previous.runId === runId
                 ? previous.user
-                : savedInput?.user,
+                : undefined) ?? savedInput?.user,
             ),
             ...(context !== undefined ? { context } : {}),
           }

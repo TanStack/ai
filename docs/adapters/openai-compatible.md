@@ -28,6 +28,7 @@ If a dedicated adapter exists, use it, because it has curated metadata for each 
 - [OpenAI](./openai), [Grok](./grok), [Groq](./groq), and [OpenRouter](./openrouter).
 - Vercel AI Gateway: `vercelGatewayText` from `@tanstack/ai-vercel-gateway`. See [Vercel AI Gateway](./vercel-gateway.md).
 - Lovable AI Gateway: `lovableText` (plus image, video, embeddings, and speech factories) from `@tanstack/ai-lovable`. See [Lovable AI Gateway](./lovable.md).
+- Neon AI Gateway: `neonText` from `@tanstack/ai-neon`. See [Neon AI Gateway](./neon.md).
 
 Perplexity Sonar chat uses this adapter. [`@tanstack/ai-perplexity`](./perplexity.md) is for search and grounding only. To send the `X-Pplx-Integration` attribution header of Perplexity, pass `defaultHeaders: getPerplexityIntegrationHeaders()` from that package.
 
@@ -234,7 +235,7 @@ const provider = openaiCompatible({
 });
 ```
 
-The types enforce the `input` modalities, the `modelOptions`, and the provider `tools` you declare. They do not read `features`. Function tools and structured output are always allowed on this path. If a provider rejects one of them at run time (for example, tools on a model without tool support), do not pass it for that model.
+The types enforce the `input` modalities, the `modelOptions`, the provider `tools`, and the `reasoning` levels you declare. They do not read `features`. For `reasoning`, see [Reasoning levels](./openai-compatible-advanced#reasoning-levels). Function tools and structured output are always allowed on this path. If a provider rejects one of them at run time (for example, tools on a model without tool support), do not pass it for that model.
 
 ### Providers
 
@@ -273,6 +274,7 @@ These topics are on [OpenAI-Compatible: Advanced](./openai-compatible-advanced):
 
 - Configuration: headers, query parameters, and `wrapFetch`.
 - The Responses API (`api: "responses"`).
+- Reasoning levels for `chat({ reasoning })`.
 - Azure OpenAI.
 - GitHub Copilot: let users pay with their Copilot plan.
 - ChatGPT plan: let users pay with their ChatGPT plan.

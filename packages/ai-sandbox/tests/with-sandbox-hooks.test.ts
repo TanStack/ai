@@ -206,6 +206,8 @@ function makeCtx(): ChatMiddlewareContext {
     runId: 'r',
     capabilities: { markProvided: () => undefined },
     getOptional: () => undefined,
+    emitCustomEvent: () => undefined,
+    emitActivity: () => undefined,
   } as unknown as ChatMiddlewareContext
 }
 
