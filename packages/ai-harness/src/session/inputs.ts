@@ -126,6 +126,8 @@ export abstract class SessionInputs<
   private pendingCheck: InputCheck | undefined
   /** The offer that the next `accept` applies. See `applyOffer`. */
   private applying: ApplyingOffer | undefined
+  /** The last `accept` with `rejectIf`. The next one decides after it. */
+  private deciding: Promise<void> = Promise.resolve()
   /** The drain of the input lane that runs. See `drainOffers`. */
   private draining: Promise<void> | undefined
   /** An offer came while the drain ran: the drain reads the lane again. */
@@ -639,12 +641,38 @@ export abstract class SessionInputs<
    * When another host owns the log, the input goes to that host through the
    * input lane (`offered`). An input from the lane (see `applyOffer`)
    * consumes its offer in the same append.
+   *
+   * Calls with `rejectIf` decide in call order. Each one decides after the
+   * previous one is stored and its caller ran: the caller reacts to the
+   * returned promise before the next decision runs, so a turn that the
+   * previous input queued is seen.
    */
-  protected async accept<TInput extends HarnessInput>(
+  protected accept<TInput extends HarnessInput>(
     inputId: string,
     input: TInput,
     user: HarnessUser | undefined,
     options: AcceptOptions = {},
+  ): Promise<{ admission: Admission; input: TInput }> {
+    if (!options.rejectIf) {
+      return this.acceptAfter(undefined, inputId, input, user, options)
+    }
+    const previous = this.deciding
+    const accepted = this.acceptAfter(previous, inputId, input, user, options)
+    // ponytail: one chain per session. The appends of these inputs do not
+    // overlap. Track what is in flight if that gets too slow.
+    this.deciding = accepted.then(
+      () => {},
+      () => {},
+    )
+    return accepted
+  }
+
+  private async acceptAfter<TInput extends HarnessInput>(
+    previous: Promise<void> | undefined,
+    inputId: string,
+    input: TInput,
+    user: HarnessUser | undefined,
+    options: AcceptOptions,
   ): Promise<{ admission: Admission; input: TInput }> {
     // Before the first `await`: only this call takes them.
     const offer = this.applying?.inputId === inputId ? this.applying : undefined
@@ -662,6 +690,7 @@ export abstract class SessionInputs<
         user,
         options,
         offer,
+        previous,
       })
       // A retry with the input as its caller sent it is the same input.
       // A rejection stores `accepted`, so the caller's payload is screened
@@ -701,12 +730,14 @@ export abstract class SessionInputs<
     user,
     options,
     offer,
+    previous,
   }: {
     inputId: string
     input: HarnessInput
     user: HarnessUser | undefined
     options: AcceptOptions
     offer: ApplyingOffer | undefined
+    previous: Promise<void> | undefined
   }): Promise<Admission> {
     const sender = storedUser(user)
     const traced =
@@ -726,6 +757,9 @@ export abstract class SessionInputs<
     // for the next owner.
     if (this.closing && WORK_OPS.has(input.op)) return 'closed'
     this.admitted.set(inputId, inputKey(input, sender.user))
+    // The previous input with `rejectIf` is stored and applied first. See
+    // `accept`.
+    if (previous) await previous
     // Before the append, so the decision and the record are one batch.
     // A crash then leaves the input absent, or rejected, never pending.
     const reason = options.rejectIf?.(input)

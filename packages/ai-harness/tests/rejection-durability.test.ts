@@ -12,6 +12,7 @@ import {
 } from '../src'
 import {
   CRASHING_OWNERSHIP,
+  after,
   gate,
   mockAdapter,
   ownershipExpired,
@@ -521,5 +522,57 @@ describe('a rejected input is durable before the receipt', () => {
       'conflict',
     )
     await nextHost.host.close()
+  })
+})
+
+describe('inputs sent at the same time', () => {
+  it('rejects a busy prompt that comes with a prompt that starts a turn', async () => {
+    const inner = memoryLogStore()
+    const release = gate()
+    const { host, session } = await openOn(inner, [
+      after(release.opened, 'Later.'),
+    ])
+    const first = session.send('Go.', { inputId: 'first' })
+    const second = session.send('No.', { inputId: 'second', busy: 'reject' })
+    second.then(
+      () => {},
+      () => {},
+    )
+    expect(await second.receipt).toMatchObject({
+      status: 'rejected',
+      reason: 'busy',
+    })
+    expect(await typesOf(inner, 'second')).toEqual([
+      'harness.input',
+      'harness.input.rejected',
+    ])
+    release.open()
+    await first
+    await host.close()
+  })
+
+  it('queues a prompt that comes with the resolve of the interrupts', async () => {
+    const inner = memoryLogStore()
+    const { host, session } = await openOn(inner, [
+      () => toolCall('openScreen', { route: '/settings' }),
+      () => text('Opened.'),
+      () => text('Next.'),
+    ])
+    const turn = await session.send('Open settings.', { inputId: 'ask' })
+    const resolved = session.resolve({
+      resume: [
+        {
+          interruptId: turn.interrupts![0]!.id,
+          status: 'resolved',
+          payload: { opened: true },
+        },
+      ],
+      inputId: 'answer',
+    })
+    const next = session.send('Next.', { inputId: 'next' })
+    expect(await resolved).toMatchObject({ status: 'accepted' })
+    expect(await next.receipt).toMatchObject({ status: 'queued' })
+    await next
+    await host.close()
   })
 })
