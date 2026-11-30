@@ -117,7 +117,14 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     referenceProviderOptionsEntry:
       'OpenAIBaseOptions & OpenAIStructuredOutputOptions & OpenAIToolsOptions & OpenAIStreamingOptions & OpenAIMetadataOptions',
     providerOptionsIsMappedType: false,
-    skipPatterns: ['gpt-4o'],
+    skipPatterns: [
+      'gpt-4o',
+      // ponytail: prefixes, because the catalog lists the Realtime and Live
+      // models as chat models on chat/completions. They are not chat models
+      // here: the realtime adapter has its own lists.
+      'gpt-realtime',
+      'gpt-live',
+    ],
     outputTokenField: 'max_output_tokens',
   },
   anthropic: {
@@ -210,6 +217,7 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
       'mistral-code-',
       // ponytail: prefixes for hosted third-party models, because
       // @modelschemas/client does not type `maker` yet.
+      'deepseek-',
       'glm-',
       'zai-',
     ],
