@@ -1,5 +1,25 @@
 # @tanstack/ai-cloudflare
 
+## 1.2.2
+
+### Patch Changes
+
+- [#2232](https://github.com/TanStack/ai/pull/2232) [`fbe7d4e`](https://github.com/TanStack/ai/commit/fbe7d4eaef14e40987cdab75ef142e5ab2835611) - Fix `decide()` with the Cloudflare decider (`typesafe/jev`). Workers AI returns Jev output wrapped in `{ state, result }`, so every call threw `Cannot read properties of undefined (reading 'input_tokens')`. The adapter now reads `result`. Over REST, third-party models such as `typesafe/jev` now run on `/ai/run` with a `{ model, input }` body. The old `/ai/run/typesafe/jev` path returned `400 No route for that URI`.
+
+- Updated dependencies [[`92e8799`](https://github.com/TanStack/ai/commit/92e8799d48bb80106234df5d700674f318c56bef), [`e5bb4d5`](https://github.com/TanStack/ai/commit/e5bb4d5e666663664321ea2d3c6cf06176c3d942), [`c4cd64e`](https://github.com/TanStack/ai/commit/c4cd64ec3eda5cdc0d3a6f678c0f78fae4db1cc7), [`f25954a`](https://github.com/TanStack/ai/commit/f25954a2867ceacaad11c0a5995ba742e2201934), [`a686f36`](https://github.com/TanStack/ai/commit/a686f360090bec30263ec194742b11333b4d9621), [`c695ada`](https://github.com/TanStack/ai/commit/c695ada5091e7022bf13b235220645ceb65d43b0)]:
+  - @tanstack/ai@1.9.0
+  - @tanstack/openai-base@1.1.1
+
+## 1.2.1
+
+### Patch Changes
+
+- [#2099](https://github.com/TanStack/ai/pull/2099) [`0ff927b`](https://github.com/TanStack/ai/commit/0ff927b39708ba6f83ccc63c0e1ac644833dbee6) - Add reasoning levels for `@cf/deepseek-ai/deepseek-v4.1-flash-1017` (`off`, `low`, `high`, `max`). Docs and examples now use it in place of `@cf/zai-org/glm-5.3-flash`, which Workers AI retires on November 20, 2026.
+
+- Updated dependencies [[`1888233`](https://github.com/TanStack/ai/commit/1888233ddb501d14b17aa9a5f3497373a0e9242e)]:
+  - @tanstack/ai@1.4.1
+  - @tanstack/openai-base@1.0.4
+
 ## 1.2.0
 
 ### Minor Changes
