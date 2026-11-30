@@ -24,3 +24,5 @@ Realtime adapters now get `RealtimeConnectOptions` (`abortSignal`, `autoCapture`
 `RealtimeClient` sends a tool result only to the connection that asked for it. After a reconnect, a result from the old session is dropped.
 
 `createSession` receives the connect `AbortSignal` as its second argument. Pass it to the session request so a cancelled connect does not open a provider session.
+
+A delegated response that fails, or ends before it is complete, reports an error. The client does not continue that turn.

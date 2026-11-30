@@ -270,6 +270,22 @@ async function createLiveConnection(
       })
       return
     }
+    // A failed or incomplete response never sends `response.completed`.
+    // Drop the delegation so a later tool result cannot continue it.
+    if (
+      event.type === 'response.failed' ||
+      event.type === 'response.incomplete'
+    ) {
+      delegations.delete(delegationId)
+      const error = new Error(
+        event.type === 'response.failed'
+          ? `${SOURCE} delegated response failed`
+          : `${SOURCE} delegated response ended incomplete`,
+      )
+      logger.errors(error.message, { source: SOURCE, delegationId })
+      emit('error', { error })
+      return
+    }
     if (event.type !== 'response.completed') return
     const calls = delegations.get(delegationId)
     if (!calls) return

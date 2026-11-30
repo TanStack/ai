@@ -154,7 +154,7 @@ Voices: `marin`, `quartz`, `ripple`, `vesper`, `willow`, `stone`, `gleam`, `meri
 
 ## Tools
 
-GPT-Live gives tool work to a Responses model. That model calls your client tools. The browser runs each tool and sends the result back.
+GPT-Live gives tool work to a Responses model. That model calls your client tools. The browser runs each tool and sends the result back. When the delegated response fails, or ends before it is complete, the adapter reports an error. It does not continue the turn.
 
 1. Set `delegation` on the server:
 

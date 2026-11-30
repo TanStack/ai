@@ -370,6 +370,29 @@ describe('openaiLive', () => {
     ])
   })
 
+  it('reports a failed or incomplete delegated response and does not continue it', async () => {
+    for (const type of ['response.failed', 'response.incomplete'] as const) {
+      const { connection, serverSends, sentTypes } = await connectLive()
+      const errors = record(connection, 'error')
+
+      serverSends(functionCall('call_1'))
+      serverSends({
+        type: 'response.event',
+        delegation_id: 'del_1',
+        event: { type },
+      })
+
+      expect(errors.map((payload) => payload.error.message)).toEqual([
+        type === 'response.failed'
+          ? 'openai.live delegated response failed'
+          : 'openai.live delegated response ended incomplete',
+      ])
+      connection.sendToolResult('call_1', '"sunny"')
+      serverSends(responseCompleted)
+      expect(sentTypes()).toEqual([])
+    }
+  })
+
   it('waits for response.completed when a tool result comes before the next call', async () => {
     const { connection, serverSends, sentTypes } = await connectLive()
     serverSends(functionCall('call_1'))
