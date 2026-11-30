@@ -49,6 +49,7 @@ import type {
   ChatCompletionMessageParam,
 } from 'openai/resources/chat/completions/completions'
 import type {
+  AnyTool,
   ContentPart,
   DefaultMessageMetadataByModality,
   Modality,
@@ -151,7 +152,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     // AG-UI lifecycle tracking (mutable state object for ESLint compatibility)
     const aguiState = {
-      runId: generateId(this.name),
+      runId: options.runId ?? generateId(this.name),
       threadId: options.threadId,
       messageId: generateId(this.name),
       hasEmittedRunStarted: false,
@@ -467,7 +468,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     )
 
     const aguiState = {
-      runId: generateId(this.name),
+      runId: chatOptions.runId ?? generateId(this.name),
       threadId: chatOptions.threadId,
       messageId: generateId(this.name),
       hasEmittedRunStarted: false,
@@ -842,6 +843,17 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     originalRequired?: Array<string>,
   ): StructuredOutputCompatibility {
     return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+  }
+
+  /** Undo strict-mode nulls before the engine checks recorded arguments. */
+  normalizeToolInput(
+    toolName: string,
+    input: unknown,
+    tools: ReadonlyArray<AnyTool> | undefined,
+  ): unknown {
+    return createToolInputNormalizer(tools, (schema, required) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    )(toolName, input)
   }
 
   /**

@@ -61,7 +61,12 @@ export type {
 } from './checkpoint-store'
 
 // File snapshot policy used by provider snapshot create/restore inputs.
-export { SandboxSnapshotError, defaultSandboxSnapshotPolicy } from './snapshots'
+export {
+  SandboxSnapshotError,
+  captureSandboxFiles,
+  defaultSandboxSnapshotPolicy,
+  restoreSandboxFiles,
+} from './snapshots'
 export type {
   SandboxSnapshotErrorCode,
   SandboxSnapshotPolicy,
@@ -322,6 +327,7 @@ export {
 export {
   alignToStoredLog,
   isBridgeCustomChunk,
+  isStoredReplayChunk,
   JournalReplayDivergedError,
   JournalReplayThreadIdMismatchError,
   DEFAULT_MAX_OUT_OF_BAND_SKIP,
@@ -454,6 +460,10 @@ export {
   resolveApproval,
   approvalId,
   buildApprovalRequestedEvent,
+  buildApprovalActivity,
+  emitPendingApproval,
+  approvalDecisionActivities,
+  withApprovalContinuation,
   APPROVAL_REQUESTED_EVENT,
 } from './approvals'
 export type { ResolveApprovalInput, ApprovalOutcome } from './approvals'
