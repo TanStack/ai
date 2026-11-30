@@ -1,5 +1,15 @@
 # @tanstack/ai-harness
 
+## 0.6.1
+
+### Patch Changes
+
+- [#1955](https://github.com/TanStack/ai/pull/1955) [`6c13469`](https://github.com/TanStack/ai/commit/6c134690fcebc50e18c5f8c68b5b33bd0dd7483d) - Store a rejected input and its `harness.input.rejected` record in one log append. The rejected receipt resolves after that append is stored, and a crash no longer runs the input as pending work.
+
+- Updated dependencies [[`b6fd9fe`](https://github.com/TanStack/ai/commit/b6fd9fe43259a339f31cf058312132b7565f1b9b)]:
+  - @tanstack/ai@1.10.1
+  - @tanstack/ai-persistence@1.2.0
+
 ## 0.6.0
 
 ### Minor Changes
