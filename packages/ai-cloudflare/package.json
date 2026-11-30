@@ -74,7 +74,7 @@
     "@cloudflare/workers-types": "^4.20260317.1",
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "peerDependencies": {
     "@cloudflare/workers-types": "^4.20260317.1",
