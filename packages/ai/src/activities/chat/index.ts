@@ -101,6 +101,7 @@ import {
 import {
   hashSchemaInput,
   normalizeApprovalSchema,
+  schemaInputToJsonSchema,
 } from './tools/approval-schema'
 import {
   combineStrategies,
@@ -2853,6 +2854,10 @@ class TextEngine<
   private handleReasoningMessageContentEvent(
     chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_CONTENT' }>,
   ): void {
+    // An empty delta (a block whose text the provider omits, then signs) must
+    // not note a position: the signature that follows would note a second one,
+    // and the unfilled placeholder drops the turn's block order.
+    if (chunk.delta === '') return
     this.noteThinkingStepPosition()
     this.currentThinkingContent += chunk.delta
   }
@@ -3869,6 +3874,9 @@ class TextEngine<
         tool?.approvalSchema,
         tool?.inputSchema,
       )
+      // Lets a client without the tool's definition (an MCP tool, for
+      // example) show the arguments. It hashes to `inputSchemaHash`.
+      const inputSchema = schemaInputToJsonSchema(tool?.inputSchema)
       interrupts.push({
         id: approval.approvalId,
         // Display hint only. `reason` is free-form AG-UI text that another
@@ -3882,6 +3890,7 @@ class TextEngine<
           kind: 'approval',
           toolName: approval.toolName,
           input: approval.input,
+          ...(inputSchema !== undefined && { inputSchema }),
           [interruptBindingMetadataKey]: {
             v: INTERRUPT_BINDING_VERSION,
             kind: 'tool-approval',
@@ -7194,7 +7203,12 @@ async function* runRoutedSubagents(
     if (abortSignal?.aborted) {
       const error = new Error('Aborted')
       error.name = 'AbortError'
-      await subagentPersistence?.abort({ threadId, runId, error })
+      await subagentPersistence?.abort({
+        threadId,
+        runId,
+        error,
+        usage: sink.total,
+      })
       yield withChildUsage(
         {
           type: EventType.RUN_FINISHED,
@@ -7216,6 +7230,7 @@ async function* runRoutedSubagents(
         threadId,
         runId,
         error: new Error(message),
+        usage: sink.total,
       })
       yield withChildUsage(
         {
@@ -7238,6 +7253,7 @@ async function* runRoutedSubagents(
         runId,
         interrupts,
         ...(childResumeIds ? { interruptIds: childResumeIds } : {}),
+        usage: sink.total,
       })
       yield withChildUsage(
         {
@@ -7262,6 +7278,7 @@ async function* runRoutedSubagents(
         runId,
         ...(childResumeIds ? { interruptIds: childResumeIds } : {}),
         handoffToMain: true,
+        usage: sink.total,
       })
       yield* streamWithChildUsage(
         runChatEngine(
@@ -7290,7 +7307,7 @@ async function* runRoutedSubagents(
       return
     }
 
-    await subagentPersistence?.finish({ threadId, runId })
+    await subagentPersistence?.finish({ threadId, runId, usage: sink.total })
     yield withChildUsage(
       {
         type: EventType.RUN_FINISHED,

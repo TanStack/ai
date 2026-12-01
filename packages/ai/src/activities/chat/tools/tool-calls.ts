@@ -313,6 +313,7 @@ export class ToolCallManager<
     : TToolsOrContext,
 > {
   private readonly toolCallsMap = new Map<number, ToolCall>()
+  private readonly endedToolCallIds = new Set<string>()
   private readonly tools: TToolsOrContext extends ReadonlyArray<AnyTool>
     ? TToolsOrContext
     : ReadonlyArray<AnyTool>
@@ -355,6 +356,8 @@ export class ToolCallManager<
    * Add a TOOL_CALL_ARGS event to accumulate arguments (AG-UI)
    */
   addToolCallArgsEvent(event: ToolCallArgsEvent): void {
+    if (this.endedToolCallIds.has(event.toolCallId)) return
+
     const extra = event as AdapterYieldChunk
     for (const [, toolCall] of this.toolCallsMap.entries()) {
       if (toolCall.id === event.toolCallId) {
@@ -379,6 +382,7 @@ export class ToolCallManager<
       if (toolCall.id !== event.toolCallId) continue
       const final = finishToolCallArguments(toolCall.function.arguments, event)
       toolCall.function.arguments = final.args
+      this.endedToolCallIds.add(toolCall.id)
       return final
     }
     return undefined
@@ -533,6 +537,7 @@ export class ToolCallManager<
    */
   clear(): void {
     this.toolCallsMap.clear()
+    this.endedToolCallIds.clear()
   }
 }
 
@@ -843,6 +848,7 @@ export async function* executeServerTool<TContext = unknown>(
   // not run again in the catch.
   let metadataChecked = false
   let metadata: Record<string, unknown> | undefined
+  let resultRecorded = false
   try {
     if (!tool.execute) {
       throw new Error(`Tool ${toolName} has no execute() implementation`)
@@ -878,6 +884,7 @@ export async function* executeServerTool<TContext = unknown>(
                 ? outcome.text
                 : compactForModel(outcome.result),
           }
+      resultRecorded = true
       await pushResultAndRunAfterHook(
         results,
         {
@@ -930,6 +937,7 @@ export async function* executeServerTool<TContext = unknown>(
     // keeps `'42'` as `'42'`.
     const finalResult = result ?? null
 
+    resultRecorded = true
     await pushResultAndRunAfterHook(
       results,
       {
@@ -953,6 +961,10 @@ export async function* executeServerTool<TContext = unknown>(
       middlewareHooks,
     )
   } catch (error: unknown) {
+    // A post-execution hook failed after the tool result was recorded. Let the
+    // run handle that failure; reporting it as a second tool result would give
+    // the model contradictory outcomes and call the hook a second time.
+    if (resultRecorded) throw error
     const duration = Date.now() - startTime
 
     // Flush remaining events
