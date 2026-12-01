@@ -465,7 +465,8 @@ for await (const chunk of chat({
 
 How usage works when a call fails:
 
-- `openRouterText` and `openRouterResponsesText` put the usage and cost that they got on the `RUN_ERROR` event. This covers parse failures, cut-off responses, empty responses, and SDK errors.
+- `openRouterText` and `openRouterResponsesText` put the usage and cost that they got on the `RUN_ERROR` event. This covers parse failures, empty responses, and SDK errors. An incomplete Responses result with another or no reason is also a `RUN_ERROR`.
+- A Responses stream that ends because of `max_output_tokens` or `content_filter` finishes with `RUN_FINISHED` (`finishReason` `'length'` or `'content_filter'`), keeps the partial text, and puts usage on that event. A structured output that cannot be parsed still ends in `RUN_ERROR`.
 - The `onUsage` hook gets that usage too, so your totals include the failed calls that OpenRouter billed.
 - A failed image call throws an error with a `usage` field.
 - A reported `completionTokensDetails.reasoningTokens` value of `0` stays zero. A missing count stays missing.
