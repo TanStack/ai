@@ -249,7 +249,7 @@
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-26"
         },
         {
           "label": "Subagents",
@@ -450,7 +450,7 @@
           "label": "Tool Approval Flow",
           "to": "tools/tool-approval",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-03"
         },
         {
           "label": "Provider Tools",
@@ -636,7 +636,7 @@
           "to": "ui/recipes/custom-interrupt",
           "tab": "guides",
           "addedAt": "2026-08-31",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-01"
         },
         {
           "label": "Per-request context",
@@ -667,7 +667,7 @@
           "label": "Multiple Interrupts",
           "to": "interrupts/multiple",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-01"
         },
         {
           "label": "Generic Interrupts",
@@ -731,7 +731,8 @@
         {
           "label": "MCP Server Tools: Advanced",
           "to": "tools/mcp-advanced",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-11-03"
         },
         {
           "label": "MCP Events",
@@ -1241,7 +1242,7 @@
           "label": "Durable sessions",
           "to": "harness/durable-sessions",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-10-30"
         },
         {
           "label": "Run background work on workers",
@@ -1878,7 +1879,7 @@
           "label": "Grok (xAI)",
           "to": "adapters/grok",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-30"
         },
         {
           "label": "Groq",

@@ -622,6 +622,49 @@ const CLAUDE_FABLE_5_1 = {
     AnthropicMaxTokensOptions
 >
 
+const CLAUDE_FABLE_5_2 = {
+  name: 'claude-fable-5-2',
+  id: 'claude-fable-5-2',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
+    mid_conversation_channels: { tools: true, systemPrompts: true },
+    // Computer use only through `computer_toolset_20260801`.
+    tools: [
+      'web_search',
+      'web_fetch',
+      'code_execution',
+      'computer',
+      'computer_toolset',
+      'bash',
+      'text_editor',
+      'memory',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 8,
+      cached: 0.2,
+    },
+    output: {
+      normal: 40,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicFallbackOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
 const CLAUDE_OPUS_5_5 = {
   name: 'claude-opus-5-5',
   id: 'claude-opus-5-5',
@@ -765,6 +808,7 @@ export const ANTHROPIC_MODELS = [
   CLAUDE_SONNET_5_5.id,
   CLAUDE_OPUS_5_5.id,
   CLAUDE_FABLE_5_1.id,
+  CLAUDE_FABLE_5_2.id,
   CLAUDE_OPUS_5.id,
   CLAUDE_OPUS_4_6.id,
   CLAUDE_OPUS_4_5.id,
@@ -785,6 +829,11 @@ export const ANTHROPIC_MODELS = [
  * Source: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models
  */
 export const ANTHROPIC_VERTEX_CHAT_MODELS = [
+  CLAUDE_HAIKU_5_5.id,
+  CLAUDE_SONNET_5_5.id,
+  CLAUDE_OPUS_5_5.id,
+  CLAUDE_FABLE_5_1.id,
+  CLAUDE_FABLE_5_2.id,
   CLAUDE_OPUS_5.id,
   CLAUDE_SONNET_5.id,
   CLAUDE_FABLE_5.id,
@@ -836,6 +885,7 @@ const ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS: Record<string, number> = {
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.max_output_tokens,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.max_output_tokens,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.max_output_tokens,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.max_output_tokens,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.max_output_tokens,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.max_output_tokens,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.max_output_tokens,
@@ -896,6 +946,7 @@ export const ANTHROPIC_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
   CLAUDE_OPUS_5.id,
   CLAUDE_FABLE_5.id,
   CLAUDE_FABLE_5_1.id,
+  CLAUDE_FABLE_5_2.id,
   CLAUDE_OPUS_5_5.id,
   CLAUDE_SONNET_5.id,
   CLAUDE_SONNET_4_5.id,
@@ -916,6 +967,7 @@ export const ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS: Readonly<
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.supports.mid_conversation_channels,
   [CLAUDE_FABLE_5.id]: CLAUDE_FABLE_5.supports.mid_conversation_channels,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.mid_conversation_channels,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.supports.mid_conversation_channels,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.supports.mid_conversation_channels,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.supports.mid_conversation_channels,
 }
@@ -1033,6 +1085,15 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
     AnthropicMaxTokensOptions
+  [CLAUDE_FABLE_5_2.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicFallbackOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
   [CLAUDE_OPUS_5_5.id]: AnthropicCacheControlOptions &
     AnthropicContainerOptions &
     AnthropicContextManagementOptions &
@@ -1077,6 +1138,7 @@ export type AnthropicChatModelToolCapabilitiesByName = {
   [CLAUDE_SONNET_5.id]: typeof CLAUDE_SONNET_5.supports.tools
   [CLAUDE_OPUS_5.id]: typeof CLAUDE_OPUS_5.supports.tools
   [CLAUDE_FABLE_5_1.id]: typeof CLAUDE_FABLE_5_1.supports.tools
+  [CLAUDE_FABLE_5_2.id]: typeof CLAUDE_FABLE_5_2.supports.tools
   [CLAUDE_OPUS_5_5.id]: typeof CLAUDE_OPUS_5_5.supports.tools
   [CLAUDE_SONNET_5_5.id]: typeof CLAUDE_SONNET_5_5.supports.tools
   [CLAUDE_HAIKU_5_5.id]: typeof CLAUDE_HAIKU_5_5.supports.tools
@@ -1101,6 +1163,7 @@ export const ANTHROPIC_MODEL_TOOLS: Readonly<
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.supports.tools,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.supports.tools,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.tools,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.supports.tools,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.supports.tools,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.supports.tools,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.supports.tools,
@@ -1129,6 +1192,7 @@ export type AnthropicModelInputModalitiesByName = {
   [CLAUDE_SONNET_5.id]: typeof CLAUDE_SONNET_5.supports.input
   [CLAUDE_OPUS_5.id]: typeof CLAUDE_OPUS_5.supports.input
   [CLAUDE_FABLE_5_1.id]: typeof CLAUDE_FABLE_5_1.supports.input
+  [CLAUDE_FABLE_5_2.id]: typeof CLAUDE_FABLE_5_2.supports.input
   [CLAUDE_OPUS_5_5.id]: typeof CLAUDE_OPUS_5_5.supports.input
   [CLAUDE_SONNET_5_5.id]: typeof CLAUDE_SONNET_5_5.supports.input
   [CLAUDE_HAIKU_5_5.id]: typeof CLAUDE_HAIKU_5_5.supports.input
@@ -1153,6 +1217,7 @@ export const ANTHROPIC_MODEL_INPUT_MODALITIES: Readonly<
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.supports.input,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.supports.input,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.input,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.supports.input,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.supports.input,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.supports.input,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.supports.input,
@@ -1176,12 +1241,33 @@ export const ANTHROPIC_NO_FORCED_TOOL_MODELS: ReadonlySet<string> = new Set(
     CLAUDE_SONNET_5,
     CLAUDE_OPUS_5,
     CLAUDE_FABLE_5_1,
+    CLAUDE_FABLE_5_2,
     CLAUDE_OPUS_5_5,
     CLAUDE_SONNET_5_5,
     CLAUDE_HAIKU_5_5,
   ]
     .filter((model) => 'forced_tool_choice' in model.supports)
     .map((model) => model.id),
+)
+
+/**
+ * Models that 400 on a non-default `temperature`, `top_p`, or `top_k`. The
+ * text adapter drops those keys, because callers (and the summarize default
+ * `temperature: 0.3`) can't know a given model rejects them (#1703).
+ */
+export const ANTHROPIC_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set(
+  [
+    CLAUDE_OPUS_4_7.id,
+    CLAUDE_OPUS_4_8.id,
+    CLAUDE_FABLE_5.id,
+    CLAUDE_FABLE_5_1.id,
+    CLAUDE_FABLE_5_2.id,
+    CLAUDE_SONNET_5.id,
+    CLAUDE_OPUS_5.id,
+    CLAUDE_OPUS_5_5.id,
+    CLAUDE_SONNET_5_5.id,
+    CLAUDE_HAIKU_5_5.id,
+  ],
 )
 
 // Reasoning
@@ -1204,6 +1290,7 @@ const ANTHROPIC_REASONING = {
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.reasoning,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.reasoning,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.reasoning,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.reasoning,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.reasoning,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.reasoning,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.reasoning,
