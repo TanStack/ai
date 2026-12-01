@@ -13,8 +13,8 @@ Defined in: [packages/ai/src/stream-to-response.ts:60](https://github.com/TanSta
 
 Read a StreamChunk async iterable to the end and return its text and chunks.
 
-`text` joins the deltas of every TEXT_MESSAGE_CONTENT event. `chunks` keeps
-every chunk in order, so tool calls and interrupt outcomes are not lost.
+`text` joins parent TEXT_MESSAGE_CONTENT deltas. A chunk with `subagentRunId`
+is child text: `chunks` keeps it, `text` does not. Tool calls stay in `chunks`.
 
 ## Parameters
 

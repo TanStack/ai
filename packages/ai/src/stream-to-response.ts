@@ -32,7 +32,7 @@ export { resolveResumeRunId } from './stream-durability'
  * The result of a run that was read to the end, such as `chat({ stream: false })`.
  */
 export interface ChatResult {
-  /** Concatenated TEXT_MESSAGE_CONTENT deltas. */
+  /** Parent TEXT_MESSAGE_CONTENT deltas. Child chunks with `subagentRunId` are excluded. */
   text: string
   /** Every chunk the run produced, in order. */
   chunks: Array<StreamChunk>
@@ -41,8 +41,8 @@ export interface ChatResult {
 /**
  * Read a StreamChunk async iterable to the end and return its text and chunks.
  *
- * `text` joins the deltas of every TEXT_MESSAGE_CONTENT event. `chunks` keeps
- * every chunk in order, so tool calls and interrupt outcomes are not lost.
+ * `text` joins parent TEXT_MESSAGE_CONTENT deltas. A chunk with `subagentRunId`
+ * is child text: `chunks` keeps it, `text` does not. Tool calls stay in `chunks`.
  *
  * @param stream - AsyncIterable of StreamChunks from chat()
  * @returns A {@link ChatResult} with the joined text and every chunk.
@@ -68,7 +68,15 @@ export async function streamToText(stream: AsyncIterable<StreamChunk>) {
     }
 
     chunks.push(chunk)
-    if (chunk.type === 'TEXT_MESSAGE_CONTENT' && chunk.delta) {
+    if (
+      chunk.type === 'TEXT_MESSAGE_CONTENT' &&
+      chunk.delta &&
+      !(
+        'subagentRunId' in chunk &&
+        typeof chunk.subagentRunId === 'string' &&
+        chunk.subagentRunId !== ''
+      )
+    ) {
       text += chunk.delta
     }
   }
