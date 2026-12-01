@@ -603,14 +603,14 @@ describe('Tool Type Narrowing', () => {
     }
 
     expectTypeOf(untypedPart.metadata).toEqualTypeOf<unknown>()
-    expectTypeOf(getProviderExecutedMetadata(untypedPart)?.sources).toEqualTypeOf<
-      Array<ProviderExecutedToolSource> | undefined
-    >()
-    expectTypeOf(getProviderExecutedMetadata({} as ClientTypedPart)?.sources).toEqualTypeOf<
-      Array<ProviderExecutedToolSource> | undefined
-    >()
-    expectTypeOf(getProviderExecutedMetadata({} as NamedServerPart)?.sources).toEqualTypeOf<
-      Array<ProviderExecutedToolSource> | undefined
-    >()
+    expectTypeOf(
+      getProviderExecutedMetadata(untypedPart)?.sources,
+    ).toEqualTypeOf<Array<ProviderExecutedToolSource> | undefined>()
+    expectTypeOf(
+      getProviderExecutedMetadata({} as ClientTypedPart)?.sources,
+    ).toEqualTypeOf<Array<ProviderExecutedToolSource> | undefined>()
+    expectTypeOf(
+      getProviderExecutedMetadata({} as NamedServerPart)?.sources,
+    ).toEqualTypeOf<Array<ProviderExecutedToolSource> | undefined>()
   })
 })
