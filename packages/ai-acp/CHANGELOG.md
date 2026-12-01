@@ -1,5 +1,16 @@
 # @tanstack/ai-acp
 
+## 1.1.1
+
+### Patch Changes
+
+- [#2273](https://github.com/TanStack/ai/pull/2273) [`0ac51d8`](https://github.com/TanStack/ai/commit/0ac51d8ee9d9fe7ee7396ac12e8a74fe4507fc25) - Keep a tool call opened without `rawInput` open until its input arrives, so the later `tool_call_update` sends `TOOL_CALL_ARGS` before `TOOL_CALL_END`. It was sent after the call had ended, and the UI appended it to the finalized arguments as doubled JSON. A call that resolves or is interrupted without input is closed with its title before its result.
+
+- Updated dependencies [[`56d1d11`](https://github.com/TanStack/ai/commit/56d1d11790798557adae71c3c3a9b5b71df66826), [`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8)]:
+  - @tanstack/ai-harness@0.6.2
+  - @tanstack/ai@1.11.0
+  - @tanstack/ai-sandbox@1.7.0
+
 ## 1.1.0
 
 ### Minor Changes
