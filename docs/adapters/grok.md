@@ -128,7 +128,7 @@ const result = await generateImage({
 ```
 
 - The image models (`grok-imagine-image`, `grok-imagine-image-2.0`, `grok-imagine-image-quality`) take an aspect ratio as the size. `size` takes an `aspectRatio_resolution` template like `"16:9_2k"`. The `_2k` part is optional.
-- `grok-imagine-image-2.0` is the model that xAI recommends. It adds a `quality` option (`'low'` or `'medium'`, default `'medium'`).
+- `grok-imagine-image-2.0` is the model that xAI recommends. It adds a `quality` option (`'low'`, `'medium'`, or `'auto'`, default `'auto'`), the `21:9` and `5:2` aspect ratios, and the `1.5k` resolution.
 - To change an existing image, see [Image editing](#image-editing).
 
 ## Video
