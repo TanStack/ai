@@ -9,21 +9,15 @@ const openAIState = {
   create: vi.fn(),
 }
 
-vi.mock('openai', () => {
-  class OpenAI {
-    chat: any
-    constructor(opts: any) {
-      openAIState.lastOptions = opts
-      this.chat = {
-        completions: {
-          create: openAIState.create,
-        },
-      }
-    }
-  }
-
-  return { default: OpenAI }
-})
+// Stub the OpenAI-compatible client factory so adapter construction does
+// not build a real client, and record the options it gets.
+vi.mock('@tanstack/openai-base', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/openai-base')>()),
+  createOpenAIClient: (opts: any) => {
+    openAIState.lastOptions = opts
+    return { chat: { completions: { create: openAIState.create } } }
+  },
+}))
 
 function createAdapter(
   overrides?: {

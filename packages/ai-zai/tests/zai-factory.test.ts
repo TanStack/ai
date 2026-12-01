@@ -1,30 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createZAIText, zaiText } from '../src/adapters/text'
-import {
-  createZAISummarize,
-  zaiSummarize,
-} from '../src/adapters/summarize'
+import { createZAISummarize, zaiSummarize } from '../src/adapters/summarize'
 import { ZAITextAdapter } from '../src/adapters/text'
 
 const openAIState = {
   lastOptions: undefined as any,
 }
 
-vi.mock('openai', () => {
-  class OpenAI {
-    chat: any
-    constructor(opts: any) {
-      openAIState.lastOptions = opts
-      this.chat = {
-        completions: {
-          create: vi.fn(),
-        },
-      }
-    }
-  }
-
-  return { default: OpenAI }
-})
+// Stub the OpenAI-compatible client factory so adapter construction does
+// not build a real client, and record the options it gets.
+vi.mock('@tanstack/openai-base', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/openai-base')>()),
+  createOpenAIClient: (opts: any) => {
+    openAIState.lastOptions = opts
+    return { chat: { completions: { create: vi.fn() } } }
+  },
+}))
 
 describe('Z.AI provider factories', () => {
   afterEach(() => {

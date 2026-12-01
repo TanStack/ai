@@ -1,9 +1,8 @@
-import OpenAI from 'openai'
-import { OpenAIBaseChatCompletionsTextAdapter } from '@tanstack/openai-base'
 import {
-  ZAI_MODEL_INPUT_MODALITIES,
-  ZAI_MODEL_REASONING,
-} from '../model-meta'
+  OpenAIBaseChatCompletionsTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
+import { ZAI_MODEL_INPUT_MODALITIES, ZAI_MODEL_REASONING } from '../model-meta'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getZAIApiKeyFromEnv, withZaiDefaults } from '../utils/client'
 import type {
@@ -13,7 +12,12 @@ import type {
   ResolveInputModalities,
   ResolveProviderOptions,
 } from '../model-meta'
-import type { ContentPart, Modality, ModelReasoning, TextOptions } from '@tanstack/ai'
+import type {
+  ContentPart,
+  Modality,
+  ModelReasoning,
+  TextOptions,
+} from '@tanstack/ai'
 import type { ZAIMessageMetadataByModality } from '../message-types'
 import type { ZAIClientConfig } from '../utils/client'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
@@ -48,7 +52,7 @@ export type { ExternalTextProviderOptions as ZAITextProviderOptions } from '../t
  * Z.AI Text (Chat) Adapter
  *
  * Z.AI exposes an OpenAI-compatible Chat Completions API, so the adapter
- * drives it with the OpenAI SDK via a `baseURL` override and delegates the
+ * drives it with an OpenAI-compatible client via a `baseURL` override and delegates the
  * AG-UI lifecycle to {@link OpenAIBaseChatCompletionsTextAdapter}.
  *
  * Z.AI quirks handled here:
@@ -85,7 +89,7 @@ export class ZAITextAdapter<
   readonly maxTokensKey = 'max_tokens'
 
   constructor(config: ZAITextConfig, model: TModel) {
-    super(model, 'zai', new OpenAI(withZaiDefaults(config)), config)
+    super(model, 'zai', createOpenAIClient(withZaiDefaults(config)), config)
   }
 
   protected override modelReasoning(model: string): ModelReasoning | undefined {
@@ -168,9 +172,7 @@ export class ZAITextAdapter<
       }
     ).choices?.[0]?.delta
     const raw = delta?.reasoning_content
-    return typeof raw === 'string' && raw.length > 0
-      ? { text: raw }
-      : undefined
+    return typeof raw === 'string' && raw.length > 0 ? { text: raw } : undefined
   }
 }
 
@@ -182,9 +184,7 @@ export class ZAITextAdapter<
  * const adapter = createZAIText('glm-5.2', 'your-zai-api-key')
  * ```
  */
-export function createZAIText<
-  TModel extends (typeof ZAI_CHAT_MODELS)[number],
->(
+export function createZAIText<TModel extends (typeof ZAI_CHAT_MODELS)[number]>(
   model: TModel,
   apiKey: string,
   config?: Omit<ZAITextConfig, 'apiKey'>,

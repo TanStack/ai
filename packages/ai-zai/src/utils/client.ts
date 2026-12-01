@@ -63,8 +63,8 @@ export function validateZAIApiKey(apiKey?: string): string {
 
 /**
  * Returns a client config with the Z.AI base URL and default headers applied
- * when not already set. The Z.AI endpoint accepts the OpenAI SDK verbatim, so
- * the adapter drives it via the OpenAI SDK with this baseURL.
+ * when not already set. The Z.AI endpoint speaks the OpenAI Chat Completions
+ * API, so the adapter drives it with an OpenAI-compatible client and this baseURL.
  */
 export function withZaiDefaults(config: ZAIClientConfig): ZAIClientConfig {
   return {
