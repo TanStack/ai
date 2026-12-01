@@ -1,5 +1,15 @@
 # @tanstack/ai-harness
 
+## 0.6.2
+
+### Patch Changes
+
+- [#2285](https://github.com/TanStack/ai/pull/2285) [`56d1d11`](https://github.com/TanStack/ai/commit/56d1d11790798557adae71c3c3a9b5b71df66826) - `routing.handoffTool` can return `undefined` for a speaker. That speaker gets the built-in `handoff` tool, so an app can make custom tools for some speakers only.
+
+- Updated dependencies [[`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8)]:
+  - @tanstack/ai@1.11.0
+  - @tanstack/ai-persistence@1.2.0
+
 ## 0.6.1
 
 ### Patch Changes
