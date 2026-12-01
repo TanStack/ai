@@ -36,6 +36,13 @@ import {
   digestInterruptJson,
 } from '../../interrupt-serialization'
 import { readErrorUsage, rebuildTokenUsage } from '../../utilities/ag-ui-usage'
+import { errorFromRunDetails } from '../../utilities/errors'
+import {
+  toRetryAfterMs,
+  toRunErrorDetails,
+  toRunErrorPayload,
+  toRunErrorRawEvent,
+} from '../error-payload'
 import { uiMessagesToWire } from '../../utilities/ag-ui-wire'
 import {
   mergeMetadata,
@@ -1109,6 +1116,48 @@ function addSandboxDecisions(
   }
 }
 
+/** What `await chat({ outputSchema })` throws, plus the middleware `onError`. */
+interface FinalizationError {
+  message: string
+  code?: string
+  cause?: unknown
+  /** Full model text, when a structured-output parse failed (#1485). */
+  rawText?: string
+  rawEvent?: unknown
+  retryAfterMs?: number
+  errorType?: string
+  requestId?: string
+  status?: number
+}
+
+/**
+ * Copy the retry details off a `RUN_ERROR`. The public chunk keeps them on
+ * `metadata.tanstack`; an adapter chunk still has them at the top level.
+ */
+function finalizationErrorFromRunError(
+  chunk: Extract<StreamChunk, { type: 'RUN_ERROR' }>,
+  message: string,
+): FinalizationError {
+  const meta = tanstackMetadata(chunk)
+  const retryAfterMs = chunk.retryAfterMs ?? meta?.retryAfterMs
+  const errorType = chunk.errorType ?? meta?.errorType
+  const requestId = chunk.requestId ?? meta?.requestId
+  const rawText = chunk.rawText ?? meta?.rawText
+  const status = chunk.status ?? meta?.status
+  return {
+    message,
+    ...(chunk.code !== undefined ? { code: chunk.code } : {}),
+    ...(chunk.rawEvent !== undefined ? { rawEvent: chunk.rawEvent } : {}),
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+    ...(errorType !== undefined ? { errorType } : {}),
+    ...(requestId !== undefined ? { requestId } : {}),
+    ...(rawText !== undefined ? { rawText } : {}),
+    ...(typeof status === 'number' && Number.isFinite(status)
+      ? { status }
+      : {}),
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -1302,13 +1351,7 @@ class TextEngine<
   // but unvalidated payload from the structured-output.complete chunk).
   private validatedStructuredOutput: unknown = undefined
   private hasValidatedStructuredOutput = false
-  private finalizationError: {
-    message: string
-    code?: string
-    cause?: unknown
-    /** Full model text, when a structured-output parse failed (#1485). */
-    rawText?: string
-  } | null = null
+  private finalizationError: FinalizationError | null = null
   private combinedCompleteEmitted = false
   private readonly finalStructuredOutput?: {
     jsonSchema: JSONSchema
@@ -1561,12 +1604,7 @@ class TextEngine<
   }
 
   /** Returns the recorded finalization error, if any. */
-  getFinalizationError(): {
-    message: string
-    code?: string
-    cause?: unknown
-    rawText?: string
-  } | null {
+  getFinalizationError(): FinalizationError | null {
     return this.finalizationError
   }
 
@@ -1607,24 +1645,7 @@ class TextEngine<
     this.terminalHookCalled = true
 
     if (this.finalizationError) {
-      const errForHook = new Error(
-        this.finalizationError.message,
-        this.finalizationError.cause !== undefined
-          ? { cause: this.finalizationError.cause }
-          : undefined,
-      )
-      if (this.finalizationError.code !== undefined) {
-        Object.defineProperty(errForHook, 'code', {
-          value: this.finalizationError.code,
-          enumerable: true,
-        })
-      }
-      if (this.finalizationError.rawText !== undefined) {
-        Object.defineProperty(errForHook, 'rawText', {
-          value: this.finalizationError.rawText,
-          enumerable: true,
-        })
-      }
+      const errForHook = errorFromRunDetails(this.finalizationError)
       yield* this.runWhileYielding(
         this.middlewareRunner.runOnError(this.middlewareCtx, {
           error: errForHook,
@@ -2867,11 +2888,10 @@ class TextEngine<
   ): void {
     this.earlyTermination = true
     if (this.finalizationError === null) {
-      const message = chunk.message || 'Run failed'
-      this.finalizationError = {
-        message,
-        ...(chunk.code !== undefined ? { code: chunk.code } : {}),
-      }
+      this.finalizationError = finalizationErrorFromRunError(
+        chunk,
+        chunk.message || 'Run failed',
+      )
     }
   }
 
@@ -5511,8 +5531,7 @@ class TextEngine<
           // can carry the provider's error body as `rawEvent` (#1005).
           const cause = fallbackAdapterError ?? chunk.rawEvent
           this.finalizationError = {
-            message: chunk.message,
-            ...(chunk.code ? { code: chunk.code } : {}),
+            ...finalizationErrorFromRunError(chunk, chunk.message),
             ...(cause !== undefined ? { cause } : {}),
             ...(rawText ? { rawText } : {}),
           }
@@ -7771,25 +7790,7 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   const finalizationError = engine.getFinalizationError()
   if (finalizationError) {
-    const err = new Error(
-      finalizationError.message,
-      finalizationError.cause !== undefined
-        ? { cause: finalizationError.cause }
-        : undefined,
-    )
-    if (finalizationError.code !== undefined) {
-      Object.defineProperty(err, 'code', {
-        value: finalizationError.code,
-        enumerable: true,
-      })
-    }
-    if (finalizationError.rawText !== undefined) {
-      Object.defineProperty(err, 'rawText', {
-        value: finalizationError.rawText,
-        enumerable: true,
-      })
-    }
-    throw err
+    throw errorFromRunDetails(finalizationError)
   }
 
   // If a validator ran, return the validated value (typed by InferSchemaType
@@ -7846,9 +7847,9 @@ function readStructuredOutputCompleteValue(
  *
  * `onAdapterError`, when provided, is invoked with the raw error from
  * `adapter.structuredOutput` before the synthesized RUN_ERROR is yielded.
- * The engine uses this to preserve the original error (stack, cause, custom
- * properties like provider `status`/`code`) as `finalizationError.cause`,
- * because the RUN_ERROR wire shape only carries `message` and `code`.
+ * The engine uses this to preserve the original error (stack and cause) as
+ * `finalizationError.cause`. The synthesized `RUN_ERROR` also carries the
+ * provider code, raw body, `retryAfterMs`, and HTTP `status`.
  */
 async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
@@ -7886,7 +7887,10 @@ async function* fallbackStructuredOutputStream(
     const parseFailed =
       error instanceof SyntaxError ||
       (error instanceof Error && error.cause instanceof SyntaxError)
-    const code = parseFailed ? 'structured-output-parse-failed' : undefined
+    const payload = toRunErrorPayload(error, message)
+    const code = parseFailed ? 'structured-output-parse-failed' : payload.code
+    const rawEvent = toRunErrorRawEvent(error)
+    const retryAfterMs = toRetryAfterMs(error)
     const usage = readErrorUsage(error)
     yield {
       type: EventType.RUN_ERROR,
@@ -7895,9 +7899,12 @@ async function* fallbackStructuredOutputStream(
       model,
       timestamp: Date.now(),
       message,
-      ...(code ? { code } : {}),
+      ...(code !== undefined ? { code } : {}),
+      ...(rawEvent !== undefined ? { rawEvent } : {}),
+      ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      ...toRunErrorDetails(error),
       ...(usage ? { usage } : {}),
-      error: { message, ...(code ? { code } : {}) },
+      error: { message, ...(code !== undefined ? { code } : {}) },
     }
     return
   }
