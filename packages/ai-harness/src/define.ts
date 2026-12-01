@@ -213,6 +213,7 @@ export interface HarnessRouting<TMetadataSchema = any> extends Pick<
    * Make the handoff tool of each speaker. The harness calls it once per
    * speaker (the main model and each root agent) per turn. The returned
    * tool replaces the default `handoff` tool, and it can have any name.
+   * Return `undefined` to give that speaker the default `handoff` tool.
    * Not called when `giveModelsHandoffTool` is false.
    *
    * @example
@@ -228,7 +229,7 @@ export interface HarnessRouting<TMetadataSchema = any> extends Pick<
    *   })
    * ```
    */
-  handoffTool?: (ctx: HandoffToolContext) => AnyTool
+  handoffTool?: (ctx: HandoffToolContext) => AnyTool | undefined
 }
 
 /**
