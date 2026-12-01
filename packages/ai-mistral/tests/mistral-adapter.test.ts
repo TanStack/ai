@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
+import type { AdapterYieldChunk, TextOptions, Tool } from '@tanstack/ai'
+import type { MistralTextProviderOptions } from '../src/adapters/text'
 
 const { mockComplete } = vi.hoisted(() => ({
   mockComplete: vi.fn<(...args: Array<unknown>) => unknown>(),
@@ -11,9 +14,6 @@ vi.mock('../src/client', () => ({
     },
   }),
 }))
-
-import type { AdapterYieldChunk, TextOptions, Tool } from '@tanstack/ai'
-import type { MistralTextProviderOptions } from '../src/adapters/text'
 
 const {
   CONTEXT_OVERFLOW_CODE,
@@ -1503,6 +1503,80 @@ describe('Mistral AG-UI event emission', () => {
       args: '{"location": "Berlin", "n": 1.50}',
       input: { location: 'Berlin' },
     })
+  })
+
+  it('ignores arguments received after TOOL_CALL_END', async () => {
+    const model = 'mistral-large-latest'
+    const id = 'cmpl-late-args'
+    const toolCallId = 'tc_late'
+    const args = '{"location":"Berlin"}'
+    const lateDelta = '}'
+    setupMockStream([
+      {
+        id,
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: {
+              toolCalls: [
+                {
+                  index: 0,
+                  id: toolCallId,
+                  function: { name: weatherTool.name, arguments: args },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id,
+        model,
+        choices: [{ index: 0, delta: {}, finishReason: 'tool_calls' }],
+      },
+      {
+        id,
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: {
+              toolCalls: [{ index: 0, function: { arguments: lateDelta } }],
+            },
+          },
+        ],
+      },
+    ])
+
+    const error = vi.fn()
+    const adapter = createMistralText(model, 'test-api-key')
+    const toolEvents: Array<AdapterYieldChunk> = []
+    for await (const chunk of adapter.chatStream(
+      chatOpts({
+        model,
+        messages: [{ role: 'user', content: 'Weather in Berlin?' }],
+        tools: [weatherTool],
+        logger: resolveDebugOption({
+          logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error },
+        }),
+      }),
+    )) {
+      if ('toolCallId' in chunk && chunk.toolCallId === toolCallId) {
+        toolEvents.push(chunk)
+      }
+    }
+
+    expect(toolEvents.map((chunk) => chunk.type)).toEqual([
+      'TOOL_CALL_START',
+      'TOOL_CALL_ARGS',
+      'TOOL_CALL_END',
+    ])
+    expect(toolEvents[2]).toMatchObject({ args })
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('late arguments delta after TOOL_CALL_END'),
+      expect.objectContaining({ toolCallId, rawDelta: lateDelta }),
+    )
   })
 
   it('sends malformed raw arguments on TOOL_CALL_END without an input', async () => {
