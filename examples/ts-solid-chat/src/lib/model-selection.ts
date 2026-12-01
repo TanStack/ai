@@ -26,20 +26,15 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
   },
   {
     provider: 'anthropic',
-    model: 'claude-opus-4-5-20251101',
-    label: 'Anthropic - Claude Opus 4.5',
+    model: 'claude-opus-4-8',
+    label: 'Anthropic - Claude Opus 4.8',
   },
   {
     provider: 'anthropic',
-    model: 'claude-haiku-4-0-20250514',
-    label: 'Anthropic - Claude Haiku 4.0',
+    model: 'claude-haiku-4-5',
+    label: 'Anthropic - Claude Haiku 4.5',
   },
 
-  {
-    provider: 'gemini',
-    model: 'gemini-2.0-flash',
-    label: 'Gemini - 2.0 Flash',
-  },
   {
     provider: 'gemini',
     model: 'gemini-2.5-flash',
@@ -90,50 +85,50 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
 
   {
     provider: 'openrouter',
-    model: 'openai/chatgpt-4o-latest',
-    label: 'Openrouter - ChatGPT 4o Latest',
+    model: 'openai/gpt-5.1',
+    label: 'OpenRouter - GPT-5.1',
   },
   {
     provider: 'openrouter',
-    model: 'openai/chatgpt-4o-mini',
-    label: 'Openrouter - ChatGPT 4o Mini',
+    model: 'openai/gpt-4o-mini',
+    label: 'OpenRouter - GPT-4o Mini',
   },
 
   {
     provider: 'groq',
-    model: 'llama-3.3-70b-versatile',
-    label: 'Groq - Llama 3.3 70B',
+    model: 'openai/gpt-oss-120b',
+    label: 'Groq - GPT-OSS 120B',
   },
   {
     provider: 'groq',
-    model: 'meta-llama/llama-4-maverick-17b-128e-instruct',
-    label: 'Groq - Llama 4 Maverick',
+    model: 'openai/gpt-oss-20b',
+    label: 'Groq - GPT-OSS 20B',
   },
   {
     provider: 'groq',
-    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
-    label: 'Groq - Llama 4 Scout',
+    model: 'qwen/qwen3.8-27b',
+    label: 'Groq - Qwen3.8 27B',
   },
 
   {
     provider: 'grok',
-    model: 'grok-4',
-    label: 'Grok - Grok 4',
+    model: 'grok-4.7',
+    label: 'Grok - Grok 4.7',
   },
   {
     provider: 'grok',
-    model: 'grok-4-fast-non-reasoning',
-    label: 'Grok - Grok 4 Fast',
+    model: 'grok-4.1-fast-non-reasoning',
+    label: 'Grok - Grok 4.1 Fast',
   },
   {
     provider: 'grok',
-    model: 'grok-3',
-    label: 'Grok - Grok 3',
+    model: 'grok-4.3',
+    label: 'Grok - Grok 4.3',
   },
   {
     provider: 'grok',
-    model: 'grok-3-mini',
-    label: 'Grok - Grok 3 Mini',
+    model: 'grok-build-0.1',
+    label: 'Grok - Grok Build 0.1',
   },
 ]
 

@@ -53,7 +53,7 @@ const createProviderAdapters = (
     }),
   openrouter: () =>
     createChatOptions({
-      adapter: openRouterText('openai/gpt-5.1'),
+      adapter: openRouterText((model || 'openai/gpt-5.1') as 'openai/gpt-5.1'),
     }),
   gemini: () =>
     createChatOptions({
