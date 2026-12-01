@@ -12,6 +12,7 @@ packageExtensionsChecksum: sha256-Yvb1LUsmRyUMOuuPZZuw8x2NsB9CxcCil6Wr/znTDRs=
 
 patchedDependencies:
   '@changesets/assemble-release-plan@6.0.9': 1bc53c741da20baad9cdeb674c599225dcf9fe6aa7b0de16ff87e63f12a97b24
+  quickjs-bun@0.1.2: 5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d
 
 importers:
 
@@ -1462,7 +1463,7 @@ importers:
         version: 24.39.1(typescript@5.9.3)
       quickjs-bun:
         specifier: 0.1.2
-        version: 0.1.2
+        version: 0.1.2(patch_hash=5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d)
       quickjs-emscripten:
         specifier: ^0.31.0
         version: 0.31.0
@@ -3375,7 +3376,7 @@ importers:
         version: link:../ai-code-mode
       quickjs-bun:
         specifier: 0.1.2
-        version: 0.1.2
+        version: 0.1.2(patch_hash=5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d)
     devDependencies:
       '@tanstack/ai-isolate-quickjs':
         specifier: workspace:*
@@ -37366,7 +37367,7 @@ snapshots:
     dependencies:
       inherits: 2.0.4
 
-  quickjs-bun@0.1.2: {}
+  quickjs-bun@0.1.2(patch_hash=5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d): {}
 
   quickjs-emscripten-core@0.31.0:
     dependencies:
