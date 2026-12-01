@@ -146,13 +146,14 @@ const endChange: MidConversationChanges = {
 }
 
 describe('Anthropic mid-conversation channels', () => {
-  it('gives the seven models with a channel both channels', () => {
+  it('gives the eight models with a channel both channels', () => {
     const models = [
       'claude-opus-4-8',
       'claude-opus-5',
       'claude-opus-5-5',
       'claude-fable-5',
       'claude-fable-5-1',
+      'claude-fable-5-2',
       'claude-sonnet-5-5',
       'claude-haiku-5-5',
     ] as const

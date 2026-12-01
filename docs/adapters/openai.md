@@ -127,6 +127,11 @@ For Vue, Solid, Svelte, Angular, and the other frameworks, see [Quick Start](../
 
 You now have a streaming GPT chat. [Tools](../tools/tools) and [Structured Outputs](../structured-outputs/overview) work the same as with every adapter.
 
+If an OpenAI Responses stream reaches its output token limit, the final
+`RUN_FINISHED` event reports `finishReason: 'length'`. If OpenAI stops the
+stream for content filtering, it reports `finishReason: 'content_filter'`.
+Both cases preserve partial text and include token usage when OpenAI supplies it.
+
 ## Images
 
 ```typescript

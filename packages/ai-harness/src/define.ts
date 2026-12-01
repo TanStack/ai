@@ -15,7 +15,7 @@ import type {
   SubagentsBag,
   SystemPrompt,
 } from '@tanstack/ai'
-import type { AnyAgent } from './agents'
+import type { AnyAgent, HarnessAgentContext } from './agents'
 import type { HandoffOptions } from './handoff'
 import type { ProjectOptions, ReduceOptions } from './log'
 import type { MediaOptions } from './media'
@@ -146,6 +146,12 @@ export interface HandoffToolContext {
    * A root-agent tool handoff still adds the two note messages.
    */
   handoff: (options: HandoffOptions) => Promise<void>
+  /**
+   * The same function as `ctx.harness.state`: state that the agents of the
+   * session share, by key. The log keeps it. `get()` reads the latest value
+   * when the tool runs.
+   */
+  state: HarnessAgentContext['state']
 }
 
 /**
@@ -207,6 +213,7 @@ export interface HarnessRouting<TMetadataSchema = any> extends Pick<
    * Make the handoff tool of each speaker. The harness calls it once per
    * speaker (the main model and each root agent) per turn. The returned
    * tool replaces the default `handoff` tool, and it can have any name.
+   * Return `undefined` to give that speaker the default `handoff` tool.
    * Not called when `giveModelsHandoffTool` is false.
    *
    * @example
@@ -222,7 +229,7 @@ export interface HarnessRouting<TMetadataSchema = any> extends Pick<
    *   })
    * ```
    */
-  handoffTool?: (ctx: HandoffToolContext) => AnyTool
+  handoffTool?: (ctx: HandoffToolContext) => AnyTool | undefined
 }
 
 /**

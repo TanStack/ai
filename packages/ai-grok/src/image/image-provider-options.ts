@@ -26,9 +26,22 @@ export type GrokImagineAspectRatio =
   | 'auto'
 
 /**
+ * Aspect ratios accepted by grok-imagine-image-2.0.
+ */
+export type GrokImagineImage2AspectRatio =
+  | GrokImagineAspectRatio
+  | '21:9'
+  | '5:2'
+
+/**
  * Resolution tiers for the grok-imagine image models.
  */
 export type GrokImagineResolution = '1k' | '2k'
+
+/**
+ * Resolution tiers for grok-imagine-image-2.0.
+ */
+export type GrokImagineImage2Resolution = GrokImagineResolution | '1.5k'
 
 /**
  * Size strings for grok-imagine image models. The Imagine API is
@@ -40,6 +53,13 @@ export type GrokImagineResolution = '1k' | '2k'
 export type GrokImagineImageSize =
   | GrokImagineAspectRatio
   | `${GrokImagineAspectRatio}_${GrokImagineResolution}`
+
+/**
+ * Size strings for grok-imagine-image-2.0.
+ */
+export type GrokImagineImage2Size =
+  | GrokImagineImage2AspectRatio
+  | `${GrokImagineImage2AspectRatio}_${GrokImagineImage2Resolution}`
 
 const GROK_IMAGINE_ASPECT_RATIOS: ReadonlyArray<string> = [
   '1:1',
@@ -58,7 +78,18 @@ const GROK_IMAGINE_ASPECT_RATIOS: ReadonlyArray<string> = [
   'auto',
 ]
 
+const GROK_IMAGINE_IMAGE_2_ASPECT_RATIOS: ReadonlyArray<string> = [
+  ...GROK_IMAGINE_ASPECT_RATIOS,
+  '21:9',
+  '5:2',
+]
+
 const GROK_IMAGINE_RESOLUTIONS: ReadonlyArray<string> = ['1k', '2k']
+
+const GROK_IMAGINE_IMAGE_2_RESOLUTIONS: ReadonlyArray<string> = [
+  ...GROK_IMAGINE_RESOLUTIONS,
+  '1.5k',
+]
 
 /**
  * Models served by xAI's Imagine API. They are aspect-ratio sized and
@@ -120,14 +151,24 @@ export interface GrokImagineImageProviderOptions extends GrokImageBaseProviderOp
 
 /**
  * Provider options for grok-imagine-image-2.0, which adds a generation
- * `quality` knob on top of the shared Imagine options.
+ * `quality` knob and the `1.5k` resolution on top of the shared Imagine
+ * options.
  */
-export interface GrokImagineImage2ProviderOptions extends GrokImagineImageProviderOptions {
+export interface GrokImagineImage2ProviderOptions extends Omit<
+  GrokImagineImageProviderOptions,
+  'resolution'
+> {
+  /**
+   * Output resolution.
+   * @default '1k'
+   */
+  resolution?: GrokImagineImage2Resolution
+
   /**
    * Generation quality. Only supported by grok-imagine-image-2.0.
-   * @default 'medium'
+   * @default 'auto'
    */
-  quality?: 'low' | 'medium'
+  quality?: 'low' | 'medium' | 'auto'
 }
 
 /**
@@ -144,7 +185,7 @@ export type GrokImageModelProviderOptionsByName = {
  */
 export type GrokImageModelSizeByName = {
   'grok-imagine-image': GrokImagineImageSize
-  'grok-imagine-image-2.0': GrokImagineImageSize
+  'grok-imagine-image-2.0': GrokImagineImage2Size
   'grok-imagine-image-quality': GrokImagineImageSize
 }
 
@@ -170,17 +211,24 @@ export function validateImageSize(
   if (!size) return
 
   if (isGrokImagineImageModel(model)) {
+    const isImage2 = model === 'grok-imagine-image-2.0'
+    const aspectRatios = isImage2
+      ? GROK_IMAGINE_IMAGE_2_ASPECT_RATIOS
+      : GROK_IMAGINE_ASPECT_RATIOS
+    const resolutions = isImage2
+      ? GROK_IMAGINE_IMAGE_2_RESOLUTIONS
+      : GROK_IMAGINE_RESOLUTIONS
     const parsed = parseGrokImagineSize(size)
     if (
       !parsed ||
-      !GROK_IMAGINE_ASPECT_RATIOS.includes(parsed.aspectRatio) ||
+      !aspectRatios.includes(parsed.aspectRatio) ||
       (parsed.resolution !== undefined &&
-        !GROK_IMAGINE_RESOLUTIONS.includes(parsed.resolution))
+        !resolutions.includes(parsed.resolution))
     ) {
       throw new Error(
         `Size "${size}" is not supported by model "${model}". ` +
-          `Expected an aspect ratio (${GROK_IMAGINE_ASPECT_RATIOS.join(', ')}) ` +
-          `optionally suffixed with a resolution ("16:9_2k"; resolutions: ${GROK_IMAGINE_RESOLUTIONS.join(', ')}).`,
+          `Expected an aspect ratio (${aspectRatios.join(', ')}) ` +
+          `optionally suffixed with a resolution ("16:9_2k"; resolutions: ${resolutions.join(', ')}).`,
       )
     }
     return

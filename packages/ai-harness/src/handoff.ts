@@ -13,7 +13,7 @@ import type {
   ToolCallHookContext,
 } from '@tanstack/ai'
 import type { MessageStore } from '@tanstack/ai-persistence'
-import type { AnyAgent } from './agents'
+import type { AnyAgent, HarnessAgentContext } from './agents'
 import type { HandoffToolContext, HarnessRouterPick } from './define'
 import type { HandoffRecord, HumanTarget } from './log-records'
 
@@ -191,8 +191,13 @@ export class TurnHandoffs {
       humans: boolean
       /** `routing.giveModelsHandoffTool`: the root agents get the `handoff` tool. */
       tool: boolean
-      /** `routing.handoffTool`: makes the handoff tool of each speaker. */
-      handoffTool?: (ctx: HandoffToolContext) => AnyTool
+      /**
+       * `routing.handoffTool`: makes the handoff tool of each speaker.
+       * `undefined` gives that speaker the built-in tool.
+       */
+      handoffTool?: (ctx: HandoffToolContext) => AnyTool | undefined
+      /** `ctx.harness.state`: the shared state that the handoff tool gets. */
+      state: HarnessAgentContext['state']
       /**
        * Append the record. A handoff to a person opens its `human` wait in
        * the same append. Resolves with the record as the log keeps it.
@@ -320,7 +325,8 @@ export class TurnHandoffs {
 
   /**
    * The handoff tool of `from`: the main model (`null`) or a root agent.
-   * `routing.handoffTool` makes it, else the built-in `handoff` tool. Its
+   * `routing.handoffTool` makes it. When it is not set or returns
+   * `undefined`, the speaker gets the built-in `handoff` tool. Its
    * targets are the root agents, and `'main'` for an agent, but not `from`.
    * With `routing.allowHandoffToHuman`, `{ human: true }` hands the
    * conversation to a person. Each speaker gets one tool per turn.
@@ -337,6 +343,7 @@ export class TurnHandoffs {
       targets,
       allowHuman: this.options.humans,
       handoff: (options) => this.handoff(options, from, 'tool'),
+      state: this.options.state,
     }
     const tool = this.options.handoffTool?.(ctx) ?? defaultHandoffTool(ctx)
     this.tools.set(from, tool)

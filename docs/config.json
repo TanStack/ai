@@ -130,6 +130,11 @@
           "label": "Generate Motion",
           "to": "tutorials/generate-motion",
           "addedAt": "2026-11-19"
+        },
+        {
+          "label": "Sandbox a Tool and an Endpoint",
+          "to": "tutorials/secure-sandbox-tools",
+          "addedAt": "2026-11-24"
         }
       ]
     },
@@ -206,6 +211,11 @@
           "label": "Generate Motion",
           "to": "framework/react/examples/generate-motion",
           "addedAt": "2026-11-19"
+        },
+        {
+          "label": "Secure Sandbox Tools",
+          "to": "framework/react/examples/secure-sandbox-tools",
+          "addedAt": "2026-11-24"
         }
       ]
     },
@@ -239,7 +249,7 @@
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-26"
         },
         {
           "label": "Subagents",
@@ -276,6 +286,11 @@
           "to": "chat/queueing",
           "addedAt": "2026-08-26",
           "updatedAt": "2026-11-02"
+        },
+        {
+          "label": "Activities",
+          "to": "chat/activities",
+          "addedAt": "2026-11-20"
         }
       ],
       "tab": "guides"
@@ -401,7 +416,12 @@
           "label": "Server Tools: Advanced",
           "to": "tools/server-tools-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-11-20"
+        },
+        {
+          "label": "Sandboxed Chat Tools",
+          "to": "tools/sandboxed-tools",
+          "addedAt": "2026-11-24"
         },
         {
           "label": "Tool Result Metadata",
@@ -430,7 +450,7 @@
           "label": "Tool Approval Flow",
           "to": "tools/tool-approval",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-03"
         },
         {
           "label": "Provider Tools",
@@ -472,7 +492,7 @@
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Built-in Middleware",
@@ -521,49 +541,49 @@
           "label": "React",
           "to": "ui/react",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Solid",
           "to": "ui/solid",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Vue",
           "to": "ui/vue",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Svelte",
           "to": "ui/svelte",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Preact",
           "to": "ui/preact",
           "addedAt": "2026-09-01",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Octane",
           "to": "ui/octane",
           "addedAt": "2026-09-01",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Remix",
           "to": "ui/remix",
           "addedAt": "2026-09-01",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Angular",
           "to": "ui/angular",
           "addedAt": "2026-09-01",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Custom Adapters",
@@ -616,7 +636,7 @@
           "to": "ui/recipes/custom-interrupt",
           "tab": "guides",
           "addedAt": "2026-08-31",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-01"
         },
         {
           "label": "Per-request context",
@@ -647,7 +667,7 @@
           "label": "Multiple Interrupts",
           "to": "interrupts/multiple",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-01"
         },
         {
           "label": "Generic Interrupts",
@@ -711,7 +731,8 @@
         {
           "label": "MCP Server Tools: Advanced",
           "to": "tools/mcp-advanced",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-11-03"
         },
         {
           "label": "MCP Events",
@@ -728,7 +749,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-16"
         },
         {
           "label": "Serve Resources and Prompts",
@@ -759,6 +780,12 @@
           "to": "mcp/server-auth",
           "addedAt": "2026-09-22",
           "updatedAt": "2026-10-22"
+        },
+        {
+          "label": "Sandboxed Tools",
+          "to": "mcp/server-sandboxed-tools",
+          "addedAt": "2026-11-16",
+          "updatedAt": "2026-11-19"
         },
         {
           "label": "MCP Server Sessions",
@@ -849,7 +876,7 @@
           "label": "Chat Persistence: Advanced",
           "to": "persistence/chat-persistence-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "Client Persistence",
@@ -923,7 +950,7 @@
           "label": "Store Reference",
           "to": "persistence/store-reference",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "How Persistence Works",
@@ -1221,7 +1248,7 @@
           "label": "Durable sessions",
           "to": "harness/durable-sessions",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-10-30"
         },
         {
           "label": "Run background work on workers",
@@ -1275,7 +1302,7 @@
           "label": "Compact a long session",
           "to": "harness/compaction",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-23"
         },
         {
           "label": "Fork and reset a thread",
@@ -1376,7 +1403,7 @@
           "label": "Build your own UI",
           "to": "harness/custom-ui",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "Code mode in a harness",
@@ -1400,7 +1427,7 @@
           "label": "Hand off a conversation",
           "to": "harness/handoffs",
           "addedAt": "2026-10-18",
-          "updatedAt": "2026-11-12"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Add skills",
@@ -1483,7 +1510,7 @@
           "label": "Policy",
           "to": "sandbox/policy",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "Lifecycle & Snapshots",
@@ -1565,7 +1592,7 @@
           "label": "Events",
           "to": "sandbox/events",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-11-04"
+          "updatedAt": "2026-11-23"
         }
       ]
     },
@@ -1602,7 +1629,7 @@
           "label": "Takeover Internals",
           "to": "sandbox/takeover-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-11-23"
         },
         {
           "label": "Reaping & Retention",
@@ -1858,7 +1885,7 @@
           "label": "Grok (xAI)",
           "to": "adapters/grok",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-30"
         },
         {
           "label": "Groq",
@@ -2008,7 +2035,7 @@
           "label": "Claude Code",
           "to": "adapters/claude-code",
           "addedAt": "2026-06-12",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "Codex",
@@ -2032,7 +2059,7 @@
           "label": "ACP-Compatible",
           "to": "adapters/acp-compatible",
           "addedAt": "2026-06-30",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "Amazon Bedrock",
@@ -2184,61 +2211,61 @@
           "label": "@tanstack/ai",
           "to": "api/ai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-05"
+          "updatedAt": "2026-11-20"
         },
         {
           "label": "@tanstack/ai-client",
           "to": "api/ai-client",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "@tanstack/ai-react",
           "to": "api/ai-react",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-24"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-solid",
           "to": "api/ai-solid",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-preact",
           "to": "api/ai-preact",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-vue",
           "to": "api/ai-vue",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-svelte",
           "to": "api/ai-svelte",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-angular",
           "to": "api/ai-angular",
           "addedAt": "2026-06-15",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-octane",
           "to": "api/ai-octane",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-remix",
           "to": "api/ai-remix",
           "addedAt": "2026-09-01",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-11-21"
         },
         {
           "label": "@tanstack/ai-effect",
@@ -2260,7 +2287,7 @@
           "label": "Custom Events Reference",
           "to": "protocol/custom-events",
           "addedAt": "2026-07-03",
-          "updatedAt": "2026-11-04"
+          "updatedAt": "2026-11-20"
         }
       ],
       "tab": "api"

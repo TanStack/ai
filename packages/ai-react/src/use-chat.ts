@@ -2,6 +2,7 @@ import { ChatClient } from '@tanstack/ai-client'
 import { createChatDevtoolsBridge } from '@tanstack/ai-client/devtools'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
+  AnyActivityTypeDefinition,
   AnyClientTool,
   InferSchemaType,
   InterruptDefinition,
@@ -36,19 +37,31 @@ export function useChat<
   > = readonly [],
   const TSubagents extends ReadonlyArray<{ name: string }> | undefined =
     undefined,
+  const TActivities extends ReadonlyArray<AnyActivityTypeDefinition> =
+    readonly [],
 >(
-  options: UseChatOptions<TTools, TSchema, TContext, TInterrupts, TSubagents>,
-): UseChatReturn<TTools, TSchema, TInterrupts, TSubagents> {
+  options: UseChatOptions<
+    TTools,
+    TSchema,
+    TContext,
+    TInterrupts,
+    TSubagents,
+    TActivities
+  >,
+): UseChatReturn<TTools, TSchema, TInterrupts, TSubagents, TActivities> {
   type Partial = DeepPartial<InferSchemaType<NonNullable<TSchema>>>
   type Final = InferSchemaType<NonNullable<TSchema>>
 
-  const subscribedRef = useRef(false)
-  const activeClientRef = useRef<ChatClient | null>(null)
+  // Typed activity messages do not fit a plain `ChatClient`.
+  const subscribedClientRef = useRef<ChatClient<any, any, any, any> | null>(
+    null,
+  )
+  const activeClientRef = useRef<ChatClient<any, any, any, any> | null>(null)
   const cleanupInvalidationRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   )
   const cleanupDisposalRef = useRef<{
-    client: ChatClient
+    client: ChatClient<any, any, any, any>
     timeout: ReturnType<typeof setTimeout>
   } | null>(null)
   // A client the deferred teardown disposed while the hook stayed mounted: a
@@ -57,16 +70,23 @@ export function useChat<
   // which starts from the messages it had on screen for the same thread, so
   // the hook never renders a disposed client.
   const disposedClientRef = useRef<{
-    client: ChatClient
+    client: ChatClient<any, any, any, any>
     threadId: string | undefined
   } | null>(null)
   const [clientRevision, setClientRevision] = useState(0)
 
   // Track current options in a ref to avoid recreating client when options change
   const optionsRef =
-    useRef<UseChatOptions<TTools, TSchema, TContext, TInterrupts, TSubagents>>(
-      options,
-    )
+    useRef<
+      UseChatOptions<
+        TTools,
+        TSchema,
+        TContext,
+        TInterrupts,
+        TSubagents,
+        TActivities
+      >
+    >(options)
   optionsRef.current = options
 
   // Create ChatClient once per threadId. Reload with the same threadId
@@ -74,12 +94,30 @@ export function useChat<
   const { client, initialization, serverSnapshot, startPersistenceHydration } =
     useMemo(() => {
       const disposed = disposedClientRef.current
-      const messagesToUse =
+      const sameThreadDisposed =
         disposed && disposed.threadId === options.threadId
-          ? disposed.client.getMessages()
-          : options.initialMessages || []
+          ? disposed.client
+          : undefined
+      const messagesToUse = sameThreadDisposed
+        ? sameThreadDisposed.getMessages()
+        : options.initialMessages || []
 
       const initialOptions = optionsRef.current
+      const carriedResumeState = sameThreadDisposed?.getResumeState() ?? null
+      // Raw descriptors, so client-tool executions carry over too.
+      const carriedPendingInterrupts = [
+        ...(sameThreadDisposed?.getInterruptDescriptors() ?? []),
+      ]
+      const resumeSnapshotToUse = sameThreadDisposed
+        ? carriedResumeState
+          ? {
+              resumeState: carriedResumeState,
+              ...(carriedPendingInterrupts.length > 0
+                ? { pendingInterrupts: carriedPendingInterrupts }
+                : {}),
+            }
+          : undefined
+        : initialOptions.initialResumeSnapshot
       const { persistence, release: releasePersistenceHydration } =
         gatePersistence(initialOptions.persistence)
       const transport = initialOptions.connection
@@ -87,7 +125,9 @@ export function useChat<
         : { fetcher: initialOptions.fetcher }
 
       const instanceHolder: {
-        current: ChatClient<TTools, TContext, TInterrupts> | undefined
+        current:
+          | ChatClient<TTools, TContext, TInterrupts, TActivities>
+          | undefined
       } = { current: undefined }
       const getActiveInstance = () => {
         const currentInstance = instanceHolder.current
@@ -114,7 +154,12 @@ export function useChat<
           return
         callback()
       }
-      const instance = new ChatClient<TTools, TContext, TInterrupts>({
+      const instance = new ChatClient<
+        TTools,
+        TContext,
+        TInterrupts,
+        TActivities
+      >({
         devtoolsBridgeFactory: createChatDevtoolsBridge,
         ...transport,
         initialMessages: messagesToUse,
@@ -135,8 +180,8 @@ export function useChat<
         }),
         ...(initialOptions.byok !== undefined && { byok: initialOptions.byok }),
         byokProvider: () => optionsRef.current.byokProvider?.(),
-        ...(initialOptions.initialResumeSnapshot !== undefined && {
-          initialResumeSnapshot: initialOptions.initialResumeSnapshot,
+        ...(resumeSnapshotToUse !== undefined && {
+          initialResumeSnapshot: resumeSnapshotToUse,
         }),
         ...(initialOptions.context !== undefined && {
           context: initialOptions.context,
@@ -268,17 +313,13 @@ export function useChat<
   useEffect(() => {
     if (options.live) {
       client.subscribe()
-      subscribedRef.current = true
-    } else if (subscribedRef.current) {
-      // Only tear down a subscription we actually started. Calling
-      // `unsubscribe()` on initial mount (when `live` was never enabled) would
-      // abort an in-flight delivery resume — `resumeInFlightRun` is kicked off
-      // in the client constructor, and `unsubscribe()` cancels the shared
-      // in-flight stream — so a mid-stream reload would drop its rejoin before
-      // it delivers a single chunk. This is exactly why a reload froze instead
-      // of continuing.
+      subscribedClientRef.current = client
+    } else if (subscribedClientRef.current === client) {
+      // Only tear down a subscription we actually started on this client.
+      // Calling `unsubscribe()` on initial mount (when `live` was never enabled)
+      // would abort an in-flight delivery resume.
       client.unsubscribe()
-      subscribedRef.current = false
+      subscribedClientRef.current = null
     }
   }, [client, options.live])
 
@@ -337,10 +378,13 @@ export function useChat<
       const disposal = {
         client,
         timeout: setTimeout(() => {
-          if (optionsRef.current.live) {
+          // Detach already ran synchronously above. Dispose tears down the
+          // local stream and listeners without calling `stop()`, so durable
+          // runs and pending interrupts survive navigation, thread switches,
+          // and `<Activity>` hide/show cycles.
+          if (subscribedClientRef.current === client) {
             client.unsubscribe()
-          } else {
-            client.stop()
+            subscribedClientRef.current = null
           }
           client.dispose()
           // Replace it only if the hook has no newer client: on a new
@@ -415,6 +459,12 @@ export function useChat<
     }) => {
       await client.addToolResult(result)
     },
+    [client],
+  )
+
+  const respondToSandboxApproval = useCallback(
+    (approvalId: string, granted: boolean) =>
+      client.respondToSandboxApproval(approvalId, granted),
     [client],
   )
 
@@ -519,6 +569,7 @@ export function useChat<
     setMessages: setMessagesManually,
     clear,
     addToolResult,
+    respondToSandboxApproval,
     queue: snapshot.queue,
     cancelQueued,
     runId: snapshot.runId,
@@ -531,7 +582,13 @@ export function useChat<
     resumeInterruptsUnsafe,
     partial,
     final,
-  } as unknown as UseChatReturn<TTools, TSchema, TInterrupts, TSubagents>
+  } as unknown as UseChatReturn<
+    TTools,
+    TSchema,
+    TInterrupts,
+    TSubagents,
+    TActivities
+  >
 }
 
 /**
