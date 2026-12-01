@@ -1,18 +1,3 @@
-/**
- * Transform a JSON schema to be compatible with OpenAI-style structured output requirements.
- * The base requirements (which OpenRouter inherits because it routes to upstream OpenAI-compatible
- * structured-output backends) are:
- * - All properties must be in the `required` array
- * - Optional fields should have null added to their type union
- * - additionalProperties must be false for objects
- * - Object schemas in `$defs` / `definitions` get the same conversion. An optional
- *   `$ref` gains a null alternative so a recursive schema can end.
- *
- * @param schema - JSON schema to transform
- * @param originalRequired - Original required array (to know which fields were optional)
- * @returns Transformed schema compatible with strict structured output
- */
-
 const ONE_OF_ERROR =
   'oneOf is not supported in OpenAI structured output schemas. Check the supported outputs here: https://platform.openai.com/docs/guides/structured-outputs#supported-types'
 
@@ -183,6 +168,20 @@ function coerceStrictSchema(
   return result
 }
 
+/**
+ * Transform a JSON schema to be compatible with OpenAI-style structured output requirements.
+ * The base requirements (which OpenRouter inherits because it routes to upstream OpenAI-compatible
+ * structured-output backends) are:
+ * - All properties must be in the `required` array
+ * - Optional fields should have null added to their type union
+ * - additionalProperties must be false for objects
+ * - Object schemas in `$defs` / `definitions` get the same conversion. An optional
+ *   `$ref` gains a null alternative so a recursive schema can end.
+ *
+ * @param schema - JSON schema to transform
+ * @param originalRequired - Original required array (to know which fields were optional)
+ * @returns Transformed schema compatible with strict structured output
+ */
 export function makeStructuredOutputCompatible(
   schema: Record<string, any>,
   originalRequired?: Array<string>,
