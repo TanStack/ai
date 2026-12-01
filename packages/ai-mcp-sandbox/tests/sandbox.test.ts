@@ -179,7 +179,7 @@ describe('sandboxedTool — end to end on quickjs', () => {
     })
     await expect(
       tool.execute!({}, ctx(authInfo(['demo:read']))),
-    ).rejects.toThrow(/Injected-call limit/)
+    ).rejects.toThrow(/sandbox limit was hit/)
   })
 })
 
@@ -348,7 +348,7 @@ describe('audit outcomes', () => {
     })
     await expect(
       tool.execute!({}, ctx(authInfo(['demo:read']))),
-    ).rejects.toThrow(/Injected-call limit/)
+    ).rejects.toThrow(/sandbox limit was hit/)
     expect(audits).toHaveLength(1)
     expect(audits.at(-1)).toMatchObject({ outcome: 'limit' })
   })
@@ -367,6 +367,45 @@ describe('audit outcomes', () => {
       tool.execute!({}, ctx(authInfo(['demo:read']))),
     ).rejects.toThrow()
     expect(audits.at(-1)).toMatchObject({ outcome: 'error' })
+  })
+
+  it('keeps the raw facade error text out of the error the client gets', async () => {
+    // A failing facade can carry downstream detail, such as a host name or a
+    // rejected user. The caller must get only the kind of stop.
+    const secret = 'db password rejected for user admin@10.0.0.4'
+    const failing: Facades = {
+      'demo.echo': {
+        description: 'echo',
+        execute: async () => {
+          throw new Error(secret)
+        },
+      },
+    }
+    const audits: Array<AuditEntry> = []
+    const tool = sandboxedTool({
+      manifest: manifestFor(SNIPPET),
+      snippet: SNIPPET,
+      facades: failing,
+      driver,
+      onAudit: (e) => audits.push(e),
+    })
+
+    let thrown: unknown
+    try {
+      await tool.execute!({ value: 'hi' }, ctx(authInfo(['demo:read'])))
+    } catch (e) {
+      thrown = e
+    }
+
+    expect(thrown).toBeInstanceOf(Error)
+    const error = thrown as Error & { cause?: unknown }
+    expect(error.message).toBe(
+      'sandboxed tool "demo_echo" blocked: the snippet failed',
+    )
+    expect(error.message).not.toContain(secret)
+    // The raw text stays in the audit record and on error.cause for host logs.
+    expect(audits.at(-1)?.error).toContain(secret)
+    expect(String(error.cause)).toContain(secret)
   })
 
   it('enforces the scope snapshotted at build time, ignoring later manifest mutation', async () => {

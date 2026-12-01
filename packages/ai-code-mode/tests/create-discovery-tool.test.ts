@@ -61,3 +61,58 @@ describe('createDiscoveryTool', () => {
     )
   })
 })
+
+describe("createDiscoveryTool — catalog 'search'", () => {
+  const lazyB = toolDefinition({
+    name: 'sendEmail',
+    description: 'Send an email.',
+    inputSchema: z.object({ to: z.string() }),
+    lazy: true,
+  }).server(async () => ({}))
+
+  it('lists no names and publishes query and toolNames properties', () => {
+    const tool = createDiscoveryTool([lazyA, lazyB], { catalog: 'search' })
+    expect(tool.description).not.toContain('fetchStocks')
+    expect(tool.description).not.toContain('sendEmail')
+    expect(tool.inputSchema).toMatchObject({
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        toolNames: { type: 'array', items: { type: 'string' } },
+      },
+    })
+    expect(tool.inputSchema).not.toHaveProperty('anyOf')
+  })
+
+  it('returns type stubs for the functions that match a query', async () => {
+    const tool = createDiscoveryTool([lazyA, lazyB], { catalog: 'search' })
+    const result = await tool.execute!({ query: 'stock prices' })
+    expect(result.tools.map((t) => t.name)).toEqual(['external_fetchStocks'])
+    expect(result.tools[0]!.typeStub).toContain(
+      'declare function external_fetchStocks',
+    )
+    expect(result.errors).toBeUndefined()
+  })
+
+  it('says when nothing matches, without listing the functions', async () => {
+    const tool = createDiscoveryTool([lazyA, lazyB], { catalog: 'search' })
+    const result = await tool.execute!({ query: 'weather' })
+    expect(result.tools).toEqual([])
+    expect(result.errors?.[0]).toContain("No functions match 'weather'")
+    const unknown = await tool.execute!({ toolNames: ['nope'] })
+    expect(unknown.errors?.[0]).not.toContain('fetchStocks')
+  })
+
+  it('still resolves exact names', async () => {
+    const tool = createDiscoveryTool([lazyA, lazyB], { catalog: 'search' })
+    const result = await tool.execute!({ toolNames: ['external_sendEmail'] })
+    expect(result.tools.map((t) => t.name)).toEqual(['external_sendEmail'])
+  })
+
+  it('returns an error when called with no query and no names', async () => {
+    const tool = createDiscoveryTool([lazyA, lazyB], { catalog: 'search' })
+    const result = await tool.execute!({})
+    expect(result.tools).toEqual([])
+    expect(result.errors?.[0]).toContain('Pass a query or toolNames.')
+  })
+})

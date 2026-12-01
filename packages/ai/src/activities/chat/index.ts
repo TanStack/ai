@@ -688,8 +688,8 @@ export interface TextActivityOptions<
   retry?: TextOptions['retry']
   /**
    * Optional configuration for lazy-tool discovery (tools marked `lazy: true`).
-   * Tunes how much of each lazy tool's description appears in the discovery
-   * catalog. Optional — defaults to `{ includeDescription: 'none' }`.
+   * `includeDescription` tunes the catalog text. `catalog: 'search'` lists no
+   * names. The default lists every lazy name.
    */
   lazyToolsConfig?: LazyToolsConfig
   /**
