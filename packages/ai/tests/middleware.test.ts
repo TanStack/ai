@@ -1444,6 +1444,49 @@ describe('chat() middleware', () => {
   // onAfterToolCall error path
   // ==========================================================================
   describe('onAfterToolCall error handling', () => {
+    it('does not turn a failed after-hook into a second tool result', async () => {
+      const execute = vi.fn(() => ({ sent: true }))
+      const onAfterToolCall = vi.fn()
+      const onError = vi.fn()
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.toolStart('tc-1', 'sendEmail'),
+            ev.toolArgs('tc-1', '{}'),
+            ev.toolEnd('tc-1', 'sendEmail', { input: {} }),
+            ev.runFinished('tool_calls'),
+          ],
+        ],
+      })
+
+      const stream = chat({
+        adapter,
+        threadId: 'thread-1',
+        messages: [{ role: 'user', content: 'Send it' }],
+        tools: [serverTool('sendEmail', execute)],
+        middleware: [
+          {
+            name: 'failing-after-hook',
+            onAfterToolCall: (...args) => {
+              onAfterToolCall(...args)
+              if (onAfterToolCall.mock.calls.length === 1) {
+                throw new Error('post-hook failed')
+              }
+            },
+            onError: (_ctx, info) => onError(info),
+          },
+        ],
+      })
+
+      await expect(
+        collectChunks(stream as AsyncIterable<StreamChunk>),
+      ).rejects.toThrow('post-hook failed')
+      expect(execute).toHaveBeenCalledOnce()
+      expect(onAfterToolCall).toHaveBeenCalledOnce()
+      expect(onError).toHaveBeenCalledOnce()
+    })
+
     it('should report tool execution errors in onAfterToolCall', async () => {
       const afterCalls: Array<{ ok: boolean; error?: unknown }> = []
 
@@ -2843,7 +2886,7 @@ describe('chat() middleware', () => {
       expect(chunks.length).toBeGreaterThan(0)
     })
 
-    it('should still parse valid JSON string results', async () => {
+    it('keeps a JSON-text string result as a string', async () => {
       const afterResults: Array<unknown> = []
       const tool = serverTool('getData', () => '{"value":42}')
 
@@ -2876,8 +2919,8 @@ describe('chat() middleware', () => {
       })
       await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      // Valid JSON string results are parsed into objects
-      expect(afterResults[0]).toEqual({ value: 42 })
+      // The tool returned a string, so the hook sees that string.
+      expect(afterResults[0]).toBe('{"value":42}')
     })
   })
 

@@ -1,5 +1,15 @@
 # @tanstack/ai-vercel-gateway
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2152](https://github.com/TanStack/ai/pull/2152) [`dd8cf5e`](https://github.com/TanStack/ai/commit/dd8cf5e808159f3d02b7fa295c423e72fc7ebcc6) - Chat Completions streams now surface AI Gateway `delta.reasoning` as reasoning events. A `chat({ reasoning })` call with the summary on no longer drops the thinking text.
+
+- Updated dependencies [[`7a5d2fe`](https://github.com/TanStack/ai/commit/7a5d2fe0647b60c5502dde06f89f7928859402f9), [`53cbb4c`](https://github.com/TanStack/ai/commit/53cbb4cc4ad9772c94394cf236723795898bb993), [`f6a2e66`](https://github.com/TanStack/ai/commit/f6a2e66ca2695550ef1c10c2e5fae94c686e8b0f), [`27fcd3f`](https://github.com/TanStack/ai/commit/27fcd3f6fa0551e1fd3bbf7ab655a4d4b0b7aee7), [`7cfd902`](https://github.com/TanStack/ai/commit/7cfd90249c6c53909e8addc6e15959936bfaa3b1), [`52c3a23`](https://github.com/TanStack/ai/commit/52c3a23878e8e25fcef53c4079fef6bb5a945e8d), [`08c9b29`](https://github.com/TanStack/ai/commit/08c9b29bcd00e10004af302e2bb1f6d3d5ca935a), [`de3cf8e`](https://github.com/TanStack/ai/commit/de3cf8e9cfc78280c9390b13e52eb51101f34bbd), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai@1.10.0
+  - @tanstack/openai-base@1.1.2
+
 ## 1.1.2
 
 ### Patch Changes
