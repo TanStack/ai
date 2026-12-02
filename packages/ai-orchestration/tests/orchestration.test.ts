@@ -217,6 +217,33 @@ describe('Workflow-backed agent orchestration', () => {
     expect(events.some((event) => event.type === 'RUN_FINISHED')).toBe(false)
   })
 
+  it('does not checkpoint a chat() interrupt RUN_FINISHED as completed agent output', async () => {
+    const interactive = defineAgent({
+      name: 'interactive',
+      run: () => interruptRunFinishedStream(),
+    })
+    const workflow = createWorkflow({ id: 'interactive-interrupt' })
+      .middleware([agentMiddleware()])
+      .handler((ctx) => ctx.ai.agent('interactive', interactive, undefined))
+    const events = await collect(
+      runWorkflow({
+        workflow,
+        runStore: inMemoryRunStore(),
+        input: {},
+      }),
+    )
+
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'STEP_FAILED',
+        error: expect.objectContaining({
+          name: AgentApprovalUnsupportedError.name,
+        }),
+      }),
+    )
+    expect(events.some((event) => event.type === 'RUN_FINISHED')).toBe(false)
+  })
+
   it('fails the step without an unhandled rejection when an agentStream errors', async () => {
     const unhandled: Array<unknown> = []
     const onUnhandled = (reason: unknown) => unhandled.push(reason)
@@ -339,6 +366,32 @@ async function* approvalStream(): AsyncIterable<StreamChunk> {
       approval: { id: 'approval-1', needsApproval: true },
     },
     timestamp: Date.now(),
+  }
+}
+
+async function* interruptRunFinishedStream(): AsyncIterable<StreamChunk> {
+  yield {
+    type: EventType.TEXT_MESSAGE_CONTENT,
+    messageId: 'message-1',
+    delta: 'partial',
+    timestamp: Date.now(),
+  }
+  yield {
+    type: EventType.RUN_FINISHED,
+    runId: 'inner-run',
+    threadId: 'inner-thread',
+    timestamp: Date.now(),
+    outcome: {
+      type: 'interrupt',
+      interrupts: [
+        {
+          id: 'approval_call_1',
+          reason: 'tool_call',
+          message: 'Approval required to run write_file',
+          toolCallId: 'tool-call-1',
+        },
+      ],
+    },
   }
 }
 

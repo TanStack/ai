@@ -64,7 +64,13 @@ async function drainAgentStream(
     NO_STRUCTURED_OUTPUT
 
   for await (const chunk of stream) {
-    if (chunk.type === 'RUN_STARTED' || chunk.type === 'RUN_FINISHED') {
+    if (chunk.type === 'RUN_STARTED') {
+      continue
+    }
+    if (chunk.type === 'RUN_FINISHED') {
+      if (chunk.outcome?.type === 'interrupt') {
+        throw new AgentApprovalUnsupportedError(agentName)
+      }
       continue
     }
     if (chunk.type === 'RUN_ERROR') {

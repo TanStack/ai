@@ -24,8 +24,9 @@ test('Workflow-backed orchestration projects one outer AG-UI run', async ({
   ])
   expect(chunks[1]).toMatchObject({
     stepName: 'writer',
-    stepId: 'draft',
-    stepType: 'agent',
+    metadata: {
+      tanstack: { stepId: 'draft', stepType: 'agent' },
+    },
   })
   expect(chunks[3]).toMatchObject({ delta: 'Workflow-backed response' })
   expect(chunks.at(-1)).toMatchObject({
