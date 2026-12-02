@@ -626,8 +626,34 @@ export class GeminiTextAdapter<
         { signal: withHttpTimeout(options.request?.signal, this.timeoutMs) },
       )
 
-      const text = interaction.output_text ?? ''
       const usage = buildGeminiInteractionsUsage(interaction.usage)
+
+      // A failed or cancelled interaction carries no usable result; surface it
+      // as an error instead of closing the run as a successful `stop`.
+      if (
+        interaction.status === 'failed' ||
+        interaction.status === 'cancelled'
+      ) {
+        const message = `Gemini Interactions ${interaction.status}: the interaction ended without a usable response.`
+        logger.errors('gemini.interactionsStream non-success status', {
+          source: 'gemini.interactionsStream',
+          status: interaction.status,
+          interactionId: interaction.id,
+        })
+        yield {
+          type: EventType.RUN_ERROR,
+          runId,
+          model,
+          timestamp: Date.now(),
+          message,
+          code: interaction.status,
+          error: { message, code: interaction.status },
+          ...(usage && { usage }),
+        }
+        return
+      }
+
+      const text = interaction.output_text ?? ''
       const responseMetadata = {
         tanstack: {
           ...(interaction.id && { responseId: interaction.id }),

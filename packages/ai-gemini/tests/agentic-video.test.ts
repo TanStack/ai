@@ -108,6 +108,33 @@ describe.each(['gemini-3.8-flash', 'gemini-3.7-flash'] as const)(
       expect(mocks.interactionsCreateSpy).not.toHaveBeenCalled()
     })
 
+    it.each(['failed', 'cancelled'] as const)(
+      'emits RUN_ERROR instead of RUN_FINISHED when the interaction is %s',
+      async (status) => {
+        mocks.interactionsCreateSpy.mockResolvedValue({
+          id: 'int-1',
+          status,
+          output_text: '',
+        })
+
+        const adapter = new GeminiTextAdapter({ apiKey: 'k' }, model)
+        const chunks = await collect(
+          adapter.chatStream({
+            threadId: 'thread-1',
+            model,
+            messages: [videoMessage({ processing: 'agentic' })],
+            logger: resolveDebugOption(false),
+          }),
+        )
+
+        expect(chunks.some((c) => c.type === 'RUN_FINISHED')).toBe(false)
+        expect(chunks.find((c) => c.type === 'RUN_ERROR')).toMatchObject({
+          code: status,
+          message: expect.stringContaining(status),
+        })
+      },
+    )
+
     it('reports the interaction usage on RUN_FINISHED', async () => {
       mocks.interactionsCreateSpy.mockResolvedValue({
         output_text: 'ok',

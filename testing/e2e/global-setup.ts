@@ -1146,6 +1146,24 @@ function geminiVideoUnderstandingMount(): Mountable {
       const body = await readJsonRequestBody(req)
       const model =
         typeof body?.model === 'string' ? body.model : 'gemini-3.7-flash'
+      // A prompt carrying a `[video-understanding-<status>]` marker makes the
+      // provider end the interaction as `failed` / `cancelled` with no output.
+      const failure = /\[video-understanding-(failed|cancelled)\]/.exec(
+        JSON.stringify(body ?? {}),
+      )
+      if (failure) {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            id: `aimock-vu-${failure[1]}`,
+            object: 'interaction',
+            status: failure[1],
+            model,
+          }),
+        )
+        return true
+      }
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
