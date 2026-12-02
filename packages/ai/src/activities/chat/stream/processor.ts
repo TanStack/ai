@@ -2375,10 +2375,10 @@ export class StreamProcessor {
     const delta = chunk.delta || ''
     const nextText = delta !== '' ? currentText + delta : currentText
 
-    // Calculate the delta for totalTextContent
-    const textDelta = nextText.slice(currentText.length)
+    // Append `delta` itself: a slice of the accumulated text can keep that
+    // text's whole backing string alive, so memory grows with its square.
     state.currentSegmentText = nextText
-    state.totalTextContent += textDelta
+    state.totalTextContent += delta
 
     const chunkPortion = chunk.delta || ''
     const shouldEmit = this.chunkStrategy.shouldEmit(
