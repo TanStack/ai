@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { getApiKeyFromEnv } from '@tanstack/ai-utils'
 import type { Ai, GatewayOptions } from '@cloudflare/workers-types'
 import type { ClientOptions } from 'openai'
@@ -20,6 +21,11 @@ export type FetchLike = NonNullable<ClientOptions['fetch']>
 export interface CloudflareBindingConfig {
   binding: Ai
   gateway?: CloudflareGatewayOptions
+  /**
+   * Workers AI request headers, such as `x-session-affinity` for prompt
+   * caching. Sent on every run as the binding's `extraHeaders` option.
+   */
+  defaultHeaders?: Record<string, string>
   accountId?: never
   apiKey?: never
 }
@@ -49,6 +55,10 @@ export type CloudflareTextConfig = (
   | CloudflareTextRestConfig
 ) &
   OpenAIBaseTextAdapterOptions
+
+/** A Cloudflare config plus the options of one adapter. */
+export type CloudflareAdapterConfig<TConfig, TProviderOptions> = TConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 /**
  * What the env-reading factories accept: a binding, or REST fields with any

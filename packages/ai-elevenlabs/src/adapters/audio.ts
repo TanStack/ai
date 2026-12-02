@@ -1,22 +1,23 @@
 import { BaseAudioAdapter } from '@tanstack/ai/adapters'
 import {
   arrayBufferToBase64,
-  createElevenLabsClient,
   generateId,
   parseOutputFormat,
   readStreamToArrayBuffer,
 } from '../utils/client'
+import { createElevenLabsClient } from '../client/index'
 import {
   ELEVENLABS_AUDIO_MODELS,
   isElevenLabsMusicModel,
   isElevenLabsSoundEffectsModel,
 } from '../model-meta'
-import type { ElevenLabs, ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
+import type { ElevenLabs } from '@elevenlabs/elevenlabs-js'
+import type { ElevenLabsClient } from '../client/index'
 import type {
   AudioGenerationOptions,
   AudioGenerationResult,
 } from '@tanstack/ai'
-import type { ElevenLabsClientConfig } from '../utils/client'
+import type { ElevenLabsAdapterConfig } from '../utils/client'
 import type {
   ElevenLabsAudioModel,
   ElevenLabsMusicModel,
@@ -109,9 +110,13 @@ export class ElevenLabsAudioAdapter<
 
   private readonly client: ElevenLabsClient
 
-  constructor(model: TModel, config?: ElevenLabsClientConfig) {
-    super(model, config ?? {})
-    this.client = createElevenLabsClient(config)
+  constructor(
+    model: TModel,
+    config: ElevenLabsAdapterConfig<ElevenLabsAudioProviderOptions> = {},
+  ) {
+    const { defaultModelOptions, ...clientConfig } = config
+    super(model, { ...clientConfig, defaultModelOptions })
+    this.client = createElevenLabsClient(clientConfig)
   }
 
   async generateAudio(
@@ -149,26 +154,29 @@ export class ElevenLabsAudioAdapter<
     const music = (options.modelOptions ?? {}) as ElevenLabsMusicProviderOptions
     const outputFormat = music.outputFormat
 
-    const stream = await this.client.music.compose({
-      modelId,
-      ...(options.prompt && !music.compositionPlan
-        ? { prompt: options.prompt }
-        : {}),
-      ...(music.compositionPlan
-        ? { compositionPlan: toMusicPrompt(music.compositionPlan) }
-        : {}),
-      ...(options.duration != null && !music.compositionPlan
-        ? { musicLengthMs: Math.round(options.duration * 1000) }
-        : {}),
-      ...(outputFormat ? { outputFormat } : {}),
-      ...(music.seed != null ? { seed: music.seed } : {}),
-      ...(music.forceInstrumental != null
-        ? { forceInstrumental: music.forceInstrumental }
-        : {}),
-      ...(music.respectSectionsDurations != null
-        ? { respectSectionsDurations: music.respectSectionsDurations }
-        : {}),
-    })
+    const stream = await this.client.music.compose(
+      {
+        modelId,
+        ...(options.prompt && !music.compositionPlan
+          ? { prompt: options.prompt }
+          : {}),
+        ...(music.compositionPlan
+          ? { compositionPlan: toMusicPrompt(music.compositionPlan) }
+          : {}),
+        ...(options.duration != null && !music.compositionPlan
+          ? { musicLengthMs: Math.round(options.duration * 1000) }
+          : {}),
+        ...(outputFormat ? { outputFormat } : {}),
+        ...(music.seed != null ? { seed: music.seed } : {}),
+        ...(music.forceInstrumental != null
+          ? { forceInstrumental: music.forceInstrumental }
+          : {}),
+        ...(music.respectSectionsDurations != null
+          ? { respectSectionsDurations: music.respectSectionsDurations }
+          : {}),
+      },
+      options.abortSignal ? { abortSignal: options.abortSignal } : {},
+    )
 
     return this.finalize(stream, outputFormat, options.duration)
   }
@@ -182,19 +190,22 @@ export class ElevenLabsAudioAdapter<
       {}) as ElevenLabsSoundEffectsProviderOptions
     const outputFormat = sfx.outputFormat
 
-    const stream = await this.client.textToSoundEffects.convert({
-      text: options.prompt,
-      // The SDK types list only the sound models it knew at release.
-      modelId: modelId as ElevenLabs.SfxModelId,
-      ...(options.duration != null
-        ? { durationSeconds: options.duration }
-        : {}),
-      ...(outputFormat ? { outputFormat } : {}),
-      ...(sfx.promptInfluence != null
-        ? { promptInfluence: sfx.promptInfluence }
-        : {}),
-      ...(sfx.loop != null ? { loop: sfx.loop } : {}),
-    })
+    const stream = await this.client.textToSoundEffects.convert(
+      {
+        text: options.prompt,
+        // The SDK types list only the sound models it knew at release.
+        modelId: modelId as ElevenLabs.SfxModelId,
+        ...(options.duration != null
+          ? { durationSeconds: options.duration }
+          : {}),
+        ...(outputFormat ? { outputFormat } : {}),
+        ...(sfx.promptInfluence != null
+          ? { promptInfluence: sfx.promptInfluence }
+          : {}),
+        ...(sfx.loop != null ? { loop: sfx.loop } : {}),
+      },
+      options.abortSignal ? { abortSignal: options.abortSignal } : {},
+    )
 
     return this.finalize(stream, outputFormat, options.duration)
   }
@@ -242,7 +253,7 @@ function toMusicPrompt(plan: ElevenLabsMusicCompositionPlan) {
  */
 export function elevenlabsAudio<TModel extends ElevenLabsAudioModel>(
   model: TModel,
-  config?: ElevenLabsClientConfig,
+  config?: ElevenLabsAdapterConfig<ElevenLabsAudioProviderOptions>,
 ): ElevenLabsAudioAdapter<TModel> {
   return new ElevenLabsAudioAdapter(model, config)
 }
@@ -253,7 +264,10 @@ export function elevenlabsAudio<TModel extends ElevenLabsAudioModel>(
 export function createElevenLabsAudio<TModel extends ElevenLabsAudioModel>(
   model: TModel,
   apiKey: string,
-  config?: Omit<ElevenLabsClientConfig, 'apiKey'>,
+  config?: Omit<
+    ElevenLabsAdapterConfig<ElevenLabsAudioProviderOptions>,
+    'apiKey'
+  >,
 ): ElevenLabsAudioAdapter<TModel> {
   return new ElevenLabsAudioAdapter(model, { apiKey, ...config })
 }

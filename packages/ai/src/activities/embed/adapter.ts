@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   EmbeddingModelInputModalitiesByName,
   EmbeddingOptions,
@@ -47,6 +48,13 @@ export interface EmbeddingAdapter<
   readonly supportsFileSources?: boolean
   /** The model this adapter is configured for */
   readonly model: TModel
+
+  /**
+   * Default `modelOptions` for every call made with this adapter. `embed()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
 
   /**
    * @internal Type-only properties for inference. Not assigned at runtime.
@@ -102,9 +110,15 @@ export abstract class BaseEmbeddingAdapter<
   }
 
   protected config: EmbeddingAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: EmbeddingAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: EmbeddingAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

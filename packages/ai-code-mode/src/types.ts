@@ -47,9 +47,13 @@ export interface IsolateConfig {
  */
 export interface IsolateContext {
   /**
-   * Execute generated code and return results
+   * Execute generated code and return results. Drivers stop the run when
+   * `options.signal` aborts, if their runtime can.
    */
-  execute: <T = unknown>(code: string) => Promise<ExecutionResult<T>>
+  execute: <T = unknown>(
+    code: string,
+    options?: { signal?: AbortSignal },
+  ) => Promise<ExecutionResult<T>>
 
   /**
    * Clean up sandbox resources
@@ -225,10 +229,10 @@ export interface CodeModeToolConfig {
   onSecretParameter?: SecretParameterHandler
 
   /**
-   * Optional lazy-tool discovery config. Tools marked `lazy: true` are kept out
-   * of the system prompt's full documentation and listed in a Discoverable APIs
-   * catalog instead; this tunes how much of each lazy tool's description that
-   * catalog shows. Optional — defaults to `{ includeDescription: 'none' }`.
+   * Optional lazy-tool discovery config. Tools marked `lazy: true` stay out of
+   * the full system-prompt documentation. By default they are listed in a
+   * Discoverable APIs catalog. `includeDescription` tunes that text.
+   * `catalog: 'search'` lists no names. The default lists every lazy name.
    */
   lazyToolsConfig?: LazyToolsConfig
 

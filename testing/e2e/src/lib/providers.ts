@@ -23,6 +23,9 @@ import { createMistralText } from '@tanstack/ai-mistral'
 import { createBytePlusText } from '@tanstack/ai-byteplus'
 import { createLLMGatewayText } from '@tanstack/ai-llmgateway'
 import { createCloudflareText } from '@tanstack/ai-cloudflare'
+import { createNeonText } from '@tanstack/ai-neon'
+import { createMuseText } from '@tanstack/ai-muse'
+import { createZAIText } from '@tanstack/ai-zai'
 import { HTTPClient } from '@openrouter/sdk'
 import type { AnyTextAdapter } from '@tanstack/ai'
 import type { BytePlusChatModel } from '@tanstack/ai-byteplus'
@@ -33,53 +36,72 @@ export const LLMOCK_DEFAULT_BASE =
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 
 /**
+ * Builds a `fetch` that passes every SSE frame of a streamed response through
+ * `rewriteFrame`. Non-streaming responses are returned untouched. aimock
+ * authors everything else about the stream.
+ */
+const sseRewriteFetch =
+  (rewriteFrame: (frame: string) => string): typeof fetch =>
+  async (input, init) => {
+    const response = await fetch(input, init)
+    if (
+      !response.body ||
+      !response.headers.get('content-type')?.includes('text/event-stream')
+    ) {
+      return response
+    }
+    const decoder = new TextDecoder()
+    const encoder = new TextEncoder()
+    let buffer = ''
+    const rewritten = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          buffer += decoder.decode(chunk, { stream: true })
+          const frames = buffer.split(/\r?\n\r?\n/)
+          buffer = frames.pop() ?? ''
+          for (const frame of frames) {
+            controller.enqueue(encoder.encode(rewriteFrame(frame) + '\n\n'))
+          }
+        },
+        flush(controller) {
+          if (buffer) controller.enqueue(encoder.encode(rewriteFrame(buffer)))
+        },
+      }),
+    )
+    return new Response(rewritten, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    })
+  }
+
+/**
  * Re-keys aimock's reasoning frames to the pre-July-2025
  * `response.reasoning.delta` event name that Mantle-served Bedrock models
  * still emit, so openai-base's legacy-event mapping is exercised over a real
- * wire. aimock authors everything else about the stream.
+ * wire.
  */
-const legacyReasoningFetch: typeof fetch = async (input, init) => {
-  const response = await fetch(input, init)
-  if (
-    !response.body ||
-    !response.headers.get('content-type')?.includes('text/event-stream')
-  ) {
-    return response
-  }
-  const decoder = new TextDecoder()
-  const encoder = new TextEncoder()
-  const rewriteFrame = (frame: string) =>
-    frame
-      .replace(
-        'event: response.reasoning_summary_text.delta',
-        'event: response.reasoning.delta',
-      )
-      .replace(
-        '"type":"response.reasoning_summary_text.delta"',
-        '"type":"response.reasoning.delta"',
-      )
-  let buffer = ''
-  const rewritten = response.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        buffer += decoder.decode(chunk, { stream: true })
-        const frames = buffer.split(/\r?\n\r?\n/)
-        buffer = frames.pop() ?? ''
-        for (const frame of frames) {
-          controller.enqueue(encoder.encode(rewriteFrame(frame) + '\n\n'))
-        }
-      },
-      flush(controller) {
-        if (buffer) controller.enqueue(encoder.encode(rewriteFrame(buffer)))
-      },
-    }),
-  )
-  return new Response(rewritten, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
-  })
-}
+const legacyReasoningFetch = sseRewriteFetch((frame) =>
+  frame
+    .replace(
+      'event: response.reasoning_summary_text.delta',
+      'event: response.reasoning.delta',
+    )
+    .replace(
+      '"type":"response.reasoning_summary_text.delta"',
+      '"type":"response.reasoning.delta"',
+    ),
+)
+
+/**
+ * Re-keys aimock's Chat Completions reasoning deltas from
+ * `delta.reasoning_content` to `delta.reasoning`, the field Vercel AI Gateway
+ * streams thinking text on, so the gateway chat adapter's `extractReasoning`
+ * is exercised over a real wire.
+ */
+const gatewayReasoningFetch = sseRewriteFetch((frame) =>
+  frame.replaceAll('"reasoning_content":', '"reasoning":'),
+)
 
 const defaultModels: Record<Provider, string> = {
   openai: 'gpt-4o',
@@ -113,10 +135,17 @@ const defaultModels: Record<Provider, string> = {
   // it out of text features, but we still need an entry to satisfy the
   // Record<Provider, …> constraint.
   elevenlabs: '',
+  cartesia: '',
   llmgateway: 'gpt-5.6-terra',
   cloudflare: '@cf/zai-org/glm-5.3-flash',
+  neon: 'gemini-3-8-flash',
+  'neon-anthropic': 'claude-sonnet-4-5',
+  'neon-responses': 'gpt-5-3-codex',
+  muse: 'muse-ember-1.0',
+  zai: 'glm-5.2',
 }
 
+/** Create the selected chat adapter with the test mock configuration. */
 export function createTextAdapter(
   provider: Provider,
   modelOverride?: string,
@@ -328,6 +357,7 @@ export function createTextAdapter(
           api: 'chat',
           baseURL: openaiUrl,
           defaultHeaders: testHeaders,
+          fetch: gatewayReasoningFetch,
         }),
       }),
     'vercel-gateway-responses': () =>
@@ -393,6 +423,11 @@ export function createTextAdapter(
         'ElevenLabs has no text/chat adapter — use createTTSAdapter or createTranscriptionAdapter.',
       )
     },
+    cartesia: () => {
+      throw new Error(
+        'Cartesia has no text/chat adapter — use createTTSAdapter or createTranscriptionAdapter.',
+      )
+    },
     llmgateway: () =>
       createChatOptions({
         adapter: createLLMGatewayText(model as 'gpt-5.6-terra', DUMMY_KEY, {
@@ -405,6 +440,53 @@ export function createTextAdapter(
         adapter: createCloudflareText(model, {
           accountId: 'e2e-account',
           apiKey: DUMMY_KEY,
+          baseURL: openaiUrl,
+          defaultHeaders: testHeaders,
+        }),
+      }),
+    // Neon's baseURL is the bare branch host; the adapter appends each
+    // route. aimock serves `/v1/chat/completions` and strips the `/openai/`
+    // prefix of `/openai/v1/responses` itself.
+    neon: () =>
+      createChatOptions({
+        adapter: createNeonText(model as 'gemini-3-8-flash', DUMMY_KEY, {
+          baseURL: base,
+          defaultHeaders: testHeaders,
+        }),
+      }),
+    // Claude goes to Neon's `/anthropic/v1/messages`, which aimock does not
+    // map, so this fetch moves it to aimock's `/v1/messages`. The unit tests
+    // pin the real path.
+    'neon-anthropic': () =>
+      createChatOptions({
+        adapter: createNeonText(model as 'claude-sonnet-4-5', DUMMY_KEY, {
+          baseURL: base,
+          defaultHeaders: testHeaders,
+          fetch: (input, init) =>
+            fetch(String(input).replace('/anthropic/v1/', '/v1/'), init),
+        }),
+      }),
+    'neon-responses': () =>
+      createChatOptions({
+        adapter: createNeonText(model as 'gpt-5-3-codex', DUMMY_KEY, {
+          baseURL: base,
+          defaultHeaders: testHeaders,
+        }),
+      }),
+    // Muse speaks OpenAI-compatible Chat Completions (openai-base), same wire
+    // as the openai-compatible row — point it at aimock's /v1.
+    muse: () =>
+      createChatOptions({
+        adapter: createMuseText(model as 'muse-ember-1.0', DUMMY_KEY, {
+          baseURL: openaiUrl,
+          defaultHeaders: testHeaders,
+        }),
+      }),
+    // Z.AI is OpenAI-compatible, so the adapter posts to aimock's native
+    // `/v1/chat/completions` handler.
+    zai: () =>
+      createChatOptions({
+        adapter: createZAIText(model as 'glm-5.2', DUMMY_KEY, {
           baseURL: openaiUrl,
           defaultHeaders: testHeaders,
         }),

@@ -1,17 +1,14 @@
 import { BaseEmbeddingAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { requireTextOnlyEmbeddingInput } from '@tanstack/ai'
-import {
-  createMistralClient,
-  generateId,
-  getMistralApiKeyFromEnv,
-} from '../utils/client'
+import { createMistralClient } from '../client/index'
+import { generateId, getMistralApiKeyFromEnv } from '../utils/client'
 import type {
   EmbeddingOptions,
   EmbeddingResult,
   TokenUsage,
 } from '@tanstack/ai'
-import type { Mistral } from '@mistralai/mistralai'
+import type { MistralClient } from '../client/index'
 import type { EmbeddingRequest } from '@mistralai/mistralai/models/components'
 import type {
   MistralEmbeddingModel,
@@ -24,7 +21,14 @@ import type { MistralClientConfig } from '../utils/client'
 /**
  * Configuration for Mistral embedding adapter.
  */
-export type MistralEmbeddingConfig = MistralClientConfig
+export type MistralEmbeddingConfig = MistralClientConfig & {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: MistralEmbeddingProviderOptions
+}
 
 /**
  * Mistral Embedding Adapter
@@ -48,10 +52,13 @@ export class MistralEmbeddingAdapter<
 > {
   readonly name = 'mistral' as const
 
-  protected client: Mistral
+  protected client: MistralClient
 
-  constructor(config: MistralEmbeddingConfig, model: TModel) {
-    super(model, {})
+  constructor(
+    { defaultModelOptions, ...config }: MistralEmbeddingConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
     this.client = createMistralClient(config)
   }
 
@@ -85,7 +92,11 @@ export class MistralEmbeddingAdapter<
         { provider: this.name, model },
       )
 
-      const response = await this.client.embeddings.create(request)
+      const response = options.abortSignal
+        ? await this.client.embeddings.create(request, {
+            fetchOptions: { signal: options.abortSignal },
+          })
+        : await this.client.embeddings.create(request)
 
       const usage: TokenUsage = {
         promptTokens: response.usage.promptTokens ?? 0,

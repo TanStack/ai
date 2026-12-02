@@ -10,7 +10,7 @@ import type {
   AudioGenerationOptions,
   AudioGenerationResult,
 } from '@tanstack/ai'
-import type { GoogleGenAI } from '@google/genai'
+import type { GeminiClient } from '../client/index'
 import type { GeminiClientConfig } from '../utils/client'
 
 /**
@@ -36,7 +36,14 @@ export interface GeminiAudioProviderOptions {
   seed?: number
 }
 
-export interface GeminiAudioConfig extends GeminiClientConfig {}
+export interface GeminiAudioConfig extends GeminiClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: GeminiAudioProviderOptions
+}
 
 /** Model type for Gemini Lyria audio generation */
 export type GeminiAudioModel = (typeof GEMINI_AUDIO_MODELS)[number]
@@ -67,10 +74,13 @@ export class GeminiAudioAdapter<
 > extends BaseAudioAdapter<TModel, GeminiAudioProviderOptions> {
   readonly name = 'gemini' as const
 
-  private readonly client: GoogleGenAI
+  private readonly client: GeminiClient
 
-  constructor(config: GeminiAudioConfig, model: TModel) {
-    super(model, config)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiAudioConfig,
+    model: TModel,
+  ) {
+    super(model, { ...config, defaultModelOptions })
     this.client = createGeminiClient(config)
   }
 
@@ -98,6 +108,7 @@ export class GeminiAudioAdapter<
         config: {
           responseModalities: ['AUDIO', 'TEXT'],
           ...(modelOptions?.seed != null ? { seed: modelOptions.seed } : {}),
+          ...(options.abortSignal && { abortSignal: options.abortSignal }),
         },
       })
 

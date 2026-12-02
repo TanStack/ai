@@ -64,7 +64,6 @@ describe('Ollama replay parity', () => {
           messages,
           systemPrompts: ['System'],
           modelOptions: {
-            model,
             options: { temperature: 0.2, top_p: 0.7, num_predict: 100 },
             keep_alive: '5m',
             logprobs: true,

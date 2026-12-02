@@ -14,12 +14,19 @@ import type {
 import type { VercelGatewayClientConfig } from '../utils/client'
 import type { VercelGatewayRoutingOptions } from '../text/text-provider-options'
 
-export interface VercelGatewayEvaluateConfig extends VercelGatewayClientConfig {}
-
 export type VercelGatewayEvaluateModel = 'typesafe-ai/jev'
 
 export type VercelGatewayEvaluateProviderOptions = Record<string, unknown> & {
   gateway?: VercelGatewayRoutingOptions
+}
+
+export interface VercelGatewayEvaluateConfig extends VercelGatewayClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: VercelGatewayEvaluateProviderOptions
 }
 
 /**
@@ -260,8 +267,11 @@ export class VercelGatewayEvaluateAdapter<
   private readonly evaluateUrl: string
   private readonly extraHeaders: Record<string, string>
 
-  constructor(config: VercelGatewayEvaluateConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: VercelGatewayEvaluateConfig,
+    model: TModel,
+  ) {
+    super({ defaultModelOptions }, model)
     const defaults = withVercelGatewayDefaults(config)
     this.apiKey = config.apiKey
     this.evaluateUrl = resolveEvaluateUrl(defaults.baseURL)
@@ -302,10 +312,13 @@ export class VercelGatewayEvaluateAdapter<
 
       if (!response.ok) {
         const detail = await response.text().catch(() => '')
-        throw new Error(
-          `Vercel Gateway evaluate request failed: ${response.status} ${response.statusText}${
-            detail ? ` — ${detail}` : ''
-          }`,
+        throw Object.assign(
+          new Error(
+            `Vercel Gateway evaluate request failed: ${response.status} ${response.statusText}${
+              detail ? ` — ${detail}` : ''
+            }`,
+          ),
+          { status: response.status },
         )
       }
 

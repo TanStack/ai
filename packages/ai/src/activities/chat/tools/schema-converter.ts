@@ -99,13 +99,34 @@ function pruneMap(map: NullWideningMap): NullWideningMap | undefined {
   return Object.keys(map).length > 0 ? map : undefined
 }
 
-function coerceArrayItems(items: JSONSchema | Array<JSONSchema>): {
+/** `$defs`/`definitions` entries, keyed by `$ref`: shared map + nullability. */
+type DefinitionMaps = Record<
+  string,
+  { map: NullWideningMap; nullable: boolean }
+>
+
+/**
+ * zod 4 wraps a recursive reference as `allOf: [{ $ref }]`. Strict mode has
+ * no `allOf`, so a single-`$ref` `allOf` becomes the bare `$ref`.
+ */
+function unwrapAllOfRef(schema: JSONSchema): JSONSchema {
+  const { allOf, ...rest } = schema
+  if (!Array.isArray(allOf) || allOf.length !== 1 || !allOf[0]?.$ref) {
+    return schema
+  }
+  return { ...rest, ...allOf[0] }
+}
+
+function coerceArrayItems(
+  items: JSONSchema | Array<JSONSchema>,
+  defs: DefinitionMaps,
+): {
   schema: JSONSchema | Array<JSONSchema>
   itemMap: NullWideningMap | Array<NullWideningMap> | undefined
 } {
   if (Array.isArray(items)) {
     const nested = items.map((item) =>
-      makeStructuredOutputCompatible(item, item.required || []),
+      makeStructuredOutputCompatible(item, item.required || [], defs),
     )
     const itemMaps = nested.map((entry) => entry.nullWidening ?? {})
     return {
@@ -115,7 +136,11 @@ function coerceArrayItems(items: JSONSchema | Array<JSONSchema>): {
         : undefined,
     }
   }
-  const nested = makeStructuredOutputCompatible(items, items.required || [])
+  const nested = makeStructuredOutputCompatible(
+    items,
+    items.required || [],
+    defs,
+  )
   return { schema: nested.schema, itemMap: nested.nullWidening }
 }
 
@@ -132,14 +157,48 @@ function coerceArrayItems(items: JSONSchema | Array<JSONSchema>): {
  *
  * @param schema - JSON schema to transform
  * @param originalRequired - Original required array (to know which fields were optional)
+ * @param defs - Maps of the root's definitions, shared by every `$ref` to them
  * @returns Transformed schema + the null-widening map for the round trip
  */
 function makeStructuredOutputCompatible(
   schema: JSONSchema,
   originalRequired: Array<string> = [],
+  defs: DefinitionMaps = {},
 ): StructuredOutputConversion {
-  const result: JSONSchema = { ...schema }
+  const result: JSONSchema = unwrapAllOfRef(schema)
   const map: NullWideningMap = {}
+
+  // A `$ref` uses its definition's map object. The map can be cyclic for a
+  // recursive schema; `undoNullWidening` walks the data, so it still ends.
+  if (typeof result.$ref === 'string') {
+    return { schema: result, nullWidening: defs[result.$ref]?.map }
+  }
+
+  // Convert the definition pools. Every map exists before any definition is
+  // converted, so definitions can point to each other and to themselves.
+  // ponytail: names that need JSON Pointer escaping (`~0`, `~1`) are not found.
+  const entries = (['$defs', 'definitions'] as const).flatMap((pool) =>
+    Object.entries(result[pool] ?? {}).map(([name, def]) => {
+      const properties: Record<string, NullWideningMap> = {}
+      const defMap = { properties }
+      defs[`#/${pool}/${name}`] = {
+        map: defMap,
+        nullable:
+          [def.type].flat().includes('null') ||
+          !!def.anyOf?.some((variant) => variant.type === 'null'),
+      }
+      return { pool, name, def, defMap, properties }
+    }),
+  )
+  for (const { pool, name, def, defMap, properties } of entries) {
+    const nested = makeStructuredOutputCompatible(def, def.required || [], defs)
+    // Fill the shared map in place. A widened `$ref` holds a copy of it made
+    // before it was full, but that copy shares `properties`.
+    const { properties: filled, ...rest } = nested.nullWidening ?? {}
+    Object.assign(properties, filled)
+    Object.assign(defMap, rest)
+    result[pool] = { ...result[pool], [name]: nested.schema }
+  }
 
   // Handle object types
   if (result.type === 'object' && result.properties) {
@@ -149,8 +208,9 @@ function makeStructuredOutputCompatible(
 
     // Transform each property
     for (const propName of allPropertyNames) {
-      const prop = properties[propName]
+      const prop = properties[propName] && unwrapAllOfRef(properties[propName])
       if (!prop) continue
+      properties[propName] = prop
       const wasOptional = !originalRequired.includes(propName)
       // `null` synthesized AT this property (the field itself can come back null).
       let widenedHere = false
@@ -159,14 +219,18 @@ function makeStructuredOutputCompatible(
 
       // Recursively transform nested objects/arrays
       if (prop.type === 'object' && prop.properties) {
-        const nested = makeStructuredOutputCompatible(prop, prop.required || [])
+        const nested = makeStructuredOutputCompatible(
+          prop,
+          prop.required || [],
+          defs,
+        )
         properties[propName] = wasOptional
           ? { ...nested.schema, type: ['object', 'null'] }
           : nested.schema
         widenedHere = wasOptional
         childMap = nested.nullWidening
       } else if (prop.type === 'array' && prop.items) {
-        const nestedItems = coerceArrayItems(prop.items)
+        const nestedItems = coerceArrayItems(prop.items, defs)
         properties[propName] = {
           ...prop,
           items: nestedItems.schema,
@@ -176,6 +240,14 @@ function makeStructuredOutputCompatible(
         childMap = nestedItems.itemMap
           ? { items: nestedItems.itemMap }
           : undefined
+      } else if (typeof prop.$ref === 'string') {
+        // Give an optional `$ref` a null branch, so `next?: Node` can end.
+        // A definition that already allows null keeps its real nulls.
+        widenedHere = wasOptional && !defs[prop.$ref]?.nullable
+        if (widenedHere) {
+          properties[propName] = { anyOf: [prop, { type: 'null' }] }
+        }
+        childMap = defs[prop.$ref]?.map
       } else if (wasOptional) {
         // Make optional fields nullable by adding null to the type. Mark
         // `widenedHere` only where we actually add `null`; a field already
@@ -189,11 +261,11 @@ function makeStructuredOutputCompatible(
         }
       }
 
-      if (widenedHere || childMap) {
-        propertyMaps[propName] = {
-          ...(childMap ?? {}),
-          ...(widenedHere ? { widened: true } : {}),
-        }
+      if (widenedHere) {
+        propertyMaps[propName] = { ...childMap, widened: true }
+      } else if (childMap) {
+        // Keep the reference: a definition's map may still be filling.
+        propertyMaps[propName] = childMap
       }
     }
 
@@ -209,7 +281,7 @@ function makeStructuredOutputCompatible(
   // position. A homogeneous schema stays a single items map so
   // `undoNullWidening` applies it to every element.
   if (result.type === 'array' && result.items) {
-    const nestedItems = coerceArrayItems(result.items)
+    const nestedItems = coerceArrayItems(result.items, defs)
     result.items = nestedItems.schema
     if (nestedItems.itemMap) map.items = nestedItems.itemMap
   }

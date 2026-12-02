@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { TranscriptionOptions, TranscriptionResult } from '../../types'
 
 /**
@@ -31,6 +32,13 @@ export interface TranscriptionAdapter<
   readonly name: string
   /** The model this adapter is configured for */
   readonly model: TModel
+
+  /**
+   * Default `modelOptions` for every call made with this adapter. `generateTranscription()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
 
   /**
    * @internal Type-only properties for inference. Not assigned at runtime.
@@ -73,9 +81,15 @@ export abstract class BaseTranscriptionAdapter<
   }
 
   protected config: TranscriptionAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: TranscriptionAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: TranscriptionAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

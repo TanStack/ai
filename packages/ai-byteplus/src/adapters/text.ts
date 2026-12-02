@@ -1,10 +1,12 @@
-import OpenAI from 'openai'
 import {
   EventType,
   isFileSource,
   unsupportedFileSourceError,
 } from '@tanstack/ai'
-import { OpenAIBaseChatCompletionsTextAdapter } from '@tanstack/openai-base'
+import {
+  OpenAIBaseChatCompletionsTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import { generateId } from '@tanstack/ai-utils'
 import { resolveReasoning } from '@tanstack/ai/adapter-internals'
 import type { ResolvedReasoning } from '@tanstack/ai/adapter-internals'
@@ -20,6 +22,7 @@ import {
   withBytePlusArkDefaults,
 } from '../utils/client'
 import type {
+  DefaultModelOptionsConfig,
   StructuredOutputOptions,
   StructuredOutputResult,
 } from '@tanstack/ai/adapters'
@@ -35,6 +38,7 @@ import type {
   ChatCompletionContentPart,
   ChatCompletionMessageParam,
 } from 'openai/resources/chat/completions/completions'
+import type OpenAI from 'openai'
 import type {
   BYTEPLUS_CHAT_MODELS,
   BytePlusChatModelToolCapabilitiesByName,
@@ -53,6 +57,7 @@ import type {
   BytePlusVideoMetadata,
 } from '../message-types'
 import type { BytePlusArkConfig } from '../utils/client'
+import type { BytePlusTextProviderOptions } from '../text/text-provider-options'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 
 type ResolveToolCapabilities<TModel extends string> =
@@ -63,8 +68,13 @@ type ResolveToolCapabilities<TModel extends string> =
 /**
  * Configuration for the BytePlus text adapter.
  */
-export interface BytePlusTextConfig
-  extends BytePlusArkConfig, OpenAIBaseTextAdapterOptions {}
+export interface BytePlusTextConfig<
+  TProviderOptions = BytePlusTextProviderOptions,
+>
+  extends
+    BytePlusArkConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Re-export of the public provider options type.
@@ -76,8 +86,8 @@ export type { BytePlusTextProviderOptions } from '../text/text-provider-options'
  *
  * Tree-shakeable adapter for the Seed / GLM / DeepSeek / gpt-oss chat models
  * on BytePlus ModelArk. Ark serves an OpenAI-compatible Chat Completions
- * endpoint, so this drives the OpenAI SDK against Ark's `baseURL` — the same
- * pattern as `ai-groq` and `ai-grok`.
+ * endpoint, so this drives an OpenAI-compatible client against Ark's
+ * `baseURL`, the same pattern as `ai-groq` and `ai-grok`.
  *
  * Three Ark behaviours are handled on top of the shared base:
  *
@@ -136,12 +146,15 @@ export class BytePlusTextAdapter<
   override readonly inputModalities =
     BYTEPLUS_MODEL_INPUT_MODALITIES[this.model]
 
-  constructor(config: BytePlusTextConfig, model: TModel) {
+  constructor(
+    { defaultModelOptions, ...config }: BytePlusTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     super(
       model,
       'byteplus',
-      new OpenAI(withBytePlusArkDefaults(config)),
-      config,
+      createOpenAIClient(withBytePlusArkDefaults(config)),
+      { ...config, defaultModelOptions },
     )
   }
 
@@ -579,7 +592,7 @@ export function createBytePlusText<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<BytePlusTextConfig, 'apiKey'>,
+  config?: Omit<BytePlusTextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): BytePlusTextAdapter<TModel> {
   return new BytePlusTextAdapter({ apiKey, ...config }, model)
 }
@@ -605,7 +618,7 @@ export function byteplusText<
   TModel extends (typeof BYTEPLUS_CHAT_MODELS)[number],
 >(
   model: TModel,
-  config?: Omit<BytePlusTextConfig, 'apiKey'>,
+  config?: Omit<BytePlusTextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): BytePlusTextAdapter<TModel> {
   const apiKey = getBytePlusArkApiKeyFromEnv()
   return createBytePlusText(model, apiKey, config)

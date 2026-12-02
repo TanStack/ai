@@ -19,6 +19,7 @@ import {
 import { assertUniqueToolNames } from '@tanstack/ai/adapter-internals'
 import { interactionsThinking } from '../../text/reasoning'
 import { GEMINI_MODEL_REASONING } from '../../model-meta'
+import { buildGeminiInteractionsUsage } from '../../usage'
 import {
   prepareGeminiMessagesForReplay,
   withGeminiSource,
@@ -34,13 +35,15 @@ import type {
   StructuredOutputOptions,
   StructuredOutputResult,
 } from '@tanstack/ai/adapters'
-import type { GoogleGenAI, Interactions } from '@google/genai'
+import type { Interactions } from '@google/genai'
+import type { GeminiClient } from '../../client/index'
 import type {
   ContentPart,
   Modality,
   ModelMessage,
   AdapterYieldChunk,
   TextOptions,
+  TokenUsage,
   Tool,
 } from '@tanstack/ai'
 
@@ -56,7 +59,15 @@ import type { GeminiClientConfig } from '../../utils/client'
 type Interaction = Interactions.Interaction
 type InteractionSSEEvent = Interactions.InteractionSSEEvent
 
-export type GeminiTextInteractionsConfig = GeminiClientConfig
+export type GeminiTextInteractionsConfig = GeminiClientConfig & {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full. `previous_interaction_id` names one earlier response, so it is
+   * per call only.
+   */
+  defaultModelOptions?: Omit<ResolveProviderOptions, 'previous_interaction_id'>
+}
 
 export type GeminiTextInteractionsProviderOptions =
   ExternalTextInteractionsProviderOptions
@@ -213,7 +224,7 @@ export class GeminiTextInteractionsAdapter<
   // Consumes Gemini Files API references (geminiFiles()) as content `uri`s.
   override readonly supportsFileSources = true
 
-  private readonly client: GoogleGenAI
+  private readonly client: GeminiClient
   // Tracks the most recent server-assigned interaction id per threadId
   // so the adapter can chain follow-up calls on the same thread without
   // the caller having to thread the id manually. Two callers rely on
@@ -230,8 +241,20 @@ export class GeminiTextInteractionsAdapter<
   // immediately so a failed turn never chains into the next one.
   private readonly interactionIdByThread = new Map<string, string>()
 
-  constructor(config: GeminiTextInteractionsConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTextInteractionsConfig,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'
@@ -457,6 +480,7 @@ export class GeminiTextInteractionsAdapter<
       },
     }
 
+    let usage: TokenUsage | undefined
     try {
       logger.request(
         `activity=chat provider=gemini-text-interactions model=${this.model} messages=${chatOptions.messages.length} tools=${chatOptions.tools?.length ?? 0} stream=false`,
@@ -470,6 +494,7 @@ export class GeminiTextInteractionsAdapter<
         request as Parameters<typeof this.client.interactions.create>[0],
         { signal: abortSignalFromOptions(chatOptions) },
       )) as Interaction
+      usage = buildGeminiInteractionsUsage(result.usage)
 
       const rawText = extractTextFromInteraction(result)
 
@@ -491,6 +516,7 @@ export class GeminiTextInteractionsAdapter<
         rawText,
         ...(result.id && { responseId: result.id }),
         ...(result.model && { model: result.model }),
+        ...(usage && { usage }),
       }
     } catch (error) {
       logger.errors('gemini-text-interactions.structuredOutput fatal', {
@@ -498,12 +524,16 @@ export class GeminiTextInteractionsAdapter<
         source: 'gemini-text-interactions.structuredOutput',
       })
       // Preserve the original error as `cause` so the stack trace and any
-      // SDK-attached status/code/headers survive for Sentry dedup.
-      throw new Error(
-        error instanceof Error
-          ? error.message
-          : 'An unknown error occurred during structured output generation.',
-        { cause: error },
+      // SDK-attached status/code/headers survive for Sentry dedup. The
+      // usage rides along because the provider already billed the tokens.
+      throw Object.assign(
+        new Error(
+          error instanceof Error
+            ? error.message
+            : 'An unknown error occurred during structured output generation.',
+          { cause: error },
+        ),
+        usage && { usage },
       )
     }
   }
@@ -613,6 +643,7 @@ export class GeminiTextInteractionsAdapter<
           runId,
           'Gemini Interactions structured-output stream contained no content',
           'empty-response',
+          finished.usage,
         )
         return
       }
@@ -628,6 +659,7 @@ export class GeminiTextInteractionsAdapter<
             'Gemini Interactions structured-output stream',
           ),
           'parse-error',
+          finished.usage,
         )
         return
       }
@@ -678,6 +710,10 @@ function interactionsStructuredStreamError(
   runId: string,
   message: string,
   code: string,
+  usage?: Extract<
+    AdapterYieldChunk,
+    { type: typeof EventType.RUN_ERROR }
+  >['usage'],
 ): Extract<AdapterYieldChunk, { type: typeof EventType.RUN_ERROR }> {
   return {
     type: EventType.RUN_ERROR,
@@ -687,6 +723,7 @@ function interactionsStructuredStreamError(
     message,
     code,
     error: { message, code },
+    ...(usage && { usage }),
   }
 }
 
@@ -1696,6 +1733,7 @@ async function* translateInteractionEvents(
         yield* closeOpenState()
 
         const status = event.interaction.status
+        const usage = buildGeminiInteractionsUsage(event.interaction.usage)
         if (statusIsError(status)) {
           const message = `Gemini Interactions ${status}: the interaction ended without a usable response.`
           logger.errors(
@@ -1714,11 +1752,11 @@ async function* translateInteractionEvents(
             message,
             code: status,
             error: { message, code: status },
+            ...(usage && { usage }),
           }
           return
         }
 
-        const usage = event.interaction.usage
         const finishReason = statusToFinishReason(status, sawFunctionCall)
 
         if (interactionId) {
@@ -1744,13 +1782,7 @@ async function* translateInteractionEvents(
           model,
           timestamp,
           finishReason,
-          usage: usage
-            ? {
-                promptTokens: usage.total_input_tokens ?? 0,
-                completionTokens: usage.total_output_tokens ?? 0,
-                totalTokens: usage.total_tokens ?? 0,
-              }
-            : undefined,
+          usage,
         }
         return
       }

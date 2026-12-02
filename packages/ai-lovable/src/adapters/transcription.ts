@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { base64ToArrayBuffer, generateId } from '@tanstack/ai-utils'
@@ -14,6 +14,7 @@ import type {
   TranscriptionResult,
 } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type { LovableTranscriptionModel } from '../model-meta'
 import type { LovableTranscriptionProviderOptions } from '../audio/transcription-provider-options'
 import type { LovableClientConfig } from '../utils/client'
@@ -22,14 +23,29 @@ function isPlainFormat(format: string): format is 'json' | 'text' {
   return format === 'json' || format === 'text'
 }
 
-export interface LovableTranscriptionConfig extends LovableClientConfig {}
+export interface LovableTranscriptionConfig extends LovableClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: LovableTranscriptionProviderOptions
+}
 
 function buildTranscriptionUsage(
   response?: OpenAI_SDK.Audio.TranscriptionCreateResponse,
 ): TokenUsage | undefined {
   const usage = response?.usage
-  if (!usage || usage.type === 'duration') {
+  if (!usage) {
     return undefined
+  }
+  if (usage.type === 'duration') {
+    return {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      billed: { quantity: usage.seconds, unit: 'seconds' },
+    }
   }
 
   const result: TokenUsage = {
@@ -65,11 +81,14 @@ export class LovableTranscriptionAdapter<
 > {
   readonly name = 'lovable' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
-  constructor(config: LovableTranscriptionConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(withLovableDefaults(config))
+  constructor(
+    { defaultModelOptions, ...config }: LovableTranscriptionConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withLovableDefaults(config))
   }
 
   async transcribe(

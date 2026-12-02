@@ -4,15 +4,14 @@
  * sandbox paths (default workdir `/vercel/sandbox`).
  *
  * Vercel's `runCommand` executes a program directly (no implicit shell), so we
- * run shell command strings as `sh -c "<command>"`. fs is implemented over that
- * exec with chunked base64 piping (binary-safe); the runtime image provides
- * `sh`, `base64`, and coreutils.
+ * run shell command strings as `sh -c "<command>"`. fs writes go through the
+ * SDK's `writeFiles` upload; the other fs calls run over that exec, and the
+ * runtime image provides `sh`, `base64`, and coreutils.
  */
 import {
   UnsupportedCapabilityError,
   createExecBackedGit,
 } from '@tanstack/ai-sandbox'
-import { fsWriteCommands } from './fs-write'
 import type { Command, Sandbox } from '@vercel/sandbox'
 import type {
   ExecResult,
@@ -173,7 +172,8 @@ export class VercelHandle implements SandboxHandle {
       spawn: (command, opts) => this.spawnProcess(command, opts),
     }
 
-    // The native file calls take no abort signal, so each call checks it first.
+    // The exec-backed file calls take no abort signal, so each call checks it
+    // first. `write` also passes the signal to `writeFiles`.
     this.fs = {
       read: async (p, o) => {
         o?.signal?.throwIfAborted()
@@ -189,10 +189,21 @@ export class VercelHandle implements SandboxHandle {
       },
       write: async (p, data, o) => {
         o?.signal?.throwIfAborted()
-        for (const command of fsWriteCommands(this.abs(p), data)) {
-          const r = await this.exec(command)
-          if (r.exitCode !== 0)
-            throw new Error(`write failed: ${r.stderr.trim()}`)
+        // One upload, whatever the size. `writeFiles` resolves a relative path
+        // against the sandbox's own cwd, not `workdir`, so resolve it here.
+        const target = this.abs(p)
+        const path = target.startsWith('/')
+          ? target
+          : `${this.workdir}/${target}`
+        try {
+          await this.sandbox.writeFiles([{ path, content: data }], {
+            signal: o?.signal,
+          })
+        } catch (error) {
+          if (o?.signal?.aborted) throw error
+          // The SDK error says only "Status code N is not ok". Name the path.
+          const reason = error instanceof Error ? error.message : String(error)
+          throw new Error(`write failed: ${path}: ${reason}`, { cause: error })
         }
       },
       list: async (p, o) => {

@@ -1,5 +1,8 @@
-import OpenAI from 'openai'
-import { OpenAIBaseResponsesTextAdapter } from '@tanstack/openai-base'
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
+import {
+  OpenAIBaseResponsesTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import {
   isBedrockOpenAIContextOverflow,
   withBedrockDefaults,
@@ -20,8 +23,13 @@ import type {
 import type { ExternalResponsesProviderOptions } from '../text/responses-provider-options'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 
-export interface BedrockResponsesConfig
-  extends BedrockClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface BedrockResponsesConfig<
+  TProviderOptions = ExternalResponsesProviderOptions,
+>
+  extends
+    BedrockClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 export type { ExternalResponsesProviderOptions as BedrockResponsesProviderOptions } from '../text/responses-provider-options'
 
@@ -38,7 +46,7 @@ type ResolveToolCapabilities<TModel extends string> =
 
 /**
  * Bedrock Responses adapter. Drives mantle's OpenAI-compatible `/responses`
- * endpoint via the OpenAI SDK (`client.responses.create`) — the same base
+ * endpoint via the OpenAI-compatible client (`client.responses.create`) — the same base
  * class ai-openai's `openaiText` uses. Responses is mantle-only, so the
  * constructor forces the mantle baseURL.
  */
@@ -69,13 +77,20 @@ export class BedrockResponsesTextAdapter<
   override readonly provider = 'amazon-bedrock'
   override readonly inputModalities = BEDROCK_MODEL_INPUT_MODALITIES[this.model]
 
-  constructor(config: BedrockResponsesConfig, model: TModel) {
+  constructor(
+    {
+      defaultModelOptions,
+      ...config
+    }: BedrockResponsesConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     // Responses is mantle-only — force the mantle base URL (an explicit
     // config.baseURL still wins, e.g. E2E pointing at aimock).
     const options = withBedrockDefaults(config, 'mantle', model)
-    super(model, 'bedrock-responses', new OpenAI(options), {
+    super(model, 'bedrock-responses', createOpenAIClient(options), {
       ...config,
       fetch: options.fetch,
+      defaultModelOptions,
     })
   }
 

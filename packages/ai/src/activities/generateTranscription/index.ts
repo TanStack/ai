@@ -7,6 +7,7 @@
 
 import { aiEventClient } from '@tanstack/ai-event-client'
 import { streamGenerationResult } from '../stream-generation-result.js'
+import { withDefaultModelOptions } from '../default-model-options'
 import { resolveDebugOption } from '../../logger/resolve'
 import {
   applyGenerationResultTransforms,
@@ -224,6 +225,8 @@ async function runGenerateTranscription<
 >(
   options: TranscriptionActivityOptions<TAdapter, boolean>,
 ): Promise<TranscriptionResult> {
+  // Merge the adapter defaults once here, so middleware, devtools events and
+  // the adapter all read the same value.
   const {
     adapter,
     stream: _stream,
@@ -234,7 +237,7 @@ async function runGenerateTranscription<
     timeout,
     abortSignal: callerAbortSignal,
     ...rest
-  } = options
+  } = withDefaultModelOptions(options)
   const model = adapter.model
   const requestId = createId('transcription')
   const startTime = Date.now()
@@ -250,6 +253,7 @@ async function runGenerateTranscription<
 
   const mwCtx = createGenerationContext({
     requestId,
+    signal: abortControls.signal,
     activity: 'transcription',
     provider: adapter.name,
     model,
@@ -313,7 +317,16 @@ async function runGenerateTranscription<
       { hasText: !!result.text },
     )
 
-    if (result.usage) await runGenerationUsage(middleware, mwCtx, result.usage)
+    if (result.usage) {
+      aiEventClient.emit('transcription:usage', {
+        requestId,
+        model,
+        usage: result.usage,
+        modelOptions: rest.modelOptions as Record<string, unknown> | undefined,
+        timestamp: Date.now(),
+      })
+      await runGenerationUsage(middleware, mwCtx, result.usage)
+    }
     await runGenerationFinish(middleware, mwCtx, {
       duration,
       usage: result.usage,

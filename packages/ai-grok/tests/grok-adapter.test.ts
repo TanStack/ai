@@ -16,18 +16,17 @@ import type { AdapterYieldChunk, Tool } from '@tanstack/ai'
 
 const testLogger = resolveDebugOption(false)
 
-vi.mock('openai', () => {
-  return {
-    default: class {
-      responses = {
-        create: vi.fn(),
-      }
-      images = {
-        generate: vi.fn(),
-      }
+vi.mock('@tanstack/openai-base', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/openai-base')>()),
+  createOpenAIClient: () => ({
+    responses: {
+      create: vi.fn(),
     },
-  }
-})
+    images: {
+      generate: vi.fn(),
+    },
+  }),
+}))
 
 function createAsyncIterable<T>(chunks: Array<T>): AsyncIterable<T> {
   return {
@@ -518,6 +517,7 @@ describe('Grok adapters', () => {
 
       expect(mockGenerate).toHaveBeenCalledWith(
         expect.objectContaining({ model: 'grok-imagine-image', prompt }),
+        expect.anything(),
       )
     })
 
@@ -541,6 +541,7 @@ describe('Grok adapters', () => {
           aspect_ratio: '16:9',
           resolution: '2k',
         }),
+        expect.anything(),
       )
       expect(mockGenerate.mock.calls[0]![0]).not.toHaveProperty('size')
     })
@@ -568,7 +569,132 @@ describe('Grok adapters', () => {
           aspect_ratio: '16:9',
           quality: 'low',
         }),
+        expect.anything(),
       )
+    })
+
+    it.each([
+      { size: '21:9', expected: { aspect_ratio: '21:9' } },
+      { size: '5:2', expected: { aspect_ratio: '5:2' } },
+      {
+        size: '21:9_1.5k',
+        expected: { aspect_ratio: '21:9', resolution: '1.5k' },
+      },
+      {
+        size: '16:9_1.5k',
+        expected: { aspect_ratio: '16:9', resolution: '1.5k' },
+      },
+    ] as const)(
+      'sends size $size for grok-imagine-image-2.0',
+      async ({ size, expected }) => {
+        const adapter = createGrokImage(
+          'grok-imagine-image-2.0',
+          'test-api-key',
+        )
+        const mockGenerate = vi.fn().mockResolvedValue({
+          data: [{ url: 'https://example.com/out.png' }],
+        })
+        ;(adapter as any).client = { images: { generate: mockGenerate } }
+
+        await generateImage({
+          threadId: 'thread-1',
+          adapter,
+          prompt: 'A skyline',
+          size,
+        })
+
+        expect(mockGenerate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: 'grok-imagine-image-2.0',
+            ...expected,
+          }),
+          expect.anything(),
+        )
+      },
+    )
+
+    it('passes quality auto and resolution 1.5k through for grok-imagine-image-2.0', async () => {
+      const adapter = createGrokImage('grok-imagine-image-2.0', 'test-api-key')
+      const mockGenerate = vi.fn().mockResolvedValue({
+        data: [{ url: 'https://example.com/out.png' }],
+      })
+      ;(adapter as any).client = { images: { generate: mockGenerate } }
+
+      await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: 'A skyline',
+        modelOptions: { quality: 'auto', resolution: '1.5k' },
+      })
+
+      expect(mockGenerate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: 'grok-imagine-image-2.0',
+          quality: 'auto',
+          resolution: '1.5k',
+        }),
+        expect.anything(),
+      )
+    })
+
+    it.each(['grok-imagine-image', 'grok-imagine-image-quality'] as const)(
+      'keeps rejecting the 2.0-only sizes for %s',
+      async (model) => {
+        const adapter = createGrokImage(model, 'test-api-key')
+        const mockGenerate = vi.fn()
+        ;(adapter as any).client = { images: { generate: mockGenerate } }
+
+        for (const size of ['21:9', '5:2', '16:9_1.5k']) {
+          await expect(
+            adapter.generateImages({
+              model,
+              prompt: 'A skyline',
+              size,
+              logger: testLogger,
+            }),
+          ).rejects.toThrow(
+            `Size "${size}" is not supported by model "${model}". ` +
+              'Expected an aspect ratio (1:1, 3:4, 4:3, 9:16, 16:9, 2:3, 3:2, 9:19.5, 19.5:9, 9:20, 20:9, 1:2, 2:1, auto) ' +
+              'optionally suffixed with a resolution ("16:9_2k"; resolutions: 1k, 2k).',
+          )
+        }
+        expect(mockGenerate).not.toHaveBeenCalled()
+      },
+    )
+
+    it('types the 2.0-only sizes and options for grok-imagine-image-2.0 only', () => {
+      const _typeCheck = () => {
+        void generateImage({
+          threadId: 'thread-1',
+          adapter: createGrokImage('grok-imagine-image', 'test-api-key'),
+          prompt: 'A skyline',
+          // @ts-expect-error 21:9 is a grok-imagine-image-2.0 aspect ratio
+          size: '21:9',
+        })
+        void generateImage({
+          threadId: 'thread-1',
+          adapter: createGrokImage('grok-imagine-image', 'test-api-key'),
+          prompt: 'A skyline',
+          // @ts-expect-error 1.5k is a grok-imagine-image-2.0 resolution
+          size: '16:9_1.5k',
+        })
+        void generateImage({
+          threadId: 'thread-1',
+          adapter: createGrokImage('grok-imagine-image', 'test-api-key'),
+          prompt: 'A skyline',
+          // @ts-expect-error 1.5k is a grok-imagine-image-2.0 resolution
+          modelOptions: { resolution: '1.5k' },
+        })
+        void generateImage({
+          threadId: 'thread-1',
+          adapter: createGrokImage('grok-imagine-image-2.0', 'test-api-key'),
+          prompt: 'A skyline',
+          // @ts-expect-error xAI documents low, medium and auto only
+          modelOptions: { quality: 'high' },
+        })
+      }
+
+      expect(_typeCheck).toBeInstanceOf(Function)
     })
   })
 

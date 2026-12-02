@@ -154,6 +154,40 @@ const stream = chat({
 });
 ```
 
+### Route every call the same way
+
+Pass `defaultModelOptions` to the adapter. Every `chat()` call with this adapter sends them. This adapter asks OpenRouter for the provider with the lowest latency:
+
+```typescript group=default-model-options
+import { chat } from "@tanstack/ai";
+import { openRouterText } from "@tanstack/ai-openrouter";
+
+const adapter = openRouterText("openai/gpt-6.1-sol", {
+  defaultModelOptions: {
+    provider: { sort: "latency", preferredMaxLatency: { p90: 2.5 } },
+  },
+});
+
+const stream = chat({
+  adapter,
+  messages: [{ role: "user", content: "Hello!" }],
+  threadId: "thread-1",
+});
+```
+
+A call can still set its own `modelOptions`. A key that the call sets replaces the default key in full. This call sends `provider: { only: ["openai"] }`, with no `sort`:
+
+```typescript group=default-model-options
+const fromOpenAI = chat({
+  adapter,
+  messages: [{ role: "user", content: "Hello!" }],
+  threadId: "thread-2",
+  modelOptions: { provider: { only: ["openai"] } },
+});
+```
+
+`openRouterResponsesText()` takes the same `defaultModelOptions` option.
+
 For all the `provider` fields, model variants such as `:free`, and plugins, see [OpenRouter: Advanced](./openrouter-advanced#provider-preferences).
 
 ## Provider tools
@@ -225,7 +259,7 @@ For a React and TanStack Start walkthrough with `useGenerateImage`, see [Generat
 
 ## Video
 
-`openRouterVideo` makes videos with Seedance, Veo 3.1, Wan, Kling, and more, through the async video API of OpenRouter (`POST /api/v1/videos`). Video generation is experimental. For the full server and client code, see [OpenRouter: Advanced](./openrouter-advanced#video-generation).
+`openRouterVideo` makes videos with Seedance, Veo 3.1, Wan, Kling, and more, through the async video API of OpenRouter (`POST /api/v1/videos`). For the full server and client code, see [OpenRouter: Advanced](./openrouter-advanced#video-generation).
 
 ## Reranking
 
@@ -293,6 +327,27 @@ console.log(result.meta.usage);
 - `result.meta.provider`: the upstream provider that served the request.
 
 Known ids: `~typesafe/jev-latest`, `typesafe/jev-1.13`, `typesafe/jev-1.13.0`. See the [Evaluate guide](../evaluate/evaluate).
+
+When OpenRouter sends an error response, the thrown error has the HTTP status code in `status`. A rate limit (429) needs a retry, but a bad key (401) does not:
+
+```typescript
+import { decide, boolean } from "@tanstack/ai";
+import { openRouterDecider } from "@tanstack/ai-openrouter";
+
+try {
+  await decide({
+    adapter: openRouterDecider("~typesafe/jev-latest"),
+    state: { body: "Please refund the extra payment." },
+    questions: {
+      refund: boolean({ instructions: "Is the customer asking for a refund?" }),
+    },
+  });
+} catch (error) {
+  if (error instanceof Error && "status" in error && error.status === 429) {
+    // Rate limited. Wait, then call decide() again.
+  }
+}
+```
 
 ## Summarization
 

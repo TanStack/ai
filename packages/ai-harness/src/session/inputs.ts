@@ -44,7 +44,8 @@ import type { QueuedTurn, WaitingSteer } from './types'
  * How `accept` took an input. `offered`: another host owns the log, and the
  * input waits for that host in the input lane of the log. `refused`: the
  * `acceptInput` hook of the host refused it, with this reason. Nothing is
- * stored.
+ * stored. `rejected`: the input and `harness.input.rejected` landed in one
+ * append, with this reason.
  */
 export type Admission =
   | 'new'
@@ -54,6 +55,7 @@ export type Admission =
   | 'offered'
   | 'deleted'
   | { refused: string }
+  | { rejected: string }
 
 /** What `accept` stores with an input besides the input itself. */
 interface AcceptOptions {
@@ -74,6 +76,12 @@ interface AcceptOptions {
   offer?: () => Promise<OfferedHarnessInput>
   /** More records for the append of a new input. */
   records?: Array<HarnessRecord>
+  /**
+   * Called once the input is new, before its append. A reason stores
+   * `harness.input.rejected` in that same append and returns
+   * `{ rejected: reason }`. Turn records are left out.
+   */
+  rejectIf?: (input: HarnessInput) => string | undefined
 }
 
 /** The offer that the next `accept` applies. See `applyOffer`. */
@@ -118,6 +126,12 @@ export abstract class SessionInputs<
   private pendingCheck: InputCheck | undefined
   /** The offer that the next `accept` applies. See `applyOffer`. */
   private applying: ApplyingOffer | undefined
+  /**
+   * The last `accept` with `rejectIf` while it is in flight. The next one
+   * decides after it. `undefined` when none is in flight, so a lone input
+   * decides at once.
+   */
+  private deciding: Promise<void> | undefined
   /** The drain of the input lane that runs. See `drainOffers`. */
   private draining: Promise<void> | undefined
   /** An offer came while the drain ran: the drain reads the lane again. */
@@ -307,7 +321,7 @@ export abstract class SessionInputs<
     const { admission, input } = await this.accept(
       inputId,
       { op: 'append', records: [...records] },
-      user ?? this.user,
+      this.actor(user),
     )
     if (admission !== 'new') return this.duplicateReceipt(inputId, admission)
     // `acceptInput` can change the records.
@@ -625,17 +639,49 @@ export abstract class SessionInputs<
    * tick is a duplicate too. `user` is who sent it. The access check of
    * a `checked` call runs first: a refused input is not stored, and the
    * error rejects this call. The `turn` record goes in the append of the
-   * input, so a crash keeps both or neither.
+   * input, so a crash keeps both or neither. A rejection from `rejectIf`
+   * is in that append too: the receipt waits until the log has it.
    *
    * When another host owns the log, the input goes to that host through the
    * input lane (`offered`). An input from the lane (see `applyOffer`)
    * consumes its offer in the same append.
+   *
+   * Calls with `rejectIf` decide in call order. Each one decides after the
+   * previous one is stored and its caller ran: the caller reacts to the
+   * returned promise before the next decision runs, so a turn that the
+   * previous input queued is seen.
    */
-  protected async accept<TInput extends HarnessInput>(
+  protected accept<TInput extends HarnessInput>(
     inputId: string,
     input: TInput,
-    user = this.user,
+    user: HarnessUser | undefined,
     options: AcceptOptions = {},
+  ): Promise<{ admission: Admission; input: TInput }> {
+    if (!options.rejectIf) {
+      return this.acceptAfter(undefined, inputId, input, user, options)
+    }
+    const previous = this.deciding
+    const accepted = this.acceptAfter(previous, inputId, input, user, options)
+    // ponytail: one chain per session. The appends of these inputs do not
+    // overlap. Track what is in flight if that gets too slow.
+    const settled = accepted.then(
+      () => {},
+      () => {},
+    )
+    this.deciding = settled
+    // Runs after the caller reacted to `accepted`, so it is safe to clear.
+    void settled.then(() => {
+      if (this.deciding === settled) this.deciding = undefined
+    })
+    return accepted
+  }
+
+  private async acceptAfter<TInput extends HarnessInput>(
+    previous: Promise<void> | undefined,
+    inputId: string,
+    input: TInput,
+    user: HarnessUser | undefined,
+    options: AcceptOptions,
   ): Promise<{ admission: Admission; input: TInput }> {
     // Before the first `await`: only this call takes them.
     const offer = this.applying?.inputId === inputId ? this.applying : undefined
@@ -653,9 +699,15 @@ export abstract class SessionInputs<
         user,
         options,
         offer,
+        previous,
       })
       // A retry with the input as its caller sent it is the same input.
-      if (admission === 'new' && accepted !== input) {
+      // A rejection stores `accepted`, so the caller's payload is screened
+      // the same way.
+      const wasStored =
+        admission === 'new' ||
+        (typeof admission === 'object' && 'rejected' in admission)
+      if (wasStored && accepted !== input) {
         this.inputRecords.screened.set(
           inputId,
           inputKey(input, storedUser(user).user),
@@ -687,12 +739,14 @@ export abstract class SessionInputs<
     user,
     options,
     offer,
+    previous,
   }: {
     inputId: string
     input: HarnessInput
     user: HarnessUser | undefined
     options: AcceptOptions
     offer: ApplyingOffer | undefined
+    previous: Promise<void> | undefined
   }): Promise<Admission> {
     const sender = storedUser(user)
     const traced =
@@ -712,11 +766,20 @@ export abstract class SessionInputs<
     // for the next owner.
     if (this.closing && WORK_OPS.has(input.op)) return 'closed'
     this.admitted.set(inputId, inputKey(input, sender.user))
+    // The previous input with `rejectIf` is stored and applied first. See
+    // `accept`.
+    if (previous) await previous
+    // Before the append, so the decision and the record are one batch.
+    // A crash then leaves the input absent, or rejected, never pending.
+    const reason = options.rejectIf?.(input)
     try {
-      const records = [
-        ...(options.turn ? turnRecords(inputId, options.turn) : []),
-        ...(options.records ?? []),
-      ]
+      const records =
+        reason !== undefined
+          ? [{ type: 'harness.input.rejected' as const, inputId, reason }]
+          : [
+              ...(options.turn ? turnRecords(inputId, options.turn) : []),
+              ...(options.records ?? []),
+            ]
       await this.writer.append(
         [
           {
@@ -742,15 +805,11 @@ export abstract class SessionInputs<
     }
     // An input with no work to run (a cancel, a setting) ends once stored.
     if (!WORK_OPS.has(input.op)) this.inputRecords.end(inputId)
-    this.feed.publish(
-      'session',
-      // The feed scrubs the session's secrets from the message.
-      customEvent(HARNESS_EVENTS.inputAccepted, {
-        inputId,
-        op: input.op,
-        ...('message' in input ? { message: input.message } : {}),
-      }),
-    )
+    this.publishAccepted(inputId, input)
+    if (reason !== undefined) {
+      this.recordRejection(inputId, reason)
+      return { rejected: reason }
+    }
     return 'new'
   }
 
@@ -948,156 +1007,173 @@ export abstract class SessionInputs<
         () => {},
       )
     }
-    switch (input.op) {
-      case 'prompt':
-        ignore(
-          this.sendForRun(input.message, {
-            ...sent,
-            ...turn,
-            ...(input.busy ? { busy: input.busy } : {}),
-            ...(input.as ? { as: input.as } : {}),
-            ...run,
-            ...traced,
-          }),
-        )
-        return
-      case 'continue':
-        ignore(session.continueWithoutMessage({ ...sent, ...turn }))
-        return
-      case 'steer':
-        ignore(
-          session.send(input.message, {
-            ...sent,
-            ...turn,
-            ...traced,
-            mode: 'steer',
-          }),
-        )
-        return
-      case 'followUp':
-        ignore(
-          this.startTurn(input, {
-            ...sent,
-            ...turn,
-            ...traced,
-            mode: 'followUp',
-            ...(input.wake ? { wake: true } : {}),
-          }),
-        )
-        return
-      case 'resolve':
-        ignore(this.resolveForRun({ resume: input.resume, ...sent, ...run }))
-        return
-      case 'reset':
-        ignore(session.reset({ note: input.note, ...sent }))
-        return
-      case 'configure':
-        ignore(
-          session.updateThreadSettings({ settings: input.settings, ...sent }),
-        )
-        return
-      case 'agentMessage':
-        ignore(
-          session.send(input.message, {
-            ...sent,
-            to: input.operationId,
-            mode: input.mode,
-          }),
-        )
-        return
-      case 'agent':
-        ignore(
-          this.runAgent(input.agent, input.input, {
-            ...asUser,
-            ...(input.detached ? { startTurnWhenDone: true } : {}),
-            ...(input.runAgainAfterCrash ? { runAgainAfterCrash: true } : {}),
-            ...(input.addResultNote === false ? { addResultNote: false } : {}),
-            offered: { inputId, ...run },
-          }),
-        )
-        return
-      case 'cancel':
-        ignore(
-          session.cancel({
-            operationId: input.operationId,
-            inputId,
-            ...asUser,
-          }),
-        )
-        return
-      case 'cancelInput':
-        ignore(
-          this.applyCancelInput({
-            inputId: input.inputId,
-            controlId: inputId,
-            ...asUser,
-          }),
-        )
-        return
-      case 'setDelivery':
-        ignore(
-          this.applySetDelivery({
-            inputId: input.inputId,
-            delivery: input.delivery,
-            controlId: inputId,
-            ...asUser,
-          }),
-        )
-        return
-      case 'command':
-        ignore(
-          session.runCommand({
-            name: input.name,
-            input: input.input,
-            inputId,
-            ...asUser,
-          }),
-        )
-        return
-      case 'answer':
-        ignore(
-          this.applyAnswer({
-            questionId: input.questionId,
-            value: input.value,
-            ...(input.ref !== undefined ? { ref: input.ref } : {}),
-            controlId: inputId,
-            ...asUser,
-          }),
-        )
-        return
-      case 'config':
-        ignore(
-          this.applyConfig({
-            key: input.key,
-            value: input.value,
-            controlId: inputId,
-            ...asUser,
-          }),
-        )
-        return
-      case 'tool':
-        ignore(
-          session.runTool({
-            name: input.name,
-            // Wire args are unknown here. The tool's input schema checks them.
-            args: input.args as never,
-            inputId,
-            ...asUser,
-            ...(input.meta ? { meta: input.meta } : {}),
-          }),
-        )
-        return
-      case 'append':
-        // Only an append with an input id is an input that a host offers.
-        ignore(
-          session.appendRecords({ records: input.records, inputId, ...asUser }),
-        )
-        return
-      case 'revert':
-      case 'unrevert':
-      case 'background':
-        // These run only where they are called. No host offers them.
-        return
+    // A host with access does not run an input that names no user.
+    if (!user && this.hasAccess) {
+      ignore(this.refuseOffer(inputId, 'no_user'))
+      return
+    }
+    // Set before the switch: each call reads `actor` before its first await.
+    this.anonymousOffer = !user
+    try {
+      switch (input.op) {
+        case 'prompt':
+          ignore(
+            this.sendForRun(input.message, {
+              ...sent,
+              ...turn,
+              ...(input.busy ? { busy: input.busy } : {}),
+              ...(input.as ? { as: input.as } : {}),
+              ...run,
+              ...traced,
+            }),
+          )
+          return
+        case 'continue':
+          ignore(session.continueWithoutMessage({ ...sent, ...turn }))
+          return
+        case 'steer':
+          ignore(
+            session.send(input.message, {
+              ...sent,
+              ...turn,
+              ...traced,
+              mode: 'steer',
+            }),
+          )
+          return
+        case 'followUp':
+          ignore(
+            this.startTurn(input, {
+              ...sent,
+              ...turn,
+              ...traced,
+              mode: 'followUp',
+              ...(input.wake ? { wake: true } : {}),
+            }),
+          )
+          return
+        case 'resolve':
+          ignore(this.resolveForRun({ resume: input.resume, ...sent, ...run }))
+          return
+        case 'reset':
+          ignore(session.reset({ note: input.note, ...sent }))
+          return
+        case 'configure':
+          ignore(
+            session.updateThreadSettings({ settings: input.settings, ...sent }),
+          )
+          return
+        case 'agentMessage':
+          ignore(
+            session.send(input.message, {
+              ...sent,
+              to: input.operationId,
+              mode: input.mode,
+            }),
+          )
+          return
+        case 'agent':
+          ignore(
+            this.runAgent(input.agent, input.input, {
+              ...asUser,
+              ...(input.detached ? { startTurnWhenDone: true } : {}),
+              ...(input.runAgainAfterCrash ? { runAgainAfterCrash: true } : {}),
+              ...(input.addResultNote === false
+                ? { addResultNote: false }
+                : {}),
+              offered: { inputId, ...run },
+            }),
+          )
+          return
+        case 'cancel':
+          ignore(
+            session.cancel({
+              operationId: input.operationId,
+              inputId,
+              ...asUser,
+            }),
+          )
+          return
+        case 'cancelInput':
+          ignore(
+            this.applyCancelInput({
+              inputId: input.inputId,
+              controlId: inputId,
+              ...asUser,
+            }),
+          )
+          return
+        case 'setDelivery':
+          ignore(
+            this.applySetDelivery({
+              inputId: input.inputId,
+              delivery: input.delivery,
+              controlId: inputId,
+              ...asUser,
+            }),
+          )
+          return
+        case 'command':
+          ignore(
+            session.runCommand({
+              name: input.name,
+              input: input.input,
+              inputId,
+              ...asUser,
+            }),
+          )
+          return
+        case 'answer':
+          ignore(
+            this.applyAnswer({
+              questionId: input.questionId,
+              value: input.value,
+              ...(input.ref !== undefined ? { ref: input.ref } : {}),
+              controlId: inputId,
+              ...asUser,
+            }),
+          )
+          return
+        case 'config':
+          ignore(
+            this.applyConfig({
+              key: input.key,
+              value: input.value,
+              controlId: inputId,
+              ...asUser,
+            }),
+          )
+          return
+        case 'tool':
+          ignore(
+            session.runTool({
+              name: input.name,
+              // Wire args are unknown here. The tool's input schema checks them.
+              args: input.args as never,
+              inputId,
+              ...asUser,
+              ...(input.meta ? { meta: input.meta } : {}),
+            }),
+          )
+          return
+        case 'append':
+          // Only an append with an input id is an input that a host offers.
+          ignore(
+            session.appendRecords({
+              records: input.records,
+              inputId,
+              ...asUser,
+            }),
+          )
+          return
+        case 'revert':
+        case 'unrevert':
+        case 'background':
+          // These run only where they are called. No host offers them.
+          return
+      }
+    } finally {
+      this.anonymousOffer = false
     }
   }
 
@@ -1157,11 +1233,28 @@ export abstract class SessionInputs<
     )
   }
 
-  /** Refuse an input. Returns its rejected receipt. */
+  /** Refuse an input that is already in the log. Returns its rejected receipt. */
   protected reject(inputId: string, reason: string) {
     void this.writer
       .append([{ type: 'harness.input.rejected', inputId, reason }])
       .catch(() => {})
+    return this.recordRejection(inputId, reason)
+  }
+
+  /** Tell listeners the input is in the log. The feed scrubs secrets. */
+  private publishAccepted(inputId: string, input: HarnessInput) {
+    this.feed.publish(
+      'session',
+      customEvent(HARNESS_EVENTS.inputAccepted, {
+        inputId,
+        op: input.op,
+        ...('message' in input ? { message: input.message } : {}),
+      }),
+    )
+  }
+
+  /** Keep the rejected receipt and publish it. The log write is the caller's. */
+  private recordRejection(inputId: string, reason: string): Receipt {
     const receipt: Receipt = { inputId, status: 'rejected', reason }
     this.inputRecords.reject(receipt)
     this.feed.publish(
@@ -1177,8 +1270,7 @@ export abstract class SessionInputs<
    * change: the event has `offered`, so only the host that offered the
    * input ends its wait with the refusal.
    */
-  private async refuseOffer(inputId: string) {
-    const reason = 'conflict'
+  private async refuseOffer(inputId: string, reason = 'conflict') {
     await this.writer.append(
       [{ type: 'harness.offer.rejected', inputId, reason }],
       { consumes: [inputId] },
@@ -1332,7 +1424,9 @@ export abstract class SessionInputs<
     admission: Exclude<Admission, 'new'>,
   ): Receipt {
     if (typeof admission === 'object') {
-      return { inputId, status: 'rejected', reason: admission.refused }
+      const reason =
+        'rejected' in admission ? admission.rejected : admission.refused
+      return { inputId, status: 'rejected', reason }
     }
     if (admission !== 'duplicate' && admission !== 'offered') {
       return { inputId, status: 'rejected', reason: admission }

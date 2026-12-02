@@ -1,8 +1,7 @@
-import OpenAI from 'openai'
 import { resolveMediaPrompt } from '@tanstack/ai'
 import { BaseImageAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
-import { buildImagesUsage } from '@tanstack/openai-base'
+import { buildImagesUsage, createOpenAIClient } from '@tanstack/openai-base'
 import { generateId } from '@tanstack/ai-utils'
 import {
   getVercelGatewayApiKeyFromEnv,
@@ -15,6 +14,7 @@ import type {
   ImageGenerationResult,
 } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type {
   VercelGatewayImageModel,
   VercelGatewayImageModelInputModalitiesByName,
@@ -24,7 +24,14 @@ import type {
 import type { VercelGatewayImageProviderOptions } from '../image/image-provider-options'
 import type { VercelGatewayClientConfig } from '../utils/client'
 
-export interface VercelGatewayImageConfig extends VercelGatewayClientConfig {}
+export interface VercelGatewayImageConfig extends VercelGatewayClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: VercelGatewayImageProviderOptions
+}
 
 /**
  * Vercel AI Gateway image adapter.
@@ -43,11 +50,14 @@ export class VercelGatewayImageAdapter<
   override readonly kind = 'image' as const
   readonly name = 'vercel-gateway' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
-  constructor(config: VercelGatewayImageConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(withVercelGatewayDefaults(config))
+  constructor(
+    { defaultModelOptions, ...config }: VercelGatewayImageConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withVercelGatewayDefaults(config))
   }
 
   async generateImages(
@@ -91,10 +101,10 @@ export class VercelGatewayImageAdapter<
         `activity=image provider=${this.name} model=${model} n=${request.n ?? 1} size=${request.size ?? 'default'}`,
         { provider: this.name, model },
       )
-      const response = await this.client.images.generate({
-        ...request,
-        stream: false,
-      })
+      const response = await this.client.images.generate(
+        { ...request, stream: false },
+        { signal: options.abortSignal },
+      )
 
       const images: Array<GeneratedImage> = (response.data ?? []).flatMap(
         (item): Array<GeneratedImage> => {

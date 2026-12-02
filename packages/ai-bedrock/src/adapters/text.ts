@@ -1,5 +1,8 @@
-import OpenAI from 'openai'
-import { OpenAIBaseChatCompletionsTextAdapter } from '@tanstack/openai-base'
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
+import {
+  OpenAIBaseChatCompletionsTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import {
   isBedrockOpenAIContextOverflow,
   withBedrockDefaults,
@@ -19,9 +22,15 @@ import type {
   ResolveProviderOptions,
 } from '../model-meta'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
+import type { ExternalTextProviderOptions } from '../text/text-provider-options'
 
-export interface BedrockTextConfig
-  extends BedrockClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface BedrockTextConfig<
+  TProviderOptions = ExternalTextProviderOptions,
+>
+  extends
+    BedrockClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 export type { ExternalTextProviderOptions as BedrockTextProviderOptions } from '../text/text-provider-options'
 
@@ -38,7 +47,7 @@ type ResolveToolCapabilities<TModel extends string> =
 
 /**
  * Bedrock Chat Completions adapter. Drives Bedrock's OpenAI-compatible
- * `/chat/completions` endpoint via the OpenAI SDK with a baseURL override
+ * `/chat/completions` endpoint via the OpenAI-compatible client with a baseURL override
  * (same pattern as ai-groq). Tool conversion, streaming, structured output,
  * and the agent loop come from the base.
  */
@@ -69,12 +78,16 @@ export class BedrockTextAdapter<
   override readonly provider = 'amazon-bedrock'
   override readonly inputModalities = BEDROCK_MODEL_INPUT_MODALITIES[this.model]
 
-  constructor(config: BedrockTextConfig, model: TModel) {
+  constructor(
+    { defaultModelOptions, ...config }: BedrockTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     // No `forced` -> honors config.endpoint ('runtime' default, 'mantle' allowed).
     const options = withBedrockDefaults(config, undefined, model)
-    super(model, 'bedrock', new OpenAI(options), {
+    super(model, 'bedrock', createOpenAIClient(options), {
       ...config,
       fetch: options.fetch,
+      defaultModelOptions,
     })
   }
 
@@ -127,7 +140,7 @@ function readDeltaReasoning(chunk: unknown): { text: string } | undefined {
 export function createBedrockChat<TModel extends BedrockChatModels>(
   model: TModel,
   apiKey: string,
-  config?: Omit<BedrockTextConfig, 'apiKey'>,
+  config?: Omit<BedrockTextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): BedrockTextAdapter<TModel> {
   return new BedrockTextAdapter({ ...config, apiKey }, model)
 }
