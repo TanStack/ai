@@ -1,0 +1,14 @@
+diff --git a/quickjs/quickjs.c b/quickjs/quickjs.c
+index 766f8bda10ef567f2b79464a2ff04f0fa1298b67..aa46876fab570f3792cacdf2b92f0224c0467651 100644
+--- a/quickjs/quickjs.c
++++ b/quickjs/quickjs.c
+@@ -29368,7 +29368,8 @@ static char *js_default_module_normalize_name(JSContext *ctx,
+         return js_strdup(ctx, name);
+     }
+ 
+-    p = strrchr(base_name, '/');
++    /* TinyCC treats this qualifier warning as an error. base_name is const. */
++    p = (char *)strrchr(base_name, '/');
+     if (p)
+         len = p - base_name;
+     else

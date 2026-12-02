@@ -12,6 +12,7 @@ packageExtensionsChecksum: sha256-Yvb1LUsmRyUMOuuPZZuw8x2NsB9CxcCil6Wr/znTDRs=
 
 patchedDependencies:
   '@changesets/assemble-release-plan@6.0.9': 1bc53c741da20baad9cdeb674c599225dcf9fe6aa7b0de16ff87e63f12a97b24
+  quickjs-bun@0.1.2: 5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d
 
 importers:
 
@@ -1427,6 +1428,9 @@ importers:
       '@tanstack/ai-react':
         specifier: workspace:*
         version: link:../../packages/ai-react
+      '@tanstack/ai-zai':
+        specifier: workspace:*
+        version: link:../../packages/ai-zai
       '@tanstack/react-router':
         specifier: ^1.170.41
         version: 1.170.41(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -1462,7 +1466,7 @@ importers:
         version: 24.39.1(typescript@5.9.3)
       quickjs-bun:
         specifier: 0.1.2
-        version: 0.1.2
+        version: 0.1.2(patch_hash=5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d)
       quickjs-emscripten:
         specifier: ^0.31.0
         version: 0.31.0
@@ -1720,6 +1724,9 @@ importers:
       '@tanstack/ai-sandbox-vercel':
         specifier: workspace:*
         version: link:../../packages/ai-sandbox-vercel
+      '@tanstack/ai-zai':
+        specifier: workspace:*
+        version: link:../../packages/ai-zai
       '@tanstack/react-devtools':
         specifier: ^0.9.10
         version: 0.9.10(@types/react-dom@19.2.3(@types/react@19.2.7))(@types/react@19.2.7)(csstype@3.2.3)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(solid-js@2.0.3)
@@ -2045,12 +2052,12 @@ importers:
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@tanstack/ai-groq':
-        specifier: workspace:*
-        version: link:../../packages/ai-groq
       '@tanstack/ai-react':
         specifier: workspace:*
         version: link:../../packages/ai-react
+      '@tanstack/ai-zai':
+        specifier: workspace:*
+        version: link:../../packages/ai-zai
       '@tanstack/query-db-collection':
         specifier: ^1.0.6
         version: 1.0.36(@tanstack/query-core@5.90.12)(typescript@5.9.3)
@@ -2303,15 +2310,27 @@ importers:
       '@tanstack/ai-gemini':
         specifier: workspace:*
         version: link:../../packages/ai-gemini
+      '@tanstack/ai-grok':
+        specifier: workspace:*
+        version: link:../../packages/ai-grok
+      '@tanstack/ai-groq':
+        specifier: workspace:*
+        version: link:../../packages/ai-groq
       '@tanstack/ai-ollama':
         specifier: workspace:*
         version: link:../../packages/ai-ollama
       '@tanstack/ai-openai':
         specifier: workspace:*
         version: link:../../packages/ai-openai
+      '@tanstack/ai-openrouter':
+        specifier: workspace:*
+        version: link:../../packages/ai-openrouter
       '@tanstack/ai-solid':
         specifier: workspace:*
         version: link:../../packages/ai-solid
+      '@tanstack/ai-zai':
+        specifier: workspace:*
+        version: link:../../packages/ai-zai
       '@tanstack/nitro-v2-vite-plugin':
         specifier: ^1.155.0
         version: 1.155.0(@electric-sql/pglite@0.5.11)(aws4fetch@1.0.20)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@4.20260317.1)(@electric-sql/pglite@0.5.11)(@opentelemetry/api@1.9.1)(@prisma/client@7.9.0(prisma@7.9.0(@types/react@19.3.0)(better-sqlite3@12.11.1)(magicast@0.5.2)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3))(typescript@5.9.3))(@types/pg@8.23.1)(better-sqlite3@12.11.1)(bun-types@1.3.14)(mysql2@3.15.3)(pg@8.23.1)(postgres@3.4.7)(prisma@7.9.0(@types/react@19.3.0)(better-sqlite3@12.11.1)(magicast@0.5.2)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3)))(mysql2@3.15.3)(rolldown@1.2.4)(vite@8.4.0(@types/node@24.10.3)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
@@ -2418,6 +2437,9 @@ importers:
       '@tanstack/ai-svelte':
         specifier: workspace:*
         version: link:../../packages/ai-svelte
+      '@tanstack/ai-zai':
+        specifier: workspace:*
+        version: link:../../packages/ai-zai
       highlight.js:
         specifier: ^11.11.1
         version: 11.11.1
@@ -2491,6 +2513,9 @@ importers:
       '@tanstack/ai-vue':
         specifier: workspace:*
         version: link:../../packages/ai-vue
+      '@tanstack/ai-zai':
+        specifier: workspace:*
+        version: link:../../packages/ai-zai
       marked:
         specifier: ^18.1.3
         version: 18.1.3
@@ -3375,7 +3400,7 @@ importers:
         version: link:../ai-code-mode
       quickjs-bun:
         specifier: 0.1.2
-        version: 0.1.2
+        version: 0.1.2(patch_hash=5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d)
     devDependencies:
       '@tanstack/ai-isolate-quickjs':
         specifier: workspace:*
@@ -4451,6 +4476,28 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0)
 
+  packages/ai-zai:
+    dependencies:
+      '@tanstack/ai':
+        specifier: workspace:^
+        version: link:../ai
+      '@tanstack/ai-utils':
+        specifier: workspace:^
+        version: link:../ai-utils
+      '@tanstack/openai-base':
+        specifier: workspace:^
+        version: link:../openai-base
+      openai:
+        specifier: ^7.30.0
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.972.58)(@smithy/signature-v4@5.5.2)(undici@8.10.2)(ws@8.21.3)(zod@4.6.5)
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0)
+
   packages/openai-base:
     dependencies:
       '@tanstack/ai-utils':
@@ -4755,6 +4802,9 @@ importers:
       '@tanstack/ai-worldlabs':
         specifier: workspace:*
         version: link:../../packages/ai-worldlabs
+      '@tanstack/ai-zai':
+        specifier: workspace:*
+        version: link:../../packages/ai-zai
       '@tanstack/devtools-event-bus':
         specifier: ^0.4.1
         version: 0.4.1
@@ -36847,6 +36897,14 @@ snapshots:
       ws: 8.21.3
       zod: 4.3.6
 
+  openai@7.30.0(@aws-sdk/credential-provider-node@3.972.58)(@smithy/signature-v4@5.5.2)(undici@8.10.2)(ws@8.21.3)(zod@4.6.5):
+    optionalDependencies:
+      '@aws-sdk/credential-provider-node': 3.972.58
+      '@smithy/signature-v4': 5.5.2
+      undici: 8.10.2
+      ws: 8.21.3
+      zod: 4.6.5
+
   openapi-fetch@0.14.1:
     dependencies:
       openapi-typescript-helpers: 0.0.15
@@ -37754,7 +37812,7 @@ snapshots:
     dependencies:
       inherits: 2.0.4
 
-  quickjs-bun@0.1.2: {}
+  quickjs-bun@0.1.2(patch_hash=5c973c50b267207ed0610d5f8388400d41c53816251f17beaa1e159e9e188d4d): {}
 
   quickjs-emscripten-core@0.31.0:
     dependencies:

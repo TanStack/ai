@@ -1,5 +1,16 @@
 # @tanstack/ai-anthropic
 
+## 1.2.4
+
+### Patch Changes
+
+- [#2286](https://github.com/TanStack/ai/pull/2286) [`80879e8`](https://github.com/TanStack/ai/commit/80879e8e909a7621d920b18cd9cd13466f9e476d) - Add `claude-fable-5-2` to `anthropicText`: $8 / $40 per million tokens, a 1M-token context window, 128K output tokens, adaptive thinking, and computer use through `computer_toolset` only.
+
+  `anthropicVertexText` accepts `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-1`. Google's Vertex catalog lists these models, so `ANTHROPIC_VERTEX_CHAT_MODELS` now includes them.
+
+- Updated dependencies [[`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8)]:
+  - @tanstack/ai@1.11.0
+
 ## 1.2.3
 
 ### Patch Changes
