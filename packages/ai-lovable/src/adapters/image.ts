@@ -1,8 +1,7 @@
-import OpenAI from 'openai'
 import { resolveMediaPrompt } from '@tanstack/ai'
 import { BaseImageAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
-import { buildImagesUsage } from '@tanstack/openai-base'
+import { buildImagesUsage, createOpenAIClient } from '@tanstack/openai-base'
 import { generateId } from '@tanstack/ai-utils'
 import {
   getLovableApiKeyFromEnv,
@@ -18,6 +17,7 @@ import type {
   MediaInputMetadata,
 } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type {
   LovableImageModel,
   LovableImageModelInputModalitiesByName,
@@ -37,6 +37,12 @@ export interface LovableImageConfig extends LovableClientConfig {
    * HTTP(S) URL image inputs throw.
    */
   allowUrlFetch?: boolean
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: LovableImageProviderOptions
 }
 
 function supportsImageMask(model: string): boolean {
@@ -89,13 +95,13 @@ export class LovableImageAdapter<
   override readonly kind = 'image' as const
   readonly name = 'lovable' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
   private readonly allowUrlFetch: boolean
 
   constructor(config: LovableImageConfig, model: TModel) {
-    super(model, {})
-    const { allowUrlFetch, ...clientOptions } = config
-    this.client = new OpenAI(withLovableDefaults(clientOptions))
+    const { allowUrlFetch, defaultModelOptions, ...clientOptions } = config
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withLovableDefaults(clientOptions))
     this.allowUrlFetch = allowUrlFetch ?? false
   }
 

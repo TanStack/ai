@@ -1,6 +1,7 @@
 export { defineHarness, isHarnessDefinition } from './define'
 export type {
   AnyHarness,
+  HandoffToolContext,
   HarnessAgentsOf,
   HarnessConfig,
   HarnessDefinition,
@@ -168,6 +169,7 @@ export type {
   DynamicAgentHandle,
   JobInfo,
   ScheduleOptions,
+  SessionActivity,
   SessionDescription,
   SessionInspection,
   SessionSnapshot,

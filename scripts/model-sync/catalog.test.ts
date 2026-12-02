@@ -188,6 +188,18 @@ describe('skipNativeModelReason', () => {
     ).toBe('non-chat family')
   })
 
+  it('treats gemini-omni ids as non-chat even when activity is chat', () => {
+    expect(
+      skipNativeModelReason(
+        native({ rawId: 'gemini-omni-1.2-flash', provider: 'gemini' }),
+        'gemini',
+        [],
+        cutoff,
+        ['chat'],
+      ),
+    ).toBe('non-chat family')
+  })
+
   it('skips a row with no input modalities instead of guessing them', () => {
     expect(
       skipNativeModelReason(

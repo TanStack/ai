@@ -8,7 +8,13 @@
 import { aiEventClient } from '@tanstack/ai-event-client'
 import { resolveDebugOption } from '../../logger/resolve'
 import {
+  abortReasonMessage,
+  createActivityAbortControls,
+  raceWithAbort,
+} from '../../utilities/activity-abort'
+import {
   createGenerationContext,
+  runGenerationAbort,
   runGenerationError,
   runGenerationFinish,
   runGenerationStart,
@@ -16,6 +22,7 @@ import {
 } from '../middleware/run'
 import { countEmbeddingInputModalities } from '../../utilities/embedding-input'
 import { assertPromptFileSourceSupport } from '../../utilities/content-source'
+import { withDefaultModelOptions } from '../default-model-options'
 import type { InternalLogger } from '../../logger/internal-logger'
 import type { DebugOption } from '../../logger/types'
 import type { GenerationMiddleware } from '../middleware/types'
@@ -119,6 +126,18 @@ export type EmbedOptions<
    * `GenerationMiddleware` contract for a custom backend.
    */
   middleware?: Array<GenerationMiddleware>
+  /**
+   * Maximum duration of this activity invocation in milliseconds.
+   * No SDK-wide default — choose a value suitable for the provider and job.
+   * Composed with {@link abortSignal}; the first abort wins.
+   */
+  timeout?: number
+  /**
+   * Caller cancellation signal (request disconnects, job/runtime cancellation).
+   * Composed with {@link timeout} into an effective signal forwarded to the
+   * adapter. Request-specific — not stored on global provider client config.
+   */
+  abortSignal?: AbortSignal
 } & ({} extends EmbedProviderOptionsForModel<TAdapter, TAdapter['model']>
   ? {
       /** Provider-specific options for embedding generation */ modelOptions?: EmbedProviderOptionsForModel<
@@ -190,7 +209,8 @@ function createId(prefix: string): string {
 export async function embed<
   TAdapter extends EmbeddingAdapter<string, any, any, any>,
 >(options: EmbedOptions<TAdapter>): Promise<EmbeddingResult> {
-  const { adapter, middleware } = options
+  const merged = withDefaultModelOptions(options)
+  const { adapter, middleware } = merged
   // Fail closed on `{ type: 'file' }` sources before middleware start. No
   // embedding adapter consumes file handles today; this matches chat /
   // generateImage / generateVideo.
@@ -199,8 +219,7 @@ export async function embed<
   const requestId = createId('embedding')
   const startTime = Date.now()
   const logger: InternalLogger = resolveDebugOption(options.debug)
-  const modelOptions = (options as { modelOptions?: Record<string, unknown> })
-    .modelOptions
+  const modelOptions = merged.modelOptions
 
   // Normalize once: adapters always receive an array of items.
   const inputItems: Array<EmbeddingInputItem> = Array.isArray(options.input)
@@ -208,9 +227,14 @@ export async function embed<
     : [options.input]
   const { textInputCount, imageInputCount } =
     countEmbeddingInputModalities(inputItems)
+  const abortControls = createActivityAbortControls({
+    timeout: options.timeout,
+    abortSignal: options.abortSignal,
+  })
 
   const mwCtx = createGenerationContext({
     requestId,
+    signal: abortControls.signal,
     activity: 'embedding',
     provider: adapter.name,
     model,
@@ -218,7 +242,10 @@ export async function embed<
     createId,
   })
 
-  await runGenerationStart(middleware, mwCtx)
+  await runGenerationStart(middleware, mwCtx).catch((error: unknown) => {
+    abortControls.clear()
+    throw error
+  })
 
   aiEventClient.emit('embedding:request:started', {
     requestId,
@@ -238,13 +265,18 @@ export async function embed<
   })
 
   try {
-    const result = await adapter.createEmbeddings({
-      model,
-      input: inputItems,
-      dimensions: options.dimensions,
-      modelOptions,
-      logger,
-    })
+    const result = await raceWithAbort(
+      adapter.createEmbeddings({
+        model,
+        input: inputItems,
+        dimensions: options.dimensions,
+        modelOptions,
+        logger,
+        ...(abortControls.signal ? { abortSignal: abortControls.signal } : {}),
+      }),
+      abortControls.signal,
+    )
+    abortControls.clear()
     const duration = Date.now() - startTime
 
     aiEventClient.emit('embedding:request:completed', {
@@ -278,6 +310,7 @@ export async function embed<
 
     return result
   } catch (error) {
+    abortControls.clear()
     const duration = Date.now() - startTime
     const err = error as Error
     aiEventClient.emit('embedding:request:error', {
@@ -289,10 +322,19 @@ export async function embed<
       modelOptions,
       timestamp: Date.now(),
     })
-    await runGenerationError(middleware, mwCtx, {
-      error,
-      duration,
-    })
+    // Only a real caller abort or timeout is an abort. A provider error named
+    // `TimeoutError` (for example a client-side fetch timeout) is an error.
+    if (abortControls.signal?.aborted) {
+      await runGenerationAbort(middleware, mwCtx, {
+        reason: abortReasonMessage(error, abortControls.signal),
+        duration,
+      })
+    } else {
+      await runGenerationError(middleware, mwCtx, {
+        error,
+        duration,
+      })
+    }
     logger.errors('embed activity failed', {
       error,
       source: 'embed',

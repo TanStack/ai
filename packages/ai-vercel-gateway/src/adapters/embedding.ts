@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { BaseEmbeddingAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { generateId } from '@tanstack/ai-utils'
@@ -14,6 +14,7 @@ import type {
   TokenUsage,
 } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type {
   VercelGatewayEmbeddingModel,
   VercelGatewayEmbeddingModelInputModalitiesByName,
@@ -22,7 +23,14 @@ import type {
 import type { VercelGatewayEmbeddingProviderOptions } from '../embedding/embedding-provider-options'
 import type { VercelGatewayClientConfig } from '../utils/client'
 
-export interface VercelGatewayEmbeddingConfig extends VercelGatewayClientConfig {}
+export interface VercelGatewayEmbeddingConfig extends VercelGatewayClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: VercelGatewayEmbeddingProviderOptions
+}
 
 /**
  * Vercel AI Gateway embedding adapter.
@@ -39,11 +47,14 @@ export class VercelGatewayEmbeddingAdapter<
 > {
   readonly name = 'vercel-gateway' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
-  constructor(config: VercelGatewayEmbeddingConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(withVercelGatewayDefaults(config))
+  constructor(
+    { defaultModelOptions, ...config }: VercelGatewayEmbeddingConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withVercelGatewayDefaults(config))
   }
 
   async createEmbeddings(
@@ -71,7 +82,11 @@ export class VercelGatewayEmbeddingAdapter<
         { provider: this.name, model },
       )
 
-      const response = await this.client.embeddings.create(request)
+      const response = options.abortSignal
+        ? await this.client.embeddings.create(request, {
+            signal: options.abortSignal,
+          })
+        : await this.client.embeddings.create(request)
 
       const usage: TokenUsage = {
         promptTokens: response.usage.prompt_tokens,

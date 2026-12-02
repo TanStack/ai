@@ -60,12 +60,12 @@ import { railwaySandbox } from '@tanstack/ai-sandbox-railway'
 const sandbox = defineSandbox({
   id: 'agent',
   provider: railwaySandbox({
-    environmentId: process.env.RAILWAY_ENVIRONMENT_ID,
-    // The SDK resolves RAILWAY_TOKEN / RAILWAY_API_TOKEN.
+    // The SDK reads RAILWAY_TOKEN, a project token, and uses its environment.
+    // With RAILWAY_API_TOKEN, also set RAILWAY_ENVIRONMENT_ID.
     region: 'us-west2',
     idleTimeoutMinutes: 30,
   }),
-  workspace: defineWorkspace({/* … */}),
+  workspace: defineWorkspace({ source: { type: 'none' } }),
 })
 
 // Then pass `withSandbox(sandbox)` as chat() middleware.
@@ -111,7 +111,7 @@ To run a harness agent on Railway, pick **Railway** in the
 | -------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `token`              | `RAILWAY_TOKEN` / `RAILWAY_API_TOKEN` | Explicit token. Defaults to bearer auth.                                                                                                      |
 | `authType`           | `bearer` for an explicit token        | Set `'project-token'` when `token` is a project token. Ambient `RAILWAY_TOKEN` selects it automatically.                                      |
-| `environmentId`      | `RAILWAY_ENVIRONMENT_ID`              | Environment that owns sandboxes, checkpoints, and forks. Required with either kind of token.                                                  |
+| `environmentId`      | `RAILWAY_ENVIRONMENT_ID`              | Environment that owns sandboxes, checkpoints, and forks. A project token supplies it. Required with an account or workspace token.            |
 | `endpoint`           | Railway public API                    | GraphQL endpoint override. Must be `https` (plain `http` only for localhost).                                                                 |
 | `region`             | platform default                      | Fresh sandboxes only. Checkpoint and template boots and forks run where their data lives, so it is not sent for them.                         |
 | `idleTimeoutMinutes` | plan default                          | Railway destroys the sandbox after this much inactivity. `0` disables idle destruction where the plan allows it. Resume resets the countdown. |
@@ -146,12 +146,33 @@ instance store.
 
 ### Checkpoint retention
 
-Checkpoints count against a per-plan quota, and the TanStack provider contract
-has no delete hook. A checkpoint is not deleted when its source sandbox is
-destroyed. Prune `tsai-*` checkpoints you no longer reference:
+Checkpoints are environment-scoped and outlive their sandbox, so a checkpoint
+nothing deletes stays in the environment indefinitely.
+
+`defineSandbox` keeps one checkpoint per sandbox record (the `after-setup` one by
+default, or the latest `after-run` one) and deletes it through the provider's
+`deleteSnapshot` once nothing references it:
+
+- when a newer checkpoint replaces it on the record, and
+- when the sandbox is torn down (`destroy`, `destroyOnComplete`, an aborted run,
+  or the reaper's `reclaimSandbox`).
+
+Deletes are best effort: a failure is logged and never fails the run. Only
+`tsai-*` names are ever deleted, so a base `checkpoint` you configured is safe.
+
+A record that is never destroyed keeps its checkpoint, so one long-lived
+sandbox per thread still holds one checkpoint per thread. Tear sandboxes down
+when threads end, or set `lifecycle.snapshot: 'none'` if you don't need to
+restore a thread whose sandbox has gone.
+
+Checkpoints that earlier versions of this provider left behind (before
+`deleteSnapshot` existed) are not cleaned up retroactively. Prune leftover
+`tsai-*` checkpoints you no longer reference once:
 
 ```ts
 import { Sandbox } from 'railway'
+
+declare function stillReferenced(key: string): boolean
 
 for (const checkpoint of await Sandbox.checkpoints()) {
   if (checkpoint.key.startsWith('tsai-') && !stillReferenced(checkpoint.key)) {
@@ -168,5 +189,6 @@ for (const checkpoint of await Sandbox.checkpoints()) {
   watching falls back to polling.
 - **No egress allowlist.** Both network modes keep public internet egress.
 - **Live tests need credentials.** `tests/railway.test.ts` and the journal
-  conformance suite run only with `RAILWAY_API_TOKEN` or `RAILWAY_TOKEN` plus
-  `RAILWAY_ENVIRONMENT_ID`; without them they report a named skip.
+  conformance suite run only with a project token in `RAILWAY_TOKEN`, or with
+  `RAILWAY_API_TOKEN` plus `RAILWAY_ENVIRONMENT_ID`; without them they report a
+  named skip.

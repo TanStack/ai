@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   ImageGenerationOptions,
   ImageGenerationResult,
@@ -62,6 +63,13 @@ export interface ImageAdapter<
   readonly model: TModel
 
   /**
+   * Default `modelOptions` for every call made with this adapter. `generateImage()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
+
+  /**
    * @internal Type-only properties for inference. Not assigned at runtime.
    */
   '~types': {
@@ -122,9 +130,15 @@ export abstract class BaseImageAdapter<
   }
 
   protected config: ImageAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: ImageAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: ImageAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

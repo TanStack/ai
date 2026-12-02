@@ -106,6 +106,8 @@ Only one host can write a run. The client has no safety net below its offset de-
 2. **An epoch.** Each claim bumps `RunRecord.driverEpoch`. The log re-reads it from time to time and refuses to append once a higher epoch exists. This covers a lock that renews slower than the run appends, or one whose signal never fires.
 3. **Quiet time.** Before its first append, the new host waits for the stored log to stop growing. So it sees an old host that still writes, and does not race it. The wait is `DEFAULT_FENCE_QUIET_MS` (5 seconds). Change it with `fenceQuietMs` on `sandboxRunDriver`. If the log never goes quiet, the drive fails and appends nothing.
 
+The host that starts the run holds this same claim until that run ends. A reconnect while that host still writes only tails the log. The first host stays the only writer. A tool call can add no events for longer than the quiet window. The claim blocks a second writer for that whole call. When the first host is gone, the quiet window applies again.
+
 ### Both channels are fenced
 
 A run's facts live in two places: its event log and its record. If only the log is fenced, a superseded host turns its refused append into a terminal `runs.update`. The record then says `'failed'` for a run the new host streams without problems. Then anything that checks status (`isTerminalRunStatus`, `findActiveRun`, a status poller, the reaper) believes that a live run died.
@@ -194,9 +196,17 @@ It means: **the replay made a different sequence of events than the log already 
 
 Treat it as a bug to fix. Do not catch it and continue. The log already went to the client. A stream past the mismatch has a prefix and a suffix that disagree about message ids, and the client cannot recover. Log the index and both fingerprints, let the run fail, and make sure that every `runId` is unique.
 
-### Bridge events are skipped, up to a limit
+### Bridge events and activity chunks are skipped
 
 `@tanstack/ai-codex` and `@tanstack/ai-claude-code` add host tool-bridge events to their output. The log holds `CUSTOM` chunks from live tool calls, and a replay runs no tools. So alignment skips those chunks, up to `DEFAULT_MAX_OUT_OF_BAND_SKIP` (64) in a row. The limit keeps this a tolerance and not a search. Without it, a real determinism bug scans forward for any fingerprint that happens to match.
+
+The log also holds activity chunks (`ACTIVITY_SNAPSHOT` and `ACTIVITY_DELTA`) from the live run:
+
+- `sandbox.status` chunks from the `withSandbox` setup. An attach sends none.
+- `sandbox.approval` chunks from the adapter.
+- Chunks from a bridged tool that calls `emitActivity`.
+
+A replay does not always send these chunks again, so alignment skips them too. They do not count toward the limit, because a bridged tool can send many progress updates while the agent waits.
 
 ### Reuse the record's threadId on attach
 
@@ -271,3 +281,24 @@ If you write a harness adapter, three exports are yours:
 - `alignedIfAttaching` applies alignment on an attach only.
 
 Wrap the **merged** output stream, never the translator before the merge. Otherwise you compare against a stream the log never held. See [Harnesses](./harnesses).
+
+On an attach, `alignedIfAttaching` also yields the chunks the log already holds, with a mark. `chat()` uses them to save the full transcript. `withSandbox` and `pipeToRunLog` drop them, so the client and the log get each chunk once. Return the stream from `chatStream` and you are done.
+
+If you forward the stream anywhere else, skip the marked chunks with `isStoredReplayChunk`:
+
+```ts
+import { alignedIfAttaching, isStoredReplayChunk } from '@tanstack/ai-sandbox'
+import type { StreamChunk } from '@tanstack/ai'
+
+type Durability = Parameters<typeof alignedIfAttaching>[1]
+
+export async function* newChunksOnly(
+  chunks: AsyncIterable<StreamChunk>,
+  durability: Durability,
+) {
+  for await (const chunk of alignedIfAttaching(chunks, durability)) {
+    if (isStoredReplayChunk(chunk)) continue
+    yield chunk
+  }
+}
+```

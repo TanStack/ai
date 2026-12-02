@@ -8,9 +8,12 @@
 import { aiEventClient } from '@tanstack/ai-event-client'
 import { streamGenerationResult } from '../stream-generation-result.js'
 import { resolveDebugOption } from '../../logger/resolve'
+import { withDefaultModelOptions } from '../default-model-options'
+import { readErrorUsage } from '../../utilities/ag-ui-usage'
 import {
   applyGenerationResultTransforms,
   createGenerationContext,
+  runFailedGenerationUsage,
   runGenerationAbort,
   runGenerationError,
   runGenerationFinish,
@@ -276,6 +279,8 @@ async function runGenerateImage<
 >(
   options: ImageActivityOptions<TAdapter, boolean>,
 ): Promise<ImageGenerationResult> {
+  // Merge the adapter defaults once here, so middleware, devtools events and
+  // the adapter all read the same `modelOptions`.
   const {
     adapter,
     stream: _stream,
@@ -286,7 +291,7 @@ async function runGenerateImage<
     timeout,
     abortSignal: callerAbortSignal,
     ...rest
-  } = options
+  } = withDefaultModelOptions(options)
   const model = adapter.model
   const requestId = createId('image')
   const startTime = Date.now()
@@ -298,6 +303,7 @@ async function runGenerateImage<
 
   const mwCtx = createGenerationContext({
     requestId,
+    signal: abortControls.signal,
     activity: 'image',
     provider: adapter.name,
     model,
@@ -395,6 +401,18 @@ async function runGenerateImage<
   } catch (error) {
     abortControls.clear()
     const duration = Date.now() - startTime
+    // The provider can bill a call that then fails (no image came back).
+    const usage = readErrorUsage(error)
+    if (usage) {
+      aiEventClient.emit('image:usage', {
+        requestId,
+        model,
+        usage,
+        modelOptions: rest.modelOptions,
+        timestamp: Date.now(),
+      })
+      await runFailedGenerationUsage(middleware, mwCtx, usage, logger)
+    }
     if (isActivityAbortError(error, abortControls.signal)) {
       await runGenerationAbort(middleware, mwCtx, {
         reason: abortReasonMessage(error, abortControls.signal),

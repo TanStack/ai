@@ -128,12 +128,12 @@ const result = await generateImage({
 ```
 
 - The image models (`grok-imagine-image`, `grok-imagine-image-2.0`, `grok-imagine-image-quality`) take an aspect ratio as the size. `size` takes an `aspectRatio_resolution` template like `"16:9_2k"`. The `_2k` part is optional.
-- `grok-imagine-image-2.0` is the model that xAI recommends. It adds a `quality` option (`'low'` or `'medium'`, default `'medium'`).
+- `grok-imagine-image-2.0` is the model that xAI recommends. It adds a `quality` option (`'low'`, `'medium'`, or `'auto'`, default `'auto'`), the `21:9` and `5:2` aspect ratios, and the `1.5k` resolution.
 - To change an existing image, see [Image editing](#image-editing).
 
 ## Video
 
-Grok Imagine makes short clips (1 to 15 seconds, with audio). Video generation is experimental. You start a job, then poll it:
+Grok Imagine makes short clips (1 to 15 seconds, with audio). You start a job, then poll it:
 
 ```typescript
 import { generateVideo, getVideoJobStatus } from "@tanstack/ai";
@@ -538,7 +538,7 @@ Each factory pair has the same shape. The short factory reads `XAI_API_KEY` from
 | `grokText(model, config?)` / `createGrokText(model, apiKey, config?)` | Text adapter |
 | `grokSummarize(model, config?)` / `createGrokSummarize(model, apiKey, config?)` | Summarization adapter |
 | `grokImage(model, config?)` / `createGrokImage(model, apiKey, config?)` | Image adapter |
-| `grokVideo(model, config?)` / `createGrokVideo(model, apiKey, config?)` | Video adapter for the Grok Imagine video models. Experimental |
+| `grokVideo(model, config?)` / `createGrokVideo(model, apiKey, config?)` | Video adapter for the Grok Imagine video models |
 | `grokSpeech(model, config?)` / `createGrokSpeech(model, apiKey, config?)` | Text-to-speech adapter |
 | `grokTranscription(model, config?)` / `createGrokTranscription(model, apiKey, config?)` | Speech-to-text adapter |
 | `grokFiles` / `createGrokFiles` | Files API adapter. See [Files API](../advanced/files-api) |

@@ -13,6 +13,7 @@ import type { SyncedProvider } from './provider-supports'
 const NON_CHAT_MODEL_PREFIXES = [
   'lyria-',
   'veo-',
+  'gemini-omni-',
   'imagen-',
   'sora-',
   'dall-e-',

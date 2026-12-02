@@ -25,11 +25,13 @@ let mockSubscribe: any
 let mockConfig: any
 
 // Mock the fal.ai client
-vi.mock('@fal-ai/client', () => {
+vi.mock('../src/client', () => {
   return {
-    fal: {
-      subscribe: (...args: Array<unknown>) => mockSubscribe(...args),
-      config: (...args: Array<unknown>) => mockConfig(...args),
+    createFalClient: (...args: Array<unknown>) => {
+      mockConfig(...args)
+      return {
+        subscribe: (...args: Array<unknown>) => mockSubscribe(...args),
+      }
     },
   }
 })
@@ -107,6 +109,71 @@ describe('Fal Image Adapter', () => {
     expect(result.images).toHaveLength(2)
     expect(result.images[0]!.url).toBe('https://fal.media/files/image1.png')
     expect(result.images[1]!.url).toBe('https://fal.media/files/image2.png')
+  })
+
+  it('keeps a default num_images when the call omits numberOfImages', async () => {
+    mockSubscribe.mockResolvedValueOnce(
+      createMockImageResponse([{ url: 'https://fal.media/files/image1.png' }]),
+    )
+
+    const adapter = falImage('fal-ai/flux/dev', {
+      apiKey: 'test-key',
+      defaultModelOptions: { num_images: 3 },
+    })
+
+    await generateImage({
+      threadId: 'thread-1',
+      adapter,
+      prompt: 'A cute robot mascot',
+    })
+
+    const [, options] = mockSubscribe.mock.calls[0]!
+    expect(options.input.num_images).toBe(3)
+  })
+
+  it('lets an explicit numberOfImages replace a default num_images', async () => {
+    mockSubscribe.mockResolvedValueOnce(
+      createMockImageResponse([
+        { url: 'https://fal.media/files/image1.png' },
+        { url: 'https://fal.media/files/image2.png' },
+      ]),
+    )
+
+    const adapter = falImage('fal-ai/flux/dev', {
+      apiKey: 'test-key',
+      defaultModelOptions: { num_images: 3 },
+    })
+
+    await generateImage({
+      threadId: 'thread-1',
+      adapter,
+      prompt: 'A cute robot mascot',
+      numberOfImages: 2,
+    })
+
+    const [, options] = mockSubscribe.mock.calls[0]!
+    expect(options.input.num_images).toBe(2)
+  })
+
+  it('lets an explicit size replace a default image_size', async () => {
+    mockSubscribe.mockResolvedValueOnce(
+      createMockImageResponse([{ url: 'https://fal.media/files/image1.png' }]),
+    )
+
+    const adapter = falImage('fal-ai/flux/dev', {
+      apiKey: 'test-key',
+      defaultModelOptions: { image_size: 'square_hd' },
+    })
+
+    await generateImage({
+      threadId: 'thread-1',
+      adapter,
+      prompt: 'A cute robot mascot',
+      size: 'landscape_4_3',
+    })
+
+    const [, options] = mockSubscribe.mock.calls[0]!
+    expect(options.input.image_size).toBe('landscape_4_3')
   })
 
   it('handles base64 image responses', async () => {
