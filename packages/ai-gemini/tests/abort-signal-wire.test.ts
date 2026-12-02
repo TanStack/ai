@@ -359,6 +359,36 @@ describe('Gemini Interactions calls keep httpOptions.timeout', () => {
     )
   })
 
+  it('image: the timeout aborts', async () => {
+    const adapter = createGeminiImage('gemini-3.1-flash-image', 'test-key', {
+      httpOptions,
+    })
+    const wire = hangingInteractionsCreate(adapter)
+    await expectTimeoutAborts(wire, (abortSignal) =>
+      adapter.generateImages({
+        model: 'gemini-3.1-flash-image',
+        prompt: 'a cat',
+        abortSignal,
+        logger,
+      }),
+    )
+  })
+
+  it('image: the caller still aborts', async () => {
+    const adapter = createGeminiImage('gemini-3.1-flash-image', 'test-key', {
+      httpOptions: { timeout: 60_000 },
+    })
+    const wire = hangingInteractionsCreate(adapter)
+    await expectAbortReachesFetch(wire, (abortSignal) =>
+      adapter.generateImages({
+        model: 'gemini-3.1-flash-image',
+        prompt: 'a cat',
+        abortSignal,
+        logger,
+      }),
+    )
+  })
+
   it('video create (Omni): the timeout aborts', async () => {
     const adapter = createGeminiVideo('gemini-omni-1.1-flash', 'test-key', {
       httpOptions,
