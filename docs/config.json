@@ -967,7 +967,7 @@
           "label": "Generations",
           "to": "media/generations",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Realtime Voice Chat",
@@ -1080,7 +1080,7 @@
           "label": "Embeddings",
           "to": "embeddings",
           "addedAt": "2026-07-10",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-11-24"
         }
       ],
       "tab": "guides"
@@ -1774,7 +1774,7 @@
           "label": "Typed Pre-Configured Options",
           "to": "advanced/typed-options",
           "addedAt": "2026-05-25",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Test with a Fake Model",
@@ -1944,7 +1944,8 @@
         {
           "label": "Uthana",
           "to": "adapters/uthana",
-          "addedAt": "2026-11-19"
+          "addedAt": "2026-11-19",
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Meshy",
@@ -1970,7 +1971,7 @@
           "label": "OpenRouter Adapter",
           "to": "adapters/openrouter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-23"
         },
         {
           "label": "OpenRouter: Advanced",
