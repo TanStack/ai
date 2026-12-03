@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { hashToken } from '../src/auth'
 import { silentNotifier } from '../src/notifier'
 import { createSecureMcpServer } from '../src/server'
+import type { SecureRequestContext } from '../src/guard'
 import type { ClientRecord, SecurityEvent } from '../src/types'
 
 const ping = toolDefinition({
@@ -152,6 +153,13 @@ describe('createSecureMcpServer — config it refuses', () => {
     ).toThrow(/more than once/)
   })
 
+  it('refuses a duplicate token hash', () => {
+    const twin = { id: 'bob', tokenHash: alice.tokenHash, scopes: [] }
+    expect(() =>
+      createSecureMcpServer({ ...base(), clients: [alice, twin] }),
+    ).toThrow(/token hash/)
+  })
+
   it('refuses an expiresAt in milliseconds', () => {
     expect(() =>
       createSecureMcpServer({
@@ -168,6 +176,21 @@ describe('createSecureMcpServer — config it refuses', () => {
         policy: { scopes: { pong: 'read' } },
       }),
     ).toThrow(/not in `tools`/)
+  })
+
+  it('refuses a tool named approve_proposal when approval is on', () => {
+    const reserved = toolDefinition({
+      name: 'approve_proposal',
+      description: 'User confirm',
+      inputSchema: z.object({}),
+    }).server(async () => ({ ok: true }))
+    expect(() =>
+      createSecureMcpServer({
+        ...base(),
+        tools: [ping, reserved],
+        policy: { approve: ['ping'] },
+      }),
+    ).toThrow(/reserved/)
   })
 })
 
@@ -210,5 +233,49 @@ describe('createSecureMcpServer — a real tool call', () => {
     const body = await denied.text()
     expect(body).toContain('"isError":true')
     expect(body).not.toContain('pong')
+  })
+
+  it('audits a denied egress origin even when the tool catches it', async () => {
+    const path = join(await mkdtemp(join(tmpdir(), 'secure-mcp-')), 'a.jsonl')
+    const probe = toolDefinition({
+      name: 'probe',
+      description: 'Reach an origin',
+      inputSchema: z.object({}),
+    }).server<SecureRequestContext>(async (_args, ctx) => {
+      try {
+        await ctx.context.egress('https://evil.test/')
+      } catch {
+        return { caught: true }
+      }
+      return { caught: false }
+    })
+    const server = createSecureMcpServer({
+      ...base(),
+      tools: [probe],
+      audit: { path },
+    })
+    const res = await server.fetch(call('alice-token', 'probe'))
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('caught')
+    await expect
+      .poll(async () => {
+        try {
+          return await readFile(path, 'utf8')
+        } catch {
+          return ''
+        }
+      })
+      .toMatch(/"event":"egress_denied"/)
+    const rows = (await readFile(path, 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        event: 'egress_denied',
+        outcome: 'denied',
+        args: { origin: 'https://evil.test' },
+      }),
+    )
   })
 })

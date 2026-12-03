@@ -114,10 +114,23 @@ export function createSecureMcpServer(
   const egress = createEgress({
     allow,
     ...(egressTimeoutMs === undefined ? {} : { timeoutMs: egressTimeoutMs }),
-    onDenied: (origin) => void notify.notify({ kind: 'egress_denied', origin }),
+    onDenied: (origin) => {
+      void notify.notify({ kind: 'egress_denied', origin })
+      if (audit === undefined) return
+      // A tool that catches `egress_denied` still records a successful
+      // `tool_call`. Write the blocked origin here so the audit log keeps it.
+      void audit
+        .record({
+          event: 'egress_denied',
+          outcome: 'denied',
+          args: { origin },
+        })
+        .catch(() => {})
+    },
   })
 
   const ids = new Set<string>()
+  const hashes = new Set<string>()
   for (const client of config.clients) {
     // Two records with one id share a rate-limit bucket and can confirm each
     // other's proposals.
@@ -128,6 +141,13 @@ export function createSecureMcpServer(
       )
     }
     ids.add(client.id)
+    if (hashes.has(client.tokenHash)) {
+      throw new SecureMcpError(
+        'invalid_input',
+        `Client "${client.id}" reuses another client's token hash.`,
+      )
+    }
+    hashes.add(client.tokenHash)
     // `expiresAt` is Unix seconds. A value from `Date.now()` is milliseconds
     // and would expire in about 50,000 years.
     if (client.expiresAt !== undefined && client.expiresAt > MAX_EXPIRES_AT) {
@@ -150,6 +170,15 @@ export function createSecureMcpServer(
     notify,
     summarize,
   })
+  if (
+    policy.approve?.length &&
+    config.tools.some((tool) => tool.name === 'approve_proposal')
+  ) {
+    throw new SecureMcpError(
+      'invalid_input',
+      'Tool name "approve_proposal" is reserved when policy.approve is set.',
+    )
+  }
   const tools: Array<AnyServerTool> = policy.approve?.length
     ? [...guarded, createConfirmTool({ approvals, audit })]
     : guarded
