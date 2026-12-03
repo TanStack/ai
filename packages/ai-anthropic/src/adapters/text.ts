@@ -30,7 +30,10 @@ import {
   readCodeExecutionSkills,
 } from '../tools/code-execution-tool'
 import { validateTextProviderOptions } from '../text/text-provider-options'
-import { anthropicThinking } from '../text/reasoning'
+import {
+  ANTHROPIC_THINKING_BINDING_BETA,
+  anthropicThinking,
+} from '../text/reasoning'
 import {
   ANTHROPIC_DEFERRED_TOOL_PLACEHOLDER_NAME,
   applyAnthropicPromptCache,
@@ -47,6 +50,7 @@ import {
   ANTHROPIC_MODEL_INPUT_MODALITIES,
   ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS,
   ANTHROPIC_MODEL_REASONING,
+  ANTHROPIC_MODELS_REJECTING_SAMPLING,
   ANTHROPIC_NO_FORCED_TOOL_MODELS,
   getAnthropicDefaultMaxTokens,
 } from '../model-meta'
@@ -423,6 +427,8 @@ const COMPUTER_USE_BETAS = {
 /**
  * Computes the `betas` array for a Messages request. Unions:
  * - `interleaved-thinking-2025-05-14` when interleaved thinking is enabled,
+ * - `thinking-binding-controls-2026-08-01` when thinking is on, so a
+ *   rewritten prefix drops signed thinking blocks instead of failing,
  * - `code-execution-2025-08-25` when a `code_execution` tool is present,
  * - `skills-2025-10-02` when that tool carries skills,
  * - the `computer-use-*` beta of a single `computer` tool version (the
@@ -461,6 +467,12 @@ export function computeAnthropicBetas(
     typeof modelOptions.thinking.budget_tokens === 'number' &&
     modelOptions.thinking.budget_tokens > 0
   if (useInterleavedThinking) betas.add('interleaved-thinking-2025-05-14')
+  if (
+    modelOptions?.thinking?.type === 'enabled' ||
+    modelOptions?.thinking?.type === 'adaptive'
+  ) {
+    betas.add(ANTHROPIC_THINKING_BINDING_BETA)
+  }
 
   // Context editing requires the beta header; the body field alone is not
   // enough (issue #1074). `null` is a typed "unset" — do not enable the beta.
@@ -539,7 +551,9 @@ const DEFERRED_TOOL_PLACEHOLDER: BetaTool = {
 /**
  * Configuration for Anthropic text adapter
  */
-export interface AnthropicTextConfig extends AnthropicClientConfig {
+export interface AnthropicTextConfig<
+  TModel extends string = string,
+> extends AnthropicClientConfig {
   /**
    * The mid-conversation channels (the
    * `mid-conversation-tool-changes-2026-07-01` beta and mid-conversation
@@ -555,16 +569,24 @@ export interface AnthropicTextConfig extends AnthropicClientConfig {
   allowEmptySignature?: boolean
   /** Identify a gateway separately from the direct Anthropic API. */
   provider?: string
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
 }
 
-export type AnthropicTextAdapterConfig =
-  | AnthropicTextConfig
+export type AnthropicTextAdapterConfig<TModel extends string = string> =
+  | AnthropicTextConfig<TModel>
   | {
       client: AnthropicMessagesClient
       /** See {@link AnthropicTextConfig.midConversationChannels}. */
       midConversationChannels?: boolean
       allowEmptySignature?: boolean
       provider?: string
+      /** See {@link AnthropicTextConfig.defaultModelOptions}. */
+      defaultModelOptions?: ResolveProviderOptions<TModel>
     }
 
 /** The headers that Claude Code sends with an OAuth token. */
@@ -688,8 +710,20 @@ export class AnthropicTextAdapter<
   private readonly sdkClient: AnthropicClient | undefined
   private readonly baseFetch: typeof fetch | undefined
 
-  constructor(config: AnthropicTextAdapterConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: AnthropicTextAdapterConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider = config.provider ?? this.name
     this.allowEmptySignature = config.allowEmptySignature ?? false
     // On by default only on Anthropic's own API: a proxy, a gateway, Vertex,
@@ -761,30 +795,36 @@ export class AnthropicTextAdapter<
 
   /**
    * With a token, drop `x-api-key`. With OAuth, also send the identity
-   * headers, and merge the configured `anthropic-beta` with the request betas.
+   * headers. A configured `anthropic-beta` replaces the SDK's `betas`
+   * header, so merge it with the request betas.
    */
   private requestHeaders(
     headers: HeadersInit | undefined,
     betas: Array<AnthropicBeta> | undefined,
   ) {
-    if (!this.tokenAuthentication) return headers
+    if (
+      !this.tokenAuthentication &&
+      !new Headers(headers).has('anthropic-beta')
+    )
+      return headers
     const requestHeaders = new Headers(
       this.oauth ? this.oauthHeaders : undefined,
     )
     new Headers(headers).forEach((value, name) =>
       requestHeaders.set(name, value),
     )
-    if (this.oauth) {
-      const configured = (requestHeaders.get('anthropic-beta') ?? '')
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean)
+    const configured = (requestHeaders.get('anthropic-beta') ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+    if (this.oauth || configured.length > 0) {
       requestHeaders.set(
         'anthropic-beta',
         [...new Set([...(betas ?? []), ...configured])].join(','),
       )
     }
-    return { ...Object.fromEntries(requestHeaders), 'x-api-key': null }
+    const merged = Object.fromEntries(requestHeaders)
+    return this.tokenAuthentication ? { ...merged, 'x-api-key': null } : merged
   }
 
   async *chatStream(
@@ -1215,6 +1255,10 @@ export class AnthropicTextAdapter<
 
     const validProviderOptions: Partial<InternalTextProviderOptions> = {}
     if (modelOptions) {
+      const samplingKeys = ['top_k', 'temperature', 'top_p'] as const
+      const modelAllowsSampling = !ANTHROPIC_MODELS_REJECTING_SAMPLING.has(
+        this.model,
+      )
       const validKeys: Array<keyof AnthropicTextProviderOptions> = [
         'cache_control',
         'container',
@@ -1224,16 +1268,19 @@ export class AnthropicTextAdapter<
         'service_tier',
         'stop_sequences',
         'tool_choice',
-        'top_k',
-        'temperature',
-        'top_p',
+        ...(modelAllowsSampling ? samplingKeys : []),
       ]
       // `max_tokens` is a legitimate public modelOptions field, but it is read
       // via a dedicated path (defaultMaxTokens below) rather than copied into
       // validProviderOptions. Exempt it from the dropped-key warning here so a
       // correct `modelOptions: { max_tokens }` call doesn't log a spurious
       // "dropped unknown key" error, while keeping it out of the copy loop.
-      const droppedKeyExemptSet = new Set<string>([...validKeys, 'max_tokens'])
+      const droppedKeyExemptSet = new Set<string>([
+        ...validKeys,
+        'max_tokens',
+        // Dropped on purpose on these models, not unknown: no error log.
+        ...(modelAllowsSampling ? [] : samplingKeys),
+      ])
       const droppedKeys = Object.keys(modelOptions).filter(
         (key) => !droppedKeyExemptSet.has(key),
       )
@@ -2676,7 +2723,7 @@ export function createAnthropicChat<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<AnthropicTextConfig, 'apiKey'>,
+  config?: Omit<AnthropicTextConfig<TModel>, 'apiKey'>,
 ): AnthropicTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -2710,7 +2757,7 @@ export function createAnthropicChatWithClient<
  */
 export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
   model: TModel,
-  config?: Omit<AnthropicTextConfig, 'apiKey'>,
+  config?: Omit<AnthropicTextConfig<TModel>, 'apiKey'>,
 ): AnthropicTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,

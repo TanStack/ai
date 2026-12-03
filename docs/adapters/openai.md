@@ -127,6 +127,11 @@ For Vue, Solid, Svelte, Angular, and the other frameworks, see [Quick Start](../
 
 You now have a streaming GPT chat. [Tools](../tools/tools) and [Structured Outputs](../structured-outputs/overview) work the same as with every adapter.
 
+If an OpenAI Responses stream reaches its output token limit, the final
+`RUN_FINISHED` event reports `finishReason: 'length'`. If OpenAI stops the
+stream for content filtering, it reports `finishReason: 'content_filter'`.
+Both cases preserve partial text and include token usage when OpenAI supplies it.
+
 ## Images
 
 ```typescript
@@ -245,6 +250,8 @@ console.log(result.summary);
 ## Realtime voice
 
 `openaiRealtime` and `openaiRealtimeToken` run a live voice chat. See [Realtime Voice Chat](../media/realtime-chat).
+
+`openaiLive` and `openaiLiveSession` run full-duplex voice with `gpt-live-1` and `gpt-live-1.1`. See [GPT-Live Voice](../media/live-voice).
 
 ## Files
 

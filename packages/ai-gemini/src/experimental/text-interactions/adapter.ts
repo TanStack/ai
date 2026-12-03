@@ -59,7 +59,15 @@ import type { GeminiClientConfig } from '../../utils/client'
 type Interaction = Interactions.Interaction
 type InteractionSSEEvent = Interactions.InteractionSSEEvent
 
-export type GeminiTextInteractionsConfig = GeminiClientConfig
+export type GeminiTextInteractionsConfig = GeminiClientConfig & {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full. `previous_interaction_id` names one earlier response, so it is
+   * per call only.
+   */
+  defaultModelOptions?: Omit<ResolveProviderOptions, 'previous_interaction_id'>
+}
 
 export type GeminiTextInteractionsProviderOptions =
   ExternalTextInteractionsProviderOptions
@@ -233,8 +241,20 @@ export class GeminiTextInteractionsAdapter<
   // immediately so a failed turn never chains into the next one.
   private readonly interactionIdByThread = new Map<string, string>()
 
-  constructor(config: GeminiTextInteractionsConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTextInteractionsConfig,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'

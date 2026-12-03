@@ -4,6 +4,7 @@ import {
   createOpenaiTranscription,
   createOpenaiVideo,
 } from '@tanstack/ai-openai'
+import type { OpenAITranscriptionModel } from '@tanstack/ai-openai'
 import {
   createGeminiAudio,
   createGeminiImage,
@@ -21,6 +22,10 @@ import {
   createElevenLabsSpeech,
   createElevenLabsTranscription,
 } from '@tanstack/ai-elevenlabs'
+import {
+  createCartesiaSpeech,
+  createCartesiaTranscription,
+} from '@tanstack/ai-cartesia'
 import {
   createBytePlusImage,
   createBytePlusSpeech,
@@ -41,6 +46,7 @@ const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 
 type TranscriptionAdapterOptions = {
+  model?: OpenAITranscriptionModel
   responseFormat?: TranscriptionResponseFormat
   modelOptions?: Record<string, any>
 }
@@ -52,6 +58,10 @@ function llmockBase(aimockPort?: number): string {
 
 function openaiUrl(aimockPort?: number): string {
   return `${llmockBase(aimockPort)}/v1`
+}
+
+function openaiTranscriptionStreamUrl(aimockPort?: number): string {
+  return `${llmockBase(aimockPort)}/transcription-stream/v1`
 }
 
 /**
@@ -68,7 +78,10 @@ function testHeaders(testId?: string): Record<string, string> | undefined {
   return testId ? { 'X-Test-Id': testId } : undefined
 }
 
-function getOpenaiTranscriptionModel(options: TranscriptionAdapterOptions) {
+function getOpenaiTranscriptionModel(
+  options: TranscriptionAdapterOptions,
+): OpenAITranscriptionModel {
+  if (options.model) return options.model
   const modelOptions = options.modelOptions
   const isDiarizationRequest =
     modelOptions?.response_format === 'diarized_json' ||
@@ -76,7 +89,7 @@ function getOpenaiTranscriptionModel(options: TranscriptionAdapterOptions) {
     modelOptions?.known_speaker_names !== undefined ||
     modelOptions?.known_speaker_references !== undefined
 
-  return isDiarizationRequest ? 'gpt-4o-transcribe-diarize' : 'whisper-1'
+  return isDiarizationRequest ? 'gpt-4o-transcribe-diarize' : 'gpt-transcribe'
 }
 
 export function createImageAdapter(
@@ -133,6 +146,7 @@ export function createImageAdapter(
   return factory()
 }
 
+/** Create a speech adapter that sends requests to the test mock. */
 export function createTTSAdapter(
   provider: Provider,
   aimockPort?: number,
@@ -159,6 +173,11 @@ export function createTTSAdapter(
         baseUrl: llmockBase(aimockPort),
         headers,
       }),
+    cartesia: () =>
+      createCartesiaSpeech('sonic-3.6', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
+      }),
     // Seed Speech is a separate BytePlus product from Ark with its own key and
     // its own host, so this takes the bare mock base — the adapter appends
     // `/api/v3/tts/create`, which `byteplusTTSMount()` serves.
@@ -178,6 +197,7 @@ export function createTTSAdapter(
   return factory()
 }
 
+/** Create a transcription adapter that sends requests to the test mock. */
 export function createTranscriptionAdapter(
   provider: Provider,
   aimockPort?: number,
@@ -185,13 +205,17 @@ export function createTranscriptionAdapter(
   options: TranscriptionAdapterOptions = {},
 ) {
   const headers = testHeaders(testId)
-  const openaiTranscriptionModel = getOpenaiTranscriptionModel(options)
   const factories: Record<string, () => any> = {
-    openai: () =>
-      createOpenaiTranscription(openaiTranscriptionModel, DUMMY_KEY, {
-        baseURL: openaiUrl(aimockPort),
+    openai: () => {
+      const model = getOpenaiTranscriptionModel(options)
+      return createOpenaiTranscription(model, DUMMY_KEY, {
+        baseURL:
+          model === 'gpt-transcribe'
+            ? openaiTranscriptionStreamUrl(aimockPort)
+            : openaiUrl(aimockPort),
         defaultHeaders: headers,
-      }),
+      })
+    },
     grok: () =>
       createGrokTranscription('grok-stt', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -206,6 +230,11 @@ export function createTranscriptionAdapter(
       createElevenLabsTranscription('scribe_v1', DUMMY_KEY, {
         baseUrl: llmockBase(aimockPort),
         headers,
+      }),
+    cartesia: () =>
+      createCartesiaTranscription('ink-whisper', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
       }),
     // Same Seed Speech host as the TTS adapter above; the adapter appends
     // `/api/v3/auc/bigmodel/recognize/flash`, served by `byteplusASRMount()`.

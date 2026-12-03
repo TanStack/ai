@@ -49,6 +49,10 @@ export default async function globalSetup() {
   // pattern above.
   mock.mount('/v1/text-to-speech', elevenLabsTTSMount())
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
+  mock.mount('/tts/bytes', cartesiaTTSMount())
+  mock.mount('/stt', cartesiaSTTMount())
+  // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
+  mock.mount('/v1/live/sessions', openaiLiveMount())
 
   // Gemini TTS hits the standard Gemini generateContent endpoint
   // (POST /v1beta/models/{model}:generateContent) with
@@ -198,6 +202,11 @@ export default async function globalSetup() {
 
   mock.mount('/evaluate-http-status', evaluateHttpStatusMount())
   mock.mount('/v4/ai/evaluation-model', evaluateHttpStatusMount())
+
+  // OpenAI's transcription streaming protocol is not synthesized by aimock.
+  // Keep this on a dedicated base URL so all other audio requests continue to
+  // use aimock's native transcription fixture.
+  mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
   // `/v1/decisions` with a refusal plus usage for the evaluate-refusal spec.
@@ -351,6 +360,151 @@ function geminiTTSMount(): Mountable {
           },
         }),
       )
+      return true
+    },
+  }
+}
+
+function openaiTranscriptionStreamMount(): Mountable {
+  const pendingCompletions = new Map<string, () => void>()
+  const closedByClient = new Map<string, boolean>()
+  const closedWhilePending = new Map<string, boolean>()
+  // ponytail: only tests that POST /hold wait for /release. Other callers finish.
+  const held = new Set<string>()
+
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (pathname === '/status' && req.method === 'GET') {
+        const testId = new URL(req.url ?? '', 'http://x').searchParams.get(
+          'testId',
+        )
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            closedByClient: closedByClient.get(testId ?? '') ?? false,
+            closedWhilePending: closedWhilePending.get(testId ?? '') ?? false,
+            pending: pendingCompletions.has(testId ?? ''),
+          }),
+        )
+        return true
+      }
+
+      if (
+        (pathname === '/hold' || pathname === '/release') &&
+        req.method === 'POST'
+      ) {
+        const testId = req.headers['x-test-id']
+        if (pathname === '/hold') {
+          if (typeof testId === 'string') held.add(testId)
+          res.statusCode = 204
+          res.end()
+          return true
+        }
+        const release =
+          typeof testId === 'string'
+            ? pendingCompletions.get(testId)
+            : undefined
+        if (typeof testId === 'string') held.delete(testId)
+        if (release) {
+          release()
+          res.statusCode = 204
+        } else {
+          res.statusCode = 404
+        }
+        res.end()
+        return true
+      }
+
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST') {
+        return false
+      }
+
+      const body = await readBody(req)
+      const boundary = req.headers['content-type']?.match(
+        /boundary=(?:"([^"]+)"|([^;]+))/i,
+      )
+      const boundaryValue = boundary?.[1] ?? boundary?.[2]?.trim()
+      const streamPart = boundaryValue
+        ? body
+            .split(`--${boundaryValue}`)
+            .find((part) =>
+              /Content-Disposition: form-data;\s*name="stream"/i.test(part),
+            )
+        : undefined
+      const streamValue = streamPart?.split('\r\n\r\n', 2)[1]?.trim()
+      const text = 'I would like to buy a Fender Stratocaster please'
+      const testId = req.headers['x-test-id']
+      let completion: Promise<void> | undefined
+      if (
+        streamValue === 'true' &&
+        typeof testId === 'string' &&
+        held.has(testId)
+      ) {
+        closedByClient.set(testId, false)
+        closedWhilePending.set(testId, false)
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            closedByClient.set(testId, true)
+            closedWhilePending.set(testId, pendingCompletions.has(testId))
+          }
+        })
+        completion = new Promise<void>((resolve) => {
+          const release = () => {
+            clearTimeout(timeout)
+            if (pendingCompletions.get(testId) === release) {
+              pendingCompletions.delete(testId)
+            }
+            resolve()
+          }
+          const timeout = setTimeout(release, 15_000)
+          pendingCompletions.set(testId, release)
+        })
+      }
+
+      res.statusCode = 200
+      if (streamValue !== 'true') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ text }))
+        return true
+      }
+
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      const events = [
+        {
+          type: 'transcript.text.delta',
+          delta: 'I would like to buy a ',
+        },
+        {
+          type: 'transcript.text.delta',
+          delta: 'Fender Stratocaster please',
+        },
+        {
+          type: 'transcript.text.done',
+          text,
+          usage: {
+            type: 'tokens',
+            input_tokens: 8,
+            output_tokens: 7,
+            total_tokens: 15,
+          },
+        },
+      ]
+
+      for (const [index, event] of events.entries()) {
+        if (index > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+        if (event.type === 'transcript.text.done') await completion
+        if (res.destroyed) return true
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+      }
+      res.end()
       return true
     },
   }
@@ -1185,9 +1339,9 @@ const FAKE_AUDIO_BY_FORMAT: Record<string, Buffer> = {
 
 /**
  * Minimal RIFF/WAV container: a 44-byte header describing 16-bit mono PCM at
- * 24 kHz, followed by silence.
+ * the requested sample rate, followed by silence.
  */
-function buildSilentWav(): Buffer {
+function buildSilentWav(sampleRate = 24000): Buffer {
   const samples = Buffer.alloc(64)
   const header = Buffer.alloc(44)
   header.write('RIFF', 0, 'ascii')
@@ -1197,8 +1351,8 @@ function buildSilentWav(): Buffer {
   header.writeUInt32LE(16, 16) // PCM chunk size
   header.writeUInt16LE(1, 20) // format: PCM
   header.writeUInt16LE(1, 22) // channels
-  header.writeUInt32LE(24000, 24) // sample rate
-  header.writeUInt32LE(24000 * 2, 28) // byte rate
+  header.writeUInt32LE(sampleRate, 24) // sample rate
+  header.writeUInt32LE(sampleRate * 2, 28) // byte rate
   header.writeUInt16LE(2, 32) // block align
   header.writeUInt16LE(16, 34) // bits per sample
   header.write('data', 36, 'ascii')
@@ -1667,6 +1821,79 @@ function byteplusASRMount(): Mountable {
               },
             ],
           },
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/** Validate Cartesia speech requests and return audio in the requested format. */
+function cartesiaTTSMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const body = await readJsonRequestBody(req)
+      const output = asRecord(body?.output_format)
+      if (
+        body?.model_id !== 'sonic-3.6' ||
+        body.transcript !== 'welcome to the guitar store' ||
+        typeof body.voice !== 'string' ||
+        (output?.container !== 'mp3' &&
+          output?.container !== 'wav' &&
+          output?.container !== 'raw') ||
+        req.headers['cartesia-version'] !== '2026-08-14'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cartesia speech request')
+      }
+      res.statusCode = 200
+      const format = output.container === 'raw' ? 'pcm' : output.container
+      res.setHeader(
+        'Content-Type',
+        format === 'mp3' ? 'audio/mpeg' : `audio/${format}`,
+      )
+      res.end(
+        format === 'wav' ? buildSilentWav(44100) : FAKE_AUDIO_BY_FORMAT[format],
+      )
+      return true
+    },
+  }
+}
+
+/** Validate Cartesia transcription uploads and return a fixed transcript. */
+function cartesiaSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const contentType = req.headers['content-type'] ?? ''
+      let form: FormData
+      try {
+        form = await new Response(Buffer.concat(chunks), {
+          headers: { 'content-type': contentType },
+        }).formData()
+      } catch {
+        return rejectVoiceRequest(res, 'Invalid Cartesia transcription request')
+      }
+      const file = form.get('file')
+      if (
+        !(file instanceof File) ||
+        !Buffer.from(await file.arrayBuffer()).equals(Buffer.from('Hello')) ||
+        form.get('model') !== 'ink-whisper' ||
+        req.headers['cartesia-version'] !== '2026-08-14'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cartesia transcription request')
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          type: 'transcript',
+          text: 'I would like to buy a Fender Stratocaster please',
+          request_id: 'cartesia-e2e',
+          language: 'en',
+          duration: 2.4,
         }),
       )
       return true
@@ -2360,6 +2587,40 @@ function evaluateHttpStatusMount(): Mountable {
       res.statusCode = status
       res.setHeader('Content-Type', 'application/json')
       res.end(JSON.stringify({ error: 'rejected' }))
+      return true
+    },
+  }
+}
+
+/**
+ * Answers `POST /v1/live/sessions` with a fixed GPT-Live SDP answer and keeps
+ * each request body. `GET /v1/live/sessions/requests` returns the bodies.
+ * The adapter cannot send an `X-Test-Id` header, so the spec finds its body
+ * by the SDP offer that it sent.
+ */
+function openaiLiveMount(): Mountable {
+  const bodies: Array<Record<string, unknown> | undefined> = []
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method === 'GET' && pathname === '/requests') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify(bodies))
+        return true
+      }
+      if (req.method !== 'POST' || pathname !== '/') return false
+      bodies.push(await readJsonRequestBody(req))
+      res.statusCode = 201
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          session: { id: 'sess_e2e' },
+          transport: { type: 'webrtc', sdp: 'v=0 answer-e2e' },
+        }),
+      )
       return true
     },
   }

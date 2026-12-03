@@ -114,10 +114,10 @@ export interface CodeModeToolConfig {
   onSecretParameter?: SecretParameterHandler
 
   /**
-   * Optional lazy-tool discovery config. Tools marked `lazy: true` are kept out
-   * of the system prompt's full documentation and listed in a Discoverable APIs
-   * catalog instead; this tunes how much of each lazy tool's description that
-   * catalog shows. Optional — defaults to `{ includeDescription: 'none' }`.
+   * Optional lazy-tool discovery config. Tools marked `lazy: true` stay out of
+   * the full system-prompt documentation. By default they are listed in a
+   * Discoverable APIs catalog. `includeDescription` tunes that text.
+   * `catalog: 'search'` lists no names. The default lists every lazy name.
    */
   lazyToolsConfig?: LazyToolsConfig
 

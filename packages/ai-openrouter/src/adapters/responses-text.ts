@@ -12,6 +12,7 @@ import {
   orderedAssistantBlocks,
   resolveReasoning,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorPayload,
   toRunErrorRawEvent,
   transformMessagesForReplay,
@@ -98,7 +99,14 @@ interface StreamedFunctionCallMetadata {
   pendingArguments?: string
 }
 
-export interface OpenRouterResponsesConfig extends SDKOptions {}
+export interface OpenRouterResponsesConfig extends SDKOptions {
+  /**
+   * Default `modelOptions` for every call, e.g. provider routing. `chat()`
+   * merges them under the call's `modelOptions`. A key the call sets
+   * replaces the default key in full.
+   */
+  defaultModelOptions?: OpenRouterResponsesTextProviderOptions
+}
 export type OpenRouterResponsesTextModels =
   (typeof OPENROUTER_CHAT_MODELS)[number]
 export type OpenRouterResponsesTextProviderOptions =
@@ -182,9 +190,10 @@ export class OpenRouterResponsesTextAdapter<
   private readonly sdkOptions: SDKOptions
 
   constructor(config: OpenRouterResponsesConfig, model: TModel) {
-    super({}, model)
-    this.sdkOptions = config
-    this.orClient = createOpenRouterResponsesClient(config)
+    const { defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
+    this.sdkOptions = sdkOptions
+    this.orClient = createOpenRouterResponsesClient(sdkOptions)
   }
 
   async *chatStream(
@@ -673,6 +682,7 @@ export class OpenRouterResponsesTextAdapter<
             timestamp: Date.now(),
             message,
             ...(code !== undefined && { code }),
+            ...toRunErrorDetails({ type: chunk.response?.errorType }),
             // Forward the provider's structured error body when the failure
             // carried one, so consumers can recover the upstream detail.
             ...(rawError != null && { rawEvent: rawError }),
@@ -1179,6 +1189,7 @@ export class OpenRouterResponsesTextAdapter<
             timestamp: Date.now(),
             message: errorMessage,
             ...(errorCode !== undefined && { code: errorCode }),
+            ...toRunErrorDetails({ type: chunk.response?.errorType }),
             ...(rawError != null && { rawEvent: rawError }),
             error: {
               message: errorMessage,
@@ -2444,6 +2455,7 @@ function camelCaseResponseShape(
   const out: Record<string, unknown> = { ...src }
   if ('incomplete_details' in src)
     out.incompleteDetails = src.incomplete_details
+  if ('error_type' in src) out.errorType = src.error_type
   if ('output_text' in src) out.outputText = src.output_text
   if (
     'input_tokens' in src ||
@@ -2548,7 +2560,7 @@ export function createOpenRouterResponsesText<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<SDKOptions, 'apiKey'>,
+  config?: Omit<OpenRouterResponsesConfig, 'apiKey'>,
 ): OpenRouterResponsesTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   return new OpenRouterResponsesTextAdapter({ apiKey, ...config }, model)
 }
@@ -2557,7 +2569,7 @@ export function openRouterResponsesText<
   TModel extends OpenRouterResponsesTextModels,
 >(
   model: TModel,
-  config?: Omit<SDKOptions, 'apiKey'>,
+  config?: Omit<OpenRouterResponsesConfig, 'apiKey'>,
 ): OpenRouterResponsesTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   const apiKey = getOpenRouterApiKeyFromEnv()
   return createOpenRouterResponsesText(model, apiKey, config)
