@@ -871,6 +871,7 @@ export function createSessionView(source: SessionViewSource) {
       ...(question.schema ? { schema: question.schema } : {}),
       ...(question.secret ? { secret: true } : {}),
       ...(question.url ? { url: question.url } : {}),
+      ...(question.toolCallId ? { toolCallId: question.toolCallId } : {}),
       answer: (value) => {
         alive()
         return source.answer({ questionId: question.questionId, value })
