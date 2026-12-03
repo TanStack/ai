@@ -972,13 +972,19 @@
           "label": "Generations",
           "to": "media/generations",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Realtime Voice Chat",
           "to": "media/realtime-chat",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-11-23"
+        },
+        {
+          "label": "GPT-Live Voice",
+          "to": "media/live-voice",
+          "addedAt": "2026-11-23",
+          "updatedAt": "2026-11-30"
         },
         {
           "label": "Text-to-Speech",
@@ -990,12 +996,13 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-11-25"
         },
         {
           "label": "Transcription: Advanced",
           "to": "media/transcription-advanced",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-11-25"
         },
         {
           "label": "Voice Creation",
@@ -1085,7 +1092,7 @@
           "label": "Embeddings",
           "to": "embeddings",
           "addedAt": "2026-07-10",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-11-24"
         }
       ],
       "tab": "guides"
@@ -1779,7 +1786,7 @@
           "label": "Typed Pre-Configured Options",
           "to": "advanced/typed-options",
           "addedAt": "2026-05-25",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Test with a Fake Model",
@@ -1836,7 +1843,7 @@
           "label": "OpenAI",
           "to": "adapters/openai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-11-23"
         },
         {
           "label": "OpenAI: Advanced",
@@ -1949,7 +1956,8 @@
         {
           "label": "Uthana",
           "to": "adapters/uthana",
-          "addedAt": "2026-11-19"
+          "addedAt": "2026-11-19",
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Meshy",
@@ -1975,7 +1983,7 @@
           "label": "OpenRouter Adapter",
           "to": "adapters/openrouter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-23"
         },
         {
           "label": "OpenRouter: Advanced",
