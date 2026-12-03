@@ -1,7 +1,7 @@
 import { BaseMotion3dAdapter } from '@tanstack/ai/adapters'
 import { cancelMeshyTask, createMeshyClient, mapMeshyStatus } from '../client'
 import type { Motion3dGenerationOptions } from '@tanstack/ai'
-import type { MeshyClient, MeshyClientConfig, MeshyTask } from '../client'
+import type { MeshyAdapterConfig, MeshyClient, MeshyTask } from '../client'
 
 /**
  * The Meshy text to motion mode. `prime` gives a higher quality FBX clip.
@@ -42,8 +42,8 @@ export class MeshyMotion3dAdapter<
   readonly name = 'meshy' as const
   private readonly client: MeshyClient
 
-  constructor(mode: TMode, config?: MeshyClientConfig) {
-    super(mode)
+  constructor(mode: TMode, config?: MeshyAdapterConfig<Record<string, never>>) {
+    super(mode, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createMeshyClient(config)
   }
 
@@ -159,7 +159,7 @@ export class MeshyMotion3dAdapter<
  */
 export function meshy3dMotion<TMode extends MeshyMotion3dMode>(
   mode: TMode,
-  config?: MeshyClientConfig,
+  config?: MeshyAdapterConfig<Record<string, never>>,
 ) {
   return new MeshyMotion3dAdapter(mode, config)
 }

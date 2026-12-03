@@ -389,6 +389,27 @@ export type {
   InterruptBindingDescriptor,
 } from './interrupt-definition'
 
+// Typed activities
+export {
+  defineActivityType,
+  sandboxApprovalActivity,
+  sandboxStatusActivity,
+} from './activity-types'
+export type {
+  ActivityContentInput,
+  ActivityContentOf,
+  ActivityContentSchema,
+  ActivityPartOf,
+  ActivityTypeDefinition,
+  AnyActivityTypeDefinition,
+  BuiltInActivityPart,
+  OtherActivityPart,
+  OtherActivityType,
+  SandboxApprovalContent,
+  SandboxStatusContent,
+  TypedActivityPart,
+} from './activity-types'
+
 export {
   INTERRUPT_BINDING_VERSION,
   canonicalizeInterruptResolutions,
@@ -540,7 +561,9 @@ export type { Scope } from './scope'
 
 export {
   firstSentence,
+  lazySearchInputSchema,
   renderLazyCatalogEntry,
+  searchLazyTools,
 } from './activities/chat/tools/lazy-tools'
 
 // Usage utilities
@@ -566,11 +589,22 @@ export { normalizeSystemPrompts } from './system-prompts'
 export { detectImageMimeType } from './utils'
 
 // Realtime
-export { realtimeToken, createRealtimeEventEmitter } from './realtime/index'
+export {
+  realtimeToken,
+  realtimeSession,
+  createRealtimeEventEmitter,
+} from './realtime/index'
 export type {
   RealtimeToken,
   RealtimeTokenAdapter,
   RealtimeTokenOptions,
+  RealtimeSessionRequest,
+  RealtimeSessionAnswer,
+  RealtimeSessionAdapter,
+  RealtimeSessionOptions,
+  RealtimeRelayCreateSession,
+  RealtimeRelayAdapter,
+  RealtimeConnectOptions,
   RealtimeSessionConfig,
   RealtimeToolConfig,
   VADConfig,

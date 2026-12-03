@@ -1,5 +1,38 @@
 # @tanstack/openai-base
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2079](https://github.com/TanStack/ai/pull/2079) [`b6fd9fe`](https://github.com/TanStack/ai/commit/b6fd9fe43259a339f31cf058312132b7565f1b9b) - Apply the strict structured-output conversion to schemas inside `$defs` and `definitions`. Recursive schemas (for example from zod 4) previously reached the API with optional properties missing from `required`, which OpenAI and Azure OpenAI reject.
+
+  An optional property that is only a `$ref`, or zod 4's `allOf: [{ $ref }]` form of it, now becomes `anyOf: [{ $ref }, { type: 'null' }]`, so recursive schemas such as `next?: Node` can end. Strict mode does not support `allOf`.
+
+- [#2264](https://github.com/TanStack/ai/pull/2264) [`ba37c63`](https://github.com/TanStack/ai/commit/ba37c638213695384fe42e93dcaefff5645da29b) - Drop a `response.function_call_arguments.delta` that arrives after the call already ended (via `function_call_arguments.done` or `output_item.done`). It was emitted as `TOOL_CALL_ARGS` after `TOOL_CALL_END`, so the extra text was appended to the finalized arguments, parsing failed, and the tool did not run. The late delta is now logged and ignored.
+
+- Updated dependencies [[`b6fd9fe`](https://github.com/TanStack/ai/commit/b6fd9fe43259a339f31cf058312132b7565f1b9b)]:
+  - @tanstack/ai@1.10.1
+
+## 1.1.2
+
+### Patch Changes
+
+- [#1929](https://github.com/TanStack/ai/pull/1929) [`08c9b29`](https://github.com/TanStack/ai/commit/08c9b29bcd00e10004af302e2bb1f6d3d5ca935a) - A Responses stream that ends with `response.incomplete` because of `max_output_tokens` or `content_filter` now finishes with `RUN_FINISHED` carrying the response's usage and `finishReason` `'length'` or `'content_filter'`, like the Chat Completions adapter, instead of `RUN_ERROR`. `response.failed` and an incomplete response with another or no reason still end in `RUN_ERROR`.
+
+  The stream also emits partial assistant text that OpenAI sends only in the terminal response.
+
+- Updated dependencies [[`7a5d2fe`](https://github.com/TanStack/ai/commit/7a5d2fe0647b60c5502dde06f89f7928859402f9), [`53cbb4c`](https://github.com/TanStack/ai/commit/53cbb4cc4ad9772c94394cf236723795898bb993), [`f6a2e66`](https://github.com/TanStack/ai/commit/f6a2e66ca2695550ef1c10c2e5fae94c686e8b0f), [`27fcd3f`](https://github.com/TanStack/ai/commit/27fcd3f6fa0551e1fd3bbf7ab655a4d4b0b7aee7), [`7cfd902`](https://github.com/TanStack/ai/commit/7cfd90249c6c53909e8addc6e15959936bfaa3b1), [`52c3a23`](https://github.com/TanStack/ai/commit/52c3a23878e8e25fcef53c4079fef6bb5a945e8d), [`de3cf8e`](https://github.com/TanStack/ai/commit/de3cf8e9cfc78280c9390b13e52eb51101f34bbd), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai@1.10.0
+
+## 1.1.1
+
+### Patch Changes
+
+- [#2193](https://github.com/TanStack/ai/pull/2193) [`c4cd64e`](https://github.com/TanStack/ai/commit/c4cd64ec3eda5cdc0d3a6f678c0f78fae4db1cc7) - Chat Completions streams keep the `runId` you pass to `chat()`. `RUN_STARTED` and `RUN_FINISHED` use that id, including a later tool-loop finish. When you omit `runId`, the adapter still creates one.
+
+- Updated dependencies [[`92e8799`](https://github.com/TanStack/ai/commit/92e8799d48bb80106234df5d700674f318c56bef), [`e5bb4d5`](https://github.com/TanStack/ai/commit/e5bb4d5e666663664321ea2d3c6cf06176c3d942), [`f25954a`](https://github.com/TanStack/ai/commit/f25954a2867ceacaad11c0a5995ba742e2201934), [`a686f36`](https://github.com/TanStack/ai/commit/a686f360090bec30263ec194742b11333b4d9621), [`c695ada`](https://github.com/TanStack/ai/commit/c695ada5091e7022bf13b235220645ceb65d43b0)]:
+  - @tanstack/ai@1.9.0
+
 ## 1.1.0
 
 ### Minor Changes

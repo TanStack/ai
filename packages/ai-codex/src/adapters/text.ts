@@ -83,6 +83,12 @@ function withoutApiKeys(env: Record<string, string>) {
 }
 
 export interface CodexTextConfig {
+  /**
+   * Default `modelOptions` for every call. `chat()` merges them under the
+   * call's `modelOptions`. A key the call sets replaces the default key in
+   * full.
+   */
+  defaultModelOptions?: CodexTextProviderOptions
   /** Working directory inside the sandbox. Defaults to `/workspace`. */
   cwd?: string
   /**
@@ -168,8 +174,9 @@ export class CodexTextAdapter<
   private readonly toolChoiceWarnings = new Set<string>()
 
   constructor(config: CodexTextConfig, model: TModel) {
-    super({}, model)
-    this.adapterConfig = config
+    const { defaultModelOptions, ...adapterConfig } = config
+    super({ defaultModelOptions }, model)
+    this.adapterConfig = adapterConfig
   }
 
   /**
@@ -391,6 +398,7 @@ export class CodexTextAdapter<
           threadId,
           context: options.context,
           emitCustomEvent: channel.emitCustomEvent,
+          emitActivity: channel.emitActivity,
           ...(options.abortController?.signal
             ? { signal: options.abortController.signal }
             : options.request?.signal

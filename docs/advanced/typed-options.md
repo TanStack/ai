@@ -105,14 +105,42 @@ export async function POST(request: Request) {
 
 The spread replaces the whole `modelOptions` object. If a route sets `modelOptions`, the shared `modelOptions` are gone.
 
-To keep a model option on every call, put it on the adapter with `defaultModelOptions`. The OpenRouter adapters take this option:
+To keep a model option on every call, put it on the adapter with `defaultModelOptions`. Every text adapter takes this option:
 
 ```typescript
 // lib/ai/chat-options.ts
 import { createChatOptions } from '@tanstack/ai'
-import { openRouterText } from '@tanstack/ai-openrouter'
+import { openaiText } from '@tanstack/ai-openai'
 
 export const supportChatOptions = createChatOptions({
+  adapter: openaiText('gpt-6.1-sol', {
+    defaultModelOptions: { verbosity: 'low' },
+  }),
+  systemPrompts: ['You are a customer-support assistant for Acme Corp.'],
+})
+```
+
+This route sends `verbosity: 'low'` and `max_output_tokens: 500`:
+
+```typescript
+import { chat } from '@tanstack/ai'
+import { supportChatOptions } from './lib/ai/chat-options'
+
+const stream = chat({
+  ...supportChatOptions,
+  messages: [{ role: 'user', content: 'Where is my order?' }],
+  threadId: 'thread-1',
+  modelOptions: { max_output_tokens: 500 },
+})
+```
+
+OpenRouter adapters take the same option, for example to set provider routing:
+
+```typescript
+import { createChatOptions } from '@tanstack/ai'
+import { openRouterText } from '@tanstack/ai-openrouter'
+
+export const routedChatOptions = createChatOptions({
   adapter: openRouterText('openai/gpt-6.1-sol', {
     defaultModelOptions: { provider: { sort: 'latency' } },
   }),
@@ -124,10 +152,10 @@ This route sends `provider: { sort: 'latency' }` and `maxCompletionTokens: 500`:
 
 ```typescript
 import { chat } from '@tanstack/ai'
-import { supportChatOptions } from './lib/ai/chat-options'
+import { routedChatOptions } from './lib/ai/chat-options'
 
 const stream = chat({
-  ...supportChatOptions,
+  ...routedChatOptions,
   messages: [{ role: 'user', content: 'Where is my order?' }],
   threadId: 'thread-1',
   modelOptions: { maxCompletionTokens: 500 },
@@ -140,7 +168,22 @@ When more than one place sets the same key, the value closest to the request win
 2. `modelOptions` on the `chat()` call, spread options included.
 3. The config that a middleware returns from `onConfig`.
 
-`chat()` merges one level deep. A nested key, like `provider`, is replaced in full.
+A key in the `chat()` call's `modelOptions` replaces the same key in `defaultModelOptions`. A call key set to `undefined` keeps the default.
+
+`chat()` merges one level deep. A nested key, like `provider` or `text`, is replaced in full.
+
+A middleware sees the merged value in `onConfig`. If it returns `modelOptions`, that object replaces the merged one in full. Spread `config.modelOptions` to keep the defaults and the call's keys:
+
+```ts
+import type { ChatMiddleware } from '@tanstack/ai'
+
+const lowTemperature: ChatMiddleware = {
+  name: 'low-temperature',
+  onConfig: (_ctx, config) => ({
+    modelOptions: { ...config.modelOptions, temperature: 0 },
+  }),
+}
+```
 
 ## When to use it
 

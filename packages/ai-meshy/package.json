@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-meshy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Meshy adapter for TanStack AI 3D model and motion generation.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -68,7 +68,7 @@
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"

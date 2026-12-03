@@ -132,6 +132,27 @@ const CONTENT_FILTER_REASONS = new Set<FinishReason>([
   FinishReason.IMAGE_RECITATION,
 ])
 
+// Finish reasons where Gemini ended the turn without a usable answer (a
+// function call it could not form, or an unsupported language). Ending these
+// as a normal `stop` would make an agent loop stop silently with no output or
+// tool call, so they end the run with a RUN_ERROR. OTHER stays a normal stop.
+const ABNORMAL_FINISH_REASONS = new Map<FinishReason, [string, string]>([
+  [
+    FinishReason.MALFORMED_FUNCTION_CALL,
+    [
+      'malformed_function_call',
+      'The model produced a malformed function call (finishReason MALFORMED_FUNCTION_CALL).',
+    ],
+  ],
+  [
+    FinishReason.LANGUAGE,
+    [
+      'language',
+      'The model stopped because the response used an unsupported language (finishReason LANGUAGE).',
+    ],
+  ],
+])
+
 const DEFAULT_MEDIA_MIME_TYPES = {
   image: 'image/jpeg',
   audio: 'audio/mp3',
@@ -388,7 +409,16 @@ function buildInteractionsInput(
 /**
  * Configuration for Gemini text adapter
  */
-export interface GeminiTextConfig extends GeminiClientConfig {}
+export interface GeminiTextConfig<
+  TModel extends string = string,
+> extends GeminiClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
+}
 
 /**
  * Gemini-specific provider options for text/chat
@@ -470,8 +500,20 @@ export class GeminiTextAdapter<
   private readonly client: GeminiClient
   private readonly timeoutMs: number | undefined
 
-  constructor(config: GeminiTextConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTextConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'
@@ -1282,7 +1324,15 @@ export class GeminiTextAdapter<
         // Close reasoning, and text if we had text content
         yield* closeOpenMessages()
 
-        if (finishReason === FinishReason.MAX_TOKENS) {
+        const abnormal =
+          finishReason === FinishReason.MAX_TOKENS
+            ? ([
+                'max_tokens',
+                'The response was cut off because the maximum token limit was reached.',
+              ] as [string, string])
+            : finishReason && ABNORMAL_FINISH_REASONS.get(finishReason)
+        if (abnormal) {
+          const [errorCode, errorMessage] = abnormal
           // RUN_ERROR ends the run (as in the Anthropic adapter), so it
           // carries the usage and no RUN_FINISHED follows.
           const usage = buildGeminiUsage(seen.usageMetadata)
@@ -1292,14 +1342,9 @@ export class GeminiTextAdapter<
             runId,
             model,
             timestamp: Date.now(),
-            message:
-              'The response was cut off because the maximum token limit was reached.',
-            code: 'max_tokens',
-            error: {
-              message:
-                'The response was cut off because the maximum token limit was reached.',
-              code: 'max_tokens',
-            },
+            message: errorMessage,
+            code: errorCode,
+            error: { message: errorMessage, code: errorCode },
             ...(usage && { usage }),
           }
           continue
@@ -1874,7 +1919,7 @@ function structuredStreamError(
 export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
   apiKey: string,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -1890,7 +1935,7 @@ export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
  */
 export function geminiText<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,

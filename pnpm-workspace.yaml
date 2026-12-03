@@ -150,6 +150,7 @@ hoistPattern:
 
 patchedDependencies:
   '@changesets/assemble-release-plan@6.0.9': patches/@changesets__assemble-release-plan@6.0.9.patch
+  quickjs-bun@0.1.2: patches/quickjs-bun@0.1.2.patch
 
 packages:
   - 'packages/*'

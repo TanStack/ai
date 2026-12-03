@@ -1725,7 +1725,7 @@ export class StreamProcessor {
       pendingRun !== undefined &&
       targetRun !== undefined &&
       pendingRun !== targetRun
-    if (pendingId && !separateRuns) {
+    if (uiRole === 'assistant' && pendingId && !separateRuns) {
       this.pendingManualMessageId = null
 
       if (pendingId !== messageId) {
@@ -2528,7 +2528,13 @@ export class StreamProcessor {
     if (!state) return
 
     const existingToolCall = state.toolCalls.get(toolCallId)
-    if (!existingToolCall) return
+    if (
+      !existingToolCall ||
+      existingToolCall.state === 'input-complete' ||
+      this.isToolCallPartTerminal(toolCallId)
+    ) {
+      return
+    }
 
     const wasAwaitingInput = existingToolCall.state === 'awaiting-input'
 

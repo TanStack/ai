@@ -8,7 +8,7 @@ Text adapters can carry `defaultModelOptions`. `chat()` merges them under the `m
 `createOpenRouterText()`, `openRouterText()`, `createOpenRouterResponsesText()`, and `openRouterResponsesText()` take a `defaultModelOptions` option, for example to set provider routing for every call:
 
 ```ts
-const adapter = openRouterText('openai/gpt-5.5', {
+const adapter = openRouterText('openai/gpt-6.1-sol', {
   defaultModelOptions: {
     provider: { sort: 'latency', preferredMaxLatency: { p90: 2.5 } },
   },

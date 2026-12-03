@@ -33,6 +33,7 @@
     "@tanstack/ai-ollama": "workspace:*",
     "@tanstack/ai-openai": "workspace:*",
     "@tanstack/ai-react": "workspace:*",
+    "@tanstack/ai-zai": "workspace:*",
     "@tanstack/react-router": "^1.170.41",
     "@tanstack/react-start": "^1.168.60",
     "@tanstack/router-plugin": "^1.168.42",
@@ -65,6 +66,6 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }

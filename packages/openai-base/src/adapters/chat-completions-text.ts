@@ -131,6 +131,12 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   private readonly baseFetch: Fetch | undefined
 
   /**
+   * Default `modelOptions` for every call. `chat()` merges them under the
+   * call's `modelOptions`. A key the call sets replaces the default key in
+   * full.
+   */
+
+  /**
    * `options.fetch` must be the fetch that the client uses. A `wrapFetch`
    * call wraps it.
    */
@@ -138,9 +144,12 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     model: TModel,
     name: string,
     client: OpenAIClientLike,
-    options: OpenAIBaseTextAdapterOptions & { fetch?: Fetch | undefined } = {},
+    options: OpenAIBaseTextAdapterOptions & {
+      fetch?: Fetch | undefined
+      defaultModelOptions?: TProviderOptions | undefined
+    } = {},
   ) {
-    super({}, model)
+    super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
     this.strictFallbackWarning = options.strictFallbackWarning ?? true
@@ -152,7 +161,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     // AG-UI lifecycle tracking (mutable state object for ESLint compatibility)
     const aguiState = {
-      runId: generateId(this.name),
+      runId: options.runId ?? generateId(this.name),
       threadId: options.threadId,
       messageId: generateId(this.name),
       hasEmittedRunStarted: false,
@@ -468,7 +477,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     )
 
     const aguiState = {
-      runId: generateId(this.name),
+      runId: chatOptions.runId ?? generateId(this.name),
       threadId: chatOptions.threadId,
       messageId: generateId(this.name),
       hasEmittedRunStarted: false,
