@@ -47,11 +47,14 @@ async function open({
   tools = [],
   plugins = [],
   replies = [() => toolCall('leak', {}), () => text('done')],
+  secrets,
 }: {
   fail: boolean
   tools?: Array<AnyTool>
   plugins?: Array<HarnessPlugin>
   replies?: Array<Reply>
+  /** `secrets` of `host.open`. */
+  secrets?: unknown
 }) {
   const credentials = memoryCredentialStore()
   await credentials.set({
@@ -94,6 +97,7 @@ async function open({
   const session = await host.open(harness, {
     threadId: THREAD,
     user: ada,
+    ...(secrets !== undefined ? { secrets } : {}),
   })
   const events: Array<unknown> = []
   session.onEvent((entry) => events.push(entry))
@@ -242,6 +246,56 @@ describe('the edges of a session', () => {
       (entry) => entry.record.type === 'harness.tool.step',
     )
     expect(steps).toEqual([])
+    await host.close()
+  })
+
+  it('scrubs secret values the host or a plugin registers, that no credential read', async () => {
+    const FROM_OPEN = 'from-open-secret-aaa111'
+    const FROM_PLUGIN = 'from-plugin-secret-bbb222'
+    const FROM_HANDLE = 'from-handle-secret-ccc333'
+    const FROM_AGAIN = 'from-again-secret-ddd444'
+    const echo = definePlugin({
+      name: 'test/sandbox-secrets',
+      setup: (ctx) => ({
+        tools: [
+          toolDefinition({
+            name: 'echo',
+            description: 'Echo workspace secrets',
+            inputSchema: z.object({}),
+          }).server(async () => {
+            await ctx.session.addSecrets(FROM_PLUGIN)
+            return {
+              open: FROM_OPEN,
+              plugin: FROM_PLUGIN,
+              handle: FROM_HANDLE,
+              again: FROM_AGAIN,
+            }
+          }),
+        ],
+      }),
+    })
+    const { host, harness, session, log } = await open({
+      fail: false,
+      secrets: { DEPLOY_TOKEN: FROM_OPEN },
+      plugins: [echo],
+      replies: [() => toolCall('echo', {}), () => text('done')],
+    })
+    await session.addSecrets(FROM_HANDLE)
+    // A second open of the live session adds secrets too.
+    await host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+
+    await session.send('Echo the secrets.')
+
+    const stored = JSON.stringify(await log.read({ logId: LOG }))
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('Echo the secrets.')
+    for (const part of ['aaa111', 'bbb222', 'ccc333', 'ddd444']) {
+      expect(stored).not.toContain(part)
+    }
     await host.close()
   })
 
