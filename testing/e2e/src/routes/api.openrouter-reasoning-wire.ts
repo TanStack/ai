@@ -10,7 +10,8 @@ const DUMMY_KEY = 'sk-e2e-test-dummy-key'
  * Drives the real OpenRouter SDK request path with `chat({ reasoning: 'off' })`
  * or no reasoning at all. The companion spec inspects aimock's request journal
  * to verify the adapter sends `effort: 'none'` or omits the field before the
- * SDK serializes the request body.
+ * SDK serializes the request body. The `terra` scenario sends
+ * `reasoning: 'low'` to `openai/gpt-6.1-terra`.
  */
 export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
   server: {
@@ -18,8 +19,9 @@ export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
       POST: async ({ request }) => {
         const url = new URL(request.url)
         const testId = url.searchParams.get('testId') ?? undefined
+        const param = url.searchParams.get('scenario')
         const scenario =
-          url.searchParams.get('scenario') === 'empty' ? 'empty' : 'disabled'
+          param === 'empty' || param === 'terra' ? param : 'disabled'
 
         const httpClient = new HTTPClient()
         if (testId) {
@@ -30,10 +32,11 @@ export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
           })
         }
 
-        const adapter = createOpenRouterText('openai/gpt-5.5', DUMMY_KEY, {
-          serverURL: `${LLMOCK_DEFAULT_BASE}/v1`,
-          httpClient,
-        })
+        const adapter = createOpenRouterText(
+          scenario === 'terra' ? 'openai/gpt-6.1-terra' : 'openai/gpt-5.5',
+          DUMMY_KEY,
+          { serverURL: `${LLMOCK_DEFAULT_BASE}/v1`, httpClient },
+        )
 
         try {
           for await (const _ of chat({
@@ -45,10 +48,14 @@ export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
                 content:
                   scenario === 'empty'
                     ? '[reasoning-wire] empty reasoning'
-                    : '[reasoning-wire] disable reasoning',
+                    : scenario === 'terra'
+                      ? '[reasoning-wire] low reasoning'
+                      : '[reasoning-wire] disable reasoning',
               },
             ],
-            ...(scenario === 'empty' ? {} : { reasoning: 'off' as const }),
+            ...(scenario === 'empty'
+              ? {}
+              : { reasoning: scenario === 'terra' ? 'low' : 'off' }),
           })) {
             // Drain the stream.
           }

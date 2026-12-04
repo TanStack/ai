@@ -10116,6 +10116,7 @@ const OPENAI_GPT_6_1_TERRA = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_TERRA_PRO = {
   id: 'openai/gpt-6.1-terra-pro',
@@ -10146,6 +10147,7 @@ const OPENAI_GPT_6_1_TERRA_PRO = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_TERRA_PRO_BATCH = {
   id: 'openai/gpt-6.1-terra-pro:batch',
@@ -10175,6 +10177,7 @@ const OPENAI_GPT_6_1_TERRA_PRO_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_TERRA_BATCH = {
   id: 'openai/gpt-6.1-terra:batch',
@@ -10204,6 +10207,7 @@ const OPENAI_GPT_6_1_TERRA_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_AUDIO = {
   id: 'openai/gpt-audio',
@@ -21671,6 +21675,10 @@ const OPENROUTER_REASONING = {
   [OPENAI_GPT_6_SOL_BATCH.id]: OPENAI_GPT_6_SOL_BATCH.reasoning,
   [OPENAI_GPT_6_1_SOL.id]: OPENAI_GPT_6_1_SOL.reasoning,
   [OPENAI_GPT_6_1_SOL_PRO.id]: OPENAI_GPT_6_1_SOL_PRO.reasoning,
+  [OPENAI_GPT_6_1_TERRA.id]: OPENAI_GPT_6_1_TERRA.reasoning,
+  [OPENAI_GPT_6_1_TERRA_PRO.id]: OPENAI_GPT_6_1_TERRA_PRO.reasoning,
+  [OPENAI_GPT_6_1_TERRA_PRO_BATCH.id]: OPENAI_GPT_6_1_TERRA_PRO_BATCH.reasoning,
+  [OPENAI_GPT_6_1_TERRA_BATCH.id]: OPENAI_GPT_6_1_TERRA_BATCH.reasoning,
   [OPENAI_GPT_OSS_120B.id]: OPENAI_GPT_OSS_120B.reasoning,
   [OPENAI_GPT_OSS_120B_BATCH.id]: OPENAI_GPT_OSS_120B_BATCH.reasoning,
   [OPENAI_GPT_OSS_20B.id]: OPENAI_GPT_OSS_20B.reasoning,

@@ -11,6 +11,33 @@ chat({
   reasoning: 'xhigh',
 })
 
+for (const model of [
+  'openai/gpt-6.1-terra',
+  'openai/gpt-6.1-terra:batch',
+] as const) {
+  chat({
+    threadId: 'thread-1',
+    adapter: createOpenRouterText(model, 'k'),
+    messages,
+    reasoning: 'off',
+  })
+}
+
+for (const model of [
+  'openai/gpt-6.1-terra-pro',
+  'openai/gpt-6.1-terra-pro:batch',
+] as const) {
+  const adapter = createOpenRouterText(model, 'k')
+  chat({ threadId: 'thread-1', adapter, messages, reasoning: 'max' })
+  chat({
+    threadId: 'thread-1',
+    adapter,
+    messages,
+    // @ts-expect-error Terra Pro requires reasoning
+    reasoning: 'off',
+  })
+}
+
 chat({
   threadId: 'thread-1',
   adapter: createOpenRouterText('google/gemini-2.5-pro', 'k'),

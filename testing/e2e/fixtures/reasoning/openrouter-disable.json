@@ -11,6 +11,12 @@
       "response": {
         "content": "Reasoning omitted."
       }
+    },
+    {
+      "match": { "userMessage": "[reasoning-wire] low reasoning" },
+      "response": {
+        "content": "Low reasoning."
+      }
     }
   ]
 }

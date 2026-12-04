@@ -3,12 +3,13 @@ import { test, expect } from './fixtures'
 type JournalEntry = {
   headers?: Record<string, string>
   body: {
+    model?: string
     reasoning?: Record<string, unknown>
   } | null
 }
 
 test.describe('openrouter — reasoning wire format', () => {
-  for (const scenario of ['disabled', 'empty'] as const) {
+  for (const scenario of ['disabled', 'empty', 'terra'] as const) {
     test(`${scenario} reasoning is normalized on the wire (#1006)`, async ({
       request,
       aimockPort,
@@ -32,6 +33,9 @@ test.describe('openrouter — reasoning wire format', () => {
 
       if (scenario === 'disabled') {
         expect(captured?.body?.reasoning).toEqual({ effort: 'none' })
+      } else if (scenario === 'terra') {
+        expect(captured?.body?.model).toBe('openai/gpt-6.1-terra')
+        expect(captured?.body?.reasoning).toEqual({ effort: 'low' })
       } else {
         expect(captured?.body).not.toHaveProperty('reasoning')
       }
