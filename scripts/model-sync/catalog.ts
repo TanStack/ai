@@ -35,6 +35,8 @@ export interface CatalogModel {
   capabilities: Array<string>
   /** `reasoning.mandatory`: thinking cannot be turned off (Claude Fable). */
   reasoningMandatory: boolean
+  /** OpenAI-style effort names, when the native row lists them. */
+  reasoningEfforts: Array<string>
 }
 
 export interface SyncModel {
@@ -45,6 +47,7 @@ export interface SyncModel {
   outputModalities: Array<string>
   supportedParameters: Array<string>
   reasoningMandatory: boolean
+  reasoningEfforts: Array<string>
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -109,6 +112,11 @@ export function parseCatalogModel(value: unknown): CatalogModel | null {
     outputModalities: asStringArray(modalities?.output),
     capabilities: asSupportedParameters(value.capabilities),
     reasoningMandatory: reasoning?.mandatory === true,
+    reasoningEfforts: asStringArray(
+      reasoning?.supported_efforts ??
+        reasoning?.supportedEfforts ??
+        reasoning?.efforts,
+    ),
   }
 }
 
@@ -152,6 +160,7 @@ export function toSyncModel(
     outputModalities: native.outputModalities,
     supportedParameters: native.capabilities,
     reasoningMandatory: native.reasoningMandatory,
+    reasoningEfforts: native.reasoningEfforts,
   }
 }
 

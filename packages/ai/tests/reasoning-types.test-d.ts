@@ -2,6 +2,7 @@ import { expectTypeOf } from 'vitest'
 import { chat } from '../src'
 import type { ModelReasoningCapability } from '../src/adapter-internals'
 import type { TextAdapter } from '../src/activities/chat/adapter'
+import type { BoundActivities } from '../src/activities/chat/agents/bound'
 import type { DefaultMessageMetadataByModality } from '../src/types'
 
 type Adapter<TReasoning extends { levels: any; budget: boolean }> = TextAdapter<
@@ -46,6 +47,7 @@ chat({
 chat({ adapter: effortModel, messages, reasoning: 'medium' })
 
 chat({
+  threadId: 'thread-1',
   adapter: effortModel,
   messages,
   // @ts-expect-error budgetTokens needs a budget-based model
@@ -78,3 +80,67 @@ expectTypeOf<ModelReasoningCapability<typeof metaData>>().toEqualTypeOf<{
 expectTypeOf<
   ModelReasoningCapability<{ levels: {}; budget: true }>
 >().toEqualTypeOf<{ levels: never; budget: true }>()
+
+// `offOnlyOptions` keys type-check only with `reasoning: 'off'`, in chat()
+// and in ctx.chat() alike.
+declare const offOnlyModel: TextAdapter<
+  'm',
+  { temperature?: number; max_tokens?: number },
+  readonly ['text'],
+  DefaultMessageMetadataByModality,
+  ReadonlyArray<string>,
+  unknown,
+  never,
+  { levels: 'off' | 'high'; budget: false; offOnlyOptions: 'temperature' }
+>
+declare const ctx: { chat: BoundActivities['chat'] }
+
+chat({
+  threadId: 'thread-1',
+  adapter: offOnlyModel,
+  messages,
+  reasoning: 'off',
+  modelOptions: { temperature: 0.2 },
+})
+chat({
+  threadId: 'thread-1',
+  adapter: offOnlyModel,
+  messages,
+  reasoning: 'high',
+  modelOptions: { max_tokens: 100 },
+})
+chat({
+  threadId: 'thread-1',
+  adapter: offOnlyModel,
+  messages,
+  reasoning: 'high',
+  // @ts-expect-error temperature needs reasoning: 'off'
+  modelOptions: { temperature: 0.2 },
+})
+chat({
+  threadId: 'thread-1',
+  adapter: offOnlyModel,
+  messages,
+  // @ts-expect-error temperature needs reasoning: 'off'
+  modelOptions: { temperature: 0.2 },
+})
+
+ctx.chat({
+  adapter: offOnlyModel,
+  messages,
+  reasoning: 'off',
+  modelOptions: { temperature: 0.2 },
+})
+ctx.chat({
+  adapter: offOnlyModel,
+  messages,
+  reasoning: 'high',
+  // @ts-expect-error temperature needs reasoning: 'off'
+  modelOptions: { temperature: 0.2 },
+})
+ctx.chat({
+  adapter: offOnlyModel,
+  messages,
+  // @ts-expect-error temperature needs reasoning: 'off'
+  modelOptions: { temperature: 0.2 },
+})

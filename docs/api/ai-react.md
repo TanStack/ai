@@ -367,7 +367,7 @@ You can import these from `@tanstack/ai-react` directly. See [`@tanstack/ai-clie
 | Persistence | `localStoragePersistence`, `sessionStoragePersistence`, `indexedDBPersistence` |
 | Clients | `ChatClient`, `GenerationClient`, `VideoGenerationClient`, `RealtimeClient`, `AudioRecorder`, `InterruptManager` |
 | WebMCP and MCP Apps | `registerWebMCPTools`, `getWebMCPTools`, `subscribeWebMCPTools`, `createMcpAppBridge` |
-| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamReconnectLimitError`, `StorageUnavailableError` |
+| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamHttpError`, `StreamReconnectLimitError`, `StorageUnavailableError` |
 | Stream helpers | `StreamProcessor`, chunk strategies, `parsePartialJSON`, message converters |
 
 For React Native or Expo, use an absolute server URL and `xhrHttpStream()` with a route that returns `toHttpResponse()`. If the host cannot stream, use `fetchJson()` with `toJsonResponse()`. See [React Native](../transports/react-native).

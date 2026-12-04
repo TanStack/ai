@@ -49,6 +49,12 @@ import {
 } from './model-sync/provider-supports'
 import type { ArrayRef } from './model-sync/native-insert'
 import type { SyncedProvider } from './model-sync/provider-supports'
+import {
+  formatReasoningShape,
+  openAIReasoningShape,
+  reasoningShapeName,
+} from './model-sync/reasoning-shapes'
+import type { ReasoningShape } from './model-sync/reasoning-shapes'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '..')
@@ -90,6 +96,12 @@ interface ProviderConfig {
    * test expects every registered model in the set.
    */
   combinedToolsAndSchemaSetName?: string
+  /**
+   * The `const X = { [M.name]: M.reasoning }` map that the reasoning types
+   * and `openAIModelRejectsSamplingParams` read. New reasoning models are
+   * added to it, with their `reasoning` field.
+   */
+  reasoningMapName?: string
   /** Valid input modality types for this provider's ModelMeta interface */
   validInputModalities: Array<InputModality>
   /** The satisfies type clause (after 'as const satisfies') */
@@ -114,6 +126,7 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     arrayRef: '.name',
     contextField: 'context_window',
     chatArrayName: 'OPENAI_CHAT_MODELS',
+    reasoningMapName: 'OPENAI_REASONING',
     providerOptionsTypeName: 'OpenAIChatModelProviderOptionsByName',
     inputModalitiesTypeName: 'OpenAIModelInputModalitiesByName',
     toolCapabilitiesTypeName: 'OpenAIChatModelToolCapabilitiesByName',
@@ -282,6 +295,15 @@ function mapInputModalities(modalities: Array<string>): Array<InputModality> {
   return mapped
 }
 
+/** The `reasoning` field of a new model, for providers with a reasoning map. */
+function reasoningShapeFor(
+  model: SyncModel,
+  provider: SyncedProvider,
+): ReasoningShape | undefined {
+  if (provider !== 'openai') return undefined
+  return openAIReasoningShape(model.reasoningEfforts)
+}
+
 function anthropicOptionsType(model: SyncModel): string {
   return buildAnthropicProviderOptionsType({
     supportedParameters: model.supportedParameters,
@@ -386,6 +408,12 @@ function generateModelConstant(
     }),
   )
   lines.push(`  },`)
+
+  const shape = reasoningShapeFor(model, provider)
+  if (shape) {
+    lines.push(`  reasoning: ${reasoningShapeName(shape)},`)
+  }
+
   lines.push(`} as const satisfies ${satisfiesClause(model, provider, config)}`)
   return lines.join('\n')
 }
@@ -450,10 +478,25 @@ async function syncModelMeta(
     console.log(`    - ${model.nativeId} (${toModelConstName(model.nativeId)})`)
   }
 
-  content = insertConstants(
-    content,
-    inserts.map(({ model }) => generateModelConstant(model, provider, config)),
+  const constants = inserts.map(({ model }) =>
+    generateModelConstant(model, provider, config),
   )
+  // A reasoning shape constant the file does not have yet goes first, so
+  // the model constants after it can point at it.
+  const newShapes = new Map<string, string>()
+  for (const { model } of inserts) {
+    const shape = reasoningShapeFor(model, provider)
+    if (!shape) continue
+    const name = reasoningShapeName(shape)
+    if (!new RegExp(`^const ${name} = `, 'm').test(content)) {
+      newShapes.set(
+        name,
+        `const ${name} = ${formatReasoningShape(shape)} as const`,
+      )
+    }
+  }
+
+  content = insertConstants(content, [...newShapes.values(), ...constants])
   content = applyChatModelCatalogInserts(
     content,
     config,
@@ -463,6 +506,7 @@ async function syncModelMeta(
         constName: toModelConstName(model.nativeId),
         providerOptionsEntry: providerOptionsEntryFor(model, provider, config),
         hasMaxOutputTokens: isPositive(model.maxOutput),
+        reasons: reasoningShapeFor(model, provider) !== undefined,
         acceptsCombinedToolsAndSchema: !model.nativeId.endsWith('-fast'),
       })),
   )

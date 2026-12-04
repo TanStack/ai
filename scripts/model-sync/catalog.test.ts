@@ -23,6 +23,7 @@ function native(overrides: Partial<CatalogModel> = {}): CatalogModel {
     outputModalities: ['text'],
     capabilities: [],
     reasoningMandatory: false,
+    reasoningEfforts: [],
     ...overrides,
   }
 }
@@ -90,6 +91,18 @@ describe('parseCatalogModels drift', () => {
     expect(model?.reasoningMandatory).toBe(true)
   })
 
+  it('reads OpenAI reasoning efforts from the native row', () => {
+    const [model] = parseCatalogModels({
+      models: [
+        {
+          ...row,
+          reasoning: { supported_efforts: ['none', 'low', 'medium', 'high'] },
+        },
+      ],
+    })
+    expect(model?.reasoningEfforts).toEqual(['none', 'low', 'medium', 'high'])
+  })
+
   it('throws when no row has a rawId', () => {
     expect(() => parseCatalogModels({ models: [{ id: 'm' }] })).toThrow(
       'none of 1 rows has a rawId',
@@ -133,6 +146,7 @@ describe('toSyncModel', () => {
       outputModalities: ['text'],
       supportedParameters: ['tools'],
       reasoningMandatory: false,
+      reasoningEfforts: [],
     })
   })
 })
