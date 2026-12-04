@@ -1,5 +1,17 @@
 # @tanstack/ai-vue
 
+## 1.4.0
+
+### Minor Changes
+
+- [#2258](https://github.com/TanStack/ai/pull/2258) [`518dee9`](https://github.com/TanStack/ai/commit/518dee986e84e1869008c67f9e4841832777c062) - Export `StreamHttpError` from `@tanstack/ai-client` and re-export it from the framework packages. The fetch and XHR chat transports throw this class when the response status is not 2xx. It has `status`, and `retryAfterMs` when the response has a valid `Retry-After` header. Import it to check the status with `instanceof` in `onError` instead of parsing the error message.
+
+### Patch Changes
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`518dee9`](https://github.com/TanStack/ai/commit/518dee986e84e1869008c67f9e4841832777c062), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+  - @tanstack/ai-client@1.5.0
+
 ## 1.3.0
 
 ### Minor Changes
