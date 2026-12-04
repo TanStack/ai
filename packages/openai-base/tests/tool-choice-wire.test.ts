@@ -117,3 +117,35 @@ describe.each(apis)('$api tool_choice', (api) => {
     expect(body).not.toHaveProperty('tool_choice')
   })
 })
+
+describe('modelOptions.tool_choice function shape', () => {
+  const responsesShape = { type: 'function', name: 'lookup_weather' }
+  const completionsShape = {
+    type: 'function',
+    function: { name: 'lookup_weather' },
+  }
+
+  it('rewrites the Responses shape on Chat Completions', async () => {
+    const body = await sentBody(apis[0]!, {
+      tools: [weatherTool],
+      modelOptions: { tool_choice: responsesShape },
+    })
+    expect(body).toHaveProperty('tool_choice', completionsShape)
+  })
+
+  it('leaves a Chat Completions function choice unchanged', async () => {
+    const body = await sentBody(apis[0]!, {
+      tools: [weatherTool],
+      modelOptions: { tool_choice: completionsShape },
+    })
+    expect(body).toHaveProperty('tool_choice', completionsShape)
+  })
+
+  it('keeps the Responses shape on the Responses API', async () => {
+    const body = await sentBody(apis[1]!, {
+      tools: [weatherTool],
+      modelOptions: { tool_choice: responsesShape },
+    })
+    expect(body).toHaveProperty('tool_choice', responsesShape)
+  })
+})
