@@ -31,6 +31,8 @@ import type { AnyMotion3dAdapter } from './generate3dMotion/adapter'
 import type { AnyLiveVideoAdapter } from './generateLiveVideo/adapter'
 import type { AnyFilesAdapter } from './files/adapter'
 
+export type { DefaultModelOptionsConfig } from './default-model-options'
+
 // ===========================
 // Chat Activity
 // ===========================

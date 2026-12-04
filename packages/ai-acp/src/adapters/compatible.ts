@@ -117,6 +117,12 @@ export interface AcpCompatibleConfig<
    */
   modelOptions?: TModelOptions
   /**
+   * Default `modelOptions` for every call. `chat()` merges them under the
+   * call's `modelOptions`. A key the call sets replaces the default key in
+   * full.
+   */
+  defaultModelOptions?: AcpCompatibleProviderOptions & TModelOptions
+  /**
    * Build the shell command that launches the harness's ACP server over
    * **stdio** inside the sandbox (e.g. `` `pi --acp -m ${model}` ``). Required
    * unless {@link openTransport} is provided.
@@ -266,13 +272,14 @@ export class AcpCompatibleTextAdapter<
     config: AcpCompatibleConfig<ReadonlyArray<string>, TModelOptions>,
     model: TModel,
   ) {
-    super({}, model)
+    const { defaultModelOptions, ...harness } = config
+    super({ defaultModelOptions }, model)
     if (config.command === undefined && config.openTransport === undefined) {
       throw new Error(
         `acpCompatible("${config.name}") needs either a "command" or an "openTransport".`,
       )
     }
-    this.harness = config
+    this.harness = harness
     this.name = config.name
   }
 
