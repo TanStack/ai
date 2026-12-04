@@ -300,3 +300,62 @@ describe('the OpenAI-compatible factories send the levels of the model', () => {
     expect(bodies[0]?.reasoning_effort).toBe('high')
   })
 })
+
+/** Issue #2202: the thinking of an assistant message goes back on request. */
+describe('OpenAICompatibleChatAdapter replayReasoningAs', () => {
+  async function sentAssistant(replayReasoningAs?: string) {
+    const client = new OpenAI({ apiKey: 'test-api-key' })
+    const create = vi.fn().mockResolvedValue(createAsyncIterable([]))
+    client.chat.completions.create =
+      create as typeof client.chat.completions.create
+    const adapter = new OpenAICompatibleChatAdapter(
+      client,
+      'deepseek-reasoner',
+      'deepseek',
+      { replayReasoningAs },
+    )
+    for await (const _ of adapter.chatStream({
+      threadId: 'thread-1',
+      logger: testLogger,
+      model: 'deepseek-reasoner',
+      messages: [
+        { role: 'user', content: 'Weather in Paris?' },
+        {
+          role: 'assistant',
+          content: null,
+          thinking: [
+            { content: 'Call ' },
+            { content: '', signature: 'opaque', redacted: true },
+            { content: 'get_weather.' },
+          ],
+          toolCalls: [
+            {
+              id: 'call_1',
+              type: 'function',
+              function: { name: 'get_weather', arguments: '{"city":"Paris"}' },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_1', content: '{"weather":"sunny"}' },
+      ],
+    })) {
+      // drain
+    }
+    return create.mock.calls[0]![0].messages[1]
+  }
+
+  it('sends the thinking text on the named field', async () => {
+    expect(await sentAssistant('reasoning_content')).toMatchObject({
+      role: 'assistant',
+      reasoning_content: 'Call get_weather.',
+    })
+  })
+
+  it('sends no thinking when the option is not set', async () => {
+    expect(await sentAssistant()).toEqual({
+      role: 'assistant',
+      content: null,
+      tool_calls: expect.any(Array),
+    })
+  })
+})
