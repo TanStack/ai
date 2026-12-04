@@ -21,7 +21,8 @@ export function createRateLimiter(options: {
   // A NaN limit or window makes every comparison false, so nothing is ever
   // limited. Refuse it at construction; use `rateLimit: false` to turn it off.
   if (
-    !(options.limit > 0) ||
+    !Number.isFinite(options.limit) ||
+    options.limit <= 0 ||
     !Number.isFinite(options.windowMs) ||
     options.windowMs <= 0
   ) {

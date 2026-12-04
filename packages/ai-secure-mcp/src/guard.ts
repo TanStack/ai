@@ -14,8 +14,11 @@ import type { AccessPolicy, ClientRecord, SecurityNotifier } from './types'
  * calls global `fetch` directly bypasses it. The guard reads `secure` to know
  * the caller.
  */
+/** The caller a tool sees. The token hash stays on the server. */
+type Caller = Omit<ClientRecord, 'tokenHash'>
+
 export interface SecureRequestContext {
-  secure: { client: ClientRecord }
+  secure: { client: Caller }
   egress: EgressFetch
 }
 
@@ -37,7 +40,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Reads the verified client the outer fetch injected into the tool context. */
-function readClient(context: GuardContext): ClientRecord {
+function readClient(context: GuardContext): Caller {
   // Typed as present, but a misuse could still leave it out at runtime.
   const client = context?.context?.secure?.client
   if (client === undefined) {
@@ -97,14 +100,18 @@ export function guardTools(
         try {
           result = await original(args, runContext)
         } catch (error) {
-          await deps.audit?.record({
-            client: client.id,
-            event: 'tool_call',
-            tool: tool.name,
-            outcome: 'error',
-            code: error instanceof SecureMcpError ? error.code : undefined,
-            args,
-          })
+          // The action already threw. A failed audit write must not replace
+          // that error, or the client retries and runs the action again.
+          await deps.audit
+            ?.record({
+              client: client.id,
+              event: 'tool_call',
+              tool: tool.name,
+              outcome: 'error',
+              code: error instanceof SecureMcpError ? error.code : undefined,
+              args,
+            })
+            .catch(() => {})
           throw error
         }
         // The action already ran. If this audit write fails, still return the
@@ -191,22 +198,25 @@ export function guardTools(
 
 async function refuse(
   deps: GuardDeps,
-  client: ClientRecord,
+  client: Caller,
   tool: string,
   args: unknown,
   code: 'forbidden_scope',
   message: string,
 ): Promise<never> {
-  // Notify first: a failing audit write must not silence the tripwire.
+  // Notify first: a failing audit write must not silence the tripwire or
+  // replace this refusal with a filesystem error.
   void deps.notify.notify({ kind: 'forbidden_scope', client: client.id, tool })
-  await deps.audit?.record({
-    client: client.id,
-    event: 'tool_call',
-    tool,
-    outcome: 'denied',
-    code,
-    args,
-  })
+  await deps.audit
+    ?.record({
+      client: client.id,
+      event: 'tool_call',
+      tool,
+      outcome: 'denied',
+      code,
+      args,
+    })
+    .catch(() => {})
   throw new SecureMcpError(code, message)
 }
 

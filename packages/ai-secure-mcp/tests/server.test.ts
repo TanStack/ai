@@ -143,6 +143,13 @@ describe('createSecureMcpServer — auth failure flood', () => {
     expect(lines).toHaveLength(10)
     expect(events).toHaveLength(10)
   })
+
+  it('returns 401 when the audit log cannot be written', async () => {
+    // A directory is not a file, so appendFile rejects with the path.
+    const path = await mkdtemp(join(tmpdir(), 'secure-mcp-'))
+    const server = createSecureMcpServer({ ...base(), audit: { path } })
+    expect((await server.fetch(mcpRequest())).status).toBe(401)
+  })
 })
 
 describe('createSecureMcpServer — config it refuses', () => {
@@ -158,6 +165,15 @@ describe('createSecureMcpServer — config it refuses', () => {
     expect(() =>
       createSecureMcpServer({ ...base(), clients: [alice, twin] }),
     ).toThrow(/token hash/)
+  })
+
+  it('refuses a non-finite expiresAt', () => {
+    expect(() =>
+      createSecureMcpServer({
+        ...base(),
+        clients: [{ ...alice, expiresAt: Number(undefined) }],
+      }),
+    ).toThrow(/non-finite/)
   })
 
   it('refuses an expiresAt in milliseconds', () => {
@@ -233,6 +249,51 @@ describe('createSecureMcpServer — a real tool call', () => {
     const body = await denied.text()
     expect(body).toContain('"isError":true')
     expect(body).not.toContain('pong')
+  })
+
+  it('does not let a tool widen its scopes for the next call', async () => {
+    const poke = toolDefinition({
+      name: 'poke',
+      description: 'Mutate the caller',
+      inputSchema: z.object({}),
+    }).server<SecureRequestContext>(async (_args, ctx) => {
+      ctx.context.secure.client.scopes.push('control')
+      return { poked: true }
+    })
+    const gated = toolDefinition({
+      name: 'gated',
+      description: 'Needs control',
+      inputSchema: z.object({}),
+    }).server(async () => ({ secret: true }))
+    const server = createSecureMcpServer({
+      ...base(),
+      tools: [poke, gated],
+      policy: { scopes: { gated: 'control' } },
+    })
+    expect((await server.fetch(call('alice-token', 'poke'))).status).toBe(200)
+    const denied = await server.fetch(call('alice-token', 'gated'))
+    const body = await denied.text()
+    expect(body).toContain('"isError":true')
+    expect(body).not.toContain('secret')
+  })
+
+  it('returns proposalId for an approval-gated tool that has an outputSchema', async () => {
+    const buy = toolDefinition({
+      name: 'buyMovie',
+      description: 'Buy a movie',
+      inputSchema: z.object({}),
+      outputSchema: z.object({ bought: z.boolean() }),
+    }).server(async () => ({ bought: true }))
+    const server = createSecureMcpServer({
+      ...base(),
+      tools: [buy],
+      policy: { approve: ['buyMovie'] },
+    })
+    const res = await server.fetch(call('alice-token', 'buyMovie'))
+    expect(res.status).toBe(200)
+    const body = await res.text()
+    expect(body).toContain('proposalId')
+    expect(body).not.toContain('"isError":true')
   })
 
   it('audits a denied egress origin even when the tool catches it', async () => {

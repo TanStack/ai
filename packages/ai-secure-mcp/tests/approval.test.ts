@@ -96,5 +96,8 @@ describe('createApprovalStore — bad numbers', () => {
     expect(() => createApprovalStore({ ttlMs: NaN })).toThrow(RangeError)
     expect(() => createApprovalStore({ ttlMs: Infinity })).toThrow(RangeError)
     expect(() => createApprovalStore({ maxPending: NaN })).toThrow(RangeError)
+    expect(() => createApprovalStore({ maxPending: Infinity })).toThrow(
+      RangeError,
+    )
   })
 })

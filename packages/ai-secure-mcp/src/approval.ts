@@ -57,7 +57,12 @@ export function createApprovalStore<TContext = void>(options?: {
   const maxPending = options?.maxPending ?? 1000
   // A NaN or infinite `ttlMs` gives an expiry that no clock passes, and a NaN
   // `maxPending` never bounds the map. Refuse both at construction.
-  if (!Number.isFinite(ttlMs) || ttlMs <= 0 || !(maxPending >= 1)) {
+  if (
+    !Number.isFinite(ttlMs) ||
+    ttlMs <= 0 ||
+    !Number.isFinite(maxPending) ||
+    maxPending < 1
+  ) {
     throw new RangeError(
       `ttlMs must be a finite, positive number and maxPending at least 1, got ${ttlMs} and ${maxPending}`,
     )

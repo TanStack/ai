@@ -149,12 +149,21 @@ export function createSecureMcpServer(
     }
     hashes.add(client.tokenHash)
     // `expiresAt` is Unix seconds. A value from `Date.now()` is milliseconds
-    // and would expire in about 50,000 years.
-    if (client.expiresAt !== undefined && client.expiresAt > MAX_EXPIRES_AT) {
-      throw new SecureMcpError(
-        'invalid_input',
-        `Client "${client.id}" has an expiresAt in milliseconds. Use Unix seconds.`,
-      )
+    // and would expire in about 50,000 years. NaN fails the `>` check and
+    // then never expires, because `now >= NaN` is false.
+    if (client.expiresAt !== undefined) {
+      if (!Number.isFinite(client.expiresAt)) {
+        throw new SecureMcpError(
+          'invalid_input',
+          `Client "${client.id}" has a non-finite expiresAt.`,
+        )
+      }
+      if (client.expiresAt > MAX_EXPIRES_AT) {
+        throw new SecureMcpError(
+          'invalid_input',
+          `Client "${client.id}" has an expiresAt in milliseconds. Use Unix seconds.`,
+        )
+      }
     }
   }
 
@@ -220,7 +229,9 @@ export function createSecureMcpServer(
   const denyAuth = async (): Promise<Response> => {
     if (tripwireBudget.allow('auth_failure')) {
       void notify.notify({ kind: 'auth_failure' })
-      await audit?.record({ event: 'auth_failure', outcome: 'denied' })
+      await audit
+        ?.record({ event: 'auth_failure', outcome: 'denied' })
+        .catch(() => {})
     }
     return jsonError(401, 'auth_failure', { 'www-authenticate': 'Bearer' })
   }
@@ -239,26 +250,39 @@ export function createSecureMcpServer(
     if (rl !== undefined && !rl.allow(client.id)) {
       if (tripwireBudget.allow(`rate_limited:${client.id}`)) {
         void notify.notify({ kind: 'rate_limited', client: client.id })
-        await audit?.record({
-          client: client.id,
-          event: 'rate_limited',
-          outcome: 'denied',
-        })
+        await audit
+          ?.record({
+            client: client.id,
+            event: 'rate_limited',
+            outcome: 'denied',
+          })
+          .catch(() => {})
       }
       return jsonError(429, 'rate_limited')
     }
 
+    // Copy so a tool cannot push a scope or change id for the next request.
+    // The hash stays on the server record.
+    const scopes = [...client.scopes]
+    const caller = {
+      id: client.id,
+      scopes,
+      ...(client.targets === undefined ? {} : { targets: [...client.targets] }),
+      ...(client.expiresAt === undefined
+        ? {}
+        : { expiresAt: client.expiresAt }),
+    }
     const authInfo: AuthInfo = {
       token: '[redacted]',
-      clientId: client.id,
-      scopes: client.scopes,
-      expiresAt: client.expiresAt ?? FAR_FUTURE,
+      clientId: caller.id,
+      scopes,
+      expiresAt: caller.expiresAt ?? FAR_FUTURE,
       extra: {},
     }
 
     return inner.handle(request, {
       authInfo,
-      context: { secure: { client }, egress },
+      context: { secure: { client: caller }, egress },
     })
   }
 

@@ -33,5 +33,9 @@ describe('createRateLimiter — bad numbers', () => {
     expect(() => createRateLimiter({ limit: 1, windowMs: -1 })).toThrow(
       RangeError,
     )
+    // `Infinity > 0`, and `length >= Infinity` is never true.
+    expect(() =>
+      createRateLimiter({ limit: Infinity, windowMs: 1000 }),
+    ).toThrow(RangeError)
   })
 })

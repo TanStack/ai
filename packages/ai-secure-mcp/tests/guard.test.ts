@@ -234,6 +234,50 @@ describe('guardTools — audit failure after the call', () => {
     })
     expect(calls).toBe(1)
   })
+
+  it('rethrows the tool error when the audit write fails', async () => {
+    const boom = toolDefinition({
+      name: 'boom',
+      description: 'Fails',
+      inputSchema: z.object({}),
+    }).server(async () => {
+      throw new Error('backend down')
+    })
+    const [guarded] = guardTools([boom], {
+      policy: {},
+      approvals: createApprovalStore<GuardContext>(),
+      audit: {
+        record: async () => {
+          throw new Error('disk full')
+        },
+      },
+      notify: capturingNotifier(),
+      summarize: (name) => name,
+    })
+    await expect(guarded!.execute!({}, contextFor(control))).rejects.toThrow(
+      'backend down',
+    )
+  })
+
+  it('still refuses the scope when the audit write fails', async () => {
+    const [guarded] = guardTools([setLights], {
+      policy: { scopes: { setLights: 'control' } },
+      approvals: createApprovalStore<GuardContext>(),
+      audit: {
+        record: async () => {
+          throw new Error('disk full')
+        },
+      },
+      notify: capturingNotifier(),
+      summarize: (name) => name,
+    })
+    await expect(
+      guarded!.execute!(
+        { room: 'kitchen', on: true },
+        contextFor({ ...control, scopes: [] }),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden_scope' })
+  })
 })
 
 describe('guardTools — config that cannot be enforced', () => {
