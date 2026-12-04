@@ -101,9 +101,8 @@ export type WorkspaceToolsOptions = WorkspaceSource & {
    *
    * With `workspace.bind`, the root of a thread is not known before the
    * call, so `permissions()` decides the path as the call names it, with
-   * its own `root`. An approved call can use that path. A call that ran
-   * without a question cannot follow a link out of the workspace: name the
-   * real path in the call.
+   * its own `root`. An approved call can use that path. A link that leads
+   * out of the workspace is refused: name the real path in the call.
    */
   outside?: 'deny' | 'ask'
   /**
@@ -479,9 +478,9 @@ function bindTools(
    *
    * Without it (a workspace for each thread), the rules saw only the path
    * as the call names it (`asNamed`). An outside path runs when the rules
-   * asked for that path: the call runs, so a person said yes. A real path
-   * that makes the decision stricter than the one the rules made is
-   * refused: nobody approved it.
+   * asked for that path: the call runs, so a person said yes. A link out
+   * of the workspace, or a real path that makes the decision stricter than
+   * the one the rules made, is refused: nobody approved it.
    */
   const check = (
     path: string,
@@ -512,10 +511,13 @@ function bindTools(
     }
     if (rulesSawRealPaths || isBypass || decision === 'allow') return
     // Outside, the rules must have asked for the path as they saw it: the
-    // root of `permissions()` can differ from the root of the thread.
+    // root of `permissions()` can differ from the root of the thread. A
+    // link never passes: the person saw its name, and not where it leads.
+    const isLink = paths.relative(full, real) !== ''
     const seen = isOutside ? asNamed(access?.cwd?.(), path) : full
-    if (decision === decide(tool, { paths: [seen] })) return
-    if (paths.relative(full, real) === '') {
+    const isSame = decision === decide(tool, { paths: [seen] })
+    if (isSame && !(isOutside && isLink)) return
+    if (!isLink) {
       throw new Error(
         `Path "${path}" is outside the workspace, and no rule allows it. The permission rules did not ask for it, so nobody approved it.`,
       )
