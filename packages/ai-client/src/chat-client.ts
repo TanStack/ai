@@ -1357,6 +1357,17 @@ export class ChatClient<
         this.storeHydrating || (!cachesMessages && !!this.connection.hydrate),
       ),
     )
+    // A seeded in-flight run counts as loading from the first snapshot. The
+    // first render (SSR included) then shows the run, and `stop()` can cancel
+    // it before `attach()` joins it. `settleSeededRun` ends this state when
+    // the seed is stale. No callbacks fire here: this is the initial state.
+    if (rejoinRunId && this.connection.joinRun) {
+      patchAtom(this.snapshotAtom, {
+        isLoading: true,
+        status: 'streaming',
+        runId: rejoinRunId,
+      })
+    }
     // NO TAILING HERE, deliberately. Constructing a client must not open a
     // connection.
     //
@@ -1399,7 +1410,12 @@ export class ChatClient<
     // re-attach to it off the server's delivery-durability log so the stream
     // finishes here. Async stores rejoin from `applyPersistedResume` once the
     // hydrate resolves. Best-effort and non-blocking.
-    if (this.rejoinRunId) {
+    //
+    // Not in server-authoritative mode: the rejoin would own the client, the
+    // hydrate below would back off, and the stored thread would never load.
+    // There the hydrate result reports the active run and rejoins it.
+    const hydratesFromServer = !this.cachesMessages && !!this.connection.hydrate
+    if (this.rejoinRunId && !hydratesFromServer) {
       this.maybeRejoinInFlight(this.rejoinRunId)
     }
 
@@ -1411,7 +1427,7 @@ export class ChatClient<
     // stable threadId. `hydrate` returns the stored transcript plus a cursor to
     // any in-flight run, which is tailed via the same joinRun path. This is what
     // makes reload AND a fresh device work with zero app glue (no loader/prop).
-    if (!this.cachesMessages && this.connection.hydrate) {
+    if (hydratesFromServer) {
       this.hydrateFromServer()
     }
   }
@@ -1572,6 +1588,7 @@ export class ChatClient<
       this.pendingLocalApprovals = []
       this.hydratedClientToolCallIds.clear()
       this.interruptManager.reset({ source: 'hydrate' })
+      this.settleSeededRun()
       return
     }
     this.applyResumeSnapshot(snapshot)
@@ -1588,6 +1605,7 @@ export class ChatClient<
       this.maybeRejoinInFlight(runId)
     } else {
       this.rejoinRunId = null
+      this.settleSeededRun()
     }
   }
 
@@ -1604,7 +1622,8 @@ export class ChatClient<
     if (this.disposed || !this.tailing) return
     if (this.rejoinedRunId === runId) return
     // A fresh send (or an already-running rejoin) owns the client; don't stomp it.
-    if (this.isLoading || this.abortController) return
+    // `abortController`, not `isLoading`: a seeded run loads before its stream.
+    if (this.abortController) return
     this.rejoinedRunId = runId
     this.resumeInFlightRun(runId, fallbackInterrupts)
   }
@@ -1620,7 +1639,7 @@ export class ChatClient<
    */
   private hydrateFromServer(): void {
     const hydrate = this.connection.hydrate
-    if (!hydrate || this.isLoading || this.abortController || this.disposed) {
+    if (!hydrate || this.abortController || this.disposed) {
       this.syncIsHydrating()
       return
     }
@@ -1669,7 +1688,7 @@ export class ChatClient<
       // not `dispose()`, so a `disposed`-only check let the leak straight through.
       if (this.disposed || !this.tailing) return
       // A send may have started while the fetch was in flight — don't stomp it.
-      if (this.isLoading || this.abortController) return
+      if (this.abortController) return
       // A retry after a failed load succeeded: drop that failure, but not an
       // error something else set since.
       if (this.hydrationError && this.error === this.hydrationError) {
@@ -1724,7 +1743,24 @@ export class ChatClient<
           this.interruptManager.reset({ source: 'hydrate' })
         }
       }
-    })().finally(() => this.syncIsHydrating())
+    })().finally(() => {
+      this.syncIsHydrating()
+      this.settleSeededRun()
+    })
+  }
+
+  /**
+   * End the loading state of a seeded run (see the constructor) that no stream
+   * took over: the server reported no such run, or the thread failed to load.
+   * Does nothing while a stream owns the client.
+   */
+  private settleSeededRun(): void {
+    if (!this.isLoading || this.abortController) return
+    this.setCurrentRunId(null)
+    this.setIsLoading(false)
+    if (this.status === 'streaming') this.setStatus('ready')
+    // Sends made while the seed looked live were queued behind it.
+    void this.drainPostStreamActions()
   }
 
   /**
@@ -1741,7 +1777,7 @@ export class ChatClient<
    */
   private failHydration(cause: unknown): void {
     if (this.disposed || !this.tailing) return
-    if (this.isLoading || this.abortController) return
+    if (this.abortController) return
     const error = cause instanceof Error ? cause : new Error(String(cause))
     // Mirror the send path: a BYOK key that is missing / locked must still
     // trigger the key-request flow on thread load, not just be reported.
@@ -3666,7 +3702,10 @@ export class ChatClient<
     // This aborts the local request. A durable server run keeps going.
     this.continuationGeneration++
     const hadLocalStream = this.abortController !== null
-    const stoppedRunId = hadLocalStream ? this.currentRunId : null
+    // `isLoading` without a stream is a seeded run that `attach()` has not
+    // joined yet. It is still the run the user stops.
+    const stoppedRunId =
+      hadLocalStream || this.isLoading ? this.currentRunId : null
     if (stoppedRunId) {
       // Opt-in server cancel (`cancelUrl`). Best effort: the local stop is done.
       const run = { runId: stoppedRunId, threadId: this.threadId }
