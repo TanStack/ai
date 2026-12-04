@@ -767,6 +767,18 @@ export class MistralTextAdapter<
             }
 
             const rawArgs = toolCallDelta.function?.arguments
+            if (rawArgs !== undefined && toolCall.ended) {
+              options.logger.errors(
+                `${this.name}.processMistralStreamChunks late arguments delta after TOOL_CALL_END`,
+                {
+                  source: `${this.name}.processMistralStreamChunks`,
+                  toolCallId: toolCall.id,
+                  index,
+                  rawDelta: rawArgs,
+                },
+              )
+              continue
+            }
             const argsDelta =
               rawArgs === undefined
                 ? undefined
