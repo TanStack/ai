@@ -332,7 +332,7 @@ You can import these from `@tanstack/ai-angular` directly. See [`@tanstack/ai-cl
 | Persistence | `localStoragePersistence`, `sessionStoragePersistence`, `indexedDBPersistence` |
 | Clients | `ChatClient`, `GenerationClient`, `VideoGenerationClient`, `RealtimeClient`, `AudioRecorder`, `InterruptManager` |
 | WebMCP and MCP Apps | `registerWebMCPTools`, `getWebMCPTools`, `subscribeWebMCPTools`, `createMcpAppBridge` |
-| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamReconnectLimitError`, `StorageUnavailableError` |
+| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamHttpError`, `StreamReconnectLimitError`, `StorageUnavailableError` |
 | Stream helpers | `StreamProcessor`, chunk strategies, `parsePartialJSON`, message converters |
 
 BYOK helpers (`defineByok`, `defaultByokStorage`, and more) are on the `@tanstack/ai-angular/byok` subpath.
