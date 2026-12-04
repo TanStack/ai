@@ -122,6 +122,8 @@ export type WaitRecord = {
   secret?: true
   /** A page the user must open before they answer. */
   url?: string
+  /** The tool call whose `step.ask` asks the question. */
+  toolCallId?: string
   /**
    * A promise of the host that opened the wait holds it, so only that host
    * can take the answer (an `ask()`). It ends when that host stops.

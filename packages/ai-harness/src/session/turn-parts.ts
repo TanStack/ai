@@ -87,13 +87,20 @@ export abstract class SessionTurnParts<
     writer: LogWriter,
     toolCallId: string,
     run: RunContext,
-    /**
-     * `step.ask` of an agent tool (see `askInTurn`). The log keeps each
-     * answer as a step, so a run again after a later stop has it.
-     */
-    askInTurn?: (
-      question: StepQuestion<SchemaInput | undefined>,
-    ) => Promise<unknown>,
+    {
+      askInTurn,
+      isToolCall = false,
+    }: {
+      /**
+       * `step.ask` of an agent tool (see `askInTurn`). The log keeps each
+       * answer as a step, so a run again after a later stop has it.
+       */
+      askInTurn?: (
+        question: StepQuestion<SchemaInput | undefined>,
+      ) => Promise<unknown>
+      /** `toolCallId` is the id of a tool call, not the key of a command or an agent run. */
+      isToolCall?: boolean
+    } = {},
   ) {
     // The log keeps a step value without the secrets of the session. So a
     // value with a secret throws, before the log keeps it and on a replay
@@ -146,7 +153,13 @@ export abstract class SessionTurnParts<
             return value
           }
         : (question) =>
-            this.stepAsk({ writer, scope: toolCallId, run, question }),
+            this.stepAsk({
+              writer,
+              scope: toolCallId,
+              ...(isToolCall ? { toolCallId } : {}),
+              run,
+              question,
+            }),
     })
     const append = (records: ReadonlyArray<LogRecord>) => {
       checkHostRecords(records)
@@ -171,11 +184,14 @@ export abstract class SessionTurnParts<
   protected async stepAsk({
     writer,
     scope,
+    toolCallId,
     run,
     question,
   }: {
     writer: LogWriter
     scope: string
+    /** The tool call that asks, when a tool call does. */
+    toolCallId?: string
     run: RunContext
     question: StepQuestion<SchemaInput | undefined>
   }): Promise<unknown> {
@@ -201,6 +217,7 @@ export abstract class SessionTurnParts<
         at: Date.now(),
         ...(question.secret ? { secret: true as const } : {}),
         ...(question.url ? { url: question.url } : {}),
+        ...(toolCallId !== undefined ? { toolCallId } : {}),
       })
       this.feed.publish(
         run.runId,
@@ -210,6 +227,7 @@ export abstract class SessionTurnParts<
           ...(jsonSchema !== undefined ? { schema: jsonSchema } : {}),
           ...(question.secret ? { secret: true } : {}),
           ...(question.url ? { url: question.url } : {}),
+          ...(toolCallId !== undefined ? { toolCallId } : {}),
         }),
       )
     }
@@ -517,7 +535,8 @@ export abstract class SessionTurnParts<
   /** The binder of the durable tools of `run`: each call gets its steps in the log. */
   protected durableBinder(run: RunContext): DurableBind {
     const { writer } = this
-    return (toolCallId) => this.durableBinding(writer, toolCallId, run)
+    return (toolCallId) =>
+      this.durableBinding(writer, toolCallId, run, { isToolCall: true })
   }
 
   /**

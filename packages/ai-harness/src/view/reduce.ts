@@ -847,6 +847,7 @@ function questionOfWait(wait: PendingWait): PendingQuestion {
     ...(wait.schema !== undefined ? { schema: wait.schema } : {}),
     ...(wait.secret ? { secret: true } : {}),
     ...(wait.url ? { url: wait.url } : {}),
+    ...(wait.toolCallId ? { toolCallId: wait.toolCallId } : {}),
   }
 }
 

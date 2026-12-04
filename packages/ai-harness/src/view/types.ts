@@ -158,6 +158,8 @@ export interface ViewQuestion {
   secret?: boolean
   /** A page the user must open before they answer. Show the link. */
   url?: string
+  /** The tool call whose `step.ask` asks the question, when a tool call does. */
+  toolCallId?: string
   answer: (value: unknown) => Promise<Receipt>
 }
 

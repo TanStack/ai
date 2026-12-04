@@ -11,6 +11,7 @@ import {
   durableTool,
   logIdOf,
 } from '../src'
+import { createSessionView } from '../src/view'
 import {
   CRASHING_OWNERSHIP,
   gate,
@@ -120,6 +121,7 @@ describe('step.ask in a durable tool', () => {
       runId: turn.id,
       schema: expect.objectContaining({ type: 'object' }),
       message: 'Name?',
+      toolCallId: 'call-1',
     })
     // No promise holds it: it is a wait of the log only.
     const stored = (await storedWaits(log)).get(wait.waitId)
@@ -141,6 +143,31 @@ describe('step.ask in a durable tool', () => {
     )
     expect(result?.content).toBe('Hello, Ada.')
     expect(session.snapshot().pendingWaits).toEqual([])
+    await host.close()
+  })
+
+  it('gives the question in a view the id of the tool call that asks', async () => {
+    const { host, session } = await hostOn(
+      memoryLogStore(),
+      harnessWith({
+        replies: [() => toolCall('greet', {}, 'call-1'), () => text('ok')],
+        tools: [greet],
+      }),
+    )
+    const view = createSessionView(session)
+    await view.ready
+
+    const turn = session.send('greet me')
+    await waitFor(() => expect(view.store.get().questions).toHaveLength(1))
+    const [question] = view.store.get().questions
+    expect(question).toMatchObject({
+      id: 'ask:call-1:name',
+      toolCallId: 'call-1',
+    })
+
+    await question?.answer({ name: 'Ada' })
+    await turn
+    view.dispose()
     await host.close()
   })
 
@@ -446,6 +473,8 @@ describe('step.ask in a command', () => {
     )
     const wait = await openWait(first.session)
     expect(wait.waitId).toBe('ask:command:connect-1:key')
+    // A command is no tool call.
+    expect(wait).not.toHaveProperty('toolCallId')
     expect(
       await first.session.answer({
         questionId: wait.waitId,
