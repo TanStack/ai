@@ -53,6 +53,7 @@ export class MistralEmbeddingAdapter<
   readonly name = 'mistral' as const
 
   protected client: MistralClient
+  private readonly timeoutMs: number
 
   constructor(
     { defaultModelOptions, ...config }: MistralEmbeddingConfig,
@@ -60,6 +61,7 @@ export class MistralEmbeddingAdapter<
   ) {
     super(model, { defaultModelOptions })
     this.client = createMistralClient(config)
+    this.timeoutMs = config.timeoutMs || 30_000
   }
 
   async createEmbeddings(
@@ -92,9 +94,20 @@ export class MistralEmbeddingAdapter<
         { provider: this.name, model },
       )
 
-      const response = options.abortSignal
+      // A caller signal replaces the default timeout in the client, so keep
+      // that timeout next to the caller signal (same as structuredOutput).
+      const signal = options.abortSignal
+      const response = signal
         ? await this.client.embeddings.create(request, {
-            fetchOptions: { signal: options.abortSignal },
+            fetchOptions: {
+              signal:
+                this.timeoutMs > 0
+                  ? AbortSignal.any([
+                      signal,
+                      AbortSignal.timeout(this.timeoutMs),
+                    ])
+                  : signal,
+            },
           })
         : await this.client.embeddings.create(request)
 
