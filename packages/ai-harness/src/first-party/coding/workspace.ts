@@ -100,8 +100,9 @@ export type WorkspaceToolsOptions = WorkspaceSource & {
    * `permissions()`, nobody can approve it, so it is refused.
    *
    * With `workspace.bind`, the root of a thread is not known before the
-   * call, so no approval can cover an outside path. Only a rule that allows
-   * the path, or the `bypass` mode, lets the call use it.
+   * call, so `permissions()` decides the path as the call names it, with
+   * its own `root`. An approved call can use that path. A link that leads
+   * out of the workspace is refused: name the real path in the call.
    */
   outside?: 'deny' | 'ask'
   /**
@@ -476,14 +477,17 @@ function bindTools(
    * approve.
    *
    * Without it (a workspace for each thread), the rules saw only the path
-   * that the call names. Then a real path that makes the decision stricter,
-   * or an outside path that no rule allows, is refused: nobody approved it.
+   * as the call names it (`asNamed`). An outside path runs when the rules
+   * asked for that path: the call runs, so a person said yes. A link out
+   * of the workspace, or a real path that makes the decision stricter than
+   * the one the rules made, is refused: nobody approved it.
    */
   const check = (
     path: string,
     tool: string,
     full: string,
     { real, isOutside }: Awaited<ReturnType<typeof locate>>,
+    rootReal: string,
   ) => {
     const decide = access?.rules?.()
     const isBypass = access?.mode() === 'bypass'
@@ -507,12 +511,26 @@ function bindTools(
       )
     }
     if (rulesSawRealPaths || isBypass || decision === 'allow') return
-    if (isOutside) {
+    // Outside, the rules must have asked for the path as they saw it: the
+    // root of `permissions()` can differ from the root of the thread. A
+    // named path whose real path is another file never passes: the person
+    // saw the link name, not where it leads. A real path that only adds
+    // the prefix of realRoot in front of root, like /private on macOS,
+    // is the same file.
+    const isLink = paths.relative(full, real) !== ''
+    const prefix =
+      rootReal.length > root.length && rootReal.endsWith(root)
+        ? rootReal.slice(0, rootReal.length - root.length)
+        : ''
+    const isLinkOut = isOutside && isLink && real !== `${prefix}${full}`
+    const seen = isOutside ? asNamed(access?.cwd?.(), path) : full
+    const isSame = decision === decide(tool, { paths: [seen] })
+    if (isSame && !isLinkOut) return
+    if (!isLink) {
       throw new Error(
-        `Path "${path}" is outside the workspace, and no rule allows it. With a workspace for each thread, the call cannot ask for it.`,
+        `Path "${path}" is outside the workspace, and no rule allows it. The permission rules did not ask for it, so nobody approved it.`,
       )
     }
-    if (decision === decide(tool, { paths: [full] })) return
     throw new Error(
       `${path} is a link to ${shown(real)}, and the permission rules ask before ${tool} uses ${shown(real)}. Name ${shown(real)} in the call, so the approval covers it.`,
     )
@@ -523,10 +541,26 @@ function bindTools(
   const reach: ToolEnv['reach'] = async (path, tool) => {
     const full = paths.resolve(here(), path)
     const located = await locate(full)
-    check(path, tool, full, located)
+    const rootReal = await realRoot()
+    check(path, tool, full, located, rootReal)
     // `locate` does not read a UNC path of another server. After the
-    // check, it is allowed, so read its real path now.
-    return isUnc(full) && !isUnc(root) ? resolved(full) : located.real
+    // check, it is allowed, so read its real path now and check that
+    // location. A deny on the target refuses. A real path that differs
+    // is a link: the call must name it.
+    if (!(isUnc(full) && !isUnc(root))) return located.real
+    const real = await realPath(full)
+    const isOutside = !within(await realRoot(), real, paths.sep)
+    const found = {
+      real: isOutside ? real : await forRules(real),
+      isOutside,
+    }
+    check(path, tool, full, found, rootReal)
+    if (paths.relative(full, found.real) !== '') {
+      throw new Error(
+        `${path} is a link to ${shown(found.real)}, and the permission rules ask before ${tool} uses ${shown(found.real)}. Name ${shown(found.real)} in the call, so the approval covers it.`,
+      )
+    }
+    return found.real
   }
 
   const env: ToolEnv = {
@@ -622,6 +656,13 @@ const PATH_TOOLS = new Set([
   'grep',
   'patch',
 ])
+
+/**
+ * `path` as `permissions()` sees it with a workspace for each thread: from
+ * the working folder `cwd`, and not from a root.
+ */
+const asNamed = (cwd: string | undefined, path: string) =>
+  cwd && !isAbsolutePath(path) ? `${cwd}/${path}` : path
 
 /** The tools of one workspace, from {@link bindTools}. */
 type BoundTools = ReturnType<typeof bindTools>
@@ -822,10 +863,7 @@ function threadTools(
    * `root`. The real paths are not known either: `check` in `bindTools`
    * refuses what the rules did not see.
    */
-  const fromHere = (path: string) => {
-    const cwd = session.access?.cwd?.()
-    return cwd && !isAbsolutePath(path) ? `${cwd}/${path}` : path
-  }
+  const fromHere = (path: string) => asNamed(session.access?.cwd?.(), path)
   const file = (input: unknown) => [fromHere(stringArg(input, 'path'))]
   const folder = (input: unknown) => [
     fromHere(optionalString(input, 'path') ?? '.'),

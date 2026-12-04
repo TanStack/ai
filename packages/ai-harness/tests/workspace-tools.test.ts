@@ -1717,6 +1717,211 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
+  it('runs an approved call on an outside path, and refuses an approved link out of the workspace', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/ws/b/open.txt', encoder.encode('open'))
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../b/open.txt' }, 'c0'),
+      () => toolCall('read_file', { path: 'peek/secret.txt' }, 'c1'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-outside',
+        adapter,
+        plugins: () => [
+          // One root for every thread: the rules read `../b/open.txt` from
+          // it. The link asks too, so the person also approves the link.
+          permissions({
+            root: '/ws',
+            rules: [
+              { tool: 'read_file', resource: 'peek/**', decision: 'ask' },
+            ],
+          }),
+          workspaceTools({ workspace, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    for (const inputId of ['yes-0', 'yes-1']) {
+      const [wait] = session.snapshot().pendingWaits
+      if (!wait) throw new Error('No approval.')
+      await session.resolve({
+        resume: [
+          {
+            interruptId: wait.waitId,
+            status: 'resolved',
+            payload: { answer: 'once' },
+          },
+        ],
+        inputId,
+      })
+      await session.settled({ inputId })
+    }
+    expect(resultOf(calls, 'c0')).toBe('"1\\topen"')
+    // The person saw `peek/secret.txt`, and not where the link leads.
+    expect(resultOf(calls, 'c1')).toContain('is a link to /ws/b/secret.txt')
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
+  it('runs an approved call on an outside path when realpath prefixes the path', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/ws/b/open.txt', encoder.encode('open'))
+    const fromStore = (path: string) =>
+      path.startsWith('/private/ws/') ? path.slice('/private'.length) : path
+    const prefixed: WorkspaceBinder = {
+      bind: async (input) => {
+        const bound = await workspace.bind(input)
+        return {
+          ...bound,
+          realpath: async (path, options) => {
+            const real = await bound.realpath(path, options)
+            return real?.startsWith('/ws/') ? `/private${real}` : real
+          },
+          readFile: (path, options) => bound.readFile(fromStore(path), options),
+          stat: (path, options) => bound.stat(fromStore(path), options),
+        }
+      },
+    }
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../b/open.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-outside-prefix',
+        adapter,
+        plugins: () => [
+          permissions({ root: '/ws' }),
+          workspaceTools({ workspace: prefixed, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toBe('"1\\topen"')
+    await host.close()
+  })
+
+  it('refuses an approved outside path that is a link to another file', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/ws/c/secret.txt', encoder.encode('hunter2'))
+    const aliased: WorkspaceBinder = {
+      bind: async (input) => {
+        const bound = await workspace.bind(input)
+        return {
+          ...bound,
+          realpath: async (path, options) => {
+            const real = await bound.realpath(path, options)
+            return real === '/ws/b/alias.txt' ? '/ws/c/secret.txt' : real
+          },
+        }
+      },
+    }
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../b/alias.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-outside-alias',
+        adapter,
+        plugins: () => [
+          permissions({ root: '/ws' }),
+          workspaceTools({ workspace: aliased, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toContain('is a link to /ws/c/secret.txt')
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
+  it('refuses an approved UNC path that realpath maps to a denied local file', async () => {
+    const denied = 'C:\\ws\\b\\secret.txt'
+    const { backend, files } = memoryBackend({ shell: 'cmd' })
+    files.set(denied, encoder.encode('hunter2'))
+    const workspace: WorkspaceBinder = {
+      bind: async ({ run }) => ({
+        ...backend,
+        root: `C:\\ws\\${run.threadId}`,
+        realpath: async (path) =>
+          /^[\\/]{2}attacker[\\/]share[\\/]open\.txt$/i.test(path)
+            ? denied
+            : path,
+      }),
+    }
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '//attacker/share/open.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-unc',
+        adapter,
+        plugins: () => [
+          permissions({
+            root: 'C:/ws',
+            rules: [{ tool: 'read_file', resource: 'b/**', decision: 'deny' }],
+          }),
+          workspaceTools({ workspace, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toContain('C:/ws/b/secret.txt')
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
   it('binds each thread once, names its root in the prompt, and works there', async () => {
     const { files, workspace, binds } = threadWorkspaces()
     const { adapter, calls } = mockAdapter([
