@@ -302,6 +302,101 @@ describe('Anthropic adapter option mapping', () => {
     })
   })
 
+  it('sends text/* data document parts as plain text sources', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const csvText = 'name,amount\nAlice,100\n'
+    const utf8Text = 'Hello 世界 🚀'
+    const toBase64 = (value: string) =>
+      Buffer.from(value, 'utf8').toString('base64')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: toBase64(csvText),
+                mimeType: 'text/csv',
+              },
+              metadata: { filename: 'data.csv' },
+            },
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: toBase64(utf8Text),
+                mimeType: 'text/plain; charset=utf-8',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+
+    expect(payload.messages[0].content[0]).toEqual({
+      type: 'document',
+      source: {
+        type: 'text',
+        data: csvText,
+        media_type: 'text/plain',
+      },
+      title: 'data.csv',
+    })
+    expect(payload.messages[0].content[1]).toEqual({
+      type: 'document',
+      source: {
+        type: 'text',
+        data: utf8Text,
+        media_type: 'text/plain',
+      },
+      cache_control: { type: 'ephemeral' },
+    })
+  })
+
+  it('emits RUN_ERROR for unsupported non-PDF document MIME types without calling Anthropic', async () => {
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const chunks: Array<{ type: string; message?: string }> = []
+
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: 'AQID',
+                mimeType: 'application/octet-stream',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      chunks.push(chunk as { type: string; message?: string })
+    }
+
+    expect(mocks.betaMessagesCreate).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: expect.stringContaining('application/octet-stream'),
+    })
+  })
+
   it('passes systemPrompts as TextBlockParam[] for prompt caching support', async () => {
     const mockStream = (async function* () {
       yield {

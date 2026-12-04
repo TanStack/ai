@@ -84,6 +84,7 @@ import type {
   BetaFileImageSource,
   BetaImageBlockParam,
   BetaMessageParam,
+  BetaPlainTextSource,
   BetaRequestDocumentBlock,
   BetaTextBlockParam,
   BetaTool,
@@ -1589,6 +1590,7 @@ export class AnthropicTextAdapter<
         const title = metadata?.title ?? metadata?.filename
         let docSource:
           | BetaBase64PDFSource
+          | BetaPlainTextSource
           | BetaURLPDFSource
           | BetaFileDocumentSource
         if (isFileSource(part.source)) {
@@ -1597,10 +1599,24 @@ export class AnthropicTextAdapter<
             file_id: fileReferenceFor(part.source, this.name),
           }
         } else if (part.source.type === 'data') {
-          docSource = {
-            type: 'base64',
-            data: part.source.value,
-            media_type: part.source.mimeType as 'application/pdf',
+          const mimeType =
+            part.source.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+          if (mimeType === 'application/pdf') {
+            docSource = {
+              type: 'base64',
+              data: part.source.value,
+              media_type: 'application/pdf',
+            }
+          } else if (mimeType.startsWith('text/')) {
+            docSource = {
+              type: 'text',
+              data: decodeBase64Utf8(part.source.value),
+              media_type: 'text/plain',
+            }
+          } else {
+            throw new Error(
+              `Anthropic does not support document MIME type "${part.source.mimeType}". Supported data document types are application/pdf and text/*.`,
+            )
           }
         } else {
           docSource = {
@@ -2768,4 +2784,13 @@ export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
     ...config,
     auth: config?.auth ?? auth,
   })
+}
+
+function decodeBase64Utf8(base64: string): string {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new TextDecoder().decode(bytes)
 }
