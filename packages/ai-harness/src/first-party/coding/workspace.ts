@@ -512,11 +512,13 @@ function bindTools(
     if (rulesSawRealPaths || isBypass || decision === 'allow') return
     // Outside, the rules must have asked for the path as they saw it: the
     // root of `permissions()` can differ from the root of the thread. A
-    // link never passes: the person saw its name, and not where it leads.
+    // named path that stays in the workspace but whose real path leaves
+    // it never passes: the person saw the link name, not where it leads.
     const isLink = paths.relative(full, real) !== ''
+    const isLinkOut = isOutside && within(root, full, paths.sep)
     const seen = isOutside ? asNamed(access?.cwd?.(), path) : full
     const isSame = decision === decide(tool, { paths: [seen] })
-    if (isSame && !(isOutside && isLink)) return
+    if (isSame && !isLinkOut) return
     if (!isLink) {
       throw new Error(
         `Path "${path}" is outside the workspace, and no rule allows it. The permission rules did not ask for it, so nobody approved it.`,
