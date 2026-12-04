@@ -1820,6 +1820,56 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
+  it('refuses an approved outside path that is a link to another file', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/ws/c/secret.txt', encoder.encode('hunter2'))
+    const aliased: WorkspaceBinder = {
+      bind: async (input) => {
+        const bound = await workspace.bind(input)
+        return {
+          ...bound,
+          realpath: async (path, options) => {
+            const real = await bound.realpath(path, options)
+            return real === '/ws/b/alias.txt' ? '/ws/c/secret.txt' : real
+          },
+        }
+      },
+    }
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../b/alias.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-outside-alias',
+        adapter,
+        plugins: () => [
+          permissions({ root: '/ws' }),
+          workspaceTools({ workspace: aliased, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toContain('is a link to /ws/c/secret.txt')
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
   it('refuses an approved UNC path that realpath maps to a denied local file', async () => {
     const denied = 'C:\\ws\\b\\secret.txt'
     const { backend, files } = memoryBackend({ shell: 'cmd' })
