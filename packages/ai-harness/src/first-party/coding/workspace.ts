@@ -487,6 +487,7 @@ function bindTools(
     tool: string,
     full: string,
     { real, isOutside }: Awaited<ReturnType<typeof locate>>,
+    rootReal: string,
   ) => {
     const decide = access?.rules?.()
     const isBypass = access?.mode() === 'bypass'
@@ -512,10 +513,16 @@ function bindTools(
     if (rulesSawRealPaths || isBypass || decision === 'allow') return
     // Outside, the rules must have asked for the path as they saw it: the
     // root of `permissions()` can differ from the root of the thread. A
-    // named path that stays in the workspace but whose real path leaves
-    // it never passes: the person saw the link name, not where it leads.
+    // named path whose real path is another file never passes: the person
+    // saw the link name, not where it leads. A real path that only adds
+    // the prefix of realRoot in front of root, like /private on macOS,
+    // is the same file.
     const isLink = paths.relative(full, real) !== ''
-    const isLinkOut = isOutside && within(root, full, paths.sep)
+    const prefix =
+      rootReal.length > root.length && rootReal.endsWith(root)
+        ? rootReal.slice(0, rootReal.length - root.length)
+        : ''
+    const isLinkOut = isOutside && isLink && real !== `${prefix}${full}`
     const seen = isOutside ? asNamed(access?.cwd?.(), path) : full
     const isSame = decision === decide(tool, { paths: [seen] })
     if (isSame && !isLinkOut) return
@@ -534,7 +541,8 @@ function bindTools(
   const reach: ToolEnv['reach'] = async (path, tool) => {
     const full = paths.resolve(here(), path)
     const located = await locate(full)
-    check(path, tool, full, located)
+    const rootReal = await realRoot()
+    check(path, tool, full, located, rootReal)
     // `locate` does not read a UNC path of another server. After the
     // check, it is allowed, so read its real path now and check that
     // location. A deny on the target refuses. A real path that differs
@@ -546,7 +554,7 @@ function bindTools(
       real: isOutside ? real : await forRules(real),
       isOutside,
     }
-    check(path, tool, full, found)
+    check(path, tool, full, found, rootReal)
     if (paths.relative(full, found.real) !== '') {
       throw new Error(
         `${path} is a link to ${shown(found.real)}, and the permission rules ask before ${tool} uses ${shown(found.real)}. Name ${shown(found.real)} in the call, so the approval covers it.`,
