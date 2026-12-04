@@ -536,8 +536,23 @@ function bindTools(
     const located = await locate(full)
     check(path, tool, full, located)
     // `locate` does not read a UNC path of another server. After the
-    // check, it is allowed, so read its real path now.
-    return isUnc(full) && !isUnc(root) ? resolved(full) : located.real
+    // check, it is allowed, so read its real path now and check that
+    // location. A deny on the target refuses. A real path that differs
+    // is a link: the call must name it.
+    if (!(isUnc(full) && !isUnc(root))) return located.real
+    const real = await realPath(full)
+    const isOutside = !within(await realRoot(), real, paths.sep)
+    const found = {
+      real: isOutside ? real : await forRules(real),
+      isOutside,
+    }
+    check(path, tool, full, found)
+    if (paths.relative(full, found.real) !== '') {
+      throw new Error(
+        `${path} is a link to ${shown(found.real)}, and the permission rules ask before ${tool} uses ${shown(found.real)}. Name ${shown(found.real)} in the call, so the approval covers it.`,
+      )
+    }
+    return found.real
   }
 
   const env: ToolEnv = {
