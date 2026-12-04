@@ -276,7 +276,7 @@ describe('processConverseStream', () => {
     })
   })
 
-  it('drains a tool call that never received contentBlockStop (truncated stream)', async () => {
+  it('drains a tool call that never received contentBlockStop when messageStop arrived', async () => {
     const events = await collect(
       {
         contentBlockStart: {
@@ -290,7 +290,7 @@ describe('processConverseStream', () => {
           contentBlockIndex: 0,
         },
       },
-      // No contentBlockStop, no messageStop — stream just ends.
+      { messageStop: { stopReason: 'tool_use' } },
     )
     const ends = events.filter((e) => e.type === EventType.TOOL_CALL_END)
     expect(ends).toHaveLength(1)
@@ -456,7 +456,7 @@ describe('processConverseStream', () => {
     expect(end).toMatchObject({ toolCallId: 't1', args: '{"n": 1.50}' })
   })
 
-  it('puts malformed raw arguments on TOOL_CALL_END without an input', async () => {
+  it('puts malformed raw arguments on TOOL_CALL_END without an input when messageStop arrived', async () => {
     const events = await collect(
       {
         contentBlockStart: {
@@ -470,7 +470,7 @@ describe('processConverseStream', () => {
           contentBlockIndex: 0,
         },
       },
-      // Truncated: the drained END still carries the raw string.
+      { messageStop: { stopReason: 'tool_use' } },
     )
     const end = events.find((e) => e.type === EventType.TOOL_CALL_END)
     expect(end).toMatchObject({ toolCallId: 't1', args: '{"a":' })
@@ -486,6 +486,7 @@ describe('processConverseStream', () => {
         },
       },
       { contentBlockStop: { contentBlockIndex: 0 } },
+      { messageStop: { stopReason: 'tool_use' } },
     )
     const end = events.find((e) => e.type === EventType.TOOL_CALL_END)
     expect(end).toMatchObject({ toolCallId: 't1', args: '' })
