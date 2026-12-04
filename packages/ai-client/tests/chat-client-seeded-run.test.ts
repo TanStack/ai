@@ -10,7 +10,7 @@ import type { UIMessage } from '../src/types'
 
 // Issue #2228: a server-rendered page seeds the thread's active run with
 // `initialResumeSnapshot` in server-authoritative mode.
-const user = createUIMessage('u1', 'user', 'Question')
+const user = createUIMessage('u1', 'Question')
 
 function seededClient(options: {
   hydrate: () => Promise<ChatHydrationResult>
