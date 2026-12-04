@@ -152,7 +152,36 @@ export function ChatError() {
 
 If the connection drops in the middle of a line, the stream transports throw `StreamTruncatedError`.
 
-A failed HTTP response can throw `StreamHttpError`. It has a `status` property with the HTTP status code, and a `retryAfterMs` property with the `Retry-After` delay in milliseconds. Import it from `@tanstack/ai-client`, or from your framework package, such as `@tanstack/ai-react`.
+When the response status is not 2xx, the fetch and XHR transports throw `StreamHttpError`. Check for it in `onError`:
+
+```tsx
+import {
+  useChat,
+  fetchServerSentEvents,
+  StreamHttpError,
+} from "@tanstack/ai-react";
+
+export function ChatRateLimit() {
+  const { error } = useChat({
+    connection: fetchServerSentEvents("/api/chat"),
+    threadId: "support-chat",
+    onError: (err) => {
+      if (err instanceof StreamHttpError && err.status === 429) {
+        console.warn("Rate limited. Retry in", err.retryAfterMs, "ms");
+      }
+    },
+  });
+
+  return error ? <p>{error.message}</p> : null;
+}
+```
+
+- `status`: the HTTP status code.
+- `retryAfterMs`: the `Retry-After` delay in milliseconds. It is `undefined` when the response has no valid `Retry-After` header.
+
+The `error` state holds a plain `Error` with the same message. Do the `instanceof` check in `onError`.
+
+You can also import `StreamHttpError` from `@tanstack/ai-client`.
 
 In a custom transport, do not catch and hide an `AbortError`. Let it propagate, so that the client knows that the abort worked.
 

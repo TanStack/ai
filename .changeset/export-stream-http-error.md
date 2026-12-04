@@ -10,4 +10,4 @@
 '@tanstack/ai-angular': minor
 ---
 
-Export `StreamHttpError` from `@tanstack/ai-client` and re-export it from the framework packages (`@tanstack/ai-react`, `@tanstack/ai-solid`, `@tanstack/ai-preact`, `@tanstack/ai-vue`, `@tanstack/ai-octane`, `@tanstack/ai-remix`, `@tanstack/ai-svelte`, `@tanstack/ai-angular`). A failed HTTP stream connect throws this class, which has `status` and `retryAfterMs`. Import it to check the status with `instanceof` instead of parsing the error message.
+Export `StreamHttpError` from `@tanstack/ai-client` and re-export it from the framework packages. The fetch and XHR chat transports throw this class when the response status is not 2xx. It has `status`, and `retryAfterMs` when the response has a valid `Retry-After` header. Import it to check the status with `instanceof` in `onError` instead of parsing the error message.
