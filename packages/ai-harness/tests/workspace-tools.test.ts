@@ -1846,9 +1846,7 @@ describe('a workspace for each thread', () => {
         plugins: () => [
           permissions({
             root: 'C:/ws',
-            rules: [
-              { tool: 'read_file', resource: 'b/**', decision: 'deny' },
-            ],
+            rules: [{ tool: 'read_file', resource: 'b/**', decision: 'deny' }],
           }),
           workspaceTools({ workspace, outside: 'ask', web: false }),
         ],
