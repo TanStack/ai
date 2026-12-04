@@ -106,7 +106,13 @@ function cloudflareAdapter(request: Request, env: Env) {
 A reaper, a cron job, or a server function passes the run id directly:
 
 ```typescript
-const durability = durableStream({ runId }, durableOptions)
+import { durableStream } from '@tanstack/ai-durable-stream'
+
+const durableOptions = { server: 'https://streams.example.com' }
+
+export function durabilityFor(runId: string) {
+  return durableStream({ runId }, durableOptions)
+}
 ```
 
 Add `offset` to continue from a saved position.
