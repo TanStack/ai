@@ -267,8 +267,11 @@ async function send(
     ...requestOptions,
   }
   const timeoutMs = requestOptions?.timeoutMs || options.timeoutMs || -1
-  if (!init.signal && timeoutMs > 0)
-    init.signal = AbortSignal.timeout(timeoutMs)
+  if (timeoutMs > 0) {
+    const timeout = AbortSignal.timeout(timeoutMs)
+    // A caller signal must not disable the configured timeout: abort on either.
+    init.signal = init.signal ? anySignal(init.signal, timeout) : timeout
+  }
   const request = new Request(url, {
     ...init,
     body: operation.body === undefined ? null : JSON.stringify(operation.body),
@@ -298,6 +301,7 @@ async function send(
       },
       retryConfig,
       retryCodes,
+      init.signal,
     )
   } catch (error) {
     throw toClientError(error)
@@ -516,11 +520,42 @@ function retryAfter(response: Response) {
   return 0
 }
 
-/** The Speakeasy retry loop (`lib/retries.js` of the SDK). */
+/** A signal that aborts, with the same reason, when `a` or `b` does. */
+function anySignal(a: AbortSignal, b: AbortSignal) {
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([a, b])
+  // Fallback for Node 18 and Node 20.0 to 20.2. The listeners stay on a
+  // long-lived caller signal until it aborts.
+  if (a.aborted) return a
+  const controller = new AbortController()
+  a.addEventListener('abort', () => controller.abort(a.reason), { once: true })
+  b.addEventListener('abort', () => controller.abort(b.reason), { once: true })
+  return controller.signal
+}
+
+/** Waits `ms`. Throws the abort reason as soon as `signal` aborts. */
+async function sleep(ms: number, signal?: AbortSignal | null) {
+  signal?.throwIfAborted()
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', done)
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    signal?.addEventListener('abort', done, { once: true })
+  })
+  signal?.throwIfAborted()
+}
+
+/**
+ * The Speakeasy retry loop (`lib/retries.js` of the SDK). An abort of
+ * `signal` also ends the retries: every later attempt would use it.
+ */
 async function retry(
   attempt: () => Promise<Response>,
   config: RetryConfig,
   statusCodes: ReadonlyArray<string>,
+  signal?: AbortSignal | null,
 ) {
   if (config.strategy !== 'backoff') return attempt()
   const { initialInterval, maxInterval, exponent, maxElapsedTime } =
@@ -543,9 +578,7 @@ async function retry(
       interval =
         initialInterval * Math.pow(count, exponent) + Math.random() * 1000
     }
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.min(interval, maxInterval)),
-    )
+    await sleep(Math.min(interval, maxInterval), signal)
   }
 }
 
