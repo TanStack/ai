@@ -1820,6 +1820,60 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
+  it('refuses an approved UNC path that realpath maps to a denied local file', async () => {
+    const denied = 'C:\\ws\\b\\secret.txt'
+    const { backend, files } = memoryBackend({ shell: 'cmd' })
+    files.set(denied, encoder.encode('hunter2'))
+    const workspace: WorkspaceBinder = {
+      bind: async ({ run }) => ({
+        ...backend,
+        root: `C:\\ws\\${run.threadId}`,
+        realpath: async (path) =>
+          /^[\\/]{2}attacker[\\/]share[\\/]open\.txt$/i.test(path)
+            ? denied
+            : path,
+      }),
+    }
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '//attacker/share/open.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-unc',
+        adapter,
+        plugins: () => [
+          permissions({
+            root: 'C:/ws',
+            rules: [
+              { tool: 'read_file', resource: 'b/**', decision: 'deny' },
+            ],
+          }),
+          workspaceTools({ workspace, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toContain('C:/ws/b/secret.txt')
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
   it('binds each thread once, names its root in the prompt, and works there', async () => {
     const { files, workspace, binds } = threadWorkspaces()
     const { adapter, calls } = mockAdapter([
