@@ -1,5 +1,5 @@
 ---
-"@tanstack/ai": patch
+'@tanstack/ai': patch
 ---
 
-`chat({ stream: false }).text` and `streamToText` leave out child text. A `TEXT_MESSAGE_CONTENT` chunk with `subagentRunId` stays in `chunks` and is not joined into `text`.
+`chat({ stream: false }).text` and `streamToText` no longer include the text of a subagent that a tool call started. That text stays in `chunks`, on events that have `subagentRunId`. The text of a subagent that the router picked is still in `text`.

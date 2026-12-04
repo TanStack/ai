@@ -32,7 +32,7 @@ export { resolveResumeRunId } from './stream-durability'
  * The result of a run that was read to the end, such as `chat({ stream: false })`.
  */
 export interface ChatResult {
-  /** Parent TEXT_MESSAGE_CONTENT deltas. Child chunks with `subagentRunId` are excluded. */
+  /** The text of the run. The text of a subagent that a tool call started is left out. */
   text: string
   /** Every chunk the run produced, in order. */
   chunks: Array<StreamChunk>
@@ -41,8 +41,10 @@ export interface ChatResult {
 /**
  * Read a StreamChunk async iterable to the end and return its text and chunks.
  *
- * `text` joins parent TEXT_MESSAGE_CONTENT deltas. A chunk with `subagentRunId`
- * is child text: `chunks` keeps it, `text` does not. Tool calls stay in `chunks`.
+ * `text` joins the TEXT_MESSAGE_CONTENT deltas of the run, and of a subagent
+ * that the router picked. The text of a subagent that a tool call started is
+ * left out. `chunks` keeps every chunk in order, so subagent text, tool calls
+ * and interrupt outcomes are not lost.
  *
  * @param stream - AsyncIterable of StreamChunks from chat()
  * @returns A {@link ChatResult} with the joined text and every chunk.
@@ -61,6 +63,8 @@ export interface ChatResult {
 export async function streamToText(stream: AsyncIterable<StreamChunk>) {
   let text = ''
   const chunks: Array<StreamChunk> = []
+  // The subagents that the router picked. They answer the turn.
+  const routed = new Set<string>()
 
   for await (const chunk of stream) {
     if (chunk.type === 'RUN_ERROR') {
@@ -68,14 +72,17 @@ export async function streamToText(stream: AsyncIterable<StreamChunk>) {
     }
 
     chunks.push(chunk)
-    if (
+    if (chunk.type === 'SUBAGENT_STARTED') {
+      if (
+        chunk.parentToolCallId === undefined &&
+        chunk.parentSubagentRunId === undefined
+      ) {
+        routed.add(chunk.subagentRunId)
+      }
+    } else if (
       chunk.type === 'TEXT_MESSAGE_CONTENT' &&
       chunk.delta &&
-      !(
-        'subagentRunId' in chunk &&
-        typeof chunk.subagentRunId === 'string' &&
-        chunk.subagentRunId !== ''
-      )
+      (!chunk.subagentRunId || routed.has(chunk.subagentRunId))
     ) {
       text += chunk.delta
     }

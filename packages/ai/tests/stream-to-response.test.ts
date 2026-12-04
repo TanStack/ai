@@ -103,6 +103,32 @@ describe('streamToText', () => {
     ])
   })
 
+  it('leaves out the text of a child that a tool call started', async () => {
+    const chunks: Array<StreamChunk> = [
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'tool-child',
+        name: 'researcher',
+        parentToolCallId: 'call-1',
+        timestamp: 1,
+      },
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'routed-child',
+        name: 'writer',
+        timestamp: 2,
+      },
+      ev.textContent('Parent. '),
+      { ...ev.textContent('Tool child. '), subagentRunId: 'tool-child' },
+      { ...ev.textContent('Routed child.'), subagentRunId: 'routed-child' },
+    ]
+
+    const result = await streamToText(streamOf(chunks))
+
+    expect(result.text).toBe('Parent. Routed child.')
+    expect(result.chunks).toEqual(chunks)
+  })
+
   it('keeps an interrupt RUN_FINISHED in chunks', async () => {
     const result = await streamToText(
       streamOf([
