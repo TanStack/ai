@@ -397,6 +397,22 @@ export interface OpenSessionOptions<U extends HarnessUser = HarnessUser> {
    * returns the live session, which keeps the value of the first open.
    */
   promptCache?: PromptCacheOptions
+  /**
+   * Secret values to scrub, besides the credentials that the session reads.
+   * A string, or each string in an array or a plain object. A string shorter
+   * than 6 characters is left. The same open of a live session adds these
+   * values too. For the workspace secrets of `@tanstack/ai-sandbox`, pass
+   * `resolveAllSecrets(workspace.secrets)`.
+   *
+   * @example
+   * ```ts
+   * const session = await host.open(assistant, {
+   *   threadId,
+   *   secrets: { DEPLOY_TOKEN: deployToken },
+   * })
+   * ```
+   */
+  secrets?: unknown
 }
 
 /**
@@ -2089,7 +2105,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
    */
   const openSession = <THarness extends AnyHarness>(
     harness: THarness,
-    { threadId, user, promptCache }: OpenSessionOptions,
+    { threadId, user, promptCache, secrets }: OpenSessionOptions,
     tenantId: string | undefined,
   ) => {
     if (isClosed) return Promise.reject(hostClosed())
@@ -2131,6 +2147,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
         threadId,
         ...(user ? { user } : {}),
         ...(promptCache ? { promptCache } : {}),
+        ...(secrets !== undefined ? { secrets } : {}),
         onEvent: (event) => {
           // A session that left the cache has no status any more.
           if (sessions.get(key) !== session) return
@@ -2191,6 +2208,17 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
           },
         )
       sessions.set(key, session)
+    } else if (secrets !== undefined) {
+      // The map keeps this promise. A replacement would look like a new
+      // session to the open that is in flight, and that open would not
+      // register itself.
+      const liveSession = session
+      void liveSession.then(
+        (opened) => {
+          void opened.addSecrets(secrets)
+        },
+        () => undefined,
+      )
     }
     // The key names the harness, so the session is a session of `harness`.
     // A map of sessions cannot carry a harness type per key.

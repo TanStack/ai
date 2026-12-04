@@ -785,6 +785,7 @@ const NO_SESSION: PluginSessionApi = {
   setPluginSetting: unavailable('ctx.session'),
   threadSettings: unavailable('ctx.session'),
   putMedia: unavailable('ctx.session'),
+  addSecrets: unavailable('ctx.session'),
 }
 
 const NO_SERVICES: PluginServices = {

@@ -1393,7 +1393,7 @@
           "label": "Auth and connectors",
           "to": "harness/auth",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-19"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Share a thread between people",

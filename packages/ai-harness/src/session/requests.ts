@@ -1221,6 +1221,7 @@ export abstract class SessionRequests<
         this.setPluginSetting({ ...change, user: owner() }),
       threadSettings: () => this.threadSettings(),
       putMedia: (upload) => this.putMedia(upload),
+      addSecrets: (values) => this.addSecrets(values),
     }
   }
 
