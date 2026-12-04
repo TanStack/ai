@@ -592,6 +592,7 @@ type ToolCallPartForNamedTool<T extends { name: string }> = {
   state: ToolCallState
   output?: InferToolOutput<T>
   resultMetadata?: InferToolResultMetadata<T>
+  metadata?: unknown
 }
 
 /**
@@ -612,6 +613,8 @@ type ToolCallPartForTool<T> = T extends AnyClientTool
       output?: InferToolOutput<T>
       /** App data the server tool set with `setResultMetadata` (typed from resultMetadataSchema) */
       resultMetadata?: InferToolResultMetadata<T>
+      /** Provider-specific metadata that round-trips with the tool call */
+      metadata?: unknown
     } & (NonNullable<T['needsApproval']> extends true
       ? {
           /**
@@ -652,6 +655,7 @@ type UntypedToolCallPart = {
   }
   output?: any
   resultMetadata?: unknown
+  metadata?: unknown
 }
 
 /**
