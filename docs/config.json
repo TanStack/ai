@@ -2026,7 +2026,7 @@
           "label": "OpenAI-Compatible: Advanced",
           "to": "adapters/openai-compatible-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "LLM Gateway",

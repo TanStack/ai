@@ -2,6 +2,7 @@ import type { ExtendedModelDef, ModelReasoning } from '@tanstack/ai'
 import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 import type { ClientOptions } from 'openai'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
+import type { ReplayReasoningOption } from './adapter'
 
 /** A model entry: either a bare id string or a rich createModel() def. */
 export type CompatibleModelInput = string | ExtendedModelDef
@@ -105,7 +106,8 @@ export interface OpenAICompatibleConfig<
 >
   extends
     Omit<ClientOptions, 'apiKey' | 'baseURL'>,
-    OpenAIBaseTextAdapterOptions {
+    OpenAIBaseTextAdapterOptions,
+    ReplayReasoningOption {
   name?: string
   baseURL: string
   apiKey: NonNullable<ClientOptions['apiKey']>
@@ -125,7 +127,8 @@ export interface OpenAICompatibleTextConfig<
 >
   extends
     Omit<ClientOptions, 'apiKey' | 'baseURL'>,
-    OpenAIBaseTextAdapterOptions {
+    OpenAIBaseTextAdapterOptions,
+    ReplayReasoningOption {
   name?: string
   baseURL: string
   apiKey: NonNullable<ClientOptions['apiKey']>

@@ -105,6 +105,7 @@ import { Route as ApiCodingToolsRouteImport } from './routes/api.coding-tools'
 import { Route as ApiCodingWorkspaceRouteImport } from './routes/api.coding-workspace'
 import { Route as ApiCompactionUsageWireRouteImport } from './routes/api.compaction-usage-wire'
 import { Route as ApiCompactionWireRouteImport } from './routes/api.compaction-wire'
+import { Route as ApiCompatibleReasoningReplayWireRouteImport } from './routes/api.compatible-reasoning-replay-wire'
 import { Route as ApiContextOverflowRouteImport } from './routes/api.context-overflow'
 import { Route as ApiCopilotWireRouteImport } from './routes/api.copilot-wire'
 import { Route as ApiCrossModelReplayWireRouteImport } from './routes/api.cross-model-replay-wire'
@@ -776,6 +777,12 @@ const ApiCompactionWireRoute = ApiCompactionWireRouteImport.update({
   path: '/api/compaction-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCompatibleReasoningReplayWireRoute =
+  ApiCompatibleReasoningReplayWireRouteImport.update({
+    id: '/api/compatible-reasoning-replay-wire',
+    path: '/api/compatible-reasoning-replay-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiContextOverflowRoute = ApiContextOverflowRouteImport.update({
   id: '/api/context-overflow',
   path: '/api/context-overflow',
@@ -1751,6 +1758,7 @@ export interface FileRoutesByFullPath {
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
   '/api/compaction-wire': typeof ApiCompactionWireRoute
+  '/api/compatible-reasoning-replay-wire': typeof ApiCompatibleReasoningReplayWireRoute
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
@@ -2015,6 +2023,7 @@ export interface FileRoutesByTo {
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
   '/api/compaction-wire': typeof ApiCompactionWireRoute
+  '/api/compatible-reasoning-replay-wire': typeof ApiCompatibleReasoningReplayWireRoute
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
@@ -2280,6 +2289,7 @@ export interface FileRoutesById {
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
   '/api/compaction-wire': typeof ApiCompactionWireRoute
+  '/api/compatible-reasoning-replay-wire': typeof ApiCompatibleReasoningReplayWireRoute
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
@@ -2546,6 +2556,7 @@ export interface FileRouteTypes {
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
     | '/api/compaction-wire'
+    | '/api/compatible-reasoning-replay-wire'
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
@@ -2810,6 +2821,7 @@ export interface FileRouteTypes {
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
     | '/api/compaction-wire'
+    | '/api/compatible-reasoning-replay-wire'
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
@@ -3074,6 +3086,7 @@ export interface FileRouteTypes {
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
     | '/api/compaction-wire'
+    | '/api/compatible-reasoning-replay-wire'
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
@@ -3339,6 +3352,7 @@ export interface RootRouteChildren {
   ApiCodingWorkspaceRoute: typeof ApiCodingWorkspaceRoute
   ApiCompactionUsageWireRoute: typeof ApiCompactionUsageWireRoute
   ApiCompactionWireRoute: typeof ApiCompactionWireRoute
+  ApiCompatibleReasoningReplayWireRoute: typeof ApiCompatibleReasoningReplayWireRoute
   ApiContextOverflowRoute: typeof ApiContextOverflowRoute
   ApiCopilotWireRoute: typeof ApiCopilotWireRoute
   ApiCrossModelReplayWireRoute: typeof ApiCrossModelReplayWireRoute
@@ -4175,6 +4189,13 @@ declare module '@tanstack/react-router' {
       path: '/api/compaction-wire'
       fullPath: '/api/compaction-wire'
       preLoaderRoute: typeof ApiCompactionWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/compatible-reasoning-replay-wire': {
+      id: '/api/compatible-reasoning-replay-wire'
+      path: '/api/compatible-reasoning-replay-wire'
+      fullPath: '/api/compatible-reasoning-replay-wire'
+      preLoaderRoute: typeof ApiCompatibleReasoningReplayWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/context-overflow': {
@@ -5503,6 +5524,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCodingWorkspaceRoute: ApiCodingWorkspaceRoute,
   ApiCompactionUsageWireRoute: ApiCompactionUsageWireRoute,
   ApiCompactionWireRoute: ApiCompactionWireRoute,
+  ApiCompatibleReasoningReplayWireRoute: ApiCompatibleReasoningReplayWireRoute,
   ApiContextOverflowRoute: ApiContextOverflowRoute,
   ApiCopilotWireRoute: ApiCopilotWireRoute,
   ApiCrossModelReplayWireRoute: ApiCrossModelReplayWireRoute,
