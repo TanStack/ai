@@ -101,6 +101,16 @@ function cloudflareAdapter(request: Request, env: Env) {
 }
 ```
 
+### Without a `Request`
+
+A reaper, a cron job, or a server function passes the run id directly:
+
+```typescript
+const durability = durableStream({ runId }, durableOptions)
+```
+
+Add `offset` to continue from a saved position.
+
 ## What it is not
 
 The durability log replays chunks. It answers "what did this run stream?", not "what has this user said?" — keep authoritative conversation state in your own storage, for example with [`@tanstack/ai-persistence`](https://tanstack.com/ai/latest/docs/persistence/overview).

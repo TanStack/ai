@@ -37,7 +37,7 @@ durableStream: a runId is required: send it as an X-Run-Id header or a
 
 This only affects a client that skips `@tanstack/ai-client` (a custom `fetch`, a hand-written reconnect). Make sure that it sends the header or the query parameter.
 
-A caller with no live `Request` (a cron, a Durable Object `alarm()`) makes one, as `durabilityFor` does in the [setup](./takeover#set-up-the-server).
+A caller with no live `Request` (a cron, a Durable Object `alarm()`) passes the run id directly: `durableStream({ runId }, options)`. `durabilityFor` does this in the [setup](./takeover#set-up-the-server).
 
 ## Why the POST route must not abort on disconnect
 
