@@ -280,7 +280,7 @@ export const askOutside = workspaceTools({ root, outside: 'ask' })
 - `bypass` mode allows every path without a question. Without `permissions()`, nobody can approve the path, so the tool refuses it.
 - With `permissions()`, `grep` skips the files outside `root`, because `read_file` asks for them. A `read_file` rule for that folder, for example `{ tool: 'read_file', resource: '/shared/**', decision: 'allow' }`, lets `grep` show them.
 
-With a [workspace for each thread](./coding-workspaces), the root is not known before the call, so no approval can cover an outside path. Then only a rule that allows the path, or `bypass` mode, lets the call use it.
+With a [workspace for each thread](./coding-workspaces), the root is not known before the call. `permissions()` decides the path as the call names it, with its own `root`. An approved call can use that path. A call that ran without a question cannot follow a link out of the workspace: the model must name the real path.
 
 ### A working folder for each thread
 

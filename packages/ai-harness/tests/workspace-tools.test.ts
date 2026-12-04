@@ -1717,6 +1717,48 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
+  it('runs an approved call on an outside path, and refuses a link that nobody was asked about', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/ws/b/open.txt', encoder.encode('open'))
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../b/open.txt' }, 'c0'),
+      () => toolCall('read_file', { path: 'peek/secret.txt' }, 'c1'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-outside',
+        adapter,
+        plugins: () => [
+          // One root for every thread: the rules read `../b/open.txt` from it.
+          permissions({ root: '/ws' }),
+          workspaceTools({ workspace, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes',
+    })
+    await session.settled({ inputId: 'yes' })
+    expect(resultOf(calls, 'c0')).toBe('"1\\topen"')
+    // The rules allowed `peek/secret.txt` without a question.
+    expect(resultOf(calls, 'c1')).toContain('is a link to /ws/b/secret.txt')
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
   it('binds each thread once, names its root in the prompt, and works there', async () => {
     const { files, workspace, binds } = threadWorkspaces()
     const { adapter, calls } = mockAdapter([
