@@ -523,7 +523,7 @@
           "label": "Compaction: Advanced",
           "to": "advanced/compaction-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Context Optimization",
