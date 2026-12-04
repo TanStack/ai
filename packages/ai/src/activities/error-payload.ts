@@ -183,12 +183,16 @@ function field(value: unknown, key: string): unknown {
  *   else the body's `type`. For example `overloaded_error`.
  * - `requestId` is the SDK error's `requestID` or `request_id`, else the
  *   `request-id` or `x-request-id` response header.
+ * - `status` is the numeric HTTP status (`error.status`), for example `429`.
+ *   A string status is ignored: it is often a reason phrase.
  *
- * Each value must be a string of at most 128 characters.
+ * Each string must be at most 128 characters. `status` is an integer from
+ * 100 to 599.
  */
 export function toRunErrorDetails(error: unknown): {
   errorType?: string
   requestId?: string
+  status?: number
 } {
   if (!error || typeof error !== 'object') return {}
   const body = field(error, 'error')
@@ -201,10 +205,22 @@ export function toRunErrorDetails(error: unknown): {
     shortString(field(error, 'request_id')) ??
     shortString(responseHeader(error, 'request-id')) ??
     shortString(responseHeader(error, 'x-request-id'))
+  const status = httpStatus(field(error, 'status'))
   return {
     ...(errorType !== undefined && { errorType }),
     ...(requestId !== undefined && { requestId }),
+    ...(status !== undefined && { status }),
   }
+}
+
+/** Numeric HTTP status, or `undefined` when the value is not one. */
+function httpStatus(value: unknown): number | undefined {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 100 &&
+    value <= 599
+    ? value
+    : undefined
 }
 
 /**

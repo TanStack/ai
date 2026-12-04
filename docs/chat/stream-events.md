@@ -312,6 +312,27 @@ const { messages } = useChat({
 
 If there is no `retryAfterMs`, the provider sent no wait header. Pick your own backoff.
 
+`await chat({ stream: false })` and `await chat({ outputSchema })` reject with the same details. The `Error` has `retryAfterMs`, `errorType`, `requestId`, and `rawEvent`. `status` is the HTTP status, for example `429`, when the provider SDK set a numeric status. `code` can still be the provider code, such as `rate_limit_exceeded`.
+
+```typescript
+import { chat } from "@tanstack/ai";
+import { anthropicText } from "@tanstack/ai-anthropic";
+
+try {
+  await chat({
+    adapter: anthropicText("claude-sonnet-5-5"),
+    messages: [{ role: "user", content: "Hello!" }],
+    threadId: "thread-1",
+    stream: false,
+  });
+} catch (error) {
+  const failed = error as Error & { status?: number; retryAfterMs?: number };
+  if (failed.status === 429) {
+    console.log(failed.retryAfterMs);
+  }
+}
+```
+
 The provider SDKs also retry a 429 by themselves first. To handle every 429 yourself, set `maxRetries: 0` in the adapter config.
 
 #### Let `chat()` retry for you
