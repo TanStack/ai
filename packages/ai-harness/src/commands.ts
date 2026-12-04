@@ -198,6 +198,11 @@ export interface PluginSessionApi<TMetadata = Record<string, unknown>> {
    * bytes.
    */
   putMedia: (upload: MediaUpload<Uint8Array>) => Promise<MediaRecord>
+  /**
+   * Scrub these secret values from now on, as `session.addSecrets` does.
+   * Call it before a tool result, a note, or an event can hold the value.
+   */
+  addSecrets: (values: unknown) => Promise<void>
 }
 
 /** What a command handler receives besides its input. */

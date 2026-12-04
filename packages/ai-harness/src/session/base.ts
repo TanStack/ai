@@ -568,6 +568,7 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   protected readonly logger: Logger
 
   constructor(deps: SessionDependencies) {
+    if (deps.secrets !== undefined) this.redactor.add(deps.secrets)
     this.harness = deps.harness as THarness
     this.threadId = deps.threadId
     this.tenantId = deps.tenantId
@@ -753,6 +754,26 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   /** `text` without the credential values this session handed out. */
   protected scrub(text: string) {
     return this.redactor.scrub(text)
+  }
+
+  /**
+   * Scrub `values` from the log, the events, and the model context from now
+   * on. Pass a string, or an array or a plain object: each string in it is a
+   * secret. A string shorter than 6 characters is left. The same value again
+   * does nothing.
+   *
+   * These values stay in this open session. Pass `secrets` to `host.open`
+   * for values that the next open of the thread scrubs too. For workspace
+   * secrets, pass `resolveAllSecrets(workspace.secrets)`.
+   *
+   * @example
+   * ```ts
+   * await session.addSecrets({ DEPLOY_TOKEN: deployToken })
+   * ```
+   */
+  addSecrets(values: unknown): Promise<void> {
+    this.redactor.add(values)
+    return Promise.resolve()
   }
 
   /** {@link OnEvent} for the events of every operation of this session. */

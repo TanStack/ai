@@ -211,6 +211,7 @@ The secrets that the session knows:
 - The provider keys of `run.keys`, also a key from an env var.
 - The credentials of `run.credentials` and of the connectors: API keys, OAuth tokens, and the OAuth client secret.
 - The answer to a question with `secret: true`. For an answer with fields, each string field.
+- Values you pass to `host.open` as `secrets`, or to `session.addSecrets`.
 
 Where the session replaces them:
 
@@ -229,6 +230,44 @@ The session finds the raw value, its JSON-escaped form, and its URL-encoded form
 - A secret in an instance of your own class, a `Date`, or a typed array in plugin state.
 
 To scrub a text of your own, use `scrubSecrets(text, secrets)` from `@tanstack/ai/byok`. It uses the same rules.
+
+## Add a secret the session did not read
+
+Pass `secrets` to `host.open`, or call `session.addSecrets`. The session then scrubs those values the same way as a credential.
+
+```ts group=harness-auth
+import { createSecrets, resolveAllSecrets } from '@tanstack/ai-sandbox'
+
+const workspaceSecrets = createSecrets({
+  DEPLOY_TOKEN: 'replace-with-the-real-token',
+})
+
+const session = await host.open(assistant, {
+  threadId: 'thread-1',
+  secrets: resolveAllSecrets(workspaceSecrets),
+})
+
+await session.addSecrets('another-secret-value')
+```
+
+A plugin calls `ctx.session.addSecrets` with the same kind of value.
+
+Pass one of these:
+
+- A string.
+- An array of strings.
+- A plain object. The session reads each string in it.
+
+`resolveAllSecrets` returns that plain object. The value from `createSecrets` does not hold the secret values. Its fields are the secret names.
+
+A string shorter than 6 characters stays as it is.
+
+1. Call `addSecrets` before a tool can put the value in a result.
+2. Pass `secrets` to `host.open` for each open of the thread.
+
+`secrets` on `host.open` applies when the session opens. If you open a live session again, that open adds its `secrets` too. After the session closes, the next open starts from the `secrets` of that call.
+
+The log, the events, and the model context then show `[redacted]` for each value.
 
 ## Write your own sign-in command
 
