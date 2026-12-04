@@ -1,3 +1,4 @@
+import { Session } from 'node:inspector/promises'
 import { describe, expect, it, vi } from 'vitest'
 import {
   StreamProcessor,
@@ -1089,6 +1090,34 @@ describe('StreamProcessor', () => {
         type: 'text',
         content: 'Hello world',
       })
+    })
+
+    it('keeps text memory linear in the message length (#1963)', async () => {
+      // An inspector session forces GC without enabling --expose-gc for the
+      // rest of the worker.
+      const session = new Session()
+      session.connect()
+      const gc = () => session.post('HeapProfiler.collectGarbage')
+      try {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.textStart())
+
+        await gc()
+        const heapBefore = process.memoryUsage().heapUsed
+        for (let i = 0; i < 3_000; i++) {
+          processor.processChunk(ev.textContent('x'.repeat(16)))
+        }
+        await gc()
+        const grownMiB =
+          (process.memoryUsage().heapUsed - heapBefore) / 1024 / 1024
+
+        expect(processor.getState().content).toHaveLength(48_000)
+        expect(grownMiB).toBeLessThan(10)
+      } finally {
+        session.disconnect()
+      }
     })
   })
 
