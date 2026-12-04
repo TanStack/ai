@@ -53,6 +53,8 @@ export default defineWorkflow('pr', {
       'registry.npmjs.org',
       'nodejs.org',
       'cdn.playwright.dev',
+      // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
+      'storage.googleapis.com',
       'playwright.download.prss.microsoft.com',
     ],
     steps: [
