@@ -8,7 +8,7 @@ import { buildFalUsage, takeBillableUnits } from '../utils/billing'
 import { mapSizeToFalFormat } from '../image/image-provider-options'
 import { mapImageInputsToFalFields } from '../image/image-inputs'
 import type { OutputType, Result } from '@fal-ai/client'
-import type { FalClientConfig } from '../utils/client'
+import type { FalAdapterConfig } from '../utils/client'
 import type { FalClient } from '../client/index'
 import type {
   GeneratedImage,
@@ -57,8 +57,11 @@ export class FalImageAdapter<TModel extends FalModel> extends BaseImageAdapter<
   // Consumes fal storage URLs uploaded via falFiles().
   override readonly supportsFileSources = true
 
-  constructor(model: TModel, config?: FalClientConfig) {
-    super(model, {})
+  constructor(
+    model: TModel,
+    config?: FalAdapterConfig<FalImageProviderOptions<TModel>>,
+  ) {
+    super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createAdapterFalClient(config)
   }
 
@@ -123,19 +126,23 @@ export class FalImageAdapter<TModel extends FalModel> extends BaseImageAdapter<
     resolved: ResolvedMediaPrompt,
   ): FalModelInput<TModel> {
     const sizeParams = mapSizeToFalFormat(options.size)
-    // Order matters: size and derived image-input fields first, then
-    // modelOptions (so explicit user overrides win for mask_url /
-    // control_image_url / reference_image_urls), then the call-controlled
-    // prompt / num_images, which always take precedence.
+    // Order matters: derived image-input fields first, then modelOptions
+    // (so explicit user overrides win for mask_url / control_image_url /
+    // reference_image_urls), then the call-controlled size, prompt and
+    // count. A call `size` therefore beats an `image_size` default. Set
+    // num_images only when the call sets numberOfImages so a default
+    // num_images is not replaced with undefined.
     const inputFields = mapImageInputsToFalFields(this.model, resolved.images)
     const input = {
-      ...sizeParams,
       ...inputFields,
       ...options.modelOptions,
+      ...sizeParams,
       // Media-only prompts (e.g. upscalers, background removal) omit the
       // prompt field entirely rather than sending an empty string.
       ...(resolved.text ? { prompt: resolved.text } : {}),
-      num_images: options.numberOfImages,
+      ...(options.numberOfImages !== undefined
+        ? { num_images: options.numberOfImages }
+        : {}),
     } as FalModelInput<TModel>
     return input
   }
@@ -209,14 +216,14 @@ export class FalImageAdapter<TModel extends FalModel> extends BaseImageAdapter<
 
 export function createFalImage<TModel extends FalModel>(
   model: TModel,
-  config?: FalClientConfig,
+  config?: FalAdapterConfig<FalImageProviderOptions<TModel>>,
 ): FalImageAdapter<TModel> {
   return new FalImageAdapter(model, config)
 }
 
 export function falImage<TModel extends FalModel>(
   model: TModel,
-  config?: FalClientConfig,
+  config?: FalAdapterConfig<FalImageProviderOptions<TModel>>,
 ): FalImageAdapter<TModel> {
   return createFalImage(model, config)
 }

@@ -14,7 +14,14 @@ import type {
   TokenUsage,
 } from '@tanstack/ai'
 
-export interface OpenRouterRerankConfig extends SDKOptions {}
+export interface OpenRouterRerankConfig extends SDKOptions {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: OpenRouterRerankProviderOptions
+}
 
 /**
  * OpenRouter rerank adapter.
@@ -34,8 +41,9 @@ export class OpenRouterRerankAdapter<
   private readonly client: Pick<OpenRouterClient, 'rerank'>
 
   constructor(config: OpenRouterRerankConfig, model: TModel) {
-    super({}, model)
-    this.client = createOpenRouterRerankClient(config)
+    const { defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
+    this.client = createOpenRouterRerankClient(sdkOptions)
   }
 
   async rerank(

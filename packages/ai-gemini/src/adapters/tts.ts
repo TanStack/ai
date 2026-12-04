@@ -99,7 +99,14 @@ export interface GeminiTTSProviderOptions {
  *
  * @experimental Gemini TTS is an experimental feature.
  */
-export interface GeminiTTSConfig extends GeminiClientConfig {}
+export interface GeminiTTSConfig extends GeminiClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: GeminiTTSProviderOptions
+}
 
 /** Model type for Gemini TTS */
 export type GeminiTTSModel = (typeof GEMINI_TTS_MODELS)[number]
@@ -130,8 +137,11 @@ export class GeminiTTSAdapter<
 
   private readonly client: GeminiClient
 
-  constructor(config: GeminiTTSConfig, model: TModel) {
-    super(model, config)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTTSConfig,
+    model: TModel,
+  ) {
+    super(model, { ...config, defaultModelOptions })
     this.client = createGeminiClient(config)
   }
 
