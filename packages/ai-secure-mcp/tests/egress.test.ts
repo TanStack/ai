@@ -165,12 +165,28 @@ describe('createEgress — allowlist entries', () => {
   })
 
   it('refuses an opaque-origin URL', async () => {
+    const fetchImpl = vi.fn(async () => new Response('should not run'))
     const egress = createEgress({
       allow: ['https://api.hue.local'],
-      fetch: async () => new Response('should not run'),
+      fetch: fetchImpl,
     })
     await expect(egress('data:text/plain,hi')).rejects.toMatchObject({
-      code: 'egress_denied',
+      code: 'invalid_input',
     })
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects a blob URL before the origin check', async () => {
+    // `blob:https://api.hue.local/x` has origin `https://api.hue.local`, so the
+    // allowlist would otherwise send it to fetch.
+    const fetchImpl = vi.fn(async () => new Response('should not run'))
+    const egress = createEgress({
+      allow: ['https://api.hue.local'],
+      fetch: fetchImpl,
+    })
+    await expect(egress('blob:https://api.hue.local/x')).rejects.toMatchObject({
+      code: 'invalid_input',
+    })
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 })

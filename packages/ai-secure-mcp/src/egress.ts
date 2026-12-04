@@ -62,12 +62,23 @@ export function createEgress(options: {
   const fetchImpl = options.fetch ?? fetch
 
   return async (url, init) => {
-    let origin: string
+    let parsed: URL
     try {
-      origin = new URL(url).origin
+      parsed = new URL(url)
     } catch {
       throw new SecureMcpError('invalid_input', `Not a URL: ${url}`)
     }
+    // A `blob:` URL keeps the embedded http(s) origin, so an allowlisted origin
+    // would otherwise send it to fetch. Reject non-http(s) before the origin
+    // check. `data:` and `file:` fail the origin check today only because their
+    // origin is `"null"`.
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new SecureMcpError(
+        'invalid_input',
+        `Egress URL must be an http(s) URL, got: ${url}`,
+      )
+    }
+    const origin = parsed.origin
     if (!allowed.has(origin)) {
       options.onDenied?.(origin)
       throw new SecureMcpError(

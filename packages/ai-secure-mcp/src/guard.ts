@@ -167,13 +167,17 @@ export function guardTools(
           // audits its own outcome.
           run: runAndAudit,
         })
-        await deps.audit?.record({
-          client: client.id,
-          event: 'tool_proposed',
-          tool: tool.name,
-          outcome: 'ok',
-          args,
-        })
+        // The proposal is already in the store. A failed audit write must not
+        // hide the envelope, or the client never receives proposalId.
+        await deps.audit
+          ?.record({
+            client: client.id,
+            event: 'tool_proposed',
+            tool: tool.name,
+            outcome: 'ok',
+            args,
+          })
+          .catch(() => {})
         void deps.notify.notify({
           kind: 'approval_pending',
           proposalId: envelope.proposalId,

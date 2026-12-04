@@ -278,6 +278,26 @@ describe('guardTools — audit failure after the call', () => {
       ),
     ).rejects.toMatchObject({ code: 'forbidden_scope' })
   })
+
+  it('returns the proposal when the propose audit write fails', async () => {
+    const [guarded] = guardTools([buyMovie], {
+      policy: { approve: ['buyMovie'] },
+      approvals: createApprovalStore<GuardContext>({ newId: () => 'prop-1' }),
+      audit: {
+        record: async () => {
+          throw new Error('disk full')
+        },
+      },
+      notify: capturingNotifier(),
+      summarize: () => 's',
+    })
+    await expect(
+      guarded!.execute!({ movieId: 'tt1' }, contextFor(control)),
+    ).resolves.toMatchObject({
+      status: 'approval_required',
+      proposalId: 'prop-1',
+    })
+  })
 })
 
 describe('guardTools — config that cannot be enforced', () => {
