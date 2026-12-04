@@ -955,6 +955,8 @@ export class ChatClient<
   private storeHydrating = false
   /** Constructor inputs `attach()` needs on every re-attach, not just the first. */
   private rejoinRunId: string | null = null
+  /** Run id `stop()` cancelled. Skip rejoin of this id until a new send. */
+  private cancelledRunId: string | null = null
   private detachGeneration = 0
   private readonly hydratedClientToolCallIds = new Set<string>()
   private readonly cachesMessages: boolean
@@ -1624,6 +1626,7 @@ export class ChatClient<
     // A fresh send (or an already-running rejoin) owns the client; don't stomp it.
     // `abortController`, not `isLoading`: a seeded run loads before its stream.
     if (this.abortController) return
+    if (this.cancelledRunId === runId) return
     this.rejoinedRunId = runId
     this.resumeInFlightRun(runId, fallbackInterrupts)
   }
@@ -1761,6 +1764,7 @@ export class ChatClient<
     if (this.status === 'streaming') this.setStatus('ready')
     // Sends made while the seed looked live were queued behind it.
     void this.drainPostStreamActions()
+    if (this.status === 'ready') void this.drainQueue()
   }
 
   /**
@@ -2798,6 +2802,8 @@ export class ChatClient<
         // stop() nulls abortController, so the identity check above can skip.
         // Still settle queued approval rollbacks without starting another run.
         await this.drainPostStreamActions()
+        // Sends made while the seed or rejoin looked live were queued behind it.
+        if (this.status === 'ready') await this.drainQueue()
       }
     })()
   }
@@ -3293,6 +3299,7 @@ export class ChatClient<
     if (this.isLoading) {
       return false
     }
+    this.cancelledRunId = null
 
     // Track generation so a superseded stream's cleanup doesn't clobber the new one
     const generation = ++this.streamGeneration
@@ -3707,10 +3714,12 @@ export class ChatClient<
     const stoppedRunId =
       hadLocalStream || this.isLoading ? this.currentRunId : null
     if (stoppedRunId) {
+      this.cancelledRunId = stoppedRunId
       // Opt-in server cancel (`cancelUrl`). Best effort: the local stop is done.
       const run = { runId: stoppedRunId, threadId: this.threadId }
       void (async () => this.connection.cancelRun?.(run))().catch(() => {})
     }
+    this.setCurrentRunId(null)
     this.cancelInFlightStream({ setReadyStatus: true })
     this.clientToolAbortController.abort()
     this.clientToolAbortController = new AbortController()

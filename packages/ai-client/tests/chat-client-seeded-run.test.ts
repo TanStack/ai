@@ -97,5 +97,91 @@ describe('ChatClient seeded in-flight run (persistence: true)', () => {
     client.stop()
     expect(cancelRun).toHaveBeenCalledWith({ runId: 'r1', threadId: 't1' })
     expect(client.getIsLoading()).toBe(false)
+    expect(client.getSnapshot()).toMatchObject({ runId: null })
+  })
+
+  it('does not rejoin a seeded run after stop() then attach()', async () => {
+    const cancelRun = vi.fn(() => Promise.resolve())
+    const { client, calls } = seededClient({
+      hydrate: () =>
+        Promise.resolve({
+          messages: [user],
+          activeRun: { runId: 'r1' },
+          interrupts: null,
+        }),
+      cancelRun,
+    })
+    client.stop()
+    client.attach()
+    await vi.waitFor(() => expect(client.getIsHydrating()).toBe(false))
+    expect(cancelRun).toHaveBeenCalledWith({ runId: 'r1', threadId: 't1' })
+    expect(calls).toEqual(['hydrate'])
+    expect(client.getSnapshot()).toMatchObject({
+      isLoading: false,
+      runId: null,
+    })
+  })
+
+  it('does not rejoin when stop() runs during an in-flight hydrate', async () => {
+    let resolveHydrate!: (value: ChatHydrationResult) => void
+    const hydratePromise = new Promise<ChatHydrationResult>((resolve) => {
+      resolveHydrate = resolve
+    })
+    const cancelRun = vi.fn(() => Promise.resolve())
+    const { client, calls } = seededClient({
+      hydrate: () => hydratePromise,
+      cancelRun,
+    })
+    client.attach()
+    await vi.waitFor(() => expect(calls).toEqual(['hydrate']))
+    client.stop()
+    resolveHydrate({
+      messages: [user],
+      activeRun: { runId: 'r1' },
+      interrupts: null,
+    })
+    await vi.waitFor(() => expect(client.getIsHydrating()).toBe(false))
+    expect(cancelRun).toHaveBeenCalledWith({ runId: 'r1', threadId: 't1' })
+    expect(calls).toEqual(['hydrate'])
+    expect(client.getSnapshot()).toMatchObject({
+      isLoading: false,
+      runId: null,
+    })
+  })
+
+  it('sends a turn queued during the seed when hydrate finds no active run', async () => {
+    const { client, calls, sent } = seededClient({
+      hydrate: () =>
+        Promise.resolve({
+          messages: [user],
+          activeRun: null,
+          interrupts: null,
+        }),
+    })
+    void client.sendMessage('Follow-up')
+    expect(client.getQueue()).toHaveLength(1)
+    client.attach()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(calls).toEqual(['hydrate'])
+    expect(client.getQueue()).toHaveLength(0)
+    expect(client.getIsLoading()).toBe(false)
+  })
+
+  it('sends a turn queued during the seed after the rejoin finishes', async () => {
+    const { client, calls, sent } = seededClient({
+      hydrate: () =>
+        Promise.resolve({
+          messages: [user],
+          activeRun: { runId: 'r1' },
+          interrupts: null,
+        }),
+    })
+    void client.sendMessage('Follow-up')
+    expect(client.getQueue()).toHaveLength(1)
+    client.attach()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(calls).toEqual(['hydrate', 'join:r1'])
+    expect(client.getQueue()).toHaveLength(0)
+    expect(client.getIsLoading()).toBe(false)
   })
 })
