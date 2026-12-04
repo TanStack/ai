@@ -1869,7 +1869,7 @@
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-25"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Google Vertex AI",
