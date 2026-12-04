@@ -550,6 +550,11 @@
           "updatedAt": "2026-11-20"
         },
         {
+          "label": "Solid 2",
+          "to": "framework/solid2",
+          "addedAt": "2026-11-12"
+        },
+        {
           "label": "Vue",
           "to": "ui/vue",
           "addedAt": "2026-08-26",
