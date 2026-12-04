@@ -31,7 +31,9 @@ export function throwIfConverseStreamError(ev: ConverseStreamOutput): void {
 
 /** Map Converse blocks to run, text, reasoning, and tool events.
  * Keep signatures and encrypted bytes separate for each contentBlockIndex.
- * Finish after trailing usage events. The adapter handles thrown errors.
+ * End with RUN_FINISHED after trailing usage events, or with RUN_ERROR
+ * `incomplete-stream` when the stream ends without `messageStop`. An aborted
+ * request gets no terminal event. The adapter handles thrown errors.
  */
 export async function* processConverseStream(
   stream: AsyncIterable<ConverseStreamOutput>,
@@ -83,8 +85,8 @@ export async function* processConverseStream(
   // single terminal RUN_FINISHED, matching openai-base's deferred-finish
   // contract (usage may arrive after the finish signal).
   let usage: TokenUsage | undefined
+  // Set only by `messageStop`, so `undefined` means the stream was cut off.
   let finishReason: NonNullable<AdapterYieldChunk['finishReason']> | undefined
-  let sawMessageStop = false
   // The model filled its context window before it finished (stopReason
   // `model_context_window_exceeded`). The answer is cut off, so the run ends
   // with a RUN_ERROR instead of a clean RUN_FINISHED.
@@ -292,7 +294,6 @@ export async function* processConverseStream(
     }
 
     if ('messageStop' in ev) {
-      sawMessageStop = true
       const stopReason: string | undefined = ev.messageStop?.stopReason
       contextWindowExceeded = stopReason === 'model_context_window_exceeded'
       // Map Converse stopReason to AG-UI's narrower finishReason vocabulary.
@@ -325,7 +326,7 @@ export async function* processConverseStream(
   // the turn actually reached messageStop. If the stream was cut off before
   // messageStop, leave unclosed tool calls unfinished so partial JSON is not
   // emitted as a completed call.
-  if (sawMessageStop) {
+  if (finishReason !== undefined) {
     for (const [index, toolCall] of toolCallsByIndex) {
       if (!toolCall.started) continue
       yield {
@@ -366,13 +367,15 @@ export async function* processConverseStream(
     return
   }
 
-  if (!sawMessageStop) {
+  if (finishReason === undefined) {
+    // An abort also ends the stream early, but that is not an error.
     if (signal?.aborted) {
       return
     }
     const message = 'Bedrock Converse stream ended without messageStop'
     yield {
       type: EventType.RUN_ERROR,
+      runId,
       ...(model && { model }),
       timestamp: Date.now(),
       message,
@@ -390,7 +393,7 @@ export async function* processConverseStream(
     runId,
     threadId,
     timestamp: Date.now(),
-    finishReason: finishReason ?? 'stop',
+    finishReason,
     ...(usage && { usage }),
   }
 }

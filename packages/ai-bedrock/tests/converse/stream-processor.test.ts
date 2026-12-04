@@ -276,6 +276,65 @@ describe('processConverseStream', () => {
     })
   })
 
+  it('ends a stream that has no messageStop with incomplete-stream', async () => {
+    const events = await collect(
+      { messageStart: { role: 'assistant' } },
+      {
+        contentBlockDelta: { delta: { text: 'partial' }, contentBlockIndex: 0 },
+      },
+      {
+        contentBlockStart: {
+          start: { toolUse: { toolUseId: 't1', name: 'rm' } },
+          contentBlockIndex: 1,
+        },
+      },
+      {
+        contentBlockDelta: {
+          delta: { toolUse: { input: '{"a":' } },
+          contentBlockIndex: 1,
+        },
+      },
+      {
+        contentBlockDelta: {
+          delta: { reasoningContent: { text: 'think' } },
+          contentBlockIndex: 2,
+        },
+      },
+      {
+        metadata: {
+          usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+        },
+      },
+      // No contentBlockStop, no messageStop: the stream just ends.
+    )
+    const types = events.map((e) => e.type)
+    expect(types).not.toContain(EventType.TOOL_CALL_END)
+    expect(types).not.toContain(EventType.RUN_FINISHED)
+    expect(types).toContain(EventType.TEXT_MESSAGE_END)
+    expect(types).toContain(EventType.REASONING_END)
+    expect(events.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      runId: 'id-0',
+      code: 'incomplete-stream',
+      error: { code: 'incomplete-stream' },
+      usage: { totalTokens: 5 },
+    })
+  })
+
+  it('ends an aborted stream with no terminal event', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const types: Array<string> = []
+    for await (const c of processConverseStream(
+      gen({ messageStart: { role: 'assistant' } }),
+      counter(),
+      { threadId: 'thread-1', signal: controller.signal },
+    )) {
+      types.push(c.type)
+    }
+    expect(types).toEqual([EventType.RUN_STARTED])
+  })
+
   it('drains a tool call that never received contentBlockStop when messageStop arrived', async () => {
     const events = await collect(
       {

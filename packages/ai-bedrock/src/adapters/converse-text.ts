@@ -408,8 +408,8 @@ export class BedrockConverseTextAdapter<
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
     let accumulatedRaw = ''
-    let finishReason: 'stop' | 'length' | 'content_filter' = 'stop'
-    let sawMessageStop = false
+    // Set only by `messageStop`, so `undefined` means the stream was cut off.
+    let finishReason: 'stop' | 'length' | 'content_filter' | undefined
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
@@ -479,7 +479,6 @@ export class BedrockConverseTextAdapter<
         }
 
         if ('messageStop' in ev) {
-          sawMessageStop = true
           const stopReason = ev.messageStop?.stopReason
           // The forced structured-output tool produces stopReason 'tool_use' on
           // success, but that's an implementation detail — a cleanly-completed
@@ -525,7 +524,8 @@ export class BedrockConverseTextAdapter<
         }
       }
 
-      if (!sawMessageStop) {
+      if (finishReason === undefined) {
+        // An abort also ends the stream early, but that is not an error.
         if (chatOptions.request?.signal?.aborted) {
           return
         }
