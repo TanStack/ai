@@ -67,7 +67,9 @@ Supported models:
 - `gemini-3.6-flash`
 - `gemini-3.5-flash-lite`
 
-With `agentic`, the adapter sends the request through the Interactions API of Gemini. You give the sampling rate in your prompt ("watch it at 2 fps"), not with `fps`. The result is deeper but slower, because the model looks at the video again on each turn. If Gemini ends the interaction as `failed` or `cancelled`, the run ends with `RUN_ERROR` and the code `failed` or `cancelled`, not `RUN_FINISHED`.
+With `agentic`, the adapter sends the request through the Interactions API of Gemini. You give the sampling rate in your prompt ("watch it at 2 fps"), not with `fps`. The result is deeper but slower, because the model looks at the video again on each turn.
+
+Gemini gives each interaction a status. If the status is `incomplete`, the answer is cut off and the run ends with `finishReason: 'length'`. If the status is not `completed` or `incomplete` (for example `failed` or `cancelled`), the run ends with `RUN_ERROR`. The error code is the status.
 
 ## Stateful conversations: Interactions API (experimental)
 

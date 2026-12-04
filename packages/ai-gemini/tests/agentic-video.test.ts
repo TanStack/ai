@@ -58,6 +58,7 @@ describe.each(['gemini-3.8-flash', 'gemini-3.7-flash'] as const)(
 
     it('routes processing:"agentic" video parts through the Interactions API', async () => {
       mocks.interactionsCreateSpy.mockResolvedValue({
+        status: 'completed',
         output_text: 'A guitar is played in a store.',
       })
 
@@ -108,13 +109,14 @@ describe.each(['gemini-3.8-flash', 'gemini-3.7-flash'] as const)(
       expect(mocks.interactionsCreateSpy).not.toHaveBeenCalled()
     })
 
-    it.each(['failed', 'cancelled'] as const)(
-      'emits RUN_ERROR instead of RUN_FINISHED when the interaction is %s',
+    it.each(['failed', 'cancelled', 'budget_exceeded'] as const)(
+      'emits only RUN_ERROR, with usage, when the interaction is %s',
       async (status) => {
         mocks.interactionsCreateSpy.mockResolvedValue({
           id: 'int-1',
           status,
           output_text: '',
+          usage: { total_input_tokens: 7, total_tokens: 7 },
         })
 
         const adapter = new GeminiTextAdapter({ apiKey: 'k' }, model)
@@ -127,16 +129,39 @@ describe.each(['gemini-3.8-flash', 'gemini-3.7-flash'] as const)(
           }),
         )
 
-        expect(chunks.some((c) => c.type === 'RUN_FINISHED')).toBe(false)
-        expect(chunks.find((c) => c.type === 'RUN_ERROR')).toMatchObject({
+        expect(chunks.map((c) => c.type)).toEqual(['RUN_ERROR'])
+        expect(chunks[0]).toMatchObject({
           code: status,
           message: expect.stringContaining(status),
+          usage: { promptTokens: 7, totalTokens: 7 },
         })
       },
     )
 
+    it('reports an incomplete interaction as finishReason "length"', async () => {
+      mocks.interactionsCreateSpy.mockResolvedValue({
+        status: 'incomplete',
+        output_text: 'A guitar is',
+      })
+
+      const adapter = new GeminiTextAdapter({ apiKey: 'k' }, model)
+      const chunks = await collect(
+        adapter.chatStream({
+          threadId: 'thread-1',
+          model,
+          messages: [videoMessage({ processing: 'agentic' })],
+          logger: resolveDebugOption(false),
+        }),
+      )
+
+      expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
+        finishReason: 'length',
+      })
+    })
+
     it('reports the interaction usage on RUN_FINISHED', async () => {
       mocks.interactionsCreateSpy.mockResolvedValue({
+        status: 'completed',
         output_text: 'ok',
         usage: {
           total_input_tokens: 7,

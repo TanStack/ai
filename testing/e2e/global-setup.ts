@@ -1281,7 +1281,7 @@ function geminiOmniVideoMount(): Mountable {
  * there). The standard Gemini adapter's agentic path calls the non-streaming
  * `interactions.create()` and reads `output_text`; aimock's native handler
  * would stream SSE instead. This returns a completed JSON interaction with the
- * text the spec asserts on.
+ * text the spec asserts on, or a `failed` interaction for the failure marker.
  */
 function geminiVideoUnderstandingMount(): Mountable {
   return {
@@ -1298,35 +1298,24 @@ function geminiVideoUnderstandingMount(): Mountable {
       const body = await readJsonRequestBody(req)
       const model =
         typeof body?.model === 'string' ? body.model : 'gemini-3.7-flash'
-      // A prompt carrying a `[video-understanding-<status>]` marker makes the
-      // provider end the interaction as `failed` / `cancelled` with no output.
-      const failure = /\[video-understanding-(failed|cancelled)\]/.exec(
-        JSON.stringify(body ?? {}),
+      // A request body carrying a `[video-understanding-failed]` marker gets a
+      // `failed` interaction with no output.
+      const failed = JSON.stringify(body ?? {}).includes(
+        '[video-understanding-failed]',
       )
-      if (failure) {
-        res.statusCode = 200
-        res.setHeader('Content-Type', 'application/json')
-        res.end(
-          JSON.stringify({
-            id: `aimock-vu-${failure[1]}`,
-            object: 'interaction',
-            status: failure[1],
-            model,
-          }),
-        )
-        return true
-      }
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           id: 'aimock-vu-1',
           object: 'interaction',
-          status: 'completed',
+          status: failed ? 'failed' : 'completed',
           model,
-          output_text:
-            'The video shows a guitar being played in a music store. A ' +
-            'musician demonstrates the instrument with a bright, clear tone.',
+          ...(!failed && {
+            output_text:
+              'The video shows a guitar being played in a music store. A ' +
+              'musician demonstrates the instrument with a bright, clear tone.',
+          }),
         }),
       )
       return true
