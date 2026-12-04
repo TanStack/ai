@@ -1767,6 +1767,59 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
+  it('runs an approved call on an outside path when realpath prefixes the path', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/ws/b/open.txt', encoder.encode('open'))
+    const fromStore = (path: string) =>
+      path.startsWith('/private/ws/') ? path.slice('/private'.length) : path
+    const prefixed: WorkspaceBinder = {
+      bind: async (input) => {
+        const bound = await workspace.bind(input)
+        return {
+          ...bound,
+          realpath: async (path, options) => {
+            const real = await bound.realpath(path, options)
+            return real?.startsWith('/ws/') ? `/private${real}` : real
+          },
+          readFile: (path, options) => bound.readFile(fromStore(path), options),
+          stat: (path, options) => bound.stat(fromStore(path), options),
+        }
+      },
+    }
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../b/open.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-outside-prefix',
+        adapter,
+        plugins: () => [
+          permissions({ root: '/ws' }),
+          workspaceTools({ workspace: prefixed, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toBe('"1\\topen"')
+    await host.close()
+  })
+
   it('binds each thread once, names its root in the prompt, and works there', async () => {
     const { files, workspace, binds } = threadWorkspaces()
     const { adapter, calls } = mockAdapter([
