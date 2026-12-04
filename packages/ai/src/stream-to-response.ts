@@ -73,9 +73,11 @@ export async function streamToText(stream: AsyncIterable<StreamChunk>) {
 
     chunks.push(chunk)
     if (chunk.type === 'SUBAGENT_STARTED') {
+      // A pick of a routed child answers for that child.
       if (
         chunk.parentToolCallId === undefined &&
-        chunk.parentSubagentRunId === undefined
+        (chunk.parentSubagentRunId === undefined ||
+          routed.has(chunk.parentSubagentRunId))
       ) {
         routed.add(chunk.subagentRunId)
       }

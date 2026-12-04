@@ -118,14 +118,37 @@ describe('streamToText', () => {
         name: 'writer',
         timestamp: 2,
       },
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'nested-routed-child',
+        name: 'editor',
+        parentSubagentRunId: 'routed-child',
+        timestamp: 3,
+      },
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'nested-tool-child',
+        name: 'researcher',
+        parentSubagentRunId: 'routed-child',
+        parentToolCallId: 'call-2',
+        timestamp: 4,
+      },
       ev.textContent('Parent. '),
       { ...ev.textContent('Tool child. '), subagentRunId: 'tool-child' },
-      { ...ev.textContent('Routed child.'), subagentRunId: 'routed-child' },
+      { ...ev.textContent('Routed child. '), subagentRunId: 'routed-child' },
+      {
+        ...ev.textContent('Nested routed child.'),
+        subagentRunId: 'nested-routed-child',
+      },
+      {
+        ...ev.textContent('Nested tool child.'),
+        subagentRunId: 'nested-tool-child',
+      },
     ]
 
     const result = await streamToText(streamOf(chunks))
 
-    expect(result.text).toBe('Parent. Routed child.')
+    expect(result.text).toBe('Parent. Routed child. Nested routed child.')
     expect(result.chunks).toEqual(chunks)
   })
 
