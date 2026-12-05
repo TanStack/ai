@@ -30,6 +30,7 @@ import {
 import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
 import { buildResponsesUsage } from '../usage'
@@ -1338,8 +1339,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): StructuredOutputCompatibility {
-    return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   /** Undo strict-mode nulls before the engine checks recorded arguments. */
@@ -1348,8 +1354,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
-    return createToolInputNormalizer(tools, (schema, required) =>
-      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    return createToolInputNormalizer(tools, (schema, required, options) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
   }
 
@@ -1361,9 +1367,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected makeStructuredOutputCompatible(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): Record<string, any> {
-    return this.makeStructuredOutputCompatibleWithMap(schema, originalRequired)
-      .schema
+    return this.makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    ).schema
   }
 
   /**
@@ -1426,6 +1436,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected transformStructuredOutput(parsed: unknown): unknown {
     return parsed
   }
+
 
   /**
    * The model's reasoning data for `chat({ reasoning })`. The default is
@@ -1522,8 +1533,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
       options.tools,
-      (schema, required) =>
-        this.makeStructuredOutputCompatibleWithMap(schema, required),
+      (schema, required, recordOptions) =>
+        this.makeStructuredOutputCompatibleWithMap(
+          schema,
+          required,
+          recordOptions,
+        ),
     )
     let accumulatedContent = ''
 

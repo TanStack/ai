@@ -27,6 +27,7 @@ import {
 import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
 import { buildChatCompletionsUsage } from '../usage'
@@ -850,8 +851,13 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): StructuredOutputCompatibility {
-    return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   /** Undo strict-mode nulls before the engine checks recorded arguments. */
@@ -860,8 +866,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
-    return createToolInputNormalizer(tools, (schema, required) =>
-      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    return createToolInputNormalizer(tools, (schema, required, options) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
   }
 
@@ -873,9 +879,13 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected makeStructuredOutputCompatible(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): Record<string, any> {
-    return this.makeStructuredOutputCompatibleWithMap(schema, originalRequired)
-      .schema
+    return this.makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    ).schema
   }
 
   /**
@@ -954,6 +964,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     return parsed
   }
 
+
   /**
    * Processes streamed chunks from the Chat Completions API and yields AG-UI events.
    * Override this in subclasses to handle provider-specific stream behavior.
@@ -965,8 +976,12 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
       options.tools,
-      (schema, required) =>
-        this.makeStructuredOutputCompatibleWithMap(schema, required),
+      (schema, required, recordOptions) =>
+        this.makeStructuredOutputCompatibleWithMap(
+          schema,
+          required,
+          recordOptions,
+        ),
     )
     let accumulatedContent = ''
     let hasEmittedTextMessageStart = false

@@ -160,8 +160,13 @@ export class GroqTextAdapter<
   protected override makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: import('@tanstack/openai-base').StrictSchemaOptions,
   ) {
-    return makeGroqStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeGroqStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   protected override async *processStreamChunks(

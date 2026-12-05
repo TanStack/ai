@@ -3,7 +3,10 @@ export {
   makeStructuredOutputCompatibleWithMap,
   warnStrictFallback,
 } from './utils/schema-converter'
-export type { OpenAIBaseTextAdapterOptions } from './utils/schema-converter'
+export type {
+  OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
+} from './utils/schema-converter'
 export {
   buildChatCompletionsUsage,
   buildResponsesUsage,

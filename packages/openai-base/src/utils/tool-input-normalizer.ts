@@ -5,27 +5,79 @@ import {
   makeStructuredOutputCompatibleWithMap,
 } from './schema-converter'
 import type { JSONSchema, Tool } from '@tanstack/ai'
-import type { NullWideningMap } from '@tanstack/ai-utils'
-import type { StructuredOutputCompatibility } from './schema-converter'
+import type {
+  StrictRecordMap,
+  StructuredOutputCompatibility,
+} from './schema-converter'
 
 type ToolInputNormalizer = (toolName: string, input: unknown) => unknown
 
 type SchemaConverterWithMap = (
   schema: Record<string, any>,
   originalRequired?: Array<string>,
+  options?: { records?: boolean },
 ) => StructuredOutputCompatibility
+
+type ToolConversionMap = Pick<
+  StructuredOutputCompatibility,
+  'nullWideningMap' | 'recordMap'
+>
+
+/** Turn the strict wire's `[{ key, value }]` back into the original object. */
+function restoreRecords(
+  value: unknown,
+  map: StrictRecordMap | undefined,
+): unknown {
+  if (!map) return value
+
+  let next = value
+  if (map.record && Array.isArray(next)) {
+    const entries: Array<[string, unknown]> = []
+    for (const entry of next) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+        // Not the key/value shape strict mode asks for. Leave the value alone
+        // so schema validation reports the real problem.
+        return value
+      }
+      const { key, value: entryValue } = entry as Record<string, unknown>
+      if (typeof key !== 'string') return value
+      entries.push([key, restoreRecords(entryValue, map.values)])
+    }
+    // `Object.fromEntries` keeps an own key named `__proto__`.
+    next = Object.fromEntries(entries)
+  }
+
+  if (Array.isArray(next)) {
+    const items = map.items
+    if (!items) return next
+    return Array.isArray(items)
+      ? next.map((item, index) => restoreRecords(item, items[index]))
+      : next.map((item) => restoreRecords(item, items))
+  }
+
+  if (next !== null && typeof next === 'object' && map.properties) {
+    return Object.fromEntries(
+      Object.entries(next as Record<string, unknown>).map(([key, child]) => [
+        key,
+        restoreRecords(child, map.properties?.[key]),
+      ]),
+    )
+  }
+
+  return next
+}
 
 /**
  * Build the inverse transform for the strict tool schemas sent in one request.
  * Pass the same converter the request used so subclass schema tweaks stay
  * aligned with undo. Non-strict tools are excluded because they were not
- * null-widened on the wire.
+ * rewritten on the wire.
  */
 export function createToolInputNormalizer(
   tools: ReadonlyArray<Pick<Tool, 'name' | 'inputSchema'>> | undefined,
   convertSchema: SchemaConverterWithMap = makeStructuredOutputCompatibleWithMap,
 ): ToolInputNormalizer {
-  const maps = new Map<string, NullWideningMap>()
+  const maps = new Map<string, ToolConversionMap>()
   const seenNames = new Set<string>()
   const ambiguousNames = new Set<string>()
 
@@ -45,14 +97,25 @@ export function createToolInputNormalizer(
       properties: {},
       required: [],
     }) as JSONSchema
-    if (!isStrictModeCompatible(inputSchema)) continue
+    if (!isStrictModeCompatible(inputSchema, { records: true })) continue
 
-    const { nullWideningMap } = convertSchema(
+    const { nullWideningMap, recordMap } = convertSchema(
       inputSchema,
       inputSchema.required || [],
+      { records: true },
     )
-    if (nullWideningMap) maps.set(tool.name, nullWideningMap)
+    if (nullWideningMap || recordMap) {
+      maps.set(tool.name, { nullWideningMap, recordMap })
+    }
   }
 
-  return (toolName, input) => undoNullWidening(input, maps.get(toolName))
+  return (toolName, input) => {
+    const map = maps.get(toolName)
+    if (!map) return input
+    // Undo nulls while the record is still a list, then collapse the list.
+    return restoreRecords(
+      undoNullWidening(input, map.nullWideningMap),
+      map.recordMap,
+    )
+  }
 }
