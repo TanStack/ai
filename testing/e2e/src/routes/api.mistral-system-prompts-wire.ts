@@ -42,20 +42,6 @@ export const Route = createFileRoute('/api/mistral-system-prompts-wire')({
     handlers: {
       POST: async () => {
         let requestBody: unknown
-        const originalFetch = globalThis.fetch
-
-        globalThis.fetch = (async (input, init) => {
-          const request =
-            input instanceof Request ? input : new Request(input, init)
-          if (!request.url.includes('/v1/chat/completions')) {
-            return originalFetch(input, init)
-          }
-          requestBody = JSON.parse(await request.text())
-          return new Response(makeTextStream(), {
-            headers: { 'Content-Type': 'text/event-stream' },
-          })
-        }) as typeof fetch
-
         try {
           const adapter = createMistralText('mistral-large-latest', DUMMY_KEY)
           for await (const _chunk of chat({
@@ -63,6 +49,19 @@ export const Route = createFileRoute('/api/mistral-system-prompts-wire')({
             adapter,
             systemPrompts: ['Be concise.', { content: 'Answer in French.' }],
             messages: [{ role: 'user', content: 'Hi' }],
+            // Capture this call's request only. Swapping `globalThis.fetch`
+            // would also catch other routes' requests.
+            wrapFetch: (next) => async (input, init) => {
+              const request =
+                input instanceof Request ? input : new Request(input, init)
+              if (!request.url.includes('/v1/chat/completions')) {
+                return next(input, init)
+              }
+              requestBody = JSON.parse(await request.text())
+              return new Response(makeTextStream(), {
+                headers: { 'Content-Type': 'text/event-stream' },
+              })
+            },
           })) {
             // drain
           }
@@ -72,8 +71,6 @@ export const Route = createFileRoute('/api/mistral-system-prompts-wire')({
             ok: false,
             error: error instanceof Error ? error.message : String(error),
           })
-        } finally {
-          globalThis.fetch = originalFetch
         }
       },
     },
