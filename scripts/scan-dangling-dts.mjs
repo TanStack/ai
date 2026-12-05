@@ -8,6 +8,7 @@
  * (the real file is `utils/index.d.ts`). Consumers usually set
  * `skipLibCheck: true`, so the unresolved import silently becomes `any`
  * instead of erroring — degrading public types without a signal.
+ * NodeNext also rejects a bare directory specifier such as `..`.
  *
  * This check runs on the producer side over built package dist declarations so
  * regressions fail CI regardless of consumer tsconfig.
@@ -45,6 +46,8 @@ function walkDts(dir, out = []) {
  * @param {string} specifier
  */
 function resolves(fromFile, specifier) {
+  if (/^(?:\.|\.\.(?:\/\.\.)*)$/.test(specifier)) return false
+
   const abs = resolve(dirname(fromFile), specifier)
 
   if (/\.(js|mjs|cjs)$/.test(specifier)) {
@@ -60,7 +63,7 @@ function resolves(fromFile, specifier) {
   )
 }
 
-const IMPORT_RE = /(?:from|import)\s*\(?\s*['"](\.\.?\/[^'"]+)['"]/g
+const IMPORT_RE = /(?:from|import)\s*\(?\s*['"](\.\.?(?:\/[^'"]+)?)['"]/g
 
 /**
  * Strip block and line comments so import statements inside JSDoc `@example`
@@ -131,6 +134,6 @@ console.error(
 )
 console.error(unique.join('\n'))
 console.error(
-  `\n${unique.length} dangling specifier(s). Prefer concrete module paths (e.g. '../utils/client') or explicit '/index' so the declaration emit resolves under bundler/node16/nodenext.`,
+  `\n${unique.length} dangling specifier(s). Use a concrete file path such as '../utils/client.js' or '../index.js'.`,
 )
 process.exit(1)
