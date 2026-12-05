@@ -1178,6 +1178,83 @@ describe('OpenRouter responses adapter — stream event bridge', () => {
     expect(finished.metadata?.tanstack?.finishReason).toBe('tool_calls')
   })
 
+  it('drops an arguments delta that arrives after the call ended', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.created',
+        sequenceNumber: 0,
+        response: { model: 'm', output: [] },
+      },
+      {
+        type: 'response.output_item.added',
+        sequenceNumber: 1,
+        outputIndex: 0,
+        item: {
+          type: 'function_call',
+          id: 'item_1',
+          callId: 'call_abc',
+          name: 'lookup_weather',
+          arguments: '',
+        },
+      },
+      {
+        type: 'response.function_call_arguments.delta',
+        sequenceNumber: 2,
+        itemId: 'item_1',
+        outputIndex: 0,
+        delta: '{"location":"Berlin"}',
+      },
+      {
+        type: 'response.function_call_arguments.done',
+        sequenceNumber: 3,
+        itemId: 'item_1',
+        outputIndex: 0,
+        arguments: '{"location":"Berlin"}',
+      },
+      // A proxy or replay re-sends a delta for the closed call.
+      {
+        type: 'response.function_call_arguments.delta',
+        sequenceNumber: 4,
+        itemId: 'item_1',
+        outputIndex: 0,
+        delta: '}',
+      },
+      {
+        type: 'response.completed',
+        sequenceNumber: 5,
+        response: {
+          model: 'm',
+          output: [{ type: 'function_call' }],
+          usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        },
+      },
+    ])
+
+    const adapter = createAdapter()
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of adapter.chatStream({
+      threadId: 'thread-1',
+      model: 'openai/gpt-4o-mini' as any,
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [weatherTool],
+      logger: testLogger,
+    })) {
+      chunks.push(chunk)
+    }
+
+    const toolEvents = chunks.filter(
+      (c) => 'toolCallId' in c && c.toolCallId === 'call_abc',
+    )
+    expect(toolEvents.map((c) => c.type)).toEqual([
+      'TOOL_CALL_START',
+      'TOOL_CALL_ARGS',
+      'TOOL_CALL_END',
+    ])
+    expect(toolEvents[2]).toMatchObject({
+      input: { location: 'Berlin' },
+    })
+  })
+
   // Strict tools reach the model with optionals widened to required +
   // nullable, so an omitted optional comes back as `null`. Only those nulls are
   // stripped; a genuine `.nullable()` null stays. Each row delivers the

@@ -50,10 +50,44 @@ function withInterruptReason(tool: AnyTool, reason: string): AnyTool {
  * A second request with `parentRunId` and `resume` sends the answer.
  * The tool then runs again and returns the forecast.
  * `forwardedProps.interruptReason` sets the reason of the pause.
+ *
+ * `GET ?schema` connects with `createMCPClient` and calls `echo_trimmed` and
+ * `strict_title` over HTTP, so `mcp-input-schema.spec.ts` reads what the tools
+ * actually received rather than what a route says it sent.
  */
 export const Route = createFileRoute('/api/mcp-input-test')({
   server: {
     handlers: {
+      GET: async ({ request }) => {
+        const url = new URL(request.url)
+        if (!url.searchParams.has('schema')) {
+          return new Response('Not found', { status: 404 })
+        }
+        let mcp: MCPClient | undefined
+        try {
+          mcp = await createMCPClient({
+            transport: {
+              type: 'http',
+              url: `${url.origin}/api/mcp-input-server`,
+            },
+          })
+          const trimmed = await mcp.callTool('echo_trimmed', {
+            title: '  padded  ',
+          })
+          const refused = await mcp.callTool('strict_title', { title: '   ' })
+          return Response.json({ trimmed, refused })
+        } catch (error) {
+          return new Response(
+            JSON.stringify({
+              error:
+                error instanceof Error ? error.message : 'An error occurred',
+            }),
+            { status: 500, headers: { 'Content-Type': 'application/json' } },
+          )
+        } finally {
+          await mcp?.close().catch(() => undefined)
+        }
+      },
       POST: async ({ request }) => {
         let params
         try {
