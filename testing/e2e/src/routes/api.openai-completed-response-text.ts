@@ -74,13 +74,13 @@ function makeCompletionOnlyResponsesStream(
       for (const event of events) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
       }
+      controller.enqueue(encoder.encode('data: [DONE]\n\n'))
       if (delayedBody) {
         delayedBody.close = () => {
           if (!delayedBody.cancelled) controller.close()
         }
         return
       }
-      controller.enqueue(encoder.encode('data: [DONE]\n\n'))
       controller.close()
     },
     cancel() {

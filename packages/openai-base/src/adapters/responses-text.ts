@@ -21,7 +21,7 @@ import {
 import { drainAfterTerminal, generateId } from '@tanstack/ai-utils'
 import { APIUserAbortError } from 'openai/core/error'
 import { Stream } from 'openai/streaming'
-import { getResponsesStreamStop } from '../client/client'
+import { enableResponsesStreamDrain } from '../client/client'
 import { clientFor, extractRequestOptions } from '../utils/request-options'
 import type { Fetch } from '../utils/request-options'
 import {
@@ -3671,6 +3671,6 @@ function drainResponsesStream<T extends { type: string }>(
     (event) => event.type,
     stream instanceof Stream
       ? () => stream.controller.abort()
-      : getResponsesStreamStop(stream),
+      : enableResponsesStreamDrain(stream),
   )
 }
