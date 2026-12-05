@@ -62,6 +62,37 @@ interface ClientRequest extends Omit<HttpRequest, 'method' | 'headers'> {
 /** Sends one request and resolves to the 2xx `Response`. */
 type Send = (request: ClientRequest) => Promise<Response>
 
+const responsesStreamStops = new WeakMap<AsyncIterable<unknown>, () => void>()
+
+export function getResponsesStreamStop(stream: AsyncIterable<unknown>) {
+  return responsesStreamStops.get(stream)
+}
+
+async function openResponsesStream(send: Send, request: ClientRequest) {
+  const stop = new AbortController()
+  const caller = request.signal
+  const forwardAbort = () => stop.abort(caller?.reason)
+  const dispose = () => caller?.removeEventListener('abort', forwardAbort)
+  if (caller?.aborted) forwardAbort()
+  else caller?.addEventListener('abort', forwardAbort, { once: true })
+
+  try {
+    const response = await send({ ...request, signal: stop.signal })
+    const stream = (async function* () {
+      try {
+        yield* readEvents(response, stop.signal)
+      } finally {
+        dispose()
+      }
+    })()
+    responsesStreamStops.set(stream, () => stop.abort())
+    return stream
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}
+
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1'
 
 const BROWSER_ERROR =
@@ -479,6 +510,9 @@ function buildClient(send: Send, baseURL: string) {
     request: ClientRequest,
     transform?: (value: unknown) => unknown,
   ) => {
+    if (request.stream && request.path === '/responses') {
+      return (await openResponsesStream(send, request)) as T
+    }
     const response = await send(request)
     if (request.stream) {
       const events = readEvents(response, request.signal ?? undefined)
