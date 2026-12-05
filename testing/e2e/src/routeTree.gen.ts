@@ -178,6 +178,7 @@ import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
+import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
 import { Route as ApiMistralTruncatedToolCallRouteImport } from './routes/api.mistral-truncated-tool-call'
 import { Route as ApiMoonshotUsageDetailsRouteImport } from './routes/api.moonshot-usage-details'
 import { Route as ApiMotionRouteImport } from './routes/api.motion'
@@ -1140,6 +1141,12 @@ const ApiMistralStrictToolNullWireRoute =
     path: '/api/mistral-strict-tool-null-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMistralSystemPromptsWireRoute =
+  ApiMistralSystemPromptsWireRouteImport.update({
+    id: '/api/mistral-system-prompts-wire',
+    path: '/api/mistral-system-prompts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMistralTruncatedToolCallRoute =
   ApiMistralTruncatedToolCallRouteImport.update({
     id: '/api/mistral-truncated-tool-call',
@@ -1763,6 +1770,7 @@ export interface FileRoutesByFullPath {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -2018,6 +2026,7 @@ export interface FileRoutesByTo {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -2274,6 +2283,7 @@ export interface FileRoutesById {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -2531,6 +2541,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -2786,6 +2797,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -3041,6 +3053,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -3297,6 +3310,7 @@ export interface RootRouteChildren {
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
+  ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
   ApiMistralTruncatedToolCallRoute: typeof ApiMistralTruncatedToolCallRoute
   ApiMoonshotUsageDetailsRoute: typeof ApiMoonshotUsageDetailsRoute
   ApiMotionRoute: typeof ApiMotionRoute
@@ -4564,6 +4578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMistralStrictToolNullWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mistral-system-prompts-wire': {
+      id: '/api/mistral-system-prompts-wire'
+      path: '/api/mistral-system-prompts-wire'
+      fullPath: '/api/mistral-system-prompts-wire'
+      preLoaderRoute: typeof ApiMistralSystemPromptsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mistral-truncated-tool-call': {
       id: '/api/mistral-truncated-tool-call'
       path: '/api/mistral-truncated-tool-call'
@@ -5387,6 +5408,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
+  ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,
   ApiMistralTruncatedToolCallRoute: ApiMistralTruncatedToolCallRoute,
   ApiMoonshotUsageDetailsRoute: ApiMoonshotUsageDetailsRoute,
   ApiMotionRoute: ApiMotionRoute,

@@ -1731,6 +1731,44 @@ describe('Mistral AG-UI event emission', () => {
       { type: 'image_url', image_url: 'https://example.com/s.png' },
     ])
   })
+
+  it('sends the content of object-form system prompts', async () => {
+    let capturedBody:
+      | { messages: Array<{ role: string; content: unknown }> }
+      | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: { body?: string }) => {
+        capturedBody = init?.body ? JSON.parse(init.body) : undefined
+        return {
+          ok: true,
+          status: 200,
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.close()
+            },
+          }),
+        }
+      }),
+    )
+    mockComplete.mockReset()
+
+    const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+    for await (const _chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'Hi' }],
+      systemPrompts: ['Be concise.', { content: 'Answer in French.' }],
+    })) {
+      // drain
+    }
+
+    expect(capturedBody?.messages[0]).toEqual({
+      role: 'system',
+      content: 'Be concise.\nAnswer in French.',
+    })
+  })
 })
 
 describe('Mistral reasoning (magistral-* models)', () => {
