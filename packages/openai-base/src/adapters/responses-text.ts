@@ -27,7 +27,10 @@ import {
   makeStructuredOutputCompatibleWithMap,
   warnStrictFallback,
 } from '../utils/schema-converter'
-import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
+import {
+  createToolInputNormalizer,
+  restoreRecords,
+} from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
   StructuredOutputCompatibility,
@@ -773,7 +776,10 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
       // Provider-specific post-parse shaping (default passthrough). Null-widening
       // from strict mode is undone by the engine, not here.
-      const transformed = this.transformStructuredOutput(parsed)
+      const transformed = this.restoreStructuredRecords(
+        this.transformStructuredOutput(parsed),
+        outputSchema,
+      )
 
       // Surface usage so non-stream structured paths (and
       // fallbackStructuredOutputStream) can forward tokens to middleware.
@@ -1139,7 +1145,10 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       // Route through the same hook as the non-streaming path (default
       // passthrough). Engine un-widens nulls; the streaming path must not strip
       // them blindly either.
-      const transformed = this.transformStructuredOutput(parsed)
+      const transformed = this.restoreStructuredRecords(
+        this.transformStructuredOutput(parsed),
+        outputSchema,
+      )
 
       yield {
         type: EventType.CUSTOM,
@@ -1425,6 +1434,20 @@ export abstract class OpenAIBaseResponsesTextAdapter<
    */
   protected transformStructuredOutput(parsed: unknown): unknown {
     return parsed
+  }
+
+  /** Restore records the strict response format sent as key/value lists. */
+  protected restoreStructuredRecords(
+    value: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    const recordMap = this.makeStructuredOutputCompatibleWithMap(
+      schema,
+      Array.isArray(schema.required)
+        ? (schema.required as Array<string>)
+        : undefined,
+    ).recordMap
+    return restoreRecords(value, recordMap)
   }
 
   /**

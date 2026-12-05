@@ -23,7 +23,7 @@ type ToolConversionMap = Pick<
 >
 
 /** Turn the strict wire's `[{ key, value }]` back into the original object. */
-function restoreRecords(
+export function restoreRecords(
   value: unknown,
   map: StrictRecordMap | undefined,
 ): unknown {

@@ -106,6 +106,16 @@ export function makeStructuredOutputCompatibleWithMap(
   schema: Record<string, any>,
   originalRequired?: Array<string>,
 ): StructuredOutputCompatibility {
+  // A record root would become an array root, which strict function
+  // `parameters` (and a structured-output root) cannot be. Leave it open so
+  // the caller falls back to non-strict instead of sending an invalid root.
+  if (isRecordSchema(schema)) {
+    return {
+      schema: stripUnsupportedFormats(schema),
+      nullWideningMap: undefined,
+      recordMap: undefined,
+    }
+  }
   const {
     schema: strictSchema,
     nullWideningMap,
@@ -194,6 +204,12 @@ export function isStrictModeCompatible(schema: unknown): boolean {
  * strict. Runs the same checks as `isStrictModeCompatible`, in the same order.
  */
 export function strictModeFallbackReason(schema: unknown): string | undefined {
+  // A record root has to become an array on the wire, and a strict function
+  // `parameters` root must stay an object. Nested records convert; a root one
+  // keeps the tool non-strict.
+  if (isSchemaObject(schema) && isRecordSchema(schema)) {
+    return 'schema root is a record, which strict mode cannot express as an object'
+  }
   const keyword = findStrictUnsupportedKeyword(schema)
   if (keyword !== undefined) {
     return `schema uses ${keyword}, which strict mode does not support`
@@ -375,6 +391,12 @@ function isSchemaObject(schema: unknown): schema is Record<string, any> {
   return typeof schema === 'object' && schema !== null && !Array.isArray(schema)
 }
 
+/** True when a JSON Schema `type` is, or includes, `name`. */
+function hasType(schema: Record<string, any>, name: string): boolean {
+  const type = schema.type
+  return type === name || (Array.isArray(type) && type.includes(name))
+}
+
 /** Object keywords whose semantics a key/value list cannot preserve. */
 const RECORD_UNSUPPORTED_KEYWORDS: ReadonlyArray<string> = [
   'patternProperties',
@@ -415,6 +437,15 @@ function isRecordSchema(schema: Record<string, any>): boolean {
   const isObject =
     type === 'object' || (Array.isArray(type) && type.includes('object'))
   if (!isObject) return false
+
+  // A union that already accepts arrays cannot become an array without
+  // dropping its original array alternative.
+  if (Array.isArray(type) && type.includes('array')) return false
+
+  // A required key is a constraint the key/value list cannot carry: the wire
+  // list may be empty, which restores to `{}` without that key.
+  const required = schema.required
+  if (Array.isArray(required) && required.length > 0) return false
 
   const properties = schema.properties
   if (
@@ -560,7 +591,7 @@ function coerceStrictSchema(
 
   if (isRecordSchema(result)) return coerceRecordSchema(result, root)
 
-  if (result.type === 'object' && result.properties) {
+  if (hasType(result, 'object') && result.properties) {
     const properties = { ...result.properties }
     const allPropertyNames = Object.keys(properties)
     // Entries, not assignment: `map['__proto__'] = x` sets the prototype
@@ -596,7 +627,7 @@ function coerceStrictSchema(
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
       } else if (
         isSchemaObject(prop) &&
-        prop.type === 'object' &&
+        hasType(prop, 'object') &&
         prop.properties
       ) {
         const nested = coerceStrictSchema(prop, prop.required || [], root)
@@ -604,7 +635,7 @@ function coerceStrictSchema(
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
-      } else if (isSchemaObject(prop) && prop.type === 'array') {
+      } else if (isSchemaObject(prop) && hasType(prop, 'array')) {
         const nested = coerceStrictSchema(prop, [], root)
         prop = nested.schema
         childMap = nested.nullWideningMap
@@ -695,7 +726,7 @@ function coerceStrictSchema(
     }
   }
 
-  if (result.type === 'array' && result.items) {
+  if (hasType(result, 'array') && result.items) {
     if (Array.isArray(result.items)) {
       const itemMaps: Array<NullWideningMap> = []
       const itemRecordMaps: Array<StrictRecordMap> = []

@@ -586,6 +586,70 @@ describe('strict records', () => {
       }),
     ).toBe(false)
   })
+
+  it.each([
+    [
+      'a record root',
+      { type: 'object', additionalProperties: { type: 'string' } },
+    ],
+    [
+      'a record with required keys',
+      {
+        type: 'object',
+        additionalProperties: { type: 'string' },
+        required: ['env'],
+      },
+    ],
+    [
+      'an object/array union',
+      {
+        type: ['object', 'array'],
+        items: { type: 'string' },
+        additionalProperties: { type: 'number' },
+      },
+    ],
+  ])('keeps %s non-strict', (_label, schema) => {
+    expect(isStrictModeCompatible(schema)).toBe(false)
+  })
+
+  it('converts a record under a nullable object wrapper', () => {
+    const schema = {
+      type: ['object', 'null'],
+      properties: {
+        labels: { type: 'object', additionalProperties: { type: 'string' } },
+      },
+      required: ['labels'],
+      additionalProperties: false,
+    }
+
+    const { schema: strict } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      ['labels'],
+    )
+
+    expect(strict.properties.labels.type).toBe('array')
+  })
+
+  it('converts a record in nullable array items', () => {
+    const schema = {
+      type: ['array', 'null'],
+      items: { type: 'object', additionalProperties: { type: 'string' } },
+    }
+
+    const { schema: strict } = makeStructuredOutputCompatibleWithMap(schema)
+
+    expect(strict.items.type).toBe('array')
+  })
+
+  it('leaves a record root unconverted', () => {
+    const schema = { type: 'object', additionalProperties: { type: 'string' } }
+
+    const { schema: strict, recordMap } =
+      makeStructuredOutputCompatibleWithMap(schema)
+
+    expect(strict).toEqual(schema)
+    expect(recordMap).toBeUndefined()
+  })
 })
 
 describe('definition pools', () => {

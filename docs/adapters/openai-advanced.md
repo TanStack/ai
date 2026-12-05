@@ -275,9 +275,9 @@ Need a header on each request, or a log of each model call? The chat adapters of
 
 OpenAI holds tool arguments to the schema only when the tool goes out with `strict: true`. Some schemas cannot be strict, for example a schema that uses `$ref` or `z.any()`. The adapter sends these tools with `strict: false`, so the tool still works. The model can then return arguments that do not match the schema.
 
-A string-keyed record stays strict. The adapter sends `z.record(z.string(), value)` as a list of `{ key, value }` entries, then turns the list back into an object before validation. Your handler receives the same map that the schema describes.
+A string-keyed record whose values are a concrete schema stays strict. The adapter sends `z.record(z.string(), value)` as a list of `{ key, value }` entries, then turns the list back into an object before validation. Your handler receives the same map that the schema describes.
 
-A record with constrained keys, or an object that mixes fixed properties with extra keys, still falls back to `strict: false`.
+These still fall back to `strict: false`: a record whose value schema is `z.any()` or `z.unknown()`, a record with constrained keys or required keys, an object that mixes fixed properties with extra keys, a record at the schema root, and a record inside an `anyOf` variant.
 
 In development, the adapter logs a warning one time for each of these tools:
 
