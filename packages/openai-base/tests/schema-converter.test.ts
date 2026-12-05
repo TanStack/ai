@@ -493,7 +493,9 @@ describe('strict records', () => {
     }
 
     const { schema: result, nullWideningMap, recordMap } =
-      makeStructuredOutputCompatibleWithMap(schema, schema.required)
+      makeStructuredOutputCompatibleWithMap(schema, schema.required, {
+        records: true,
+      })
 
     const value = result.properties.entries.items.properties.value
     expect(value.required).toEqual(['label', 'note'])
