@@ -879,9 +879,13 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected makeStructuredOutputCompatible(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): Record<string, any> {
-    return this.makeStructuredOutputCompatibleWithMap(schema, originalRequired)
-      .schema
+    return this.makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    ).schema
   }
 
   /**
@@ -972,8 +976,12 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
       options.tools,
-      (schema, required) =>
-        this.makeStructuredOutputCompatibleWithMap(schema, required),
+      (schema, required, recordOptions) =>
+        this.makeStructuredOutputCompatibleWithMap(
+          schema,
+          required,
+          recordOptions,
+        ),
     )
     let accumulatedContent = ''
     let hasEmittedTextMessageStart = false
