@@ -756,6 +756,8 @@ export interface TanStackMessageMetadata {
    * `msg_`/`fc_` item without the reasoning item that made it.
    */
   reasoningItem?: boolean
+  /** OpenRouter Chat Completions reasoning for same-model replay. */
+  openRouterReasoning?: { details?: Array<unknown>; text?: string }
   /** Parent chat run that produced this assistant message. */
   runId?: string
   /**
@@ -811,6 +813,8 @@ export interface TanStackRunMetadata {
   responseItems?: TanStackMessageMetadata['responseItems']
   /** See `TanStackMessageMetadata.reasoningItem`. */
   reasoningItem?: boolean
+  /** See `TanStackMessageMetadata.openRouterReasoning`. */
+  openRouterReasoning?: TanStackMessageMetadata['openRouterReasoning']
   finishReason?: 'stop' | 'length' | 'content_filter' | 'tool_calls' | null
   /**
    * `true` on the last `RUN_FINISHED` of a run that the agent loop stopped
