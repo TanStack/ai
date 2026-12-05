@@ -24,12 +24,10 @@ import {
   makeStructuredOutputCompatibleWithMap,
   warnStrictFallback,
 } from '../utils/schema-converter'
-import {
-  createToolInputNormalizer,
-  restoreRecords,
-} from '../utils/tool-input-normalizer'
+import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
 import { buildChatCompletionsUsage } from '../usage'
@@ -430,10 +428,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
 
       // Final provider-specific shaping pass (default passthrough). Null-widening
       // from strict mode is undone by the engine, not here.
-      const transformed = this.restoreStructuredRecords(
-        this.transformStructuredOutput(parsed),
-        outputSchema,
-      )
+      const transformed = this.transformStructuredOutput(parsed)
 
       // Surface usage so non-stream structured paths (and
       // fallbackStructuredOutputStream) can forward tokens to middleware.
@@ -718,10 +713,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         return
       }
 
-      const transformed = this.restoreStructuredRecords(
-        this.transformStructuredOutput(parsed),
-        outputSchema,
-      )
+      const transformed = this.transformStructuredOutput(parsed)
 
       yield {
         type: EventType.CUSTOM,
@@ -859,8 +851,13 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): StructuredOutputCompatibility {
-    return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   /** Undo strict-mode nulls before the engine checks recorded arguments. */
@@ -869,8 +866,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
-    return createToolInputNormalizer(tools, (schema, required) =>
-      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    return createToolInputNormalizer(tools, (schema, required, options) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
   }
 
@@ -963,23 +960,6 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     return parsed
   }
 
-  /**
-   * Restore records that the strict response format sent as key/value lists.
-   * `makeStructuredOutputCompatibleWithMap` records those positions, so the
-   * value the caller's schema validates is a plain record again.
-   */
-  protected restoreStructuredRecords(
-    value: unknown,
-    schema: Record<string, any>,
-  ): unknown {
-    const recordMap = this.makeStructuredOutputCompatibleWithMap(
-      schema,
-      Array.isArray(schema.required)
-        ? (schema.required as Array<string>)
-        : undefined,
-    ).recordMap
-    return restoreRecords(value, recordMap)
-  }
 
   /**
    * Processes streamed chunks from the Chat Completions API and yields AG-UI events.

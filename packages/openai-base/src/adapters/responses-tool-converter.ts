@@ -46,6 +46,7 @@ export function convertFunctionToolToResponsesFormat(
   schemaConverter: (
     schema: Record<string, any>,
     required: Array<string>,
+    options?: { records?: boolean },
   ) => Record<string, any> = makeStructuredOutputCompatible,
 ): ResponsesFunctionTool {
   const inputSchema = (tool.inputSchema ?? {
@@ -56,7 +57,7 @@ export function convertFunctionToolToResponsesFormat(
 
   // Schema outside OpenAI's strict subset: send non-strict so the tool still
   // works instead of 400-ing the whole request.
-  if (!isStrictModeCompatible(inputSchema)) {
+  if (!isStrictModeCompatible(inputSchema, { records: true })) {
     return {
       type: 'function',
       name: tool.name,
@@ -70,7 +71,7 @@ export function convertFunctionToolToResponsesFormat(
   // schemaConverter has no contract requirement to return a fresh object;
   // mutating in place could corrupt the caller's tool definition.
   const jsonSchema = {
-    ...schemaConverter(inputSchema, inputSchema.required || []),
+    ...schemaConverter(inputSchema, inputSchema.required || [], { records: true }),
   }
   jsonSchema.additionalProperties = false
 

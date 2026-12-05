@@ -34,7 +34,7 @@ export function convertFunctionToolToAdapterFormat(
     required: [],
   }) as JSONSchema
 
-  if (!isStrictModeCompatible(inputSchema)) {
+  if (!isStrictModeCompatible(inputSchema, { records: true })) {
     return {
       type: 'function',
       name: tool.name,
@@ -47,6 +47,7 @@ export function convertFunctionToolToAdapterFormat(
   const jsonSchema = makeStructuredOutputCompatible(
     inputSchema,
     inputSchema.required || [],
+    { records: true },
   )
 
   jsonSchema.additionalProperties = false

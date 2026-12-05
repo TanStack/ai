@@ -65,8 +65,13 @@ export function stripUnsupportedFormats(node: any): any {
 export function makeStructuredOutputCompatible(
   schema: Record<string, any>,
   originalRequired?: Array<string>,
+  options?: StrictSchemaOptions,
 ): Record<string, any> {
-  return makeStructuredOutputCompatibleWithMap(schema, originalRequired).schema
+  return makeStructuredOutputCompatibleWithMap(
+    schema,
+    originalRequired,
+    options,
+  ).schema
 }
 
 export interface StructuredOutputCompatibility {
@@ -105,6 +110,7 @@ interface CoercedStrictSchema extends StructuredOutputCompatibility {
 export function makeStructuredOutputCompatibleWithMap(
   schema: Record<string, any>,
   originalRequired?: Array<string>,
+  options?: StrictSchemaOptions,
 ): StructuredOutputCompatibility {
   // A record root would become an array root, which strict function
   // `parameters` (and a structured-output root) cannot be. Leave it open so
@@ -116,11 +122,12 @@ export function makeStructuredOutputCompatibleWithMap(
       recordMap: undefined,
     }
   }
+  const records = options?.records === true
   const {
     schema: strictSchema,
     nullWideningMap,
     recordMap,
-  } = coerceStrictSchema(schema, originalRequired)
+  } = coerceStrictSchema(schema, originalRequired, schema, records)
   return {
     schema: stripUnsupportedFormats(strictSchema),
     nullWideningMap,
@@ -195,15 +202,21 @@ const TYPE_INDICATOR_KEYWORDS: ReadonlyArray<string> = [
  * tool its strict mode, which is strictly safer than a false "compatible"
  * verdict that 400s the whole request.
  */
-export function isStrictModeCompatible(schema: unknown): boolean {
-  return strictModeFallbackReason(schema) === undefined
+export function isStrictModeCompatible(
+  schema: unknown,
+  options?: StrictSchemaOptions,
+): boolean {
+  return strictModeFallbackReason(schema, options) === undefined
 }
 
 /**
  * Why `schema` must be sent with `strict: false`, or `undefined` when it can be
  * strict. Runs the same checks as `isStrictModeCompatible`, in the same order.
  */
-export function strictModeFallbackReason(schema: unknown): string | undefined {
+export function strictModeFallbackReason(
+  schema: unknown,
+  options?: StrictSchemaOptions,
+): string | undefined {
   // A record root has to become an array on the wire, and a strict function
   // `parameters` root must stay an object. Nested records convert; a root one
   // keeps the tool non-strict.
@@ -217,13 +230,23 @@ export function strictModeFallbackReason(schema: unknown): string | undefined {
   if (containsTypelessSchema(schema)) {
     return 'schema has a node with no type (for example z.any() or z.unknown())'
   }
-  if (containsOpenObject(schema)) {
+  if (containsOpenObject(schema, options?.records === true)) {
     return 'schema has an open object (for example z.record())'
   }
-  if (containsUntrackableAnyOfWidening(schema)) {
+  if (containsUntrackableAnyOfWidening(schema, options?.records === true)) {
     return 'schema has an optional field inside an anyOf variant'
   }
   return undefined
+}
+
+/**
+ * Schema conversion options. `records` is opt-in and used by the tool input
+ * path: a tool can send a record as a key/value list and restore it before the
+ * handler runs. Structured outputs leave records on the old path, where they
+ * keep the tool non-strict, because the response side has no restore step.
+ */
+export interface StrictSchemaOptions {
+  records?: boolean
 }
 
 /** Options that every `openai-base` text adapter accepts in its config. */
@@ -268,12 +291,19 @@ export function warnStrictFallback(
  * schema-blind inverse map. Optional `anyOf` wrappers remain supported: only
  * widening or a record rewrite inside one of their variants triggers fallback.
  */
-function containsUntrackableAnyOfWidening(schema: unknown): boolean {
+function containsUntrackableAnyOfWidening(
+  schema: unknown,
+  records: boolean,
+): boolean {
   if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) {
     return false
   }
-  return coerceStrictSchema(schema as Record<string, any>)
-    .hasUntrackableAnyOfWidening
+  return coerceStrictSchema(
+    schema as Record<string, any>,
+    undefined,
+    schema as Record<string, any>,
+    records,
+  ).hasUntrackableAnyOfWidening
 }
 
 /**
@@ -283,9 +313,9 @@ function containsUntrackableAnyOfWidening(schema: unknown): boolean {
  * A pure record (no fixed properties, schema-typed `additionalProperties`) is
  * also safe: `coerceStrictSchema` sends it as a key/value list instead.
  */
-function containsOpenObject(node: unknown): boolean {
+function containsOpenObject(node: unknown, records: boolean): boolean {
   if (Array.isArray(node)) {
-    return node.some(containsOpenObject)
+    return node.some((child) => containsOpenObject(child, records))
   }
   if (node === null || typeof node !== 'object') return false
 
@@ -294,7 +324,7 @@ function containsOpenObject(node: unknown): boolean {
   const isObjectSchema =
     type === 'object' || (Array.isArray(type) && type.includes('object'))
 
-  if (isObjectSchema && !isRecordSchema(schema)) {
+  if (isObjectSchema && !(records && isRecordSchema(schema))) {
     if (
       'additionalProperties' in schema &&
       schema['additionalProperties'] !== false
@@ -312,7 +342,7 @@ function containsOpenObject(node: unknown): boolean {
     }
   }
 
-  return Object.values(schema).some(containsOpenObject)
+  return Object.values(schema).some((child) => containsOpenObject(child, records))
 }
 
 function findStrictUnsupportedKeyword(node: unknown): string | undefined {
@@ -478,6 +508,7 @@ function pruneRecordMap(map: StrictRecordMap): StrictRecordMap | undefined {
 function coerceRecordSchema(
   result: Record<string, any>,
   root: Record<string, any>,
+  records: boolean,
 ): CoercedStrictSchema {
   const {
     additionalProperties,
@@ -493,6 +524,7 @@ function coerceRecordSchema(
     valueSchema,
     valueSchema.required || [],
     root,
+    records,
   )
 
   const recordMap: StrictRecordMap = { record: true }
@@ -580,6 +612,7 @@ function coerceStrictSchema(
   schema: Record<string, any>,
   originalRequired?: Array<string>,
   root: Record<string, any> = schema,
+  records: boolean = false,
 ): CoercedStrictSchema {
   const result = { ...schema }
   const nullWideningMap: NullWideningMap = {}
@@ -589,7 +622,9 @@ function coerceStrictSchema(
     originalRequired ??
     (Array.isArray(result['required']) ? result['required'] : [])
 
-  if (isRecordSchema(result)) return coerceRecordSchema(result, root)
+  if (records && isRecordSchema(result)) {
+    return coerceRecordSchema(result, root, records)
+  }
 
   if (hasType(result, 'object') && result.properties) {
     const properties = { ...result.properties }
@@ -620,7 +655,7 @@ function coerceStrictSchema(
 
       // Step 1: Recurse into nested structures
       if (isSchemaObject(prop) && isRecordSchema(prop)) {
-        const nested = coerceStrictSchema(prop, prop.required || [], root)
+        const nested = coerceStrictSchema(prop, prop.required || [], root, records)
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
@@ -630,19 +665,19 @@ function coerceStrictSchema(
         hasType(prop, 'object') &&
         prop.properties
       ) {
-        const nested = coerceStrictSchema(prop, prop.required || [], root)
+        const nested = coerceStrictSchema(prop, prop.required || [], root, records)
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
       } else if (isSchemaObject(prop) && hasType(prop, 'array')) {
-        const nested = coerceStrictSchema(prop, [], root)
+        const nested = coerceStrictSchema(prop, [], root, records)
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
       } else if (isSchemaObject(prop) && prop.anyOf) {
-        const nested = coerceStrictSchema(prop, prop.required || [], root)
+        const nested = coerceStrictSchema(prop, prop.required || [], root, records)
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
@@ -736,7 +771,7 @@ function coerceStrictSchema(
           itemRecordMaps.push({})
           return item
         }
-        const nested = coerceStrictSchema(item, item.required || [], root)
+        const nested = coerceStrictSchema(item, item.required || [], root, records)
         itemMaps.push(nested.nullWideningMap ?? {})
         itemRecordMaps.push(nested.recordMap ?? {})
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
@@ -753,6 +788,7 @@ function coerceStrictSchema(
         result.items,
         result.items.required || [],
         root,
+        records,
       )
       result.items = nested.schema
       if (nested.nullWideningMap) {
@@ -767,7 +803,7 @@ function coerceStrictSchema(
 
   if (result.anyOf && Array.isArray(result.anyOf)) {
     const variants = result.anyOf.map((variant) =>
-      coerceStrictSchema(variant, variant.required || [], root),
+      coerceStrictSchema(variant, variant.required || [], root, records),
     )
     result.anyOf = variants.map((variant) => variant.schema)
     hasUntrackableAnyOfWidening ||= variants.some(
@@ -795,7 +831,7 @@ function coerceStrictSchema(
     result[defsKey] = Object.fromEntries(
       Object.entries(defs).map(([name, def]) => {
         if (!isSchemaObject(def)) return [name, def]
-        const nested = coerceStrictSchema(def, def.required || [], root)
+        const nested = coerceStrictSchema(def, def.required || [], root, records)
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
         return [name, nested.schema]
       }),

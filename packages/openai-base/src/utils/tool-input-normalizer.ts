@@ -15,6 +15,7 @@ type ToolInputNormalizer = (toolName: string, input: unknown) => unknown
 type SchemaConverterWithMap = (
   schema: Record<string, any>,
   originalRequired?: Array<string>,
+  options?: { records?: boolean },
 ) => StructuredOutputCompatibility
 
 type ToolConversionMap = Pick<
@@ -23,7 +24,7 @@ type ToolConversionMap = Pick<
 >
 
 /** Turn the strict wire's `[{ key, value }]` back into the original object. */
-export function restoreRecords(
+function restoreRecords(
   value: unknown,
   map: StrictRecordMap | undefined,
 ): unknown {
@@ -96,11 +97,12 @@ export function createToolInputNormalizer(
       properties: {},
       required: [],
     }) as JSONSchema
-    if (!isStrictModeCompatible(inputSchema)) continue
+    if (!isStrictModeCompatible(inputSchema, { records: true })) continue
 
     const { nullWideningMap, recordMap } = convertSchema(
       inputSchema,
       inputSchema.required || [],
+      { records: true },
     )
     if (nullWideningMap || recordMap) {
       maps.set(tool.name, { nullWideningMap, recordMap })

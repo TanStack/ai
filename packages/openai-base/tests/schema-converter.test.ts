@@ -452,6 +452,7 @@ describe('strict records', () => {
     const { schema: result, recordMap } = makeStructuredOutputCompatibleWithMap(
       schema,
       schema.required,
+      { records: true },
     )
 
     expect(result.additionalProperties).toBe(false)
@@ -532,6 +533,7 @@ describe('strict records', () => {
     const { schema: result, recordMap } = makeStructuredOutputCompatibleWithMap(
       schema,
       schema.required,
+      { records: true },
     )
 
     const outerValue = result.properties.matrix.items.properties.value
@@ -558,6 +560,7 @@ describe('strict records', () => {
     const { schema: result, recordMap } = makeStructuredOutputCompatibleWithMap(
       jsonSchema,
       jsonSchema.required || [],
+      { records: true },
     )
 
     expect(result.additionalProperties).toBe(false)
@@ -625,6 +628,7 @@ describe('strict records', () => {
     const { schema: strict } = makeStructuredOutputCompatibleWithMap(
       schema,
       ['labels'],
+      { records: true },
     )
 
     expect(strict.properties.labels.type).toBe('array')
@@ -636,7 +640,11 @@ describe('strict records', () => {
       items: { type: 'object', additionalProperties: { type: 'string' } },
     }
 
-    const { schema: strict } = makeStructuredOutputCompatibleWithMap(schema)
+    const { schema: strict } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      undefined,
+      { records: true },
+    )
 
     expect(strict.items.type).toBe('array')
   })
@@ -645,7 +653,9 @@ describe('strict records', () => {
     const schema = { type: 'object', additionalProperties: { type: 'string' } }
 
     const { schema: strict, recordMap } =
-      makeStructuredOutputCompatibleWithMap(schema)
+      makeStructuredOutputCompatibleWithMap(schema, undefined, {
+        records: true,
+      })
 
     expect(strict).toEqual(schema)
     expect(recordMap).toBeUndefined()
@@ -964,7 +974,25 @@ describe('isStrictModeCompatible', () => {
     },
   )
 
-  it('returns true for a record with a typed value', () => {
+  it('returns true for a record with a typed value when records are enabled', () => {
+    expect(
+      isStrictModeCompatible(
+        {
+          type: 'object',
+          properties: {
+            labels: {
+              type: 'object',
+              additionalProperties: { type: 'string' },
+            },
+          },
+          required: ['labels'],
+        },
+        { records: true },
+      ),
+    ).toBe(true)
+  })
+
+  it('keeps a record non-strict when records are not enabled', () => {
     expect(
       isStrictModeCompatible({
         type: 'object',
@@ -976,7 +1004,28 @@ describe('isStrictModeCompatible', () => {
         },
         required: ['labels'],
       }),
-    ).toBe(true)
+    ).toBe(false)
+  })
+
+  it('does not convert a record when records are not enabled', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        labels: { type: 'object', additionalProperties: { type: 'string' } },
+      },
+      required: ['labels'],
+    }
+
+    const { schema: out, recordMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      ['labels'],
+    )
+
+    expect(out.properties.labels).toEqual({
+      type: 'object',
+      additionalProperties: { type: 'string' },
+    })
+    expect(recordMap).toBeUndefined()
   })
 
   it('returns false for a nested hybrid object with dynamic keys', () => {

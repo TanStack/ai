@@ -27,12 +27,10 @@ import {
   makeStructuredOutputCompatibleWithMap,
   warnStrictFallback,
 } from '../utils/schema-converter'
-import {
-  createToolInputNormalizer,
-  restoreRecords,
-} from '../utils/tool-input-normalizer'
+import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
 import { buildResponsesUsage } from '../usage'
@@ -776,10 +774,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
       // Provider-specific post-parse shaping (default passthrough). Null-widening
       // from strict mode is undone by the engine, not here.
-      const transformed = this.restoreStructuredRecords(
-        this.transformStructuredOutput(parsed),
-        outputSchema,
-      )
+      const transformed = this.transformStructuredOutput(parsed)
 
       // Surface usage so non-stream structured paths (and
       // fallbackStructuredOutputStream) can forward tokens to middleware.
@@ -1145,10 +1140,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       // Route through the same hook as the non-streaming path (default
       // passthrough). Engine un-widens nulls; the streaming path must not strip
       // them blindly either.
-      const transformed = this.restoreStructuredRecords(
-        this.transformStructuredOutput(parsed),
-        outputSchema,
-      )
+      const transformed = this.transformStructuredOutput(parsed)
 
       yield {
         type: EventType.CUSTOM,
@@ -1347,8 +1339,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): StructuredOutputCompatibility {
-    return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   /** Undo strict-mode nulls before the engine checks recorded arguments. */
@@ -1357,8 +1354,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
-    return createToolInputNormalizer(tools, (schema, required) =>
-      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    return createToolInputNormalizer(tools, (schema, required, options) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
   }
 
@@ -1436,19 +1433,6 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     return parsed
   }
 
-  /** Restore records the strict response format sent as key/value lists. */
-  protected restoreStructuredRecords(
-    value: unknown,
-    schema: Record<string, any>,
-  ): unknown {
-    const recordMap = this.makeStructuredOutputCompatibleWithMap(
-      schema,
-      Array.isArray(schema.required)
-        ? (schema.required as Array<string>)
-        : undefined,
-    ).recordMap
-    return restoreRecords(value, recordMap)
-  }
 
   /**
    * The model's reasoning data for `chat({ reasoning })`. The default is
