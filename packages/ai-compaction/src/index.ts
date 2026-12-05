@@ -898,6 +898,10 @@ export function withCompaction(
   // True when an earlier middleware made the list of the last model call
   // provider-only. Then no record is written, also not after the turn.
   const providerOnly = new WeakMap<ChatMiddlewareContext, boolean>()
+  // The list the last model call of a run was compacted from, when it keeps
+  // a checkpoint: the providerMessages of an earlier middleware, else the
+  // messages. The checkpoint and the saved usage fit this list.
+  const views = new WeakMap<ChatMiddlewareContext, Array<ModelMessage>>()
   /** The threads whose next model call compacts. */
   const forced = new Set<string>()
   /** The iteration whose model call already retried after an overflow. */
@@ -1161,22 +1165,29 @@ export function withCompaction(
           ? getLogRecords(ctx, { optional: true })
           : undefined
       const metadata = logRecords ? undefined : store
+      if (metadata) views.set(ctx, inputMessages)
+      else views.delete(ctx)
       const checkpointKey = checkpointStrategyKey ?? 'memory'
       let workingMessages = inputMessages
       let reusedCheckpoint = false
 
-      if (metadata && inputMessages === messages) {
+      // The checkpoint is of the list this call compacts, also when an
+      // earlier middleware made it provider-only. The hash of its prefix
+      // tells whether the next call can reuse it.
+      if (metadata) {
         const stored = await metadata.get(CHECKPOINT_NAMESPACE, ctx.threadId)
         if (
           isCompactionCheckpoint(stored) &&
           stored.strategyKey === checkpointKey &&
-          stored.sourceMessageCount <= messages.length &&
+          stored.sourceMessageCount <= inputMessages.length &&
           stored.sourceHash ===
-            (await hashMessages(messages.slice(0, stored.sourceMessageCount)))
+            (await hashMessages(
+              inputMessages.slice(0, stored.sourceMessageCount),
+            ))
         ) {
           workingMessages = [
             ...stored.compactedMessages,
-            ...messages.slice(stored.sourceMessageCount),
+            ...inputMessages.slice(stored.sourceMessageCount),
           ]
           reusedCheckpoint = true
         }
@@ -1189,7 +1200,7 @@ export function withCompaction(
         countUsage && store
           ? await countFromUsage(
               await store.get(USAGE_NAMESPACE, ctx.threadId),
-              messages,
+              inputMessages,
               estimate,
               reusedCheckpoint,
             )
@@ -1238,11 +1249,11 @@ export function withCompaction(
               }),
             ])
           }
-        } else if (!error && metadata && inputMessages === messages) {
+        } else if (!error && metadata) {
           const checkpoint: CompactionCheckpoint = {
             schemaVersion: 1,
-            sourceMessageCount: messages.length,
-            sourceHash: await hashMessages(messages),
+            sourceMessageCount: inputMessages.length,
+            sourceHash: await hashMessages(inputMessages),
             strategyKey: checkpointKey,
             compactedMessages: next,
           }
@@ -1518,7 +1529,7 @@ export function withCompaction(
     onUsage: countUsage
       ? async (ctx, usage) => {
           const saved = await toUsageCount(
-            ctx.messages,
+            views.get(ctx) ?? ctx.messages,
             usage,
             compactedViews.get(ctx) ?? false,
           )
