@@ -132,6 +132,10 @@ If an OpenAI Responses stream reaches its output token limit, the final
 stream for content filtering, it reports `finishReason: 'content_filter'`.
 Both cases preserve partial text and include token usage when OpenAI supplies it.
 
+If the built-in client receives a final Responses event before the HTTP body closes,
+the adapter delivers the event and gives the body a short time to finish in the
+background. This gives API gateways time to record a completed request.
+
 ## Images
 
 ```typescript
