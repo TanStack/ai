@@ -62,10 +62,20 @@ interface ClientRequest extends Omit<HttpRequest, 'method' | 'headers'> {
 /** Sends one request and resolves to the 2xx `Response`. */
 type Send = (request: ClientRequest) => Promise<Response>
 
-const responsesStreamStops = new WeakMap<AsyncIterable<unknown>, () => void>()
+interface ResponsesStreamDrain {
+  enabled: boolean
+  stop: () => void
+}
 
-export function getResponsesStreamStop(stream: AsyncIterable<unknown>) {
-  return responsesStreamStops.get(stream)
+const responsesStreamDrains = new WeakMap<
+  AsyncIterable<unknown>,
+  ResponsesStreamDrain
+>()
+
+export function enableResponsesStreamDrain(stream: AsyncIterable<unknown>) {
+  const drain = responsesStreamDrains.get(stream)
+  if (drain) drain.enabled = true
+  return drain?.stop
 }
 
 async function openResponsesStream(send: Send, request: ClientRequest) {
@@ -78,14 +88,15 @@ async function openResponsesStream(send: Send, request: ClientRequest) {
 
   try {
     const response = await send({ ...request, signal: stop.signal })
+    const drain = { enabled: false, stop: () => stop.abort() }
     const stream = (async function* () {
       try {
-        yield* readEvents(response, stop.signal)
+        yield* readEvents(response, stop.signal, drain)
       } finally {
         dispose()
       }
     })()
-    responsesStreamStops.set(stream, () => stop.abort())
+    responsesStreamDrains.set(stream, drain)
     return stream
   } catch (error) {
     dispose()
@@ -272,9 +283,21 @@ async function parseBody(response: Response, binary: boolean | undefined) {
 async function* readEvents(
   response: Response,
   signal: AbortSignal | undefined,
+  drain?: ResponsesStreamDrain,
 ) {
+  let sawTerminal = false
+  let pastSentinel = false
   for await (const { event, data } of parseSSE(response, signal)) {
-    if (data === '[DONE]') return
+    if (pastSentinel) continue
+    if (data === '[DONE]') {
+      // The adapter is already draining once it has seen a terminal event.
+      // Keep reading the HTTP body within its existing deadline.
+      if (sawTerminal) {
+        pastSentinel = true
+        continue
+      }
+      return
+    }
     let json: unknown
     try {
       json = JSON.parse(data)
@@ -283,7 +306,8 @@ async function* readEvents(
         'Error reading response: malformed server-sent event JSON.',
       )
     }
-    const error = isRecord(json) ? json.error : undefined
+    const record = isRecord(json) ? json : undefined
+    const error = record?.error
     if (event === 'error') {
       throw new APIError(
         undefined,
@@ -294,6 +318,12 @@ async function* readEvents(
     }
     if (error) {
       throw new APIError(undefined, error, undefined, response.headers)
+    }
+    if (drain?.enabled && !sawTerminal) {
+      sawTerminal =
+        record?.type === 'response.completed' ||
+        record?.type === 'response.failed' ||
+        record?.type === 'response.incomplete'
     }
     yield json
   }

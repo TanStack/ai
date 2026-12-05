@@ -43,8 +43,13 @@ interface Seen {
   close?: () => void
 }
 
-/** A body that sends `completed`, then ends after `closeAfterMs` (never if null). */
-function fakeFetch(closeAfterMs: number | null, seen: Seen) {
+/** Sends one event and optionally DONE. The body stays open if closeAfterMs is null. */
+function fakeFetch(
+  closeAfterMs: number | null,
+  seen: Seen,
+  done = false,
+  event: unknown = completed,
+) {
   const fetch: Fetch = async (_url, init) => {
     seen.signal = init?.signal
     const body = new ReadableStream<Uint8Array>({
@@ -54,8 +59,10 @@ function fakeFetch(closeAfterMs: number | null, seen: Seen) {
       start(controller) {
         seen.close = () => controller.close()
         controller.enqueue(
-          new TextEncoder().encode(`data: ${JSON.stringify(completed)}\n\n`),
+          new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`),
         )
+        if (done)
+          controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
         if (closeAfterMs !== null) {
           setTimeout(() => {
             seen.aborted = init?.signal?.aborted ?? false
@@ -95,21 +102,24 @@ const entries = [
   {
     name: 'chatStream',
     run: async (adapter: Responses, signal?: AbortSignal) => {
-      for await (const _ of adapter.chatStream({
+      const events = []
+      for await (const event of adapter.chatStream({
         threadId: 't',
         logger,
         model,
         ...(signal && { request: { signal } }),
         messages: [{ role: 'user', content: 'Hi' }],
       })) {
-        // drain
+        events.push(event)
       }
+      return events
     },
   },
   {
     name: 'structuredOutputStream',
     run: async (adapter: Responses, signal?: AbortSignal) => {
-      for await (const _ of adapter.structuredOutputStream({
+      const events = []
+      for await (const event of adapter.structuredOutputStream({
         chatOptions: {
           threadId: 't',
           logger,
@@ -119,35 +129,42 @@ const entries = [
         },
         outputSchema: { type: 'object', properties: { a: { type: 'number' } } },
       })) {
-        // drain
+        events.push(event)
       }
+      return events
     },
   },
 ]
 
 describe.each(entries)('$name after response.completed', ({ run }) => {
-  function builtInAdapter(seen: Seen) {
+  function builtInAdapter(seen: Seen, done = false, event?: unknown) {
     return new Responses(
       model,
       'openai',
-      createOpenAIClient({ apiKey: 'k', fetch: fakeFetch(null, seen) }),
+      createOpenAIClient({
+        apiKey: 'k',
+        fetch: fakeFetch(null, seen, done, event),
+      }),
     )
   }
 
-  it('lets the built-in client reach EOF after the adapter has returned', async () => {
-    const seen: Seen = { aborted: false, cancelled: false }
-    const caller = new AbortController()
-    await run(builtInAdapter(seen), caller.signal)
+  it.each([false, true])(
+    'lets the built-in client reach EOF after the adapter has returned (trailing DONE: %s)',
+    async (done) => {
+      const seen: Seen = { aborted: false, cancelled: false }
+      const caller = new AbortController()
+      await run(builtInAdapter(seen, done), caller.signal)
 
-    try {
+      try {
+        expect(seen.cancelled).toBe(false)
+        expect(seen.signal?.aborted).toBe(false)
+      } finally {
+        if (!seen.cancelled) seen.close?.()
+      }
+      await expect.poll(() => seen.body?.locked).toBe(false)
       expect(seen.cancelled).toBe(false)
-      expect(seen.signal?.aborted).toBe(false)
-    } finally {
-      if (!seen.cancelled) seen.close?.()
-    }
-    await expect.poll(() => seen.body?.locked).toBe(false)
-    expect(seen.cancelled).toBe(false)
-  })
+    },
+  )
 
   it('does not abort a body that ends by itself soon after', async () => {
     // starts true so the test fails if the body never ends
@@ -165,15 +182,18 @@ describe.each(entries)('$name after response.completed', ({ run }) => {
     expect(seen.signal?.aborted).toBe(true)
   })
 
-  it('cancels a built-in client body that stays open after completion', async () => {
-    const seen: Seen = { aborted: false, cancelled: false }
-    await run(builtInAdapter(seen))
+  it.each([false, true])(
+    'cancels a built-in client body that stays open after completion (trailing DONE: %s)',
+    async (done) => {
+      const seen: Seen = { aborted: false, cancelled: false }
+      await run(builtInAdapter(seen, done))
 
-    expect(seen.cancelled).toBe(false)
-    expect(seen.signal?.aborted).toBe(false)
-    await expect.poll(() => seen.signal?.aborted).toBe(true)
-    await expect.poll(() => seen.body?.locked).toBe(false)
-  })
+      expect(seen.cancelled).toBe(false)
+      expect(seen.signal?.aborted).toBe(false)
+      await expect.poll(() => seen.signal?.aborted).toBe(true)
+      await expect.poll(() => seen.body?.locked).toBe(false)
+    },
+  )
 
   it('forwards a caller abort during the built-in client drain', async () => {
     const seen: Seen = { aborted: false }
@@ -185,4 +205,47 @@ describe.each(entries)('$name after response.completed', ({ run }) => {
     expect(seen.signal?.aborted).toBe(true)
     await expect.poll(() => seen.body?.locked).toBe(false)
   })
+
+  it('reports an incomplete stream if DONE arrives before completion on an open body', async () => {
+    const seen: Seen = { aborted: false }
+    const caller = new AbortController()
+    const adapter = builtInAdapter(seen, true, {
+      type: 'response.output_text.delta',
+      item_id: 'message-1',
+      output_index: 0,
+      content_index: 0,
+      delta: 'partial',
+    })
+
+    const timeout = setTimeout(() => caller.abort(), 1_000)
+    try {
+      const events = await run(adapter, caller.signal)
+      expect(caller.signal.aborted).toBe(false)
+      expect(events.at(-1)).toMatchObject({
+        type: 'RUN_ERROR',
+        code: 'incomplete-stream',
+        message: 'Response stream ended before response.completed',
+      })
+      expect(seen.body?.locked).toBe(false)
+    } finally {
+      clearTimeout(timeout)
+    }
+  })
+})
+
+it('ends a direct built-in Responses client stream at DONE before HTTP EOF', async () => {
+  const seen: Seen = { aborted: false }
+  const client = createOpenAIClient({
+    apiKey: 'k',
+    fetch: fakeFetch(null, seen, true),
+  })
+  const stream = await client.responses.create({
+    model,
+    input: 'Hi',
+    stream: true,
+  })
+  const events = []
+  for await (const event of stream) events.push(event.type)
+  expect(events).toEqual(['response.completed'])
+  expect(seen.body?.locked).toBe(false)
 })
