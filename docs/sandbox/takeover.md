@@ -82,9 +82,7 @@ export const sandbox = defineSandbox({
 // The run's delivery log, from its id alone. Works with no live request,
 // so the reaper can use it too.
 export function durabilityFor(runId: string) {
-  const url = new URL('https://runs.internal/')
-  url.searchParams.set('runId', runId)
-  return durableStream(new Request(url), durableOptions)
+  return durableStream({ runId }, durableOptions)
 }
 
 // The claim gives `drive` an AbortSignal that fires when this host loses the
