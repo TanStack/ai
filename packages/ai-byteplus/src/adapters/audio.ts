@@ -158,8 +158,7 @@ export class BytePlusAudioAdapter<
       }
 
       const billedMs = payload.usage?.duration_ms
-      const durationMs =
-        payload.usage?.final_duration_ms ?? billedMs
+      const durationMs = payload.usage?.final_duration_ms ?? billedMs
 
       return {
         id: payload.id ?? generateId(this.name),
