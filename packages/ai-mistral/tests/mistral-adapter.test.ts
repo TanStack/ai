@@ -1573,10 +1573,14 @@ describe('Mistral AG-UI event emission', () => {
       'TOOL_CALL_END',
     ])
     expect(toolEvents[2]).toMatchObject({ args })
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('late arguments delta after TOOL_CALL_END'),
-      expect.objectContaining({ toolCallId, rawDelta: lateDelta }),
+    const lateArgumentsLog = error.mock.calls.find(([message]) =>
+      String(message).includes('late arguments delta after TOOL_CALL_END'),
     )
+    expect(lateArgumentsLog?.[1]).toStrictEqual({
+      source: 'mistral.processMistralStreamChunks',
+      toolCallId,
+      index: 0,
+    })
   })
 
   it('sends malformed raw arguments on TOOL_CALL_END without an input', async () => {

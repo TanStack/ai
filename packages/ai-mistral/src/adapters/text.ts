@@ -774,7 +774,6 @@ export class MistralTextAdapter<
                   source: `${this.name}.processMistralStreamChunks`,
                   toolCallId: toolCall.id,
                   index,
-                  rawDelta: rawArgs,
                 },
               )
               continue
