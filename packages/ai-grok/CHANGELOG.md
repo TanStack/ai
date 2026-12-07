@@ -1,5 +1,15 @@
 # @tanstack/ai-grok
 
+## 1.1.2
+
+### Patch Changes
+
+- [#2287](https://github.com/TanStack/ai/pull/2287) [`2d49b19`](https://github.com/TanStack/ai/commit/2d49b19208f888359a6802cf63245aed186f2f6e) - `grok-imagine-image-2.0` now accepts the `21:9` and `5:2` aspect ratios, the `1.5k` resolution, and `quality: 'auto'`. Before, `generateImage()` rejected these sizes before it sent the request, and the types rejected `quality: 'auto'`. The documented default of `quality` is now `'auto'`, as in the xAI API. `grok-imagine-image` and `grok-imagine-image-quality` take the same sizes as before.
+
+- Updated dependencies [[`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8)]:
+  - @tanstack/ai@1.11.0
+  - @tanstack/openai-base@1.1.3
+
 ## 1.1.1
 
 ### Patch Changes

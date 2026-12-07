@@ -30,10 +30,14 @@ vi.mock('@anthropic-ai/vertex-sdk', () => {
 })
 
 describe('ANTHROPIC_VERTEX_CHAT_MODELS', () => {
-  it('does not include Anthropic-only model ids', () => {
+  it('lists the Claude models in the Vertex catalog', () => {
     expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-sonnet-5')
     expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-opus-5')
-    expect(ANTHROPIC_VERTEX_CHAT_MODELS).not.toContain('claude-fable-5-1')
+    expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-opus-5-5')
+    expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-sonnet-5-5')
+    expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-haiku-5-5')
+    expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-fable-5-1')
+    expect(ANTHROPIC_VERTEX_CHAT_MODELS).toContain('claude-fable-5-2')
   })
 })
 

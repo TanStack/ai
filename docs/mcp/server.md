@@ -93,6 +93,7 @@ For a full app with a tool, a resource, and a prompt, follow [Build an MCP Serve
 
 - You create the server once. `handleMcp` calls `server.fetch` for each request.
 - The server speaks MCP over HTTP. It finds the tool by name, parses the input with `inputSchema`, and runs your `.server()` function.
+- The input reaches the tool through its own `inputSchema`, as it does under `chat()`: a transform or a default applies, and an input that the schema refuses answers as a tool error (`isError`) naming the failed paths.
 - By default the server keeps no session. As a result, any instance can answer any request, and a serverless host works with no extra setup.
 
 To call this server from your own `chat()` route, see [MCP Server Tools](../tools/mcp).

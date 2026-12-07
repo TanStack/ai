@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import type OpenAI from 'openai'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
@@ -18,6 +19,7 @@ import type {
   VercelGatewayModelReasoningByName,
 } from '../model-meta'
 import type { VercelGatewayMessageMetadataByModality } from '../message-types'
+import type { ExternalTextProviderOptions } from '../text/text-provider-options'
 import type { VercelGatewayClientConfig } from '../utils/client'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 
@@ -46,8 +48,13 @@ type ResolveToolCapabilities<TModel extends string> =
     ? NonNullable<VercelGatewayChatModelToolCapabilitiesByName[TModel]>
     : readonly []
 
-export interface VercelGatewayTextConfig
-  extends VercelGatewayClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface VercelGatewayTextConfig<
+  TProviderOptions = ExternalTextProviderOptions,
+>
+  extends
+    VercelGatewayClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 export type { ExternalTextProviderOptions as VercelGatewayTextProviderOptions } from '../text/text-provider-options'
 
@@ -75,12 +82,18 @@ export class VercelGatewayTextAdapter<
   override readonly kind = 'text' as const
   override readonly name = 'vercel-gateway' as const
 
-  constructor(config: VercelGatewayTextConfig, model: TModel) {
+  constructor(
+    {
+      defaultModelOptions,
+      ...config
+    }: VercelGatewayTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     super(
       model,
       'vercel-gateway',
       createOpenAIClient(withVercelGatewayDefaults(config)),
-      config,
+      { ...config, defaultModelOptions },
     )
   }
 

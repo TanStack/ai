@@ -56,6 +56,12 @@ export default defineWorkflow('sync-models', {
     'api.llmgateway.io',
     'neon.com',
     'modelschemas.com',
+    // `pnpm install` runs the `playwright install chromium` postinstall of
+    // testing/e2e, which downloads Chromium from these hosts.
+    'cdn.playwright.dev',
+    // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
+    'storage.googleapis.com',
+    'playwright.download.prss.microsoft.com',
   ],
   steps: [
     setup.node(),
