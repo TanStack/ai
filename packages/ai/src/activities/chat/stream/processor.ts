@@ -285,8 +285,9 @@ export class StreamProcessor {
   // started. A late signature of a step with no text goes back there.
   private readonly reasoningStarts = new Map<
     string,
-    { messageId: string | null; index: number }
+    { messageId: string | null; index: number; seq: number }
   >()
+  private reasoningStartSeq = 0
   // Tool calls started since a RUN_STARTED that found no other run active, in
   // order. A success RUN_FINISHED hands the unanswered ones to the client.
   private runToolCallIds: Array<string> = []
@@ -819,6 +820,7 @@ export class StreamProcessor {
           messageId: target.id,
           index:
             this.messages.find((m) => m.id === target.id)?.parts.length ?? 0,
+          seq: this.reasoningStartSeq++,
         })
         // No metadata: do not create an empty assistant row.
         if (start.metadata == null) break
@@ -1652,7 +1654,28 @@ export class StreamProcessor {
     return true
   }
 
-  private renameMessage(fromId: string, toId: string): void {
+  /**
+   * A step went in at `index`. Move the saved starts after it one place on.
+   * A start at the same index that came later also moves.
+   */
+  private shiftReasoningStarts(
+    messageId: string,
+    index: number,
+    seq: number,
+  ): void {
+    for (const start of this.reasoningStarts.values()) {
+      if (start.messageId !== null && start.messageId !== messageId) continue
+      if (start.index > index || (start.index === index && start.seq > seq)) {
+        start.index += 1
+      }
+    }
+  }
+
+  /**
+   * @param partOffset Parts that `toId` already had before the parts of
+   * `fromId` were added to it.
+   */
+  private renameMessage(fromId: string, toId: string, partOffset = 0): void {
     // Update the message's ID in the messages array
     this.messages = this.messages.map((msg) =>
       msg.id === fromId ? { ...msg, id: toId } : msg,
@@ -1701,6 +1724,12 @@ export class StreamProcessor {
     for (const [key, owner] of this.thinkingOwners) {
       if (owner.messageId === fromId) {
         this.thinkingOwners.set(key, { messageId: toId, stepId: owner.stepId })
+      }
+    }
+    for (const start of this.reasoningStarts.values()) {
+      if (start.messageId === fromId) {
+        start.messageId = toId
+        start.index += partOffset
       }
     }
   }
@@ -2446,7 +2475,7 @@ export class StreamProcessor {
               ? { ...m, parts: [...m.parts, ...placeholder.parts] }
               : m,
           )
-        this.renameMessage(pendingId, parentId)
+        this.renameMessage(pendingId, parentId, parent.parts.length)
       }
     }
 
@@ -3131,6 +3160,7 @@ export class StreamProcessor {
         (start.messageId === null || start.messageId === messageId)
       ) {
         insertAt = start.index
+        this.shiftReasoningStarts(messageId, start.index, start.seq)
       }
       this.reasoningStarts.delete(chunk.entityId)
     }
