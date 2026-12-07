@@ -1,7 +1,7 @@
 // The autofix.ci app of .github/workflows/autofix.yml, on TanStack Source.
 // On pull requests only, the job runs `pnpm format`, then `fixup()` sends the changed files back as a fixup.
-// The steps are placeholders until this config is on main: a PR run takes egress and permissions from the base branch.
-import { defineWorkflow, pullRequest, setup } from '@tanstack-source/ci'
+// The job passes whether or not `pnpm format` changed files.
+import { defineWorkflow, fixup, pullRequest, setup } from '@tanstack-source/ci'
 
 export default defineWorkflow('autofix', {
   on: [pullRequest()],
@@ -26,9 +26,11 @@ export default defineWorkflow('autofix', {
   steps: [
     setup.node(),
     setup.pnpm(),
-    {
-      name: 'Placeholder',
-      run: 'echo "The autofix steps land in the next pull request."',
-    },
+    { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
+    { name: 'Fix formatting', run: 'pnpm format' },
+    // `fixup()` fails the job when a file in .source/ changed. The autofix.ci app on GitHub
+    // also leaves .github/workflows alone. Format those files by hand.
+    { name: 'Keep .source unchanged', run: 'git checkout -- .source' },
+    fixup({ message: 'ci: apply automated fixes' }),
   ],
 })
