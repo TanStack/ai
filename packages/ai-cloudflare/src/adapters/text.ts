@@ -1,6 +1,8 @@
-import OpenAI from 'openai'
 import type { ClientOptions } from 'openai'
-import { OpenAIBaseChatCompletionsTextAdapter } from '@tanstack/openai-base'
+import {
+  OpenAIBaseChatCompletionsTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import { resolveReasoning } from '@tanstack/ai/adapter-internals'
 import { CLOUDFLARE_MODEL_REASONING } from '../utils/models'
 import {
@@ -15,6 +17,7 @@ import type {
   ChatCompletionMessageParam,
 } from 'openai/resources/chat/completions/completions'
 import type {
+  CloudflareAdapterConfig,
   CloudflareConfigInput,
   CloudflareTextConfig,
   CloudflareTextRestConfig,
@@ -59,7 +62,7 @@ export interface CloudflareTextProviderOptions {
 function clientOptions(config: CloudflareTextConfig): ClientOptions {
   if (isBindingConfig(config)) {
     return {
-      // The binding authenticates by itself; the SDK only requires a value.
+      // The binding authenticates by itself; the client only requires a value.
       apiKey: 'cloudflare-binding',
       fetch: createBindingFetch(config),
     }
@@ -84,11 +87,11 @@ function clientOptions(config: CloudflareTextConfig): ClientOptions {
 /**
  * Cloudflare text (chat) adapter.
  *
- * Drives Workers AI's OpenAI-compatible Chat Completions surface with the
- * OpenAI SDK. Inside a Worker pass `{ binding: env.AI }`; anywhere else pass
- * `{ accountId, apiKey }`. Add `gateway` to route through AI Gateway. Any
- * catalog model works, including third-party `provider/model` ids billed
- * through AI Gateway.
+ * Drives Workers AI's OpenAI-compatible Chat Completions surface with a small
+ * OpenAI-shaped fetch client. Inside a Worker pass `{ binding: env.AI }`;
+ * anywhere else pass `{ accountId, apiKey }`. Add `gateway` to route through
+ * AI Gateway. Any catalog model works, including third-party `provider/model`
+ * ids billed through AI Gateway.
  */
 export class CloudflareTextAdapter<
   TModel extends CloudflareTextModel,
@@ -104,11 +107,18 @@ export class CloudflareTextAdapter<
   override readonly kind = 'text' as const
   override readonly name = 'cloudflare' as const
 
-  constructor(config: CloudflareTextConfig, model: TModel) {
+  constructor(
+    {
+      defaultModelOptions,
+      ...config
+    }: CloudflareAdapterConfig<CloudflareTextConfig, TProviderOptions>,
+    model: TModel,
+  ) {
     const options = clientOptions(config)
-    super(model, 'cloudflare', new OpenAI(options), {
+    super(model, 'cloudflare', createOpenAIClient(options), {
       ...config,
       fetch: options.fetch,
+      defaultModelOptions,
     })
   }
 
@@ -180,14 +190,17 @@ export class CloudflareTextAdapter<
  * @example
  * ```typescript
  * // Inside a Worker
- * const adapter = createCloudflareText('@cf/zai-org/glm-5.3-flash', { binding: env.AI })
+ * const adapter = createCloudflareText('@cf/deepseek-ai/deepseek-v4.1-flash-1017', { binding: env.AI })
  * // Anywhere, over REST
- * const adapter = createCloudflareText('@cf/zai-org/glm-5.3-flash', { accountId, apiKey })
+ * const adapter = createCloudflareText('@cf/deepseek-ai/deepseek-v4.1-flash-1017', { accountId, apiKey })
  * ```
  */
 export function createCloudflareText<TModel extends CloudflareTextModel>(
   model: TModel,
-  config: CloudflareTextConfig,
+  config: CloudflareAdapterConfig<
+    CloudflareTextConfig,
+    CloudflareTextProviderOptions
+  >,
 ): CloudflareTextAdapter<TModel> {
   return new CloudflareTextAdapter(config, model)
 }
@@ -198,7 +211,16 @@ export function createCloudflareText<TModel extends CloudflareTextModel>(
  */
 export function cloudflareText<TModel extends CloudflareTextModel>(
   model: TModel,
-  config?: CloudflareConfigInput<CloudflareTextRestConfig>,
+  config?: CloudflareAdapterConfig<
+    CloudflareConfigInput<CloudflareTextRestConfig>,
+    CloudflareTextProviderOptions
+  >,
 ): CloudflareTextAdapter<TModel> {
-  return new CloudflareTextAdapter(resolveConfigFromEnv(config), model)
+  return new CloudflareTextAdapter(
+    {
+      ...resolveConfigFromEnv(config),
+      defaultModelOptions: config?.defaultModelOptions,
+    },
+    model,
+  )
 }

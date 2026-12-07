@@ -1,4 +1,5 @@
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import { BaseTTSAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { arrayBufferToBase64, generateId } from '@tanstack/ai-utils'
@@ -17,7 +18,14 @@ import type { OpenAIClientConfig } from '../utils/client'
 /**
  * Configuration for OpenAI TTS adapter
  */
-export interface OpenAITTSConfig extends OpenAIClientConfig {}
+export interface OpenAITTSConfig extends OpenAIClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: OpenAITTSProviderOptions
+}
 
 /**
  * OpenAI Text-to-Speech Adapter
@@ -35,11 +43,12 @@ export class OpenAITTSAdapter<
 > extends BaseTTSAdapter<TModel, OpenAITTSProviderOptions> {
   readonly name = 'openai' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
   constructor(config: OpenAITTSConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(config)
+    const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(clientConfig)
   }
 
   async generateSpeech(
@@ -76,7 +85,9 @@ export class OpenAITTSAdapter<
         `activity=tts provider=${this.name} model=${model} format=${request.response_format ?? 'default'} voice=${request.voice}`,
         { provider: this.name, model },
       )
-      const response = await this.client.audio.speech.create(request)
+      const response = await this.client.audio.speech.create(request, {
+        signal: options.abortSignal,
+      })
 
       // Convert response to base64. Buffer is Node-only; use atob fallback in
       // browser/edge runtimes where the SDK can run.

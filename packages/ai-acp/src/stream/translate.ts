@@ -96,8 +96,15 @@ function buildUsage(usage: AcpUsage | undefined): TokenUsage | undefined {
     completionTokens,
     totalTokens: usage.totalTokens ?? promptTokens + completionTokens,
   })
-  if (usage.cachedReadTokens) {
-    result.promptTokensDetails = { cachedTokens: usage.cachedReadTokens }
+  if (usage.cachedReadTokens || usage.cachedWriteTokens) {
+    result.promptTokensDetails = {
+      ...(usage.cachedReadTokens
+        ? { cachedTokens: usage.cachedReadTokens }
+        : {}),
+      ...(usage.cachedWriteTokens
+        ? { cacheWriteTokens: usage.cachedWriteTokens }
+        : {}),
+    }
   }
   if (usage.thoughtTokens) {
     result.completionTokensDetails = { reasoningTokens: usage.thoughtTokens }
@@ -110,11 +117,19 @@ export async function* translateAcpStream(
   ctx: TranslateContext,
 ): AsyncIterable<AdapterYieldChunk> {
   const { model, runId, threadId, genId, labels } = ctx
+  let sessionCost: { amount: number; currency: string } | undefined
   const now = () => Date.now()
 
   let runStarted = false
   const unresolvedToolCalls = new Set<string>()
   const knownToolCalls = new Set<string>()
+  // Calls started without `rawInput`: their ARGS + END wait for the
+  // tool_call_update that carries it, or for the call to resolve, so no
+  // TOOL_CALL_ARGS follows TOOL_CALL_END.
+  const awaitingInput = new Map<
+    string,
+    { toolCallName: string; title?: string }
+  >()
 
   let textMessageId: string | null = null
   let textContent = ''
@@ -166,6 +181,7 @@ export async function* translateAcpStream(
 
   function* synthesizeUnresolvedResults(): Generator<AdapterYieldChunk> {
     for (const toolCallId of unresolvedToolCalls) {
+      yield* closeAwaitingToolCall({ toolCallId })
       yield {
         type: EventType.TOOL_CALL_RESULT,
         toolCallId,
@@ -178,31 +194,33 @@ export async function* translateAcpStream(
     unresolvedToolCalls.clear()
   }
 
-  function* openToolCall(
-    update: AcpToolCallUpdate,
-  ): Generator<AdapterYieldChunk> {
-    if (knownToolCalls.has(update.toolCallId)) return
-    knownToolCalls.add(update.toolCallId)
-    const toolCallName = resolveToolName(update, ctx.bridgedToolNames)
-    const input = {
+  // ACP treats an omitted and a null rawInput alike: no input yet.
+  function hasRawInput(update: Pick<AcpToolCallUpdate, 'rawInput'>): boolean {
+    return update.rawInput != null
+  }
+
+  function toolCallInput(
+    update: Pick<AcpToolCallUpdate, 'title' | 'rawInput'>,
+  ): Record<string, unknown> {
+    return {
       ...(update.title != null && { title: update.title }),
-      ...(update.rawInput !== undefined && update.rawInput !== null
+      ...(hasRawInput(update)
         ? typeof update.rawInput === 'object'
           ? (update.rawInput as Record<string, unknown>)
           : { input: update.rawInput }
         : {}),
     }
+  }
+
+  function* emitArgsAndEnd(
+    toolCallId: string,
+    toolCallName: string,
+    input: Record<string, unknown>,
+  ): Generator<AdapterYieldChunk> {
     const args = JSON.stringify(input)
     yield {
-      type: EventType.TOOL_CALL_START,
-      toolCallId: update.toolCallId,
-      toolCallName,
-      model,
-      timestamp: now(),
-    }
-    yield {
       type: EventType.TOOL_CALL_ARGS,
-      toolCallId: update.toolCallId,
+      toolCallId,
       model,
       timestamp: now(),
       delta: args,
@@ -210,19 +228,63 @@ export async function* translateAcpStream(
     }
     yield {
       type: EventType.TOOL_CALL_END,
-      toolCallId: update.toolCallId,
+      toolCallId,
       toolCallName,
       model,
       timestamp: now(),
       input,
     }
+  }
+
+  function* openToolCall(
+    update: AcpToolCallUpdate,
+  ): Generator<AdapterYieldChunk> {
+    if (knownToolCalls.has(update.toolCallId)) return
+    knownToolCalls.add(update.toolCallId)
+    const toolCallName = resolveToolName(update, ctx.bridgedToolNames)
+    yield {
+      type: EventType.TOOL_CALL_START,
+      toolCallId: update.toolCallId,
+      toolCallName,
+      model,
+      timestamp: now(),
+    }
     unresolvedToolCalls.add(update.toolCallId)
+    const resolved = update.status === 'completed' || update.status === 'failed'
+    if (!hasRawInput(update) && !resolved) {
+      awaitingInput.set(update.toolCallId, {
+        toolCallName,
+        ...(update.title != null && { title: update.title }),
+      })
+      return
+    }
+    yield* emitArgsAndEnd(
+      update.toolCallId,
+      toolCallName,
+      toolCallInput(update),
+    )
+  }
+
+  // Sends the ARGS + END of a call opened without input, using the latest
+  // title and any rawInput this update carries. No-op once the call is closed.
+  function* closeAwaitingToolCall(
+    update: Pick<AcpToolCallUpdate, 'toolCallId' | 'title' | 'rawInput'>,
+  ): Generator<AdapterYieldChunk> {
+    const open = awaitingInput.get(update.toolCallId)
+    if (!open) return
+    awaitingInput.delete(update.toolCallId)
+    const input = toolCallInput({
+      title: update.title ?? open.title,
+      rawInput: update.rawInput,
+    })
+    yield* emitArgsAndEnd(update.toolCallId, open.toolCallName, input)
   }
 
   function* resolveToolCall(
     update: AcpToolCallUpdate,
   ): Generator<AdapterYieldChunk> {
     yield* openToolCall(update)
+    yield* closeAwaitingToolCall(update)
     unresolvedToolCalls.delete(update.toolCallId)
     yield {
       type: EventType.TOOL_CALL_RESULT,
@@ -238,7 +300,9 @@ export async function* translateAcpStream(
   function* handleUpdate(
     update: AcpSessionUpdate,
   ): Generator<AdapterYieldChunk> {
-    if (update.sessionUpdate === 'agent_message_chunk') {
+    if (update.sessionUpdate === 'usage_update') {
+      if (update.cost) sessionCost = update.cost
+    } else if (update.sessionUpdate === 'agent_message_chunk') {
       yield* closeReasoning()
       // Non-text content (image / audio / resource / resource_link): surface it
       // as a CUSTOM event when the harness opted in, instead of dropping it.
@@ -315,30 +379,15 @@ export async function* translateAcpStream(
     } else if (update.sessionUpdate === 'tool_call_update') {
       if (update.status === 'completed' || update.status === 'failed') {
         yield* resolveToolCall(update)
-      } else if (
-        update.status === 'in_progress' &&
-        update.rawInput !== undefined
-      ) {
+      } else if (update.status === 'in_progress' && hasRawInput(update)) {
         yield* closeText()
         yield* closeReasoning()
         if (!knownToolCalls.has(update.toolCallId)) {
           yield* openToolCall(update)
         } else {
-          const input = {
-            ...(update.title != null && { title: update.title }),
-            ...(typeof update.rawInput === 'object' && update.rawInput !== null
-              ? (update.rawInput as Record<string, unknown>)
-              : { input: update.rawInput }),
-          }
-          const args = JSON.stringify(input)
-          yield {
-            type: EventType.TOOL_CALL_ARGS,
-            toolCallId: update.toolCallId,
-            model,
-            timestamp: now(),
-            delta: args,
-            args,
-          }
+          // A call already closed keeps its arguments: AG-UI has no
+          // TOOL_CALL_ARGS after TOOL_CALL_END.
+          yield* closeAwaitingToolCall(update)
         }
       }
     } else if (
@@ -377,6 +426,18 @@ export async function* translateAcpStream(
         yield* closeReasoning()
         yield* synthesizeUnresolvedResults()
 
+        const usage = buildUsage(event.usage)
+        // ponytail: the ACP cost is the whole session's total, so it is kept
+        // as a detail. As `usage.cost` it would count earlier turns again.
+        if (usage && sessionCost) {
+          usage.providerUsageDetails = {
+            ...usage.providerUsageDetails,
+            sessionCost: {
+              amount: sessionCost.amount,
+              currency: sessionCost.currency,
+            },
+          }
+        }
         if (event.stopReason === 'refusal') {
           const message =
             labels.refusalMessage ?? 'The harness refused the request.'
@@ -387,9 +448,9 @@ export async function* translateAcpStream(
             message,
             code: 'refusal',
             error: { message, code: 'refusal' },
+            ...(usage && { usage }),
           }
         } else {
-          const usage = buildUsage(event.usage)
           const finishReason =
             event.stopReason === 'max_tokens' ||
             event.stopReason === 'max_turn_requests'

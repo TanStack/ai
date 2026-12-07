@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-isolate-node",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Node.js isolated-vm sandbox driver for TanStack AI Code Mode TypeScript execution.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -58,12 +58,10 @@
     "code-execution"
   ],
   "dependencies": {
-    "isolated-vm": "^6.0.2"
-  },
-  "peerDependencies": {
-    "@tanstack/ai-code-mode": "workspace:^"
+    "@tanstack/ai-isolate": "workspace:^",
+    "isolated-vm": "^7.0.2"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "4.1.10"
+    "@vitest/coverage-v8": "4.1.12"
   }
 }

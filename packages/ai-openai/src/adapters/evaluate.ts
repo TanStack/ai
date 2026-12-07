@@ -1,4 +1,5 @@
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import { buildBaseUsage } from '@tanstack/ai'
 import {
   BaseEvaluateAdapter,
@@ -23,9 +24,25 @@ export type OpenAIEvaluateModel =
   | (string & {})
 
 /**
+ * Provider options for the OpenAI evaluate adapter: the Decisions API body
+ * fields that `decide()` does not set.
+ */
+export type OpenAIEvaluateProviderOptions = Omit<
+  DecisionCreateParams,
+  'model' | 'input' | 'questions'
+>
+
+/**
  * Configuration for OpenAI evaluate adapter
  */
-export interface OpenAIEvaluateConfig extends OpenAIClientConfig {}
+export interface OpenAIEvaluateConfig extends OpenAIClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: OpenAIEvaluateProviderOptions
+}
 
 type DecisionQuestion = DecisionCreateParams['questions'][number]
 type DecisionAnswer = Decision['answers'][number]
@@ -114,18 +131,20 @@ function toWireAnswer(answer: DecisionAnswer): WireAnswer | undefined {
  */
 export class OpenAIEvaluateAdapter<
   TModel extends OpenAIEvaluateModel,
-> extends BaseEvaluateAdapter<TModel> {
+> extends BaseEvaluateAdapter<TModel, OpenAIEvaluateProviderOptions> {
   readonly name = 'openai' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
   constructor(config: OpenAIEvaluateConfig, model: TModel) {
-    super({}, model)
-    this.client = new OpenAI(config)
+    const { defaultModelOptions, ...clientConfig } = config
+    super({ defaultModelOptions }, model)
+    this.client = createOpenAIClient(clientConfig)
   }
 
-  async evaluate(options: EvaluateOptions) {
-    const { model, state, questions, abortSignal, logger } = options
+  async evaluate(options: EvaluateOptions<OpenAIEvaluateProviderOptions>) {
+    const { model, state, questions, modelOptions, abortSignal, logger } =
+      options
     const questionKeys = Object.keys(questions)
 
     logger.request(
@@ -136,6 +155,7 @@ export class OpenAIEvaluateAdapter<
     try {
       const decision = await this.client.decisions.create(
         {
+          ...modelOptions,
           model,
           input: toText(state),
           questions: Object.entries(questions).map(([name, question]) =>
@@ -165,6 +185,23 @@ export class OpenAIEvaluateAdapter<
         completionTokens: decision.usage.output_tokens,
         totalTokens: decision.usage.total_tokens,
       })
+      // Only include the details the response reports (zero means none).
+      // The SDK types mark the details as required, but a response can omit
+      // them.
+      const cachedTokens = decision.usage.input_tokens_details?.cached_tokens
+      const cacheWriteTokens =
+        decision.usage.input_tokens_details?.cache_write_tokens
+      if (cachedTokens || cacheWriteTokens) {
+        usage.promptTokensDetails = {
+          ...(cachedTokens && { cachedTokens }),
+          ...(cacheWriteTokens && { cacheWriteTokens }),
+        }
+      }
+      const reasoningTokens =
+        decision.usage.output_tokens_details?.reasoning_tokens
+      if (reasoningTokens) {
+        usage.completionTokensDetails = { reasoningTokens }
+      }
 
       if (refused.length > 0) {
         throw new EvaluateError({

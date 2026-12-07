@@ -121,6 +121,9 @@ Every provider uses the same hook. Swap the token adapter on the server and the 
 | Gemini | `geminiRealtimeToken()` | `geminiRealtime()` | `GOOGLE_API_KEY` or `GEMINI_API_KEY` | WebSocket |
 | Grok | `grokRealtimeToken()` | `grokRealtime()` | `XAI_API_KEY` | WebRTC (default) or WebSocket |
 | ElevenLabs | `elevenlabsRealtimeToken()` | `elevenlabsRealtime()` | `ELEVENLABS_API_KEY` | WebSocket or WebRTC (detected by default) |
+| OpenAI GPT-Live | `openaiLiveSession()` with `realtimeSession()` | `openaiLive()` | `OPENAI_API_KEY` | WebRTC |
+
+GPT-Live has no browser token. Your server relays the connection, and the hook takes `createSession` in place of `getToken`. See [GPT-Live Voice](./live-voice).
 
 To pick the transport, pass `connectionMode` to the browser adapter, for example `openaiRealtime({ connectionMode: 'websocket' })`.
 
@@ -535,6 +538,25 @@ client.destroy()
 ```
 
 The React hook disconnects by itself when the component unmounts. With `RealtimeClient`, call `disconnect()` and `destroy()` yourself.
+
+A `disconnect()` while `connect()` still runs cancels the connection setup. `connect()` then rejects with an `AbortError`, and the status is `idle`, not `error`. The OpenAI and Grok adapters stop their setup requests.
+
+### Cancel the token request
+
+`realtimeToken()` takes an `abortSignal`. Pass the request signal, so the provider call stops when the HTTP request to your route is aborted:
+
+```typescript
+import { realtimeToken } from '@tanstack/ai'
+import { openaiRealtimeToken } from '@tanstack/ai-openai'
+
+export async function POST(request: Request) {
+  const token = await realtimeToken({
+    adapter: openaiRealtimeToken({ model: 'gpt-realtime-2.1' }),
+    abortSignal: request.signal,
+  })
+  return Response.json(token)
+}
+```
 
 ### Tips
 

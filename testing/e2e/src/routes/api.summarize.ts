@@ -17,6 +17,7 @@ import { createOpenRouterSummarize } from '@tanstack/ai-openrouter'
 import { createVercelGatewaySummarize } from '@tanstack/ai-vercel-gateway'
 import { createLovableSummarize } from '@tanstack/ai-lovable'
 import { createNeonSummarize } from '@tanstack/ai-neon'
+import { createZAISummarize } from '@tanstack/ai-zai'
 import { HTTPClient } from '@openrouter/sdk'
 import type { Provider } from '@/lib/types'
 
@@ -168,6 +169,11 @@ function createSummarizeAdapter(
         baseURL: llmockBase(aimockPort),
         defaultHeaders: headers,
       }),
+    zai: () =>
+      createZAISummarize('glm-5.2', DUMMY_KEY, {
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
   }
   return factories[provider]?.()
 }
@@ -186,6 +192,7 @@ export const Route = createFileRoute('/api/summarize')({
           testId,
           aimockPort,
           maxLength,
+          timeout,
         } = data as {
           text: string
           provider: Provider
@@ -193,6 +200,7 @@ export const Route = createFileRoute('/api/summarize')({
           testId?: string
           aimockPort?: number
           maxLength?: number
+          timeout?: number
         }
 
         try {
@@ -216,6 +224,7 @@ export const Route = createFileRoute('/api/summarize')({
               adapter,
               text,
               maxLength,
+              timeout,
               stream: false,
             })
             return new Response(JSON.stringify({ summary }), {
@@ -227,6 +236,7 @@ export const Route = createFileRoute('/api/summarize')({
             adapter,
             text,
             maxLength,
+            timeout,
             stream: true,
           })
           return toServerSentEventsResponse(stream)

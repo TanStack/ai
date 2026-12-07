@@ -2,7 +2,7 @@
 title: Providers
 id: providers
 order: 3
-description: "Pick where a TanStack AI sandbox runs (local process, Docker container, Docker Sandboxes microVM, Daytona, Vercel, Sprites, Upstash Box, Blaxel, E2B, boxd, or Railway), install it, and configure it."
+description: "Pick where a TanStack AI sandbox runs (local process, Docker container, Docker Sandboxes microVM, Daytona, Vercel, Sprites, Upstash Box, Blaxel, E2B, boxd, Railway, or Cloudflare), install it, and configure it."
 ---
 
 A provider is where the sandbox runs: a local process for a fast loop, or an isolated VM in production.
@@ -25,7 +25,8 @@ A provider is that place. Every provider has the same contract, so your [workspa
 | [Blaxel](https://blaxel.ai) | `@tanstack/ai-sandbox-blaxel` | Cloud sandbox | `BL_API_KEY` and `BL_WORKSPACE`, or a Blaxel CLI login. |
 | [E2B](https://e2b.dev) | `@tanstack/ai-sandbox-e2b` | microVM | `E2B_API_KEY` |
 | [boxd](https://boxd.sh) | `@tanstack/ai-sandbox-boxd` | microVM | `BOXD_API_KEY` and `BOXD_ORG`. |
-| [Railway](https://railway.com) | `@tanstack/ai-sandbox-railway` | microVM | `RAILWAY_API_TOKEN` or `RAILWAY_TOKEN`, and an environment. |
+| [Railway](https://railway.com) | `@tanstack/ai-sandbox-railway` | microVM | A project token in `RAILWAY_TOKEN`, or `RAILWAY_API_TOKEN` and `RAILWAY_ENVIRONMENT_ID`. |
+| [Cloudflare](./cloudflare) | `@tanstack/ai-sandbox-cloudflare` | Container | A `Sandbox` Durable Object binding in a Worker. |
 
 2. Install its package. This example installs the Docker provider. Use the package from your row.
 
@@ -92,10 +93,12 @@ const box = upstashBoxSandbox({ apiKey: process.env.UPSTASH_BOX_API_KEY })
 const blaxel = blaxelSandbox() // uses the API key or the CLI login
 const e2b = e2bSandbox() // reads E2B_API_KEY
 const boxd = boxdSandbox({ org: 'acme' }) // reads BOXD_API_KEY
-const railway = railwaySandbox() // reads RAILWAY_TOKEN and RAILWAY_ENVIRONMENT_ID
+const railway = railwaySandbox() // reads RAILWAY_TOKEN
 ```
 
-`dockerSandbox()` and `sbxSandbox()` come from the same package. Every other provider has its own package. For the edge, see [Cloudflare](./cloudflare).
+`dockerSandbox()` and `sbxSandbox()` come from the same package. Every other provider has its own package.
+
+`cloudflareSandbox({ binding: env.Sandbox })` from `@tanstack/ai-sandbox-cloudflare` is not in this list. It needs a `Sandbox` Durable Object binding, so you call it inside a Worker. See [Cloudflare](./cloudflare).
 
 ## How it works
 
@@ -105,7 +108,7 @@ const railway = railwaySandbox() // reads RAILWAY_TOKEN and RAILWAY_ENVIRONMENT_
 - Provider-native snapshots and resume keep or recreate the provider state. They make bootstrap faster. [Portable Snapshots](./portable-snapshots) store finished files in your own persistence.
 
 > [!NOTE]
-> Cloud providers (Daytona, Vercel, Sprites, Upstash Box, Blaxel, E2B, boxd, and Railway) run remotely. When you drive them from your laptop, [bridged tools](./tools) cannot reach your `localhost`. Use the ngrok bridge tunnel from the [tools guide](./tools), or see [Cloudflare](./cloudflare) for the edge setup.
+> Cloud providers (Daytona, Vercel, Sprites, Upstash Box, Blaxel, E2B, boxd, and Railway) run remotely. When you drive them from your laptop, [bridged tools](./tools) cannot reach your `localhost`. Use the ngrok bridge tunnel from the [tools guide](./tools). Cloudflare is different: the Worker that owns the sandbox also runs the bridge, so there is no laptop in the path. See [Cloudflare](./cloudflare).
 
 ## Capabilities
 
@@ -182,6 +185,27 @@ const text = await handle.fs.read('/workspace/README.md', {
 - The other bundled providers check the signal before the call starts.
 
 `bootstrapWorkspace(handle, workspace, { signal })` gives its signal to each file call that it makes. A bring-your-own provider must reject a call when the signal is already aborted.
+
+### Stop a snapshot, fork, or port call
+
+`snapshot(label, { signal })`, `fork({ signal })`, and `ports.connect(port, { signal })` take a signal too:
+
+```ts
+import { e2bSandbox } from '@tanstack/ai-sandbox-e2b'
+
+const handle = await e2bSandbox().create({})
+const controller = new AbortController()
+
+const ref = await handle.snapshot?.('after-setup', {
+  signal: controller.signal,
+})
+```
+
+- E2B gives the signal to `snapshot` and `fork`.
+- Docker gives the signal to `snapshot`, `fork`, and `ports.connect`.
+- Sprites gives the signal to `snapshot`.
+- boxd stops waiting for the snapshot or the fork. An aborted fork is deleted.
+- The other bundled providers ignore the signal for these calls. Their SDKs take no signal.
 
 ## Advanced
 

@@ -21,6 +21,12 @@ export interface GrokSpeechConfig {
   baseURL?: string
   /** Additional headers to merge into every request (e.g., test IDs). */
   defaultHeaders?: Record<string, string>
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: GrokTTSProviderOptions
 }
 
 /**
@@ -38,8 +44,11 @@ export class GrokSpeechAdapter<
   private readonly baseURL: string
   private readonly defaultHeaders: Record<string, string>
 
-  constructor(config: GrokSpeechConfig, model: TModel) {
-    super(model, config)
+  constructor(
+    { defaultModelOptions, ...config }: GrokSpeechConfig,
+    model: TModel,
+  ) {
+    super(model, { ...config, defaultModelOptions })
     this.apiKey = config.apiKey
     this.baseURL = (config.baseURL ?? DEFAULT_GROK_BASE_URL).replace(/\/+$/, '')
     this.defaultHeaders = config.defaultHeaders ?? {}
@@ -75,6 +84,7 @@ export class GrokSpeechAdapter<
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(body),
+        signal: options.abortSignal,
       })
 
       if (!response.ok) {

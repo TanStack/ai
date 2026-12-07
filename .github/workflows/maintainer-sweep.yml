@@ -6,11 +6,11 @@ name: Maintainer Sweep
 
 on:
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: "17 */3 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Print planned actions without executing them'
+        description: "Print planned actions without executing them"
         type: boolean
         default: true
 
@@ -32,11 +32,11 @@ jobs:
       discussions: read
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Tools
-        uses: TanStack/config/.github/setup@190f659075ff0845850e330883eb26d7ffd0671f # main
+        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Run sweep
         run: pnpm maintainer:sweep
         env:

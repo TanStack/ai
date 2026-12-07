@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { BaseEmbeddingAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { generateId } from '@tanstack/ai-utils'
@@ -10,6 +10,7 @@ import type {
   TokenUsage,
 } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type {
   LovableEmbeddingModel,
   LovableEmbeddingModelInputModalitiesByName,
@@ -18,7 +19,14 @@ import type {
 import type { LovableEmbeddingProviderOptions } from '../embedding/embedding-provider-options'
 import type { LovableClientConfig } from '../utils/client'
 
-export interface LovableEmbeddingConfig extends LovableClientConfig {}
+export interface LovableEmbeddingConfig extends LovableClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: LovableEmbeddingProviderOptions
+}
 
 export class LovableEmbeddingAdapter<
   TModel extends LovableEmbeddingModel,
@@ -30,11 +38,14 @@ export class LovableEmbeddingAdapter<
 > {
   readonly name = 'lovable' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
-  constructor(config: LovableEmbeddingConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(withLovableDefaults(config))
+  constructor(
+    { defaultModelOptions, ...config }: LovableEmbeddingConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withLovableDefaults(config))
   }
 
   async createEmbeddings(
@@ -59,7 +70,11 @@ export class LovableEmbeddingAdapter<
         { provider: this.name, model },
       )
 
-      const response = await this.client.embeddings.create(request)
+      const response = options.abortSignal
+        ? await this.client.embeddings.create(request, {
+            signal: options.abortSignal,
+          })
+        : await this.client.embeddings.create(request)
 
       const usage: TokenUsage = {
         promptTokens: response.usage.prompt_tokens,

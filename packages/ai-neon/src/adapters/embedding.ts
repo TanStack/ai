@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { BaseEmbeddingAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { generateId } from '@tanstack/ai-utils'
@@ -10,13 +10,21 @@ import type {
   TokenUsage,
 } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type { NeonEmbeddingModel } from '../model-meta'
 import type { NeonClientConfig } from '../utils/client'
 
-export interface NeonEmbeddingConfig extends NeonClientConfig {}
-
 export interface NeonEmbeddingProviderOptions {
   user?: string
+}
+
+export interface NeonEmbeddingConfig extends NeonClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: NeonEmbeddingProviderOptions
 }
 
 type ByName<T> = { [K in NeonEmbeddingModel]: T }
@@ -37,11 +45,14 @@ export class NeonEmbeddingAdapter<
 > {
   readonly name = 'neon' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
-  constructor(config: NeonEmbeddingConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(withNeonDefaults(config, 'chat'))
+  constructor(
+    { defaultModelOptions, ...config }: NeonEmbeddingConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withNeonDefaults(config, 'chat'))
   }
 
   async createEmbeddings(
@@ -66,7 +77,11 @@ export class NeonEmbeddingAdapter<
         { provider: this.name, model },
       )
 
-      const response = await this.client.embeddings.create(request)
+      const response = options.abortSignal
+        ? await this.client.embeddings.create(request, {
+            signal: options.abortSignal,
+          })
+        : await this.client.embeddings.create(request)
 
       const usage: TokenUsage = {
         promptTokens: response.usage.prompt_tokens,

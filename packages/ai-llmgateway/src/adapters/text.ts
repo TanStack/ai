@@ -1,5 +1,8 @@
-import OpenAI from 'openai'
-import { OpenAIBaseChatCompletionsTextAdapter } from '@tanstack/openai-base'
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
+import {
+  OpenAIBaseChatCompletionsTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import {
   LLMGATEWAY_MODEL_INPUT_MODALITIES,
   LLMGATEWAY_MODEL_REASONING,
@@ -17,8 +20,10 @@ import type {
   ResolveProviderOptions,
 } from '../model-meta'
 import type { LLMGatewayMessageMetadataByModality } from '../message-types'
+import type { ExternalTextProviderOptions } from '../text/text-provider-options'
 import type { LLMGatewayClientConfig } from '../utils/client'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
+import type OpenAI from 'openai'
 
 /**
  * The reasoning levels of a model, for `chat({ reasoning })`. This API has
@@ -41,8 +46,13 @@ type ResolveToolCapabilities<TModel extends string> =
 /**
  * Configuration for LLM Gateway text adapter
  */
-export interface LLMGatewayTextConfig
-  extends LLMGatewayClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface LLMGatewayTextConfig<
+  TProviderOptions = ExternalTextProviderOptions,
+>
+  extends
+    LLMGatewayClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Re-export of the public provider options type
@@ -55,8 +65,8 @@ export type { ExternalTextProviderOptions as LLMGatewayTextProviderOptions } fro
  * Tree-shakeable adapter for LLM Gateway chat/text completion. LLM Gateway
  * exposes one OpenAI-compatible Chat Completions endpoint that routes to
  * hundreds of models across many providers, so the adapter drives it with
- * the OpenAI SDK via a `baseURL` override (the same pattern as `ai-grok`
- * and `ai-groq`).
+ * an OpenAI-compatible client via a `baseURL` override (the same pattern as
+ * `ai-grok` and `ai-groq`).
  *
  * Model ids are open-ended: catalog ids get per-model type metadata, and
  * any other id works with text-only defaults. A `provider/model` id
@@ -83,12 +93,15 @@ export class LLMGatewayTextAdapter<
   override readonly inputModalities =
     LLMGATEWAY_MODEL_INPUT_MODALITIES[this.model]
 
-  constructor(config: LLMGatewayTextConfig, model: TModel) {
+  constructor(
+    { defaultModelOptions, ...config }: LLMGatewayTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     super(
       model,
       'llmgateway',
-      new OpenAI(withLLMGatewayDefaults(config)),
-      config,
+      createOpenAIClient(withLLMGatewayDefaults(config)),
+      { ...config, defaultModelOptions },
     )
   }
 
@@ -128,7 +141,7 @@ export class LLMGatewayTextAdapter<
 export function createLLMGatewayText<TModel extends LLMGatewayModelId>(
   model: TModel,
   apiKey: string,
-  config?: Omit<LLMGatewayTextConfig, 'apiKey'>,
+  config?: Omit<LLMGatewayTextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): LLMGatewayTextAdapter<TModel> {
   return new LLMGatewayTextAdapter({ apiKey, ...config }, model)
 }
@@ -144,7 +157,7 @@ export function createLLMGatewayText<TModel extends LLMGatewayModelId>(
  */
 export function llmGatewayText<TModel extends LLMGatewayModelId>(
   model: TModel,
-  config?: Omit<LLMGatewayTextConfig, 'apiKey'>,
+  config?: Omit<LLMGatewayTextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): LLMGatewayTextAdapter<TModel> {
   const apiKey = getLLMGatewayApiKeyFromEnv()
   return createLLMGatewayText(model, apiKey, config)

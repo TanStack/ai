@@ -1,5 +1,8 @@
-import OpenAI from 'openai'
-import { OpenAIBaseChatCompletionsTextAdapter } from '@tanstack/openai-base'
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
+import {
+  OpenAIBaseChatCompletionsTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import {
   NEON_MODELS_REJECTING_SAMPLING,
   NEON_MODELS_REJECTING_STREAM_OPTIONS,
@@ -20,6 +23,7 @@ import type {
 import type { NeonTextProviderOptions } from '../text/text-provider-options'
 import type { NeonClientConfig } from '../utils/client'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
+import type OpenAI from 'openai'
 
 /** The reasoning levels of a model, for `chat({ reasoning })`. `never`: none. */
 export type ResolveReasoning<TModel extends string> =
@@ -55,8 +59,11 @@ export function dropRejectedSampling<TRequest extends object>(
   return request
 }
 
-export interface NeonTextConfig
-  extends NeonClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface NeonTextConfig<TProviderOptions = NeonTextProviderOptions>
+  extends
+    NeonClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Neon AI Gateway adapter for the unified Chat Completions route
@@ -84,13 +91,17 @@ export class NeonTextAdapter<
   /** The gateway's output cap on this route, for `summarize({ maxLength })`. */
   readonly maxTokensKey = 'max_tokens'
 
-  constructor(config: NeonTextConfig, model: TModel) {
+  constructor(
+    { defaultModelOptions, ...config }: NeonTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     const options = withNeonDefaults(config, 'chat')
     // The base wraps `options.fetch` for `wrapFetch`, so it must be the
     // normalizing fetch the client uses.
-    super(model, 'neon', new OpenAI(options), {
+    super(model, 'neon', createOpenAIClient(options), {
       ...config,
       fetch: options.fetch,
+      defaultModelOptions,
     })
   }
 

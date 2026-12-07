@@ -14,9 +14,10 @@ name: Bun Tests
 on:
   pull_request:
     paths:
-      - 'packages/ai-isolate-quickjs-bun/**'
-      - 'packages/ai-code-mode/**'
-      - '.github/workflows/bun-test.yml'
+      - "packages/ai-isolate-quickjs-bun/**"
+      - "packages/ai-isolate/**"
+      - "packages/ai-code-mode/**"
+      - ".github/workflows/bun-test.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
@@ -34,18 +35,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Tools
-        uses: TanStack/config/.github/setup@190f659075ff0845850e330883eb26d7ffd0671f # main
+        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          # The driver requires Bun >= 1.3.14 (see the package `engines` field).
+          # The driver requires Bun >= 1.4.0 (see the package `engines` field).
           bun-version: latest
       - name: Build package and its workspace dependencies
-        # `@tanstack/ai-code-mode` is a `workspace:*` peer dependency and is
+        # `@tanstack/ai-isolate` is a workspace dependency and is
         # imported at runtime (`wrapCode`) by the driver, so it must be built to
         # `dist/` before the Bun tests can import it. nx builds the dependency
         # graph first via `^build`.

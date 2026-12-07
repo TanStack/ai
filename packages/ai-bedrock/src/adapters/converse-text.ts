@@ -5,7 +5,7 @@ import {
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
-import { resolveBedrockAuth } from '../utils/auth'
+import { importOptionalPeer, resolveBedrockAuth } from '../utils/auth'
 import {
   toConverseMessages,
   toolBlocksToText,
@@ -49,10 +49,12 @@ import type {
   Tool,
 } from '@tanstack/ai'
 import type {
+  DefaultModelOptionsConfig,
   StructuredOutputOptions,
   StructuredOutputResult,
 } from '@tanstack/ai/adapters'
 import type { BedrockClientConfig } from '../utils/client'
+import type { BedrockConverseProviderOptions } from '../converse/provider-options'
 import type {
   BedrockMessageMetadataByModality,
   BedrockSystemPromptMetadata,
@@ -66,7 +68,10 @@ import type {
 } from '../model-meta'
 
 /** Config for the Converse adapter — same client config as the chat adapter. */
-export interface BedrockConverseConfig extends BedrockClientConfig {}
+export interface BedrockConverseConfig<
+  TProviderOptions = BedrockConverseProviderOptions,
+>
+  extends BedrockClientConfig, DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Bedrock Converse text adapter. Wires the Converse translation modules (message
@@ -127,10 +132,13 @@ export class BedrockConverseTextAdapter<
     }
   }
   private clientPromise?: Promise<BedrockRuntimeClient>
-  private readonly clientConfig: BedrockConverseConfig
+  private readonly clientConfig: BedrockClientConfig
 
-  constructor(config: BedrockConverseConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: BedrockConverseConfig<TProviderOptions>,
+    model: TModel,
+  ) {
+    super({ defaultModelOptions }, model)
     // Defer client construction and auth resolution: the AWS SDK is Node/
     // server-only, so we must not pull it into the static graph here. The
     // client (and its dynamic import) is built lazily on first SDK call.
@@ -148,7 +156,7 @@ export class BedrockConverseTextAdapter<
    */
   protected importBedrockRuntime(): Promise<typeof BedrockRuntime> {
     const mod = '@aws-sdk/client-bedrock-runtime'
-    return import(/* @vite-ignore */ mod) as Promise<typeof BedrockRuntime>
+    return importOptionalPeer<typeof BedrockRuntime>(mod)
   }
 
   /**
@@ -241,12 +249,13 @@ export class BedrockConverseTextAdapter<
 
   protected async sendStream(
     input: ConverseStreamCommandInput,
+    signal?: AbortSignal | null,
   ): Promise<AsyncIterable<ConverseStreamOutput>> {
     const { ConverseStreamCommand } = await this.importBedrockRuntime()
     const client = await this.getClient()
     const command = new ConverseStreamCommand(input)
     addRestoreDocuments(command, input)
-    const res = await client.send(command)
+    const res = await client.send(command, { abortSignal: signal ?? undefined })
     if (!res.stream) {
       throw new Error('Bedrock Converse: empty stream response')
     }
@@ -255,12 +264,13 @@ export class BedrockConverseTextAdapter<
 
   protected async send(
     input: ConverseCommandInput,
+    signal?: AbortSignal | null,
   ): Promise<ConverseCommandOutput> {
     const { ConverseCommand } = await this.importBedrockRuntime()
     const client = await this.getClient()
     const command = new ConverseCommand(input)
     addRestoreDocuments(command, input)
-    return client.send(command)
+    return client.send(command, { abortSignal: signal ?? undefined })
   }
 
   // ---------------------------------------------------------------------------
@@ -281,7 +291,7 @@ export class BedrockConverseTextAdapter<
       if (!input.toolConfig && input.messages) {
         input.messages = toolBlocksToText(input.messages)
       }
-      const stream = await this.sendStream(input)
+      const stream = await this.sendStream(input, options.request?.signal)
       for await (const chunk of processConverseStream(
         stream,
         () => this.generateId(),
@@ -289,6 +299,7 @@ export class BedrockConverseTextAdapter<
           threadId: options.threadId,
           parentRunId: options.parentRunId,
           model: options.model,
+          signal: options.request?.signal,
         },
       )) {
         yield chunk.type === EventType.RUN_STARTED ||
@@ -344,25 +355,31 @@ export class BedrockConverseTextAdapter<
         ...this.buildInput(requestOptions),
         toolConfig: buildStructuredToolConfig(outputSchema),
       }
-      const res = await this.send(input)
+      const res = await this.send(input, chatOptions.request?.signal)
+      const usage = res.usage && buildConverseUsage(res.usage)
       // A forced tool call cut off at the output cap carries partial input,
       // which would read like a schema failure (issue #1426).
       if (res.stopReason === 'max_tokens') {
-        throw new Error(
-          `${this.name}.structuredOutput: the response was cut off because the maximum token limit was reached (stopReason=max_tokens); raise modelOptions.max_completion_tokens`,
+        throw Object.assign(
+          new Error(
+            `${this.name}.structuredOutput: the response was cut off because the maximum token limit was reached (stopReason=max_tokens); raise modelOptions.max_completion_tokens`,
+          ),
+          usage && { usage },
         )
       }
       const structured = extractStructuredToolInput(res)
       if (structured === undefined) {
-        throw new Error(
-          `${this.name}.structuredOutput: response contained no forced-tool output`,
+        throw Object.assign(
+          new Error(
+            `${this.name}.structuredOutput: response contained no forced-tool output`,
+          ),
+          usage && { usage },
         )
       }
-      const usage = res.usage
       return {
         data: structured,
         rawText: JSON.stringify(structured),
-        ...(usage && { usage: buildConverseUsage(usage) }),
+        ...(usage && { usage }),
       }
     } catch (error: unknown) {
       chatOptions.logger.errors(`${this.name}.structuredOutput fatal`, {
@@ -391,7 +408,8 @@ export class BedrockConverseTextAdapter<
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
     let accumulatedRaw = ''
-    let finishReason: 'stop' | 'length' | 'content_filter' = 'stop'
+    // Set only by `messageStop`, so `undefined` means the stream was cut off.
+    let finishReason: 'stop' | 'length' | 'content_filter' | undefined
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
@@ -408,7 +426,7 @@ export class BedrockConverseTextAdapter<
         ...this.buildInput(requestOptions),
         toolConfig: buildStructuredToolConfig(outputSchema),
       }
-      const stream = await this.sendStream(input)
+      const stream = await this.sendStream(input, chatOptions.request?.signal)
 
       // The forced tool streams its `input` as partial-JSON fragments inside
       // `contentBlockDelta.delta.toolUse.input`. We surface them as
@@ -468,7 +486,8 @@ export class BedrockConverseTextAdapter<
           finishReason =
             stopReason === 'max_tokens'
               ? 'length'
-              : stopReason === 'content_filtered'
+              : stopReason === 'content_filtered' ||
+                  stopReason === 'guardrail_intervened'
                 ? 'content_filter'
                 : 'stop'
           continue
@@ -505,6 +524,26 @@ export class BedrockConverseTextAdapter<
         }
       }
 
+      if (finishReason === undefined) {
+        // An abort also ends the stream early, but that is not an error.
+        if (chatOptions.request?.signal?.aborted) {
+          return
+        }
+        const message = `${this.name}.structuredOutputStream: Converse stream ended without messageStop`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId,
+          model: chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: 'incomplete-stream',
+          error: { message, code: 'incomplete-stream' },
+          ...(usage && { usage }),
+        }
+        return
+      }
+
       // Same truncation check as `structuredOutput()`: report the token limit
       // before the empty-content and parse errors (issue #1426).
       if (finishReason === 'length') {
@@ -518,23 +557,27 @@ export class BedrockConverseTextAdapter<
           message,
           code: 'max_tokens',
           error: { message, code: 'max_tokens' },
+          ...(usage && { usage }),
         }
         return
       }
 
       if (accumulatedRaw.length === 0) {
+        const blocked = finishReason === 'content_filter'
+        const message = blocked
+          ? `${this.name}.structuredOutputStream: the response was blocked by a content filter`
+          : `${this.name}.structuredOutputStream: response contained no content`
+        const code = blocked ? 'content_filter' : 'empty-response'
         yield {
           type: EventType.RUN_ERROR,
           metadata: this.sourceMetadata(chatOptions.model),
           runId,
           model: chatOptions.model,
           timestamp: Date.now(),
-          message: `${this.name}.structuredOutputStream: response contained no content`,
-          code: 'empty-response',
-          error: {
-            message: `${this.name}.structuredOutputStream: response contained no content`,
-            code: 'empty-response',
-          },
+          message,
+          code,
+          error: { message, code },
+          ...(usage && { usage }),
         }
         return
       }
@@ -543,18 +586,26 @@ export class BedrockConverseTextAdapter<
       try {
         parsed = JSON.parse(accumulatedRaw)
       } catch {
+        const blocked = finishReason === 'content_filter'
+        const message = blocked
+          ? `${this.name}.structuredOutputStream: the response was blocked by a content filter`
+          : `Failed to parse structured output as JSON. Content: ${accumulatedRaw.slice(0, 200)}${accumulatedRaw.length > 200 ? '...' : ''}`
+        const code = blocked ? 'content_filter' : 'parse-error'
         yield {
           type: EventType.RUN_ERROR,
           metadata: this.sourceMetadata(chatOptions.model),
           runId,
           model: chatOptions.model,
           timestamp: Date.now(),
-          message: `Failed to parse structured output as JSON. Content: ${accumulatedRaw.slice(0, 200)}${accumulatedRaw.length > 200 ? '...' : ''}`,
-          code: 'parse-error',
+          message,
+          code,
           error: {
-            message: 'Failed to parse structured output as JSON',
-            code: 'parse-error',
+            message: blocked
+              ? message
+              : 'Failed to parse structured output as JSON',
+            code,
           },
+          ...(usage && { usage }),
         }
         return
       }
@@ -613,6 +664,7 @@ export class BedrockConverseTextAdapter<
           message: errorPayload.message,
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
         },
+        ...(usage && { usage }),
       }
     }
   }
@@ -708,6 +760,12 @@ export class BedrockConverseTextAdapter<
       ...(toolConfig && { toolConfig }),
       ...(inferenceConfig && { inferenceConfig }),
       ...(additionalModelRequestFields && { additionalModelRequestFields }),
+      ...(modelOptions?.requestMetadata !== undefined && {
+        requestMetadata: modelOptions.requestMetadata,
+      }),
+      ...(modelOptions?.serviceTier !== undefined && {
+        serviceTier: { type: modelOptions.serviceTier },
+      }),
     }
     return addPromptCachePoints(this.model, input, options.promptCache)
   }
@@ -864,7 +922,10 @@ function addRestoreDocuments<TInput extends object, TOutput extends object>(
 export function createBedrockConverse<TModel extends BedrockConverseModels>(
   model: TModel,
   apiKey: string,
-  config?: Omit<BedrockConverseConfig, 'apiKey'>,
+  config?: Omit<
+    BedrockConverseConfig<ResolveConverseProviderOptions<TModel>>,
+    'apiKey'
+  >,
 ): BedrockConverseTextAdapter<TModel> {
   return new BedrockConverseTextAdapter({ ...config, apiKey }, model)
 }

@@ -3,7 +3,7 @@ import { OpenAIBaseResponsesTextAdapter } from '../src/adapters/responses-text'
 import { applyPatchTool } from '../src/tools/apply-patch-tool'
 import { localShellTool } from '../src/tools/local-shell-tool'
 import { shellTool } from '../src/tools/shell-tool'
-import type OpenAI from 'openai'
+import { stubClient } from './stub-client'
 import { EventType, chat } from '@tanstack/ai'
 import type { AdapterYieldChunk, ModelMessage, Tool } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
@@ -16,17 +16,15 @@ let mockResponsesCreate: ReturnType<typeof vi.fn<(...args: Array<any>) => any>>
 /** Build a stub OpenAI client whose `responses.create` defers to the
  *  module-level `mockResponsesCreate`. Reassigning the mock inside a test
  *  still takes effect because the stub looks it up at call time. */
-function makeStubClient(): OpenAI {
-  return {
-    responses: {
-      create: (params: unknown, options: unknown) =>
-        mockResponsesCreate(params, options),
-    },
-  } as unknown as OpenAI
+function makeStubClient() {
+  return stubClient({
+    responses: (params: unknown, options: unknown) =>
+      mockResponsesCreate(params, options),
+  })
 }
 
 /**
- * Concrete test subclass. The base now calls the OpenAI SDK directly, so the
+ * Concrete test subclass. The base calls the client directly, so the
  * subclass just supplies a stub client whose `responses.create` routes into
  * `mockResponsesCreate` for per-test setup.
  */
@@ -1878,6 +1876,120 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       expect(starts).toHaveLength(1)
       expect(ends).toHaveLength(1)
     })
+
+    it.each<{ completion: string; event: Record<string, unknown> }>([
+      {
+        completion: 'function_call_arguments.done',
+        event: {
+          type: 'response.function_call_arguments.done',
+          item_id: 'fc_late',
+          arguments: '{"location":"Paris"}',
+        },
+      },
+      {
+        completion: 'output_item.done',
+        event: {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: {
+            type: 'function_call',
+            id: 'fc_late',
+            name: 'lookup_weather',
+            arguments: '{"location":"Paris"}',
+          },
+        },
+      },
+    ])(
+      'drops an arguments delta that arrives after $completion',
+      async ({ event }) => {
+        // One more arguments delta for an already-completed call. Emitting it
+        // as TOOL_CALL_ARGS after TOOL_CALL_END would append it to arguments
+        // that END already reported as final.
+        const streamChunks = [
+          {
+            type: 'response.created',
+            response: {
+              id: 'resp-late',
+              model: 'test-model',
+              status: 'in_progress',
+            },
+          },
+          {
+            type: 'response.output_item.added',
+            output_index: 0,
+            item: {
+              type: 'function_call',
+              id: 'fc_late',
+              name: 'lookup_weather',
+            },
+          },
+          {
+            type: 'response.function_call_arguments.delta',
+            item_id: 'fc_late',
+            delta: '{"location":"Paris"}',
+          },
+          event,
+          {
+            type: 'response.function_call_arguments.delta',
+            item_id: 'fc_late',
+            delta: '}',
+          },
+          {
+            type: 'response.completed',
+            response: {
+              id: 'resp-late',
+              model: 'test-model',
+              status: 'completed',
+              output: [
+                {
+                  type: 'function_call',
+                  id: 'fc_late',
+                  name: 'lookup_weather',
+                  arguments: '{"location":"Paris"}',
+                },
+              ],
+              usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+            },
+          },
+        ]
+        setupMockResponsesClient(streamChunks)
+        const error = vi.fn()
+        const logger = resolveDebugOption({
+          logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error },
+        })
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'q' }],
+          tools: [weatherTool],
+        })) {
+          chunks.push(chunk)
+        }
+
+        const lateDeltaLogs = error.mock.calls.filter(([message]) =>
+          String(message).includes('late function_call_arguments.delta'),
+        )
+        expect(lateDeltaLogs).toHaveLength(1)
+
+        const args = chunks.filter((c) => c.type === 'TOOL_CALL_ARGS')
+        expect(args).toHaveLength(1)
+        if (args[0]?.type === 'TOOL_CALL_ARGS') {
+          expect(args[0].delta).toBe('{"location":"Paris"}')
+        }
+        const ends = chunks.filter((c) => c.type === 'TOOL_CALL_END')
+        expect(ends).toHaveLength(1)
+        if (ends[0]?.type === 'TOOL_CALL_END') {
+          expect(ends[0].input).toEqual({ location: 'Paris' })
+        }
+        const endIndex = chunks.findIndex((c) => c.type === 'TOOL_CALL_END')
+        expect(
+          chunks.slice(endIndex + 1).some((c) => c.type === 'TOOL_CALL_ARGS'),
+        ).toBe(false)
+      },
+    )
   })
 
   describe('raw tool arguments', () => {
@@ -2221,7 +2333,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
   })
 
   describe('error handling', () => {
-    it('flushes completed web searches before RUN_ERROR on incomplete response', async () => {
+    it('flushes completed web searches before RUN_FINISHED on a capped response', async () => {
       const webSearchCall = {
         type: 'web_search_call',
         id: 'ws-incomplete',
@@ -2278,15 +2390,18 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       const toolEndIndex = chunks.findIndex(
         (chunk) => chunk.type === EventType.TOOL_CALL_END,
       )
-      const runErrorIndex = chunks.findIndex(
-        (chunk) => chunk.type === EventType.RUN_ERROR,
+      const runFinishedIndex = chunks.findIndex(
+        (chunk) => chunk.type === EventType.RUN_FINISHED,
       )
       expect(toolStartIndex).toBeGreaterThanOrEqual(0)
       expect(toolEndIndex).toBeGreaterThan(toolStartIndex)
-      expect(runErrorIndex).toBeGreaterThan(toolEndIndex)
+      expect(runFinishedIndex).toBeGreaterThan(toolEndIndex)
+      expect(
+        chunks.filter((chunk) => chunk.type === EventType.RUN_FINISHED),
+      ).toHaveLength(1)
       expect(
         chunks.filter((chunk) => chunk.type === EventType.RUN_ERROR),
-      ).toHaveLength(1)
+      ).toHaveLength(0)
       expect(chunks[toolStartIndex]).toMatchObject({
         toolCallId: 'ws-incomplete',
         metadata: {
@@ -2412,7 +2527,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       }
     })
 
-    it('emits RUN_ERROR on response.incomplete event', async () => {
+    it('recovers terminal-only text and finishes with length and usage on a max_output_tokens response.incomplete', async () => {
       const streamChunks = [
         {
           type: 'response.incomplete',
@@ -2422,6 +2537,110 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
             status: 'incomplete',
             incomplete_details: {
               reason: 'max_output_tokens',
+            },
+            output: [
+              {
+                type: 'message',
+                id: 'msg-123',
+                role: 'assistant',
+                status: 'incomplete',
+                content: [
+                  {
+                    type: 'output_text',
+                    text: 'A partial answer',
+                    annotations: [],
+                  },
+                ],
+              },
+            ],
+            usage: {
+              input_tokens: 19,
+              input_tokens_details: { cached_tokens: 0 },
+              output_tokens: 16,
+              output_tokens_details: { reasoning_tokens: 0 },
+              total_tokens: 35,
+            },
+          },
+        },
+      ]
+
+      setupMockResponsesClient(streamChunks)
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Write a long story' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+      const text = chunks.filter((c) => c.type.startsWith('TEXT_MESSAGE_'))
+      expect(text.map((c) => c.type)).toEqual([
+        'TEXT_MESSAGE_START',
+        'TEXT_MESSAGE_CONTENT',
+        'TEXT_MESSAGE_END',
+      ])
+      expect(text[1]).toMatchObject({
+        delta: 'A partial answer',
+        content: 'A partial answer',
+      })
+      expect(chunks.at(-2)).toBe(text[2])
+      const finished = chunks.filter((c) => c.type === 'RUN_FINISHED')
+      expect(finished).toHaveLength(1)
+      expect(finished[0]).toMatchObject({
+        finishReason: 'length',
+        usage: { promptTokens: 19, completionTokens: 16, totalTokens: 35 },
+      })
+    })
+
+    it('emits RUN_FINISHED with finishReason content_filter on a content_filter response.incomplete', async () => {
+      const streamChunks = [
+        {
+          type: 'response.incomplete',
+          response: {
+            id: 'resp-123',
+            model: 'test-model',
+            status: 'incomplete',
+            incomplete_details: {
+              reason: 'content_filter',
+            },
+          },
+        },
+      ]
+
+      setupMockResponsesClient(streamChunks)
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Write a long story' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+      expect(chunks.filter((c) => c.type === 'RUN_FINISHED')).toMatchObject([
+        { finishReason: 'content_filter' },
+      ])
+    })
+
+    it('emits RUN_ERROR on response.incomplete without a known reason', async () => {
+      const streamChunks = [
+        {
+          type: 'response.incomplete',
+          response: {
+            id: 'resp-123',
+            model: 'test-model',
+            status: 'incomplete',
+            incomplete_details: {
+              reason: 'max_messages',
             },
           },
         },
@@ -2443,10 +2662,127 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       const errorChunks = chunks.filter((c) => c.type === 'RUN_ERROR')
       expect(errorChunks.length).toBeGreaterThan(0)
       const incompleteError = errorChunks.find(
-        (c) =>
-          c.type === 'RUN_ERROR' && c.error!.message === 'max_output_tokens',
+        (c) => c.type === 'RUN_ERROR' && c.error!.message === 'max_messages',
       )
       expect(incompleteError).toBeDefined()
+    })
+
+    it.each(['response.failed', 'response.incomplete'])(
+      'keeps the response usage on the RUN_ERROR for %s',
+      async (type) => {
+        setupMockResponsesClient([
+          {
+            type,
+            response: {
+              id: 'resp-123',
+              model: 'test-model',
+              status: type === 'response.failed' ? 'failed' : 'incomplete',
+              ...(type === 'response.failed'
+                ? { error: { message: 'Server error', code: 'server_error' } }
+                : { incomplete_details: { reason: 'max_messages' } }),
+              usage: { input_tokens: 11, output_tokens: 3, total_tokens: 14 },
+            },
+          },
+        ])
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger: testLogger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Hello' }],
+        })) {
+          chunks.push(chunk)
+        }
+
+        expect(chunks.at(-1)).toMatchObject({
+          type: 'RUN_ERROR',
+          usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+        })
+      },
+    )
+
+    it.each(['response.content_part.added', 'response.content_part.done'])(
+      'reports a refusal from %s with the usage of response.completed',
+      async (type) => {
+        setupMockResponsesClient([
+          {
+            type: 'response.created',
+            response: { id: 'resp-123', model: 'test-model' },
+          },
+          {
+            type,
+            item_id: 'msg_1',
+            output_index: 0,
+            content_index: 0,
+            part: { type: 'refusal', refusal: 'I cannot help with that' },
+          },
+          {
+            type: 'response.completed',
+            response: {
+              id: 'resp-123',
+              model: 'test-model',
+              status: 'completed',
+              output: [],
+              usage: { input_tokens: 11, output_tokens: 3, total_tokens: 14 },
+            },
+          },
+        ])
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger: testLogger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Hello' }],
+        })) {
+          chunks.push(chunk)
+        }
+
+        expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(1)
+        expect(chunks.map((c) => c.type)).not.toContain('RUN_FINISHED')
+        expect(chunks.at(-1)).toMatchObject({
+          type: 'RUN_ERROR',
+          message: 'I cannot help with that',
+          code: 'refusal',
+          usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+        })
+      },
+    )
+
+    it('reports a caller abort during a held refusal as an abort', async () => {
+      mockResponsesCreate = vi.fn().mockResolvedValue(
+        (async function* () {
+          yield {
+            type: 'response.created',
+            response: { id: 'resp-123', model: 'test-model' },
+          }
+          yield {
+            type: 'response.content_part.done',
+            item_id: 'msg_1',
+            output_index: 0,
+            content_index: 0,
+            part: { type: 'refusal', refusal: 'I cannot help with that' },
+          }
+          throw Object.assign(new Error('Request was aborted.'), {
+            name: 'APIUserAbortError',
+          })
+        })(),
+      )
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hello' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).not.toMatchObject({ code: 'refusal' })
     })
 
     it('emits RUN_ERROR on error event type', async () => {
@@ -2856,6 +3192,52 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
         }),
       ).rejects.toThrow(/unsupported message content part type "output_audio"/)
     })
+    it.each([
+      [
+        'a refusal',
+        [
+          {
+            type: 'message',
+            content: [{ type: 'refusal', refusal: 'I cannot help with that' }],
+          },
+        ],
+      ],
+      [
+        'no content',
+        [{ type: 'message', content: [{ type: 'output_text', text: '' }] }],
+      ],
+      [
+        'invalid JSON',
+        [
+          {
+            type: 'message',
+            content: [{ type: 'output_text', text: 'not json' }],
+          },
+        ],
+      ],
+    ])(
+      'attaches the response usage to the thrown error (%s)',
+      async (_label, output) => {
+        setupMockResponsesClient([], {
+          output,
+          usage: { input_tokens: 11, output_tokens: 3, total_tokens: 14 },
+        })
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        await expect(
+          adapter.structuredOutput({
+            chatOptions: {
+              threadId: 'thread-1',
+              logger: testLogger,
+              model: 'test-model',
+              messages: [{ role: 'user', content: 'q' }],
+            },
+            outputSchema: { type: 'object' },
+          }),
+        ).rejects.toMatchObject({
+          usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+        })
+      },
+    )
   })
 
   describe('request mapping', () => {
@@ -4763,6 +5145,135 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       })
       const finished = chunks.find((chunk) => chunk.type === 'RUN_FINISHED')
       expect(finished).toMatchObject({ finishReason: 'tool_calls' })
+    })
+
+    it('passes the streamed diff of an apply_patch_call to the app', async () => {
+      // The diff is empty when the item is added and streams in afterwards.
+      const diff = '@@\n-def fib\n+def fibonacci\n'
+      const item = (status: string, itemDiff: string) => ({
+        type: 'apply_patch_call',
+        id: 'apc_1',
+        call_id: 'call_patch',
+        status,
+        operation: { type: 'update_file', path: 'lib/fib.py', diff: itemDiff },
+      })
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-user-tool',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: item('in_progress', ''),
+        },
+        {
+          type: 'response.apply_patch_call_operation_diff.delta',
+          output_index: 0,
+          item_id: 'apc_1',
+          delta: diff,
+        },
+        {
+          type: 'response.apply_patch_call_operation_diff.done',
+          output_index: 0,
+          item_id: 'apc_1',
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: item('completed', diff),
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-user-tool',
+            model: 'test-model',
+            status: 'completed',
+            output: [item('completed', diff)],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'edit the file' }],
+        tools: [applyPatchTool()],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const starts = chunks.filter((chunk) => chunk.type === 'TOOL_CALL_START')
+      const ends = chunks.filter((chunk) => chunk.type === 'TOOL_CALL_END')
+      expect(starts).toHaveLength(1)
+      expect(ends).toHaveLength(1)
+      expect(ends[0]).toMatchObject({
+        toolCallId: 'call_patch',
+        input: {
+          operation: { type: 'update_file', path: 'lib/fib.py', diff },
+        },
+      })
+    })
+
+    it('fails the run when a user tool call is still in_progress at completion', async () => {
+      // A stateless stream can skip output_item.done and send an empty output.
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-open',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: {
+            type: 'apply_patch_call',
+            id: 'apc_open',
+            call_id: 'call_open',
+            status: 'in_progress',
+            operation: { type: 'update_file', path: 'lib/fib.py', diff: '' },
+          },
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-open',
+            model: 'test-model',
+            status: 'completed',
+            output: [],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'edit the file' }],
+        tools: [applyPatchTool()],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const types = chunks.map((chunk) => chunk.type)
+      expect(types).not.toContain('TOOL_CALL_END')
+      expect(types).not.toContain('RUN_FINISHED')
+      expect(chunks.at(-1)).toMatchObject({
+        type: 'RUN_ERROR',
+        code: 'incomplete-tool-call',
+      })
     })
 
     it('surfaces a local shell call and ignores a hosted container shell', async () => {

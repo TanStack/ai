@@ -1,5 +1,8 @@
-import OpenAI from 'openai'
-import { OpenAIBaseResponsesTextAdapter } from '@tanstack/openai-base'
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
+import {
+  OpenAIBaseResponsesTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import { validateTextProviderOptions } from '../text/text-provider-options'
 import { convertToolsToProviderFormat } from '../tools'
 import { getOpenAIApiKeyFromEnv } from '../utils/client'
@@ -33,6 +36,7 @@ import type {
 import type {
   ExternalTextProviderOptions,
   InternalTextProviderOptions,
+  OpenAIReasoningSamplingKeys,
 } from '../text/text-provider-options'
 import type { OpenAIMessageMetadataByModality } from '../message-types'
 import type { OpenAIClientConfig } from '../utils/client'
@@ -41,8 +45,13 @@ import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 /**
  * Configuration for OpenAI text adapter
  */
-export interface OpenAITextConfig
-  extends OpenAIClientConfig, OpenAIBaseTextAdapterOptions {
+export interface OpenAITextConfig<
+  TProviderOptions extends Record<string, any> = OpenAITextProviderOptions,
+>
+  extends
+    OpenAIClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {
   /**
    * The mid-conversation channels (`additional_tools` and a mid-conversation
    * `developer` message) of the models that have them. When absent, they are
@@ -81,10 +90,19 @@ type ResolveInputModalities<TModel extends string> =
     ? OpenAIModelInputModalitiesByName[TModel]
     : readonly ['text', 'image', 'audio']
 
-/** The reasoning levels of a model, for `chat({ reasoning })`. `never`: none. */
+/**
+ * The reasoning levels of a model, for `chat({ reasoning })`. `never`: none.
+ * A reasoning model takes the sampling options only with `reasoning: 'off'`.
+ * `openAIModelRejectsSamplingParams` uses the same rule at runtime. A model
+ * that it matches by name only has no sampling options in its type.
+ */
 type ResolveReasoning<TModel extends string> =
   TModel extends keyof OpenAIModelReasoningByName
-    ? OpenAIModelReasoningByName[TModel]
+    ? TModel extends `${string}-chat-latest`
+      ? OpenAIModelReasoningByName[TModel]
+      : OpenAIModelReasoningByName[TModel] & {
+          offOnlyOptions: OpenAIReasoningSamplingKeys
+        }
     : never
 
 /**
@@ -140,8 +158,10 @@ export class OpenAITextAdapter<
     | MidConversationChannels
     | undefined = undefined
 
-  constructor(config: OpenAITextConfig, model: TModel) {
-    super(model, 'openai', new OpenAI(config), config)
+  constructor(config: OpenAITextConfig<TProviderOptions>, model: TModel) {
+    const { defaultModelOptions: _defaultModelOptions, ...clientConfig } =
+      config
+    super(model, 'openai', createOpenAIClient(clientConfig), config)
     // On by default only on OpenAI's own API: a proxy or a gateway (a
     // `baseURL`, a `fetch`, or the SDK's OPENAI_BASE_URL env var) may not
     // pass the changes. The option wins.
@@ -278,7 +298,7 @@ export function createOpenaiChat<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<OpenAITextConfig, 'apiKey'>,
+  config?: Omit<OpenAITextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): OpenAITextAdapter<TModel> {
   return new OpenAITextAdapter({ apiKey, ...config }, model)
 }
@@ -309,7 +329,7 @@ export function createOpenaiChat<
  */
 export function openaiText<TModel extends (typeof OPENAI_CHAT_MODELS)[number]>(
   model: TModel,
-  config?: Omit<OpenAITextConfig, 'apiKey'>,
+  config?: Omit<OpenAITextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): OpenAITextAdapter<TModel> {
   const apiKey = getOpenAIApiKeyFromEnv()
   return createOpenaiChat(model, apiKey, config)

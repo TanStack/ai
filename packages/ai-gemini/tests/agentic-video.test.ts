@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { chat } from '@tanstack/ai'
+import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import type { AdapterYieldChunk, ModelMessage } from '@tanstack/ai'
 import { GeminiTextAdapter } from '../src/adapters/text'
 
@@ -11,8 +12,7 @@ const mocks = vi.hoisted(() => ({
   interactionsCreateSpy: vi.fn(),
 }))
 
-vi.mock('@google/genai', async () => {
-  const actual = await vi.importActual<any>('@google/genai')
+vi.mock('../src/client', () => {
   const { generateContentStreamSpy, interactionsCreateSpy } = mocks
   class MockGoogleGenAI {
     public models = { generateContentStream: generateContentStreamSpy }
@@ -21,7 +21,11 @@ vi.mock('@google/genai', async () => {
     }
     constructor(_options: { apiKey: string }) {}
   }
-  return { ...actual, GoogleGenAI: MockGoogleGenAI }
+  return {
+    createGoogleGenAI: (
+      options: ConstructorParameters<typeof MockGoogleGenAI>[0],
+    ) => new MockGoogleGenAI(options),
+  }
 })
 
 const createStream = (chunks: Array<Record<string, unknown>>) =>
@@ -54,6 +58,7 @@ describe.each(['gemini-3.8-flash', 'gemini-3.7-flash'] as const)(
 
     it('routes processing:"agentic" video parts through the Interactions API', async () => {
       mocks.interactionsCreateSpy.mockResolvedValue({
+        status: 'completed',
         output_text: 'A guitar is played in a store.',
       })
 
@@ -102,6 +107,89 @@ describe.each(['gemini-3.8-flash', 'gemini-3.7-flash'] as const)(
 
       expect(mocks.generateContentStreamSpy).toHaveBeenCalledTimes(1)
       expect(mocks.interactionsCreateSpy).not.toHaveBeenCalled()
+    })
+
+    it.each(['failed', 'cancelled', 'budget_exceeded'] as const)(
+      'emits only RUN_ERROR, with usage, when the interaction is %s',
+      async (status) => {
+        mocks.interactionsCreateSpy.mockResolvedValue({
+          id: 'int-1',
+          status,
+          output_text: '',
+          usage: { total_input_tokens: 7, total_tokens: 7 },
+        })
+
+        const adapter = new GeminiTextAdapter({ apiKey: 'k' }, model)
+        const chunks = await collect(
+          adapter.chatStream({
+            threadId: 'thread-1',
+            model,
+            messages: [videoMessage({ processing: 'agentic' })],
+            logger: resolveDebugOption(false),
+          }),
+        )
+
+        expect(chunks.map((c) => c.type)).toEqual(['RUN_ERROR'])
+        expect(chunks[0]).toMatchObject({
+          code: status,
+          message: expect.stringContaining(status),
+          usage: { promptTokens: 7, totalTokens: 7 },
+        })
+      },
+    )
+
+    it('reports an incomplete interaction as finishReason "length"', async () => {
+      mocks.interactionsCreateSpy.mockResolvedValue({
+        status: 'incomplete',
+        output_text: 'A guitar is',
+      })
+
+      const adapter = new GeminiTextAdapter({ apiKey: 'k' }, model)
+      const chunks = await collect(
+        adapter.chatStream({
+          threadId: 'thread-1',
+          model,
+          messages: [videoMessage({ processing: 'agentic' })],
+          logger: resolveDebugOption(false),
+        }),
+      )
+
+      expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
+        finishReason: 'length',
+      })
+    })
+
+    it('reports the interaction usage on RUN_FINISHED', async () => {
+      mocks.interactionsCreateSpy.mockResolvedValue({
+        status: 'completed',
+        output_text: 'ok',
+        usage: {
+          total_input_tokens: 7,
+          total_output_tokens: 2,
+          total_thought_tokens: 4,
+          total_tokens: 13,
+        },
+      })
+
+      const adapter = new GeminiTextAdapter({ apiKey: 'k' }, model)
+      const chunks = await collect(
+        adapter.chatStream({
+          threadId: 'thread-1',
+          model,
+          messages: [videoMessage({ processing: 'agentic' })],
+          logger: resolveDebugOption(false),
+        }),
+      )
+
+      expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
+        usage: {
+          promptTokens: 7,
+          // Output plus thought tokens. The reported total stays.
+          completionTokens: 6,
+          totalTokens: 13,
+          completionTokensDetails: { reasoningTokens: 4 },
+        },
+      })
     })
   },
 )

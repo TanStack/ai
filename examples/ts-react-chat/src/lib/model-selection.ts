@@ -10,6 +10,7 @@ export type Provider =
   | 'bedrock'
   | 'byteplus'
   | 'cloudflare'
+  | 'zai'
 
 export interface ModelOption {
   provider: Provider
@@ -32,9 +33,6 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
   { provider: 'openai', model: 'gpt-5.2', label: 'OpenAI - GPT-5.2' },
   { provider: 'openai', model: 'gpt-5.2-pro', label: 'OpenAI - GPT-5.2 Pro' },
   { provider: 'openai', model: 'gpt-5.1', label: 'OpenAI - GPT-5.1' },
-  { provider: 'openai', model: 'gpt-5', label: 'OpenAI - GPT-5' },
-  { provider: 'openai', model: 'gpt-5-mini', label: 'OpenAI - GPT-5 Mini' },
-  { provider: 'openai', model: 'gpt-5-nano', label: 'OpenAI - GPT-5 Nano' },
   { provider: 'openai', model: 'gpt-4.1', label: 'OpenAI - GPT-4.1' },
   { provider: 'openai', model: 'gpt-4o', label: 'OpenAI - GPT-4o' },
   { provider: 'openai', model: 'gpt-4o-mini', label: 'OpenAI - GPT-4o Mini' },
@@ -42,8 +40,8 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
   // Cloudflare Workers AI. `provider/model` ids route through AI Gateway.
   {
     provider: 'cloudflare',
-    model: '@cf/zai-org/glm-5.3-flash',
-    label: 'Cloudflare - GLM 5.3 Flash',
+    model: '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+    label: 'Cloudflare - DeepSeek V4.1 Flash',
   },
   {
     provider: 'cloudflare',
@@ -55,6 +53,12 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
     model: 'openai/gpt-5.5',
     label: 'Cloudflare Gateway - GPT-5.5',
   },
+
+  // Z.AI direct API. BYOK key from the browser, ZAI_API_KEY in .env as fallback.
+  { provider: 'zai', model: 'glm-5.3', label: 'Z.AI - GLM-5.3' },
+  { provider: 'zai', model: 'glm-5.3-flash', label: 'Z.AI - GLM-5.3 Flash' },
+  { provider: 'zai', model: 'glm-5.2', label: 'Z.AI - GLM-5.2' },
+  { provider: 'zai', model: 'glm-4.7', label: 'Z.AI - GLM-4.7' },
 
   // Anthropic
   {
@@ -71,11 +75,6 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
     provider: 'anthropic',
     model: 'claude-sonnet-4-6',
     label: 'Anthropic - Claude Sonnet 4.6',
-  },
-  {
-    provider: 'anthropic',
-    model: 'claude-sonnet-4-5',
-    label: 'Anthropic - Claude Sonnet 4.5',
   },
   {
     provider: 'anthropic',

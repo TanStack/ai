@@ -3,6 +3,7 @@ import fs from 'fs'
 import http from 'http'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { isDeepStrictEqual } from 'node:util'
 import { EventStreamCodec } from '@smithy/eventstream-codec'
 import type { Mountable } from '@copilotkit/aimock'
 
@@ -48,6 +49,10 @@ export default async function globalSetup() {
   // pattern above.
   mock.mount('/v1/text-to-speech', elevenLabsTTSMount())
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
+  mock.mount('/tts/bytes', cartesiaTTSMount())
+  mock.mount('/stt', cartesiaSTTMount())
+  // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
+  mock.mount('/v1/live/sessions', openaiLiveMount())
 
   // Gemini TTS hits the standard Gemini generateContent endpoint
   // (POST /v1beta/models/{model}:generateContent) with
@@ -167,6 +172,10 @@ export default async function globalSetup() {
   mock.mount('/openai-responses-usage', openaiResponsesUsageMount())
   mock.mount('/provider-search-openai', openaiProviderSearchMount())
   mock.mount('/provider-search-gemini', geminiProviderSearchMount())
+  // Google Search beside a function tool on Gemini 3. Answers like the
+  // Gemini API: the flag is required, and the second step must send the
+  // signed toolCall/toolResponse parts back around the function call.
+  mock.mount('/gemini-server-tools', geminiServerToolsMount())
 
   // Bedrock Converse prompt caching. aimock cannot replay the Converse
   // `vnd.amazon.eventstream` protocol, so this mount encodes the frames itself
@@ -174,6 +183,11 @@ export default async function globalSetup() {
   // which request sections ended with a `cachePoint` block and answers with
   // Bedrock's cache usage counters; the companion spec asserts both.
   mock.mount('/bedrock-converse-cache', bedrockConverseCacheMount())
+  mock.mount(
+    '/bedrock-converse-incomplete-stream',
+    bedrockConverseIncompleteStreamMount(),
+  )
+  mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
   // endpoint, so this mount hand-crafts a `/v1/decisions` response with valid
@@ -185,12 +199,27 @@ export default async function globalSetup() {
   // Gateway adapter keeps only the origin of its baseURL, so that mount sits on
   // the real evaluate path. Both answer only requests carrying the
   // `x-evaluate-http-status` header and fall through otherwise.
+  // embed() abort: `/v1/embeddings` never answers, and `/status` reports
+  // whether the client closed the request. The embedding-abort spec checks
+  // that `embed({ timeout })` cancels the real HTTP request.
+  mock.mount('/embedding-abort', embeddingAbortMount())
+
   mock.mount('/evaluate-http-status', evaluateHttpStatusMount())
   mock.mount('/v4/ai/evaluation-model', evaluateHttpStatusMount())
+
+  // OpenAI's transcription streaming protocol is not synthesized by aimock.
+  // Keep this on a dedicated base URL so all other audio requests continue to
+  // use aimock's native transcription fixture.
+  mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
   // `/v1/decisions` with a refusal plus usage for the evaluate-refusal spec.
   mock.mount('/evaluate-refusal', evaluateRefusalMount())
+
+  // aimock has no Gemini Decisions API route, so this mount answers
+  // `/v1beta/decisions` with a happy-path choice/score/boolean answer plus
+  // Gemini-shaped usage for the evaluate-gemini spec.
+  mock.mount('/evaluate-gemini', geminiDecisionsMount())
 
   // BytePlus. Ark (chat, Seedream image, Seedance video) serves its whole data
   // plane under /api/v3, and Seed Speech (TTS/ASR) mounts its own endpoints at
@@ -335,6 +364,151 @@ function geminiTTSMount(): Mountable {
           },
         }),
       )
+      return true
+    },
+  }
+}
+
+function openaiTranscriptionStreamMount(): Mountable {
+  const pendingCompletions = new Map<string, () => void>()
+  const closedByClient = new Map<string, boolean>()
+  const closedWhilePending = new Map<string, boolean>()
+  // ponytail: only tests that POST /hold wait for /release. Other callers finish.
+  const held = new Set<string>()
+
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (pathname === '/status' && req.method === 'GET') {
+        const testId = new URL(req.url ?? '', 'http://x').searchParams.get(
+          'testId',
+        )
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            closedByClient: closedByClient.get(testId ?? '') ?? false,
+            closedWhilePending: closedWhilePending.get(testId ?? '') ?? false,
+            pending: pendingCompletions.has(testId ?? ''),
+          }),
+        )
+        return true
+      }
+
+      if (
+        (pathname === '/hold' || pathname === '/release') &&
+        req.method === 'POST'
+      ) {
+        const testId = req.headers['x-test-id']
+        if (pathname === '/hold') {
+          if (typeof testId === 'string') held.add(testId)
+          res.statusCode = 204
+          res.end()
+          return true
+        }
+        const release =
+          typeof testId === 'string'
+            ? pendingCompletions.get(testId)
+            : undefined
+        if (typeof testId === 'string') held.delete(testId)
+        if (release) {
+          release()
+          res.statusCode = 204
+        } else {
+          res.statusCode = 404
+        }
+        res.end()
+        return true
+      }
+
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST') {
+        return false
+      }
+
+      const body = await readBody(req)
+      const boundary = req.headers['content-type']?.match(
+        /boundary=(?:"([^"]+)"|([^;]+))/i,
+      )
+      const boundaryValue = boundary?.[1] ?? boundary?.[2]?.trim()
+      const streamPart = boundaryValue
+        ? body
+            .split(`--${boundaryValue}`)
+            .find((part) =>
+              /Content-Disposition: form-data;\s*name="stream"/i.test(part),
+            )
+        : undefined
+      const streamValue = streamPart?.split('\r\n\r\n', 2)[1]?.trim()
+      const text = 'I would like to buy a Fender Stratocaster please'
+      const testId = req.headers['x-test-id']
+      let completion: Promise<void> | undefined
+      if (
+        streamValue === 'true' &&
+        typeof testId === 'string' &&
+        held.has(testId)
+      ) {
+        closedByClient.set(testId, false)
+        closedWhilePending.set(testId, false)
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            closedByClient.set(testId, true)
+            closedWhilePending.set(testId, pendingCompletions.has(testId))
+          }
+        })
+        completion = new Promise<void>((resolve) => {
+          const release = () => {
+            clearTimeout(timeout)
+            if (pendingCompletions.get(testId) === release) {
+              pendingCompletions.delete(testId)
+            }
+            resolve()
+          }
+          const timeout = setTimeout(release, 15_000)
+          pendingCompletions.set(testId, release)
+        })
+      }
+
+      res.statusCode = 200
+      if (streamValue !== 'true') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ text }))
+        return true
+      }
+
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      const events = [
+        {
+          type: 'transcript.text.delta',
+          delta: 'I would like to buy a ',
+        },
+        {
+          type: 'transcript.text.delta',
+          delta: 'Fender Stratocaster please',
+        },
+        {
+          type: 'transcript.text.done',
+          text,
+          usage: {
+            type: 'tokens',
+            input_tokens: 8,
+            output_tokens: 7,
+            total_tokens: 15,
+          },
+        },
+      ]
+
+      for (const [index, event] of events.entries()) {
+        if (index > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+        if (event.type === 'transcript.text.done') await completion
+        if (res.destroyed) return true
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+      }
+      res.end()
       return true
     },
   }
@@ -725,10 +899,7 @@ const TINY_PNG_BASE64 =
  * status } }`) so a validation failure surfaces as the actual missing/extra
  * field in the adapter's thrown error message, not a generic 500.
  */
-function rejectGeminiImageRequest(
-  res: http.ServerResponse,
-  message: string,
-): true {
+function rejectGeminiRequest(res: http.ServerResponse, message: string): true {
   res.statusCode = 400
   res.setHeader('Content-Type', 'application/json')
   res.end(
@@ -811,32 +982,29 @@ function geminiNativeImageMount(): Mountable {
 
       const body = await readJsonRequestBody(req)
       if (!body) {
-        return rejectGeminiImageRequest(res, 'Malformed JSON body.')
+        return rejectGeminiRequest(res, 'Malformed JSON body.')
       }
 
       const model = body.model
       if (typeof model !== 'string' || !NATIVE_IMAGE_MODELS.has(model)) {
-        return rejectGeminiImageRequest(
+        return rejectGeminiRequest(
           res,
           `Unexpected image model ${JSON.stringify(model)}.`,
         )
       }
 
       if (body.stream !== false) {
-        return rejectGeminiImageRequest(res, 'stream must be false.')
+        return rejectGeminiRequest(res, 'stream must be false.')
       }
 
       const format = asRecord(body.response_format)
       if (!format || format.type !== 'image') {
-        return rejectGeminiImageRequest(
-          res,
-          'response_format.type must be "image".',
-        )
+        return rejectGeminiRequest(res, 'response_format.type must be "image".')
       }
 
       const leaked = ROOT_FORBIDDEN.find((name) => name in body)
       if (leaked) {
-        return rejectGeminiImageRequest(
+        return rejectGeminiRequest(
           res,
           `Field "${leaked}" reached the Interactions image request.`,
         )
@@ -847,7 +1015,7 @@ function geminiNativeImageMount(): Mountable {
         ? GENERATION_FORBIDDEN.find((name) => name in generationConfig)
         : undefined
       if (leakedGeneration) {
-        return rejectGeminiImageRequest(
+        return rejectGeminiRequest(
           res,
           `Field "${leakedGeneration}" reached generation_config.`,
         )
@@ -860,7 +1028,7 @@ function geminiNativeImageMount(): Mountable {
 
       if (isEdit) {
         if (inputHasImage(body.input)) {
-          return rejectGeminiImageRequest(
+          return rejectGeminiRequest(
             res,
             'A chained edit must not resend an image block.',
           )
@@ -875,13 +1043,13 @@ function geminiNativeImageMount(): Mountable {
           setting.type !== 'dangerous_content' ||
           setting.threshold !== 'block_only_high'
         ) {
-          return rejectGeminiImageRequest(
+          return rejectGeminiRequest(
             res,
             'safety_settings must be [{ type: "dangerous_content", threshold: "block_only_high" }].',
           )
         }
         if (generationConfig?.thinking_level !== 'low') {
-          return rejectGeminiImageRequest(
+          return rejectGeminiRequest(
             res,
             'generation_config.thinking_level must be "low".',
           )
@@ -890,13 +1058,13 @@ function geminiNativeImageMount(): Mountable {
         const aspectRatio = format.aspect_ratio
         const imageSize = format.image_size
         if (aspectRatio !== EXPECTED_ASPECT_RATIO) {
-          return rejectGeminiImageRequest(
+          return rejectGeminiRequest(
             res,
             `${model}: response_format.aspect_ratio must be "${EXPECTED_ASPECT_RATIO}", got ${JSON.stringify(aspectRatio)}.`,
           )
         }
         if (imageSize !== EXPECTED_FLASH_IMAGE_SIZE) {
-          return rejectGeminiImageRequest(
+          return rejectGeminiRequest(
             res,
             `${model}: response_format.image_size must be "${EXPECTED_FLASH_IMAGE_SIZE}", got ${JSON.stringify(imageSize)}.`,
           )
@@ -1063,7 +1231,7 @@ function geminiOmniVideoMount(): Mountable {
             id: JOB_ID,
             object: 'interaction',
             status: 'in_progress',
-            model: 'gemini-omni-1.1-flash',
+            model: 'gemini-omni-1.2-flash',
           }),
         )
         return true
@@ -1078,7 +1246,7 @@ function geminiOmniVideoMount(): Mountable {
             id: pollMatch[1],
             object: 'interaction',
             status: 'completed',
-            model: 'gemini-omni-1.1-flash',
+            model: 'gemini-omni-1.2-flash',
             usage: {
               total_input_tokens: 12,
               total_output_tokens: 57920,
@@ -1117,7 +1285,7 @@ function geminiOmniVideoMount(): Mountable {
  * there). The standard Gemini adapter's agentic path calls the non-streaming
  * `interactions.create()` and reads `output_text`; aimock's native handler
  * would stream SSE instead. This returns a completed JSON interaction with the
- * text the spec asserts on.
+ * text the spec asserts on, or a `failed` interaction for the failure marker.
  */
 function geminiVideoUnderstandingMount(): Mountable {
   return {
@@ -1134,17 +1302,24 @@ function geminiVideoUnderstandingMount(): Mountable {
       const body = await readJsonRequestBody(req)
       const model =
         typeof body?.model === 'string' ? body.model : 'gemini-3.7-flash'
+      // A request body carrying a `[video-understanding-failed]` marker gets a
+      // `failed` interaction with no output.
+      const failed = JSON.stringify(body ?? {}).includes(
+        '[video-understanding-failed]',
+      )
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           id: 'aimock-vu-1',
           object: 'interaction',
-          status: 'completed',
+          status: failed ? 'failed' : 'completed',
           model,
-          output_text:
-            'The video shows a guitar being played in a music store. A ' +
-            'musician demonstrates the instrument with a bright, clear tone.',
+          ...(!failed && {
+            output_text:
+              'The video shows a guitar being played in a music store. A ' +
+              'musician demonstrates the instrument with a bright, clear tone.',
+          }),
         }),
       )
       return true
@@ -1175,9 +1350,9 @@ const FAKE_AUDIO_BY_FORMAT: Record<string, Buffer> = {
 
 /**
  * Minimal RIFF/WAV container: a 44-byte header describing 16-bit mono PCM at
- * 24 kHz, followed by silence.
+ * the requested sample rate, followed by silence.
  */
-function buildSilentWav(): Buffer {
+function buildSilentWav(sampleRate = 24000): Buffer {
   const samples = Buffer.alloc(64)
   const header = Buffer.alloc(44)
   header.write('RIFF', 0, 'ascii')
@@ -1187,8 +1362,8 @@ function buildSilentWav(): Buffer {
   header.writeUInt32LE(16, 16) // PCM chunk size
   header.writeUInt16LE(1, 20) // format: PCM
   header.writeUInt16LE(1, 22) // channels
-  header.writeUInt32LE(24000, 24) // sample rate
-  header.writeUInt32LE(24000 * 2, 28) // byte rate
+  header.writeUInt32LE(sampleRate, 24) // sample rate
+  header.writeUInt32LE(sampleRate * 2, 28) // byte rate
   header.writeUInt16LE(2, 32) // block align
   header.writeUInt16LE(16, 34) // bits per sample
   header.write('data', 36, 'ascii')
@@ -1657,6 +1832,79 @@ function byteplusASRMount(): Mountable {
               },
             ],
           },
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/** Validate Cartesia speech requests and return audio in the requested format. */
+function cartesiaTTSMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const body = await readJsonRequestBody(req)
+      const output = asRecord(body?.output_format)
+      if (
+        body?.model_id !== 'sonic-3.6' ||
+        body.transcript !== 'welcome to the guitar store' ||
+        typeof body.voice !== 'string' ||
+        (output?.container !== 'mp3' &&
+          output?.container !== 'wav' &&
+          output?.container !== 'raw') ||
+        req.headers['cartesia-version'] !== '2026-08-14'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cartesia speech request')
+      }
+      res.statusCode = 200
+      const format = output.container === 'raw' ? 'pcm' : output.container
+      res.setHeader(
+        'Content-Type',
+        format === 'mp3' ? 'audio/mpeg' : `audio/${format}`,
+      )
+      res.end(
+        format === 'wav' ? buildSilentWav(44100) : FAKE_AUDIO_BY_FORMAT[format],
+      )
+      return true
+    },
+  }
+}
+
+/** Validate Cartesia transcription uploads and return a fixed transcript. */
+function cartesiaSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const contentType = req.headers['content-type'] ?? ''
+      let form: FormData
+      try {
+        form = await new Response(Buffer.concat(chunks), {
+          headers: { 'content-type': contentType },
+        }).formData()
+      } catch {
+        return rejectVoiceRequest(res, 'Invalid Cartesia transcription request')
+      }
+      const file = form.get('file')
+      if (
+        !(file instanceof File) ||
+        !Buffer.from(await file.arrayBuffer()).equals(Buffer.from('Hello')) ||
+        form.get('model') !== 'ink-whisper' ||
+        req.headers['cartesia-version'] !== '2026-08-14'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cartesia transcription request')
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          type: 'transcript',
+          text: 'I would like to buy a Fender Stratocaster please',
+          request_id: 'cartesia-e2e',
+          language: 'en',
+          duration: 2.4,
         }),
       )
       return true
@@ -2191,6 +2439,101 @@ function geminiProviderSearchMount(): Mountable {
   }
 }
 
+function geminiServerToolsMount(): Mountable {
+  const toolCall = {
+    toolCall: {
+      id: 'search_1',
+      toolType: 'GOOGLE_SEARCH_WEB',
+      args: { queries: ['caucus news'] },
+    },
+    thoughtSignature: 'c2lnLXNlYXJjaA==',
+  }
+  const functionCall = {
+    functionCall: {
+      id: 'call_1',
+      name: 'lookup_caucus',
+      args: { county: 'Salt Lake' },
+    },
+  }
+  const toolResponse = {
+    toolResponse: {
+      id: 'search_1',
+      toolType: 'GOOGLE_SEARCH_WEB',
+      response: { results: ['Caucus night is Tuesday'] },
+    },
+    thoughtSignature: 'c2lnLXJlc3BvbnNl',
+  }
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith(':streamGenerateContent')
+      ) {
+        return false
+      }
+      const body = await readJsonRequestBody(req)
+      if (
+        asRecord(body?.toolConfig)?.includeServerSideToolInvocations !== true
+      ) {
+        return rejectGeminiRequest(
+          res,
+          'Please enable tool_config.include_server_side_tool_invocations to use Built-in tools with Function calling.',
+        )
+      }
+      const contents = Array.isArray(body?.contents) ? body.contents : []
+      const modelTurn = contents
+        .map(asRecord)
+        .find((content) => content?.role === 'model')
+      const sent = Array.isArray(modelTurn?.parts)
+        ? modelTurn.parts.map(asRecord)
+        : []
+      let parts: Array<unknown>
+      if (!modelTurn) {
+        parts = [toolCall, functionCall, toolResponse]
+      } else if (
+        sent.length !== 3 ||
+        !sent[0]?.toolCall ||
+        sent[0].thoughtSignature !== toolCall.thoughtSignature ||
+        !sent[1]?.functionCall ||
+        !sent[2]?.toolResponse ||
+        sent[2].thoughtSignature !== toolResponse.thoughtSignature
+      ) {
+        return rejectGeminiRequest(
+          res,
+          'Function call is missing a thought_signature in functionCall parts.',
+        )
+      } else {
+        parts = [{ text: 'Caucus night is Tuesday at the library.' }]
+      }
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.end(
+        `data: ${JSON.stringify({
+          candidates: [
+            {
+              content: { role: 'model', parts },
+              finishReason: 'STOP',
+              index: 0,
+            },
+          ],
+          usageMetadata: {
+            promptTokenCount: 1,
+            candidatesTokenCount: 1,
+            totalTokenCount: 2,
+          },
+        })}\n\n`,
+      )
+      return true
+    },
+  }
+}
+
 /**
  * Mounts the OpenAI Decisions `/v1/decisions` response for the
  * `evaluate-usage-on-failure` spec: valid usage, but a `queue` answer whose
@@ -2261,6 +2604,80 @@ function evaluateHttpStatusMount(): Mountable {
 }
 
 /**
+ * Answers `POST /v1/live/sessions` with a fixed GPT-Live SDP answer and keeps
+ * each request body. `GET /v1/live/sessions/requests` returns the bodies.
+ * The adapter cannot send an `X-Test-Id` header, so the spec finds its body
+ * by the SDP offer that it sent.
+ */
+function openaiLiveMount(): Mountable {
+  const bodies: Array<Record<string, unknown> | undefined> = []
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method === 'GET' && pathname === '/requests') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify(bodies))
+        return true
+      }
+      if (req.method !== 'POST' || pathname !== '/') return false
+      bodies.push(await readJsonRequestBody(req))
+      res.statusCode = 201
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          session: { id: 'sess_e2e' },
+          transport: { type: 'webrtc', sdp: 'v=0 answer-e2e' },
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
+ * Never answers `POST /v1/embeddings`, and records per `X-Test-Id` whether the
+ * client closed that request before a reply. `GET /status?testId=` reads it.
+ */
+function embeddingAbortMount(): Mountable {
+  const closedByClient = new Map<string, boolean>()
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method === 'GET' && pathname === '/status') {
+        const testId = new URL(req.url ?? '', 'http://x').searchParams.get(
+          'testId',
+        )
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            closedByClient: closedByClient.get(testId ?? '') ?? false,
+          }),
+        )
+        return true
+      }
+      if (req.method !== 'POST' || pathname !== '/v1/embeddings') return false
+      const testId = String(req.headers['x-test-id'] ?? '')
+      closedByClient.set(testId, false)
+      await drainBody(req)
+      res.on('close', () => {
+        if (!res.writableEnded) closedByClient.set(testId, true)
+      })
+      // Safety net so a broken client cannot hold the socket forever.
+      setTimeout(() => {
+        if (!res.writableEnded) res.end()
+      }, 30_000).unref()
+      return true
+    },
+  }
+}
+
+/**
  * Mounts the OpenAI Decisions `/v1/decisions` response with a `refusal` answer
  * and billed usage. The OpenAI evaluate adapter turns it into an
  * `EvaluateError` with code `refusal`.
@@ -2288,6 +2705,56 @@ function evaluateRefusalMount(): Mountable {
             output_tokens: 5,
             output_tokens_details: { reasoning_tokens: 0 },
             total_tokens: 45,
+          },
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
+ * Mounts the Gemini Decisions `/v1beta/decisions` response for the
+ * `evaluate-gemini` spec: a choice, a score, and a boolean answer plus the
+ * endpoint's `total_*` usage shape (output tokens are always 0). The Gemini
+ * evaluate adapter maps these to the unified `decide()` result.
+ */
+function geminiDecisionsMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method !== 'POST' || pathname !== '/v1beta/decisions') {
+        return false
+      }
+      await drainBody(req)
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          model: 'gemini-decision-1',
+          answers: {
+            queue: {
+              type: 'choice',
+              choice: 'billing',
+              probabilities: { billing: 0.82, tech: 0.12, sales: 0.06 },
+              confidence: 0.88,
+            },
+            urgency: {
+              type: 'score',
+              score: 1.5,
+              legend: { '0': 'low', '1': 'medium', '2': 'high' },
+              probabilities: { '0': 0.1, '1': 0.4, '2': 0.5 },
+              confidence: 0.77,
+            },
+            refund: { type: 'noul', noul: 0.93 },
+          },
+          usage: {
+            total_input_tokens: 48,
+            total_output_tokens: 0,
+            total_tokens: 48,
           },
         }),
       )
@@ -2424,6 +2891,75 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   })
 }
 
+const utf8 = new TextEncoder()
+const converseCodec = new EventStreamCodec(
+  (bytes) => new TextDecoder().decode(bytes),
+  (text) => utf8.encode(text),
+)
+/** One `vnd.amazon.eventstream` frame of a Converse stream. */
+const converseFrame = (eventType: string, payload: unknown): Buffer =>
+  Buffer.from(
+    converseCodec.encode({
+      headers: {
+        ':event-type': { type: 'string', value: eventType },
+        ':message-type': { type: 'string', value: 'event' },
+        ':content-type': { type: 'string', value: 'application/json' },
+      },
+      body: utf8.encode(JSON.stringify(payload)),
+    }),
+  )
+
+/**
+ * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
+ * whose input is not finished, then ends the body with no `messageStop`, as
+ * when a proxy drops the stream. `/complete/...` closes the call and sends
+ * `messageStop` too.
+ */
+function bedrockConverseIncompleteStreamMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
+        pathname,
+      )?.[1]
+      if (req.method !== 'POST' || !scenario) return false
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 0,
+          delta: { text: 'partial' },
+        }),
+      )
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(
+        converseFrame('contentBlockStart', {
+          contentBlockIndex: 1,
+          start: { toolUse: { toolUseId: 'tooluse_1', name: 'lookup' } },
+        }),
+      )
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 1,
+          delta: { toolUse: { input: '{"query": "par' } },
+        }),
+      )
+      if (scenario === 'complete') {
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 1,
+            delta: { toolUse: { input: 'is"}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 1 }))
+        res.write(converseFrame('messageStop', { stopReason: 'tool_use' }))
+      }
+      res.end()
+      return true
+    },
+  }
+}
+
 /**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
@@ -2432,22 +2968,6 @@ function readBody(req: http.IncomingMessage): Promise<string> {
  * on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
-  const utf8 = new TextEncoder()
-  const codec = new EventStreamCodec(
-    (bytes) => new TextDecoder().decode(bytes),
-    (text) => utf8.encode(text),
-  )
-  const frame = (eventType: string, payload: unknown): Buffer =>
-    Buffer.from(
-      codec.encode({
-        headers: {
-          ':event-type': { type: 'string', value: eventType },
-          ':message-type': { type: 'string', value: 'event' },
-          ':content-type': { type: 'string', value: 'application/json' },
-        },
-        body: utf8.encode(JSON.stringify(payload)),
-      }),
-    )
   const endsWithCachePoint = (blocks: unknown): boolean => {
     if (!Array.isArray(blocks) || blocks.length === 0) return false
     const last: unknown = blocks[blocks.length - 1]
@@ -2471,6 +2991,8 @@ function bedrockConverseCacheMount(): Mountable {
       const toolConfig = body.toolConfig as { tools?: unknown } | undefined
       const messages = body.messages as Array<{ content?: unknown }> | undefined
       const observed = {
+        requestMetadata: body.requestMetadata,
+        serviceTier: body.serviceTier,
         tools: endsWithCachePoint(toolConfig?.tools),
         system: endsWithCachePoint(body.system),
         lastMessage: endsWithCachePoint(
@@ -2480,18 +3002,18 @@ function bedrockConverseCacheMount(): Mountable {
 
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
-      res.write(frame('messageStart', { role: 'assistant' }))
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
       res.write(
-        frame('contentBlockDelta', {
+        converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
           delta: { text: JSON.stringify(observed) },
         }),
       )
-      res.write(frame('contentBlockStop', { contentBlockIndex: 0 }))
-      res.write(frame('messageStop', { stopReason: 'end_turn' }))
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(converseFrame('messageStop', { stopReason: 'end_turn' }))
       // Values from a real cache hit: inputTokens is the uncached remainder.
       res.write(
-        frame('metadata', {
+        converseFrame('metadata', {
           usage: {
             inputTokens: 3,
             outputTokens: 4,
@@ -2503,6 +3025,96 @@ function bedrockConverseCacheMount(): Mountable {
         }),
       )
       res.end()
+      return true
+    },
+  }
+}
+
+/** Validate the Bedrock Rerank wire format before serving stateless result pages. */
+function bedrockRerankMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST' || pathname !== '/rerank') return false
+      const body = await readJsonRequestBody(req)
+      const config = asRecord(
+        asRecord(body?.rerankingConfiguration)?.bedrockRerankingConfiguration,
+      )
+      const modelArn = asRecord(config?.modelConfiguration)?.modelArn
+      const count = config?.numberOfResults
+      const token = body?.nextToken
+      const authorization = req.headers.authorization ?? ''
+      const modelAllowed =
+        modelArn ===
+          'arn:aws:bedrock:us-west-2::foundation-model/cohere.rerank-v3-5:0' ||
+        modelArn ===
+          'arn:aws:bedrock:us-west-2::foundation-model/amazon.rerank-v1:0'
+      const expectedBody = {
+        queries: [{ type: 'TEXT', textQuery: { text: 'talk about rain' } }],
+        sources: [
+          '{"id":"sun","text":"sunny day at the beach"}',
+          '{"id":"rain","text":"rainy afternoon in the city"}',
+          '{"id":"snow","text":"snow in the mountains"}',
+        ].map((text) => ({
+          type: 'INLINE',
+          inlineDocumentSource: { type: 'TEXT', textDocument: { text } },
+        })),
+        rerankingConfiguration: {
+          type: 'BEDROCK_RERANKING_MODEL',
+          bedrockRerankingConfiguration: {
+            modelConfiguration: { modelArn },
+            numberOfResults: count,
+          },
+        },
+        ...(token === undefined ? {} : { nextToken: token }),
+      }
+      res.setHeader('Content-Type', 'application/json')
+      if (
+        !modelAllowed ||
+        (count !== 1 && count !== 3) ||
+        (token !== undefined &&
+          ((token !== 'rain-page-2' && token !== 'rain-page-3') ||
+            count !== 3)) ||
+        !isDeepStrictEqual(body, expectedBody) ||
+        !authorization.startsWith(
+          'AWS4-HMAC-SHA256 Credential=AKIA_BEDROCK_E2E/',
+        ) ||
+        !authorization.includes('/us-west-2/bedrock/aws4_request') ||
+        !authorization.includes('x-test-id') ||
+        !req.headers['x-test-id'] ||
+        !/^[a-f0-9]{64}$/.test(String(req.headers['x-amz-content-sha256'])) ||
+        req.headers['content-type'] !== 'application/json'
+      ) {
+        res.statusCode = 400
+        res.end(
+          JSON.stringify({
+            message: 'Invalid Bedrock rerank request or signing scope',
+          }),
+        )
+        return true
+      }
+      res.setHeader(
+        'x-amzn-requestid',
+        token ? token.replace('rain-', 'rerank-') : 'rerank-page-1',
+      )
+      if (token === 'rain-page-2') {
+        res.end(JSON.stringify({ results: [], nextToken: 'rain-page-3' }))
+        return true
+      }
+      res.end(
+        JSON.stringify(
+          token
+            ? {
+                results: [
+                  { index: 2, relevanceScore: 0.3 },
+                  { index: 0, relevanceScore: 0.1 },
+                ],
+              }
+            : {
+                results: [{ index: 1, relevanceScore: 0.98 }],
+                ...(count === 3 ? { nextToken: 'rain-page-2' } : {}),
+              },
+        ),
+      )
       return true
     },
   }

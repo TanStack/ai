@@ -1,4 +1,6 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
+  AnyTool,
   DefaultMessageMetadataByModality,
   JSONSchema,
   MidConversationChannels,
@@ -129,6 +131,13 @@ export interface TextAdapter<
   readonly midConversationChannels?: MidConversationChannels | undefined
 
   /**
+   * Default `modelOptions` for every call made with this adapter. `chat()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
+
+  /**
    * @internal Type-only properties for inference. Not assigned at runtime.
    */
   '~types': {
@@ -228,6 +237,19 @@ export interface TextAdapter<
   combinedStructuredOutputSource?: (
     modelOptions?: TProviderOptions | undefined,
   ) => 'text' | 'event'
+
+  /**
+   * Undo a provider rewrite of tool arguments before the input check.
+   * Strict mode returns `null` for an omitted optional field. The live
+   * stream undoes that on `TOOL_CALL_END`. History rebuilt from
+   * `TOOL_CALL_ARGS` still has the `null`, so a resume calls this first.
+   * Omit it when the adapter does not rewrite arguments.
+   */
+  normalizeToolInput?: (
+    toolName: string,
+    input: unknown,
+    tools: ReadonlyArray<AnyTool> | undefined,
+  ) => unknown
 }
 
 /**
@@ -292,9 +314,15 @@ export abstract class BaseTextAdapter<
   }
 
   protected config: TextAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: TextAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: TextAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

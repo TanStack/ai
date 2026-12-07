@@ -3,7 +3,7 @@ import {
   createCloudflareIsolateDriver,
   type CloudflareIsolateDriverConfig,
 } from '../src/isolate-driver'
-import type { ToolBinding } from '@tanstack/ai-code-mode'
+import type { ToolBinding } from '@tanstack/ai-isolate'
 import type { ExecuteRequest, ExecuteResponse } from '../src/types'
 
 const WORKER_URL = 'https://code-mode.example.com'
@@ -558,5 +558,33 @@ describe('createCloudflareIsolateDriver', () => {
       expect(result.error?.message).toContain('disposed')
       expect(fetchMock).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('execute abort signal', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('passes the signal to the worker request', async () => {
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason),
+          )
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const driver = createCloudflareIsolateDriver({ workerUrl: WORKER_URL })
+    const context = await driver.createContext({ bindings: {} })
+    const controller = new AbortController()
+    const pending = context.execute('return 1', { signal: controller.signal })
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(fetchMock.mock.calls[0]![1]?.signal).toBe(controller.signal)
+    controller.abort()
+    const result = await pending
+    expect(result.success).toBe(false)
+    expect(result.error?.name).toBe('AbortError')
   })
 })

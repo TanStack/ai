@@ -1,5 +1,8 @@
-import OpenAI from 'openai'
-import { OpenAIBaseResponsesTextAdapter } from '@tanstack/openai-base'
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
+import {
+  OpenAIBaseResponsesTextAdapter,
+  createOpenAIClient,
+} from '@tanstack/openai-base'
 import {
   NEON_MODEL_INPUT_MODALITIES,
   NEON_MODEL_REASONING,
@@ -17,8 +20,13 @@ import type { ResolveInputModalities, ResolveReasoning } from './text'
 import type { NeonClientConfig } from '../utils/client'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 
-export interface NeonResponsesTextConfig
-  extends NeonClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface NeonResponsesTextConfig<
+  TProviderOptions = NeonResponsesProviderOptions,
+>
+  extends
+    NeonClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Neon AI Gateway adapter for the OpenAI Responses route
@@ -44,12 +52,18 @@ export class NeonResponsesTextAdapter<
   /** The output cap on this route, for `summarize({ maxLength })`. */
   readonly maxTokensKey = 'max_output_tokens'
 
-  constructor(config: NeonResponsesTextConfig, model: TModel) {
+  constructor(
+    {
+      defaultModelOptions,
+      ...config
+    }: NeonResponsesTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     super(
       model,
       'neon',
-      new OpenAI(withNeonDefaults(config, 'responses')),
-      config,
+      createOpenAIClient(withNeonDefaults(config, 'responses')),
+      { ...config, defaultModelOptions },
     )
   }
 

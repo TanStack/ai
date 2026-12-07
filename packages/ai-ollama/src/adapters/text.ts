@@ -54,7 +54,7 @@ export type OllamaTextModel =
 type ResolveModelOptions<TModel extends string> =
   TModel extends keyof OllamaChatModelOptionsByName
     ? OllamaChatModelOptionsByName[TModel]
-    : Omit<ChatRequest, 'think'>
+    : Omit<ChatRequest, 'think' | 'model'>
 
 /**
  * The reasoning levels of a model, for `chat({ reasoning })`. A model name
@@ -94,6 +94,18 @@ function ollamaThink(
     return { think: value }
   }
   return {}
+}
+
+/** Configuration for the Ollama text adapter. */
+export interface OllamaTextConfig<
+  TModel extends string = string,
+> extends OllamaClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveModelOptions<TModel>
 }
 
 export interface OllamaTextAdapterOptions {
@@ -143,10 +155,19 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private readonly clientConfig: OllamaClientConfig | undefined
 
   constructor(
-    hostOrClientOrConfig: string | Ollama | OllamaClientConfig | undefined,
+    hostOrClientOrConfig:
+      | string
+      | Ollama
+      | OllamaTextConfig<TModel>
+      | undefined,
     model: TModel,
   ) {
-    super({}, model)
+    const config =
+      typeof hostOrClientOrConfig === 'object' &&
+      !('chat' in hostOrClientOrConfig)
+        ? hostOrClientOrConfig
+        : undefined
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     if (
       typeof hostOrClientOrConfig === 'string' ||
       hostOrClientOrConfig === undefined
@@ -157,9 +178,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       // Ollama client instance (has a chat method)
       this.client = hostOrClientOrConfig
     } else {
-      // OllamaClientConfig object
-      this.clientConfig = hostOrClientOrConfig
-      this.client = createOllamaClient(hostOrClientOrConfig)
+      // OllamaTextConfig object
+      const { defaultModelOptions: _defaults, ...clientConfig } =
+        hostOrClientOrConfig
+      this.clientConfig = clientConfig
+      this.client = createOllamaClient(clientConfig)
     }
   }
 
@@ -175,7 +198,16 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const send = wrapFetch ? wrapFetch(fetch) : fetch
     return createOllamaClient(
       this.clientConfig,
-      signal ? (input, init) => send(input, { ...init, signal }) : send,
+      // Keep the stream's own signal too, so its abort() still ends the request.
+      signal
+        ? (input, init) =>
+            send(input, {
+              ...init,
+              signal: init?.signal
+                ? AbortSignal.any([init.signal, signal])
+                : signal,
+            })
+        : send,
     )
   }
 
@@ -194,18 +226,34 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         ...mappedOptions,
         stream: true,
       })
-      for await (const chunk of this.processOllamaStreamChunks(
-        response,
-        options,
-        logger,
-      )) {
-        yield {
-          ...chunk,
-          metadata: {
-            ...chunk.metadata,
-            tanstack: { ...tanstackMetadata(chunk), source },
-          },
+      // ponytail: an injected client has no per-call signal, so stop this
+      // stream with its own abort(). It cannot cancel before the headers.
+      const signal = this.clientConfig ? undefined : options.request?.signal
+      const onAbort = () => response.abort()
+      if (signal?.aborted) onAbort()
+      else signal?.addEventListener('abort', onAbort, { once: true })
+      let ended = false
+      try {
+        for await (const chunk of this.processOllamaStreamChunks(
+          response,
+          options,
+          logger,
+        )) {
+          yield {
+            ...chunk,
+            metadata: {
+              ...chunk.metadata,
+              tanstack: { ...tanstackMetadata(chunk), source },
+            },
+          }
         }
+        ended = true
+      } finally {
+        // chat() reuses one signal for every agent-loop step.
+        signal?.removeEventListener('abort', onAbort)
+        // A consumer that stops early does not abort the request in `ollama`,
+        // with or without a caller signal, so stop it here.
+        if (!ended) response.abort()
       }
     } catch (error: unknown) {
       const errorPayload = toRunErrorPayload(
@@ -245,6 +293,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const { logger } = chatOptions
 
     const mappedOptions = this.mapCommonOptionsToOllama(chatOptions)
+    let usage: ReturnType<typeof buildOllamaUsage>
 
     try {
       logger.request(
@@ -257,6 +306,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         stream: false,
         format: outputSchema,
       })
+      usage = buildOllamaUsage(response)
 
       // A response cut off at the output cap is a truncated JSON document;
       // report it before the parse error (issue #1426).
@@ -281,7 +331,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       return {
         data: parsed,
         rawText,
-        usage: buildOllamaUsage(response),
+        usage,
       }
     } catch (error: unknown) {
       const err = error as Error
@@ -289,8 +339,12 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         error,
         source: 'ollama.structuredOutput',
       })
-      throw new Error(
-        `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
+      // The model already ran, so the error keeps the usage for the caller.
+      throw Object.assign(
+        new Error(
+          `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
+        ),
+        usage && { usage },
       )
     }
   }
@@ -329,11 +383,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
 
       const handleToolCall = (toolCall: ToolCall): Array<AdapterYieldChunk> => {
         const actualToolCall = toolCall as ToolCall & {
-          id: string
-          function: { index: number }
+          id?: string
+          function: { index?: number }
         }
         const toolCallId =
-          actualToolCall.id || `${actualToolCall.function.name}_${Date.now()}`
+          actualToolCall.id || generateId(actualToolCall.function.name)
         const events: Array<AdapterYieldChunk> = []
 
         // Emit TOOL_CALL_START if not already emitted for this tool call
@@ -432,7 +486,12 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           threadId,
           model: chunk.model,
           timestamp: Date.now(),
-          finishReason: toolCallsEmitted.size > 0 ? 'tool_calls' : 'stop',
+          finishReason:
+            chunk.done_reason === 'length'
+              ? 'length'
+              : toolCallsEmitted.size > 0
+                ? 'tool_calls'
+                : 'stop',
           // usage is optional under exactOptionalPropertyTypes; omit the key
           // entirely when Ollama reported no token counts.
           ...(finishUsage && { usage: finishUsage }),
@@ -650,7 +709,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
  */
 export function createOllamaChat<TModel extends string>(
   model: TModel,
-  hostOrConfig?: string | OllamaClientConfig,
+  hostOrConfig?: string | OllamaTextConfig<TModel>,
 ): OllamaTextAdapter<TModel> {
   return new OllamaTextAdapter(hostOrConfig, model)
 }
@@ -661,7 +720,8 @@ export function createOllamaChat<TModel extends string>(
  */
 export function ollamaText<TModel extends string>(
   model: TModel,
+  config?: Pick<OllamaTextConfig<TModel>, 'defaultModelOptions'>,
 ): OllamaTextAdapter<TModel> {
   const host = getOllamaHostFromEnv()
-  return new OllamaTextAdapter(host, model)
+  return new OllamaTextAdapter({ host, ...config }, model)
 }

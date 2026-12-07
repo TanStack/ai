@@ -39,6 +39,12 @@ export interface GrokTranscriptionConfig {
   baseURL?: string
   /** Additional headers to merge into every request (e.g., test IDs). */
   defaultHeaders?: Record<string, string>
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: GrokTranscriptionProviderOptions
 }
 
 /**
@@ -76,8 +82,11 @@ export class GrokTranscriptionAdapter<
   private readonly baseURL: string
   private readonly defaultHeaders: Record<string, string>
 
-  constructor(config: GrokTranscriptionConfig, model: TModel) {
-    super(model, config)
+  constructor(
+    { defaultModelOptions, ...config }: GrokTranscriptionConfig,
+    model: TModel,
+  ) {
+    super(model, { ...config, defaultModelOptions })
     this.apiKey = config.apiKey
     this.baseURL = (config.baseURL ?? DEFAULT_GROK_BASE_URL).replace(/\/+$/, '')
     this.defaultHeaders = config.defaultHeaders ?? {}
@@ -106,6 +115,7 @@ export class GrokTranscriptionAdapter<
           Authorization: `Bearer ${this.apiKey}`,
         },
         body: form,
+        signal: options.abortSignal,
       })
 
       if (!response.ok) {

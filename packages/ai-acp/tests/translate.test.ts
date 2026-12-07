@@ -220,7 +220,7 @@ describe('translateAcpStream', () => {
     expect(chunks[5]).toMatchObject({ content: 'found it' })
   })
 
-  it('streams in_progress tool_call_update args after the tool is opened', async () => {
+  it('sends the args from a later in_progress update before TOOL_CALL_END', async () => {
     const chunks = await collect([
       session,
       {
@@ -255,12 +255,122 @@ describe('translateAcpStream', () => {
       },
       done,
     ])
-    const argChunks = chunks.filter((c) => c.type === 'TOOL_CALL_ARGS')
-    expect(argChunks).toHaveLength(2)
-    expect(argChunks[1]).toMatchObject({
+    const toolChunks = chunks.filter((c) => c.type.startsWith('TOOL_CALL_'))
+    expect(toolChunks.map((c) => c.type)).toEqual([
+      'TOOL_CALL_START',
+      'TOOL_CALL_ARGS',
+      'TOOL_CALL_END',
+      'TOOL_CALL_RESULT',
+    ])
+    expect(toolChunks[1]).toMatchObject({
       toolCallId: 'tc-stream',
       args: JSON.stringify({ title: 'list_dir', target_directory: '.' }),
     })
+    expect(toolChunks[2]).toMatchObject({
+      input: { title: 'list_dir', target_directory: '.' },
+    })
+  })
+
+  it('treats a null rawInput like an omitted one and keeps the call open', async () => {
+    const chunks = await collect([
+      session,
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-null',
+          title: 'list_dir',
+          kind: 'list_dir',
+          status: 'in_progress',
+          rawInput: null,
+        },
+      },
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call_update',
+          toolCallId: 'tc-null',
+          status: 'in_progress',
+          rawInput: null,
+        },
+      },
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call_update',
+          toolCallId: 'tc-null',
+          status: 'in_progress',
+          rawInput: { target_directory: '.' },
+        },
+      },
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call_update',
+          toolCallId: 'tc-null',
+          status: 'completed',
+          rawOutput: 'ok',
+        },
+      },
+      done,
+    ])
+    const toolChunks = chunks.filter((c) => c.type.startsWith('TOOL_CALL_'))
+    expect(toolChunks.map((c) => c.type)).toEqual([
+      'TOOL_CALL_START',
+      'TOOL_CALL_ARGS',
+      'TOOL_CALL_END',
+      'TOOL_CALL_RESULT',
+    ])
+    expect(toolChunks[1]).toMatchObject({
+      args: JSON.stringify({ title: 'list_dir', target_directory: '.' }),
+    })
+  })
+
+  it('closes a call opened without input when it resolves or is interrupted', async () => {
+    const chunks = await collect([
+      session,
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-resolved',
+          title: 'read_file',
+          kind: 'read',
+          status: 'pending',
+        },
+      },
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call_update',
+          toolCallId: 'tc-resolved',
+          status: 'completed',
+          rawOutput: 'contents',
+        },
+      },
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'tc-interrupted',
+          title: 'run',
+          kind: 'execute',
+          status: 'in_progress',
+        },
+      },
+      done,
+    ])
+    for (const id of ['tc-resolved', 'tc-interrupted']) {
+      const types = chunks
+        .filter((c) => 'toolCallId' in c && c.toolCallId === id)
+        .map((c) => c.type)
+      expect(types).toEqual([
+        'TOOL_CALL_START',
+        'TOOL_CALL_ARGS',
+        'TOOL_CALL_END',
+        'TOOL_CALL_RESULT',
+      ])
+    }
   })
 
   it('opens a synthetic pair for a tool_call_update with an unknown id', async () => {
@@ -358,6 +468,85 @@ describe('translateAcpStream', () => {
       { kind: 'done', stopReason: 'refusal' },
     ])
     expect(chunks.at(-1)).toMatchObject({ type: 'RUN_ERROR', code: 'refusal' })
+  })
+
+  it('puts usage on the refusal RUN_ERROR', async () => {
+    const chunks = await collect([
+      session,
+      {
+        kind: 'done',
+        stopReason: 'refusal',
+        usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
+      },
+    ])
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      code: 'refusal',
+      usage: { promptTokens: 50, completionTokens: 10, totalTokens: 60 },
+    })
+  })
+
+  it('maps cachedWriteTokens to cacheWriteTokens', async () => {
+    const chunks = await collect([
+      session,
+      {
+        kind: 'done',
+        stopReason: 'end_turn',
+        usage: {
+          inputTokens: 50,
+          outputTokens: 10,
+          totalTokens: 60,
+          cachedReadTokens: 20,
+          cachedWriteTokens: 7,
+        },
+      },
+    ])
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_FINISHED',
+      usage: {
+        promptTokensDetails: { cachedTokens: 20, cacheWriteTokens: 7 },
+      },
+    })
+  })
+
+  it('keeps the session cost of the last usage_update in providerUsageDetails', async () => {
+    const chunks = await collect([
+      session,
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'usage_update',
+          used: 900,
+          size: 200000,
+          cost: { amount: 0.01, currency: 'USD' },
+        },
+      },
+      {
+        kind: 'update',
+        update: {
+          sessionUpdate: 'usage_update',
+          used: 1200,
+          size: 200000,
+          cost: { amount: 0.03, currency: 'USD' },
+        },
+      },
+      {
+        kind: 'done',
+        stopReason: 'end_turn',
+        usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
+      },
+    ])
+    const finished = chunks.at(-1)
+    expect(finished).toMatchObject({
+      type: 'RUN_FINISHED',
+      usage: {
+        providerUsageDetails: {
+          sessionCost: { amount: 0.03, currency: 'USD' },
+        },
+      },
+    })
+    // The session total includes earlier turns, so it is not the run cost.
+    expect(finished).not.toHaveProperty('usage.cost')
   })
 
   it('reports usage from the prompt response when present', async () => {

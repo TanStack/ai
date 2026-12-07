@@ -181,7 +181,7 @@ Versions: Vercel AI SDK `ai@7.x` and TanStack AI 1.0.
 | Compaction | - | `@tanstack/ai-compaction` middleware |
 | MCP client | `@ai-sdk/mcp` (stable) | `@tanstack/ai-mcp`: multi-server pools, generated types, lazy tools, managed lifecycle |
 | MCP Apps | `experimental_MCPAppRenderer` (React only) | React, Preact, and a framework-agnostic bridge |
-| Code Mode | Experimental `@ai-sdk/code-mode` (QuickJS, Node 22+) | 6 isolate drivers: Node, QuickJS WASM, QuickJS Bun, Cloudflare, Daytona, E2B |
+| Code Mode | Experimental `@ai-sdk/code-mode` (QuickJS, Node 22+) | 7 isolate drivers: Node, QuickJS WASM, QuickJS Bun, child process, Cloudflare, Daytona, E2B |
 | Coding agents | Experimental `HarnessAgent`, centered on Vercel Sandbox | Claude Code, Codex, OpenCode, Grok Build, and any ACP agent, on local process, Docker, Daytona, E2B, Vercel, Cloudflare, Sprites, and more |
 | Durable agent runs | Workflow SDK on Vercel | Detach, journal, takeover, and reaper on any sandbox provider |
 | Computer use | Provider-hosted computer-use tools | Provider-agnostic, with local, Playwright, and sandbox drivers |
@@ -190,7 +190,7 @@ Versions: Vercel AI SDK `ai@7.x` and TanStack AI 1.0.
 | Speech and transcription | Marked experimental | Stable. Word timestamps and diarization |
 | Music and sound effects | - | `generateAudio()` |
 | Live worlds and live video | - | Reactor and World Labs adapters |
-| Realtime voice | Experimental `experimental_useRealtime` | Stable: OpenAI, Grok, ElevenLabs |
+| Realtime voice | Experimental `experimental_useRealtime` | Stable: OpenAI, Gemini, Grok, ElevenLabs |
 | Devtools | `devToolsMiddleware` and a local inspector (server, dev only) | In-app panel for the server and the client |
 
 To move an app, start with [Migration from Vercel AI SDK](../migration/migration-from-vercel-ai).

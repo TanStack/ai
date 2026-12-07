@@ -67,6 +67,7 @@ export type {
   UnboundInterrupt,
   InterruptItemStatus,
   ToolApprovalInterrupt,
+  ServerToolApprovalInterrupt,
   ClientContextOptionFromTools,
   ChatResumeState,
   ChatRequestBody,
@@ -110,6 +111,7 @@ export type {
   TranscriptionGenerateInput,
   SummarizeGenerateInput,
   VideoGenerateInput,
+  Model3dGenerateInput,
   GenerationRestoredResult,
 } from './generation-types'
 export { GENERATION_EVENTS } from './generation-types'
@@ -159,6 +161,7 @@ export type {
   RunFinishedOutcome,
 } from '@tanstack/ai/client'
 export type {
+  RealtimeClientBaseOptions,
   RealtimeClientOptions,
   RealtimeClientState,
   RealtimeStateChangeCallback,
@@ -174,7 +177,10 @@ export {
   webSocket,
   StreamTruncatedError,
   DurableStreamIncompleteError,
+  StreamHttpError,
   StreamReconnectLimitError,
+  createReconnectTracker,
+  type ReconnectTracker,
   type ConnectConnectionAdapter,
   type ChatHydrateOptions,
   type ChatHydrationResult,
@@ -185,6 +191,7 @@ export {
   type ReconnectOptions,
   type ResumableConnectConnectionAdapter,
   type RunAgentInputContext,
+  type ChatRunConfig,
   type StreamConnectionHandlers,
   type SubscribeConnectionAdapter,
   type WebSocketConnectionOptions,

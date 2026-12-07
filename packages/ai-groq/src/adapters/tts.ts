@@ -1,11 +1,12 @@
-import OpenAI from 'openai'
 import { BaseTTSAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { arrayBufferToBase64, generateId } from '@tanstack/ai-utils'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { getGroqApiKeyFromEnv, withGroqDefaults } from '../utils/client'
 import { validateAudioInput } from '../audio/audio-provider-options'
 import type { TTSOptions, TTSResult } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type { GroqTTSModel } from '../model-meta'
 import type { GroqTTSProviderOptions } from '../audio/tts-provider-options'
 import type { GroqClientConfig } from '../utils/client'
@@ -13,15 +14,22 @@ import type { GroqClientConfig } from '../utils/client'
 /**
  * Configuration for Groq TTS adapter
  */
-export interface GroqTTSConfig extends GroqClientConfig {}
+export interface GroqTTSConfig extends GroqClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: GroqTTSProviderOptions
+}
 
 /**
  * Groq Text-to-Speech Adapter
  *
  * Tree-shakeable adapter for Groq TTS functionality. Groq exposes an
  * OpenAI-compatible `/audio/speech` endpoint, so the adapter drives it with
- * the OpenAI SDK via a `baseURL` override (the same pattern as the Groq text
- * adapter).
+ * an OpenAI-compatible client via a `baseURL` override (the same pattern as
+ * the Groq text adapter).
  *
  * Supports `canopylabs/orpheus-v1-english` and
  * `canopylabs/orpheus-arabic-saudi`.
@@ -39,11 +47,14 @@ export class GroqTTSAdapter<TModel extends GroqTTSModel> extends BaseTTSAdapter<
 > {
   readonly name = 'groq' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
-  constructor(config: GroqTTSConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(withGroqDefaults(config))
+  constructor(
+    { defaultModelOptions, ...config }: GroqTTSConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withGroqDefaults(config))
   }
 
   async generateSpeech(
@@ -70,7 +81,9 @@ export class GroqTTSAdapter<TModel extends GroqTTSModel> extends BaseTTSAdapter<
         `activity=tts provider=${this.name} model=${model} format=${request.response_format ?? 'default'} voice=${request.voice}`,
         { provider: this.name, model },
       )
-      const response = await this.client.audio.speech.create(request)
+      const response = await this.client.audio.speech.create(request, {
+        signal: options.abortSignal,
+      })
 
       const arrayBuffer = await response.arrayBuffer()
       const base64 = arrayBufferToBase64(arrayBuffer)

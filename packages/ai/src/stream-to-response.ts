@@ -9,6 +9,7 @@ import { notifyRunDisconnected } from './delivery-disconnect'
 import { resolveResumeRunId } from './stream-durability'
 import { EventType } from './types'
 import { toWireChunk } from './strip-to-spec-middleware'
+import { tanstackMetadata } from './utilities/merge-metadata'
 import {
   isDurabilityBatchedCustom,
   stripDurabilityBatchHint,
@@ -31,7 +32,7 @@ export { resolveResumeRunId } from './stream-durability'
  * The result of a run that was read to the end, such as `chat({ stream: false })`.
  */
 export interface ChatResult {
-  /** Concatenated TEXT_MESSAGE_CONTENT deltas. */
+  /** The text of the run. The text of a subagent that a tool call started is left out. */
   text: string
   /** Every chunk the run produced, in order. */
   chunks: Array<StreamChunk>
@@ -40,8 +41,10 @@ export interface ChatResult {
 /**
  * Read a StreamChunk async iterable to the end and return its text and chunks.
  *
- * `text` joins the deltas of every TEXT_MESSAGE_CONTENT event. `chunks` keeps
- * every chunk in order, so tool calls and interrupt outcomes are not lost.
+ * `text` joins the TEXT_MESSAGE_CONTENT deltas of the run, and of a subagent
+ * that the router picked. The text of a subagent that a tool call started is
+ * left out. `chunks` keeps every chunk in order, so subagent text, tool calls
+ * and interrupt outcomes are not lost.
  *
  * @param stream - AsyncIterable of StreamChunks from chat()
  * @returns A {@link ChatResult} with the joined text and every chunk.
@@ -60,6 +63,8 @@ export interface ChatResult {
 export async function streamToText(stream: AsyncIterable<StreamChunk>) {
   let text = ''
   const chunks: Array<StreamChunk> = []
+  // The subagents that the router picked. They answer the turn.
+  const routed = new Set<string>()
 
   for await (const chunk of stream) {
     if (chunk.type === 'RUN_ERROR') {
@@ -67,7 +72,20 @@ export async function streamToText(stream: AsyncIterable<StreamChunk>) {
     }
 
     chunks.push(chunk)
-    if (chunk.type === 'TEXT_MESSAGE_CONTENT' && chunk.delta) {
+    if (chunk.type === 'SUBAGENT_STARTED') {
+      // A pick of a routed child answers for that child.
+      if (
+        chunk.parentToolCallId === undefined &&
+        (chunk.parentSubagentRunId === undefined ||
+          routed.has(chunk.parentSubagentRunId))
+      ) {
+        routed.add(chunk.subagentRunId)
+      }
+    } else if (
+      chunk.type === 'TEXT_MESSAGE_CONTENT' &&
+      chunk.delta &&
+      (!chunk.subagentRunId || routed.has(chunk.subagentRunId))
+    ) {
       text += chunk.delta
     }
   }
@@ -665,6 +683,24 @@ export const RUN_ACCEPTED_EVENT = 'run.accepted'
  * The returned `getId` maps each forwarded chunk to the exact opaque offset
  * returned by the durability adapter for the SSE `id:` line.
  */
+/**
+ * True when a chunk ends the durable run. An intermediate `tool_calls`
+ * `RUN_FINISHED` without an interrupt or loop stop continues in a later model
+ * turn, so the durable log is not terminal yet.
+ */
+function isFinalRunTerminal(chunk: StreamChunk): boolean {
+  if (chunk.type === 'RUN_ERROR') return true
+  if (chunk.type !== 'RUN_FINISHED') return false
+  if (chunk.outcome?.type === 'interrupt') return true
+  const tanstack = tanstackMetadata(chunk)
+  if (tanstack?.loopStopped === true) return true
+  const finishReason =
+    'finishReason' in chunk && chunk.finishReason !== undefined
+      ? chunk.finishReason
+      : tanstack?.finishReason
+  return finishReason !== 'tool_calls'
+}
+
 export function durableStreamSource<TOffset extends string>(
   stream: AsyncIterable<StreamChunk>,
   durability: StreamDurability<TOffset>,
@@ -756,16 +792,11 @@ export function durableStreamSource<TOffset extends string>(
         validateOffset(offset)
         idByChunk.set(chunk, offset)
       })
-      if (
-        toForward.some(
-          (chunk) =>
-            chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR',
-        )
-      ) {
+      if (toForward.some(isFinalRunTerminal)) {
         terminalPersisted = true
       }
       for (const chunk of toForward) {
-        if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
+        if (isFinalRunTerminal(chunk)) {
           terminalForwarded = true
         }
         yield chunk

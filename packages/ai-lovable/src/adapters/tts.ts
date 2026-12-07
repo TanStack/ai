@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { BaseTTSAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { arrayBufferToBase64, generateId } from '@tanstack/ai-utils'
@@ -9,11 +9,19 @@ import {
 } from '../utils/client'
 import type { TTSOptions, TTSResult } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
+import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type { LovableTTSModel } from '../model-meta'
 import type { LovableTTSProviderOptions } from '../audio/tts-provider-options'
 import type { LovableClientConfig } from '../utils/client'
 
-export interface LovableTTSConfig extends LovableClientConfig {}
+export interface LovableTTSConfig extends LovableClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: LovableTTSProviderOptions
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   mp3: 'audio/mpeg',
@@ -29,11 +37,14 @@ export class LovableTTSAdapter<
 > extends BaseTTSAdapter<TModel, LovableTTSProviderOptions> {
   readonly name = 'lovable' as const
 
-  protected client: OpenAI
+  protected client: OpenAIClientLike
 
-  constructor(config: LovableTTSConfig, model: TModel) {
-    super(model, {})
-    this.client = new OpenAI(withLovableDefaults(config))
+  constructor(
+    { defaultModelOptions, ...config }: LovableTTSConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(withLovableDefaults(config))
   }
 
   async generateSpeech(

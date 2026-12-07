@@ -3,6 +3,7 @@ import { resolveConfigFromEnv } from '../utils/config'
 import { CloudflareTextAdapter } from './text'
 import type { InferTextProviderOptions } from '@tanstack/ai/adapters'
 import type {
+  CloudflareAdapterConfig,
   CloudflareConfigInput,
   CloudflareTextConfig,
   CloudflareTextRestConfig,
@@ -19,7 +20,10 @@ export function createCloudflareSummarize<
   TModel extends CloudflareSummarizeModel,
 >(
   model: TModel,
-  config: CloudflareTextConfig,
+  config: CloudflareAdapterConfig<
+    CloudflareTextConfig,
+    InferTextProviderOptions<CloudflareTextAdapter<TModel>>
+  >,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<CloudflareTextAdapter<TModel>>
@@ -37,10 +41,18 @@ export function createCloudflareSummarize<
  */
 export function cloudflareSummarize<TModel extends CloudflareSummarizeModel>(
   model: TModel,
-  config?: CloudflareConfigInput<CloudflareTextRestConfig>,
+  config?: CloudflareAdapterConfig<
+    CloudflareConfigInput<CloudflareTextRestConfig>,
+    InferTextProviderOptions<CloudflareTextAdapter<TModel>>
+  >,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<CloudflareTextAdapter<TModel>>
 > {
-  return createCloudflareSummarize(model, resolveConfigFromEnv(config))
+  // resolveConfigFromEnv returns a binding config as is, so re-attach the
+  // defaults the way cloudflareText does.
+  return createCloudflareSummarize(model, {
+    ...resolveConfigFromEnv(config),
+    defaultModelOptions: config?.defaultModelOptions,
+  })
 }

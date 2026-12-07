@@ -7,10 +7,13 @@
 
 import { aiEventClient } from '@tanstack/ai-event-client'
 import { streamGenerationResult } from '../stream-generation-result.js'
+import { withDefaultModelOptions } from '../default-model-options'
 import { resolveDebugOption } from '../../logger/resolve'
+import { readErrorUsage } from '../../utilities/ag-ui-usage'
 import {
   applyGenerationResultTransforms,
   createGenerationContext,
+  runFailedGenerationUsage,
   runGenerationAbort,
   runGenerationError,
   runGenerationFinish,
@@ -275,6 +278,8 @@ export function generateSpeech<
 async function runGenerateSpeech<
   TAdapter extends TTSAdapter<string, TTSProviderOptions<TAdapter>>,
 >(options: TTSActivityOptions<TAdapter, boolean>): Promise<TTSResult> {
+  // Merge the adapter defaults once here, so middleware, devtools events and
+  // the adapter all read the same value.
   const {
     adapter,
     stream: _stream,
@@ -285,7 +290,7 @@ async function runGenerateSpeech<
     timeout,
     abortSignal: callerAbortSignal,
     ...rest
-  } = options
+  } = withDefaultModelOptions(options)
   const model = adapter.model
   const text = resolveSpeechText(adapter, rest)
   const requestId = createId('speech')
@@ -302,6 +307,7 @@ async function runGenerateSpeech<
 
   const mwCtx = createGenerationContext({
     requestId,
+    signal: abortControls.signal,
     activity: 'tts',
     provider: adapter.name,
     model,
@@ -317,7 +323,12 @@ async function runGenerateSpeech<
     createId,
   })
 
-  await runGenerationStart(middleware, mwCtx)
+  try {
+    await runGenerationStart(middleware, mwCtx)
+  } catch (error) {
+    abortControls.clear()
+    throw error
+  }
 
   aiEventClient.emit('speech:request:started', {
     requestId,
@@ -347,8 +358,10 @@ async function runGenerateSpeech<
       }),
       abortControls.signal,
     )
-    abortControls.clear()
-    const result = await applyGenerationResultTransforms(mwCtx, rawResult)
+    const result = await raceWithAbort(
+      applyGenerationResultTransforms(mwCtx, rawResult),
+      abortControls.signal,
+    )
     const duration = Date.now() - startTime
 
     aiEventClient.emit('speech:request:completed', {
@@ -385,6 +398,7 @@ async function runGenerateSpeech<
       usage: result.usage,
     })
 
+    abortControls.clear()
     return result
   } catch (error) {
     abortControls.clear()
@@ -399,6 +413,18 @@ async function runGenerateSpeech<
       modelOptions: rest.modelOptions as Record<string, unknown> | undefined,
       timestamp: Date.now(),
     })
+    // The provider can bill a call that then fails (no audio came back).
+    const usage = readErrorUsage(error)
+    if (usage) {
+      aiEventClient.emit('speech:usage', {
+        requestId,
+        model,
+        usage,
+        modelOptions: rest.modelOptions as Record<string, unknown> | undefined,
+        timestamp: Date.now(),
+      })
+      await runFailedGenerationUsage(middleware, mwCtx, usage, logger)
+    }
     if (isActivityAbortError(error, abortControls.signal)) {
       await runGenerationAbort(middleware, mwCtx, {
         reason: abortReasonMessage(error, abortControls.signal),
