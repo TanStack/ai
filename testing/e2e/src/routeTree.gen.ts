@@ -125,6 +125,7 @@ import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-c
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
+import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
 import { Route as ApiGeminiServerToolsWireRouteImport } from './routes/api.gemini-server-tools-wire'
 import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api.generation-persistence-resume'
@@ -179,6 +180,7 @@ import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
+import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
 import { Route as ApiMistralTruncatedToolCallRouteImport } from './routes/api.mistral-truncated-tool-call'
 import { Route as ApiMoonshotUsageDetailsRouteImport } from './routes/api.moonshot-usage-details'
 import { Route as ApiMotionRouteImport } from './routes/api.motion'
@@ -871,6 +873,12 @@ const ApiGeminiImageGaModelsRoute = ApiGeminiImageGaModelsRouteImport.update({
   path: '/api/gemini-image-ga-models',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGeminiInteractionsSystemPromptsWireRoute =
+  ApiGeminiInteractionsSystemPromptsWireRouteImport.update({
+    id: '/api/gemini-interactions-system-prompts-wire',
+    path: '/api/gemini-interactions-system-prompts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiNativeImageWireRoute =
   ApiGeminiNativeImageWireRouteImport.update({
     id: '/api/gemini-native-image-wire',
@@ -1146,6 +1154,12 @@ const ApiMistralStrictToolNullWireRoute =
   ApiMistralStrictToolNullWireRouteImport.update({
     id: '/api/mistral-strict-tool-null-wire',
     path: '/api/mistral-strict-tool-null-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiMistralSystemPromptsWireRoute =
+  ApiMistralSystemPromptsWireRouteImport.update({
+    id: '/api/mistral-system-prompts-wire',
+    path: '/api/mistral-system-prompts-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiMistralTruncatedToolCallRoute =
@@ -1724,6 +1738,7 @@ export interface FileRoutesByFullPath {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
+  '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -1778,6 +1793,7 @@ export interface FileRoutesByFullPath {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -1981,6 +1997,7 @@ export interface FileRoutesByTo {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
+  '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -2035,6 +2052,7 @@ export interface FileRoutesByTo {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -2239,6 +2257,7 @@ export interface FileRoutesById {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
+  '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -2293,6 +2312,7 @@ export interface FileRoutesById {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -2498,6 +2518,7 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
+    | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
     | '/api/generation-persistence-resume'
@@ -2552,6 +2573,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -2755,6 +2777,7 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
+    | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
     | '/api/generation-persistence-resume'
@@ -2809,6 +2832,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -3012,6 +3036,7 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
+    | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
     | '/api/generation-persistence-resume'
@@ -3066,6 +3091,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -3270,6 +3296,7 @@ export interface RootRouteChildren {
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
+  ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
   ApiGeminiServerToolsWireRoute: typeof ApiGeminiServerToolsWireRoute
   ApiGenerationPersistenceResumeRoute: typeof ApiGenerationPersistenceResumeRoute
@@ -3324,6 +3351,7 @@ export interface RootRouteChildren {
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
+  ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
   ApiMistralTruncatedToolCallRoute: typeof ApiMistralTruncatedToolCallRoute
   ApiMoonshotUsageDetailsRoute: typeof ApiMoonshotUsageDetailsRoute
   ApiMotionRoute: typeof ApiMotionRoute
@@ -4221,6 +4249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGeminiImageGaModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gemini-interactions-system-prompts-wire': {
+      id: '/api/gemini-interactions-system-prompts-wire'
+      path: '/api/gemini-interactions-system-prompts-wire'
+      fullPath: '/api/gemini-interactions-system-prompts-wire'
+      preLoaderRoute: typeof ApiGeminiInteractionsSystemPromptsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-native-image-wire': {
       id: '/api/gemini-native-image-wire'
       path: '/api/gemini-native-image-wire'
@@ -4597,6 +4632,13 @@ declare module '@tanstack/react-router' {
       path: '/api/mistral-strict-tool-null-wire'
       fullPath: '/api/mistral-strict-tool-null-wire'
       preLoaderRoute: typeof ApiMistralStrictToolNullWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mistral-system-prompts-wire': {
+      id: '/api/mistral-system-prompts-wire'
+      path: '/api/mistral-system-prompts-wire'
+      fullPath: '/api/mistral-system-prompts-wire'
+      preLoaderRoute: typeof ApiMistralSystemPromptsWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mistral-truncated-tool-call': {
@@ -5377,6 +5419,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
+  ApiGeminiInteractionsSystemPromptsWireRoute:
+    ApiGeminiInteractionsSystemPromptsWireRoute,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
   ApiGeminiServerToolsWireRoute: ApiGeminiServerToolsWireRoute,
   ApiGenerationPersistenceResumeRoute: ApiGenerationPersistenceResumeRoute,
@@ -5431,6 +5475,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
+  ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,
   ApiMistralTruncatedToolCallRoute: ApiMistralTruncatedToolCallRoute,
   ApiMoonshotUsageDetailsRoute: ApiMoonshotUsageDetailsRoute,
   ApiMotionRoute: ApiMotionRoute,
