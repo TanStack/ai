@@ -409,7 +409,16 @@ function buildInteractionsInput(
 /**
  * Configuration for Gemini text adapter
  */
-export interface GeminiTextConfig extends GeminiClientConfig {}
+export interface GeminiTextConfig<
+  TModel extends string = string,
+> extends GeminiClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
+}
 
 /**
  * Gemini-specific provider options for text/chat
@@ -491,8 +500,20 @@ export class GeminiTextAdapter<
   private readonly client: GeminiClient
   private readonly timeoutMs: number | undefined
 
-  constructor(config: GeminiTextConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTextConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'
@@ -626,8 +647,26 @@ export class GeminiTextAdapter<
         { signal: withHttpTimeout(options.request?.signal, this.timeoutMs) },
       )
 
-      const text = interaction.output_text ?? ''
       const usage = buildGeminiInteractionsUsage(interaction.usage)
+
+      // Only `completed` and `incomplete` (truncated) carry a result. Report
+      // every other status as an error, not as a successful `stop`.
+      if (
+        interaction.status !== 'completed' &&
+        interaction.status !== 'incomplete'
+      ) {
+        const message = `Gemini Interactions ${interaction.status}: the interaction ended without a usable response.`
+        logger.errors('gemini.interactionsStream non-success status', {
+          source: 'gemini.interactionsStream',
+          status: interaction.status,
+          interactionId: interaction.id,
+          usage,
+        })
+        yield structuredStreamError(options, message, interaction.status, usage)
+        return
+      }
+
+      const text = interaction.output_text ?? ''
       const responseMetadata = {
         tanstack: {
           ...(interaction.id && { responseId: interaction.id }),
@@ -674,7 +713,7 @@ export class GeminiTextAdapter<
         threadId,
         model,
         timestamp: Date.now(),
-        finishReason: 'stop',
+        finishReason: interaction.status === 'incomplete' ? 'length' : 'stop',
         ...(usage && { usage }),
       }
     } catch (error) {
@@ -1898,7 +1937,7 @@ function structuredStreamError(
 export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
   apiKey: string,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -1914,7 +1953,7 @@ export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
  */
 export function geminiText<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,

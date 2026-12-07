@@ -99,7 +99,14 @@ interface StreamedFunctionCallMetadata {
   pendingArguments?: string
 }
 
-export interface OpenRouterResponsesConfig extends SDKOptions {}
+export interface OpenRouterResponsesConfig extends SDKOptions {
+  /**
+   * Default `modelOptions` for every call, e.g. provider routing. `chat()`
+   * merges them under the call's `modelOptions`. A key the call sets
+   * replaces the default key in full.
+   */
+  defaultModelOptions?: OpenRouterResponsesTextProviderOptions
+}
 export type OpenRouterResponsesTextModels =
   (typeof OPENROUTER_CHAT_MODELS)[number]
 export type OpenRouterResponsesTextProviderOptions =
@@ -183,9 +190,10 @@ export class OpenRouterResponsesTextAdapter<
   private readonly sdkOptions: SDKOptions
 
   constructor(config: OpenRouterResponsesConfig, model: TModel) {
-    super({}, model)
-    this.sdkOptions = config
-    this.orClient = createOpenRouterResponsesClient(config)
+    const { defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
+    this.sdkOptions = sdkOptions
+    this.orClient = createOpenRouterResponsesClient(sdkOptions)
   }
 
   async *chatStream(
@@ -1508,6 +1516,22 @@ export class OpenRouterResponsesTextAdapter<
             )
             continue
           }
+          // A delta after this call's END (from args.done or the
+          // output_item.done backstop) would reach consumers as ARGS after
+          // END, and they would append it to arguments that END already
+          // reported as complete. Drop it so the finalized arguments stand.
+          if (metadata.ended) {
+            options.logger.errors(
+              `${this.name}.processStreamChunks late function_call_arguments.delta after TOOL_CALL_END`,
+              {
+                source: `${this.name}.processStreamChunks`,
+                toolCallId: metadata.callId,
+                itemId,
+                rawDelta: chunk.delta,
+              },
+            )
+            continue
+          }
           yield {
             type: EventType.TOOL_CALL_ARGS,
             toolCallId: metadata.callId,
@@ -2636,7 +2660,7 @@ export function createOpenRouterResponsesText<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<SDKOptions, 'apiKey'>,
+  config?: Omit<OpenRouterResponsesConfig, 'apiKey'>,
 ): OpenRouterResponsesTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   return new OpenRouterResponsesTextAdapter({ apiKey, ...config }, model)
 }
@@ -2645,7 +2669,7 @@ export function openRouterResponsesText<
   TModel extends OpenRouterResponsesTextModels,
 >(
   model: TModel,
-  config?: Omit<SDKOptions, 'apiKey'>,
+  config?: Omit<OpenRouterResponsesConfig, 'apiKey'>,
 ): OpenRouterResponsesTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   const apiKey = getOpenRouterApiKeyFromEnv()
   return createOpenRouterResponsesText(model, apiKey, config)

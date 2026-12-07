@@ -8,7 +8,12 @@ import type { GrokClientConfig } from '../utils/client'
 /**
  * Configuration for Grok summarize adapter
  */
-export interface GrokSummarizeConfig extends GrokClientConfig {}
+export interface GrokSummarizeConfig<
+  TModel extends GrokSummarizeModel = GrokSummarizeModel,
+> extends GrokClientConfig {
+  /** Default `modelOptions` for every call, as on the text adapter. */
+  defaultModelOptions?: InferTextProviderOptions<GrokTextAdapter<TModel>>
+}
 
 /** Model type for Grok summarization */
 export type GrokSummarizeModel = (typeof GROK_CHAT_MODELS)[number]
@@ -30,7 +35,7 @@ export type GrokSummarizeModel = (typeof GROK_CHAT_MODELS)[number]
 export function createGrokSummarize<TModel extends GrokSummarizeModel>(
   model: TModel,
   apiKey: string,
-  config?: Omit<GrokSummarizeConfig, 'apiKey'>,
+  config?: Omit<GrokSummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<GrokTextAdapter<TModel>>
@@ -68,7 +73,7 @@ export function createGrokSummarize<TModel extends GrokSummarizeModel>(
  */
 export function grokSummarize<TModel extends GrokSummarizeModel>(
   model: TModel,
-  config?: Omit<GrokSummarizeConfig, 'apiKey'>,
+  config?: Omit<GrokSummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<GrokTextAdapter<TModel>>

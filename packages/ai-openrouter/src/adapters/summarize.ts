@@ -2,7 +2,7 @@ import { ChatStreamSummarizeAdapter } from '@tanstack/ai/adapters'
 import { getOpenRouterApiKeyFromEnv } from '../utils'
 import { OpenRouterTextAdapter } from './text'
 import type { InferTextProviderOptions } from '@tanstack/ai/adapters'
-import type { OpenRouterConfig } from './text'
+import type { OpenRouterConfig, OpenRouterTextConfig } from './text'
 import type { OPENROUTER_CHAT_MODELS } from '../model-meta'
 
 export type OpenRouterTextModels = (typeof OPENROUTER_CHAT_MODELS)[number]
@@ -34,7 +34,7 @@ export interface OpenRouterSummarizeConfig extends OpenRouterConfig {
 export function createOpenRouterSummarize<TModel extends OpenRouterTextModels>(
   model: TModel,
   apiKey: string,
-  config?: Omit<OpenRouterConfig, 'apiKey'>,
+  config?: Omit<OpenRouterTextConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<OpenRouterTextAdapter<TModel>>
@@ -72,7 +72,7 @@ export function createOpenRouterSummarize<TModel extends OpenRouterTextModels>(
  */
 export function openRouterSummarize<TModel extends OpenRouterTextModels>(
   model: TModel,
-  config?: Omit<OpenRouterConfig, 'apiKey'>,
+  config?: Omit<OpenRouterTextConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<OpenRouterTextAdapter<TModel>>

@@ -33,6 +33,7 @@ import {
   inputDeclinedMessage,
 } from './context'
 import type { SampleRequest, ToolInputRequest } from './context'
+import { ToolInputError, parseToolInput } from './input'
 import { isServedOverStdio, rememberServerOptions } from './registry'
 import { parseToolOutput } from './output'
 import type { MCPResourceContext, MCPResourceList } from './definitions'
@@ -551,8 +552,21 @@ function registerServerTool(
       outputSchema,
     },
     async (args, sdkCtx) => {
+      // The SDK checks the JSON Schema view of `inputSchema`, which drops
+      // transforms and cannot express a default. Parse with the tool's own
+      // schema first, so the tool runs on the input chat() would give it.
+      let parsedArgs: unknown
+      try {
+        parsedArgs = await parseToolInput(tool, args)
+      } catch (error) {
+        if (!(error instanceof ToolInputError)) throw error
+        return {
+          content: [{ type: 'text' as const, text: error.message }],
+          isError: true,
+        }
+      }
       if (asTask) {
-        return runTaskTool(tool, args, input, sdkCtx.http?.authInfo)
+        return runTaskTool(tool, parsedArgs, input, sdkCtx.http?.authInfo)
       }
       const ctx = toolCallContext(
         input.era,
@@ -562,7 +576,7 @@ function registerServerTool(
         input.appContext,
       )
       try {
-        const output = await runTool(tool, args, ctx)
+        const output = await runTool(tool, parsedArgs, ctx)
         return toCallToolResult(output, outputSchema !== undefined)
       } catch (error) {
         if (error instanceof ToolInputRequiredError) {
