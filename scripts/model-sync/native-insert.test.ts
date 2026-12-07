@@ -184,4 +184,47 @@ export type OpenAIModelInputModalitiesByName = {
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.input,
 } satisfies AnthropicModelInputModalitiesByName`)
   })
+
+  it('adds a reasoning model to the reasoning map', () => {
+    const stub = `export const OPENAI_CHAT_MODELS = [
+  FOO.name,
+] as const
+
+export type OpenAIModelInputModalitiesByName = {
+  [FOO.name]: typeof FOO.supports.input
+}
+
+const OPENAI_REASONING = {
+  [FOO.name]: FOO.reasoning,
+}
+`
+    const result = applyChatModelCatalogInserts(
+      stub,
+      {
+        chatArrayName: 'OPENAI_CHAT_MODELS',
+        arrayRef: '.name',
+        providerOptionsTypeName: 'OpenAIChatModelProviderOptionsByName',
+        inputModalitiesTypeName: 'OpenAIModelInputModalitiesByName',
+        reasoningMapName: 'OPENAI_REASONING',
+        providerOptionsIsMappedType: true,
+      },
+      [
+        {
+          constName: 'GPT_9',
+          providerOptionsEntry: '',
+          hasMaxOutputTokens: false,
+          reasons: true,
+        },
+        {
+          constName: 'GPT_9_MINI',
+          providerOptionsEntry: '',
+          hasMaxOutputTokens: false,
+        },
+      ],
+    )
+    expect(result).toContain(
+      '  [FOO.name]: FOO.reasoning,\n  [GPT_9.name]: GPT_9.reasoning,\n}',
+    )
+    expect(result).not.toContain('GPT_9_MINI.reasoning')
+  })
 })
