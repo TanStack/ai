@@ -183,6 +183,10 @@ export default async function globalSetup() {
   // which request sections ended with a `cachePoint` block and answers with
   // Bedrock's cache usage counters; the companion spec asserts both.
   mock.mount('/bedrock-converse-cache', bedrockConverseCacheMount())
+  mock.mount(
+    '/bedrock-converse-incomplete-stream',
+    bedrockConverseIncompleteStreamMount(),
+  )
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
@@ -1281,7 +1285,7 @@ function geminiOmniVideoMount(): Mountable {
  * there). The standard Gemini adapter's agentic path calls the non-streaming
  * `interactions.create()` and reads `output_text`; aimock's native handler
  * would stream SSE instead. This returns a completed JSON interaction with the
- * text the spec asserts on.
+ * text the spec asserts on, or a `failed` interaction for the failure marker.
  */
 function geminiVideoUnderstandingMount(): Mountable {
   return {
@@ -1298,17 +1302,24 @@ function geminiVideoUnderstandingMount(): Mountable {
       const body = await readJsonRequestBody(req)
       const model =
         typeof body?.model === 'string' ? body.model : 'gemini-3.7-flash'
+      // A request body carrying a `[video-understanding-failed]` marker gets a
+      // `failed` interaction with no output.
+      const failed = JSON.stringify(body ?? {}).includes(
+        '[video-understanding-failed]',
+      )
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           id: 'aimock-vu-1',
           object: 'interaction',
-          status: 'completed',
+          status: failed ? 'failed' : 'completed',
           model,
-          output_text:
-            'The video shows a guitar being played in a music store. A ' +
-            'musician demonstrates the instrument with a bright, clear tone.',
+          ...(!failed && {
+            output_text:
+              'The video shows a guitar being played in a music store. A ' +
+              'musician demonstrates the instrument with a bright, clear tone.',
+          }),
         }),
       )
       return true
@@ -2880,6 +2891,75 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   })
 }
 
+const utf8 = new TextEncoder()
+const converseCodec = new EventStreamCodec(
+  (bytes) => new TextDecoder().decode(bytes),
+  (text) => utf8.encode(text),
+)
+/** One `vnd.amazon.eventstream` frame of a Converse stream. */
+const converseFrame = (eventType: string, payload: unknown): Buffer =>
+  Buffer.from(
+    converseCodec.encode({
+      headers: {
+        ':event-type': { type: 'string', value: eventType },
+        ':message-type': { type: 'string', value: 'event' },
+        ':content-type': { type: 'string', value: 'application/json' },
+      },
+      body: utf8.encode(JSON.stringify(payload)),
+    }),
+  )
+
+/**
+ * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
+ * whose input is not finished, then ends the body with no `messageStop`, as
+ * when a proxy drops the stream. `/complete/...` closes the call and sends
+ * `messageStop` too.
+ */
+function bedrockConverseIncompleteStreamMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
+        pathname,
+      )?.[1]
+      if (req.method !== 'POST' || !scenario) return false
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 0,
+          delta: { text: 'partial' },
+        }),
+      )
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(
+        converseFrame('contentBlockStart', {
+          contentBlockIndex: 1,
+          start: { toolUse: { toolUseId: 'tooluse_1', name: 'lookup' } },
+        }),
+      )
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 1,
+          delta: { toolUse: { input: '{"query": "par' } },
+        }),
+      )
+      if (scenario === 'complete') {
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 1,
+            delta: { toolUse: { input: 'is"}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 1 }))
+        res.write(converseFrame('messageStop', { stopReason: 'tool_use' }))
+      }
+      res.end()
+      return true
+    },
+  }
+}
+
 /**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
@@ -2888,22 +2968,6 @@ function readBody(req: http.IncomingMessage): Promise<string> {
  * on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
-  const utf8 = new TextEncoder()
-  const codec = new EventStreamCodec(
-    (bytes) => new TextDecoder().decode(bytes),
-    (text) => utf8.encode(text),
-  )
-  const frame = (eventType: string, payload: unknown): Buffer =>
-    Buffer.from(
-      codec.encode({
-        headers: {
-          ':event-type': { type: 'string', value: eventType },
-          ':message-type': { type: 'string', value: 'event' },
-          ':content-type': { type: 'string', value: 'application/json' },
-        },
-        body: utf8.encode(JSON.stringify(payload)),
-      }),
-    )
   const endsWithCachePoint = (blocks: unknown): boolean => {
     if (!Array.isArray(blocks) || blocks.length === 0) return false
     const last: unknown = blocks[blocks.length - 1]
@@ -2938,18 +3002,18 @@ function bedrockConverseCacheMount(): Mountable {
 
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
-      res.write(frame('messageStart', { role: 'assistant' }))
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
       res.write(
-        frame('contentBlockDelta', {
+        converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
           delta: { text: JSON.stringify(observed) },
         }),
       )
-      res.write(frame('contentBlockStop', { contentBlockIndex: 0 }))
-      res.write(frame('messageStop', { stopReason: 'end_turn' }))
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(converseFrame('messageStop', { stopReason: 'end_turn' }))
       // Values from a real cache hit: inputTokens is the uncached remainder.
       res.write(
-        frame('metadata', {
+        converseFrame('metadata', {
           usage: {
             inputTokens: 3,
             outputTokens: 4,

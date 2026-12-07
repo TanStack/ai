@@ -226,7 +226,7 @@
           "label": "TanStack AI vs Vercel AI SDK",
           "to": "comparison/vercel-ai-sdk",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-06"
         },
         {
           "label": "TanStack AI vs pi",
@@ -243,7 +243,7 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Stream Events",
@@ -261,7 +261,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Agentic Cycle",
@@ -303,7 +303,7 @@
           "label": "Overview",
           "to": "transports/overview",
           "addedAt": "2026-10-08",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Server-Sent Events",
@@ -426,7 +426,8 @@
         {
           "label": "Tool Result Metadata",
           "to": "tools/tool-result-metadata",
-          "addedAt": "2026-11-18"
+          "addedAt": "2026-11-18",
+          "updatedAt": "2026-12-01"
         },
         {
           "label": "Client Tools",
@@ -840,7 +841,7 @@
           "label": "Advanced",
           "to": "resumable-streams/advanced",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "WebSockets",
@@ -1123,7 +1124,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-06"
         },
         {
           "label": "Showing Code Mode in the UI",
@@ -1141,7 +1142,13 @@
           "label": "Code Mode Isolate Drivers",
           "to": "code-mode/code-mode-isolates",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-07"
+        },
+        {
+          "label": "Code Mode Process Isolation",
+          "to": "code-mode/code-mode-process-isolation",
+          "addedAt": "2026-12-06",
+          "updatedAt": "2026-12-07"
         },
         {
           "label": "Lazy Tools",
@@ -1404,13 +1411,13 @@
           "label": "Build your own UI",
           "to": "harness/custom-ui",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-01"
         },
         {
           "label": "Code mode in a harness",
           "to": "harness/code-mode",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-12-06"
         },
         {
           "label": "Work until a goal is met",
@@ -1624,13 +1631,13 @@
           "label": "Takeover & Detached Runs",
           "to": "sandbox/takeover",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Takeover Internals",
           "to": "sandbox/takeover-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Reaping & Retention",
@@ -1868,7 +1875,7 @@
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-25"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Google Vertex AI",
@@ -2224,55 +2231,55 @@
           "label": "@tanstack/ai-client",
           "to": "api/ai-client",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-react",
           "to": "api/ai-react",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-solid",
           "to": "api/ai-solid",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-preact",
           "to": "api/ai-preact",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-vue",
           "to": "api/ai-vue",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-svelte",
           "to": "api/ai-svelte",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-angular",
           "to": "api/ai-angular",
           "addedAt": "2026-06-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-octane",
           "to": "api/ai-octane",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-remix",
           "to": "api/ai-remix",
           "addedAt": "2026-09-01",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-effect",
