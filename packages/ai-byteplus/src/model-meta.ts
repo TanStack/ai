@@ -995,6 +995,33 @@ export const BYTEPLUS_IMAGE_MAX_REFERENCE_IMAGES: {
 }
 
 // ============================================================================
+// Audio generation models (Ark host, `POST /contents/generations`)
+// ============================================================================
+
+// Docs-derived (ModelArk model list and audio generation API, 2026-12-08).
+// `GET /models` lists the id, but the probing account has not activated it.
+const DOLA_SEED_AUDIO_1_5 = {
+  name: 'dola-seed-audio-1-5-261128',
+  supports: {
+    input: ['text', 'image', 'video', 'audio'],
+    output: ['audio', 'video'],
+  },
+} as const satisfies ModelMeta
+
+/**
+ * All supported audio generation model identifiers.
+ *
+ * Note: `seed-audio-1.0` is not here. It is a Seed Speech model on the voice
+ * host, with its own key: see {@link BYTEPLUS_TTS_MODELS}.
+ */
+export const BYTEPLUS_AUDIO_MODELS = [DOLA_SEED_AUDIO_1_5.name] as const
+
+/**
+ * Union of all supported audio generation model names.
+ */
+export type BytePlusAudioModel = (typeof BYTEPLUS_AUDIO_MODELS)[number]
+
+// ============================================================================
 // Seed Speech models (voice host — separate product and API key)
 // ============================================================================
 

@@ -8,6 +8,7 @@
 //   - text          → ./adapters/text          (Seed chat models on Ark)
 //   - video         → ./adapters/video         (Seedance task API)
 //   - image         → ./adapters/image         (Seedream)
+//   - audio         → ./adapters/audio         (Seed Audio on Ark)
 //   - speech        → ./adapters/tts           (Seed Speech TTS)
 //   - transcription → ./adapters/transcription (Seed Speech ASR)
 //
@@ -45,6 +46,25 @@ export type {
   BytePlusVideoTaskStatus,
   BytePlusVideoTaskUsage,
 } from './video/wire-types'
+export {
+  BytePlusAudioAdapter,
+  byteplusAudio,
+  createBytePlusAudio,
+} from './adapters/audio'
+export type { BytePlusAudioConfig, BytePlusAudioResult } from './adapters/audio'
+export type {
+  BytePlusAudioContentPart,
+  BytePlusAudioDubbingConfig,
+  BytePlusAudioGenerationContent,
+  BytePlusAudioGenerationRequest,
+  BytePlusAudioGenerationResponse,
+  BytePlusAudioInclude,
+  BytePlusAudioOutputConfig,
+  BytePlusAudioOutputFormat,
+  BytePlusAudioProviderOptions,
+  BytePlusAudioSubtitleFile,
+  BytePlusGeneratedAudioTrack,
+} from './audio/audio-generation'
 export {
   BYTEPLUS_DEFAULT_TTS_SPEAKER,
   BYTEPLUS_TTS_MAX_OUTPUT_SECONDS,
@@ -189,6 +209,7 @@ export type {
 // ============================================================================
 
 export {
+  BYTEPLUS_AUDIO_MODELS,
   BYTEPLUS_CHAT_MODELS,
   BYTEPLUS_IMAGE_MAX_REFERENCE_IMAGES,
   BYTEPLUS_IMAGE_MODELS,
@@ -205,6 +226,7 @@ export {
   supportsStructuredOutput,
 } from './model-meta'
 export type {
+  BytePlusAudioModel,
   BytePlusChatModel,
   BytePlusChatModelProviderOptionsByName,
   BytePlusChatModelStructuredOutputByName,

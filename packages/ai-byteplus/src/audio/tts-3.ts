@@ -29,7 +29,8 @@ export const BYTEPLUS_TTS_3_MODEL = 'dola-seed-tts-3.0'
  * voice ids. A TTS 2.0 id such as `en_female_stokie_uranus_bigtts` is not in
  * that list.
  */
-export const BYTEPLUS_DEFAULT_TTS_3_VOICE = 'multi_female_stokie_v3_uranus_bigtts'
+export const BYTEPLUS_DEFAULT_TTS_3_VOICE =
+  'multi_female_stokie_v3_uranus_bigtts'
 
 /** Sample rate sent when the caller picks none. `ogg_opus` is always 48000. */
 const DEFAULT_SAMPLE_RATE = 24000
@@ -177,26 +178,33 @@ export function readTTS3Stream(
     try {
       event = JSON.parse(line)
     } catch {
-      logger.warn('byteplus: skipped a Seed TTS 3.0 stream line that is not JSON.', {
-        provider: 'byteplus',
-      })
+      logger.warn(
+        'byteplus: skipped a Seed TTS 3.0 stream line that is not JSON.',
+        {
+          provider: 'byteplus',
+        },
+      )
       continue
     }
     if (event.event === 'error') return { audio: '', error: event }
     if (event.event === 'audio' && event.audio) {
       chunks.push(base64ToUint8Array(event.audio))
     }
-    if (event.event === 'alignment' && event.words?.length) {
-      for (const word of event.words) {
+    if (event.event === 'alignment') {
+      const [first] = event.words ?? []
+      if (!first) continue
+      const segment: TTSSegment = {
+        startSeconds: first.startTime,
+        endSeconds: first.endTime,
+        ...(event.text !== undefined && { text: event.text }),
+      }
+      for (const word of event.words ?? []) {
         alignment.texts.push(word.word)
         alignment.startSeconds.push(word.startTime)
         alignment.endSeconds.push(word.endTime)
+        segment.endSeconds = word.endTime
       }
-      segments.push({
-        startSeconds: event.words[0]!.startTime,
-        endSeconds: event.words.at(-1)!.endTime,
-        ...(event.text !== undefined && { text: event.text }),
-      })
+      segments.push(segment)
     }
   }
 

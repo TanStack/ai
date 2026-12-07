@@ -159,7 +159,6 @@ export class BytePlusTTSAdapter<
    */
   override readonly capabilities: TTSCapabilities
 
-
   private readonly apiKey: string
   private readonly baseURL: string
   private readonly defaultHeaders: Record<string, string>
