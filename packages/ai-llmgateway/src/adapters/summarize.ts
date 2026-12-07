@@ -8,7 +8,12 @@ import type { LLMGatewayClientConfig } from '../utils/client'
 /**
  * Configuration for LLM Gateway summarize adapter
  */
-export interface LLMGatewaySummarizeConfig extends LLMGatewayClientConfig {}
+export interface LLMGatewaySummarizeConfig<
+  TModel extends LLMGatewaySummarizeModel = LLMGatewaySummarizeModel,
+> extends LLMGatewayClientConfig {
+  /** Default `modelOptions` for every call, as on the text adapter. */
+  defaultModelOptions?: InferTextProviderOptions<LLMGatewayTextAdapter<TModel>>
+}
 
 /** Model type for LLM Gateway summarization */
 export type LLMGatewaySummarizeModel = LLMGatewayModelId
@@ -32,7 +37,7 @@ export function createLLMGatewaySummarize<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<LLMGatewaySummarizeConfig, 'apiKey'>,
+  config?: Omit<LLMGatewaySummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<LLMGatewayTextAdapter<TModel>>
@@ -70,7 +75,7 @@ export function createLLMGatewaySummarize<
  */
 export function llmGatewaySummarize<TModel extends LLMGatewaySummarizeModel>(
   model: TModel,
-  config?: Omit<LLMGatewaySummarizeConfig, 'apiKey'>,
+  config?: Omit<LLMGatewaySummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<LLMGatewayTextAdapter<TModel>>
