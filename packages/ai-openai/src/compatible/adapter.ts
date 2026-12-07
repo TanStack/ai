@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
   OpenAIBaseResponsesTextAdapter,
@@ -23,8 +24,10 @@ import type {
  */
 export type OpenAICompatibleAdapterOptions<
   TReasoning extends ReasoningCapability = never,
+  TProviderOptions extends Record<string, any> = Record<string, any>,
 > = OpenAIBaseTextAdapterOptions &
   Pick<ClientOptions, 'fetch'> &
+  DefaultModelOptionsConfig<TProviderOptions> &
   ([TReasoning] extends [never]
     ? { reasoning?: never }
     : {
@@ -36,14 +39,18 @@ export type OpenAICompatibleAdapterOptions<
       })
 
 /** The options argument: optional without `TReasoning`, required with it. */
-export type OptionsArg<TReasoning extends ReasoningCapability> = [
-  TReasoning,
-] extends [never]
-  ? [options?: OpenAICompatibleAdapterOptions]
-  : [options: OpenAICompatibleAdapterOptions<TReasoning>]
+export type OptionsArg<
+  TReasoning extends ReasoningCapability,
+  TProviderOptions extends Record<string, any> = Record<string, any>,
+> = [TReasoning] extends [never]
+  ? [options?: OpenAICompatibleAdapterOptions<never, TProviderOptions>]
+  : [options: OpenAICompatibleAdapterOptions<TReasoning, TProviderOptions>]
 
-type UntypedOptions = OpenAIBaseTextAdapterOptions &
-  Pick<ClientOptions, 'fetch'> & { reasoning?: ModelReasoning }
+type UntypedOptions<TProviderOptions> = OpenAIBaseTextAdapterOptions &
+  Pick<ClientOptions, 'fetch'> &
+  DefaultModelOptionsConfig<TProviderOptions> & {
+    reasoning?: ModelReasoning
+  }
 
 /**
  * Generic OpenAI-compatible adapter over the Chat Completions API
@@ -72,9 +79,10 @@ export class OpenAICompatibleChatAdapter<
     client: OpenAIClientLike,
     model: TModel,
     name: string,
-    ...[options]: OptionsArg<TReasoning>
+    ...[options]: OptionsArg<TReasoning, TProviderOptions>
   ) {
-    const { reasoning, ...rest }: UntypedOptions = options ?? {}
+    const { reasoning, ...rest }: UntypedOptions<TProviderOptions> =
+      options ?? {}
     super(model, name, client, rest)
     this.reasoning = reasoning
   }
@@ -139,9 +147,10 @@ export class OpenAICompatibleResponsesAdapter<
     client: OpenAIClientLike,
     model: TModel,
     name: string,
-    ...[options]: OptionsArg<TReasoning>
+    ...[options]: OptionsArg<TReasoning, TProviderOptions>
   ) {
-    const { reasoning, ...rest }: UntypedOptions = options ?? {}
+    const { reasoning, ...rest }: UntypedOptions<TProviderOptions> =
+      options ?? {}
     super(model, name, client, rest)
     this.reasoning = reasoning
   }

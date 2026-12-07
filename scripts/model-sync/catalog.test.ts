@@ -111,6 +111,11 @@ describe('skipNativeModelReason', () => {
       { rawId: 'claude-opus-4-5-20251101' },
       { provider: 'anthropic' },
     ],
+    [
+      'reasoning levels unknown',
+      { reasoning: { mode: 'effort', mandatory: true } },
+      {},
+    ],
     ['too old', { firstSeenAt: cutoff - 1 }, {}],
   ])('skips with %s', (reason, model, rule) => {
     expect(skipNativeModelReason(native(model), rules(rule))).toBe(reason)

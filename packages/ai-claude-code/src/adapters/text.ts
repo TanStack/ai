@@ -76,6 +76,12 @@ const DEFAULT_WORKDIR = '/workspace'
 
 export interface ClaudeCodeTextConfig {
   /**
+   * Default `modelOptions` for every call. `chat()` merges them under the
+   * call's `modelOptions`. A key the call sets replaces the default key in
+   * full.
+   */
+  defaultModelOptions?: ClaudeCodeTextProviderOptions
+  /**
    * Working directory inside the sandbox where `claude` runs. Defaults to
    * `/workspace` (the conventional sandbox workspace root).
    */
@@ -253,8 +259,9 @@ export class ClaudeCodeTextAdapter<
   private warnedRequired = false
 
   constructor(config: ClaudeCodeTextConfig, model: TModel) {
-    super({}, model)
-    this.adapterConfig = config
+    const { defaultModelOptions, ...adapterConfig } = config
+    super({ defaultModelOptions }, model)
+    this.adapterConfig = adapterConfig
   }
 
   private sandboxFrom(

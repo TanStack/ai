@@ -15,7 +15,14 @@ import type { GroqClientConfig } from '../utils/client'
 /**
  * Configuration for the Groq Transcription adapter.
  */
-export interface GroqTranscriptionConfig extends GroqClientConfig {}
+export interface GroqTranscriptionConfig extends GroqClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: GroqTranscriptionProviderOptions
+}
 
 // Shape of Groq's verbose_json transcription response
 interface GroqVerboseTranscriptionResponse {
@@ -67,8 +74,11 @@ export class GroqTranscriptionAdapter<
   private readonly baseURL: string
   private readonly defaultHeaders: Record<string, string>
 
-  constructor(config: GroqTranscriptionConfig, model: TModel) {
-    super(model, {})
+  constructor(
+    { defaultModelOptions, ...config }: GroqTranscriptionConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
     const resolved = withGroqDefaults(config)
     this.apiKey = resolved.apiKey
     this.baseURL = resolved.baseURL ?? 'https://api.groq.com/openai/v1'

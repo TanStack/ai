@@ -44,6 +44,12 @@ export interface OpenAIVideoConfig extends OpenAIClientConfig {
    * to `true` to opt into buffering.
    */
   allowUrlFetch?: boolean
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: OpenAIVideoProviderOptions
 }
 
 /**
@@ -77,10 +83,14 @@ export class OpenAIVideoAdapter<
   constructor(config: OpenAIVideoConfig, model: TModel) {
     // `VideoAdapterConfig` declares its optional fields without `| undefined`,
     // which collides with `OpenAIClientConfig` fields like `timeout?: number | undefined`.
-    // We hold our own typed copy on `clientConfig` and pass an empty object up.
-    super({}, model)
+    // We hold our own typed copy on `clientConfig` and pass only the defaults up.
+    const {
+      allowUrlFetch: _allowUrlFetch,
+      defaultModelOptions,
+      ...clientOptions
+    } = config
+    super({ defaultModelOptions }, model)
     this.clientConfig = config
-    const { allowUrlFetch: _allowUrlFetch, ...clientOptions } = config
     this.client = createOpenAIClient(clientOptions)
   }
 

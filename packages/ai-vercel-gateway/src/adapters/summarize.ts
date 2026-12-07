@@ -5,7 +5,14 @@ import type { InferTextProviderOptions } from '@tanstack/ai/adapters'
 import type { VERCEL_GATEWAY_CHAT_MODELS } from '../model-meta'
 import type { VercelGatewayClientConfig } from '../utils/client'
 
-export interface VercelGatewaySummarizeConfig extends VercelGatewayClientConfig {}
+export interface VercelGatewaySummarizeConfig<
+  TModel extends VercelGatewaySummarizeModel = VercelGatewaySummarizeModel,
+> extends VercelGatewayClientConfig {
+  /** Default `modelOptions` for every call, as on the text adapter. */
+  defaultModelOptions?: InferTextProviderOptions<
+    VercelGatewayTextAdapter<TModel>
+  >
+}
 
 export type VercelGatewaySummarizeModel =
   (typeof VERCEL_GATEWAY_CHAT_MODELS)[number]
@@ -15,7 +22,7 @@ export function createVercelGatewaySummarize<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<VercelGatewaySummarizeConfig, 'apiKey'>,
+  config?: Omit<VercelGatewaySummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<VercelGatewayTextAdapter<TModel>>
@@ -31,7 +38,7 @@ export function vercelGatewaySummarize<
   TModel extends VercelGatewaySummarizeModel,
 >(
   model: TModel,
-  config?: Omit<VercelGatewaySummarizeConfig, 'apiKey'>,
+  config?: Omit<VercelGatewaySummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<VercelGatewayTextAdapter<TModel>>

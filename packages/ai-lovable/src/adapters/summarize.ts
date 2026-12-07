@@ -5,14 +5,19 @@ import type { InferTextProviderOptions } from '@tanstack/ai/adapters'
 import type { LovableModelId } from '../model-meta'
 import type { LovableClientConfig } from '../utils/client'
 
-export interface LovableSummarizeConfig extends LovableClientConfig {}
+export interface LovableSummarizeConfig<
+  TModel extends LovableSummarizeModel = LovableSummarizeModel,
+> extends LovableClientConfig {
+  /** Default `modelOptions` for every call, as on the text adapter. */
+  defaultModelOptions?: InferTextProviderOptions<LovableTextAdapter<TModel>>
+}
 
 export type LovableSummarizeModel = LovableModelId
 
 export function createLovableSummarize<TModel extends LovableSummarizeModel>(
   model: TModel,
   apiKey: string,
-  config?: Omit<LovableSummarizeConfig, 'apiKey'>,
+  config?: Omit<LovableSummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<LovableTextAdapter<TModel>>
@@ -26,7 +31,7 @@ export function createLovableSummarize<TModel extends LovableSummarizeModel>(
 
 export function lovableSummarize<TModel extends LovableSummarizeModel>(
   model: TModel,
-  config?: Omit<LovableSummarizeConfig, 'apiKey'>,
+  config?: Omit<LovableSummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<LovableTextAdapter<TModel>>

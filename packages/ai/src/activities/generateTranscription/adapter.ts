@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { TranscriptionOptions, TranscriptionResult } from '../../types'
 
 /**
@@ -33,6 +34,13 @@ export interface TranscriptionAdapter<
   readonly model: TModel
 
   /**
+   * Default `modelOptions` for every call made with this adapter. `generateTranscription()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
+
+  /**
    * @internal Type-only properties for inference. Not assigned at runtime.
    */
   '~types': {
@@ -45,6 +53,17 @@ export interface TranscriptionAdapter<
   transcribe: (
     options: TranscriptionOptions<TProviderOptions>,
   ) => Promise<TranscriptionResult>
+
+  /**
+   * Stream transcript text deltas and return the complete result.
+   *
+   * When available, `generateTranscription({ stream: true })` emits each
+   * yielded string as a standard AG-UI text message event. Adapters that do not
+   * support incremental transcription can omit this method.
+   */
+  transcribeStream?: (
+    options: TranscriptionOptions<TProviderOptions>,
+  ) => AsyncGenerator<string, TranscriptionResult>
 }
 
 /**
@@ -73,9 +92,15 @@ export abstract class BaseTranscriptionAdapter<
   }
 
   protected config: TranscriptionAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(model: TModel, config: TranscriptionAdapterConfig = {}) {
+  constructor(
+    model: TModel,
+    config: TranscriptionAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

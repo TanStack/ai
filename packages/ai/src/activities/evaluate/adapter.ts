@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { InternalLogger } from '../../logger/internal-logger'
 import type { TokenUsage } from '../../types'
 
@@ -235,6 +236,13 @@ export interface EvaluateAdapter<
   readonly model: TModel
 
   /**
+   * Default `modelOptions` for every call made with this adapter. `decide()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
+
+  /**
    * @internal Type-only properties for inference. Not assigned at runtime.
    */
   '~types': {
@@ -276,9 +284,15 @@ export abstract class BaseEvaluateAdapter<
   }
 
   protected config: EvaluateAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: EvaluateAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: EvaluateAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

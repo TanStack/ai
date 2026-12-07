@@ -465,6 +465,7 @@ const GEMINI_2_5_FLASH_LITE = {
 
 /**
  * Veo video generation models.
+ * @experimental Veo video generation is an experimental feature and may change.
  */
 const VEO_3_1_PREVIEW = {
   name: 'veo-3.1-generate-preview',

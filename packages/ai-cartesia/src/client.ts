@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { Cartesia } from '@cartesia/cartesia-js'
 import { base64ToArrayBuffer } from '@tanstack/ai-utils'
 import type { ClientOptions } from '@cartesia/cartesia-js'
@@ -7,6 +8,10 @@ export type CartesiaConfig = Pick<
   ClientOptions,
   'apiKey' | 'baseURL' | 'defaultHeaders' | 'fetch'
 >
+
+/** `CartesiaConfig` plus the options of one adapter. */
+export type CartesiaAdapterConfig<TProviderOptions> = CartesiaConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 /** Read the Cartesia API key from the server environment. */
 export function getCartesiaApiKeyFromEnv(): string {

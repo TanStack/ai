@@ -145,6 +145,15 @@ export function skipNativeModelReason(
   if (rules.provider === 'anthropic' && /-\d{8}$/.test(model.rawId)) {
     return 'dated snapshot'
   }
+  // OpenAI needs the levels: without them the row would say the model does
+  // not reason, and the adapter would send it sampling parameters.
+  if (
+    rules.provider === 'openai' &&
+    reasons(model) &&
+    !model.reasoning?.efforts?.length
+  ) {
+    return 'reasoning levels unknown'
+  }
   // `firstSeenAt` is the provider's release date when it states one.
   if (model.firstSeenAt < rules.cutoffTimestamp) return 'too old'
   return null

@@ -43,6 +43,23 @@ export interface UthanaMotion3dProviderOptions {
   rewrite_prompt?: boolean
 }
 
+/** Configuration for the Uthana motion adapter. */
+export interface UthanaMotion3dConfig extends UthanaClientConfig {
+  /**
+   * Provider options for every job. The call's `modelOptions` win.
+   *
+   * @deprecated Use `defaultModelOptions`. It does the same job, and every
+   * adapter takes it. When both are set, `defaultModelOptions` wins.
+   */
+  defaults?: UthanaMotion3dProviderOptions
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: UthanaMotion3dProviderOptions
+}
+
 interface UthanaJob {
   id: string
   status: string
@@ -115,13 +132,11 @@ export class UthanaMotion3dAdapter<
   private readonly config: ResolvedUthanaConfig
   private readonly defaults: UthanaMotion3dProviderOptions
 
-  constructor(
-    model: TModel,
-    config?: UthanaClientConfig & { defaults?: UthanaMotion3dProviderOptions },
-  ) {
-    super(model)
-    this.config = resolveUthanaConfig(config)
-    this.defaults = config?.defaults ?? {}
+  constructor(model: TModel, config: UthanaMotion3dConfig = {}) {
+    const { defaults, defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
+    this.config = resolveUthanaConfig(clientConfig)
+    this.defaults = defaults ?? {}
   }
 
   async create3dMotionJob(
@@ -240,8 +255,8 @@ export class UthanaMotion3dAdapter<
 
 /**
  * Create an Uthana motion adapter. Reads `config.apiKey`, or
- * `UTHANA_API_KEY` from the environment. `config.defaults` sets provider
- * options for every job.
+ * `UTHANA_API_KEY` from the environment. `config.defaultModelOptions` sets
+ * provider options for every job.
  *
  * @example
  * ```ts
@@ -252,7 +267,7 @@ export class UthanaMotion3dAdapter<
  */
 export function uthana3dMotion<TModel extends UthanaMotion3dModel>(
   model: TModel,
-  config?: UthanaClientConfig & { defaults?: UthanaMotion3dProviderOptions },
+  config?: UthanaMotion3dConfig,
 ): UthanaMotion3dAdapter<TModel> {
   return new UthanaMotion3dAdapter(model, config)
 }

@@ -8,11 +8,11 @@ name: Maintainer Scorecard
 on:
   schedule:
     # 21:00 UTC ≈ start of the Australian workday
-    - cron: '0 21 * * *'
+    - cron: "0 21 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Print the digest instead of posting to Discord'
+        description: "Print the digest instead of posting to Discord"
         type: boolean
         default: true
 
@@ -38,7 +38,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Tools
-        uses: TanStack/config/.github/setup@190f659075ff0845850e330883eb26d7ffd0671f # main
+        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Build and post scorecard
         run: pnpm maintainer:scorecard
         env:

@@ -9,7 +9,7 @@ import {
   rpcStream,
   stream,
 } from '../src/connection-adapters'
-import { UnsupportedResponseStreamError } from '../src'
+import { StreamHttpError, UnsupportedResponseStreamError } from '../src'
 import { ChatClient } from '../src/chat-client'
 import { createUIMessage } from './test-utils'
 import type { RunAgentInput, StreamChunk } from '@tanstack/ai/client'
@@ -375,6 +375,32 @@ describe('connection-adapters', () => {
           }
         })(),
       ).rejects.toThrow('HTTP error! status: 500 Internal Server Error')
+    })
+
+    it('should throw a StreamHttpError with status and retryAfterMs', async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: new Headers({ 'retry-after': '2' }),
+      } as any)
+
+      const run = (async () => {
+        for await (const _ of fetchServerSentEvents('/api/chat').connect(
+          [{ role: 'user', content: 'Hello' }],
+          undefined,
+          undefined,
+          RUN_CONTEXT,
+        )) {
+          // Consume
+        }
+      })()
+
+      await expect(run).rejects.toBeInstanceOf(StreamHttpError)
+      await expect(run).rejects.toMatchObject({
+        status: 429,
+        retryAfterMs: 2000,
+      })
     })
 
     it('should handle missing response body', async () => {

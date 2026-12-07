@@ -19,7 +19,14 @@ import type {
 import type { LovableEmbeddingProviderOptions } from '../embedding/embedding-provider-options'
 import type { LovableClientConfig } from '../utils/client'
 
-export interface LovableEmbeddingConfig extends LovableClientConfig {}
+export interface LovableEmbeddingConfig extends LovableClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: LovableEmbeddingProviderOptions
+}
 
 export class LovableEmbeddingAdapter<
   TModel extends LovableEmbeddingModel,
@@ -33,8 +40,11 @@ export class LovableEmbeddingAdapter<
 
   protected client: OpenAIClientLike
 
-  constructor(config: LovableEmbeddingConfig, model: TModel) {
-    super(model, {})
+  constructor(
+    { defaultModelOptions, ...config }: LovableEmbeddingConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(config))
   }
 

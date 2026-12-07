@@ -18,7 +18,14 @@ import type { OpenAIClientConfig } from '../utils/client'
 /**
  * Configuration for OpenAI TTS adapter
  */
-export interface OpenAITTSConfig extends OpenAIClientConfig {}
+export interface OpenAITTSConfig extends OpenAIClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: OpenAITTSProviderOptions
+}
 
 /**
  * OpenAI Text-to-Speech Adapter
@@ -39,8 +46,9 @@ export class OpenAITTSAdapter<
   protected client: OpenAIClientLike
 
   constructor(config: OpenAITTSConfig, model: TModel) {
-    super(model, {})
-    this.client = createOpenAIClient(config)
+    const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
+    this.client = createOpenAIClient(clientConfig)
   }
 
   async generateSpeech(

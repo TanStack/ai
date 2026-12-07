@@ -248,6 +248,8 @@ What happens to the result:
 - `run` can return a promise of any value. The value arrives on `SUBAGENT_FINISHED.result`, and the parent model gets it as the tool result.
 - A string result also streams as the text of the child, so the card shows it. The parent model gets the full string.
 - The result of `ctx.chat({ stream: false })` streams like the chat stream. Its text, usage, and interrupts reach the parent.
+- With `stream: false`, the `text` of the parent does not include the text of a child that a tool call started. That text stays in `chunks`, on events that have `subagentRunId`.
+- The text of a child that the router picked is in the `text` of the parent.
 - A very long string in the result (for example a base64 image) reaches the parent model as a short note, `[omitted 5000 characters]`. The full value stays on `SUBAGENT_FINISHED.result`.
 
 `produces` says what the agent makes (`'image'`, `'text'`, and more). It does not change how the agent runs.

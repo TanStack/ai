@@ -59,6 +59,12 @@ const DEFAULT_PORT = 4096
 const TEARDOWN_STEP_MS = 1000
 
 export interface OpencodeTextConfig {
+  /**
+   * Default `modelOptions` for every call. `chat()` merges them under the
+   * call's `modelOptions`. A key the call sets replaces the default key in
+   * full.
+   */
+  defaultModelOptions?: OpencodeTextProviderOptions
   /** Working directory inside the sandbox. Defaults to `/workspace`. */
   directory?: string
   /**
@@ -154,8 +160,9 @@ export class OpencodeTextAdapter<
   private readonly toolChoiceWarnings = new Set<string>()
 
   constructor(config: OpencodeTextConfig, model: TModel) {
-    super({}, model)
-    this.adapterConfig = config
+    const { defaultModelOptions, ...adapterConfig } = config
+    super({ defaultModelOptions }, model)
+    this.adapterConfig = adapterConfig
   }
 
   /**

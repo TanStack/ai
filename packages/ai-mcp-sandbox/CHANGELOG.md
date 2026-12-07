@@ -1,5 +1,16 @@
 # @tanstack/ai-mcp-sandbox
 
+## 0.2.1
+
+### Patch Changes
+
+- [#2284](https://github.com/TanStack/ai/pull/2284) [`da40d82`](https://github.com/TanStack/ai/commit/da40d821382c588c5fcc0cf05bebfcff6f7da697) - `sandboxedTool()` no longer sends raw facade error text to the MCP client. A blocked run now throws `sandboxed tool "<name>" blocked: the snippet failed` or `...: a sandbox limit was hit`, the same pattern `sandboxedChatTool()` uses. The raw message, which can carry downstream detail such as a database host name or a rejected user, stays in the audit record and on `error.cause` for host logs.
+
+- Updated dependencies [[`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8)]:
+  - @tanstack/ai@1.11.0
+  - @tanstack/ai-code-mode@1.2.0
+  - @tanstack/ai-mcp@1.3.3
+
 ## 0.2.0
 
 ### Minor Changes

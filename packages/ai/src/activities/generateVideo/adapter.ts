@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { snapToDurationOption } from './snap'
 import type {
@@ -87,6 +88,13 @@ export interface VideoAdapter<
   readonly supportsFileSources?: boolean
   /** The model this adapter is configured for */
   readonly model: TModel
+
+  /**
+   * Default `modelOptions` for every call made with this adapter. `generateVideo()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
 
   /**
    * @internal Type-only properties for inference. Not assigned at runtime.
@@ -239,9 +247,15 @@ export abstract class BaseVideoAdapter<
   }
 
   protected config: VideoAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: VideoAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: VideoAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

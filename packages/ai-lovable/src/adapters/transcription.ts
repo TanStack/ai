@@ -23,7 +23,14 @@ function isPlainFormat(format: string): format is 'json' | 'text' {
   return format === 'json' || format === 'text'
 }
 
-export interface LovableTranscriptionConfig extends LovableClientConfig {}
+export interface LovableTranscriptionConfig extends LovableClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: LovableTranscriptionProviderOptions
+}
 
 function buildTranscriptionUsage(
   response?: OpenAI_SDK.Audio.TranscriptionCreateResponse,
@@ -76,8 +83,11 @@ export class LovableTranscriptionAdapter<
 
   protected client: OpenAIClientLike
 
-  constructor(config: LovableTranscriptionConfig, model: TModel) {
-    super(model, {})
+  constructor(
+    { defaultModelOptions, ...config }: LovableTranscriptionConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(config))
   }
 

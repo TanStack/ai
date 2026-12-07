@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatReasoningShape,
+  openAIReasoningShape,
   reasoningShapeName,
   reasoningShapeTable,
 } from './reasoning-shapes'
@@ -43,5 +44,19 @@ describe('reasoning shapes', () => {
     expect(code).toBe(
       `const EFFORT_HIGH = { levels: { high: 'high' }, budget: false } as const`,
     )
+  })
+
+  it('reads an OpenAI shape from the efforts OpenRouter lists', () => {
+    const shape = openAIReasoningShape([
+      'max',
+      'xhigh',
+      'high',
+      'medium',
+      'low',
+      'none',
+    ])
+    expect(shape && reasoningShapeName(shape)).toBe('EFFORT_NONE_LOW_TO_MAX')
+    expect(openAIReasoningShape(undefined)).toBeUndefined()
+    expect(() => openAIReasoningShape(['turbo'])).toThrow(/turbo/)
   })
 })

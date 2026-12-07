@@ -256,6 +256,73 @@ describe('defineAgent promise results', () => {
     expect(error).toMatchObject({ message: 'provider down' })
     expect(toolResult(chunks)).toMatchObject({ error: 'provider down' })
   })
+
+  it('leaves the text of tool-call children out of the parent text', async () => {
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('Delegating. '),
+          ev.textEnd(),
+          ev.toolStart('call_1', 'titler'),
+          ev.toolArgs('call_1', '{}'),
+          ev.toolStart('call_2', 'titler'),
+          ev.toolArgs('call_2', '{}'),
+          ev.runFinished('tool_calls'),
+        ],
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('All done.'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const agent = defineAgent({
+      name: 'titler',
+      description: 'Writes a title',
+      run: () => Promise.resolve('A short title'),
+    })
+
+    const result = await chat({
+      adapter,
+      messages: [{ role: 'user', content: 'Go' }],
+      threadId: 'thread-p',
+      subagents: { agents: [agent] },
+      stream: false,
+    })
+
+    expect(result.text).toBe('Delegating. All done.')
+    expect(
+      result.chunks.filter(
+        (entry) =>
+          entry.type === 'TEXT_MESSAGE_CONTENT' &&
+          entry.delta === 'A short title' &&
+          entry.subagentRunId !== undefined,
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('keeps the text of a routed child in the parent text', async () => {
+    const { adapter } = createMockAdapter({ iterations: [] })
+    const agent = defineAgent({
+      name: 'titler',
+      description: 'Writes a title',
+      run: () => Promise.resolve('A short title'),
+    })
+
+    const result = await chat({
+      adapter,
+      messages: [{ role: 'user', content: 'Go' }],
+      threadId: 'thread-p',
+      subagents: { agents: [agent], router: () => 'titler' },
+      stream: false,
+    })
+
+    expect(result.text).toBe('A short title')
+  })
 })
 
 describe('agent run context', () => {

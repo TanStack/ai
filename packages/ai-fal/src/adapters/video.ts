@@ -32,7 +32,7 @@ import type {
   FalVideoPromptModalitiesFor,
   FalVideoProviderOptions,
 } from '../model-meta'
-import type { FalClientConfig } from '../utils/client'
+import type { FalAdapterConfig } from '../utils/client'
 import type { FalClient } from '../client/index'
 
 /**
@@ -143,8 +143,11 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
   // Consumes fal storage URLs uploaded via falFiles().
   override readonly supportsFileSources = true
 
-  constructor(model: TModel, config?: FalClientConfig) {
-    super({}, model)
+  constructor(
+    model: TModel,
+    config?: FalAdapterConfig<FalVideoProviderOptions<TModel>>,
+  ) {
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     this.client = createAdapterFalClient(config)
   }
 
@@ -173,13 +176,14 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
       const audioFields = mapAudioInputsToFalFields(resolved.audios)
 
       const input = {
-        ...sizeParams,
         ...inputImageFields,
         ...videoFields,
         ...audioFields,
         // modelOptions applied after derived media fields so explicit user
         // overrides (video_url, reference_video_urls, audio_url, ...) win.
         ...modelOptions,
+        // A call `size` beats an aspect_ratio / resolution default.
+        ...sizeParams,
         // Media-only prompts omit the prompt field rather than sending an
         // empty string (e.g. pure image-to-video endpoints).
         ...(resolved.text ? { prompt: resolved.text } : {}),
@@ -299,7 +303,7 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
  */
 export function createFalVideo<TModel extends FalModel>(
   model: TModel,
-  config?: FalClientConfig,
+  config?: FalAdapterConfig<FalVideoProviderOptions<TModel>>,
 ): FalVideoAdapter<TModel> {
   return new FalVideoAdapter(model, config)
 }
@@ -309,7 +313,7 @@ export function createFalVideo<TModel extends FalModel>(
  */
 export function falVideo<TModel extends FalModel>(
   model: TModel,
-  config?: FalClientConfig,
+  config?: FalAdapterConfig<FalVideoProviderOptions<TModel>>,
 ): FalVideoAdapter<TModel> {
   return createFalVideo(model, config)
 }

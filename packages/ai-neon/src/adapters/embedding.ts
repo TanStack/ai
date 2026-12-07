@@ -14,10 +14,17 @@ import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type { NeonEmbeddingModel } from '../model-meta'
 import type { NeonClientConfig } from '../utils/client'
 
-export interface NeonEmbeddingConfig extends NeonClientConfig {}
-
 export interface NeonEmbeddingProviderOptions {
   user?: string
+}
+
+export interface NeonEmbeddingConfig extends NeonClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: NeonEmbeddingProviderOptions
 }
 
 type ByName<T> = { [K in NeonEmbeddingModel]: T }
@@ -40,8 +47,11 @@ export class NeonEmbeddingAdapter<
 
   protected client: OpenAIClientLike
 
-  constructor(config: NeonEmbeddingConfig, model: TModel) {
-    super(model, {})
+  constructor(
+    { defaultModelOptions, ...config }: NeonEmbeddingConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withNeonDefaults(config, 'chat'))
   }
 

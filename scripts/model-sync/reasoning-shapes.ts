@@ -74,3 +74,27 @@ export function reasoningShapeTable(shapes: Iterable<ReasoningShape>): {
     .join('\n')
   return { names, code }
 }
+
+function isLevel(value: string): value is ReasoningLevel {
+  return (LEVELS as ReadonlyArray<string>).includes(value)
+}
+
+/**
+ * The shape of an OpenAI model, from OpenRouter's `reasoning.supported_efforts`.
+ * OpenAI sends `none` for `off`. No efforts gives `undefined`. An effort that
+ * is not a `ReasoningLevel` throws, so a new effort name needs a human.
+ */
+export function openAIReasoningShape(
+  efforts: ReadonlyArray<string> | undefined,
+): ReasoningShape | undefined {
+  if (!efforts?.length) return undefined
+  const levels: Partial<Record<ReasoningLevel, string>> = {}
+  for (const effort of efforts) {
+    const level = effort === 'none' ? 'off' : effort
+    if (!isLevel(level)) {
+      throw new Error(`Unknown OpenAI reasoning effort '${effort}'`)
+    }
+    levels[level] = effort
+  }
+  return { levels, budget: false }
+}
