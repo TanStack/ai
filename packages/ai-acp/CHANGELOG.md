@@ -1,5 +1,15 @@
 # @tanstack/ai-acp
 
+## 1.2.1
+
+### Patch Changes
+
+- [#2335](https://github.com/TanStack/ai/pull/2335) [`f7974fe`](https://github.com/TanStack/ai/commit/f7974fe37aee71691b5837940e00a000009d4d2f) - Send the tool call arguments from a `tool_call_update` that carries `rawInput` with `pending` or no status at all, not only with `in_progress`. ACP updates include only the fields that changed, so such updates were dropped and the call was closed without its input.
+
+- Updated dependencies [[`876776b`](https://github.com/TanStack/ai/commit/876776bc932156e483e1c6eeae0a0191fc96bff5)]:
+  - @tanstack/ai-harness@0.8.0
+  - @tanstack/ai-sandbox@1.7.2
+
 ## 1.2.0
 
 ### Minor Changes

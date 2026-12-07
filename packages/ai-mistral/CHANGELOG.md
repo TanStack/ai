@@ -1,5 +1,11 @@
 # @tanstack/ai-mistral
 
+## 1.2.1
+
+### Patch Changes
+
+- [#2347](https://github.com/TanStack/ai/pull/2347) [`1c98496`](https://github.com/TanStack/ai/commit/1c984967a9a8f0c6428f193ce27bae5e81e9dcb2) - Send the text of object-form `systemPrompts` entries (`{ content }`) to Mistral and to the experimental Gemini Interactions adapter. Both adapters joined the raw entries, so each object entry went to the model as the text `[object Object]`. String entries are unchanged.
+
 ## 1.2.0
 
 ### Minor Changes
