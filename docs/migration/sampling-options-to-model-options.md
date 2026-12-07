@@ -9,11 +9,12 @@ A codemod moves them for you. `metadata` is not a sampling option, so it stays a
 
 ```diff
   chat({
-    adapter: openaiText('gpt-6.1-sol'),
+    adapter: openaiText('gpt-6.1-terra'),
     messages,
 -   temperature: 0.3,
 -   topP: 0.9,
 -   maxTokens: 100,
+    reasoning: 'off',
 +   modelOptions: {
 +     temperature: 0.3,
 +     top_p: 0.9,
@@ -37,7 +38,8 @@ A codemod moves them for you. `metadata` is not a sampling option, so it stays a
 
 2. Read the report lines in the output. Each line is a call that the codemod did not change. Move those options by hand with the [key table](#provider-key-reference).
 3. If you use Grok, change `max_tokens` to `max_output_tokens` in each Grok `modelOptions`. The codemod writes `max_tokens` for Grok, but the Grok adapter reads `max_output_tokens`.
-4. Run your type checker.
+4. If you use an OpenAI reasoning model (`o` models, `gpt-5*`, `gpt-6*`), add `reasoning: 'off'` by hand. The codemod does not add it. Without it, `temperature`, `top_p` and `top_logprobs` are a type error. A model with no `'off'` level cannot take these options, so remove them.
+5. Run your type checker.
 
 ## Provider key reference
 
@@ -73,9 +75,10 @@ import { openaiText } from '@tanstack/ai-openai'
 const messages = [{ role: 'user' as const, content: 'Hello' }]
 
 chat({
-  adapter: openaiText('gpt-6.1-sol'),
+  adapter: openaiText('gpt-6.1-terra'),
   messages,
   threadId: 'thread-1',
+  reasoning: 'off',
   modelOptions: {
     temperature: 0.3,
     top_p: 0.9,
@@ -154,10 +157,11 @@ import { openaiText } from '@tanstack/ai-openai'
 const messages = [{ role: 'user' as const, content: 'Hello' }]
 
 chat({
-  adapter: openaiText('gpt-6.1-sol'),
+  adapter: openaiText('gpt-6.1-terra'),
   messages,
   threadId: 'thread-1',
   metadata: { requestId: 'abc-123' },
+  reasoning: 'off',
   modelOptions: {
     temperature: 0.3,
     max_output_tokens: 100,

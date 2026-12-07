@@ -27,6 +27,7 @@ chat({
 chat({ adapter: createOllamaChat('qwen3:8b'), messages, reasoning: 'low' })
 
 chat({
+  threadId: 'thread-1',
   adapter: createOllamaChat('athene-v2:latest'),
   messages,
   // @ts-expect-error a listed model that does not reason takes no reasoning
@@ -34,8 +35,14 @@ chat({
 })
 
 chat({
+  threadId: 'thread-1',
   adapter: createOllamaChat('qwen3:8b'),
   messages,
   // @ts-expect-error think is set with chat({ reasoning })
   modelOptions: { think: true },
+})
+
+// An unlisted model accepts defaults such as keep_alive without model.
+createOllamaChat('my-local-model', {
+  defaultModelOptions: { keep_alive: '5m' },
 })
