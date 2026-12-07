@@ -27,6 +27,7 @@ export {
 } from './video/video-provider-options'
 export type {
   BytePlusVideoModelProviderOptionsByName,
+  BytePlusVideoOmniReferenceTaskType,
   BytePlusVideoOutputFormat,
   BytePlusVideoProviderOptions,
   BytePlusVideoServiceTier,
