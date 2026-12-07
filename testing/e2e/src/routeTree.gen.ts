@@ -193,6 +193,7 @@ import { Route as ApiOpenaiComputerUseWireRouteImport } from './routes/api.opena
 import { Route as ApiOpenaiImage25ModelsRouteImport } from './routes/api.openai-image-2-5-models'
 import { Route as ApiOpenaiLateArgsDeltaWireRouteImport } from './routes/api.openai-late-args-delta-wire'
 import { Route as ApiOpenaiMalformedToolArgumentsRouteImport } from './routes/api.openai-malformed-tool-arguments'
+import { Route as ApiOpenaiResponsesReasoningSignatureRouteImport } from './routes/api.openai-responses-reasoning-signature'
 import { Route as ApiOpenaiResponsesUsageRouteImport } from './routes/api.openai-responses-usage'
 import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.openai-shell-skills-wire'
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
@@ -1224,6 +1225,12 @@ const ApiOpenaiMalformedToolArgumentsRoute =
     path: '/api/openai-malformed-tool-arguments',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenaiResponsesReasoningSignatureRoute =
+  ApiOpenaiResponsesReasoningSignatureRouteImport.update({
+    id: '/api/openai-responses-reasoning-signature',
+    path: '/api/openai-responses-reasoning-signature',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenaiResponsesUsageRoute = ApiOpenaiResponsesUsageRouteImport.update({
   id: '/api/openai-responses-usage',
   path: '/api/openai-responses-usage',
@@ -1785,6 +1792,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
@@ -2041,6 +2049,7 @@ export interface FileRoutesByTo {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
@@ -2298,6 +2307,7 @@ export interface FileRoutesById {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
@@ -2556,6 +2566,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
@@ -2812,6 +2823,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
@@ -3068,6 +3080,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
@@ -3325,6 +3338,7 @@ export interface RootRouteChildren {
   ApiOpenaiImage25ModelsRoute: typeof ApiOpenaiImage25ModelsRoute
   ApiOpenaiLateArgsDeltaWireRoute: typeof ApiOpenaiLateArgsDeltaWireRoute
   ApiOpenaiMalformedToolArgumentsRoute: typeof ApiOpenaiMalformedToolArgumentsRoute
+  ApiOpenaiResponsesReasoningSignatureRoute: typeof ApiOpenaiResponsesReasoningSignatureRoute
   ApiOpenaiResponsesUsageRoute: typeof ApiOpenaiResponsesUsageRoute
   ApiOpenaiShellSkillsWireRoute: typeof ApiOpenaiShellSkillsWireRoute
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
@@ -4683,6 +4697,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenaiMalformedToolArgumentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openai-responses-reasoning-signature': {
+      id: '/api/openai-responses-reasoning-signature'
+      path: '/api/openai-responses-reasoning-signature'
+      fullPath: '/api/openai-responses-reasoning-signature'
+      preLoaderRoute: typeof ApiOpenaiResponsesReasoningSignatureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openai-responses-usage': {
       id: '/api/openai-responses-usage'
       path: '/api/openai-responses-usage'
@@ -5424,6 +5445,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiImage25ModelsRoute: ApiOpenaiImage25ModelsRoute,
   ApiOpenaiLateArgsDeltaWireRoute: ApiOpenaiLateArgsDeltaWireRoute,
   ApiOpenaiMalformedToolArgumentsRoute: ApiOpenaiMalformedToolArgumentsRoute,
+  ApiOpenaiResponsesReasoningSignatureRoute:
+    ApiOpenaiResponsesReasoningSignatureRoute,
   ApiOpenaiResponsesUsageRoute: ApiOpenaiResponsesUsageRoute,
   ApiOpenaiShellSkillsWireRoute: ApiOpenaiShellSkillsWireRoute,
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
