@@ -21,7 +21,10 @@ import type {
 import type { GroqMessageMetadataByModality } from '../message-types'
 import type { GroqClientConfig } from '../utils/client'
 import type { GroqTextProviderOptions } from '../text/text-provider-options'
-import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
+import type {
+  OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
+} from '@tanstack/openai-base'
 import type OpenAI from 'openai'
 
 /** The reasoning levels of a model, for `chat({ reasoning })`. `never`: none. */
@@ -160,7 +163,7 @@ export class GroqTextAdapter<
   protected override makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
-    options?: import('@tanstack/openai-base').StrictSchemaOptions,
+    options?: StrictSchemaOptions,
   ) {
     return makeGroqStructuredOutputCompatibleWithMap(
       schema,

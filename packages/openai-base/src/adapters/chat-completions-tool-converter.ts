@@ -5,6 +5,7 @@ import {
 } from '../utils/schema-converter'
 import type { ChatCompletionTool } from 'openai/resources/chat/completions/completions'
 import type { JSONSchema, Tool } from '@tanstack/ai'
+import type { StrictSchemaOptions } from '../utils/schema-converter'
 
 /**
  * Chat Completions API tool format. The SDK's `ChatCompletionTool` is the
@@ -40,7 +41,7 @@ export function convertFunctionToolToChatCompletionsFormat(
   schemaConverter: (
     schema: Record<string, any>,
     required: Array<string>,
-    options?: { records?: boolean },
+    options?: StrictSchemaOptions,
   ) => Record<string, any> = makeStructuredOutputCompatible,
 ): ChatCompletionFunctionTool {
   const inputSchema = (tool.inputSchema ?? {
@@ -51,36 +52,30 @@ export function convertFunctionToolToChatCompletionsFormat(
 
   // Schema outside OpenAI's strict subset: send non-strict so the tool still
   // works instead of 400-ing the whole request.
-  if (!isStrictModeCompatible(inputSchema, { records: true })) {
-    return {
-      type: 'function',
-      function: {
-        name: tool.name,
-        description: tool.description,
-        parameters: stripUnsupportedFormats(inputSchema),
-        strict: false,
-      },
-    } satisfies ChatCompletionFunctionTool
+  let strict = isStrictModeCompatible(inputSchema, { records: true })
+  let parameters = stripUnsupportedFormats(inputSchema)
+  if (strict) {
+    // Copy the converter's result: a subclass-supplied schemaConverter may
+    // return its input, which must not be mutated.
+    const converted = {
+      ...schemaConverter(inputSchema, inputSchema.required || [], {
+        records: true,
+      }),
+      additionalProperties: false,
+    }
+    // A converter that ignores `records` leaves the record open, and an open
+    // object under `strict: true` fails the whole request.
+    if (isStrictModeCompatible(converted)) parameters = converted
+    else strict = false
   }
-
-  // Shallow-copy the converter's result before mutating: a subclass-supplied
-  // schemaConverter has no contract requirement to return a fresh object,
-  // and a passthrough `(s) => s` would otherwise have its caller's schema
-  // mutated by the `additionalProperties = false` assignment below.
-  const jsonSchema = {
-    ...schemaConverter(inputSchema, inputSchema.required || [], {
-      records: true,
-    }),
-  }
-  jsonSchema.additionalProperties = false
 
   return {
     type: 'function',
     function: {
       name: tool.name,
       description: tool.description,
-      parameters: jsonSchema,
-      strict: true,
+      parameters,
+      strict,
     },
   } satisfies ChatCompletionFunctionTool
 }

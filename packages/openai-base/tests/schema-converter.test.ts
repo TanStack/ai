@@ -492,10 +492,13 @@ describe('strict records', () => {
       required: ['entries'],
     }
 
-    const { schema: result, nullWideningMap, recordMap } =
-      makeStructuredOutputCompatibleWithMap(schema, schema.required, {
-        records: true,
-      })
+    const {
+      schema: result,
+      nullWideningMap,
+      recordMap,
+    } = makeStructuredOutputCompatibleWithMap(schema, schema.required, {
+      records: true,
+    })
 
     const value = result.properties.entries.items.properties.value
     expect(value.required).toEqual(['label', 'note'])
@@ -579,16 +582,19 @@ describe('strict records', () => {
 
   it('leaves a record of unknown values non-strict', () => {
     expect(
-      isStrictModeCompatible({
-        type: 'object',
-        properties: {
-          customFields: {
-            type: 'object',
-            additionalProperties: {},
+      isStrictModeCompatible(
+        {
+          type: 'object',
+          properties: {
+            customFields: {
+              type: 'object',
+              additionalProperties: {},
+            },
           },
+          required: ['customFields'],
         },
-        required: ['customFields'],
-      }),
+        { records: true },
+      ),
     ).toBe(false)
   })
 
@@ -614,7 +620,7 @@ describe('strict records', () => {
       },
     ],
   ])('keeps %s non-strict', (_label, schema) => {
-    expect(isStrictModeCompatible(schema)).toBe(false)
+    expect(isStrictModeCompatible(schema, { records: true })).toBe(false)
   })
 
   it('converts a record under a nullable object wrapper', () => {
@@ -654,10 +660,13 @@ describe('strict records', () => {
   it('leaves a record root unconverted', () => {
     const schema = { type: 'object', additionalProperties: { type: 'string' } }
 
-    const { schema: strict, recordMap } =
-      makeStructuredOutputCompatibleWithMap(schema, undefined, {
+    const { schema: strict, recordMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      undefined,
+      {
         records: true,
-      })
+      },
+    )
 
     expect(strict).toEqual(schema)
     expect(recordMap).toBeUndefined()

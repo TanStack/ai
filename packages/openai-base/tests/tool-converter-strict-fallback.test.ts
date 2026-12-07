@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { convertFunctionToolToResponsesFormat } from '../src/adapters/responses-tool-converter'
 import { convertFunctionToolToChatCompletionsFormat } from '../src/adapters/chat-completions-tool-converter'
 import { convertFunctionToolToAdapterFormat } from '../src/tools/function-tool'
+import { warnStrictFallback } from '../src/utils/schema-converter'
 import type { Tool } from '@tanstack/ai'
 
 /** A schema fully inside OpenAI's strict Structured Outputs subset. */
@@ -173,7 +174,9 @@ describe('function-tool adapter converter — strict fallback', () => {
   })
 
   it('sends free-form maps as a strict key/value list', () => {
-    const out = convertFunctionToolToAdapterFormat(freeFormMapTool)
+    const out = convertFunctionToolToAdapterFormat(freeFormMapTool, {
+      records: true,
+    })
     expect(out.strict).toBe(true)
     expect((out.parameters as any).properties.labels).toEqual({
       type: 'array',
@@ -184,5 +187,34 @@ describe('function-tool adapter converter — strict fallback', () => {
   it('still falls back for hybrid objects with dynamic keys', () => {
     const out = convertFunctionToolToAdapterFormat(hybridMapTool)
     expect(out.strict).toBe(false)
+  })
+})
+
+describe('record conversion is opt-in and checked', () => {
+  // Realtime calls the shared converter with no restore step.
+  it('keeps a record open and non-strict when records are off', () => {
+    const out = convertFunctionToolToAdapterFormat(freeFormMapTool)
+    expect(out.strict).toBe(false)
+    expect((out.parameters as any).properties.labels.type).toBe('object')
+  })
+
+  it.each([
+    ['responses', convertFunctionToolToResponsesFormat],
+    ['chat-completions', convertFunctionToolToChatCompletionsFormat],
+  ] as const)(
+    '%s falls back when the converter ignores records',
+    (_label, convert) => {
+      const out: any = convert(freeFormMapTool, (schema) => schema)
+      expect((out.function ?? out).strict).toBe(false)
+    },
+  )
+
+  it('does not warn for a record tool that is sent strict', () => {
+    const warn = vi.fn()
+    warnStrictFallback([{ ...freeFormMapTool }, { ...hybridMapTool }], {
+      warn,
+    } as never)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]![0]).toContain(hybridMapTool.name)
   })
 })

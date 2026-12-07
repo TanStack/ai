@@ -234,7 +234,7 @@ export function strictModeFallbackReason(
     return 'schema has an open object (for example z.record())'
   }
   if (containsUntrackableAnyOfWidening(schema, options?.records === true)) {
-    return 'schema has an optional field inside an anyOf variant'
+    return 'schema has an optional field or a record inside an anyOf variant'
   }
   return undefined
 }
@@ -277,7 +277,9 @@ export function warnStrictFallback(
     return
   for (const tool of tools ?? []) {
     if (!tool.inputSchema || warnedStrictFallback.has(tool)) continue
-    const reason = strictModeFallbackReason(tool.inputSchema)
+    const reason = strictModeFallbackReason(tool.inputSchema, {
+      records: true,
+    })
     if (reason === undefined) continue
     warnedStrictFallback.add(tool)
     logger.warn(`tool "${tool.name}" sent with strict: false: ${reason}`, {
@@ -342,7 +344,9 @@ function containsOpenObject(node: unknown, records: boolean): boolean {
     }
   }
 
-  return Object.values(schema).some((child) => containsOpenObject(child, records))
+  return Object.values(schema).some((child) =>
+    containsOpenObject(child, records),
+  )
 }
 
 function findStrictUnsupportedKeyword(node: unknown): string | undefined {
@@ -510,12 +514,7 @@ function coerceRecordSchema(
   root: Record<string, any>,
   records: boolean,
 ): CoercedStrictSchema {
-  const {
-    additionalProperties,
-    minProperties,
-    maxProperties,
-    ...rest
-  } = result
+  const { additionalProperties, minProperties, maxProperties, ...rest } = result
   delete rest.properties
   delete rest.required
   delete rest.propertyNames
@@ -655,7 +654,12 @@ function coerceStrictSchema(
 
       // Step 1: Recurse into nested structures
       if (isSchemaObject(prop) && isRecordSchema(prop)) {
-        const nested = coerceStrictSchema(prop, prop.required || [], root, records)
+        const nested = coerceStrictSchema(
+          prop,
+          prop.required || [],
+          root,
+          records,
+        )
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
@@ -665,7 +669,12 @@ function coerceStrictSchema(
         hasType(prop, 'object') &&
         prop.properties
       ) {
-        const nested = coerceStrictSchema(prop, prop.required || [], root, records)
+        const nested = coerceStrictSchema(
+          prop,
+          prop.required || [],
+          root,
+          records,
+        )
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
@@ -677,7 +686,12 @@ function coerceStrictSchema(
         childRecordMap = nested.recordMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
       } else if (isSchemaObject(prop) && prop.anyOf) {
-        const nested = coerceStrictSchema(prop, prop.required || [], root, records)
+        const nested = coerceStrictSchema(
+          prop,
+          prop.required || [],
+          root,
+          records,
+        )
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
@@ -771,7 +785,12 @@ function coerceStrictSchema(
           itemRecordMaps.push({})
           return item
         }
-        const nested = coerceStrictSchema(item, item.required || [], root, records)
+        const nested = coerceStrictSchema(
+          item,
+          item.required || [],
+          root,
+          records,
+        )
         itemMaps.push(nested.nullWideningMap ?? {})
         itemRecordMaps.push(nested.recordMap ?? {})
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
@@ -831,7 +850,12 @@ function coerceStrictSchema(
     result[defsKey] = Object.fromEntries(
       Object.entries(defs).map(([name, def]) => {
         if (!isSchemaObject(def)) return [name, def]
-        const nested = coerceStrictSchema(def, def.required || [], root, records)
+        const nested = coerceStrictSchema(
+          def,
+          def.required || [],
+          root,
+          records,
+        )
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
         return [name, nested.schema]
       }),

@@ -7,6 +7,7 @@ import {
 import type { JSONSchema, Tool } from '@tanstack/ai'
 import type {
   StrictRecordMap,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from './schema-converter'
 
@@ -15,7 +16,7 @@ type ToolInputNormalizer = (toolName: string, input: unknown) => unknown
 type SchemaConverterWithMap = (
   schema: Record<string, any>,
   originalRequired?: Array<string>,
-  options?: { records?: boolean },
+  options?: StrictSchemaOptions,
 ) => StructuredOutputCompatibility
 
 type ToolConversionMap = Pick<
@@ -44,7 +45,10 @@ function restoreRecords(
       entries.push([key, restoreRecords(entryValue, map.values)])
     }
     // `Object.fromEntries` keeps an own key named `__proto__`.
-    next = Object.fromEntries(entries)
+    const record = Object.fromEntries(entries)
+    // A repeated key would drop a value. Leave the list so validation fails.
+    if (Object.keys(record).length !== entries.length) return value
+    next = record
   }
 
   if (Array.isArray(next)) {

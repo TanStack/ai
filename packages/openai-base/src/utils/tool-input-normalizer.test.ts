@@ -53,6 +53,21 @@ describe('createToolInputNormalizer', () => {
     ).toEqual({ labels: { env: 'prod', ['__proto__']: 'kept' } })
   })
 
+  it('leaves a list with a repeated key for validation to reject', () => {
+    const tool: Tool = {
+      name: 'tag',
+      description: 'tag',
+      inputSchema: z.object({ labels: z.record(z.string(), z.string()) }),
+    }
+    const input = {
+      labels: [
+        { key: 'env', value: 'prod' },
+        { key: 'env', value: 'dev' },
+      ],
+    }
+    expect(createToolInputNormalizer([tool])('tag', input)).toEqual(input)
+  })
+
   it('round-trips nested records and record value objects', () => {
     const tool: Tool = {
       name: 'store_custom_fields',
