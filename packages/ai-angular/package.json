@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-angular",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Angular signals integration for TanStack AI streaming chat, structured outputs, and media generation.",
   "author": "",
   "license": "MIT",
