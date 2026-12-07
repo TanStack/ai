@@ -239,6 +239,15 @@ function interruptBatchHasGeneric(interrupts: Array<Interrupt>): boolean {
  * @see docs/chat-architecture.md#streamprocessor-internal-state — State field reference
  * @see docs/chat-architecture.md#adapter-contract — What this class expects from adapters
  */
+/** Where a reasoning message started, for a signature that arrives late. */
+interface ReasoningStart {
+  messageId: string | null
+  index: number
+  seq: number
+  /** Set when the start had no message: the message ids that existed then. */
+  knownIds?: Set<string>
+}
+
 export class StreamProcessor {
   private readonly chunkStrategy: ChunkStrategy
   private readonly events: StreamProcessorEvents
@@ -283,10 +292,7 @@ export class StreamProcessor {
   >()
   // Reasoning message id to the part count of its message when the reasoning
   // started. A late signature of a step with no text goes back there.
-  private readonly reasoningStarts = new Map<
-    string,
-    { messageId: string | null; index: number; seq: number }
-  >()
+  private readonly reasoningStarts = new Map<string, ReasoningStart>()
   private reasoningStartSeq = 0
   // Tool calls started since a RUN_STARTED that found no other run active, in
   // order. A success RUN_FINISHED hands the unanswered ones to the client.
@@ -821,6 +827,9 @@ export class StreamProcessor {
           index:
             this.messages.find((m) => m.id === target.id)?.parts.length ?? 0,
           seq: this.reasoningStartSeq++,
+          ...(target.id === null && {
+            knownIds: new Set(this.messages.map((m) => m.id)),
+          }),
         })
         // No metadata: do not create an empty assistant row.
         if (start.metadata == null) break
@@ -3148,30 +3157,38 @@ export class StreamProcessor {
     const content = state.thinkingSteps.get(stepId) ?? ''
     // A new step from a signature has no text. Put it where its reasoning
     // message started, not after the parts that arrived since.
-    // A start with no message yet came before every part of the message that
-    // was made after it.
-    let insertAt: number | undefined
+    // A start with no message yet came before every part of a message made
+    // after it. A message that existed already keeps its parts first.
+    let start: ReasoningStart | undefined
     if (!state.thinkingSteps.has(stepId)) {
       state.thinkingSteps.set(stepId, content)
       state.thinkingStepOrder.push(stepId)
-      const start = this.reasoningStarts.get(chunk.entityId)
-      if (
-        start &&
-        (start.messageId === null || start.messageId === messageId)
-      ) {
-        insertAt = start.index
-        this.shiftReasoningStarts(messageId, start.index, start.seq)
-      }
+      const saved = this.reasoningStarts.get(chunk.entityId)
       this.reasoningStarts.delete(chunk.entityId)
+      if (
+        saved &&
+        (saved.messageId === messageId ||
+          (saved.messageId === null && !saved.knownIds?.has(messageId)))
+      ) {
+        start = saved
+      }
     }
+    const partCount = (): number =>
+      this.messages.find((m) => m.id === messageId)?.parts.length ?? 0
+    const before = partCount()
     this.messages = updateThinkingPart(
       this.messages,
       messageId,
       stepId,
       content,
       encryptedValue,
-      insertAt,
+      start?.index,
     )
+    // Move the saved starts only when a part went in. An adopted hydrated
+    // part takes no new place.
+    if (start && partCount() > before) {
+      this.shiftReasoningStarts(messageId, start.index, start.seq)
+    }
     this.emitMessagesChange()
   }
 

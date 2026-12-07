@@ -1864,6 +1864,55 @@ describe('StreamProcessor', () => {
         ])
       })
 
+      it('adds the step after the parts of a message that existed before the start', () => {
+        const processor = new StreamProcessor({
+          initialMessages: [
+            {
+              id: 'm',
+              role: 'assistant',
+              parts: [{ type: 'text', content: 'earlier' }],
+              createdAt: new Date(),
+            },
+          ],
+        })
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.textStart('m'))
+        processor.processChunk(sig('a'))
+
+        expect(order(processor)).toEqual(['text', 'thinking:sig-a'])
+      })
+
+      it('does not move saved starts when a step adopts a hydrated thinking part', () => {
+        const processor = new StreamProcessor({
+          initialMessages: [
+            {
+              id: 'm',
+              role: 'assistant',
+              parts: [{ type: 'thinking', content: 'hydrated' }],
+              createdAt: new Date(),
+            },
+          ],
+        })
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.textStart('m'))
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.toolStart('t1', 'one'))
+        processor.processChunk(ev.toolEnd('t1'))
+        processor.processChunk(ev.reasoningStart('b'))
+        processor.processChunk(ev.toolStart('t2', 'two'))
+        processor.processChunk(ev.toolEnd('t2'))
+        processor.processChunk(sig('a'))
+        processor.processChunk(sig('b'))
+
+        expect(order(processor)).toEqual([
+          'thinking:sig-a',
+          'tool-call:t1',
+          'thinking:sig-b',
+          'tool-call:t2',
+        ])
+      })
+
       it('keeps the start position when the placeholder message is renamed', () => {
         const processor = new StreamProcessor()
         processor.processChunk(ev.runStarted())
