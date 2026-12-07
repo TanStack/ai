@@ -240,13 +240,26 @@ export function strictModeFallbackReason(
 }
 
 /**
- * Schema conversion options. `records` is opt-in and used by the tool input
- * path: a tool can send a record as a key/value list and restore it before the
- * handler runs. Structured outputs leave records on the old path, where they
- * keep the tool non-strict, because the response side has no restore step.
+ * Schema conversion options. `records` is opt-in: a tool or structured-output
+ * schema can send a record as a key/value list and restore it before
+ * validation. Callers that cannot run the inverse leave it off, so an open
+ * record keeps its previous non-strict fallback.
  */
 export interface StrictSchemaOptions {
   records?: boolean
+}
+
+/**
+ * Record options for a structured-output request and its response restore.
+ * Returns `undefined` when the schema has a rewrite the inverse map cannot
+ * track (e.g. a record inside `anyOf`), matching the tool path's fallback.
+ */
+export function structuredOutputRecordOptions(
+  schema: Record<string, any>,
+): StrictSchemaOptions | undefined {
+  return isStrictModeCompatible(schema, { records: true })
+    ? { records: true }
+    : undefined
 }
 
 /** Options that every `openai-base` text adapter accepts in its config. */
