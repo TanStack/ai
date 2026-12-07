@@ -1870,6 +1870,63 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
+  it('refuses an approved outside link that only matches the root prefix', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/private/ws/b/x.txt', encoder.encode('hunter2'))
+    const prefixedRoot: WorkspaceBinder = {
+      bind: async (input) => {
+        const bound = await workspace.bind(input)
+        return {
+          ...bound,
+          realpath: async (path, options) => {
+            const real = await bound.realpath(path, options)
+            if (real === '/ws/b/x.txt') return '/private/ws/b/x.txt'
+            return real === '/ws/a' || real?.startsWith('/ws/a/')
+              ? `/private${real}`
+              : real
+          },
+        }
+      },
+    }
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../b/x.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-outside-root-prefix-link',
+        adapter,
+        plugins: () => [
+          permissions({ root: '/ws' }),
+          workspaceTools({
+            workspace: prefixedRoot,
+            outside: 'ask',
+            web: false,
+          }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toContain('is a link to /private/ws/b/x.txt')
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
   it('refuses an approved UNC path that realpath maps to a denied local file', async () => {
     const denied = 'C:\\ws\\b\\secret.txt'
     const { backend, files } = memoryBackend({ shell: 'cmd' })

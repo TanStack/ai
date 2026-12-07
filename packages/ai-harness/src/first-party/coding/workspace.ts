@@ -482,12 +482,11 @@ function bindTools(
    * of the workspace, or a real path that makes the decision stricter than
    * the one the rules made, is refused: nobody approved it.
    */
-  const check = (
+  const check = async (
     path: string,
     tool: string,
     full: string,
     { real, isOutside }: Awaited<ReturnType<typeof locate>>,
-    rootReal: string,
   ) => {
     const decide = access?.rules?.()
     const isBypass = access?.mode() === 'bypass'
@@ -515,14 +514,19 @@ function bindTools(
     // root of `permissions()` can differ from the root of the thread. A
     // named path whose real path is another file never passes: the person
     // saw the link name, not where it leads. A real path that only adds
-    // the prefix of realRoot in front of root, like /private on macOS,
-    // is the same file.
+    // a prefix to the parent folder, like /private on macOS, is the same
+    // file: realpath of the parent plus the last name. A directory link
+    // is not that prefix.
     const isLink = paths.relative(full, real) !== ''
-    const prefix =
-      rootReal.length > root.length && rootReal.endsWith(root)
-        ? rootReal.slice(0, rootReal.length - root.length)
-        : ''
-    const isLinkOut = isOutside && isLink && real !== `${prefix}${full}`
+    let isLinkOut = isOutside && isLink
+    if (isLinkOut) {
+      const parent = paths.dirname(full)
+      const parentReal = await realPath(parent)
+      const namedReal = paths.join(parentReal, paths.basename(full))
+      const isPrefixedParent =
+        parentReal.length > parent.length && parentReal.endsWith(parent)
+      if (real === namedReal && isPrefixedParent) isLinkOut = false
+    }
     const seen = isOutside ? asNamed(access?.cwd?.(), path) : full
     const isSame = decision === decide(tool, { paths: [seen] })
     if (isSame && !isLinkOut) return
@@ -541,8 +545,7 @@ function bindTools(
   const reach: ToolEnv['reach'] = async (path, tool) => {
     const full = paths.resolve(here(), path)
     const located = await locate(full)
-    const rootReal = await realRoot()
-    check(path, tool, full, located, rootReal)
+    await check(path, tool, full, located)
     // `locate` does not read a UNC path of another server. After the
     // check, it is allowed, so read its real path now and check that
     // location. A deny on the target refuses. A real path that differs
@@ -554,7 +557,7 @@ function bindTools(
       real: isOutside ? real : await forRules(real),
       isOutside,
     }
-    check(path, tool, full, found, rootReal)
+    await check(path, tool, full, found)
     if (paths.relative(full, found.real) !== '') {
       throw new Error(
         `${path} is a link to ${shown(found.real)}, and the permission rules ask before ${tool} uses ${shown(found.real)}. Name ${shown(found.real)} in the call, so the approval covers it.`,
