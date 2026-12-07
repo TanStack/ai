@@ -157,8 +157,9 @@ export class BytePlusAudioAdapter<
         )
       }
 
+      const billedMs = payload.usage?.duration_ms
       const durationMs =
-        payload.usage?.final_duration_ms ?? payload.usage?.duration_ms
+        payload.usage?.final_duration_ms ?? billedMs
 
       return {
         id: payload.id ?? generateId(this.name),
@@ -174,6 +175,14 @@ export class BytePlusAudioAdapter<
           ...(durationMs !== undefined && { duration: durationMs / 1000 }),
         },
         content: payload.content,
+        ...(billedMs !== undefined && {
+          usage: {
+            promptTokens: 0,
+            completionTokens: 0,
+            totalTokens: 0,
+            billed: { quantity: billedMs / 1000, unit: 'seconds' },
+          },
+        }),
       }
     } catch (error) {
       logger.errors('byteplus.generateAudio fatal', {

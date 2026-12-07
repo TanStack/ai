@@ -69,6 +69,13 @@ describe('BytePlusAudioAdapter', () => {
       duration: 5.2,
     })
     expect(result.id).toBe('req-1')
+    // `duration_ms` is the billed length.
+    expect(result.usage).toEqual({
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      billed: { quantity: 5, unit: 'seconds' },
+    })
   })
 
   it('appends modelOptions.content after the text part', async () => {
