@@ -281,6 +281,12 @@ export class StreamProcessor {
     string,
     { messageId: string; stepId: string }
   >()
+  // Reasoning message id to the part count of its message when the reasoning
+  // started. A late signature of a step with no text goes back there.
+  private readonly reasoningStarts = new Map<
+    string,
+    { messageId: string | null; index: number }
+  >()
   // Tool calls started since a RUN_STARTED that found no other run active, in
   // order. A success RUN_FINISHED hands the unanswered ones to the client.
   private runToolCallIds: Array<string> = []
@@ -646,6 +652,7 @@ export class StreamProcessor {
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
     this.thinkingOwners.clear()
+    this.reasoningStarts.clear()
     this.openChunk = null
     this.childProcessors.clear()
     this.childToolCalls.clear()
@@ -808,6 +815,11 @@ export class StreamProcessor {
         // A new reasoning message starts a new thinking step.
         const current = target.id ? this.getMessageState(target.id) : undefined
         if (current) current.currentThinkingStepId = null
+        this.reasoningStarts.set(start.messageId, {
+          messageId: target.id,
+          index:
+            this.messages.find((m) => m.id === target.id)?.parts.length ?? 0,
+        })
         // No metadata: do not create an empty assistant row.
         if (start.metadata == null) break
         const { messageId } = this.ensureAssistantMessage(
@@ -3105,9 +3117,22 @@ export class StreamProcessor {
     this.mergeMessageMetadata(messageId, chunk.metadata)
     state.thinkingStepSignatures.set(stepId, encryptedValue)
     const content = state.thinkingSteps.get(stepId) ?? ''
+    // A new step from a signature has no text. Put it where its reasoning
+    // message started, not after the parts that arrived since.
+    // A start with no message yet came before every part of the message that
+    // was made after it.
+    let insertAt: number | undefined
     if (!state.thinkingSteps.has(stepId)) {
       state.thinkingSteps.set(stepId, content)
       state.thinkingStepOrder.push(stepId)
+      const start = this.reasoningStarts.get(chunk.entityId)
+      if (
+        start &&
+        (start.messageId === null || start.messageId === messageId)
+      ) {
+        insertAt = start.index
+      }
+      this.reasoningStarts.delete(chunk.entityId)
     }
     this.messages = updateThinkingPart(
       this.messages,
@@ -3115,6 +3140,7 @@ export class StreamProcessor {
       stepId,
       content,
       encryptedValue,
+      insertAt,
     )
     this.emitMessagesChange()
   }
@@ -3685,6 +3711,7 @@ export class StreamProcessor {
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
     this.thinkingOwners.clear()
+    this.reasoningStarts.clear()
     this.openChunk = null
     this.finishReason = null
     this.handOverAtStreamEnd = false

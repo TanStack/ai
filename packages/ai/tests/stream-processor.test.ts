@@ -1778,15 +1778,26 @@ describe('StreamProcessor', () => {
       processor.processChunk(ev.runFinished('tool_calls'))
 
       const parts = processor.getMessages()[0]!.parts
+      // Step A started before the first tool call, so it stays there.
+      expect(
+        parts.map((p) =>
+          p.type === 'thinking'
+            ? `thinking:${p.signature}`
+            : p.type === 'tool-call'
+              ? `tool-call:${p.id}`
+              : p.type,
+        ),
+      ).toEqual([
+        'thinking:sig-a-empty',
+        'tool-call:srvtoolu_1',
+        'thinking:sig-b',
+        'tool-call:call_1',
+      ])
       const thinkingParts = parts.filter((p) => p.type === 'thinking')
       expect(thinkingParts).toEqual([
-        { type: 'thinking', content: 'plan B', signature: 'sig-b' },
         { type: 'thinking', content: '', signature: 'sig-a-empty' },
+        { type: 'thinking', content: 'plan B', signature: 'sig-b' },
       ])
-      const planB = thinkingParts.find(
-        (part) => part.type === 'thinking' && part.content === 'plan B',
-      )
-      expect(planB).toMatchObject({ signature: 'sig-b' })
     })
 
     it('should keep the step id off the thinking part', () => {
