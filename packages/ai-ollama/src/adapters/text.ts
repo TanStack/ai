@@ -54,7 +54,7 @@ export type OllamaTextModel =
 type ResolveModelOptions<TModel extends string> =
   TModel extends keyof OllamaChatModelOptionsByName
     ? OllamaChatModelOptionsByName[TModel]
-    : Omit<ChatRequest, 'think'>
+    : Omit<ChatRequest, 'think' | 'model'>
 
 /**
  * The reasoning levels of a model, for `chat({ reasoning })`. A model name
@@ -94,6 +94,18 @@ function ollamaThink(
     return { think: value }
   }
   return {}
+}
+
+/** Configuration for the Ollama text adapter. */
+export interface OllamaTextConfig<
+  TModel extends string = string,
+> extends OllamaClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveModelOptions<TModel>
 }
 
 export interface OllamaTextAdapterOptions {
@@ -143,10 +155,19 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private readonly clientConfig: OllamaClientConfig | undefined
 
   constructor(
-    hostOrClientOrConfig: string | Ollama | OllamaClientConfig | undefined,
+    hostOrClientOrConfig:
+      | string
+      | Ollama
+      | OllamaTextConfig<TModel>
+      | undefined,
     model: TModel,
   ) {
-    super({}, model)
+    const config =
+      typeof hostOrClientOrConfig === 'object' &&
+      !('chat' in hostOrClientOrConfig)
+        ? hostOrClientOrConfig
+        : undefined
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     if (
       typeof hostOrClientOrConfig === 'string' ||
       hostOrClientOrConfig === undefined
@@ -157,9 +178,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       // Ollama client instance (has a chat method)
       this.client = hostOrClientOrConfig
     } else {
-      // OllamaClientConfig object
-      this.clientConfig = hostOrClientOrConfig
-      this.client = createOllamaClient(hostOrClientOrConfig)
+      // OllamaTextConfig object
+      const { defaultModelOptions: _defaults, ...clientConfig } =
+        hostOrClientOrConfig
+      this.clientConfig = clientConfig
+      this.client = createOllamaClient(clientConfig)
     }
   }
 
@@ -175,7 +198,16 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const send = wrapFetch ? wrapFetch(fetch) : fetch
     return createOllamaClient(
       this.clientConfig,
-      signal ? (input, init) => send(input, { ...init, signal }) : send,
+      // Keep the stream's own signal too, so its abort() still ends the request.
+      signal
+        ? (input, init) =>
+            send(input, {
+              ...init,
+              signal: init?.signal
+                ? AbortSignal.any([init.signal, signal])
+                : signal,
+            })
+        : send,
     )
   }
 
@@ -217,13 +249,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         }
         ended = true
       } finally {
-        if (signal) {
-          // chat() reuses one signal for every agent-loop step.
-          signal.removeEventListener('abort', onAbort)
-          // A consumer that stops early does not abort the request in
-          // `ollama`, and the listener is gone now, so stop it here.
-          if (!ended) response.abort()
-        }
+        // chat() reuses one signal for every agent-loop step.
+        signal?.removeEventListener('abort', onAbort)
+        // A consumer that stops early does not abort the request in `ollama`,
+        // with or without a caller signal, so stop it here.
+        if (!ended) response.abort()
       }
     } catch (error: unknown) {
       const errorPayload = toRunErrorPayload(
@@ -679,7 +709,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
  */
 export function createOllamaChat<TModel extends string>(
   model: TModel,
-  hostOrConfig?: string | OllamaClientConfig,
+  hostOrConfig?: string | OllamaTextConfig<TModel>,
 ): OllamaTextAdapter<TModel> {
   return new OllamaTextAdapter(hostOrConfig, model)
 }
@@ -690,7 +720,8 @@ export function createOllamaChat<TModel extends string>(
  */
 export function ollamaText<TModel extends string>(
   model: TModel,
+  config?: Pick<OllamaTextConfig<TModel>, 'defaultModelOptions'>,
 ): OllamaTextAdapter<TModel> {
   const host = getOllamaHostFromEnv()
-  return new OllamaTextAdapter(host, model)
+  return new OllamaTextAdapter({ host, ...config }, model)
 }

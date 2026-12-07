@@ -80,6 +80,8 @@ Start with these:
 | `TOOL_CALL_START` / `ARGS` / `END` | `toolCallId`, `toolCallName`, args `delta` |
 | `RUN_FINISHED` / `RUN_ERROR` | usage and finish reason |
 
+Give each message its own `messageId` and set its `role` on `TEXT_MESSAGE_START`. User and system messages stay separate from the assistant message during streamed reasoning.
+
 A rate-limited `RUN_ERROR` also says how long to wait. See [Rate limits](#rate-limits). For the provider response id, see [Read the provider response identity](#read-the-provider-response-identity).
 
 Later, as you need them:
@@ -219,6 +221,8 @@ Some fields have a different shape in process and on the SSE or HTTP wire:
 | `RUN_FINISHED` usage | TanStack `TokenUsage` (`promptTokens`) | the spec `usage` array (`inputTokens`) |
 | `TOOL_CALL_END` input | `input`, parsed from the argument string | no `input`. `metadata.tanstack.args` has the argument string as the provider sent it. |
 
+`TOOL_CALL_END` finalizes the arguments. TanStack AI ignores later `TOOL_CALL_ARGS` events for the same tool call.
+
 Read `finishReason` from `metadata.tanstack.finishReason` in both cases. If you write a custom server, see [Event metadata](../protocol/metadata).
 
 ### Chunk events
@@ -348,7 +352,7 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
 - `errorType`: the error type from the provider, for example `overloaded_error` or `rate_limit_exceeded`. A string of at most 128 characters.
 - `requestId`: the id of the failed request, from the SDK error or the `request-id` / `x-request-id` header.
 
-`code` stays the HTTP status, for example `"529"`. The Anthropic adapter and the adapters built on `@tanstack/openai-base` set both fields when the provider sends them.
+`code` stays the HTTP status, for example `"529"`. The Anthropic adapter and the adapters built on `@tanstack/openai-base` set both fields when the provider sends them. The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
 
 On the server:
 

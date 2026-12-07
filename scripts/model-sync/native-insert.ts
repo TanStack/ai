@@ -82,6 +82,22 @@ function addToObjectMap(
   return content.replace(pattern, () => `${match[1]}\n${newEntries}${match[2]}`)
 }
 
+function addToConstMap(
+  content: string,
+  mapName: string,
+  entries: Array<string>,
+): string {
+  const pattern = new RegExp(`(\\nconst ${mapName} = \\{[\\s\\S]*?)(\\n\\})`)
+  const match = pattern.exec(content)
+  if (!match) {
+    throw new Error(`Could not find map '${mapName}'`)
+  }
+  return content.replace(
+    pattern,
+    () => `${match[1]}\n${entries.join('\n')}${match[2]}`,
+  )
+}
+
 /**
  * Append entries to the runtime map that ends with `} satisfies <typeName>`.
  * A file without that map is left as it is.
@@ -100,6 +116,8 @@ interface ChatModelInsert {
   constName: string
   providerOptionsEntry: string
   hasMaxOutputTokens: boolean
+  /** The constant has a `reasoning` field. */
+  reasons?: boolean
   /** Anthropic: add to the combined tools + output_config.format set. */
   acceptsCombinedToolsAndSchema?: boolean
 }
@@ -112,6 +130,8 @@ interface ChatModelCatalogInsertConfig {
   toolCapabilitiesTypeName?: string
   maxOutputTokensMapName?: string
   combinedToolsAndSchemaSetName?: string
+  /** The `const X = { [M.name]: M.reasoning }` map the reasoning types come from. */
+  reasoningMapName?: string
   providerOptionsIsMappedType: boolean
 }
 
@@ -185,6 +205,18 @@ export function applyChatModelCatalogInserts(
         combined.map(({ constName }) => constName),
         config.arrayRef,
       )
+    }
+  }
+
+  if (config.reasoningMapName) {
+    const reasoningEntries = chatModels
+      .filter(({ reasons }) => reasons)
+      .map(
+        ({ constName }) =>
+          `  [${constName}${config.arrayRef}]: ${constName}.reasoning,`,
+      )
+    if (reasoningEntries.length > 0) {
+      next = addToConstMap(next, config.reasoningMapName, reasoningEntries)
     }
   }
 

@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   Model3dGenerationOptions,
   Model3dJobResult,
@@ -56,6 +57,13 @@ export interface Model3dAdapter<
   readonly supportsFileSources?: boolean
   /** The model this adapter is configured for */
   readonly model: TModel
+
+  /**
+   * Default `modelOptions` for every call made with this adapter. `generate3dModel()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
 
   /**
    * @internal Type-only properties for inference. Not assigned at runtime.
@@ -144,9 +152,15 @@ export abstract class BaseModel3dAdapter<
   }
 
   protected config: Model3dAdapterConfig
+  readonly defaultModelOptions: TProviderOptions | undefined
 
-  constructor(config: Model3dAdapterConfig = {}, model: TModel) {
+  constructor(
+    config: Model3dAdapterConfig &
+      DefaultModelOptionsConfig<TProviderOptions> = {},
+    model: TModel,
+  ) {
     this.config = config
+    this.defaultModelOptions = config.defaultModelOptions
     this.model = model
   }
 

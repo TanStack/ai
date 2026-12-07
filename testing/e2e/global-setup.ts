@@ -51,6 +51,8 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
+  mock.mount('/v1/live/sessions', openaiLiveMount())
 
   // Gemini TTS hits the standard Gemini generateContent endpoint
   // (POST /v1beta/models/{model}:generateContent) with
@@ -181,6 +183,10 @@ export default async function globalSetup() {
   // which request sections ended with a `cachePoint` block and answers with
   // Bedrock's cache usage counters; the companion spec asserts both.
   mock.mount('/bedrock-converse-cache', bedrockConverseCacheMount())
+  mock.mount(
+    '/bedrock-converse-incomplete-stream',
+    bedrockConverseIncompleteStreamMount(),
+  )
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
@@ -200,6 +206,11 @@ export default async function globalSetup() {
 
   mock.mount('/evaluate-http-status', evaluateHttpStatusMount())
   mock.mount('/v4/ai/evaluation-model', evaluateHttpStatusMount())
+
+  // OpenAI's transcription streaming protocol is not synthesized by aimock.
+  // Keep this on a dedicated base URL so all other audio requests continue to
+  // use aimock's native transcription fixture.
+  mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
   // `/v1/decisions` with a refusal plus usage for the evaluate-refusal spec.
@@ -353,6 +364,151 @@ function geminiTTSMount(): Mountable {
           },
         }),
       )
+      return true
+    },
+  }
+}
+
+function openaiTranscriptionStreamMount(): Mountable {
+  const pendingCompletions = new Map<string, () => void>()
+  const closedByClient = new Map<string, boolean>()
+  const closedWhilePending = new Map<string, boolean>()
+  // ponytail: only tests that POST /hold wait for /release. Other callers finish.
+  const held = new Set<string>()
+
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (pathname === '/status' && req.method === 'GET') {
+        const testId = new URL(req.url ?? '', 'http://x').searchParams.get(
+          'testId',
+        )
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            closedByClient: closedByClient.get(testId ?? '') ?? false,
+            closedWhilePending: closedWhilePending.get(testId ?? '') ?? false,
+            pending: pendingCompletions.has(testId ?? ''),
+          }),
+        )
+        return true
+      }
+
+      if (
+        (pathname === '/hold' || pathname === '/release') &&
+        req.method === 'POST'
+      ) {
+        const testId = req.headers['x-test-id']
+        if (pathname === '/hold') {
+          if (typeof testId === 'string') held.add(testId)
+          res.statusCode = 204
+          res.end()
+          return true
+        }
+        const release =
+          typeof testId === 'string'
+            ? pendingCompletions.get(testId)
+            : undefined
+        if (typeof testId === 'string') held.delete(testId)
+        if (release) {
+          release()
+          res.statusCode = 204
+        } else {
+          res.statusCode = 404
+        }
+        res.end()
+        return true
+      }
+
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST') {
+        return false
+      }
+
+      const body = await readBody(req)
+      const boundary = req.headers['content-type']?.match(
+        /boundary=(?:"([^"]+)"|([^;]+))/i,
+      )
+      const boundaryValue = boundary?.[1] ?? boundary?.[2]?.trim()
+      const streamPart = boundaryValue
+        ? body
+            .split(`--${boundaryValue}`)
+            .find((part) =>
+              /Content-Disposition: form-data;\s*name="stream"/i.test(part),
+            )
+        : undefined
+      const streamValue = streamPart?.split('\r\n\r\n', 2)[1]?.trim()
+      const text = 'I would like to buy a Fender Stratocaster please'
+      const testId = req.headers['x-test-id']
+      let completion: Promise<void> | undefined
+      if (
+        streamValue === 'true' &&
+        typeof testId === 'string' &&
+        held.has(testId)
+      ) {
+        closedByClient.set(testId, false)
+        closedWhilePending.set(testId, false)
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            closedByClient.set(testId, true)
+            closedWhilePending.set(testId, pendingCompletions.has(testId))
+          }
+        })
+        completion = new Promise<void>((resolve) => {
+          const release = () => {
+            clearTimeout(timeout)
+            if (pendingCompletions.get(testId) === release) {
+              pendingCompletions.delete(testId)
+            }
+            resolve()
+          }
+          const timeout = setTimeout(release, 15_000)
+          pendingCompletions.set(testId, release)
+        })
+      }
+
+      res.statusCode = 200
+      if (streamValue !== 'true') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ text }))
+        return true
+      }
+
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      const events = [
+        {
+          type: 'transcript.text.delta',
+          delta: 'I would like to buy a ',
+        },
+        {
+          type: 'transcript.text.delta',
+          delta: 'Fender Stratocaster please',
+        },
+        {
+          type: 'transcript.text.done',
+          text,
+          usage: {
+            type: 'tokens',
+            input_tokens: 8,
+            output_tokens: 7,
+            total_tokens: 15,
+          },
+        },
+      ]
+
+      for (const [index, event] of events.entries()) {
+        if (index > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+        if (event.type === 'transcript.text.done') await completion
+        if (res.destroyed) return true
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+      }
+      res.end()
       return true
     },
   }
@@ -1129,7 +1285,7 @@ function geminiOmniVideoMount(): Mountable {
  * there). The standard Gemini adapter's agentic path calls the non-streaming
  * `interactions.create()` and reads `output_text`; aimock's native handler
  * would stream SSE instead. This returns a completed JSON interaction with the
- * text the spec asserts on.
+ * text the spec asserts on, or a `failed` interaction for the failure marker.
  */
 function geminiVideoUnderstandingMount(): Mountable {
   return {
@@ -1146,17 +1302,24 @@ function geminiVideoUnderstandingMount(): Mountable {
       const body = await readJsonRequestBody(req)
       const model =
         typeof body?.model === 'string' ? body.model : 'gemini-3.7-flash'
+      // A request body carrying a `[video-understanding-failed]` marker gets a
+      // `failed` interaction with no output.
+      const failed = JSON.stringify(body ?? {}).includes(
+        '[video-understanding-failed]',
+      )
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           id: 'aimock-vu-1',
           object: 'interaction',
-          status: 'completed',
+          status: failed ? 'failed' : 'completed',
           model,
-          output_text:
-            'The video shows a guitar being played in a music store. A ' +
-            'musician demonstrates the instrument with a bright, clear tone.',
+          ...(!failed && {
+            output_text:
+              'The video shows a guitar being played in a music store. A ' +
+              'musician demonstrates the instrument with a bright, clear tone.',
+          }),
         }),
       )
       return true
@@ -2441,6 +2604,40 @@ function evaluateHttpStatusMount(): Mountable {
 }
 
 /**
+ * Answers `POST /v1/live/sessions` with a fixed GPT-Live SDP answer and keeps
+ * each request body. `GET /v1/live/sessions/requests` returns the bodies.
+ * The adapter cannot send an `X-Test-Id` header, so the spec finds its body
+ * by the SDP offer that it sent.
+ */
+function openaiLiveMount(): Mountable {
+  const bodies: Array<Record<string, unknown> | undefined> = []
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method === 'GET' && pathname === '/requests') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify(bodies))
+        return true
+      }
+      if (req.method !== 'POST' || pathname !== '/') return false
+      bodies.push(await readJsonRequestBody(req))
+      res.statusCode = 201
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          session: { id: 'sess_e2e' },
+          transport: { type: 'webrtc', sdp: 'v=0 answer-e2e' },
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
  * Never answers `POST /v1/embeddings`, and records per `X-Test-Id` whether the
  * client closed that request before a reply. `GET /status?testId=` reads it.
  */
@@ -2694,6 +2891,75 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   })
 }
 
+const utf8 = new TextEncoder()
+const converseCodec = new EventStreamCodec(
+  (bytes) => new TextDecoder().decode(bytes),
+  (text) => utf8.encode(text),
+)
+/** One `vnd.amazon.eventstream` frame of a Converse stream. */
+const converseFrame = (eventType: string, payload: unknown): Buffer =>
+  Buffer.from(
+    converseCodec.encode({
+      headers: {
+        ':event-type': { type: 'string', value: eventType },
+        ':message-type': { type: 'string', value: 'event' },
+        ':content-type': { type: 'string', value: 'application/json' },
+      },
+      body: utf8.encode(JSON.stringify(payload)),
+    }),
+  )
+
+/**
+ * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
+ * whose input is not finished, then ends the body with no `messageStop`, as
+ * when a proxy drops the stream. `/complete/...` closes the call and sends
+ * `messageStop` too.
+ */
+function bedrockConverseIncompleteStreamMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
+        pathname,
+      )?.[1]
+      if (req.method !== 'POST' || !scenario) return false
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 0,
+          delta: { text: 'partial' },
+        }),
+      )
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(
+        converseFrame('contentBlockStart', {
+          contentBlockIndex: 1,
+          start: { toolUse: { toolUseId: 'tooluse_1', name: 'lookup' } },
+        }),
+      )
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 1,
+          delta: { toolUse: { input: '{"query": "par' } },
+        }),
+      )
+      if (scenario === 'complete') {
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 1,
+            delta: { toolUse: { input: 'is"}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 1 }))
+        res.write(converseFrame('messageStop', { stopReason: 'tool_use' }))
+      }
+      res.end()
+      return true
+    },
+  }
+}
+
 /**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
@@ -2702,22 +2968,6 @@ function readBody(req: http.IncomingMessage): Promise<string> {
  * on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
-  const utf8 = new TextEncoder()
-  const codec = new EventStreamCodec(
-    (bytes) => new TextDecoder().decode(bytes),
-    (text) => utf8.encode(text),
-  )
-  const frame = (eventType: string, payload: unknown): Buffer =>
-    Buffer.from(
-      codec.encode({
-        headers: {
-          ':event-type': { type: 'string', value: eventType },
-          ':message-type': { type: 'string', value: 'event' },
-          ':content-type': { type: 'string', value: 'application/json' },
-        },
-        body: utf8.encode(JSON.stringify(payload)),
-      }),
-    )
   const endsWithCachePoint = (blocks: unknown): boolean => {
     if (!Array.isArray(blocks) || blocks.length === 0) return false
     const last: unknown = blocks[blocks.length - 1]
@@ -2752,18 +3002,18 @@ function bedrockConverseCacheMount(): Mountable {
 
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
-      res.write(frame('messageStart', { role: 'assistant' }))
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
       res.write(
-        frame('contentBlockDelta', {
+        converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
           delta: { text: JSON.stringify(observed) },
         }),
       )
-      res.write(frame('contentBlockStop', { contentBlockIndex: 0 }))
-      res.write(frame('messageStop', { stopReason: 'end_turn' }))
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(converseFrame('messageStop', { stopReason: 'end_turn' }))
       // Values from a real cache hit: inputTokens is the uncached remainder.
       res.write(
-        frame('metadata', {
+        converseFrame('metadata', {
           usage: {
             inputTokens: 3,
             outputTokens: 4,

@@ -226,7 +226,7 @@
           "label": "TanStack AI vs Vercel AI SDK",
           "to": "comparison/vercel-ai-sdk",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-06"
         },
         {
           "label": "TanStack AI vs pi",
@@ -243,13 +243,13 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-26"
         },
         {
           "label": "Subagents",
@@ -261,7 +261,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Agentic Cycle",
@@ -303,7 +303,7 @@
           "label": "Overview",
           "to": "transports/overview",
           "addedAt": "2026-10-08",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Server-Sent Events",
@@ -426,7 +426,8 @@
         {
           "label": "Tool Result Metadata",
           "to": "tools/tool-result-metadata",
-          "addedAt": "2026-11-18"
+          "addedAt": "2026-11-18",
+          "updatedAt": "2026-12-01"
         },
         {
           "label": "Client Tools",
@@ -450,7 +451,7 @@
           "label": "Tool Approval Flow",
           "to": "tools/tool-approval",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-03"
         },
         {
           "label": "Provider Tools",
@@ -468,7 +469,7 @@
           "label": "Lazy Tool Discovery",
           "to": "tools/lazy-tool-discovery",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-17"
+          "updatedAt": "2026-11-30"
         },
         {
           "label": "Tool Architecture",
@@ -636,7 +637,7 @@
           "to": "ui/recipes/custom-interrupt",
           "tab": "guides",
           "addedAt": "2026-08-31",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-01"
         },
         {
           "label": "Per-request context",
@@ -667,7 +668,7 @@
           "label": "Multiple Interrupts",
           "to": "interrupts/multiple",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-01"
         },
         {
           "label": "Generic Interrupts",
@@ -731,7 +732,8 @@
         {
           "label": "MCP Server Tools: Advanced",
           "to": "tools/mcp-advanced",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-11-03"
         },
         {
           "label": "MCP Events",
@@ -839,7 +841,7 @@
           "label": "Advanced",
           "to": "resumable-streams/advanced",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "WebSockets",
@@ -966,13 +968,19 @@
           "label": "Generations",
           "to": "media/generations",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Realtime Voice Chat",
           "to": "media/realtime-chat",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-11-23"
+        },
+        {
+          "label": "GPT-Live Voice",
+          "to": "media/live-voice",
+          "addedAt": "2026-11-23",
+          "updatedAt": "2026-11-30"
         },
         {
           "label": "Text-to-Speech",
@@ -984,12 +992,13 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-11-25"
         },
         {
           "label": "Transcription: Advanced",
           "to": "media/transcription-advanced",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-11-25"
         },
         {
           "label": "Voice Creation",
@@ -1079,7 +1088,7 @@
           "label": "Embeddings",
           "to": "embeddings",
           "addedAt": "2026-07-10",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-11-24"
         }
       ],
       "tab": "guides"
@@ -1115,7 +1124,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-06"
         },
         {
           "label": "Showing Code Mode in the UI",
@@ -1133,13 +1142,19 @@
           "label": "Code Mode Isolate Drivers",
           "to": "code-mode/code-mode-isolates",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-07"
+        },
+        {
+          "label": "Code Mode Process Isolation",
+          "to": "code-mode/code-mode-process-isolation",
+          "addedAt": "2026-12-06",
+          "updatedAt": "2026-12-07"
         },
         {
           "label": "Lazy Tools",
           "to": "code-mode/lazy-tools",
           "addedAt": "2026-06-08",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-30"
         }
       ],
       "tab": "guides"
@@ -1241,7 +1256,7 @@
           "label": "Durable sessions",
           "to": "harness/durable-sessions",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-10-30"
         },
         {
           "label": "Run background work on workers",
@@ -1396,13 +1411,13 @@
           "label": "Build your own UI",
           "to": "harness/custom-ui",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-01"
         },
         {
           "label": "Code mode in a harness",
           "to": "harness/code-mode",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-12-06"
         },
         {
           "label": "Work until a goal is met",
@@ -1616,13 +1631,13 @@
           "label": "Takeover & Detached Runs",
           "to": "sandbox/takeover",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Takeover Internals",
           "to": "sandbox/takeover-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Reaping & Retention",
@@ -1773,7 +1788,7 @@
           "label": "Typed Pre-Configured Options",
           "to": "advanced/typed-options",
           "addedAt": "2026-05-25",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Test with a Fake Model",
@@ -1830,7 +1845,7 @@
           "label": "OpenAI",
           "to": "adapters/openai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-11-23"
         },
         {
           "label": "OpenAI: Advanced",
@@ -1860,7 +1875,7 @@
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-25"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Google Vertex AI",
@@ -1878,7 +1893,7 @@
           "label": "Grok (xAI)",
           "to": "adapters/grok",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-30"
         },
         {
           "label": "Groq",
@@ -1943,7 +1958,8 @@
         {
           "label": "Uthana",
           "to": "adapters/uthana",
-          "addedAt": "2026-11-19"
+          "addedAt": "2026-11-19",
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "Meshy",
@@ -1969,7 +1985,7 @@
           "label": "OpenRouter Adapter",
           "to": "adapters/openrouter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-23"
         },
         {
           "label": "OpenRouter: Advanced",
@@ -2070,6 +2086,11 @@
           "label": "BytePlus: Advanced",
           "to": "adapters/byteplus-advanced",
           "addedAt": "2026-10-21"
+        },
+        {
+          "label": "Z.AI",
+          "to": "adapters/zai",
+          "addedAt": "2026-10-30"
         }
       ],
       "tab": "adapters"
@@ -2204,61 +2225,61 @@
           "label": "@tanstack/ai",
           "to": "api/ai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-11-24"
         },
         {
           "label": "@tanstack/ai-client",
           "to": "api/ai-client",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-react",
           "to": "api/ai-react",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-solid",
           "to": "api/ai-solid",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-preact",
           "to": "api/ai-preact",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-vue",
           "to": "api/ai-vue",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-svelte",
           "to": "api/ai-svelte",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-angular",
           "to": "api/ai-angular",
           "addedAt": "2026-06-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-octane",
           "to": "api/ai-octane",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-remix",
           "to": "api/ai-remix",
           "addedAt": "2026-09-01",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "@tanstack/ai-effect",

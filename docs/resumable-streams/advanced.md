@@ -81,6 +81,20 @@ export async function GET(request: Request) {
 
 The client code does not change.
 
+Code that has no `Request` (a server function, a cron job) passes the run id directly:
+
+```ts
+import { durableStream } from '@tanstack/ai-durable-stream'
+
+const durableOptions = { server: 'https://streams.example.com' }
+
+export function durabilityFor(runId: string) {
+  return durableStream({ runId }, durableOptions)
+}
+```
+
+Add `offset` to continue from a saved position: `durableStream({ runId, offset }, durableOptions)`.
+
 ## How it works
 
 - Core appends each batch of chunks to the log before it sends them. The adapter returns one opaque offset per chunk.
