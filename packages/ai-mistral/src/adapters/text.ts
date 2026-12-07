@@ -1,6 +1,7 @@
 import {
   CONTEXT_OVERFLOW_CODE,
   isFileSource,
+  normalizeSystemPrompts,
   unsupportedFileSourceError,
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
@@ -1266,10 +1267,11 @@ export class MistralTextAdapter<
     )
     const messages: ChatCompletionStreamRequest['messages'] = []
 
-    if (options.systemPrompts && options.systemPrompts.length > 0) {
+    const systemPrompts = normalizeSystemPrompts(options.systemPrompts)
+    if (systemPrompts.length > 0) {
       messages.push({
         role: 'system',
-        content: options.systemPrompts.join('\n'),
+        content: systemPrompts.map((prompt) => prompt.content).join('\n'),
       })
     }
 

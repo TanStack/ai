@@ -986,7 +986,7 @@
           "label": "Text-to-Speech",
           "to": "media/text-to-speech",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Transcription",
@@ -1016,7 +1016,7 @@
           "label": "Audio Generation",
           "to": "media/audio-generation",
           "addedAt": "2026-04-23",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Image Generation",
@@ -1040,7 +1040,7 @@
           "label": "Video Generation: Advanced",
           "to": "media/video-generation-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-06"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Live Generation",
@@ -1268,7 +1268,7 @@
           "label": "List, rename, and fork sessions",
           "to": "harness/sessions",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-10-23"
         },
         {
           "label": "Lifecycle and retention",
@@ -2080,12 +2080,13 @@
           "label": "BytePlus",
           "to": "adapters/byteplus",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "BytePlus: Advanced",
           "to": "adapters/byteplus-advanced",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Z.AI",

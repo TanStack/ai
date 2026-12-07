@@ -809,3 +809,191 @@ describe('BytePlusTTSAdapter', () => {
     expect(lastRequest(fetchMock).headers.get('x-api-key')).toBe('explicit-key')
   })
 })
+
+describe('BytePlusTTSAdapter with dola-seed-tts-3.0', () => {
+  function jsonl(...events: Array<unknown>): string {
+    return events.map((event) => JSON.stringify(event)).join('\n') + '\n'
+  }
+
+  // 'AB' and 'CD', each with its own padding: the chunks must be decoded one
+  // by one, not joined as text.
+  const STREAM = jsonl(
+    { event: 'ready', session_id: 's-1' },
+    { event: 'audio', audio: 'QUI=' },
+    {
+      event: 'alignment',
+      text: 'hi there',
+      words: [
+        { word: 'hi', startTime: 0, endTime: 0.2 },
+        { word: 'there', startTime: 0.25, endTime: 0.6 },
+      ],
+    },
+    { event: 'audio', audio: 'Q0Q=' },
+    { event: 'final', is_final: true },
+  )
+
+  function tts3Fetch(body: string = STREAM, status = 200) {
+    return vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(new Response(body, { status })))
+  }
+
+  function tts3Adapter(fetchImpl: typeof fetch) {
+    return createBytePlusSpeech('dola-seed-tts-3.0', 'voice-key', {
+      baseURL: BASE_URL,
+      fetch: fetchImpl,
+    })
+  }
+
+  it('posts to the voice path and joins the audio chunks', async () => {
+    const fetchMock = tts3Fetch()
+    const result = await generateSpeech({
+      threadId: 'thread-1',
+      adapter: tts3Adapter(fetchMock),
+      text: '[happy] hi there',
+      timestamps: true,
+    })
+
+    const { url, headers, body } = lastRequest(fetchMock)
+    expect(url).toBe(
+      `${BASE_URL}/api/v3/text-to-speech/multi_female_stokie_v3_uranus_bigtts/streaming`,
+    )
+    expect(headers.get('X-Api-Key')).toBe('voice-key')
+    expect(body).toEqual({
+      text: '[happy] hi there',
+      model_id: 'dola-seed-tts-3.0',
+      output_format: { format: 'mp3', sample_rate: 24000 },
+      enable_subtitle: true,
+    })
+
+    expect(result.audio).toBe('QUJDRA==')
+    expect(result.contentType).toBe('audio/mpeg')
+    // TTS 3.0 timings are already seconds.
+    expect(result.alignment).toEqual({
+      unit: 'word',
+      texts: ['hi', 'there'],
+      startSeconds: [0, 0.25],
+      endSeconds: [0.2, 0.6],
+    })
+    expect(result.segments).toEqual([
+      { startSeconds: 0, endSeconds: 0.6, text: 'hi there' },
+    ])
+  })
+
+  it('maps voice, speed and format, and lets modelOptions win', async () => {
+    const logger = captureLogger()
+    const fetchMock = tts3Fetch()
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter: tts3Adapter(fetchMock),
+      text: 'ignored',
+      voice: 'not/this one',
+      speed: 3,
+      format: 'wav',
+      debug: { logger },
+      modelOptions: {
+        voice_id: 'my voice/1',
+        ssml: '<speak>hi</speak>',
+        language_code: 'en',
+        bit_rate: 160000,
+        voice_settings: { pitch: 2 },
+      },
+    })
+
+    const { url, body } = lastRequest(fetchMock)
+    expect(url).toContain('/text-to-speech/my%20voice%2F1/streaming')
+    expect(body).toEqual({
+      ssml: '<speak>hi</speak>',
+      model_id: 'dola-seed-tts-3.0',
+      language_code: 'en',
+      output_format: { format: 'mp3', sample_rate: 24000, bit_rate: 160000 },
+      voice_settings: { pitch: 2, speed: 2 },
+    })
+    expect(logger.warnings.join('\n')).toMatch(/does not support wav/)
+    expect(logger.warnings.join('\n')).toMatch(/clamping to 2/)
+  })
+
+  it('pins ogg_opus to 48000 Hz', async () => {
+    const fetchMock = tts3Fetch()
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter: tts3Adapter(fetchMock),
+      text: 'hi',
+      format: 'opus',
+      modelOptions: { sample_rate: 16000 },
+    })
+    expect(lastRequest(fetchMock).body.output_format).toEqual({
+      format: 'ogg_opus',
+      sample_rate: 48000,
+    })
+  })
+
+  it('reports the nested error of a failed response', async () => {
+    const fetchMock = tts3Fetch(
+      JSON.stringify({
+        event: 'error',
+        error: { type: 'not_found', code: 'voice_not_found', message: 'nope' },
+      }),
+      404,
+    )
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter: tts3Adapter(fetchMock),
+        text: 'hi',
+      }),
+    ).rejects.toThrow(/failed \(404 voice_not_found\): nope/)
+  })
+
+  it('throws on an error event inside a 200 stream, and skips a broken line', async () => {
+    const broken = tts3Fetch(
+      `not json\n${jsonl({ event: 'audio', audio: 'QUI=' }, { event: 'final' })}`,
+    )
+    const ok = await generateSpeech({
+      threadId: 'thread-1',
+      adapter: tts3Adapter(broken),
+      text: 'hi',
+    })
+    expect(ok.audio).toBe('QUI=')
+
+    const failing = tts3Fetch(
+      jsonl(
+        { event: 'audio', audio: 'QUI=' },
+        { event: 'error', error: { code: 'internal_error', message: 'boom' } },
+      ),
+    )
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter: tts3Adapter(failing),
+        text: 'hi',
+      }),
+    ).rejects.toThrow(/internal_error\): boom/)
+  })
+
+  it('throws when the stream ends before its final event', async () => {
+    const cut = tts3Fetch(jsonl({ event: 'audio', audio: 'QUI=' }))
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter: tts3Adapter(cut),
+        text: 'hi',
+      }),
+    ).rejects.toThrow(/ended before its final event/)
+  })
+
+  it('has no dialogue endpoint, so turns are rejected', async () => {
+    const fetchMock = tts3Fetch()
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter: tts3Adapter(fetchMock),
+        turns: [
+          { voice: 'a', text: 'hi' },
+          { voice: 'b', text: 'hello' },
+        ],
+      }),
+    ).rejects.toThrow()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})

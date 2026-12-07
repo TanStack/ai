@@ -1,5 +1,5 @@
 // The `Test` check of .github/workflows/pr.yml, on TanStack Source.
-// The Coverage job of pr.yml stays on GitHub for now. The preview job publishes the packages of the pull
+// The Coverage job of pr.yml runs as .source/workflows/coverage.ts. The preview job publishes the packages of the pull
 // request into the assets of the repository, like the Preview job of pr.yml does with pkg.pr.new.
 import {
   defineWorkflow,
