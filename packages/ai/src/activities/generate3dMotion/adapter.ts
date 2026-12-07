@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type {
   Motion3dGenerationOptions,
   Motion3dGenerationResult,
@@ -27,6 +28,13 @@ export interface Motion3dAdapter<
   readonly name: string
   /** The model this adapter is configured for */
   readonly model: TModel
+
+  /**
+   * Default `modelOptions` for every call made with this adapter. `generate3dMotion()`
+   * merges them under the call's `modelOptions`, one level deep: a key the
+   * call sets replaces the default key in full.
+   */
+  readonly defaultModelOptions?: TProviderOptions | undefined
 
   /**
    * @internal Type-only properties for inference. Not assigned at runtime.
@@ -87,8 +95,14 @@ export abstract class BaseMotion3dAdapter<
     providerOptions: TProviderOptions
   }
 
-  constructor(model: TModel) {
+  readonly defaultModelOptions: TProviderOptions | undefined
+
+  constructor(
+    model: TModel,
+    config: DefaultModelOptionsConfig<TProviderOptions> = {},
+  ) {
     this.model = model
+    this.defaultModelOptions = config.defaultModelOptions
   }
 
   abstract create3dMotionJob(

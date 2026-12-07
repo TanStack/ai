@@ -54,6 +54,12 @@ import {
   buildProviderSupportsBody,
 } from './model-sync/provider-supports'
 import type { SyncedProvider } from './model-sync/provider-supports'
+import {
+  formatReasoningShape,
+  openAIReasoningShape,
+  reasoningShapeName,
+} from './model-sync/reasoning-shapes'
+import type { ReasoningShape } from './model-sync/reasoning-shapes'
 import { models } from './openrouter.models'
 import type { OpenRouterModel } from './openrouter.models'
 
@@ -102,6 +108,12 @@ interface ProviderConfig {
    * test expects every registered model in the set.
    */
   combinedToolsAndSchemaSetName?: string
+  /**
+   * The `const X = { [M.name]: M.reasoning }` map that the reasoning types
+   * and `openAIModelRejectsSamplingParams` read. New reasoning models are
+   * added to it, with their `reasoning` field.
+   */
+  reasoningMapName?: string
   /** Provider key for conservative supports generation */
   kind: SyncedProvider
   /** Valid input modality types for this provider's ModelMeta interface */
@@ -125,6 +137,7 @@ const PROVIDER_MAP: Record<string, ProviderConfig> = {
     arrayRef: '.name',
     contextField: 'context_window',
     chatArrayName: 'OPENAI_CHAT_MODELS',
+    reasoningMapName: 'OPENAI_REASONING',
     providerOptionsTypeName: 'OpenAIChatModelProviderOptionsByName',
     inputModalitiesTypeName: 'OpenAIModelInputModalitiesByName',
     toolCapabilitiesTypeName: 'OpenAIChatModelToolCapabilitiesByName',
@@ -249,6 +262,15 @@ function convertPrice(priceStr: string | undefined): number {
   if (isNaN(price)) return 0
   const result = price * 1_000_000
   return Math.round(result * 1e10) / 1e10
+}
+
+/** The `reasoning` field of a new model, for providers with a reasoning map. */
+function reasoningShapeFor(
+  model: OpenRouterModel,
+  config: ProviderConfig,
+): ReasoningShape | undefined {
+  if (config.kind !== 'openai') return undefined
+  return openAIReasoningShape(model.reasoning?.supported_efforts)
 }
 
 function anthropicOptionsType(model: OpenRouterModel): string {
@@ -475,6 +497,11 @@ function generateModelConstant(
   lines.push(`    },`)
   lines.push(`  },`)
 
+  const shape = reasoningShapeFor(model, config)
+  if (shape) {
+    lines.push(`  reasoning: ${reasoningShapeName(shape)},`)
+  }
+
   lines.push(`} as const satisfies ${satisfiesClause(model, config)}`)
 
   return lines.join('\n')
@@ -653,8 +680,23 @@ async function main() {
       generateModelConstant(model, prefix, config),
     )
 
+    // A reasoning shape constant the file does not have yet goes first, so
+    // the model constants after it can point at it.
+    const newShapes = new Map<string, string>()
+    for (const { model } of filteredModels) {
+      const shape = reasoningShapeFor(model, config)
+      if (!shape) continue
+      const name = reasoningShapeName(shape)
+      if (!new RegExp(`^const ${name} = `, 'm').test(content)) {
+        newShapes.set(
+          name,
+          `const ${name} = ${formatReasoningShape(shape)} as const`,
+        )
+      }
+    }
+
     // Insert constants before first export
-    content = insertConstants(content, constants)
+    content = insertConstants(content, [...newShapes.values(), ...constants])
 
     // NOTE: We intentionally do NOT add models to image arrays.
     // Image model arrays have specialized type maps (sizes, provider options)
@@ -671,12 +713,14 @@ async function main() {
         toolCapabilitiesTypeName: config.toolCapabilitiesTypeName,
         maxOutputTokensMapName: config.maxOutputTokensMapName,
         combinedToolsAndSchemaSetName: config.combinedToolsAndSchemaSetName,
+        reasoningMapName: config.reasoningMapName,
         providerOptionsIsMappedType: config.providerOptionsIsMappedType,
       },
       chatModels.map(({ model, constName, strippedId }) => ({
         constName,
         providerOptionsEntry: providerOptionsEntryFor(model, config),
         hasMaxOutputTokens: Boolean(model.top_provider.max_completion_tokens),
+        reasons: reasoningShapeFor(model, config) !== undefined,
         acceptsCombinedToolsAndSchema: !strippedId.endsWith('-fast'),
       })),
     )

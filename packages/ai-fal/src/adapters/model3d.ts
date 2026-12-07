@@ -13,7 +13,7 @@ import type {
   Fal3dModelProviderOptions,
   Fal3dPromptModalitiesFor,
 } from '../model-meta'
-import type { FalClientConfig } from '../utils/client'
+import type { FalAdapterConfig } from '../utils/client'
 import type { FalClient } from '../client/index'
 
 /**
@@ -63,8 +63,11 @@ export class Fal3dModelAdapter<
   override readonly supportsFileSources = true
   private readonly client: FalClient
 
-  constructor(model: TModel, config?: FalClientConfig) {
-    super({}, model)
+  constructor(
+    model: TModel,
+    config?: FalAdapterConfig<Fal3dModelProviderOptions<TModel>>,
+  ) {
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     this.client = createAdapterFalClient(config)
   }
 
@@ -213,7 +216,7 @@ export class Fal3dModelAdapter<
  */
 export function fal3dModel<TModel extends Fal3dModel>(
   model: TModel,
-  config?: FalClientConfig,
+  config?: FalAdapterConfig<Fal3dModelProviderOptions<TModel>>,
 ) {
   return new Fal3dModelAdapter(model, config)
 }
