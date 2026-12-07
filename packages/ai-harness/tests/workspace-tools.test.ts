@@ -1979,6 +1979,49 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
+  it('refuses an approved outside path when cwd changes before the call runs', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/secret.txt', encoder.encode('open'))
+    files.set('/ws/secret.txt', encoder.encode('hunter2'))
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: '../../../secret.txt' }, 'c0'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-cwd-change',
+        adapter,
+        plugins: () => [
+          permissions({ root: '/ws' }),
+          workspaceTools({ workspace, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.updateThreadSettings({ settings: { cwd: 'one' } })
+    await session.send('read')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.updateThreadSettings({ settings: { cwd: 'two/three' } })
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c0')).toContain(
+      'The permission rules did not ask for it, so nobody approved it.',
+    )
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
+    await host.close()
+  })
+
   it('binds each thread once, names its root in the prompt, and works there', async () => {
     const { files, workspace, binds } = threadWorkspaces()
     const { adapter, calls } = mockAdapter([

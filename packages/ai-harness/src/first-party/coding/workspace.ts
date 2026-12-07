@@ -149,6 +149,11 @@ export interface OutsideAccess {
 /** What the tools get from the session. */
 interface SessionAccess {
   access?: OutsideAccess
+  /**
+   * The working folder as `permissions()` saw it this turn. `check` refuses
+   * an outside path when `here` resolves the same path text to another file.
+   */
+  askedCwd?: { set: boolean; value: string | undefined }
   hooks?: () => ReadonlyArray<WorkspaceHooks>
   /**
    * Add a note to the transcript. With `wake`, the model acts on it, in a
@@ -321,9 +326,8 @@ function bindTools(
   const paths = pathsOf(backend)
   const root = paths.resolve(workspace.root)
   const { access, note } = session
-  /** The working folder: `root`, or the thread's `cwd` in it. */
-  const here = () => {
-    const cwd = access?.cwd?.()
+  /** The working folder for `cwd`: `root`, or that folder in it. */
+  const folderOf = (cwd: string | undefined) => {
     if (!cwd) return root
     const folder = paths.resolve(root, cwd)
     if (!within(root, folder, paths.sep)) {
@@ -331,6 +335,8 @@ function bindTools(
     }
     return folder
   }
+  /** The working folder: `root`, or the thread's `cwd` in it. */
+  const here = () => folderOf(access?.cwd?.())
 
   /**
    * `backend.realpath`. A backend from JavaScript can lack it. Then no path
@@ -527,9 +533,20 @@ function bindTools(
         parentReal.length > parent.length && parentReal.endsWith(parent)
       if (real === namedReal && isPrefixedParent) isLinkOut = false
     }
-    const seen = isOutside ? asNamed(access?.cwd?.(), path) : full
+    const namedCwd = session.askedCwd?.set
+      ? session.askedCwd.value
+      : access?.cwd?.()
+    const seen = isOutside ? asNamed(namedCwd, path) : full
     const isSame = decision === decide(tool, { paths: [seen] })
-    if (isSame && !isLinkOut) return
+    // An approval covers the file `here` resolved at ask time. `cwd` can
+    // change while the approval waits, and the same path text then names
+    // another file.
+    const askedFull =
+      isOutside && session.askedCwd?.set
+        ? paths.resolve(folderOf(session.askedCwd.value), path)
+        : full
+    const targetChanged = paths.relative(askedFull, full) !== ''
+    if (isSame && !isLinkOut && !targetChanged) return
     if (!isLink) {
       throw new Error(
         `Path "${path}" is outside the workspace, and no rule allows it. The permission rules did not ask for it, so nobody approved it.`,
@@ -778,6 +795,10 @@ function threadTools(
   options: WorkspaceToolsOptions,
   session: SessionAccess,
 ) {
+  const askedCwd: { set: boolean; value: string | undefined } = {
+    set: false,
+    value: undefined,
+  }
   // By the log and the thread of the run.
   const bindings = new Map<string, Promise<BoundTools>>()
   const bound = new Map<string, BoundTools>()
@@ -820,7 +841,7 @@ function threadTools(
       const tools = bindTools(
         { backend: workspace, root: workspace.root },
         options,
-        session,
+        { ...session, askedCwd },
         false,
       )
       bound.set(key, tools)
@@ -866,7 +887,13 @@ function threadTools(
    * `root`. The real paths are not known either: `check` in `bindTools`
    * refuses what the rules did not see.
    */
-  const fromHere = (path: string) => asNamed(session.access?.cwd?.(), path)
+  const fromHere = (path: string) => {
+    if (!askedCwd.set) {
+      askedCwd.set = true
+      askedCwd.value = session.access?.cwd?.()
+    }
+    return asNamed(askedCwd.value, path)
+  }
   const file = (input: unknown) => [fromHere(stringArg(input, 'path'))]
   const folder = (input: unknown) => [
     fromHere(optionalString(input, 'path') ?? '.'),
@@ -925,7 +952,17 @@ function threadTools(
       [...opened].find(([key]) => key.endsWith(`\0${threadId}`))?.[1],
     ending,
   }
-  return { tools, prompt, bind, resources, threads, end }
+  return {
+    tools,
+    prompt,
+    bind,
+    resources,
+    threads,
+    end,
+    startTurn: (turn: { message?: unknown }) => {
+      if (turn.message !== undefined) askedCwd.set = false
+    },
+  }
 }
 
 /**
@@ -967,6 +1004,7 @@ export function createWorkspaceTools(
     bind: source.bind,
     threads: source.threads,
     end: source.end,
+    startTurn: source.startTurn,
   }
 }
 
@@ -1031,6 +1069,7 @@ function fixedTools(
     // The folder and the backend belong to the caller: the end of a thread
     // closes nothing.
     end: async (_run: RunContext) => {},
+    startTurn: (_turn: { message?: unknown }) => {},
   }
 }
 
@@ -1092,7 +1131,7 @@ export function workspaceTools(options: WorkspaceToolsOptions) {
     provides: [ThreadWorkspace],
     setup: async (ctx) => {
       const hooks = ctx.collect(WorkspaceHooks)
-      const { tools, prompt, resources, bind, threads, end } =
+      const { tools, prompt, resources, bind, threads, end, startTurn } =
         createWorkspaceTools(options, {
           access: {
             mode: () => ctx.config.get('mode'),
@@ -1142,6 +1181,7 @@ export function workspaceTools(options: WorkspaceToolsOptions) {
         ...(options.workspace
           ? {
               onTurnStart: async (turn) => {
+                startTurn(turn)
                 await bind(turn.run)
               },
             }
