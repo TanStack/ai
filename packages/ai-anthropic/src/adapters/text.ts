@@ -378,15 +378,20 @@ const SUBSCHEMA_KEYWORDS = new Set([
 /**
  * Moves the JSON Schema keywords that Anthropic rejects into `description`,
  * like the SDK's `transformJSONSchema`. The SDK helper is not used because it
- * also moves `enum`, `const` and `default`, which Anthropic supports. The
- * response is still validated against the original schema.
+ * also moves `enum`, `const` and `default`, which Anthropic supports. Like the
+ * SDK, it sends `oneOf` as `anyOf` and closes every object with
+ * `additionalProperties: false`, which Anthropic requires, including objects
+ * that `makeStructuredOutputCompatible` does not reach, such as union
+ * branches. The response is still validated against the original schema.
  */
 function toAnthropicOutputSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(toAnthropicOutputSchema)
   if (!schema || typeof schema !== 'object') return schema
   const result: Record<string, unknown> = {}
   const moved: Array<string> = []
-  for (const [key, value] of Object.entries(schema)) {
+  const sendsOneOfAsAnyOf = 'oneOf' in schema && !('anyOf' in schema)
+  for (const [schemaKey, value] of Object.entries(schema)) {
+    const key = sendsOneOfAsAnyOf && schemaKey === 'oneOf' ? 'anyOf' : schemaKey
     if (
       UNSUPPORTED_SCHEMA_KEYWORDS.has(key) ||
       (key === 'minItems' && typeof value === 'number' && value > 1) ||
@@ -409,6 +414,13 @@ function toAnthropicOutputSchema(schema: unknown): unknown {
         ? toAnthropicOutputSchema(value)
         : value
     }
+  }
+  if (
+    result.properties &&
+    typeof result.properties === 'object' &&
+    !('additionalProperties' in result)
+  ) {
+    result.additionalProperties = false
   }
   if (moved.length > 0) {
     const description =
