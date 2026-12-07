@@ -364,6 +364,112 @@ describe('Anthropic adapter option mapping', () => {
     })
   })
 
+  it('sends JSON, XML and YAML data documents as plain text sources', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const docs = [
+      { mimeType: 'application/json', text: '{"a":1}' },
+      { mimeType: 'application/xml', text: '<a>1</a>' },
+      { mimeType: 'application/x-yaml', text: 'a: 1\n' },
+      { mimeType: 'application/ld+json', text: '{"@id":"x"}' },
+    ]
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: docs.map((doc) => ({
+            type: 'document' as const,
+            source: {
+              type: 'data' as const,
+              value: Buffer.from(doc.text, 'utf8').toString('base64'),
+              mimeType: doc.mimeType,
+            },
+          })),
+        },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    docs.forEach((doc, i) => {
+      expect(payload.messages[0].content[i].source).toEqual({
+        type: 'text',
+        data: doc.text,
+        media_type: 'text/plain',
+      })
+    })
+  })
+
+  it('decodes text documents with the charset from the MIME type', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const text = 'café, naïve'
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: Buffer.from(text, 'latin1').toString('base64'),
+                mimeType: 'text/csv; charset="ISO-8859-1"',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages[0].content[0].source.data).toBe(text)
+  })
+
+  it('emits RUN_ERROR for an unknown document charset without calling Anthropic', async () => {
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const chunks: Array<{ type: string; message?: string }> = []
+
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: 'YQ==',
+                mimeType: 'text/plain; charset=not-a-charset',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      chunks.push(chunk as { type: string; message?: string })
+    }
+
+    expect(mocks.betaMessagesCreate).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: expect.stringContaining('not-a-charset'),
+    })
+  })
+
   it('emits RUN_ERROR for unsupported non-PDF document MIME types without calling Anthropic', async () => {
     const adapter = createAdapter('claude-sonnet-4-5')
     const chunks: Array<{ type: string; message?: string }> = []

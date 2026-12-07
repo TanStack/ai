@@ -1599,23 +1599,23 @@ export class AnthropicTextAdapter<
             file_id: fileReferenceFor(part.source, this.name),
           }
         } else if (part.source.type === 'data') {
-          const mimeType =
-            part.source.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+          const [rawType = '', ...params] = part.source.mimeType.split(';')
+          const mimeType = rawType.trim().toLowerCase()
           if (mimeType === 'application/pdf') {
             docSource = {
               type: 'base64',
               data: part.source.value,
               media_type: 'application/pdf',
             }
-          } else if (mimeType.startsWith('text/')) {
+          } else if (isTextMimeType(mimeType)) {
             docSource = {
               type: 'text',
-              data: decodeBase64Utf8(part.source.value),
+              data: decodeBase64Text(part.source.value, charsetOf(params)),
               media_type: 'text/plain',
             }
           } else {
             throw new Error(
-              `Anthropic does not support document MIME type "${part.source.mimeType}". Supported data document types are application/pdf and text/*.`,
+              `Anthropic does not support document MIME type "${part.source.mimeType}". Supported data document types are application/pdf, text/*, JSON, XML and YAML.`,
             )
           }
         } else {
@@ -2786,11 +2786,46 @@ export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
   })
 }
 
-function decodeBase64Utf8(base64: string): string {
+// Anthropic text sources accept only text/plain, so any text format is sent as plain text.
+const TEXT_APPLICATION_TYPES = new Set([
+  'application/json',
+  'application/xml',
+  'application/yaml',
+  'application/x-yaml',
+])
+
+function isTextMimeType(mimeType: string): boolean {
+  return (
+    mimeType.startsWith('text/') ||
+    TEXT_APPLICATION_TYPES.has(mimeType) ||
+    mimeType.endsWith('+json') ||
+    mimeType.endsWith('+xml')
+  )
+}
+
+function charsetOf(params: Array<string>): string {
+  for (const param of params) {
+    const [key, value] = param.split('=', 2)
+    if (key?.trim().toLowerCase() === 'charset' && value) {
+      return value.trim().replace(/^"|"$/g, '')
+    }
+  }
+  return 'utf-8'
+}
+
+function decodeBase64Text(base64: string, charset: string): string {
+  let decoder: TextDecoder
+  try {
+    decoder = new TextDecoder(charset)
+  } catch {
+    throw new Error(
+      `Anthropic adapter cannot decode document charset "${charset}".`,
+    )
+  }
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i)
   }
-  return new TextDecoder().decode(bytes)
+  return decoder.decode(bytes)
 }
