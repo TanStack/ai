@@ -69,6 +69,8 @@ Supported models:
 
 With `agentic`, the adapter sends the request through the Interactions API of Gemini. You give the sampling rate in your prompt ("watch it at 2 fps"), not with `fps`. The result is deeper but slower, because the model looks at the video again on each turn.
 
+Gemini gives each interaction a status. If the status is `incomplete`, the answer is cut off and the run ends with `finishReason: 'length'`. If the status is not `completed` or `incomplete` (for example `failed` or `cancelled`), the run ends with `RUN_ERROR`. The error code is the status.
+
 ## Stateful conversations: Interactions API (experimental)
 
 The [Interactions API](https://ai.google.dev/gemini-api/docs/interactions) of Gemini keeps the conversation on the server. It is the Gemini equivalent of the OpenAI Responses API, and it is in Beta. You pass a `previous_interaction_id`, and the server keeps the transcript, so you do not send the full history on every turn. This also gets more cache hits for repeated starts of a prompt.

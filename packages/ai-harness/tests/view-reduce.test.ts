@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { EventType } from '@tanstack/ai'
+import { z } from 'zod'
+import { EventType, defineActivityType } from '@tanstack/ai'
 import { HARNESS_EVENTS } from '../src'
 import {
   applyDescription,
@@ -11,6 +12,7 @@ import {
   withUserMessage,
 } from '../src/view/reduce'
 import { at, childRun, custom, sessionSnapshot } from './view-fixtures'
+import type { SandboxStatusContent, StreamChunk } from '@tanstack/ai'
 import type { SessionEvent } from '../src'
 import type { WaitingInput } from '../src/types'
 import type { ItemFactory } from '../src/view/reduce'
@@ -161,6 +163,40 @@ describe('view reducer', () => {
     expect(assistantParts(state)).toMatchObject([
       { id: 'c1', args: { q: 1 }, status: 'failed' },
     ])
+  })
+
+  it('keeps the app keys of a tool result metadata, as useChat does', () => {
+    const state = fold([
+      at({
+        type: EventType.TOOL_CALL_START,
+        toolCallId: 'c1',
+        toolCallName: 'search_docs',
+      }),
+      at({ type: EventType.TOOL_CALL_END, toolCallId: 'c1', input: {} }),
+      at({
+        type: EventType.TOOL_CALL_RESULT,
+        toolCallId: 'c1',
+        messageId: 'x',
+        content: '{"answer":"42"}',
+        metadata: { tanstack: { state: 'complete' }, sources: ['a'] },
+      }),
+    ])
+    expect(assistantParts(state)).toMatchObject([
+      { id: 'c1', status: 'done', resultMetadata: { sources: ['a'] } },
+    ])
+    // A later result with no app keys removes the earlier metadata.
+    const replaced = fold(
+      [
+        at({
+          type: EventType.TOOL_CALL_RESULT,
+          toolCallId: 'c1',
+          messageId: 'x',
+          content: '{"answer":"43"}',
+        }),
+      ],
+      state,
+    )
+    expect(assistantParts(replaced)[0]).not.toHaveProperty('resultMetadata')
   })
 
   it('ignores a tool result it has no call for', () => {
@@ -586,6 +622,35 @@ describe('view reducer', () => {
           },
         ],
       },
+    ])
+  })
+
+  it('keeps the app keys of a saved tool result metadata, not the reserved ones', () => {
+    const call = (id: string) => ({
+      id,
+      type: 'function' as const,
+      function: { name: 'search_docs', arguments: '{}' },
+    })
+    const messages = messagesFromTranscript([
+      { role: 'assistant', content: null, toolCalls: [call('c1'), call('c2')] },
+      {
+        role: 'tool',
+        content: '"found"',
+        toolCallId: 'c1',
+        metadata: { tanstack: { state: 'complete' }, sources: ['a'] },
+      },
+      // A handoff result has only the keys of the harness.
+      {
+        role: 'tool',
+        content: '"handed off"',
+        toolCallId: 'c2',
+        metadata: { harness: { handoff: { by: 'tool' } } },
+      },
+    ])
+    const [message] = messages
+    expect(message?.role === 'assistant' && message.parts).toEqual([
+      expect.objectContaining({ id: 'c1', resultMetadata: { sources: ['a'] } }),
+      expect.not.objectContaining({ resultMetadata: expect.anything() }),
     ])
   })
 
@@ -1294,5 +1359,116 @@ describe('view reducer', () => {
       },
     ])
     expect(messages).toHaveLength(2)
+  })
+})
+
+describe('view reducer activities', () => {
+  const deployProgress = defineActivityType({
+    activityType: 'deploy.progress',
+    contentSchema: z.object({ lines: z.array(z.string()) }),
+  })
+
+  /** An `ACTIVITY_SNAPSHOT` that replaces the activity `id`. */
+  const snapshotEvent = (
+    id: string,
+    activityType: string,
+    content: Record<string, unknown>,
+  ): StreamChunk => ({
+    type: EventType.ACTIVITY_SNAPSHOT,
+    messageId: id,
+    activityType,
+    content,
+    replace: true,
+  })
+
+  /** Two activities, each changed once by the second operation. */
+  const changed = () =>
+    fold([
+      at(
+        snapshotEvent('sandbox-run-1', 'sandbox.status', {
+          status: 'starting',
+          provider: 'e2b',
+        }),
+      ),
+      at(snapshotEvent('deploy-1', 'deploy.progress', { lines: ['build'] })),
+      at(
+        {
+          type: EventType.ACTIVITY_DELTA,
+          messageId: 'deploy-1',
+          activityType: 'deploy.progress',
+          patch: [{ op: 'add', path: '/lines/-', value: 'test' }],
+        },
+        'op-2',
+      ),
+      at(
+        snapshotEvent('sandbox-run-1', 'sandbox.status', {
+          status: 'ready',
+          provider: 'e2b',
+        }),
+        'op-2',
+      ),
+    ])
+
+  it('changes an activity in place by id, and keeps the operation that first sent it', () => {
+    expect(changed().activities).toEqual([
+      {
+        id: 'sandbox-run-1',
+        activityType: 'sandbox.status',
+        content: { status: 'ready', provider: 'e2b' },
+        operationId: 'op-1',
+      },
+      {
+        id: 'deploy-1',
+        activityType: 'deploy.progress',
+        content: { lines: ['build', 'test'] },
+        operationId: 'op-1',
+      },
+    ])
+  })
+
+  it('reads a built-in type with ===, and another type with is()', () => {
+    const { activities } = changed()
+
+    const statuses: Array<SandboxStatusContent['status']> = activities.flatMap(
+      (item) =>
+        item.activityType === 'sandbox.status' ? [item.content.status] : [],
+    )
+    const lines: Array<string> = activities.flatMap((item) =>
+      deployProgress.is(item) ? item.content.lines : [],
+    )
+
+    expect(statuses).toEqual(['ready'])
+    expect(lines).toEqual(['build', 'test'])
+  })
+
+  it('takes the activities from the first snapshot only', () => {
+    const activity = {
+      id: 'deploy-1',
+      activityType: 'deploy.progress',
+      content: { lines: ['build'] },
+      operationId: 'op-1',
+    }
+    const first = applySnapshot(
+      emptyState(),
+      sessionSnapshot({ activities: [activity] }),
+      factory,
+      { initial: true },
+    )
+    expect(first.activities).toEqual([activity])
+
+    // A later snapshot can be older or newer than the events of the view.
+    const later = applySnapshot(
+      first,
+      sessionSnapshot({ activities: [] }),
+      factory,
+    )
+    expect(later.activities).toBe(first.activities)
+
+    // A snapshot with no list has no activities.
+    expect(
+      applySnapshot(emptyState(), sessionSnapshot(), factory, {
+        initial: true,
+      }).activities,
+    ).toEqual([])
   })
 })

@@ -34,6 +34,55 @@ async function fetchPhaseCapture(
 }
 
 test.describe('Middleware Lifecycle', () => {
+  for (const durable of [false, true]) {
+    test(`a failed after-tool hook ends the run (durable=${durable})`, async ({
+      page,
+      testId,
+      aimockPort,
+    }) => {
+      const response = await page.request.post('/api/middleware-test', {
+        data: {
+          threadId: testId,
+          runId: `${testId}-after-tool-error`,
+          messages: [
+            {
+              id: 'user-1',
+              role: 'user',
+              content: durable
+                ? '[with-tool] run twice'
+                : '[with-tool] run test',
+            },
+          ],
+          tools: [],
+          context: [],
+          forwardedProps: {
+            scenario: 'with-tool',
+            middlewareMode: durable
+              ? 'after-tool-error-durable'
+              : 'after-tool-error',
+            testId,
+            aimockPort,
+          },
+        },
+      })
+      const events = (await response.text())
+        .split('\n')
+        .filter((line) => line.startsWith('data: '))
+        .map((line) => JSON.parse(line.slice(6)) as { type: string })
+
+      expect(events.some((event) => event.type === 'RUN_ERROR')).toBe(true)
+      expect(events.at(-1)?.type).toBe('RUN_ERROR')
+      expect(events.filter((event) => event.type === 'RUN_ERROR')).toHaveLength(
+        1,
+      )
+      expect(
+        events.filter((event) => event.type === 'TOOL_CALL_RESULT'),
+      ).toHaveLength(durable ? 1 : 0)
+      if (durable)
+        expect(events.some((event) => event.type === 'RUN_FINISHED')).toBe(true)
+    })
+  }
+
   test('adapter RUN_ERROR calls onError once', async ({
     page,
     testId,
@@ -702,7 +751,7 @@ test.describe('Middleware Lifecycle', () => {
     ])
   })
 
-  test('otel middleware emits the self-describing billed quantity for a duration-billed activity', async ({
+  test('otel middleware preserves streamed transcription text and duration billing', async ({
     request,
     testId,
     aimockPort,
@@ -721,9 +770,12 @@ test.describe('Middleware Lifecycle', () => {
       },
     })
     expect(res.ok()).toBe(true)
-    const { ok, error, spans } = await res.json()
+    const { ok, error, spans, streamedText } = await res.json()
     expect(error ?? null).toBeNull()
     expect(ok).toBe(true)
+    expect(streamedText).toBe(
+      'I would like to buy a Fender Stratocaster please',
+    )
 
     const mediaSpans = spans.filter(
       (s: any) => s.attributes['gen_ai.operation.name'] === 'transcription',

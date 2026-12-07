@@ -26,7 +26,7 @@ function turnHandoffs(
   options: {
     humans?: boolean
     tool?: boolean
-    handoffTool?: (ctx: HandoffToolContext) => AnyTool
+    handoffTool?: (ctx: HandoffToolContext) => AnyTool | undefined
   } = {},
 ) {
   const records: Array<HandoffRecord> = []
@@ -37,6 +37,10 @@ function turnHandoffs(
     subagents: [],
     humans: options.humans ?? false,
     tool: options.tool ?? true,
+    // These tests do not read the shared state.
+    state: () => {
+      throw new Error('No shared state in this test.')
+    },
     append: async (record) => record,
     publish: (record) => {
       records.push(record)
@@ -145,6 +149,28 @@ describe('routing.handoffTool factory', () => {
       to: 'billing',
       by: 'tool',
     })
+  })
+
+  it('gives a speaker the default handoff tool when the factory returns undefined', async () => {
+    const { contexts, factory } = transferFactory()
+    const { handoffs, records } = turnHandoffs({
+      handoffTool: (ctx) => (ctx.from === null ? undefined : factory(ctx)),
+    })
+
+    const main = handoffs.tool(null)
+    const billing = handoffs.tool('billing')
+    const result = await main.execute?.({ to: 'billing' })
+
+    expect(main.name).toBe('handoff')
+    expect(result).toBe('Handed off to billing. billing answers next.')
+    expect(onlyRecord(records)).toEqual({
+      runId: 'run_1',
+      from: null,
+      to: 'billing',
+      by: 'tool',
+    })
+    expect(billing.name).toBe('transfer')
+    expect(contexts.map(({ from }) => from)).toEqual(['billing'])
   })
 })
 

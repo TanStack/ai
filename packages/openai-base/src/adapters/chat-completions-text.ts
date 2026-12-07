@@ -34,7 +34,10 @@ import {
   explicitJsonObject,
   withJsonModePrompt,
 } from '../utils/json-object-mode'
-import { toChatCompletionsToolChoice } from '../tools/tool-choice'
+import {
+  chatCompletionsModelToolChoice,
+  toChatCompletionsToolChoice,
+} from '../tools/tool-choice'
 import { convertToolsToChatCompletionsFormat } from './chat-completions-tool-converter'
 import type OpenAI from 'openai'
 import type { OpenAIClientLike } from '../client/index'
@@ -60,6 +63,23 @@ import type {
   TextOptions,
   TokenUsage,
 } from '@tanstack/ai'
+
+/** Rewrites a Responses-shaped `modelOptions.tool_choice` before the spread. */
+function chatCompletionsModelOptions(
+  modelOptions: TextOptions['modelOptions'],
+): TextOptions['modelOptions'] {
+  if (
+    !modelOptions ||
+    typeof modelOptions !== 'object' ||
+    !('tool_choice' in modelOptions)
+  ) {
+    return modelOptions
+  }
+  return {
+    ...modelOptions,
+    tool_choice: chatCompletionsModelToolChoice(modelOptions.tool_choice),
+  }
+}
 
 type ChatStreamState = {
   runId: string
@@ -131,6 +151,12 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   private readonly baseFetch: Fetch | undefined
 
   /**
+   * Default `modelOptions` for every call. `chat()` merges them under the
+   * call's `modelOptions`. A key the call sets replaces the default key in
+   * full.
+   */
+
+  /**
    * `options.fetch` must be the fetch that the client uses. A `wrapFetch`
    * call wraps it.
    */
@@ -138,9 +164,12 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     model: TModel,
     name: string,
     client: OpenAIClientLike,
-    options: OpenAIBaseTextAdapterOptions & { fetch?: Fetch | undefined } = {},
+    options: OpenAIBaseTextAdapterOptions & {
+      fetch?: Fetch | undefined
+      defaultModelOptions?: TProviderOptions | undefined
+    } = {},
   ) {
-    super({}, model)
+    super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
     this.strictFallbackWarning = options.strictFallbackWarning ?? true
@@ -152,7 +181,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     // AG-UI lifecycle tracking (mutable state object for ESLint compatibility)
     const aguiState = {
-      runId: generateId(this.name),
+      runId: options.runId ?? generateId(this.name),
       threadId: options.threadId,
       messageId: generateId(this.name),
       hasEmittedRunStarted: false,
@@ -468,7 +497,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     )
 
     const aguiState = {
-      runId: generateId(this.name),
+      runId: chatOptions.runId ?? generateId(this.name),
       threadId: chatOptions.threadId,
       messageId: generateId(this.name),
       hasEmittedRunStarted: false,
@@ -1577,7 +1606,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     if (toolImages.length > 0)
       messages.push({ role: 'user', content: toolImages })
 
-    const modelOptions = options.modelOptions
+    const modelOptions = chatCompletionsModelOptions(options.modelOptions)
 
     // Native combined mode (issue #605): when the engine threads
     // `outputSchema` through TextOptions, the adapter declared

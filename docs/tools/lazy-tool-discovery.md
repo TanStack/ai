@@ -2,7 +2,7 @@
 title: Lazy Tool Discovery
 id: lazy-tool-discovery
 order: 6
-description: "Send only the tools that the model needs. Mark rarely used tools with lazy: true, and the model asks for them by name when a task needs them. This saves tokens in apps with many tools."
+description: "Send only the tools that the model needs. Mark rarely used tools with lazy: true. The model asks by name, or by a query when catalog is search."
 keywords:
   - tanstack ai
   - lazy tools
@@ -15,7 +15,7 @@ keywords:
 
 Lazy tool discovery sends a tool definition only after the model asks for that tool. Each request omits the tools it does not need.
 
-Mark the rarely used tools with `lazy: true`. The model then sees only their names. When a task needs one, the model asks for it, gets its full definition, and calls it.
+Mark the rarely used tools with `lazy: true`. By default the model sees only their names. When there are many tools, set `lazyToolsConfig.catalog` to `'search'`. The model then finds a tool with a query.
 
 ## Make a tool lazy
 
@@ -192,6 +192,45 @@ async function handleRequest(request: Request) {
 - This setting changes only the catalog before discovery. The discovery result always has the full description and the argument schema of each tool.
 - The default `'none'` keeps the catalog as short as possible.
 - Code Mode `createCodeMode()` takes the same option. See [Code Mode Lazy Tools](../code-mode/lazy-tools).
+
+### Find tools by search
+
+Set `lazyToolsConfig.catalog` to `'search'`. The discovery tool then lists no tool names, and the model finds tools with a query:
+
+```typescript
+import { chat, toServerSentEventsResponse } from "@tanstack/ai";
+import { openaiText } from "@tanstack/ai-openai";
+import { getProducts, compareProducts, calculateFinancing } from "./tools";
+
+async function handleRequest(request: Request) {
+  const { messages, threadId } = await request.json();
+  const stream = chat({
+    adapter: openaiText("gpt-6.1-sol"),
+    messages,
+    threadId,
+    tools: [getProducts, compareProducts, calculateFinancing],
+    lazyToolsConfig: { catalog: "search" },
+  });
+
+  return toServerSentEventsResponse(stream);
+}
+```
+
+The model calls the discovery tool with a query:
+
+```
+__lazy__tool__discovery__({ query: "monthly payment plan" })
+```
+
+- The result has at most 10 lazy tools that are not already discovered, best match first, with their full descriptions and argument schemas. A tool scores one point for each query word in its name or description. Common words such as "a", "to", and "tool" do not score.
+- On the next step, those tools are normal tools, the same as after a discovery by name.
+- A later query that finds only tools from earlier in this chat says that those tools are already available.
+- The model can still pass `toolNames` when it knows a name. Pass a query, or `toolNames`, or both. An empty call is an error.
+- `includeDescription` has no effect, because the catalog lists no tools.
+
+Each listed name costs tokens on every request. Use `'search'` when you have hundreds of lazy tools.
+
+To rank tools the same way in your own code, call `searchLazyTools(tools, query)` from `@tanstack/ai`.
 
 ### Several turns
 

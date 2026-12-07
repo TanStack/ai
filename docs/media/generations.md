@@ -118,7 +118,7 @@ To make a different media type, swap the server function and the hook for anothe
 | Video generation | `generateVideo()` | `useGenerateVideo()` | [Video Generation](./video-generation) |
 | Live generation | `generateLiveVideo()` | - | [Live Generation](./live-generation) |
 | World generation | `generateWorld()` | - | [World Generation](./world-generation) |
-| Motion generation | `generateMotion()` | `useGeneration()` | [Motion Generation](./motion-generation) |
+| Motion generation | `generate3dMotion()` | `useGeneration()` | [Motion Generation](./motion-generation) |
 
 Four types work a little differently:
 
@@ -148,7 +148,7 @@ On TanStack Start, the third transport gives you both: the input is typed and th
 
 The server passes `stream: true` to the generation function and sends the events as SSE. The hook reads them with `fetchServerSentEvents()`. This is the quick setup above.
 
-The hook sends its input inside an AG-UI request body. `generationParamsFromRequest(kind, request)` reads that body and returns `{ input, threadId, runId }`. The `kind` is one of `'image'`, `'audio'`, `'tts'`, `'voice'`, `'video'`, `'transcription'`, `'world'`, `'liveVideo'`, or `'motion'`.
+The hook sends its input inside an AG-UI request body. `generationParamsFromRequest(kind, request)` reads that body and returns `{ input, threadId, runId }`. The `kind` is one of `'image'`, `'audio'`, `'tts'`, `'voice'`, `'video'`, `'transcription'`, `'world'`, `'liveVideo'`, or `'motion3d'`.
 
 #### Direct (fetcher)
 
@@ -295,6 +295,44 @@ export function ImageGenerator() {
   )
 }
 ```
+
+### Same model options on every call
+
+You want every image in the same quality and format. Writing the same `modelOptions` at each call site is easy to forget. Put them on the adapter once with `defaultModelOptions`:
+
+```typescript
+import { generateImage } from '@tanstack/ai'
+import { openaiImage } from '@tanstack/ai-openai'
+
+const adapter = openaiImage('gpt-image-2.6-flare', {
+  defaultModelOptions: { quality: 'high', output_format: 'webp' },
+})
+
+// Sends quality: 'high' and output_format: 'webp'
+const poster = await generateImage({
+  adapter,
+  prompt: 'A sunset over mountains',
+  threadId: 'poster',
+})
+
+// Sends quality: 'low' and output_format: 'webp'
+const draft = await generateImage({
+  adapter,
+  prompt: 'A sunset over mountains',
+  threadId: 'draft',
+  modelOptions: { quality: 'low' },
+})
+```
+
+Media adapters take `defaultModelOptions` for each kind:
+
+- image, video, and live video
+- speech, transcription, audio, and voice
+- 3D model, 3D motion, and world
+
+Reactor is the one exception. Send its options with `sendCommand`.
+
+The activity merges the defaults under the call's `modelOptions`, one level deep. A key that the call sets replaces the default key in full.
 
 ### Hook options and return values
 

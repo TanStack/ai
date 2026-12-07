@@ -1,5 +1,9 @@
 import { resolveResumeRunId } from '@tanstack/ai'
-import type { StreamChunk, StreamDurability } from '@tanstack/ai'
+import type {
+  MemoryStreamInit,
+  StreamChunk,
+  StreamDurability,
+} from '@tanstack/ai'
 
 declare const durableStreamCursorBrand: unique symbol
 
@@ -457,10 +461,13 @@ function httpFailure(
 /**
  * External-URL Durable Streams protocol adapter.
  *
- * `request` must name a run — `X-Run-Id` header (what a `@tanstack/ai-client`
- * POST sends) or `?runId` (what a GET attach sends), resolved by core's
- * `resolveResumeRunId`. A request that names neither throws rather than
- * silently producing into an unaddressable stream.
+ * `source` must name a run. A `Request` names it with the `X-Run-Id` header
+ * (what a `@tanstack/ai-client` POST sends) or `?runId` (what a GET attach
+ * sends), resolved by core's `resolveResumeRunId`. A request that names neither
+ * throws rather than silently producing into an unaddressable stream.
+ *
+ * A caller with no live `Request` (a reaper, a cron, a server function) passes
+ * `{ runId, offset? }` instead, the same init `memoryStream` takes.
  *
  * Returns a plain `StreamDurability`, not an `UpsertableStreamDurability`.
  * This adapter's offsets embed a backend-assigned Next-Offset cursor, so a
@@ -470,7 +477,7 @@ function httpFailure(
  * gets a compile error at the wiring site instead of a runtime failure.
  */
 export function durableStream(
-  request: Request,
+  source: Request | MemoryStreamInit,
   options: DurableStreamOptions,
 ): StreamDurability<DurableStreamOffset> {
   const fetchFn = options.fetch ?? globalThis.fetch
@@ -521,7 +528,10 @@ export function durableStream(
     'streamPrefix',
   )
   const rawResumeOffset =
-    request.headers.get('Last-Event-ID') ?? safeSearchParam(request, 'offset')
+    source instanceof Request
+      ? (source.headers.get('Last-Event-ID') ??
+        safeSearchParam(source, 'offset'))
+      : (source.offset ?? null)
   const resumeOffset = parseResumeOffset(rawResumeOffset)
   // Resolved through core's `resolveResumeRunId` — `X-Run-Id` header first,
   // then `?runId` — the same single implementation `memoryStream` and the
@@ -530,7 +540,8 @@ export function durableStream(
   // `@tanstack/ai-client` POST keeps its URL byte-identical to a plain chat
   // request and carries the run id in `X-Run-Id`, so a query-only adapter
   // would name a different stream than the GET attach route addresses.
-  const requestedRunId = resolveResumeRunId(request)
+  const requestedRunId =
+    source instanceof Request ? resolveResumeRunId(source) : source.runId
   if (requestedRunId === null) {
     // Never mint a random id here. The backend stream name is derived from the
     // run id, so a generated one addresses a stream no attach request could
@@ -642,6 +653,7 @@ export function durableStream(
     let streamCursor: string | undefined
     let consecutiveReadFailures = 0
     let windowsPulled = 0
+    let ensuredOnNotFound = false
 
     for (;;) {
       if (signal?.aborted) return
@@ -670,6 +682,16 @@ export function durableStream(
       } catch (error) {
         if (signal?.aborted) return
         throw error
+      }
+      if (
+        response.status === 404 &&
+        !stopWhenUpToDate &&
+        !ensuredOnNotFound &&
+        (offset === '-1' || offset === 'now')
+      ) {
+        ensuredOnNotFound = true
+        await ensureCreated()
+        continue
       }
       if (!response.ok) throw httpFailure('read', response)
       if (!response.body) {
@@ -721,6 +743,12 @@ export function durableStream(
             dataStartOffset = backendOffset
             sawControl = true
             dataAwaitingControl = false
+            if (
+              stopWhenUpToDate &&
+              (control.streamClosed === true || control.upToDate === true)
+            ) {
+              appendTailOffset = backendOffset
+            }
             if (control.streamClosed === true) return
             // A snapshot has now been handed everything the backend holds.
             // Returning here abandons the rest of the SSE body, which the
@@ -735,15 +763,17 @@ export function durableStream(
       } catch (error) {
         if (signal?.aborted) return
         if (error instanceof ResponseBodyReadFailure) {
-          if (
+          const madeProgress =
             yieldedData ||
             (sawControl &&
               (backendOffset !== requestOffset ||
                 streamCursor !== requestCursor))
-          ) {
-            // Made progress before the body failed — retry from the last valid
-            // position, but cap consecutive failures and throttle so a
-            // persistently failing backend surfaces the error, not a hot loop.
+          // A live read still at 'now' has no position yet: a retry would
+          // resolve 'now' against a newer tail and skip the records appended
+          // in between, so it fails instead.
+          if (madeProgress || (!stopWhenUpToDate && backendOffset !== 'now')) {
+            // Retry from the last valid position (including an idle live window
+            // that dropped before its first frame), capped by maxReadFailures.
             consecutiveReadFailures += 1
             if (consecutiveReadFailures > maxReadFailures) throw error.readError
             await abortableDelay(readRetryDelayMs, signal)
@@ -884,11 +914,7 @@ export function durableStream(
           chunk,
         }),
       )
-      // Through `observeSeq`, so a concurrent read that already pushed the
-      // counter further cannot be walked backwards.
-      observeSeq(firstSeq + records.length - 1)
       const requestProducerSeq = producerSeq
-      producerSeq += 1
       const requestInit: RequestInit = {
         method: 'POST',
         headers: await resolveHeaders({
@@ -914,6 +940,10 @@ export function durableStream(
       }
       if (!response.ok) throw httpFailure('append', response)
       const nextOffset = requireNextOffset(response, 'append')
+      // Advance sequence counters only after the backend confirms the append so
+      // a failed POST does not create a permanent Producer-Seq / seq gap.
+      observeSeq(firstSeq + records.length - 1)
+      producerSeq += 1
       appendTailOffset = nextOffset
       return records.map((record) =>
         encodeCursor({

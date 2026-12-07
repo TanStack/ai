@@ -40,10 +40,10 @@ export type {
   UseGenerateImageReturn,
 } from './use-generate-image'
 
-export { useGenerate3DModel } from './use-generate-3d-model'
+export { useGenerate3dModel } from './use-generate-3d-model'
 export type {
-  UseGenerate3DModelOptions,
-  UseGenerate3DModelReturn,
+  UseGenerate3dModelOptions,
+  UseGenerate3dModelReturn,
 } from './use-generate-3d-model'
 
 export { useGenerateAudio } from './use-generate-audio'
@@ -97,6 +97,7 @@ export {
   createAIDevtoolsGenerationPreview,
   StreamTruncatedError,
   DurableStreamIncompleteError,
+  StreamHttpError,
   StreamReconnectLimitError,
   uiMessageToModelMessages,
   modelMessageToUIMessage,
@@ -158,7 +159,7 @@ export {
   type RegisteredGenericInterrupt,
   type GenerationClientState,
   type ImageGenerateInput,
-  type Model3DGenerateInput,
+  type Model3dGenerateInput,
   type AudioGenerateInput,
   type SpeechGenerateInput,
   type TranscriptionGenerateInput,
