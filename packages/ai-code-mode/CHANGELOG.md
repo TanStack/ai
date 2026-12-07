@@ -1,5 +1,25 @@
 # @tanstack/ai-code-mode
 
+## 1.2.0
+
+### Minor Changes
+
+- [#2255](https://github.com/TanStack/ai/pull/2255) [`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8) - Add `lazyToolsConfig.catalog: 'search'`. The discovery catalog then lists no lazy tool names, so hundreds of lazy tools cost almost no prompt tokens. The model finds tools with a `query` to `__lazy__tool__discovery__` (`chat()`) or `discover_tools` (Code Mode), and gets at most 10 keyword matches. Common words such as "a", "to", and "tool" do not score. Exact `toolNames` still work. A later `chat()` query that finds only tools already discovered says those tools are already available. `@tanstack/ai` also exports `searchLazyTools(tools, query, limit?)`, the ranking that both use.
+
+### Patch Changes
+
+- Updated dependencies [[`56d1d11`](https://github.com/TanStack/ai/commit/56d1d11790798557adae71c3c3a9b5b71df66826), [`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8)]:
+  - @tanstack/ai-harness@0.6.2
+  - @tanstack/ai@1.11.0
+
+## 1.1.4
+
+### Patch Changes
+
+- Updated dependencies [[`7a5d2fe`](https://github.com/TanStack/ai/commit/7a5d2fe0647b60c5502dde06f89f7928859402f9), [`3de8236`](https://github.com/TanStack/ai/commit/3de823636b060231732d09efa04541ead64645bd), [`9959e0b`](https://github.com/TanStack/ai/commit/9959e0b4157318c2c7ced280de64d3931046199e), [`53cbb4c`](https://github.com/TanStack/ai/commit/53cbb4cc4ad9772c94394cf236723795898bb993), [`f6a2e66`](https://github.com/TanStack/ai/commit/f6a2e66ca2695550ef1c10c2e5fae94c686e8b0f), [`27fcd3f`](https://github.com/TanStack/ai/commit/27fcd3f6fa0551e1fd3bbf7ab655a4d4b0b7aee7), [`7cfd902`](https://github.com/TanStack/ai/commit/7cfd90249c6c53909e8addc6e15959936bfaa3b1), [`52c3a23`](https://github.com/TanStack/ai/commit/52c3a23878e8e25fcef53c4079fef6bb5a945e8d), [`de3cf8e`](https://github.com/TanStack/ai/commit/de3cf8e9cfc78280c9390b13e52eb51101f34bbd), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai@1.10.0
+  - @tanstack/ai-harness@0.6.0
+
 ## 1.1.3
 
 ### Patch Changes

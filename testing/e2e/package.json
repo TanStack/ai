@@ -70,6 +70,7 @@
     "@tanstack/ai-vercel-gateway": "workspace:*",
     "@tanstack/ai-vertex": "workspace:*",
     "@tanstack/ai-worldlabs": "workspace:*",
+    "@tanstack/ai-zai": "workspace:*",
     "@tanstack/devtools-event-bus": "^0.4.1",
     "@tanstack/nitro-v2-vite-plugin": "^1.155.0",
     "@tanstack/react-ai-devtools": "workspace:*",
@@ -101,6 +102,6 @@
     "@vitejs/plugin-react": "^6.3.0",
     "miniflare": "^4.20260609.0",
     "typescript": "5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }

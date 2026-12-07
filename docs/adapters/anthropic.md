@@ -136,6 +136,8 @@ const result = await summarize({
 console.log(result.summary);
 ```
 
+Some models reject a non-default `temperature`, `top_p`, or `top_k`. On those models, `summarize()` does not send its default `temperature` of `0.3`.
+
 ## Files
 
 `anthropicFiles` uploads media to the Anthropic Files API, so a message can point to the file. See [Files API](../advanced/files-api).
@@ -236,7 +238,7 @@ The levels of each model:
 
 | Model | Levels | `budgetTokens` |
 | --- | --- | --- |
-| `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7` | `low` to `max` | no |
+| `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7` | `low` to `max` | no |
 | `claude-haiku-5-5`, `claude-sonnet-5` | `off`, `low` to `max` | no |
 | `claude-opus-4-6`, `claude-sonnet-4-6` | `low`, `medium`, `high`, `max` | yes |
 | `claude-opus-4-5` | `low`, `medium`, `high` | yes |
@@ -264,6 +266,7 @@ Newest first. The package exports the full list as `ANTHROPIC_MODELS`.
 
 | Family | Models |
 | --- | --- |
+| Claude Fable 5.2 | `claude-fable-5-2` |
 | Claude 5.5 | `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
 | Claude 5 | `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-sonnet-5` |
 | Claude 4 | `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5`, `claude-sonnet-4-5`, `claude-haiku-4-5` |
@@ -299,7 +302,7 @@ What this does:
 - The adapter adds the `server-side-fallback-2026-07-01` beta header for you.
 - The fallback answer streams like any other answer. When text has already started, events before the `fallback` block name the model that declined. That includes `RUN_STARTED` and that first text segment. Events after the block name `to.model`.
 - When the classifier declines before any output, `message_start` already names the fallback model. `RUN_STARTED` uses that name too.
-- The types accept `fallbacks` on `claude-fable-5`, `claude-fable-5-1`, `claude-opus-5`, `claude-opus-5-5`, and `claude-sonnet-5-5`.
+- The types accept `fallbacks` on `claude-fable-5`, `claude-fable-5-1`, `claude-fable-5-2`, `claude-opus-5`, `claude-opus-5-5`, and `claude-sonnet-5-5`.
 
 Some refusals still stand. For example, a category can have no recommended model, or the fallback model can be busy. Then the run ends with `finishReason: "content_filter"`, not with an error. The `rawEvent` of that `RUN_FINISHED` holds the Anthropic `stop_details`, with `category` and `explanation`.
 

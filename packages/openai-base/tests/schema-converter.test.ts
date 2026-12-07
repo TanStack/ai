@@ -434,6 +434,123 @@ describe('makeStructuredOutputCompatible', () => {
   })
 })
 
+describe('definition pools', () => {
+  it.each(['$defs', 'definitions'])(
+    'applies strict conversion to schemas inside %s',
+    (defsKey) => {
+      const schema = {
+        type: 'object',
+        properties: { root: { $ref: `#/${defsKey}/node` } },
+        required: ['root'],
+        [defsKey]: {
+          node: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              note: { type: 'string' },
+              children: { type: 'array', items: { $ref: `#/${defsKey}/node` } },
+            },
+            required: ['label', 'children'],
+          },
+        },
+      }
+
+      const result: any = makeStructuredOutputCompatible(schema, ['root'])
+      const node = result[defsKey].node
+
+      expect(node.additionalProperties).toBe(false)
+      expect(node.required).toEqual(['label', 'note', 'children'])
+      expect(node.properties.note).toEqual({ type: ['string', 'null'] })
+      expect(node.properties.children.items).toEqual({
+        $ref: `#/${defsKey}/node`,
+      })
+    },
+  )
+
+  it.each(['$defs', 'definitions'])(
+    'gives an optional $ref a null alternative so recursion can end (%s)',
+    (pool) => {
+      const ref = { $ref: `#/${pool}/node` }
+      const schema = {
+        type: 'object',
+        properties: { root: ref, extra: ref },
+        required: ['root'],
+        [pool]: {
+          node: {
+            type: 'object',
+            properties: { label: { type: 'string' }, next: ref },
+            required: ['label'],
+          },
+        },
+      }
+
+      const { schema: result, nullWideningMap } =
+        makeStructuredOutputCompatibleWithMap(schema, ['root'])
+
+      const nullable = { anyOf: [ref, { type: 'null' }] }
+      expect(result[pool].node.required).toEqual(['label', 'next'])
+      expect(result[pool].node.properties.next).toEqual(nullable)
+      expect(result.properties.root).toEqual(ref)
+      expect(result.properties.extra).toEqual(nullable)
+      expect(nullWideningMap?.properties?.extra).toEqual({ widened: true })
+    },
+  )
+
+  it('unwraps the zod 4 allOf form of an optional $ref', () => {
+    const ref = { $ref: '#/definitions/node' }
+    const schema = {
+      type: 'object',
+      properties: { root: ref },
+      required: ['root'],
+      definitions: {
+        node: {
+          type: 'object',
+          properties: { label: { type: 'string' }, next: { allOf: [ref] } },
+          required: ['label'],
+        },
+      },
+    }
+
+    const result: any = makeStructuredOutputCompatible(schema, ['root'])
+
+    expect(result.definitions.node.properties.next).toEqual({
+      anyOf: [ref, { type: 'null' }],
+    })
+  })
+
+  it('does not mark an optional $ref to a nullable definition as widened', () => {
+    const schema = {
+      type: 'object',
+      properties: { value: { $ref: '#/$defs/maybe' } },
+      required: [],
+      $defs: { maybe: { type: ['string', 'null'] } },
+    }
+
+    const { nullWideningMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      [],
+    )
+
+    expect(nullWideningMap?.properties?.value?.widened).toBeFalsy()
+  })
+
+  it('does not mutate the input definitions', () => {
+    const schema = {
+      type: 'object',
+      properties: { a: { $ref: '#/$defs/a' } },
+      required: ['a'],
+      $defs: {
+        a: { type: 'object', properties: { x: { type: 'string' } } },
+      },
+    }
+
+    makeStructuredOutputCompatible(schema, ['a'])
+
+    expect((schema.$defs.a as any).additionalProperties).toBeUndefined()
+    expect((schema.$defs.a as any).required).toBeUndefined()
+  })
+})
+
 describe('isStrictModeCompatible', () => {
   it('returns true for a plain object schema in the strict subset', () => {
     expect(

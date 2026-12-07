@@ -50,6 +50,7 @@ import {
   ANTHROPIC_MODEL_INPUT_MODALITIES,
   ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS,
   ANTHROPIC_MODEL_REASONING,
+  ANTHROPIC_MODELS_REJECTING_SAMPLING,
   ANTHROPIC_NO_FORCED_TOOL_MODELS,
   getAnthropicDefaultMaxTokens,
 } from '../model-meta'
@@ -83,6 +84,7 @@ import type {
   BetaFileImageSource,
   BetaImageBlockParam,
   BetaMessageParam,
+  BetaPlainTextSource,
   BetaRequestDocumentBlock,
   BetaTextBlockParam,
   BetaTool,
@@ -550,7 +552,9 @@ const DEFERRED_TOOL_PLACEHOLDER: BetaTool = {
 /**
  * Configuration for Anthropic text adapter
  */
-export interface AnthropicTextConfig extends AnthropicClientConfig {
+export interface AnthropicTextConfig<
+  TModel extends string = string,
+> extends AnthropicClientConfig {
   /**
    * The mid-conversation channels (the
    * `mid-conversation-tool-changes-2026-07-01` beta and mid-conversation
@@ -566,16 +570,24 @@ export interface AnthropicTextConfig extends AnthropicClientConfig {
   allowEmptySignature?: boolean
   /** Identify a gateway separately from the direct Anthropic API. */
   provider?: string
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
 }
 
-export type AnthropicTextAdapterConfig =
-  | AnthropicTextConfig
+export type AnthropicTextAdapterConfig<TModel extends string = string> =
+  | AnthropicTextConfig<TModel>
   | {
       client: AnthropicMessagesClient
       /** See {@link AnthropicTextConfig.midConversationChannels}. */
       midConversationChannels?: boolean
       allowEmptySignature?: boolean
       provider?: string
+      /** See {@link AnthropicTextConfig.defaultModelOptions}. */
+      defaultModelOptions?: ResolveProviderOptions<TModel>
     }
 
 /** The headers that Claude Code sends with an OAuth token. */
@@ -699,8 +711,20 @@ export class AnthropicTextAdapter<
   private readonly sdkClient: AnthropicClient | undefined
   private readonly baseFetch: typeof fetch | undefined
 
-  constructor(config: AnthropicTextAdapterConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: AnthropicTextAdapterConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider = config.provider ?? this.name
     this.allowEmptySignature = config.allowEmptySignature ?? false
     // On by default only on Anthropic's own API: a proxy, a gateway, Vertex,
@@ -1232,6 +1256,10 @@ export class AnthropicTextAdapter<
 
     const validProviderOptions: Partial<InternalTextProviderOptions> = {}
     if (modelOptions) {
+      const samplingKeys = ['top_k', 'temperature', 'top_p'] as const
+      const modelAllowsSampling = !ANTHROPIC_MODELS_REJECTING_SAMPLING.has(
+        this.model,
+      )
       const validKeys: Array<keyof AnthropicTextProviderOptions> = [
         'cache_control',
         'container',
@@ -1241,16 +1269,19 @@ export class AnthropicTextAdapter<
         'service_tier',
         'stop_sequences',
         'tool_choice',
-        'top_k',
-        'temperature',
-        'top_p',
+        ...(modelAllowsSampling ? samplingKeys : []),
       ]
       // `max_tokens` is a legitimate public modelOptions field, but it is read
       // via a dedicated path (defaultMaxTokens below) rather than copied into
       // validProviderOptions. Exempt it from the dropped-key warning here so a
       // correct `modelOptions: { max_tokens }` call doesn't log a spurious
       // "dropped unknown key" error, while keeping it out of the copy loop.
-      const droppedKeyExemptSet = new Set<string>([...validKeys, 'max_tokens'])
+      const droppedKeyExemptSet = new Set<string>([
+        ...validKeys,
+        'max_tokens',
+        // Dropped on purpose on these models, not unknown: no error log.
+        ...(modelAllowsSampling ? [] : samplingKeys),
+      ])
       const droppedKeys = Object.keys(modelOptions).filter(
         (key) => !droppedKeyExemptSet.has(key),
       )
@@ -1559,6 +1590,7 @@ export class AnthropicTextAdapter<
         const title = metadata?.title ?? metadata?.filename
         let docSource:
           | BetaBase64PDFSource
+          | BetaPlainTextSource
           | BetaURLPDFSource
           | BetaFileDocumentSource
         if (isFileSource(part.source)) {
@@ -1567,10 +1599,24 @@ export class AnthropicTextAdapter<
             file_id: fileReferenceFor(part.source, this.name),
           }
         } else if (part.source.type === 'data') {
-          docSource = {
-            type: 'base64',
-            data: part.source.value,
-            media_type: part.source.mimeType as 'application/pdf',
+          const [rawType = '', ...params] = part.source.mimeType.split(';')
+          const mimeType = rawType.trim().toLowerCase()
+          if (mimeType === 'application/pdf') {
+            docSource = {
+              type: 'base64',
+              data: part.source.value,
+              media_type: 'application/pdf',
+            }
+          } else if (isTextMimeType(mimeType)) {
+            docSource = {
+              type: 'text',
+              data: decodeBase64Text(part.source.value, charsetOf(params)),
+              media_type: 'text/plain',
+            }
+          } else {
+            throw new Error(
+              `Anthropic does not support document MIME type "${part.source.mimeType}". Supported data document types are application/pdf, text/*, JSON, XML and YAML.`,
+            )
           }
         } else {
           docSource = {
@@ -2693,7 +2739,7 @@ export function createAnthropicChat<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<AnthropicTextConfig, 'apiKey'>,
+  config?: Omit<AnthropicTextConfig<TModel>, 'apiKey'>,
 ): AnthropicTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -2727,7 +2773,7 @@ export function createAnthropicChatWithClient<
  */
 export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
   model: TModel,
-  config?: Omit<AnthropicTextConfig, 'apiKey'>,
+  config?: Omit<AnthropicTextConfig<TModel>, 'apiKey'>,
 ): AnthropicTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -2738,4 +2784,48 @@ export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
     ...config,
     auth: config?.auth ?? auth,
   })
+}
+
+// Anthropic text sources accept only text/plain, so any text format is sent as plain text.
+const TEXT_APPLICATION_TYPES = new Set([
+  'application/json',
+  'application/xml',
+  'application/yaml',
+  'application/x-yaml',
+])
+
+function isTextMimeType(mimeType: string): boolean {
+  return (
+    mimeType.startsWith('text/') ||
+    TEXT_APPLICATION_TYPES.has(mimeType) ||
+    mimeType.endsWith('+json') ||
+    mimeType.endsWith('+xml')
+  )
+}
+
+function charsetOf(params: Array<string>): string {
+  for (const param of params) {
+    const [key, value] = param.split('=', 2)
+    if (key?.trim().toLowerCase() === 'charset' && value) {
+      return value.trim().replace(/^"|"$/g, '')
+    }
+  }
+  return 'utf-8'
+}
+
+function decodeBase64Text(base64: string, charset: string): string {
+  let decoder: TextDecoder
+  try {
+    decoder = new TextDecoder(charset)
+  } catch {
+    throw new Error(
+      `Anthropic adapter cannot decode document charset "${charset}".`,
+    )
+  }
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return decoder.decode(bytes)
 }

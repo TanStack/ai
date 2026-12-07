@@ -96,7 +96,7 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `byok` | A keyring from [`defineByok`](#definebyok). The client sends the key in `x-byok-*` headers, never in the body. |
 | `byokProvider` | A function that returns the provider slug for this chat. If it returns nothing, the client uses `provider` from the merged `forwardedProps` and send `body`. If no slug resolves, the send throws. It does not send every stored key. |
 | `streamProcessor` | `{ chunkStrategy }`. Controls when text updates are applied. Default: `ImmediateStrategy`, every chunk. |
-| `initialResumeSnapshot` | A saved resume state to restore pending interrupts after a reload. |
+| `initialResumeSnapshot` | A saved resume state. With `pendingInterrupts`, the client restores those interrupts after a reload. With only a `runId`, the client starts as loading and `attach()` rejoins that run. With `persistence: true`, `attach()` loads the thread first, and rejoins the run only if the server reports it as active. |
 | `devtools`, `devtoolsBridgeFactory` | Devtools metadata, and the bridge factory from `@tanstack/ai-client/devtools`. |
 
 Callbacks:
@@ -263,6 +263,7 @@ const connection = stream((_messages, _data, signal, input) =>
 
 - `UnsupportedResponseStreamError`: a fetch adapter found no `Response.body`, `getReader()`, or `TextDecoder`.
 - `StreamTruncatedError`: an SSE or NDJSON stream ended in the middle of a line. A server, a proxy, or the network cut the connection.
+- `StreamHttpError`: a fetch or XHR adapter got a response with a status that is not 2xx. It has `status` and `retryAfterMs`. See [Transports](../transports/overview).
 - `DurableStreamIncompleteError` and `StreamReconnectLimitError`: a resumable stream did not finish. See [Resumable Streams](../resumable-streams/overview).
 
 ## Persistence adapters

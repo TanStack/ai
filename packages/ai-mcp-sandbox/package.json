@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-mcp-sandbox",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Per-tool sandboxing for @tanstack/ai-mcp: run untrusted snippet-backed MCP tools inside a Code Mode isolate, capability-scoped per caller via a signed manifest.",
   "author": "Tanner Linsley",
   "license": "MIT",

@@ -105,6 +105,29 @@ describe('Anthropic per-model chat modelOptions gating', () => {
     })
   })
 
+  describe.each(['claude-opus-5', 'claude-opus-5-5'] as const)(
+    '%s — max_tokens, no sampling',
+    (model) => {
+      it('accepts max_tokens and rejects sampling parameters', () => {
+        chat({
+          threadId: 'thread-1',
+          adapter: anthropicText(model),
+          messages: [{ role: 'user', content: 'hi' }],
+          modelOptions: { max_tokens: 2048 },
+        })
+        chat({
+          threadId: 'thread-1',
+          adapter: anthropicText(model),
+          messages: [{ role: 'user', content: 'hi' }],
+          modelOptions: {
+            // @ts-expect-error - Anthropic returns a 400 for temperature on this model
+            temperature: 0.5,
+          },
+        })
+      })
+    },
+  )
+
   describe('claude-sonnet-5 — no sampling', () => {
     it('rejects sampling parameters', () => {
       chat({
@@ -323,12 +346,15 @@ describe('Anthropic per-model chat reasoning gating', () => {
 
 describe('Anthropic provider options shape assertions', () => {
   describe('fallbacks', () => {
-    it('is accepted on the five Claude 5 models that support it', () => {
+    it('is accepted on the six Claude 5 models that support it', () => {
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName['claude-fable-5']
       >().toHaveProperty('fallbacks')
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName['claude-fable-5-1']
+      >().toHaveProperty('fallbacks')
+      expectTypeOf<
+        AnthropicChatModelProviderOptionsByName['claude-fable-5-2']
       >().toHaveProperty('fallbacks')
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName['claude-opus-5']

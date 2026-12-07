@@ -170,6 +170,8 @@ Each time a host calls the tool, the wrapper:
 
 The snippet source must match `snippetHash`, so a changed snippet with an unchanged manifest is refused at startup.
 
+A blocked run throws, so the MCP client gets a normal tool error. The message names only the kind of stop: `sandboxed tool "<name>" blocked: the snippet failed` or `...: a sandbox limit was hit`. The raw message can carry facade internals, such as a database host name. It stays in the audit record and on `error.cause`, so log it on the host.
+
 ## Limits
 
 `limits` is the budget for one run. The wrapper stops a run that goes past any of them:

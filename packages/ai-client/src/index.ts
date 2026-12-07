@@ -67,6 +67,7 @@ export type {
   UnboundInterrupt,
   InterruptItemStatus,
   ToolApprovalInterrupt,
+  ServerToolApprovalInterrupt,
   ClientContextOptionFromTools,
   ChatResumeState,
   ChatRequestBody,
@@ -160,6 +161,7 @@ export type {
   RunFinishedOutcome,
 } from '@tanstack/ai/client'
 export type {
+  RealtimeClientBaseOptions,
   RealtimeClientOptions,
   RealtimeClientState,
   RealtimeStateChangeCallback,
@@ -175,6 +177,7 @@ export {
   webSocket,
   StreamTruncatedError,
   DurableStreamIncompleteError,
+  StreamHttpError,
   StreamReconnectLimitError,
   createReconnectTracker,
   type ReconnectTracker,

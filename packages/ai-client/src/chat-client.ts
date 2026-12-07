@@ -507,7 +507,10 @@ function shouldPreserveTrailingAssistant(
     }
   }
   if (!hasToolOrSubagent) return false
+  // A reasoning chunk's messageId names the thinking step, not the assistant
+  // message, so it cannot show that the replay builds a different message.
   if (
+    !chunk.type.startsWith('REASONING_') &&
     'messageId' in chunk &&
     typeof chunk.messageId === 'string' &&
     chunk.messageId !== '' &&
@@ -954,6 +957,8 @@ export class ChatClient<
   private storeHydrating = false
   /** Constructor inputs `attach()` needs on every re-attach, not just the first. */
   private rejoinRunId: string | null = null
+  /** Run id `stop()` cancelled. Skip rejoin of this id until a new send. */
+  private cancelledRunId: string | null = null
   private detachGeneration = 0
   private readonly hydratedClientToolCallIds = new Set<string>()
   private readonly cachesMessages: boolean
@@ -1356,6 +1361,17 @@ export class ChatClient<
         this.storeHydrating || (!cachesMessages && !!this.connection.hydrate),
       ),
     )
+    // A seeded in-flight run counts as loading from the first snapshot. The
+    // first render (SSR included) then shows the run, and `stop()` can cancel
+    // it before `attach()` joins it. `settleSeededRun` ends this state when
+    // the seed is stale. No callbacks fire here: this is the initial state.
+    if (rejoinRunId && this.connection.joinRun) {
+      patchAtom(this.snapshotAtom, {
+        isLoading: true,
+        status: 'streaming',
+        runId: rejoinRunId,
+      })
+    }
     // NO TAILING HERE, deliberately. Constructing a client must not open a
     // connection.
     //
@@ -1398,7 +1414,12 @@ export class ChatClient<
     // re-attach to it off the server's delivery-durability log so the stream
     // finishes here. Async stores rejoin from `applyPersistedResume` once the
     // hydrate resolves. Best-effort and non-blocking.
-    if (this.rejoinRunId) {
+    //
+    // Not in server-authoritative mode: the rejoin would own the client, the
+    // hydrate below would back off, and the stored thread would never load.
+    // There the hydrate result reports the active run and rejoins it.
+    const hydratesFromServer = !this.cachesMessages && !!this.connection.hydrate
+    if (this.rejoinRunId && !hydratesFromServer) {
       this.maybeRejoinInFlight(this.rejoinRunId)
     }
 
@@ -1410,7 +1431,7 @@ export class ChatClient<
     // stable threadId. `hydrate` returns the stored transcript plus a cursor to
     // any in-flight run, which is tailed via the same joinRun path. This is what
     // makes reload AND a fresh device work with zero app glue (no loader/prop).
-    if (!this.cachesMessages && this.connection.hydrate) {
+    if (hydratesFromServer) {
       this.hydrateFromServer()
     }
   }
@@ -1571,6 +1592,7 @@ export class ChatClient<
       this.pendingLocalApprovals = []
       this.hydratedClientToolCallIds.clear()
       this.interruptManager.reset({ source: 'hydrate' })
+      this.settleSeededRun()
       return
     }
     this.applyResumeSnapshot(snapshot)
@@ -1587,6 +1609,7 @@ export class ChatClient<
       this.maybeRejoinInFlight(runId)
     } else {
       this.rejoinRunId = null
+      this.settleSeededRun()
     }
   }
 
@@ -1603,7 +1626,9 @@ export class ChatClient<
     if (this.disposed || !this.tailing) return
     if (this.rejoinedRunId === runId) return
     // A fresh send (or an already-running rejoin) owns the client; don't stomp it.
-    if (this.isLoading || this.abortController) return
+    // `abortController`, not `isLoading`: a seeded run loads before its stream.
+    if (this.abortController) return
+    if (this.cancelledRunId === runId) return
     this.rejoinedRunId = runId
     this.resumeInFlightRun(runId, fallbackInterrupts)
   }
@@ -1619,7 +1644,7 @@ export class ChatClient<
    */
   private hydrateFromServer(): void {
     const hydrate = this.connection.hydrate
-    if (!hydrate || this.isLoading || this.abortController || this.disposed) {
+    if (!hydrate || this.abortController || this.disposed) {
       this.syncIsHydrating()
       return
     }
@@ -1668,7 +1693,7 @@ export class ChatClient<
       // not `dispose()`, so a `disposed`-only check let the leak straight through.
       if (this.disposed || !this.tailing) return
       // A send may have started while the fetch was in flight — don't stomp it.
-      if (this.isLoading || this.abortController) return
+      if (this.abortController) return
       // A retry after a failed load succeeded: drop that failure, but not an
       // error something else set since.
       if (this.hydrationError && this.error === this.hydrationError) {
@@ -1723,7 +1748,25 @@ export class ChatClient<
           this.interruptManager.reset({ source: 'hydrate' })
         }
       }
-    })().finally(() => this.syncIsHydrating())
+    })().finally(() => {
+      this.syncIsHydrating()
+      this.settleSeededRun()
+    })
+  }
+
+  /**
+   * End the loading state of a seeded run (see the constructor) that no stream
+   * took over: the server reported no such run, or the thread failed to load.
+   * Does nothing while a stream owns the client.
+   */
+  private settleSeededRun(): void {
+    if (!this.isLoading || this.abortController) return
+    this.setCurrentRunId(null)
+    this.setIsLoading(false)
+    if (this.status === 'streaming') this.setStatus('ready')
+    // Sends made while the seed looked live were queued behind it.
+    void this.drainPostStreamActions()
+    if (this.status === 'ready') void this.drainQueue()
   }
 
   /**
@@ -1740,7 +1783,7 @@ export class ChatClient<
    */
   private failHydration(cause: unknown): void {
     if (this.disposed || !this.tailing) return
-    if (this.isLoading || this.abortController) return
+    if (this.abortController) return
     const error = cause instanceof Error ? cause : new Error(String(cause))
     // Mirror the send path: a BYOK key that is missing / locked must still
     // trigger the key-request flow on thread load, not just be reported.
@@ -2670,6 +2713,15 @@ export class ChatClient<
       const connectTimer = setTimeout(() => {
         if (!attached) controller.abort()
       }, REJOIN_CONNECT_DEADLINE_MS)
+      // The replay starts the run over. Stream state from an earlier pass
+      // over it would send chunks to rows that hydration or the drop removed.
+      this.processor.prepareAssistantMessage()
+      // Captured before the replay: chunks before the first rebuild trigger
+      // (reasoning start with metadata) can already append the replay's own
+      // assistant message, which must survive the drop.
+      const hydrated = this.processor.getMessages().at(-1)
+      const hydratedAssistantId =
+        hydrated?.role === 'assistant' ? hydrated.id : undefined
       try {
         for await (const chunk of joinRun(
           runId,
@@ -2683,7 +2735,9 @@ export class ChatClient<
           }
           if (!rebuilt && rebuildsAssistantMessage(chunk)) {
             rebuilt = true
-            this.dropTrailingInFlightAssistant(runId, chunk)
+            if (hydratedAssistantId !== undefined) {
+              this.dropHydratedAssistant(hydratedAssistantId, runId, chunk)
+            }
           }
           if (chunk.type === 'RUN_ERROR') {
             sawRunError = true
@@ -2754,27 +2808,34 @@ export class ChatClient<
         // stop() nulls abortController, so the identity check above can skip.
         // Still settle queued approval rollbacks without starting another run.
         await this.drainPostStreamActions()
+        // Sends made while the seed or rejoin looked live were queued behind it.
+        if (this.status === 'ready') await this.drainQueue()
       }
     })()
   }
 
   /**
-   * Drop a hydrated, still-in-flight assistant turn so a resume replay can
-   * rebuild it cleanly. Preserves earlier settled assistant turns (such as an
-   * interrupted turn with tool calls when joining a continuation run).
+   * Drop the hydrated, still-in-flight assistant turn so a resume replay can
+   * rebuild it cleanly. `id` is the trailing assistant message from before the
+   * replay (the shape a reload-mid-stream leaves); a thread whose last turn was
+   * a user message (run never produced, or already settled) has none to drop.
+   * Preserves a settled earlier turn (such as an interrupted turn with tool
+   * calls when joining a continuation run).
    */
-  private dropTrailingInFlightAssistant(
+  private dropHydratedAssistant(
+    id: string,
     joinedRunId: string,
     chunk: StreamChunk,
   ): void {
     const messages = this.processor.getMessages()
-    const last = messages[messages.length - 1]
+    const hydrated = messages.find((message) => message.id === id)
     if (
-      last &&
-      last.role === 'assistant' &&
-      !shouldPreserveTrailingAssistant(last, joinedRunId, chunk)
+      hydrated &&
+      !shouldPreserveTrailingAssistant(hydrated, joinedRunId, chunk)
     ) {
-      this.processor.setMessages(messages.slice(0, -1))
+      this.processor.setMessages(
+        messages.filter((message) => message !== hydrated),
+      )
     }
   }
 
@@ -3244,6 +3305,7 @@ export class ChatClient<
     if (this.isLoading) {
       return false
     }
+    this.cancelledRunId = null
 
     // Track generation so a superseded stream's cleanup doesn't clobber the new one
     const generation = ++this.streamGeneration
@@ -3739,12 +3801,17 @@ export class ChatClient<
     // This aborts the local request. A durable server run keeps going.
     this.continuationGeneration++
     const hadLocalStream = this.abortController !== null
-    const stoppedRunId = hadLocalStream ? this.currentRunId : null
+    // `isLoading` without a stream is a seeded run that `attach()` has not
+    // joined yet. It is still the run the user stops.
+    const stoppedRunId =
+      hadLocalStream || this.isLoading ? this.currentRunId : null
     if (stoppedRunId) {
+      this.cancelledRunId = stoppedRunId
       // Opt-in server cancel (`cancelUrl`). Best effort: the local stop is done.
       const run = { runId: stoppedRunId, threadId: this.threadId }
       void (async () => this.connection.cancelRun?.(run))().catch(() => {})
     }
+    this.setCurrentRunId(null)
     this.cancelInFlightStream({ setReadyStatus: true })
     this.clientToolAbortController.abort()
     this.clientToolAbortController = new AbortController()

@@ -1,3 +1,4 @@
+import { Session } from 'node:inspector/promises'
 import { describe, expect, it, vi } from 'vitest'
 import {
   StreamProcessor,
@@ -1089,6 +1090,34 @@ describe('StreamProcessor', () => {
         type: 'text',
         content: 'Hello world',
       })
+    })
+
+    it('keeps text memory linear in the message length (#1963)', async () => {
+      // An inspector session forces GC without enabling --expose-gc for the
+      // rest of the worker.
+      const session = new Session()
+      session.connect()
+      const gc = () => session.post('HeapProfiler.collectGarbage')
+      try {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.textStart())
+
+        await gc()
+        const heapBefore = process.memoryUsage().heapUsed
+        for (let i = 0; i < 3_000; i++) {
+          processor.processChunk(ev.textContent('x'.repeat(16)))
+        }
+        await gc()
+        const grownMiB =
+          (process.memoryUsage().heapUsed - heapBefore) / 1024 / 1024
+
+        expect(processor.getState().content).toHaveLength(48_000)
+        expect(grownMiB).toBeLessThan(10)
+      } finally {
+        session.disconnect()
+      }
     })
   })
 
@@ -2813,6 +2842,39 @@ describe('StreamProcessor', () => {
       // No messages created (no content-bearing event)
       expect(processor.getMessages()).toHaveLength(0)
     })
+
+    it.each(['input-complete', 'complete', 'error'])(
+      'ignores late TOOL_CALL_ARGS for a tool call in %s',
+      (state) => {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        const args = '{"city":"Paris"}'
+        processor.processChunk(ev.toolStart('tc-1', 'getWeather'))
+        processor.processChunk(ev.toolArgs('tc-1', args))
+
+        if (state !== 'error') processor.processChunk(ev.toolEnd('tc-1'))
+        if (state === 'complete') {
+          processor.processChunk(ev.toolResult('tc-1', '{"temp":72}'))
+        }
+        if (state === 'error') {
+          processor.processChunk(
+            chunk(EventType.TOOL_CALL_RESULT, {
+              ...ev.toolResult('tc-1', 'Weather unavailable'),
+              metadata: { tanstack: { state: 'output-error' } },
+            }),
+          )
+        }
+
+        const toolPart = () =>
+          processor.getMessages()[0]?.parts.find((p) => p.type === 'tool-call')
+        expect(toolPart()).toMatchObject({ state, arguments: args })
+
+        processor.processChunk(ev.toolArgs('tc-1', '}'))
+
+        expect(toolPart()).toMatchObject({ state, arguments: args })
+        expect(processor.getState().toolCalls.get('tc-1')?.arguments).toBe(args)
+      },
+    )
 
     it('empty delta in TOOL_CALL_ARGS should not transition from awaiting-input', () => {
       const processor = new StreamProcessor()
@@ -5204,6 +5266,47 @@ describe('StreamProcessor', () => {
       processor.processChunk(ev.runFinished('stop', 'run-a'))
       expect(processor.getState().done).toBe(true)
     })
+
+    it.each(['user', 'system'] as const)(
+      'keeps a streamed %s message separate from assistant reasoning',
+      (role) => {
+        const processor = new StreamProcessor()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningContent('Thinking.'))
+        processor.processChunk({ ...ev.textStart('side-message'), role })
+        processor.processChunk(ev.textContent('Side message.', 'side-message'))
+        processor.processChunk(ev.textEnd('side-message'))
+
+        expect(processor.getMessages()).toContainEqual(
+          expect.objectContaining({
+            id: 'side-message',
+            role,
+            parts: [{ type: 'text', content: 'Side message.' }],
+          }),
+        )
+
+        processor.processChunk(ev.textStart('reply'))
+        processor.processChunk(ev.textContent('Answer.', 'reply'))
+        processor.processChunk(ev.textEnd('reply'))
+        processor.processChunk(ev.runFinished('stop'))
+
+        expect(processor.getMessages()).toMatchObject([
+          {
+            id: 'reply',
+            role: 'assistant',
+            parts: [
+              { type: 'thinking', content: 'Thinking.' },
+              { type: 'text', content: 'Answer.' },
+            ],
+          },
+          {
+            id: 'side-message',
+            role,
+            parts: [{ type: 'text', content: 'Side message.' }],
+          },
+        ])
+      },
+    )
 
     it('appends leftover reasoning after a stop RUN_FINISHED onto the same thinking part', () => {
       const processor = new StreamProcessor()
