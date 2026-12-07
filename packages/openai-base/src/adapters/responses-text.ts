@@ -2070,7 +2070,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             chunk.type === 'response.failed' ||
             chunk.type === 'response.incomplete'
           ) {
-            yield* flushHeldReasoningSignatures()
+            // Apply ciphertext from the terminal output first. Items with
+            // none keep their ID-only signature.
+            yield* finalizeReasoning(chunk.response.output ?? [], false)
             const usage = this.responsesTokenUsage(
               chunk.response.usage,
               chunk.response,
@@ -2310,7 +2312,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             continue
           }
           if (contentPart.type === 'reasoning_text') {
-            yield* emitReasoningDelta(contentPart.text || '')
+            yield* emitReasoningDelta(
+              contentPart.text || '',
+              { id: chunk.item_id },
+              chunk.output_index,
+            )
             continue
           }
           if (
@@ -2369,7 +2375,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           // for whichever stream this content_part belongs to before yielding
           // the CONTENT chunk; the post-loop block emits the matching END.
           if (contentPart.type === 'reasoning_text') {
-            yield* emitReasoningDelta(contentPart.text || '')
+            yield* emitReasoningDelta(
+              contentPart.text || '',
+              { id: chunk.item_id },
+              chunk.output_index,
+            )
             continue
           }
           if (

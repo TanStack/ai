@@ -4205,6 +4205,153 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       expect(new Set(targets)).toEqual(new Set(reasoningIds))
     })
 
+    it('applies terminal ciphertext before a held refusal error', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-ref',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_ref' },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          item_id: 'rs_ref',
+          output_index: 0,
+          delta: 'thinking',
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_ref', summary: [] },
+        },
+        {
+          type: 'response.content_part.added',
+          item_id: 'msg_ref',
+          output_index: 1,
+          content_index: 0,
+          part: { type: 'refusal', refusal: 'No.' },
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-ref',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_ref',
+                summary: [],
+                encrypted_content: 'enc-ref',
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const signatures = chunks.flatMap((c) =>
+        c.type === EventType.REASONING_ENCRYPTED_VALUE
+          ? [c.encryptedValue]
+          : [],
+      )
+      expect(signatures.map((s) => JSON.parse(s))).toEqual([
+        { id: 'rs_ref', encrypted_content: 'enc-ref' },
+      ])
+      expect(chunks.at(-1)).toMatchObject({
+        type: EventType.RUN_ERROR,
+        code: 'refusal',
+      })
+    })
+
+    it('keys content_part-only reasoning by item_id so it gets its own ciphertext', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-cp',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.content_part.added',
+          item_id: 'rs_b',
+          output_index: 1,
+          content_index: 0,
+          part: { type: 'reasoning_text', text: 'streamed thought' },
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-cp',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_a',
+                summary: [],
+                encrypted_content: 'enc-a',
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_b',
+                summary: [],
+                encrypted_content: 'enc-b',
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const streamed = chunks.find(
+        (c) => c.type === EventType.REASONING_MESSAGE_CONTENT,
+      )
+      const signatureOf = (messageId: string | undefined) =>
+        chunks.flatMap((c) =>
+          c.type === EventType.REASONING_ENCRYPTED_VALUE &&
+          c.entityId === messageId
+            ? [JSON.parse(c.encryptedValue)]
+            : [],
+        )
+      expect(
+        signatureOf(
+          streamed?.type === EventType.REASONING_MESSAGE_CONTENT
+            ? streamed.messageId
+            : undefined,
+        ),
+      ).toEqual([{ id: 'rs_b', encrypted_content: 'enc-b' }])
+    })
+
     it('emits one REASONING_ENCRYPTED_VALUE when encrypted_content arrives only on response.completed', async () => {
       setupMockResponsesClient([
         {
