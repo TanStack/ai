@@ -73,6 +73,7 @@ The model now has an `execute_typescript` tool. Inside the program, each moved t
 | `createCloudflareIsolateDriver()` | `@tanstack/ai-isolate-cloudflare` | A Cloudflare Worker |
 | `createDaytonaIsolateDriver()` | `@tanstack/ai-isolate-daytona` | A Daytona sandbox |
 | `createE2BIsolateDriver()` | `@tanstack/ai-isolate-e2b` | An E2B sandbox |
+| `createProcessIsolateDriver()` | `@tanstack/ai-isolate-process` | A Node.js child process for each program |
 
 [Code mode isolates](../code-mode/code-mode-isolates) has the options of each driver.
 
