@@ -3,7 +3,7 @@
 nx.json @TanStack/tanstack-core
 .changeset/config.json @TanStack/tanstack-core
 scripts/ @TanStack/tanstack-core
-# Generated model catalogs — written by .source/workflows/sync-models.ts.
+# Generated model catalogs — written by .github/workflows/sync-models.yml.
 # No owner: any write-access maintainer can merge. Keep in sync with that
 # workflow's `git add`.
 scripts/*.models.json
