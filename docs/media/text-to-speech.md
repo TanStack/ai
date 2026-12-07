@@ -137,7 +137,7 @@ export async function POST(request: Request) {
 | Gemini (experimental) | `geminiSpeech` from `@tanstack/ai-gemini` | `gemini-3.1-flash-tts-preview`, `gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts` | `GOOGLE_API_KEY` or `GEMINI_API_KEY` |
 | ElevenLabs | `elevenlabsSpeech` from `@tanstack/ai-elevenlabs` | `eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, and more | `ELEVENLABS_API_KEY` |
 | Cartesia | `cartesiaSpeech` from `@tanstack/ai-cartesia` | `sonic-3.6`, `sonic-3.5`, `sonic-3`, `sonic-latest` | `CARTESIA_API_KEY` |
-| BytePlus | `byteplusSpeech` from `@tanstack/ai-byteplus` | `seed-audio-1.0` | `BYTEPLUS_VOICE_API_KEY` |
+| BytePlus | `byteplusSpeech` from `@tanstack/ai-byteplus` | `dola-seed-tts-3.0`, `seed-audio-1.0` | `BYTEPLUS_VOICE_API_KEY` |
 | fal.ai | `falSpeech` from `@tanstack/ai-fal` | Kokoro, ElevenLabs, MiniMax, Gemini TTS, Chatterbox, and more | `FAL_KEY` |
 | Grok | `grokSpeech` from `@tanstack/ai-grok` | `grok-tts` | `XAI_API_KEY` |
 | Groq | `groqSpeech` from `@tanstack/ai-groq` | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` | `GROQ_API_KEY` |
@@ -188,7 +188,7 @@ Each adapter declares how many voices it accepts in one request. A request with 
 
 | Adapter | Different voices per request |
 | --- | --- |
-| `byteplusSpeech` | 3 |
+| `byteplusSpeech` | 3 (`seed-audio-1.0` only) |
 | `elevenlabsSpeech` | 10 |
 | `geminiSpeech` | 2 |
 | Other TTS adapters | No dialogue |
@@ -316,10 +316,10 @@ import { generateSpeech } from '@tanstack/ai'
 import { byteplusSpeech } from '@tanstack/ai-byteplus'
 
 const result = await generateSpeech({
-  adapter: byteplusSpeech('seed-audio-1.0'),
+  adapter: byteplusSpeech('dola-seed-tts-3.0'),
   text: 'Welcome to TanStack AI!',
   threadId: 'thread-1',
-  voice: 'en_female_stokie_uranus_bigtts',
+  voice: 'multi_female_stokie_v3_uranus_bigtts',
   format: 'mp3',
 })
 
@@ -328,10 +328,12 @@ console.log(result.contentType) // "audio/mpeg"
 
 Seed Speech limits:
 
-- The formats are `wav`, `mp3`, `pcm`, and `ogg_opus`.
-- One call makes at most 120 seconds of audio.
+- `dola-seed-tts-3.0`: the formats are `mp3`, `pcm`, and `ogg_opus`. One call takes at most 10000 characters.
+- `seed-audio-1.0`: the formats are `wav`, `mp3`, `pcm`, and `ogg_opus`. One call makes at most 120 seconds of audio.
 
-Seed Speech has no top-level `speaker` field. The adapter sends `voice` as `references: [{ speaker }]`. If you set `modelOptions.references` for voice cloning, it replaces that array, and `voice` is lost. To keep a stock voice, add a `speaker` member yourself. The voice id names are in the [BytePlus adapter](../adapters/byteplus-advanced#voice-ids) page.
+The two models have different voice ids. The rest of this section is about `seed-audio-1.0`.
+
+`seed-audio-1.0` has no top-level `speaker` field. The adapter sends `voice` as `references: [{ speaker }]`. If you set `modelOptions.references` for voice cloning, it replaces that array, and `voice` is lost. To keep a stock voice, add a `speaker` member yourself. The voice id names are in the [BytePlus adapter](../adapters/byteplus-advanced#voice-ids) page.
 
 ### OpenAI voices, formats, and options
 

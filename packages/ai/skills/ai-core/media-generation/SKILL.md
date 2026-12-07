@@ -3,7 +3,7 @@ name: ai-core/media-generation
 description: >
   Image, audio, video, speech (TTS), and transcription generation using
   activity-specific adapters: generateImage() with openaiImage/geminiImage/byteplusImage,
-  generateAudio() with geminiAudio/falAudio, generateVideo() with async
+  generateAudio() with geminiAudio/falAudio/byteplusAudio, generateVideo() with async
   polling (openaiVideo/geminiVideo/grokVideo/falVideo/byteplusVideo/openRouterVideo,
   per-model typed durations), generateSpeech() with openaiSpeech/byteplusSpeech/elevenlabsSpeech/cartesiaSpeech,
   generateTranscription() with openaiTranscription/byteplusTranscription/cartesiaTranscription,
@@ -369,8 +369,12 @@ and rejects audio parts. Other providers throw when those parts are passed.
 ### 2. Audio Generation (Music, Sound Effects)
 
 Distinct from TTS — `generateAudio()` produces non-speech audio content.
-Supported adapters: `geminiAudio` (Lyria 3 Pro / Lyria 3 Clip) and
-`falAudio` (MiniMax Music, DiffRhythm, Stable Audio, ElevenLabs SFX, etc.).
+Supported adapters: `geminiAudio` (Lyria 3 Pro / Lyria 3 Clip),
+`falAudio` (MiniMax Music, DiffRhythm, Stable Audio, ElevenLabs SFX, etc.) and
+`byteplusAudio` (`dola-seed-audio-1-5-261128`: dialogue, ambience, effects and
+music in one clip; reads `ARK_API_KEY`; ignores `duration`, so put the length
+in the prompt; reference media, track separation and dubbing go in
+`modelOptions.content`).
 
 ```typescript
 import { generateAudio } from '@tanstack/ai'
@@ -404,7 +408,8 @@ const { generate, result, isLoading } = useGenerateAudio({
 ### 3. Text-to-Speech
 
 Adapters include `openaiSpeech` (tts-1, tts-1-hd, gpt-4o-mini-tts),
-`byteplusSpeech` (`seed-audio-1.0`), `elevenlabsSpeech` (`eleven_v4`), and
+`byteplusSpeech` (`dola-seed-tts-3.0`, or `seed-audio-1.0` for dialogue and
+voice cloning), `elevenlabsSpeech` (`eleven_v4`), and
 `cartesiaSpeech` (`sonic-3.6`).
 
 `cartesiaSpeech` requires a Cartesia voice id as `voice`. It accepts
@@ -493,12 +498,12 @@ Both are adapter capabilities, not universal. The activity rejects the request
 before it reaches the provider when the adapter cannot do it, so read
 `adapter.capabilities` rather than guessing:
 
-| Adapter                 | `maxSpeakers` | `timestamps`                                     |
-| ----------------------- | ------------- | ------------------------------------------------ |
-| `byteplusSpeech`        | 3             | yes (`enable_subtitle`, word + sentence)         |
-| `elevenlabsSpeech`      | 10            | yes (character, plus voice segments on dialogue) |
-| `geminiSpeech`          | 2             | no                                               |
-| every other TTS adapter | not supported | no                                               |
+| Adapter                 | `maxSpeakers`                                               | `timestamps`                                     |
+| ----------------------- | ----------------------------------------------------------- | ------------------------------------------------ |
+| `byteplusSpeech`        | 3 (`seed-audio-1.0` only; `dola-seed-tts-3.0` is one voice) | yes (`enable_subtitle`, word + sentence)         |
+| `elevenlabsSpeech`      | 10                                                          | yes (character, plus voice segments on dialogue) |
+| `geminiSpeech`          | 2                                                           | no                                               |
+| every other TTS adapter | not supported                                               | no                                               |
 
 ### 4. Voice Creation
 
@@ -844,7 +849,8 @@ outputs inherit the source clip's properties, so `size`/`aspect_ratio`/`resoluti
 throw in both modes and `duration` throws in edit mode — pass none of them there;
 generation uses the aspect-ratio size template like `'16:9_720p'` (1080p is 1.5-only),
 integer durations 1-15s, reports `usage.billed` seconds ({ quantity, unit: 'seconds' }) and exact `usage.cost`), `byteplusVideo(...)` (Seedance —
-aspect-ratio size template like `'16:9_720p'`, durations 4-15s on the 2.0 family,
+aspect-ratio size template like `'16:9_720p'`, durations 4-30s on the 2.5 series
+(`dreamina-seedance-2-5-260628` up to `4k`, `dreamina-seedance-2-5-flash-261115` up to `720p`), 4-15s on the 2.0 family,
 4-12s on 1.5-pro, 2-12s on the 1.0-pro models; reads `ARK_API_KEY`),
 `openRouterVideo(...)` (OpenRouter's dedicated `POST /api/v1/videos` gateway),
 and `falVideo(...)` (hosted models; `duration` typed from `@fal-ai/client`'s
