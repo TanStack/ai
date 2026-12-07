@@ -294,6 +294,88 @@ test.describe('harness protocol', () => {
     expect(await lines()).toEqual(all)
   })
 
+  test('seeds an empty thread, and the next turn reads the seed', async ({
+    request,
+    testId,
+    aimockPort,
+  }) => {
+    const threadId = `seed-${testId}`
+    const json = {
+      ...headers(testId, aimockPort),
+      'content-type': 'application/json',
+    }
+    const messages = [
+      { id: 'seed-u1', role: 'user', content: 'My name is Ada.' },
+      { id: 'seed-a1', role: 'assistant', content: 'Hi Ada.' },
+    ]
+    const seed = async (seeded: typeof messages) =>
+      (
+        await request.post('/api/harness-protocol/seed', {
+          headers: json,
+          data: { threadId, messages: seeded },
+        })
+      ).json()
+    const lines = async () => {
+      const response = await request.get(
+        `/api/harness-protocol/transcript?threadId=${threadId}`,
+        { headers: json },
+      )
+      const transcript: Array<{ role: string; content: unknown }> =
+        await response.json()
+      return transcript.map(
+        (message) => `${message.role}: ${String(message.content)}`,
+      )
+    }
+
+    expect(await seed(messages)).toMatchObject({ status: 'accepted' })
+    expect(await lines()).toEqual([
+      'user: My name is Ada.',
+      'assistant: Hi Ada.',
+    ])
+
+    await request.post('/api/harness-protocol/control', {
+      headers: json,
+      data: {
+        threadId,
+        input: { op: 'prompt', message: '[harness-seed] what is my name' },
+      },
+    })
+    await expect
+      .poll(lines)
+      .toEqual([
+        'user: My name is Ada.',
+        'assistant: Hi Ada.',
+        'user: [harness-seed] what is my name',
+        'assistant: Your name is Ada.',
+      ])
+
+    // The model call of the turn starts with the seeded messages.
+    const journal = await request.get(
+      `http://127.0.0.1:${aimockPort}/v1/_requests`,
+    )
+    const entries: Array<{
+      headers?: Record<string, string>
+      body?: { messages?: Array<{ role: string; content: unknown }> } | null
+    }> = await journal.json()
+    const sent = entries
+      .filter((entry) => entry.headers?.['x-test-id'] === testId)
+      .at(-1)
+      ?.body?.messages?.slice(-3)
+      .map((message) => `${message.role}: ${String(message.content)}`)
+    expect(sent).toEqual([
+      'user: My name is Ada.',
+      'assistant: Hi Ada.',
+      'user: [harness-seed] what is my name',
+    ])
+
+    // A retry is accepted and writes nothing. Other messages are refused.
+    expect(await seed(messages)).toMatchObject({ status: 'accepted' })
+    expect(
+      await seed([{ id: 'other', role: 'user', content: 'Hello.' }]),
+    ).toMatchObject({ status: 'rejected', reason: 'not_empty' })
+    expect(await lines()).toHaveLength(4)
+  })
+
   test('gives an ephemeral reminder from beforeFinish to the next model call only', async ({
     request,
     testId,
