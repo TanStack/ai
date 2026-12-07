@@ -647,8 +647,26 @@ export class GeminiTextAdapter<
         { signal: withHttpTimeout(options.request?.signal, this.timeoutMs) },
       )
 
-      const text = interaction.output_text ?? ''
       const usage = buildGeminiInteractionsUsage(interaction.usage)
+
+      // Only `completed` and `incomplete` (truncated) carry a result. Report
+      // every other status as an error, not as a successful `stop`.
+      if (
+        interaction.status !== 'completed' &&
+        interaction.status !== 'incomplete'
+      ) {
+        const message = `Gemini Interactions ${interaction.status}: the interaction ended without a usable response.`
+        logger.errors('gemini.interactionsStream non-success status', {
+          source: 'gemini.interactionsStream',
+          status: interaction.status,
+          interactionId: interaction.id,
+          usage,
+        })
+        yield structuredStreamError(options, message, interaction.status, usage)
+        return
+      }
+
+      const text = interaction.output_text ?? ''
       const responseMetadata = {
         tanstack: {
           ...(interaction.id && { responseId: interaction.id }),
@@ -695,7 +713,7 @@ export class GeminiTextAdapter<
         threadId,
         model,
         timestamp: Date.now(),
-        finishReason: 'stop',
+        finishReason: interaction.status === 'incomplete' ? 'length' : 'stop',
         ...(usage && { usage }),
       }
     } catch (error) {

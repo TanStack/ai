@@ -7,6 +7,7 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 import type {
   OpenAIBaseOptions,
   OpenAIMetadataOptions,
+  OpenAIReasoningSamplingKeys,
   OpenAIStreamingOptions,
   OpenAIStructuredOutputOptions,
   OpenAIToolsOptions,
@@ -2697,6 +2698,7 @@ const GPT_6_1_TERRA = {
       normal: 5,
     },
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
     OpenAIStructuredOutputOptions &
@@ -2737,6 +2739,7 @@ const GPT_6_1_TERRA_PRO = {
       normal: 5,
     },
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
     OpenAIStructuredOutputOptions &
@@ -3045,8 +3048,18 @@ export type OpenAIChatModelProviderOptionsByName = {
   [O3_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O3_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O4_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O3_DEEP_RESEARCH.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O4_MINI_DEEP_RESEARCH.name]: OpenAIBaseOptions & OpenAIMetadataOptions
+  // No reasoning data and no `off` level, so the sampling keys are never
+  // sent. `openAIModelRejectsSamplingParams` matches these by name.
+  [O3_DEEP_RESEARCH.name]: Omit<
+    OpenAIBaseOptions,
+    OpenAIReasoningSamplingKeys
+  > &
+    OpenAIMetadataOptions
+  [O4_MINI_DEEP_RESEARCH.name]: Omit<
+    OpenAIBaseOptions,
+    OpenAIReasoningSamplingKeys
+  > &
+    OpenAIMetadataOptions
   [O1.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O1_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
 
@@ -3441,6 +3454,8 @@ const OPENAI_REASONING = {
   [GPT_6_SOL_PRO.name]: GPT_6_SOL_PRO.reasoning,
   [GPT_6_1_SOL.name]: GPT_6_1_SOL.reasoning,
   [GPT_6_1_SOL_PRO.name]: GPT_6_1_SOL_PRO.reasoning,
+  [GPT_6_1_TERRA.name]: GPT_6_1_TERRA.reasoning,
+  [GPT_6_1_TERRA_PRO.name]: GPT_6_1_TERRA_PRO.reasoning,
 }
 
 /**
