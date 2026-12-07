@@ -27,8 +27,15 @@ const server = createMCPServer({
   sessions: 'memory',
 })
 
-/** A spec 2026 request carries `mcp-method`. Refuse it, so the client uses 2025. */
-function handle(request: Request) {
+/**
+ * Serves one request of this spec 2025 server. A spec 2026 request carries
+ * `mcp-method`. Refuse it, so the client uses 2025.
+ *
+ * The harness plugin calls this in process. A spec 2025 elicitation is a
+ * nested request while `tools/call` is still open. Fetching this same Vite
+ * route from inside a Vite request never finishes that nested request.
+ */
+export async function fetchLegacyInputServer(request: Request) {
   if (request.headers.get('mcp-method') !== null) {
     return new Response('This server speaks only spec 2025.', { status: 400 })
   }
@@ -38,9 +45,9 @@ function handle(request: Request) {
 export const Route = createFileRoute('/api/mcp-legacy-input-server')({
   server: {
     handlers: {
-      GET: ({ request }) => handle(request),
-      POST: ({ request }) => handle(request),
-      DELETE: ({ request }) => handle(request),
+      GET: ({ request }) => fetchLegacyInputServer(request),
+      POST: ({ request }) => fetchLegacyInputServer(request),
+      DELETE: ({ request }) => fetchLegacyInputServer(request),
     },
   },
 })
