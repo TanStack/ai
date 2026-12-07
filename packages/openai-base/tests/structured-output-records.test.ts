@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest'
+import { chat, convertSchemaToJsonSchema } from '@tanstack/ai'
+import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
+import { z } from 'zod'
+import { OpenAIBaseChatCompletionsTextAdapter } from '../src/adapters/chat-completions-text'
+import { OpenAIBaseResponsesTextAdapter } from '../src/adapters/responses-text'
+import { stubClient } from './stub-client'
+
+function asyncIterable<T>(items: Array<T>): AsyncIterable<T> {
+  return {
+    [Symbol.asyncIterator]() {
+      let index = 0
+      return {
+        next() {
+          return Promise.resolve(
+            index < items.length
+              ? { value: items[index++]!, done: false }
+              : { value: undefined as T, done: true },
+          )
+        },
+      }
+    },
+  }
+}
+
+const outputSchema = z.object({
+  labels: z.record(z.string(), z.string()),
+})
+
+const reply = '{"labels":[{"key":"env","value":"prod"}]}'
+
+function wireSchema(
+  request: Record<string, any>,
+  api: 'chat-completions' | 'responses',
+): Record<string, any> {
+  return api === 'chat-completions'
+    ? request['response_format'].json_schema.schema
+    : request['text'].format.schema
+}
+
+function chatCompletionsAdapter(
+  requests: Array<Record<string, any>>,
+  replyText = reply,
+) {
+  const client = stubClient({
+    completions: (params: Record<string, any>) => {
+      requests.push(params)
+      if (!params.stream) {
+        return Promise.resolve({
+          id: 'chatcmpl-1',
+          model: 'test-model',
+          choices: [{ message: { content: replyText } }],
+        })
+      }
+      return Promise.resolve(
+        asyncIterable([
+          {
+            id: 'chatcmpl-1',
+            model: 'test-model',
+            choices: [{ delta: { content: replyText }, finish_reason: null }],
+          },
+          {
+            id: 'chatcmpl-1',
+            model: 'test-model',
+            choices: [{ delta: {}, finish_reason: 'stop' }],
+          },
+        ]),
+      )
+    },
+  })
+  class Adapter extends OpenAIBaseChatCompletionsTextAdapter<string> {
+    constructor() {
+      super('test-model', 'openai-base', client)
+    }
+  }
+  return new Adapter()
+}
+
+function responsesAdapter(
+  requests: Array<Record<string, any>>,
+  replyText = reply,
+) {
+  const client = stubClient({
+    responses: (params: Record<string, any>) => {
+      requests.push(params)
+      if (!params.stream) {
+        return Promise.resolve({
+          id: 'resp-1',
+          model: 'test-model',
+          output: [
+            {
+              type: 'message',
+              content: [{ type: 'output_text', text: replyText }],
+            },
+          ],
+        })
+      }
+      return Promise.resolve(
+        asyncIterable([
+          {
+            type: 'response.created',
+            response: {
+              id: 'resp-1',
+              model: 'test-model',
+              output: [],
+              usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+            },
+          },
+          { type: 'response.output_text.delta', delta: replyText },
+          {
+            type: 'response.completed',
+            response: {
+              id: 'resp-1',
+              model: 'test-model',
+              status: 'completed',
+              output: [],
+              usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+            },
+          },
+        ]),
+      )
+    },
+  })
+  class Adapter extends OpenAIBaseResponsesTextAdapter<string> {
+    constructor() {
+      super('test-model', 'openai-base', client)
+    }
+  }
+  return new Adapter()
+}
+
+describe('structured output records', () => {
+  it.each([
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const)(
+    'round-trips a string-valued record through %s validation',
+    async (api, makeAdapter) => {
+      const requests: Array<Record<string, any>> = []
+      const result = await chat({
+        threadId: 'thread-1',
+        adapter: makeAdapter(requests),
+        messages: [{ role: 'user', content: 'Return the labels' }],
+        outputSchema,
+      })
+
+      expect(wireSchema(requests[0]!, api).properties.labels).toMatchObject({
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            key: { type: 'string' },
+            value: { type: 'string' },
+          },
+          required: ['key', 'value'],
+          additionalProperties: false,
+        },
+      })
+      expect(result).toEqual({ labels: { env: 'prod' } })
+    },
+  )
+
+  it.each([
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const)(
+    'restores records in the standalone %s structuredOutput call',
+    async (api, makeAdapter) => {
+      const requests: Array<Record<string, any>> = []
+      const adapter = makeAdapter(requests)
+      const result = await adapter.structuredOutput({
+        chatOptions: {
+          threadId: 'thread-1',
+          logger: resolveDebugOption(false),
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Return the labels' }],
+        },
+        outputSchema: convertSchemaToJsonSchema(outputSchema)!,
+      })
+
+      expect(wireSchema(requests[0]!, api).properties.labels.type).toBe('array')
+      expect(result.data).toEqual({ labels: { env: 'prod' } })
+    },
+  )
+
+  it.each([
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const)(
+    'drops strict nulls inside record values on %s',
+    async (api, makeAdapter) => {
+      const requests: Array<Record<string, any>> = []
+      const result = await chat({
+        threadId: 'thread-1',
+        adapter: makeAdapter(
+          requests,
+          '{"entries":[{"key":"first","value":{"label":"A","note":null}}]}',
+        ),
+        messages: [{ role: 'user', content: 'Return the entries' }],
+        outputSchema: z.object({
+          entries: z.record(
+            z.string(),
+            z.object({ label: z.string(), note: z.string().optional() }),
+          ),
+        }),
+      })
+
+      expect(
+        wireSchema(requests[0]!, api).properties.entries.items.properties.value
+          .properties.note.type,
+      ).toEqual(['string', 'null'])
+      expect(result).toEqual({ entries: { first: { label: 'A' } } })
+    },
+  )
+})

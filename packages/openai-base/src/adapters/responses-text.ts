@@ -25,9 +25,13 @@ import { clientFor, extractRequestOptions } from '../utils/request-options'
 import type { Fetch } from '../utils/request-options'
 import {
   makeStructuredOutputCompatibleWithMap,
+  structuredOutputRecordOptions,
   warnStrictFallback,
 } from '../utils/schema-converter'
-import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
+import {
+  createToolInputNormalizer,
+  restoreRecords,
+} from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
   StrictSchemaOptions,
@@ -699,7 +703,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const requestParams = this.mapOptionsToRequest(
       jsonMode ? withJsonModePrompt(chatOptions, outputSchema) : chatOptions,
     )
-    const textFormat = this.responsesStructuredFormat(jsonMode, outputSchema)
+    const textFormat = this.responsesStructuredFormat(
+      jsonMode,
+      outputSchema,
+      structuredOutputRecordOptions(outputSchema),
+    )
 
     try {
       // Strip streaming-only fields a subclass override of mapOptionsToRequest
@@ -773,8 +781,14 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
 
       // Provider-specific post-parse shaping (default passthrough). Null-widening
-      // from strict mode is undone by the engine, not here.
-      const transformed = this.transformStructuredOutput(parsed)
+      // from strict mode is undone by the engine, not here. Record lists are
+      // restored here so direct adapter consumers see the original object too.
+      const transformed = jsonMode
+        ? this.transformStructuredOutput(parsed)
+        : this.restoreStructuredRecords(
+            this.transformStructuredOutput(parsed),
+            outputSchema,
+          )
 
       // Surface usage so non-stream structured paths (and
       // fallbackStructuredOutputStream) can forward tokens to middleware.
@@ -823,7 +837,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const requestParams = this.mapOptionsToRequest(
       jsonMode ? withJsonModePrompt(chatOptions, outputSchema) : chatOptions,
     )
-    const textFormat = this.responsesStructuredFormat(jsonMode, outputSchema)
+    const textFormat = this.responsesStructuredFormat(
+      jsonMode,
+      outputSchema,
+      structuredOutputRecordOptions(outputSchema),
+    )
 
     const aguiState = {
       runId: generateId(this.name),
@@ -1139,8 +1157,14 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
       // Route through the same hook as the non-streaming path (default
       // passthrough). Engine un-widens nulls; the streaming path must not strip
-      // them blindly either.
-      const transformed = this.transformStructuredOutput(parsed)
+      // them blindly either. Record lists are restored before the engine sees
+      // the value, like the non-streaming parse site.
+      const transformed = jsonMode
+        ? this.transformStructuredOutput(parsed)
+        : this.restoreStructuredRecords(
+            this.transformStructuredOutput(parsed),
+            outputSchema,
+          )
 
       yield {
         type: EventType.CUSTOM,
@@ -1377,6 +1401,40 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   }
 
   /**
+   * Restore records that the strict response format sent as key/value lists.
+   * Uses the same conversion options as the request, so a schema that stayed
+   * non-strict on the wire is left alone.
+   */
+  protected restoreStructuredRecords(
+    value: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    const options = structuredOutputRecordOptions(schema)
+    if (!options) return value
+    const { nullWideningMap, recordMap } =
+      this.makeStructuredOutputCompatibleWithMap(
+        schema,
+        Array.isArray(schema.required)
+          ? (schema.required as Array<string>)
+          : undefined,
+        options,
+      )
+    return restoreRecords(value, recordMap, nullWideningMap)
+  }
+
+  /**
+   * Undo structured-output wire rewrites before the engine validates the
+   * result. Combined tools + output streams are parsed by the engine, so they
+   * need the same restore the standalone parse sites run.
+   */
+  normalizeStructuredOutput(
+    data: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    return this.restoreStructuredRecords(data, schema)
+  }
+
+  /**
    * `true` when this model takes `json_object` and rejects strict
    * `json_schema`. Subclasses answer from their model catalog. Default `false`.
    */
@@ -1398,6 +1456,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected responsesStructuredFormat(
     jsonMode: boolean,
     schema: Record<string, any>,
+    options?: StrictSchemaOptions,
   ):
     | { type: 'json_object' }
     | {
@@ -1417,6 +1476,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         Array.isArray(schema.required)
           ? (schema.required as Array<string>)
           : undefined,
+        options,
       ),
       strict: true,
     }
@@ -2922,7 +2982,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const textFormat = combinedSchema
       ? {
           text: {
-            format: this.responsesStructuredFormat(false, combinedSchema),
+            format: this.responsesStructuredFormat(
+              false,
+              combinedSchema,
+              structuredOutputRecordOptions(combinedSchema),
+            ),
           },
         }
       : undefined
