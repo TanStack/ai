@@ -29,6 +29,7 @@ import {
 } from '@/lib/harness-protocol-tools'
 import { createImageAdapter } from '@/lib/media-providers'
 import { createTextAdapter } from '@/lib/providers'
+import { fetchLegacyInputServer } from './api.mcp-legacy-input-server'
 import type { ModelMessage } from '@tanstack/ai'
 import type {
   FinishContext,
@@ -165,7 +166,7 @@ function harnessFor(request: Request) {
   // `x-harness-mcp: 1` connects the `api.mcp-input-server` route. Its
   // `ask_city` tool asks the user for a city by MCP elicitation.
   // `x-harness-mcp: 2025` connects the spec 2025 `api.mcp-legacy-input-server`
-  // route. Its `book_trip` tool asks twice in one call.
+  // server in process. Its `book_trip` tool asks twice in one call.
   const mcpMode = request.headers.get('x-harness-mcp')
   const servers =
     mcpMode === '1'
@@ -185,8 +186,9 @@ function harnessFor(request: Request) {
               servers: {
                 trips: {
                   type: 'http',
-                  url: new URL('/api/mcp-legacy-input-server', request.url)
-                    .href,
+                  url: 'http://mcp.test/mcp-legacy-input-server',
+                  fetch: (input, init) =>
+                    fetchLegacyInputServer(new Request(input, init)),
                 },
               },
             }),
