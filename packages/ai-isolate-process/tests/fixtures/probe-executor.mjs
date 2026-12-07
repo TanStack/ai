@@ -79,6 +79,12 @@ const probes = {
   residue: ({ marker }) => {
     const files = [`/tmp/${marker}`, `/dev/shm/${marker}`]
     for (const file of files) fs.writeFileSync(file, 'left behind')
+    // A directory the uid locks itself out of, so a plain delete cannot remove it.
+    const locked = `/tmp/${marker}-locked`
+    fs.mkdirSync(locked)
+    fs.writeFileSync(`${locked}/data`, 'left behind')
+    fs.chmodSync(locked, 0o000)
+    files.push(locked)
     const daemon = spawn('sleep', ['300'], { detached: true, stdio: 'ignore' })
     daemon.unref()
     return { uid: process.getuid(), files, daemon: daemon.pid }

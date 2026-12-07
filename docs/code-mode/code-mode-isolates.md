@@ -355,27 +355,30 @@ const driver = createProcessIsolateDriver({
 })
 
 process.on('SIGTERM', () => {
-  void driver.close()
+  void driver.close().finally(() => process.exit(0))
 })
 ```
 
 | Option          | Type                              | Default                            | Description |
 | --------------- | --------------------------------- | ---------------------------------- | ----------- |
 | `engine`        | `{ module, export?, options? }`   | QuickJS                            | The driver that runs the code inside each child process. A package name resolves from `@tanstack/ai-isolate-process`. For any other module, pass a `file:` URL. `options` must be JSON. |
-| `timeout`       | `number`                          | `30000`                            | Longest time for one execution, tool calls included, in ms. |
+| `timeout`       | `number`                          | `30000`                            | Longest time for one execution, tool calls included, in ms. It applies only when a context gets no `timeout`. `createCodeMode` always gives one (default `30000`), so set `timeout` on `createCodeMode` instead. |
 | `poolSize`      | `number`                          | `1`                                | Child processes that start ahead of time. A child that is ready saves the start time of a process. |
 | `maxConcurrent` | `number`                          | `8`                                | Most executions at one time. Another execution fails with `ExecutorBusyError`. |
 | `maxToolCalls`  | `number`                          | `1000`                             | Most tool calls in one execution. At the next call, the execution stops with `ToolCallLimitError`. |
 | `linux`         | `{ uidBase, uidCount? }`          | none                               | Run each child under its own Linux user id. See [Code Mode Process Isolation](./code-mode-process-isolation). |
-| `execArgv`      | `string[]`                        | Permission model, 128 MB V8 heap   | Node flags for the child process. |
+| `execArgv`      | `string[]`                        | Permission model, 128 MB V8 heap   | Node flags for the child process. Your array replaces the default flags. To keep the permission model, add `--permission` and the `--allow-fs-read` flags yourself. |
 | `executorPath`  | `string`                          | Built in                           | The program that each child process runs. You need it only for a custom executor. |
 
 The `memoryLimit` of `createCodeMode` goes to the engine. On Linux, the driver also stops a child that holds more than `memoryLimit` plus 256 MB.
 
+On macOS and Windows, the driver does not check the memory of the child. Code that gets around the limit of the engine can use about 2 GB until the timeout. There, set a short `timeout` and a low `maxConcurrent`.
+
 The driver does these things for each execution:
 
-- It starts a new child process with an empty environment. No secret from your server reaches it.
-- It runs your tools in your server process. The child sends a tool name and JSON arguments, and gets JSON back.
+- It starts a new child process with an empty environment. No environment variable of your server reaches it. On Windows, Node adds 11 system variables, such as `PATH`, `USERNAME`, and `USERPROFILE`.
+- It runs your tools in your server process. The child sends a tool name and JSON arguments, and gets JSON back. The child gets each tool result, so do not return a secret from a tool.
+- It runs your tools on the event loop of your server. A tool that blocks the event loop also stops the timeout until it returns. Keep tools async.
 - It stops the child 1 second after the `timeout`. This also stops code that the engine cannot interrupt, for example BigInt arithmetic or a regular expression that backtracks without end.
 - It reads at most 32 MB in one message from the child, and checks the shape of each message. A bad message stops the execution.
 - It kills the child when the execution ends. Nothing carries over to the next execution.

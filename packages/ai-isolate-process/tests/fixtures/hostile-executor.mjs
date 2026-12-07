@@ -32,6 +32,7 @@ const call = (name, args) =>
   })
 const ok = (value, extra = {}) =>
   done({ success: true, value, logs: [], ...extra })
+let input
 
 if (mode === 'exit-before-ready') {
   process.stderr.write('boom: the engine could not be loaded\n', () =>
@@ -52,15 +53,14 @@ if (mode === 'exit-before-ready') {
   line({ type: 'ready' })
   if (mode === 'chatter-after-ready')
     setTimeout(() => line({ type: 'ready' }), 20)
-  readline
-    .createInterface({ input: process.stdin })
-    .on('line', async (text) => {
-      const message = JSON.parse(text)
-      if (message.type === 'result') return pending.get(message.id)?.(message)
-      if (message.type !== 'run') return
-      const program = JSON.parse(message.code)
-      await attack(program, message)
-    })
+  input = readline.createInterface({ input: process.stdin })
+  input.on('line', async (text) => {
+    const message = JSON.parse(text)
+    if (message.type === 'result') return pending.get(message.id)?.(message)
+    if (message.type !== 'run') return
+    const program = JSON.parse(message.code)
+    await attack(program, message)
+  })
 }
 
 async function attack(program, run) {
@@ -151,6 +151,11 @@ async function attack(program, run) {
     case 'calls': // many sequential calls
       for (let i = 0; i < program.count; i++) await call('ping', i)
       return ok('all answered')
+    case 'stop-reading': // ask for many results, then never read them
+      input.pause()
+      for (let i = 0; i < program.count; i++)
+        line({ type: 'call', id: i, name: 'ping', args: i })
+      return setInterval(() => {}, 1000)
     case 'call-parallel': {
       const answers = await Promise.all(
         Array.from({ length: program.count }, (_, i) => call('ping', i)),
@@ -208,7 +213,8 @@ async function attack(program, run) {
         readOwnFile: attempt(
           () => fs.readFileSync(process.argv[1], 'utf8').length,
         ).ok,
-        readEtcHosts: attempt(() => fs.readFileSync('/etc/hosts', 'utf8')),
+        // A file the test made, outside what the executor may read.
+        readOther: attempt(() => fs.readFileSync(program.file, 'utf8')),
         write: attempt(() =>
           fs.writeFileSync('/tmp/process-isolate-probe', 'x'),
         ),

@@ -55,6 +55,9 @@ export interface ProcessIsolateDriverConfig {
    * Node flags for the child process. The default turns on the permission model (read access to the executor and
    * to the engine with its dependencies, and nothing else) and caps the V8 heap at 128 MB. The permission model is a
    * second line of defence, not a security boundary.
+   *
+   * This array replaces the default flags. It does not add to them. To keep the permission model, include
+   * `--permission` and the `--allow-fs-read` flags yourself.
    */
   execArgv?: Array<string>
 

@@ -2,7 +2,7 @@
 title: Code Mode Process Isolation
 id: code-mode-process-isolation
 order: 6
-description: "Run each Code Mode execution under its own Linux user id, so code that escapes the sandbox cannot read your server's memory, environment, or files."
+description: "Run each Code Mode execution under its own Linux user id, so code that escapes the sandbox cannot read your server's memory, environment, or private files."
 keywords:
   - tanstack ai
   - code mode
@@ -14,7 +14,7 @@ keywords:
   - multi-tenant
 ---
 
-Set the `linux` option of the [child process driver](./code-mode-isolates#child-process-driver). Then each execution runs under its own Linux user id. Code that escapes the sandbox cannot read your server's memory, environment, or files. It cannot reach the other executions either.
+Set the `linux` option of the [child process driver](./code-mode-isolates#child-process-driver). Then each execution runs under its own Linux user id. Code that escapes the sandbox cannot read your server's memory or environment. It cannot read files that only your server's user can read. It cannot reach the other executions either.
 
 This page is for the person who deploys the server. You need Linux, a container, and about 10 minutes.
 
@@ -59,7 +59,7 @@ const driver = createProcessIsolateDriver({
 })
 ```
 
-Start the server. If the process lacks a capability, `createProcessIsolateDriver` throws an error that names it. Now each execution runs under its own user id.
+Start the server. If the process lacks a capability, `createProcessIsolateDriver` throws an error that names it. It also throws when `/proc` is mounted with `hidepid`, because the cleanup must see every process. Now each execution runs under its own user id.
 
 `--init` matters. It reaps zombie processes, which would otherwise fill the process table.
 
@@ -68,8 +68,8 @@ Start the server. If the process lacks a capability, `createProcessIsolateDriver
 - A user id of its own from the range. No two executions that run at the same time share one.
 - No capabilities, no extra groups, and `no_new_privs`. The code cannot become root.
 - A lower priority (`nice` 10), an OOM score of 1000 (the kernel stops it before your server), and at most 128 processes.
-- A cleanup after the run. The driver kills every process of that user id and deletes its files in `/tmp`, `/var/tmp`, and `/dev/shm`.
-- A user id that is free again only when nothing it owned is left. If a process survives the cleanup, the driver never uses that user id again.
+- A cleanup after the run. The driver kills every process of that user id and deletes its files in `/tmp`, `/var/tmp`, and `/dev/shm`, also on file systems mounted below them.
+- A user id that is free again only when nothing it owned is left. If a process or a file survives the cleanup, the driver never uses that user id again.
 
 ## Block the network
 
@@ -84,8 +84,9 @@ The rule needs the `NET_ADMIN` capability. Add `--cap-add NET_ADMIN` to the `doc
 
 ## Know the limits
 
+- **Files that other users can read stay readable.** A user id of its own protects a file only when the file's permissions keep other users out. Give secret files to your server's user with mode `600`.
 - **The kernel is shared.** A kernel bug can break the isolation. For code that you must contain even then, use a driver with a virtual machine, such as [Daytona or E2B](./code-mode-isolates).
 - **Kubernetes needs the right profile.** The Baseline [Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/) allows `SETUID`, `SETGID`, `KILL`, and `SETPCAP`. It does not allow `NET_ADMIN`, so you cannot add the firewall rule in the pod. The Restricted profile allows none of them. There, use a driver that runs the code outside your pod.
 - **Do not set a CPU limit.** A CPU limit (`--cpus` or `limits.cpu`) makes the kernel throttle the whole container. Busy children then slow your server. Set a CPU request, and keep the limit empty.
 - **Shared memory is not cleaned.** The cleanup does not remove System V shared memory or message queues.
-- **Give each server process its own range.** After a run, the driver kills everything that the user id owns. Two server processes with the same range would kill each other's executions.
+- **Give each server process its own range.** After a run, the driver kills everything that the user id owns. Two server processes with the same range would kill each other's executions. In one server process, `createProcessIsolateDriver` throws when the range overlaps the range of another driver that is not closed.

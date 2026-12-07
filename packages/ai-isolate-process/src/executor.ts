@@ -83,7 +83,11 @@ async function main(): Promise<void> {
         timeout: message.timeout,
         memoryLimit: message.memoryLimit,
       })
-      result = await context.execute(message.code)
+      try {
+        result = await context.execute(message.code)
+      } finally {
+        await context.dispose().catch(() => {}) // the result counts, not a failed cleanup
+      }
       JSON.stringify(result) // a result the host cannot read is an error here, not a crash in `send`
     } catch (error) {
       result = {

@@ -32,7 +32,7 @@ The process runs another driver. The default is [`@tanstack/ai-isolate-quickjs`]
 pnpm add @tanstack/ai-isolate-process @tanstack/ai-code-mode
 ```
 
-The package needs Node.js 22.14 or later. It installs the QuickJS driver for you. We tested it on Linux and macOS.
+The package needs Node.js 22.14 or later. It installs the QuickJS driver for you. We tested it on Linux, macOS, and Windows.
 
 ## Usage
 
@@ -48,7 +48,7 @@ declare const myServerTool: CodeModeTool
 const driver = createProcessIsolateDriver()
 
 process.on('SIGTERM', () => {
-  void driver.close()
+  void driver.close().finally(() => process.exit(0))
 })
 
 const { tool, systemPrompt } = createCodeMode({
@@ -62,20 +62,23 @@ Give `tool` and `systemPrompt` to `chat()`. The model can now run code in a chil
 ## Options
 
 - `engine` (optional): the driver that runs the code inside each child process, as `{ module, export?, options? }`. A function cannot cross a process boundary, so the child imports the module itself. A package name resolves from this package. For any other module, pass a `file:` URL. `options` must be JSON. The default is `createQuickJSIsolateDriver` from `@tanstack/ai-isolate-quickjs`.
-- `timeout` (optional): the longest time for one execution, tool calls included, in milliseconds. The default is `30000`.
+- `timeout` (optional): the longest time for one execution, tool calls included, in milliseconds. The default is `30000`. It applies only when a context gets no `timeout`. `createCodeMode` always gives one (default `30000`), so set `timeout` on `createCodeMode` instead.
 - `poolSize` (optional): child processes that start ahead of time. The default is `1`. Each one runs a single execution and is then replaced.
 - `maxConcurrent` (optional): the most executions at one time. The default is `8`. Another execution fails with `ExecutorBusyError`.
 - `maxToolCalls` (optional): the most tool calls in one execution. The default is `1000`. At the next call, the execution stops with `ToolCallLimitError`.
 - `linux` (optional): run every child process under its own Linux user id. See [Linux: a user id for each execution](#linux-a-user-id-for-each-execution).
-- `execArgv` (optional): Node flags for the child process. The default turns on the permission model and caps the V8 heap at 128 MB.
+- `execArgv` (optional): Node flags for the child process. The default turns on the permission model and caps the V8 heap at 128 MB. Your array replaces the default flags. To keep the permission model, add `--permission` and the `--allow-fs-read` flags yourself.
 - `executorPath` (optional): the program that each child process runs. You need it only for a custom executor.
 
 The `memoryLimit` of `createCodeMode` goes to the engine. On Linux, the driver also stops a child that holds more than `memoryLimit` plus 256 MB.
 
+On macOS and Windows, the driver does not check the memory of the child. Code that gets around the limit of the engine can use about 2 GB until the timeout. There, set a short `timeout` and a low `maxConcurrent`.
+
 ## What the driver does
 
-- It starts each child process with an empty environment. No secret from your server reaches it.
-- Tools run in your server process. The child sends a tool name and JSON arguments, and gets JSON back.
+- It starts each child process with an empty environment. No environment variable of your server reaches it. On Windows, Node adds 11 system variables, such as `PATH`, `USERNAME`, and `USERPROFILE`.
+- Tools run in your server process. The child sends a tool name and JSON arguments, and gets JSON back. The child gets each tool result, so do not return a secret from a tool.
+- Tools run on the event loop of your server. A tool that blocks the event loop also stops the timeout until it returns. Keep tools async.
 - It stops the child 1 second after the `timeout`. This also stops code that the engine cannot interrupt, for example BigInt arithmetic or a regular expression that backtracks without end.
 - It reads at most 32 MB in one message from the child and 256 MB in total, and checks the shape of each message. A bad message stops the execution.
 - It kills the child when the execution ends. Nothing carries over to the next execution.
@@ -131,10 +134,10 @@ The messages are JSON lines on the stdin and stdout of the child.
 ## Tests
 
 ```bash
-pnpm --filter @tanstack/ai-isolate-process test:lib
+pnpm nx run @tanstack/ai-isolate-process:test:lib
 ```
 
-The tests start real child processes with the real QuickJS engine. They also run an executor that an attacker controls completely (`tests/fixtures/hostile-executor.mjs`), to check that the host survives any message it sends.
+Nx builds the packages that the tests load first, for example the QuickJS driver. The tests start real child processes with the real QuickJS engine. They also run an executor that an attacker controls completely (`tests/fixtures/hostile-executor.mjs`), to check that the host survives any message it sends.
 
 The Linux tests need a process that can switch user ids. They skip themselves everywhere else. To run them, start a container like the one in the docs, with the repository mounted and its dependencies installed for Linux:
 

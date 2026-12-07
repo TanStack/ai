@@ -4,9 +4,20 @@ import { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { UidPool, checkLinuxIsolation, launchArgv, reapUid } from './linux'
+import {
+  UidPool,
+  checkLinuxIsolation,
+  claimUidRange,
+  launchArgv,
+  reapUid,
+} from './linux'
 import { defaultExecArgv } from './permission'
-import { LineReader, ProtocolError, parseExecutorMessage } from './protocol'
+import {
+  LineReader,
+  MAX_MESSAGE_BYTES,
+  ProtocolError,
+  parseExecutorMessage,
+} from './protocol'
 import type { ChildProcessByStdio } from 'node:child_process'
 import type { Readable, Writable } from 'node:stream'
 import type {
@@ -51,9 +62,14 @@ const MEMORY_OVERHEAD_MB = 256
 /** How often the host checks the memory of an executor, in milliseconds. */
 const MEMORY_POLL_MS = 100
 
+/** Node fires a timer with a longer delay after 1 ms, and the host adds `KILL_GRACE_MS` to the timeout. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1 - KILL_GRACE_MS
+
 function validateTimeout(timeout: number): number {
-  if (!Number.isFinite(timeout) || timeout <= 0) {
-    throw new Error('timeout must be a finite positive number')
+  if (!Number.isFinite(timeout) || timeout <= 0 || timeout > MAX_TIMEOUT_MS) {
+    throw new Error(
+      `timeout must be a positive number of ${MAX_TIMEOUT_MS} ms or less`,
+    )
   }
   return timeout
 }
@@ -77,7 +93,12 @@ function failure(name: string, message: string): ExecutionResult<never> {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  if (error instanceof Error) return error.message
+  try {
+    return String(error)
+  } catch {
+    return 'Unknown error' // for example Object.create(null), which has no toString
+  }
 }
 
 /** The resident memory of a process in MB. Linux only: it reads /proc. */
@@ -139,8 +160,9 @@ async function runTool(
 
 /**
  * Code Mode isolate driver that runs every execution in its own single-use Node process. The process loads an
- * engine driver (QuickJS by default), runs the code, and is killed afterwards. It starts with an empty environment,
- * so it holds no secrets. Tools keep running in this process: the child can only name a tool and pass JSON.
+ * engine driver (QuickJS by default), runs the code, and is killed afterwards. It starts with an empty environment
+ * (on Windows, Node adds a few system variables such as PATH and USERNAME), so it inherits no secrets. Tools keep
+ * running in this process: the child can only name a tool and pass JSON.
  *
  * Create the driver once and keep it. It keeps a few executors warm, so call `close()` when the server shuts down.
  *
@@ -166,6 +188,8 @@ export function createProcessIsolateDriver(
   const executorPath = config.executorPath ?? DEFAULT_EXECUTOR
   const execArgv = config.execArgv ?? defaultExecArgv(executorPath, engine)
   const range = config.linux && checkLinuxIsolation(config.linux)
+  // Two drivers that hand out the same uid would share it, and each reaper would kill the other's run.
+  const releaseRange = range && claimUidRange(range.uidBase, range.uidCount)
   const uids = range && new UidPool(range.uidBase, range.uidCount)
 
   const idle: Array<Executor> = []
@@ -175,6 +199,8 @@ export function createProcessIsolateDriver(
     stop: (name: string, message: string) => void
   }>()
   const reaping = new Set<Promise<void>>()
+  /** Every `runProgram` that has not returned, so `close()` can wait until each one has retired its executor. */
+  const inFlight = new Set<Promise<ExecutionResult>>()
   let live = 0
   let shutDown = false
 
@@ -274,6 +300,14 @@ export function createProcessIsolateDriver(
         child.once('error', reject)
       })
       entry.ready.catch(() => {}) // an idle executor that died is reported when it is used
+      // A warm executor that hangs while it loads its engine must not hold a process and a uid forever.
+      const startTimer = setTimeout(
+        () => entry.onFault(new Error('The executor did not start in time.')),
+        START_TIMEOUT_MS,
+      )
+      startTimer.unref()
+      const clearStartTimer = (): void => clearTimeout(startTimer)
+      entry.ready.then(clearStartTimer, clearStartTimer)
 
       let faulted = false
       const reader = new LineReader(
@@ -293,7 +327,9 @@ export function createProcessIsolateDriver(
       })
       void closed.then(() => {
         const at = idle.indexOf(entry)
-        if (at !== -1) idle.splice(at, 1)
+        if (at === -1) return // a run has it, and retires it
+        idle.splice(at, 1)
+        retire(entry) // gives its uid back after the cleanup
       })
       return entry
     } catch (error) {
@@ -304,7 +340,7 @@ export function createProcessIsolateDriver(
 
   function kill(entry: Executor): void {
     const { child } = entry
-    if (child.exitCode !== null || child.signalCode !== null) return
+    // Also after the executor exited: a process it started can still run in its group.
     if (child.pid !== undefined && process.platform !== 'win32') {
       try {
         process.kill(-child.pid, 'SIGKILL') // the whole process group
@@ -312,7 +348,9 @@ export function createProcessIsolateDriver(
         // already gone
       }
     }
-    child.kill('SIGKILL')
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL')
+    }
   }
 
   /** Single use: the executor is killed after its execution, so nothing it holds reaches another execution. */
@@ -452,7 +490,16 @@ export function createProcessIsolateDriver(
                 message.name,
                 message.args,
               ).then((line) => {
-                if (!finished) entry.send(line)
+                if (finished) return
+                // An executor that stops reading must not make this process buffer every reply.
+                if (entry.child.stdin.writableLength > MAX_MESSAGE_BYTES) {
+                  stop(
+                    'ProcessExecutionError',
+                    'The executor stopped reading tool results.',
+                  )
+                  return
+                }
+                entry.send(line)
               })
             } else {
               throw new ProtocolError('the executor said "ready" twice')
@@ -522,13 +569,17 @@ export function createProcessIsolateDriver(
         ): Promise<ExecutionResult<T>> {
           if (disposed)
             return failure('DisposedError', 'Context has been disposed')
-          return (await runProgram(owner, {
+          const run = runProgram(owner, {
             bindings: isolateConfig.bindings,
             code,
             timeout,
             memoryLimit,
             signal: options?.signal,
-          })) as ExecutionResult<T>
+          })
+          inFlight.add(run)
+          const forget = (): void => void inFlight.delete(run)
+          run.then(forget, forget)
+          return (await run) as ExecutionResult<T>
         },
         async dispose(): Promise<void> {
           disposed = true
@@ -549,7 +600,10 @@ export function createProcessIsolateDriver(
       for (const run of [...running])
         run.stop('DisposedError', 'The driver was closed.')
       for (const entry of idle.splice(0)) retire(entry)
+      // A stopped run retires its executor when `runProgram` returns, so wait for that before the uid cleanups.
+      await Promise.allSettled([...inFlight])
       await Promise.all([...reaping])
+      releaseRange?.()
     },
   }
 }

@@ -1,8 +1,16 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { createProcessIsolateDriver } from '../src/index'
 import type { ExecutionResult, ToolBinding } from '@tanstack/ai-isolate'
 import type {
@@ -62,9 +70,35 @@ async function attack(
   }
 }
 
-// macOS adds this variable to every process it starts. It does not come from the host's environment.
-const isAddedByTheSystem = (key: string): boolean =>
-  key !== '__CF_USER_TEXT_ENCODING'
+// The system adds these variables to every process it starts, whatever env the host passes. macOS adds
+// __CF_USER_TEXT_ENCODING. On Windows, libuv copies these from the host into every child process.
+const WINDOWS_SYSTEM_VARIABLES = new Set([
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'LOGONSERVER',
+  'PATH',
+  'SYSTEMDRIVE',
+  'SYSTEMROOT',
+  'TEMP',
+  'USERDOMAIN',
+  'USERNAME',
+  'USERPROFILE',
+  'WINDIR',
+])
+const isFromTheHost = (key: string): boolean =>
+  key !== '__CF_USER_TEXT_ENCODING' &&
+  !(
+    process.platform === 'win32' &&
+    WINDOWS_SYSTEM_VARIABLES.has(key.toUpperCase())
+  )
+
+const readPids = (file: string): Array<number> => {
+  try {
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean).map(Number)
+  } catch {
+    return [] // no executor wrote its pid yet
+  }
+}
 
 const alive = (pid: number): boolean => {
   try {
@@ -129,13 +163,25 @@ describe('an executor that breaks the protocol', () => {
     expect(await attack(driver, { do: 'ok' })).toMatchObject({ success: true })
   })
 
-  it('stops a flood of messages that are not tool calls', async () => {
-    const driver = hostile('run', { maxToolCalls: 5 })
-    // 200,000 messages: past the limit for the whole run, so the stream is refused as a protocol break or a call limit.
-    const result = await attack(driver, { do: 'flood' })
-    expect(['ToolCallLimitError', 'ProcessExecutionError']).toContain(
-      result.error?.name,
+  it('stops an executor that stops reading tool results, before the host buffers them all', async () => {
+    const driver = hostile()
+    const big = 'x'.repeat(1024 * 1024)
+    const started = performance.now()
+    // 200 replies of 1 MB each. Without the limit, the host buffers all of them and waits for the timeout.
+    const result = await attack(
+      driver,
+      { do: 'stop-reading', count: 200 },
+      {
+        timeout: 20_000,
+        bindings: {
+          ping: { ...ping(), execute: async () => big },
+        },
+      },
     )
+    expect(result.error?.name).toBe('ProcessExecutionError')
+    expect(result.error?.message).toMatch(/stopped reading tool results/)
+    expect(performance.now() - started).toBeLessThan(10_000)
+    expect(await attack(driver, { do: 'ok' })).toMatchObject({ success: true })
   })
 
   it('cuts down an oversized error and oversized console output', async () => {
@@ -203,14 +249,27 @@ describe('an executor that asks for tools', () => {
     expect(calls).toEqual([])
   })
 
-  it('runs a tool it names and answers in order', async () => {
+  it('runs a tool it names and gives each call its own answer', async () => {
     const calls: Array<unknown> = []
+    // Later calls finish first, so the answers come back out of order.
+    const echo: ToolBinding = {
+      ...ping(),
+      execute: async (args) => {
+        calls.push(args)
+        await new Promise((resolve) =>
+          setTimeout(resolve, 100 - Number(args) * 5),
+        )
+        return { echoed: args }
+      },
+    }
     const result = await attack(
       hostile(),
       { do: 'call-parallel', count: 20 },
-      { bindings: { ping: ping(calls) } },
+      { bindings: { ping: echo } },
     )
-    expect(result.value).toEqual(Array.from({ length: 20 }, () => 'pong'))
+    expect(result.value).toEqual(
+      Array.from({ length: 20 }, (_, i) => ({ echoed: i })),
+    )
     expect(calls).toHaveLength(20)
   })
 
@@ -292,13 +351,50 @@ describe('an executor that fails to start', () => {
     expect(result.error?.message).toMatch(/did not start in time/)
   })
 
-  it('kills an executor that talks while idle', async () => {
-    const result = await attack(
-      hostile('chatter-after-ready'),
-      { do: 'silent' },
-      { timeout: 5000 },
-    )
-    expect(result.error?.message).toMatch(/broke the protocol/)
+  it('kills a warm executor that talks while idle', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'process-isolate-'))
+    try {
+      const pidFile = join(directory, 'pids')
+      const driver = hostile('run', {
+        poolSize: 1,
+        engine: { module: 'chatter-after-ready', options: { pidFile } },
+      })
+      // The run takes the first executor. The driver then starts a warm one, which nobody borrows.
+      await attack(driver, { do: 'ok' })
+      expect(await eventually(() => readPids(pidFile).length >= 2)).toBe(true)
+      const warm = readPids(pidFile)[1]!
+      expect(await eventually(() => !alive(warm))).toBe(true)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('gives up on a warm executor that never says it is ready', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const directory = mkdtempSync(join(tmpdir(), 'process-isolate-'))
+    try {
+      const pidFile = join(directory, 'pids')
+      const driver = hostile('run', {
+        poolSize: 1,
+        engine: { module: 'never-ready', options: { pidFile } },
+      })
+      // The run starts one executor and a warm one. Both never get ready.
+      const running = attack(driver, { do: 'ok' })
+      // vi.waitFor keeps real timers, so the two processes can start before the fake time jumps.
+      await vi.waitFor(
+        () => expect(readPids(pidFile).length).toBeGreaterThanOrEqual(2),
+        { timeout: 5000 },
+      )
+      await vi.advanceTimersByTimeAsync(10_001)
+      await running
+      vi.useRealTimers()
+      const pids = readPids(pidFile)
+      expect(await eventually(() => pids.every((pid) => !alive(pid)))).toBe(
+        true,
+      )
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 
   it('reports a missing executable', async () => {
@@ -312,6 +408,16 @@ describe('an executor that fails to start', () => {
 })
 
 describe('what the executor can reach', () => {
+  // A file outside everything the executor may read, the same on every system.
+  let directory: string
+  let file: string
+  beforeAll(() => {
+    directory = mkdtempSync(join(tmpdir(), 'process-isolate-'))
+    file = join(directory, 'private.txt')
+    writeFileSync(file, 'private')
+  })
+  afterAll(() => rmSync(directory, { recursive: true, force: true }))
+
   it('starts with an empty environment, and can read and write nothing it was not given', async () => {
     process.env.PROCESS_ISOLATE_TEST_SECRET = 'do-not-leak'
     try {
@@ -322,12 +428,12 @@ describe('what the executor can reach', () => {
         engine: { module: 'run' },
       })
       drivers.push(driver)
-      const result = await attack(driver, { do: 'sandbox' })
+      const result = await attack(driver, { do: 'sandbox', file })
       expect(result.success).toBe(true)
       const seen = result.value as Record<string, any>
-      expect(seen.envKeys.filter(isAddedByTheSystem)).toEqual([])
+      expect(seen.envKeys.filter(isFromTheHost)).toEqual([])
       expect(seen.readOwnFile).toBe(true)
-      expect(seen.readEtcHosts).toMatchObject({
+      expect(seen.readOther).toMatchObject({
         ok: false,
         code: 'ERR_ACCESS_DENIED',
       })
@@ -342,10 +448,10 @@ describe('what the executor can reach', () => {
   })
 
   it('without the permission flags it can use Node, but its environment is still empty', async () => {
-    const result = await attack(hostile(), { do: 'sandbox' })
+    const result = await attack(hostile(), { do: 'sandbox', file })
     const seen = result.value as Record<string, any>
-    expect(seen.envKeys.filter(isAddedByTheSystem)).toEqual([])
-    expect(seen.readEtcHosts.ok).toBe(true)
+    expect(seen.envKeys.filter(isFromTheHost)).toEqual([])
+    expect(seen.readOther).toEqual({ ok: true, value: 'private' })
   })
 })
 
@@ -368,12 +474,8 @@ describe('process lifetime', () => {
         engine: { module: 'run', options: { pidFile } },
       })
       await attack(driver, { do: 'ok' }) // starts one for the run and two warm ones
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      const pids = readFileSync(pidFile, 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map(Number)
-      expect(pids.length).toBeGreaterThanOrEqual(3)
+      expect(await eventually(() => readPids(pidFile).length >= 3)).toBe(true)
+      const pids = readPids(pidFile)
       await driver.close()
       expect(await eventually(() => pids.every((pid) => !alive(pid)))).toBe(
         true,
@@ -393,10 +495,9 @@ describe('process lifetime', () => {
       })
       await attack(driver, { do: 'ok' })
       await attack(driver, { do: 'ok' })
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      const pids = readFileSync(pidFile, 'utf8').split('\n').filter(Boolean)
       // Run 1 starts one and a warm one. Run 2 takes the warm one and starts another to replace it.
-      expect(pids.length).toBe(3)
+      expect(await eventually(() => readPids(pidFile).length >= 3)).toBe(true)
+      expect(readPids(pidFile)).toHaveLength(3)
       await driver.close()
     } finally {
       rmSync(directory, { recursive: true, force: true })

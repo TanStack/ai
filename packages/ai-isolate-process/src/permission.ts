@@ -14,11 +14,17 @@ import type { ProcessEngine } from './types'
  * Node looks a package up through the path it finds first, which can be a symlink (a workspace package, or
  * pnpm's store), and then reads the package at its real path. The permission model checks both, so both are allowed.
  */
-function allowPackage(found: string, paths: Set<string>): void {
+function allowPackage(
+  found: string,
+  paths: Set<string>,
+  seen: Set<string> = new Set(),
+): void {
   const manifest = realpathSync(found)
   paths.add(dirname(found))
-  if (paths.has(dirname(manifest))) return
   paths.add(dirname(manifest))
+  // A separate set: in a flat install the lookup path is the real path, so `paths` already has it.
+  if (seen.has(manifest)) return
+  seen.add(manifest)
   let names: Array<string> = []
   try {
     const parsed: Record<string, Record<string, unknown> | undefined> =
@@ -34,7 +40,7 @@ function allowPackage(found: string, paths: Set<string>): void {
   for (const name of names) {
     try {
       const dependency = findPackageJSON(name, pathToFileURL(manifest).href)
-      if (dependency) allowPackage(dependency, paths)
+      if (dependency) allowPackage(dependency, paths, seen)
     } catch {
       // an optional dependency that is not installed
     }
@@ -76,6 +82,8 @@ export function defaultExecArgv(
   engine: ProcessEngine,
 ): Array<string> {
   return [
+    // A TypeScript executor runs from source (tests). Node 22.18 and later strip types without the flag.
+    ...(executorPath.endsWith('.ts') ? ['--experimental-strip-types'] : []),
     '--permission',
     ...readablePaths(executorPath, engine).map(
       (path) => `--allow-fs-read=${path}`,

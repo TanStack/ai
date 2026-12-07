@@ -43,19 +43,37 @@ export interface HostIdentity {
   uids: Array<number>
   /** The effective capability set, from the `CapEff` line of /proc/self/status. */
   capEff: bigint | undefined
+  /** The `hidepid` option of the /proc mount, when it hides processes of other users. */
+  procHidePid?: string
+}
+
+/** The `hidepid` value of the /proc mount in `mountinfo`, unless it is off. */
+export function procHidePid(mountinfo: string): string | undefined {
+  for (const line of mountinfo.split('\n')) {
+    const [mount, fs] = line.split(' - ')
+    if (mount?.split(' ')[4] !== '/proc' || !fs?.startsWith('proc ')) continue
+    const value = /(?:^|,)hidepid=([^,\s]+)/.exec(fs.split(' ')[2] ?? '')?.[1]
+    return value === undefined || value === '0' || value === 'off'
+      ? undefined
+      : value
+  }
+  return undefined
 }
 
 export function currentIdentity(): HostIdentity {
   let capEff: bigint | undefined
+  let hidePid: string | undefined
   try {
     const line = /^CapEff:\s+([0-9a-f]+)$/m.exec(
       readFileSync('/proc/self/status', 'utf8'),
     )
     if (line?.[1]) capEff = BigInt(`0x${line[1]}`)
+    hidePid = procHidePid(readFileSync('/proc/self/mountinfo', 'utf8'))
   } catch {
     // not Linux, or /proc is not mounted
   }
   return {
+    procHidePid: hidePid,
     platform: process.platform,
     uids:
       typeof process.getuid === 'function' &&
@@ -93,6 +111,12 @@ export function checkLinuxIsolation(
       `linux.uidBase and linux.uidCount include the host's own uid (${own}). Pick a range of uids nobody uses.`,
     )
   }
+  // The cleanup must see every process of a uid before it hands the uid out again.
+  if (host.procHidePid !== undefined) {
+    throw new Error(
+      `The \`linux\` option needs a /proc that shows every process. /proc is mounted with hidepid=${host.procHidePid}.`,
+    )
+  }
   const { capEff } = host
   if (capEff !== undefined) {
     const missing = Object.entries(CAPABILITIES)
@@ -105,6 +129,26 @@ export function checkLinuxIsolation(
     }
   }
   return { uidBase, uidCount }
+}
+
+/** The uid ranges of the drivers in this process that are not closed. */
+const claimedRanges = new Set<{ base: number; count: number }>()
+
+/**
+ * Claims `[base, base + count)` for one driver. Throws when another open driver in this process uses a uid of the
+ * range. Returns the function that frees the range again.
+ */
+export function claimUidRange(base: number, count: number): () => void {
+  for (const other of claimedRanges) {
+    if (base < other.base + other.count && other.base < base + count) {
+      throw new Error(
+        `The uid range ${base}-${base + count - 1} overlaps the range ${other.base}-${other.base + other.count - 1} of another driver. Give each driver its own range.`,
+      )
+    }
+  }
+  const range = { base, count }
+  claimedRanges.add(range)
+  return () => void claimedRanges.delete(range)
 }
 
 /** Hands out one uid per executor, in rotation, so a uid comes back as late as possible. */
@@ -177,15 +221,22 @@ function dropToUid(uid: number): Array<string> {
   ]
 }
 
-// Runs as the executor's uid: kill everything it owns (twice, in case something forked in between), then delete its files.
+// Runs as the executor's uid: kill everything it owns (twice, in case something forked in between), then delete its
+// files. It first gives the uid access to its own directories again, so a directory set to mode 000 cannot keep its
+// files. It also goes into other file systems mounted below the temp directories. It fails when a file is left.
 const REAP_SCRIPT = `[ "$(id -u)" = "$0" ] || exit 99
 kill -9 -1
 sleep 0.05
 kill -9 -1
-find /tmp /var/tmp /dev/shm -xdev -user "$0" -delete 2>/dev/null
+find /tmp /var/tmp /dev/shm -user "$0" -type d -exec chmod u+rwx {} \\; 2>/dev/null
+find /tmp /var/tmp /dev/shm -user "$0" -delete 2>/dev/null
+[ -z "$(find /tmp /var/tmp /dev/shm -user "$0" -print -quit 2>/dev/null)" ] || exit 98
 exit 0`
 
-/** The number of live (not zombie) processes whose real or effective uid is `uid`. */
+/**
+ * The number of live (not zombie) processes whose real or effective uid is `uid`. Throws when it cannot read the
+ * whole list, so an unreadable process never counts as gone.
+ */
 export function countProcesses(uid: number): number {
   let count = 0
   for (const name of readdirSync('/proc')) {
@@ -201,8 +252,10 @@ export function countProcesses(uid: number): number {
       ) {
         count++
       }
-    } catch {
-      // the process exited while we looked
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      // ENOENT and ESRCH: the process exited while we looked. Anything else: we cannot tell, so do not count it as gone.
+      if (code !== 'ENOENT' && code !== 'ESRCH') throw error
     }
   }
   return count

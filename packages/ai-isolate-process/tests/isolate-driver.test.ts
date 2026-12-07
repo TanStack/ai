@@ -153,6 +153,19 @@ describe('tools', () => {
     expect(result.value).toBe('caught: the tool failed')
   })
 
+  it('answers a tool that rejects with a value that has no string form', async () => {
+    const result = await run(
+      driver,
+      `try { await fail({}) } catch (error) { return 'caught: ' + error.message }`,
+      {
+        bindings: {
+          fail: tool(() => Promise.reject(Object.create(null))),
+        },
+      },
+    )
+    expect(result.value).toBe('caught: Unknown error')
+  })
+
   it('fails the run when the program does not catch a tool error', async () => {
     const result = await run(driver, `await fail({})`, {
       bindings: {
@@ -209,12 +222,19 @@ describe('stopping code', () => {
       last = now
     }, 20)
     const started = performance.now()
-    const result = await run(driver, `while (true) {}`, { timeout: 300 })
+    let result: ExecutionResult
+    try {
+      result = await run(driver, `while (true) {}`, { timeout: 300 })
+    } finally {
+      clearInterval(heartbeat)
+    }
     const elapsed = performance.now() - started
-    clearInterval(heartbeat)
+    // The time from the last tick to the end counts too, so a host that was blocked all along cannot pass.
+    gaps.push(performance.now() - last)
     expect(result.success).toBe(false)
     expect(result.error?.name).toBe('TimeoutError')
     expect(elapsed).toBeLessThan(3000)
+    expect(gaps.length).toBeGreaterThan(1) // the heartbeat fired while the code ran
     expect(Math.max(...gaps)).toBeLessThan(400)
   })
 
@@ -449,6 +469,8 @@ describe('limits and options', () => {
     ['maxConcurrent', { maxConcurrent: 0 }],
     ['maxToolCalls', { maxToolCalls: 0 }],
     ['timeout', { timeout: 0 }],
+    // Node would fire the timer of a longer timeout after 1 ms.
+    ['timeout', { timeout: 2 ** 31 - 1 }],
   ])('rejects a bad %s', (_name, config) => {
     expect(() => createProcessIsolateDriver(config)).toThrow()
   })

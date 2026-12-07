@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   UidPool,
   checkLinuxIsolation,
+  claimUidRange,
   countProcesses,
   launchArgv,
+  procHidePid,
 } from '../src/linux'
 import type { Argv, HostIdentity } from '../src/linux'
 
@@ -162,5 +164,52 @@ describe.skipIf(process.platform !== 'linux')('countProcesses', () => {
   it('counts the processes of a uid', () => {
     expect(countProcesses(process.getuid!())).toBeGreaterThanOrEqual(1)
     expect(countProcesses(4_294_000_000)).toBe(0)
+  })
+})
+
+describe('claimUidRange', () => {
+  it('refuses a range that overlaps the range of an open driver', () => {
+    const release = claimUidRange(300_000, 100)
+    try {
+      expect(() => claimUidRange(300_050, 100)).toThrow(/overlaps/)
+      expect(() => claimUidRange(299_950, 51)).toThrow(/overlaps/)
+      // Next to it is fine.
+      claimUidRange(300_100, 10)()
+      claimUidRange(299_990, 10)()
+    } finally {
+      release()
+    }
+  })
+
+  it('frees the range again', () => {
+    claimUidRange(310_000, 10)()
+    claimUidRange(310_000, 10)()
+  })
+})
+
+describe('procHidePid', () => {
+  const line = (options: string): string =>
+    `22 1 0:21 / /proc rw,nosuid,nodev,noexec,relatime shared:12 - proc proc ${options}`
+
+  it('finds a hidepid option that hides processes', () => {
+    expect(procHidePid(line('rw,hidepid=invisible'))).toBe('invisible')
+    expect(procHidePid(line('rw,hidepid=2,gid=10'))).toBe('2')
+  })
+
+  it('ignores hidepid=0, a missing option, and other mounts', () => {
+    expect(procHidePid(line('rw'))).toBeUndefined()
+    expect(procHidePid(line('rw,hidepid=0'))).toBeUndefined()
+    expect(procHidePid(line('rw,hidepid=off'))).toBeUndefined()
+    expect(
+      procHidePid(
+        '30 22 0:5 / /proc/sys ro shared:13 - proc proc rw,hidepid=2',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('makes checkLinuxIsolation refuse the host', () => {
+    expect(() =>
+      checkLinuxIsolation({ uidBase: 200000 }, host({ procHidePid: '2' })),
+    ).toThrow(/hidepid=2/)
   })
 })
