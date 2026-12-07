@@ -152,7 +152,8 @@ function clampTTS3Speed(speed: number, logger: InternalLogger): number {
  *
  * Each `audio` event is its own base64 string, so the chunks are decoded one
  * by one and the bytes joined. A line that is not JSON is skipped with a
- * warning. An `error` event is returned for the caller to throw.
+ * warning. An `error` event is returned for the caller to throw, and so is
+ * `complete: false` when the stream has no `final` event.
  */
 export function readTTS3Stream(
   jsonl: string,
@@ -162,6 +163,8 @@ export function readTTS3Stream(
   alignment?: TTSAlignment
   segments?: Array<TTSSegment>
   error?: BytePlusTTS3StreamEvent
+  /** False when the body ended before the `final` event: the audio is cut. */
+  complete: boolean
 } {
   const chunks: Array<Uint8Array> = []
   const alignment: TTSAlignment = {
@@ -171,6 +174,7 @@ export function readTTS3Stream(
     endSeconds: [],
   }
   const segments: Array<TTSSegment> = []
+  let complete = false
 
   for (const line of jsonl.split('\n')) {
     if (!line.trim()) continue
@@ -186,7 +190,10 @@ export function readTTS3Stream(
       )
       continue
     }
-    if (event.event === 'error') return { audio: '', error: event }
+    if (event.event === 'error') {
+      return { audio: '', error: event, complete: false }
+    }
+    if (event.event === 'final') complete = true
     if (event.event === 'audio' && event.audio) {
       chunks.push(base64ToUint8Array(event.audio))
     }
@@ -219,6 +226,7 @@ export function readTTS3Stream(
 
   return {
     audio: arrayBufferToBase64(bytes.buffer),
+    complete,
     ...(segments.length > 0 && { alignment, segments }),
   }
 }

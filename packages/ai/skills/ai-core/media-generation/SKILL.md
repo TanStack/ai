@@ -423,8 +423,14 @@ the selected provider format without WAV wrapping.
 
 > **BytePlus Seed Speech is a separate product from ModelArk** — it reads
 > **`BYTEPLUS_VOICE_API_KEY`**, not `ARK_API_KEY`, and an Ark key there fails
-> with `45000010 Invalid X-Api-Key`. Output is capped at **120 seconds**.
-> There is no top-level `speaker` field — `voice` is sent as
+> with `45000010 Invalid X-Api-Key`. The two models are different endpoints.
+> **`dola-seed-tts-3.0`**: one voice, sent in the URL path, not in
+> `references`. Its voice ids contain `_v3_` (for example
+> `multi_female_stokie_v3_uranus_bigtts`), and a `seed-audio-1.0` voice id does
+> not work. Formats: `mp3`, `pcm`, `ogg_opus`. `format: 'wav'` falls back to
+> `mp3` with a warning. Text is capped at 10000 characters.
+> **`seed-audio-1.0`** (the rest of this note): output is capped at
+> **120 seconds**. There is no top-level `speaker` field — `voice` is sent as
 > `references: [{ speaker }]`, and `modelOptions.references` **replaces** that
 > array rather than merging, so passing `references` for voice cloning silently
 > drops `voice`. Voice ids ending `_uranus_bigtts` are TTS 2.0,
@@ -861,9 +867,11 @@ and `falVideo(...)` (hosted models; `duration` typed from `@fal-ai/client`'s
 > **Seedance option applicability is per model and enforced server-side** —
 > Ark returns a 400 for an inapplicable field rather than ignoring it.
 > `service_tier` / `camera_fixed` are Seedance 1.x only, `frames` is
-> 1-0-pro + 1-0-pro-fast only, `draft` is 1-5-pro only, `priority` is the 2.0
-> family only, and `duration: -1` works on 2.0 + 1-5-pro. There is no 2K tier
-> on any model and `4k` exists only on `dreamina-seedance-2-0-260128`.
+> 1-0-pro + 1-0-pro-fast only, `draft` is `dreamina-seedance-2-5-260628` +
+> 1-5-pro only (not 2.5 flash), `priority` is the 2.5 series and the 2.0
+> family only, and `duration: -1` works on 2.5 + 2.0 + 1-5-pro. There is no
+> 2K tier on any model and `4k` exists only on `dreamina-seedance-2-5-260628`
+> and `dreamina-seedance-2-0-260128`.
 > **Video URLs expire 24 hours after the task completes** (task record kept 7
 > days). Seedance is also reachable via `falVideo` — `byteplusVideo` is the
 > direct-to-BytePlus path.

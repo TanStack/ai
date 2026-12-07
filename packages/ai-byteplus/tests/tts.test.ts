@@ -947,7 +947,7 @@ describe('BytePlusTTSAdapter with dola-seed-tts-3.0', () => {
 
   it('throws on an error event inside a 200 stream, and skips a broken line', async () => {
     const broken = tts3Fetch(
-      `not json\n${jsonl({ event: 'audio', audio: 'QUI=' })}`,
+      `not json\n${jsonl({ event: 'audio', audio: 'QUI=' }, { event: 'final' })}`,
     )
     const ok = await generateSpeech({
       threadId: 'thread-1',
@@ -969,6 +969,17 @@ describe('BytePlusTTSAdapter with dola-seed-tts-3.0', () => {
         text: 'hi',
       }),
     ).rejects.toThrow(/internal_error\): boom/)
+  })
+
+  it('throws when the stream ends before its final event', async () => {
+    const cut = tts3Fetch(jsonl({ event: 'audio', audio: 'QUI=' }))
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter: tts3Adapter(cut),
+        text: 'hi',
+      }),
+    ).rejects.toThrow(/ended before its final event/)
   })
 
   it('has no dialogue endpoint, so turns are rejected', async () => {

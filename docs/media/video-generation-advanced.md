@@ -573,7 +573,7 @@ Options depend on the model, and Ark checks them on the server. Ark rejects a fi
 | --- | --- |
 | `service_tier`, `camera_fixed` | Seedance 1.x only |
 | `frames` | The 1.0-pro models |
-| `draft` | 1.5-pro |
+| `draft` | `dreamina-seedance-2-5-260628` and 1.5-pro |
 | `priority` | Seedance 2.5 and the 2.0 family |
 | `duration: -1` (the model picks) | 2.5, 2.0, and 1.5-pro |
 

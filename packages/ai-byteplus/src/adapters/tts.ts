@@ -316,13 +316,19 @@ export class BytePlusTTSAdapter<
         )
       }
 
-      const { audio, error, ...timings } = readTTS3Stream(
+      const { audio, error, complete, ...timings } = readTTS3Stream(
         await response.text(),
         logger,
       )
       // A stream can open with 200 and then report a failure as an event.
       if (error) {
         throw bytePlusVoiceError(response.status, error, 'text-to-speech')
+      }
+      if (!complete) {
+        throw new Error(
+          `BytePlus Seed Speech text-to-speech stream ended before its final ` +
+            `event, so the audio is not complete (model ${model}).`,
+        )
       }
       if (audio.length === 0) {
         throw new Error(

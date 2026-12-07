@@ -44,7 +44,11 @@ export interface BytePlusAudioConfig extends BytePlusArkConfig {
  * to read `content`:
  *
  * ```ts
- * const result: BytePlusAudioResult = await generateAudio({ adapter, prompt })
+ * const result: BytePlusAudioResult = await generateAudio({
+ *   adapter,
+ *   prompt,
+ *   threadId: 'thread-1',
+ * })
  * ```
  */
 export interface BytePlusAudioResult extends AudioGenerationResult {
@@ -68,6 +72,7 @@ export interface BytePlusAudioResult extends AudioGenerationResult {
  * const result = await generateAudio({
  *   adapter,
  *   prompt: 'A calm female voice says: welcome to the guitar store. About 5 seconds. Soft rain behind her.',
+ *   threadId: 'thread-1',
  *   modelOptions: { output_format: 'mp3' },
  * })
  * console.log(result.audio.url)
@@ -158,7 +163,8 @@ export class BytePlusAudioAdapter<
       }
 
       const billedMs = payload.usage?.duration_ms
-      const durationMs = payload.usage?.final_duration_ms ?? billedMs
+      // `duration_ms` is the billed length, not the length of the clip.
+      const durationMs = payload.usage?.final_duration_ms
 
       return {
         id: payload.id ?? generateId(this.name),
