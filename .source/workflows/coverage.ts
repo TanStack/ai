@@ -2,8 +2,12 @@
 // The coverage job compares the coverage of a pull request with its merge base, and writes the report
 // to the surface card of the workflow. The warm job fills the task cache of the forge on pushes to main,
 // because Source has no Nx Cloud. Then the merge-base run of a pull request is mostly cache hits.
-// The steps are placeholders until this config is on main: a PR run takes egress and permissions from the base branch.
+import { existsSync } from 'node:fs'
+import { mkdir, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { defineWorkflow, pullRequest, push, setup } from '@tanstack-source/ci'
+import type { StepContext } from '@tanstack-source/ci'
 
 // npm for packages and pnpm, nodejs.org when .nvmrc names another Node than the image,
 // and the Playwright CDNs when the locked Playwright changes.
@@ -17,6 +21,66 @@ const egress = [
   'storage.googleapis.com',
   'playwright.download.prss.microsoft.com',
 ]
+
+// Nx puts the args after `--` in the task hash. Keep them identical to pr.yml and coverage.yml,
+// or the merge-base run does not get the cache that the warm job fills.
+const vitestArgs = [
+  '--coverage.reporter=json-summary',
+  '--coverage.include=src/**',
+]
+
+// Outside the checkout: the merge-base checkout can remove or change the scripts,
+// and the pull request can change them. Both runs and the compare use these copies.
+const temp = join(tmpdir(), 'coverage')
+const files = {
+  check: join(temp, 'coverage-check.mjs'),
+  failedLogs: join(temp, 'print-failed-nx-logs.mjs'),
+  head: join(temp, 'cov-head'),
+  base: join(temp, 'cov-base'),
+  report: join(temp, 'coverage-report.md'),
+}
+
+// The first line of the report marks the PR comment on GitHub. The surface card does not need it.
+const reportMarker = '<!-- coverage-report -->\n'
+
+// Coverage runs no browser. An old base commit can still have the `playwright install` postinstall
+// of testing/e2e, so turn it off before the install, as pr.yml does.
+const skipPlaywrightInstall = `
+import { readFileSync, writeFileSync } from "node:fs"
+const path = "testing/e2e/package.json"
+const pkg = JSON.parse(readFileSync(path, "utf8"))
+const script = pkg.scripts && pkg.scripts.postinstall
+if (typeof script === "string" && script.includes("playwright install")) {
+  pkg.scripts.postinstall = "true"
+  writeFileSync(path, JSON.stringify(pkg, null, 2) + "\\n")
+}
+`
+
+// The packages to measure, decided once, so that the base run measures what the head run does.
+let projects: Array<string> = []
+const hasProjects = () => projects.length > 0
+
+// The sorted names that `nx show projects --json` printed.
+function projectNames(stdout: string) {
+  const names: unknown = JSON.parse(stdout)
+  if (!Array.isArray(names)) {
+    throw new Error(`nx show projects did not print a JSON array: ${stdout}`)
+  }
+  return names.map(String).sort()
+}
+
+// Runs test:coverage for the packages, and collects the summaries into dir.
+// On a failure, it prints the logs of the failed tasks, then throws.
+async function measure(ctx: StepContext, names: Array<string>, dir: string) {
+  const list = names.join(',')
+  const run = await ctx.sh
+    .nothrow`pnpm exec nx run-many --targets=test:coverage --projects=${list} --outputStyle=static -- ${vitestArgs}`
+  if (run.code !== 0) {
+    await ctx.sh`node --disable-warning=ExperimentalWarning ${files.failedLogs} --cache .nx/cache --data .nx/workspace-data || echo ${'Could not print failed task logs'}`
+    throw new Error(`test:coverage failed with exit code ${run.code}`)
+  }
+  await ctx.sh`node ${files.check} --collect ${dir} --expect ${list}`
+}
 
 export default defineWorkflow('coverage', {
   on: [pullRequest(), push({ branches: ['main'] })],
@@ -36,9 +100,82 @@ export default defineWorkflow('coverage', {
     steps: [
       setup.node(),
       setup.pnpm(),
+      { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
       {
-        name: 'Placeholder',
-        run: 'echo "The coverage steps land in the next pull request."',
+        name: 'Stage the coverage scripts',
+        do: (ctx) =>
+          ctx.sh`mkdir -p ${temp} && cp scripts/coverage-check.mjs scripts/print-failed-nx-logs.mjs ${temp}`,
+      },
+      {
+        // `--with-target` keeps out the projects with no test:coverage, so a docs-only
+        // pull request gives an empty list and no error.
+        name: 'Resolve affected packages',
+        do: async (ctx) => {
+          const { stdout } =
+            await ctx.sh`pnpm exec nx show projects --affected --with-target=test:coverage --exclude='examples/**,testing/**' --json`
+          projects = projectNames(stdout)
+          if (hasProjects()) {
+            await ctx.sh`echo ${`Measuring: ${projects.join(',')}`}`
+            return
+          }
+          await ctx.surface.set('coverage', {
+            title: 'Coverage',
+            markdown:
+              'No affected package has a `test:coverage` target, so nothing was measured.',
+          })
+        },
+      },
+      {
+        name: 'Coverage for this PR',
+        if: hasProjects,
+        do: async (ctx) => {
+          await ctx.sh`rm -rf packages/*/coverage`
+          await measure(ctx, projects, files.head)
+        },
+      },
+      {
+        name: 'Coverage for the merge base',
+        if: hasProjects,
+        do: async (ctx) => {
+          await ctx.sh`git checkout --force --detach "$NX_BASE"`
+          // coverage/ is gitignored, so the checkout keeps the results of the PR.
+          // Without this, the base collection reads the numbers of the head again.
+          await ctx.sh`rm -rf packages/*/coverage`
+          await ctx.sh`if [ -f testing/e2e/package.json ]; then node --input-type=module -e ${skipPlaywrightInstall}; fi`
+          await ctx.sh`pnpm install --frozen-lockfile`
+          // A package that has no test:coverage on the base commit is new, as on GitHub.
+          const { stdout } =
+            await ctx.sh`pnpm exec nx show projects --with-target=test:coverage --json`
+          const available = new Set(projectNames(stdout))
+          const baseProjects = projects.filter((name) => available.has(name))
+          if (baseProjects.length === 0) {
+            await ctx.sh`echo ${'No affected package has test:coverage on the base commit. All of them are new.'}`
+            await mkdir(files.base, { recursive: true })
+            return
+          }
+          await measure(ctx, baseProjects, files.base)
+        },
+      },
+      {
+        // The card shows the report also when the compare fails.
+        name: 'Compare',
+        if: hasProjects,
+        do: async (ctx) => {
+          const compare = await ctx.sh
+            .nothrow`node ${files.check} --base ${files.base} --head ${files.head} --report ${files.report}`
+          if (existsSync(files.report)) {
+            const report = await readFile(files.report, 'utf8')
+            await ctx.surface.set('coverage', {
+              title: 'Coverage',
+              markdown: report.replace(reportMarker, ''),
+            })
+          }
+          if (compare.code !== 0) {
+            throw new Error(
+              `coverage-check.mjs failed with exit code ${compare.code}`,
+            )
+          }
+        },
       },
     ],
   })
@@ -52,9 +189,11 @@ export default defineWorkflow('coverage', {
     steps: [
       setup.node(),
       setup.pnpm(),
+      { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
       {
-        name: 'Placeholder',
-        run: 'echo "The cache warm steps land in the next pull request."',
+        name: 'Run Coverage',
+        do: (ctx) =>
+          ctx.sh`pnpm exec nx run-many --targets=test:coverage --exclude='examples/**,testing/**' -- ${vitestArgs}`,
       },
     ],
   })
