@@ -1983,9 +1983,19 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
     const emitReasoningDelta = function* (
       text: string,
+      parsed?: { id?: string; encrypted_content?: string },
+      outputIndex?: number,
     ): Generator<AdapterYieldChunk> {
       if (!text) return
-      yield* openReasoning()
+      if (
+        activeReasoning &&
+        parsed?.id &&
+        activeReasoning.itemId &&
+        activeReasoning.itemId !== parsed.id
+      ) {
+        yield* closeReasoning()
+      }
+      yield* openReasoning(parsed, outputIndex)
       if (!activeReasoning) return
       hasStreamedReasoningDeltas = true
       yield {
@@ -2254,7 +2264,19 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             : typeof chunk.delta === 'string'
               ? chunk.delta
               : ''
-          yield* emitReasoningDelta(reasoningDelta)
+          const itemId =
+            'item_id' in chunk && typeof chunk.item_id === 'string'
+              ? chunk.item_id
+              : undefined
+          const outputIndex =
+            'output_index' in chunk && typeof chunk.output_index === 'number'
+              ? chunk.output_index
+              : undefined
+          yield* emitReasoningDelta(
+            reasoningDelta,
+            itemId ? { id: itemId } : undefined,
+            outputIndex,
+          )
         }
 
         // Handle reasoning summary deltas (when using reasoning.summary option)
@@ -2264,7 +2286,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         ) {
           const summaryDelta =
             typeof chunk.delta === 'string' ? chunk.delta : ''
-          yield* emitReasoningDelta(summaryDelta)
+          yield* emitReasoningDelta(
+            summaryDelta,
+            typeof chunk.item_id === 'string'
+              ? { id: chunk.item_id }
+              : undefined,
+            chunk.output_index,
+          )
         }
 
         // handle content_part added events for text, reasoning and refusals

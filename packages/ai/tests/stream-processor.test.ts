@@ -1746,6 +1746,49 @@ describe('StreamProcessor', () => {
       expect((thinkingParts[1] as any).content).toBe('Second thought')
     })
 
+    it('preserves arrival order for an encrypted-only step whose deferred signature arrives after a later step', () => {
+      const processor = new StreamProcessor()
+      processor.prepareAssistantMessage()
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.reasoningStart('step-a-empty'))
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'step-a-empty' }),
+      )
+      processor.processChunk(ev.toolStart('srvtoolu_1', 'one'))
+      processor.processChunk(ev.toolEnd('srvtoolu_1'))
+      processor.processChunk(ev.reasoningStart('step-b'))
+      processor.processChunk(ev.reasoningContent('plan B', 'step-b'))
+      processor.processChunk(
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId: 'step-b',
+          encryptedValue: 'sig-b',
+        }),
+      )
+      processor.processChunk(ev.toolStart('call_1', 'lookup'))
+      processor.processChunk(ev.toolEnd('call_1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId: 'step-a-empty',
+          encryptedValue: 'sig-a-empty',
+        }),
+      )
+      processor.processChunk(ev.runFinished('tool_calls'))
+
+      const parts = processor.getMessages()[0]!.parts
+      const thinkingParts = parts.filter((p) => p.type === 'thinking')
+      expect(thinkingParts).toEqual([
+        { type: 'thinking', content: 'plan B', signature: 'sig-b' },
+        { type: 'thinking', content: '', signature: 'sig-a-empty' },
+      ])
+      const planB = thinkingParts.find(
+        (part) => part.type === 'thinking' && part.content === 'plan B',
+      )
+      expect(planB).toMatchObject({ signature: 'sig-b' })
+    })
+
     it('should keep the step id off the thinking part', () => {
       const processor = new StreamProcessor()
       processor.prepareAssistantMessage()

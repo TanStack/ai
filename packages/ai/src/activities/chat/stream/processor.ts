@@ -3096,7 +3096,11 @@ export class StreamProcessor {
       target.id ?? undefined,
       !target.create,
     )
-    const stepId = state.currentThinkingStepId ?? chunk.entityId
+    const stepId =
+      state.currentThinkingStepId !== null &&
+      state.currentThinkingStepId !== chunk.entityId
+        ? chunk.entityId
+        : (state.currentThinkingStepId ?? chunk.entityId)
     this.rememberThinking(messageId, stepId, chunk.entityId)
     this.mergeMessageMetadata(messageId, chunk.metadata)
     state.thinkingStepSignatures.set(stepId, encryptedValue)

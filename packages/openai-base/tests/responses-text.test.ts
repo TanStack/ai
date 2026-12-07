@@ -4687,6 +4687,82 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       )
     })
 
+    it('preserves an open active reasoning item that omits output_item.added and only streams deltas', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-delta-only-active',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          output_index: 1,
+          item_id: 'rs_B',
+          delta: 'thinking B',
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-delta-only-active',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_A',
+                encrypted_content: 'enc-A',
+                summary: [],
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_B',
+                encrypted_content: 'enc-B',
+                summary: [{ type: 'summary_text', text: 'thinking B' }],
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const contentChunk = chunks.find(
+        (c) => c.type === EventType.REASONING_MESSAGE_CONTENT,
+      )
+      expect(contentChunk).toBeDefined()
+      const messageIdB =
+        contentChunk?.type === EventType.REASONING_MESSAGE_CONTENT
+          ? contentChunk.messageId
+          : undefined
+
+      const encryptedValues = chunks.filter(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      expect(encryptedValues).toHaveLength(2)
+
+      const sigForB = encryptedValues.find((c) => c.entityId === messageIdB)
+      const sigForA = encryptedValues.find((c) => c.entityId !== messageIdB)
+      expect(sigForB?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_B', encrypted_content: 'enc-B' }),
+      )
+      expect(sigForA?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_A', encrypted_content: 'enc-A' }),
+      )
+    })
+
     it('replays distinct ciphertexts through chat() when item A defers ciphertext and item B already has ciphertext', async () => {
       const firstTurn = [
         {
