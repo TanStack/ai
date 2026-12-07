@@ -1006,6 +1006,16 @@ const SEED_AUDIO_1_0 = {
   },
 } as const satisfies ModelMeta
 
+// Seed TTS 3.0 is a different endpoint from Seed Audio 1.0:
+// `POST /api/v3/text-to-speech/{voice_id}/streaming`, with the id as `model_id`.
+const DOLA_SEED_TTS_3_0 = {
+  name: 'dola-seed-tts-3.0',
+  supports: {
+    input: ['text'],
+    output: ['audio'],
+  },
+} as const satisfies ModelMeta
+
 // Seed Speech ASR is endpoint-addressed: `POST /api/v3/auc/bigmodel/recognize/
 // flash` selects the model through the `X-Api-Resource-Id` header
 // (`volc.seedasr.auc_turbo`) and takes no `model` field in the body. This
@@ -1025,7 +1035,10 @@ const SEED_ASR = {
  * Note: TTS runs on `voice.ap-southeast-1.bytepluses.com` with an
  * `X-Api-Key` header and a *different* API key from Ark.
  */
-export const BYTEPLUS_TTS_MODELS = [SEED_AUDIO_1_0.name] as const
+export const BYTEPLUS_TTS_MODELS = [
+  DOLA_SEED_TTS_3_0.name,
+  SEED_AUDIO_1_0.name,
+] as const
 
 /**
  * All supported Seed Speech transcription model identifiers.

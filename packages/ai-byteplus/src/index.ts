@@ -54,7 +54,13 @@ export {
   createBytePlusSpeech,
   toSpeechRate,
 } from './adapters/tts'
+export {
+  BYTEPLUS_DEFAULT_TTS_3_VOICE,
+  BYTEPLUS_TTS_3_MODEL,
+} from './audio/tts-3'
 export type {
+  BytePlusTTS3ProviderOptions,
+  BytePlusTTSModelProviderOptionsByName,
   BytePlusTTSProviderOptions,
   BytePlusTTSResult,
   BytePlusTTSVoice,
@@ -78,6 +84,10 @@ export type {
   BytePlusASRResult,
   BytePlusASRUtterance,
   BytePlusASRWord,
+  BytePlusTTS3AudioFormat,
+  BytePlusTTS3Request,
+  BytePlusTTS3StreamEvent,
+  BytePlusTTS3VoiceSettings,
   BytePlusTTSAudioConfig,
   BytePlusTTSAudioFormat,
   BytePlusTTSCreateRequest,
