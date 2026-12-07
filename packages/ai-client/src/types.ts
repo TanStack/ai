@@ -1079,6 +1079,11 @@ export interface ChatClientBaseOptions<
    * Initial resumable run state, useful when rehydrating a persisted client
    * after a full page reload. This restores the client-side interrupt
    * descriptors needed to send AG-UI resume entries.
+   *
+   * A snapshot with a `runId` and no pending interrupts seeds an in-flight
+   * run: the client starts as loading, and `attach()` rejoins the run. With
+   * `persistence: true`, `attach()` loads the thread from the server first
+   * and rejoins the run only if the server reports it as active.
    */
   initialResumeSnapshot?: ChatResumeSnapshot
 
