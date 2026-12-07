@@ -1,5 +1,14 @@
 # @tanstack/ai-optimize-evals
 
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [[`1c98496`](https://github.com/TanStack/ai/commit/1c984967a9a8f0c6428f193ce27bae5e81e9dcb2)]:
+  - @tanstack/ai-gemini@1.4.1
+  - @tanstack/ai-code-mode@1.2.2
+  - @tanstack/ai-optimize@0.1.0
+
 ## 0.0.5
 
 ### Patch Changes
