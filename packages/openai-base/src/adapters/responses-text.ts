@@ -1774,6 +1774,15 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
     }
 
+    const flushHeldReasoningSignatures =
+      function* (): Generator<AdapterYieldChunk> {
+        for (const entry of closedReasoning) {
+          if (!entry.emittedSignature) {
+            yield* emitReasoningSignature(entry)
+          }
+        }
+      }
+
     const finalizeReasoning = function* (
       responseOutput: Array<unknown>,
       openUnseen: boolean,
@@ -1849,13 +1858,33 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         if (entry) claimActive(idx, entry)
       }
 
+      // Close any still-open reasoning message before processing unseen items
+      // so an earlier unseen item in `response.output` cannot mutate a
+      // reserved `activeReasoning` entry or nest a second open reasoning span.
+      let activeMatchedIdx: number | undefined
+      if (activeReasoning) {
+        for (const [idx, entry] of matched.entries()) {
+          if (entry === activeReasoning) {
+            activeMatchedIdx = idx
+            const matchedItem = reasoningItems[idx]
+            if (matchedItem) {
+              applyReasoningItem(
+                activeReasoning,
+                matchedItem.parsed,
+                matchedItem.outputIndex,
+              )
+            }
+            break
+          }
+        }
+        yield* closeReasoning(true)
+      }
+
       for (const [idx, { outputIndex, parsed }] of reasoningItems.entries()) {
+        if (idx === activeMatchedIdx) continue
         const entry = matched.get(idx)
         if (entry) {
-          if (entry === activeReasoning) {
-            applyReasoningItem(entry, parsed, outputIndex)
-            yield* closeReasoning(true)
-          } else if (!entry.emittedSignature) {
+          if (!entry.emittedSignature) {
             applyReasoningItem(entry, parsed, outputIndex)
             yield* emitReasoningSignature(entry)
           }
@@ -1865,15 +1894,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         }
       }
 
-      if (activeReasoning) {
-        yield* closeReasoning(true)
-      }
-
-      for (const entry of closedReasoning) {
-        if (!entry.emittedSignature) {
-          yield* emitReasoningSignature(entry)
-        }
-      }
+      yield* flushHeldReasoningSignatures()
     }
 
     // A stateless stream (the ChatGPT plan route) can stream a tool call, then
@@ -2039,6 +2060,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             chunk.type === 'response.failed' ||
             chunk.type === 'response.incomplete'
           ) {
+            yield* flushHeldReasoningSignatures()
             const usage = this.responsesTokenUsage(
               chunk.response.usage,
               chunk.response,
@@ -2910,6 +2932,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         }
 
         if (chunk.type === 'error') {
+          yield* flushHeldReasoningSignatures()
           // Conditional `code` spread keeps the wire shape spec-compliant
           // under `exactOptionalPropertyTypes` (see chatStream catch).
           const providerCode = chunk.code ?? undefined
@@ -2943,6 +2966,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
 
       if (pendingRunError) {
+        yield* flushHeldReasoningSignatures()
         yield pendingRunError
         return
       }
@@ -2986,6 +3010,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           source: `${this.name}.processStreamChunks`,
         })
       }
+      // Flush any reasoning signatures held from completed items before
+      // yielding the terminal RUN_ERROR.
+      yield* flushHeldReasoningSignatures()
       // A held refusal wins over a later stream error. A caller abort stays
       // an abort.
       if (pendingRunError && !this.isAbortError(error)) {
