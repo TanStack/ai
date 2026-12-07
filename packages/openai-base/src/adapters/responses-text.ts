@@ -1842,19 +1842,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
 
       // Pass 3: unkeyed reasoning (streamed deltas without output_item events).
+      // Pair in stream order: closed entries came before the active one.
+      const streamOrder = activeReasoning
+        ? [...closedReasoning, activeReasoning]
+        : closedReasoning
       for (const [idx] of reasoningItems.entries()) {
         if (matched.has(idx)) continue
-        if (
-          activeReasoning &&
-          !usedEntries.has(activeReasoning) &&
-          !activeReasoning.itemId
-        ) {
-          claimActive(idx, activeReasoning)
-          continue
-        }
-        const entry = closedReasoning.find(
-          (e) => !usedEntries.has(e) && !e.itemId,
-        )
+        const entry = streamOrder.find((e) => !usedEntries.has(e) && !e.itemId)
         if (entry) claimActive(idx, entry)
       }
 

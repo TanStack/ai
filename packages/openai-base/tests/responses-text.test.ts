@@ -4352,6 +4352,75 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       ).toEqual([{ id: 'rs_b', encrypted_content: 'enc-b' }])
     })
 
+    it('pairs unkeyed reasoning with terminal items in stream order', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-uk',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        { type: 'response.reasoning_text.delta', delta: 'first' },
+        { type: 'response.output_text.delta', delta: 'hi' },
+        { type: 'response.reasoning_text.delta', delta: 'second' },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-uk',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_1',
+                summary: [],
+                encrypted_content: 'enc-1',
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_2',
+                summary: [],
+                encrypted_content: 'enc-2',
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const messageFor = (delta: string) =>
+        chunks.flatMap((c) =>
+          c.type === EventType.REASONING_MESSAGE_CONTENT && c.delta === delta
+            ? [c.messageId]
+            : [],
+        )[0]
+      const signatureOf = (messageId: string | undefined) =>
+        chunks.flatMap((c) =>
+          c.type === EventType.REASONING_ENCRYPTED_VALUE &&
+          c.entityId === messageId
+            ? [JSON.parse(c.encryptedValue)]
+            : [],
+        )
+      expect(signatureOf(messageFor('first'))).toEqual([
+        { id: 'rs_1', encrypted_content: 'enc-1' },
+      ])
+      expect(signatureOf(messageFor('second'))).toEqual([
+        { id: 'rs_2', encrypted_content: 'enc-2' },
+      ])
+    })
+
     it('emits one REASONING_ENCRYPTED_VALUE when encrypted_content arrives only on response.completed', async () => {
       setupMockResponsesClient([
         {
