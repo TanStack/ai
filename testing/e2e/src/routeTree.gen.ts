@@ -84,6 +84,7 @@ import { Route as ApiArktypeToolWireRouteImport } from './routes/api.arktype-too
 import { Route as ApiAudioRouteImport } from './routes/api.audio'
 import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-openai-wire'
 import { Route as ApiBedrockConverseCacheRouteImport } from './routes/api.bedrock-converse-cache'
+import { Route as ApiBedrockConverseIncompleteStreamRouteImport } from './routes/api.bedrock-converse-incomplete-stream'
 import { Route as ApiBedrockConverseTruncatedToolCallRouteImport } from './routes/api.bedrock-converse-truncated-tool-call'
 import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-rerank'
 import { Route as ApiByokChatRouteImport } from './routes/api.byok-chat'
@@ -653,6 +654,12 @@ const ApiBedrockConverseCacheRoute = ApiBedrockConverseCacheRouteImport.update({
   path: '/api/bedrock-converse-cache',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBedrockConverseIncompleteStreamRoute =
+  ApiBedrockConverseIncompleteStreamRouteImport.update({
+    id: '/api/bedrock-converse-incomplete-stream',
+    path: '/api/bedrock-converse-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiBedrockConverseTruncatedToolCallRoute =
   ApiBedrockConverseTruncatedToolCallRouteImport.update({
     id: '/api/bedrock-converse-truncated-tool-call',
@@ -1676,6 +1683,7 @@ export interface FileRoutesByFullPath {
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
+  '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -1932,6 +1940,7 @@ export interface FileRoutesByTo {
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
+  '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2189,6 +2198,7 @@ export interface FileRoutesById {
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
+  '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2447,6 +2457,7 @@ export interface FileRouteTypes {
     | '/api/audio'
     | '/api/azure-openai-wire'
     | '/api/bedrock-converse-cache'
+    | '/api/bedrock-converse-incomplete-stream'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -2703,6 +2714,7 @@ export interface FileRouteTypes {
     | '/api/audio'
     | '/api/azure-openai-wire'
     | '/api/bedrock-converse-cache'
+    | '/api/bedrock-converse-incomplete-stream'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -2959,6 +2971,7 @@ export interface FileRouteTypes {
     | '/api/audio'
     | '/api/azure-openai-wire'
     | '/api/bedrock-converse-cache'
+    | '/api/bedrock-converse-incomplete-stream'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3216,6 +3229,7 @@ export interface RootRouteChildren {
   ApiAudioRoute: typeof ApiAudioRouteWithChildren
   ApiAzureOpenaiWireRoute: typeof ApiAzureOpenaiWireRoute
   ApiBedrockConverseCacheRoute: typeof ApiBedrockConverseCacheRoute
+  ApiBedrockConverseIncompleteStreamRoute: typeof ApiBedrockConverseIncompleteStreamRoute
   ApiBedrockConverseTruncatedToolCallRoute: typeof ApiBedrockConverseTruncatedToolCallRoute
   ApiBedrockRerankRoute: typeof ApiBedrockRerankRoute
   ApiByokChatRoute: typeof ApiByokChatRoute
@@ -3918,6 +3932,13 @@ declare module '@tanstack/react-router' {
       path: '/api/bedrock-converse-cache'
       fullPath: '/api/bedrock-converse-cache'
       preLoaderRoute: typeof ApiBedrockConverseCacheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bedrock-converse-incomplete-stream': {
+      id: '/api/bedrock-converse-incomplete-stream'
+      path: '/api/bedrock-converse-incomplete-stream'
+      fullPath: '/api/bedrock-converse-incomplete-stream'
+      preLoaderRoute: typeof ApiBedrockConverseIncompleteStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/bedrock-converse-truncated-tool-call': {
@@ -5311,6 +5332,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAudioRoute: ApiAudioRouteWithChildren,
   ApiAzureOpenaiWireRoute: ApiAzureOpenaiWireRoute,
   ApiBedrockConverseCacheRoute: ApiBedrockConverseCacheRoute,
+  ApiBedrockConverseIncompleteStreamRoute:
+    ApiBedrockConverseIncompleteStreamRoute,
   ApiBedrockConverseTruncatedToolCallRoute:
     ApiBedrockConverseTruncatedToolCallRoute,
   ApiBedrockRerankRoute: ApiBedrockRerankRoute,
