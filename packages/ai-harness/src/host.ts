@@ -1781,6 +1781,11 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
   /** The sessions of `sessions` that finished opening, by key. */
   const live = new Map<string, SessionImpl>()
   /**
+   * The session instance of each key in `sessions`, also while `open()`
+   * still runs. A later open with `secrets` registers them here at once.
+   */
+  const pending = new Map<string, SessionImpl>()
+  /**
    * The threads that `host.sessions.delete` purges now, by `logIdOf`. No
    * session of them opens until the purge ends, so no handle writes to a
    * thread whose data goes away.
@@ -1866,6 +1871,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
     if (live.get(key) !== session) return
     live.delete(key)
     sessions.delete(key)
+    if (pending.get(key) === session) pending.delete(key)
     statuses.delete(key)
     endSweep(key)
     cancelIdle(key)
@@ -2181,6 +2187,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
             )
           }),
       })
+      pending.set(key, created)
       // A session under this key may still close: it lets go of the thread
       // first.
       const closed = closing.get(key) ?? Promise.resolve()
@@ -2203,22 +2210,17 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
               sessions.delete(key)
               statuses.delete(key)
             }
+            if (pending.get(key) === created) pending.delete(key)
             dropHold(key)
             throw error
           },
         )
       sessions.set(key, session)
     } else if (secrets !== undefined) {
-      // The map keeps this promise. A replacement would look like a new
-      // session to the open that is in flight, and that open would not
-      // register itself.
-      const liveSession = session
-      void liveSession.then(
-        (opened) => {
-          void opened.addSecrets(secrets)
-        },
-        () => undefined,
-      )
+      // Register on the instance now. Waiting for the opening promise
+      // would let setup and recovery emit the values first.
+      const target = pending.get(key) ?? live.get(key)
+      if (target) void target.addSecrets(secrets)
     }
     // The key names the harness, so the session is a session of `harness`.
     // A map of sessions cannot carry a harness type per key.

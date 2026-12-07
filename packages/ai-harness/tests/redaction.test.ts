@@ -21,7 +21,7 @@ import { createHarnessHandler } from '../src/server'
 import { scrubbedBy } from '../src/session/harness-session'
 import { hostBackend } from '../src/first-party/coding/backend'
 import { workspaceTools } from '../src/first-party/coding/workspace'
-import { mockAdapter, text, toolCall } from './helpers'
+import { gate, mockAdapter, text, toolCall } from './helpers'
 import type { AnyTool, ChatMiddlewareConfig } from '@tanstack/ai'
 import type { Reply } from './helpers'
 import type { WorkspaceBackend } from '../src/first-party/coding/backend'
@@ -296,6 +296,49 @@ describe('the edges of a session', () => {
     for (const part of ['aaa111', 'bbb222', 'ccc333', 'ddd444']) {
       expect(stored).not.toContain(part)
     }
+    await host.close()
+  })
+
+  it('scrubs secrets a second open registers while setup still runs', async () => {
+    const FROM_AGAIN = 'from-pending-secret-eee555'
+    const leaked = createPluginEvent<{ token: string }>('test/pending-secret')
+    const started = gate()
+    const hold = gate()
+    const echo = definePlugin({
+      name: 'test/pending-secrets',
+      setup: async (ctx) => {
+        started.open()
+        await hold.opened
+        ctx.emit(leaked, { token: FROM_AGAIN })
+        return {}
+      },
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({ persistence })
+    const harness = defineHarness({
+      name: 'test/redaction-pending',
+      adapter: mockAdapter([() => text('done')]).adapter,
+      plugins: () => [echo],
+    })
+    const first = host.open(harness, { threadId: THREAD, user: ada })
+    await started.opened
+    const second = host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+    // Let the second open register secrets before setup emits.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hold.open()
+    await first
+    await second
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('harness.plugin.event')
+    expect(stored).not.toContain('eee555')
     await host.close()
   })
 
