@@ -40,8 +40,9 @@ const files = {
   report: join(temp, 'coverage-report.md'),
 }
 
-// The first line of the report marks the PR comment on GitHub. The surface card does not need it.
-const reportMarker = '<!-- coverage-report -->\n'
+// The report starts with the marker of the PR comment on GitHub and a `## Coverage` heading.
+// The surface card has its own title, so it needs neither.
+const reportMarker = /^<!-- coverage-report -->\n(## Coverage\n\n)?/
 
 // Coverage runs no browser. An old base commit can still have the `playwright install` postinstall
 // of testing/e2e, so turn it off before the install, as pr.yml does.
