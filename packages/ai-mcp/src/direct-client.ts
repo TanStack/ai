@@ -3,6 +3,7 @@ import type { InferToolInput, InferToolOutput } from '@tanstack/ai'
 import { createServerToolContext } from './server/context'
 import { optionsOfServer } from './server/registry'
 import { parseToolOutput } from './server/output'
+import { requestMetaParams } from './tools'
 import { isCallToolResult } from '@modelcontextprotocol/client'
 import type { MCPServer } from './server/create-server'
 import type { MCPResourceContext, MCPResourceRead } from './server/definitions'
@@ -95,11 +96,17 @@ export type DescriptorFromServer<TServer extends MCPServer> = {
 }
 
 // The same context shape that a spec 2026 call on the server gets.
-function directToolContext(server: object, signal: AbortSignal | undefined) {
+function directToolContext(
+  server: object,
+  signal: AbortSignal | undefined,
+  meta: Record<string, unknown> | undefined,
+) {
   return {
     context: createServerToolContext({
       era: '2026',
       sample: optionsOfServer(server)?.sample,
+      // Drop the reserved keys, like a client that sends `meta` on the wire.
+      meta: requestMetaParams(meta)._meta,
     }),
     abortSignal: signal ?? new AbortController().signal,
     emitCustomEvent() {},
@@ -135,7 +142,7 @@ type ListedPrompt = {
  * with its output schema, like the HTTP server.
  * The tool gets the spec 2026 context: `ctx.context.requestInput` throws
  * `ToolInputRequiredError`, and `ctx.context.sample` uses the server
- * `sample` option.
+ * `sample` option. `options.meta` of `callTool` is `ctx.context.meta`.
  *
  * @param server - The server object to call
  *
@@ -158,7 +165,7 @@ export function directMCPClient<const TServer extends MCPServer>(
     async callTool<const TName extends ToolNames<TServer['tools']>>(
       name: TName,
       args: InferToolInput<ToolByName<TServer['tools'], TName>>,
-      options?: { signal?: AbortSignal },
+      options?: { signal?: AbortSignal; meta?: Record<string, unknown> },
     ) {
       const tool = tools.find((item) => item.name === name)
       if (tool === undefined || tool.execute === undefined) {
@@ -176,7 +183,7 @@ export function directMCPClient<const TServer extends MCPServer>(
       >(tool.inputSchema, args)
       const output = await execute(
         input,
-        directToolContext(server, options?.signal),
+        directToolContext(server, options?.signal, options?.meta),
       )
       // Parse like the HTTP server does, so both return the same value.
       return (await parseToolOutput(

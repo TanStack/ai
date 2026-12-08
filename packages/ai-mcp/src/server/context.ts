@@ -34,6 +34,7 @@ export const inputDeclinedMessage = 'The user did not accept the input request.'
  * Era `2026` uses `sample` for the model result.
  * On a protocol 2026 retry, `inputAnswer` is the answer.
  * `inputDeclined` is true when the user declined or cancelled the request.
+ * `meta` is the `_meta` of the `tools/call` request.
  */
 export type ServerToolContextOptions<TAnswer, TSample> =
   | {
@@ -42,6 +43,7 @@ export type ServerToolContextOptions<TAnswer, TSample> =
       clientSample: SampleModel<TSample>
       sample?: SampleModel<TSample>
       authInfo?: AuthInfo
+      meta?: Record<string, unknown>
     }
   | {
       era: '2026'
@@ -49,6 +51,7 @@ export type ServerToolContextOptions<TAnswer, TSample> =
       inputDeclined?: boolean
       sample?: SampleModel<TSample>
       authInfo?: AuthInfo
+      meta?: Record<string, unknown>
     }
 
 /**
@@ -144,6 +147,14 @@ export function createServerToolContext<TAnswer = unknown, TSample = unknown>(
      * `createMCPClient({ server })`.
      */
     authInfo: options.authInfo,
+
+    /**
+     * The `_meta` of the `tools/call` request, for example a value that the
+     * client sent with `callTool(name, args, { meta })`. On protocol 2026,
+     * the reserved `io.modelcontextprotocol/*` keys are not in it.
+     * `undefined` when the request has no `_meta`.
+     */
+    meta: options.meta,
 
     /**
      * Asks the user for a value.

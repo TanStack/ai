@@ -15,6 +15,7 @@ import {
   resourceDefinition,
 } from '../../src/server/definitions'
 import { createMCPServer } from '../../src/server/create-server'
+import { mcpToolResult } from '../../src/server/output'
 import type { MCPHandleOptions } from '../../src/server/create-server'
 import type { MCPToolContext, SampleRequest } from '../../src/server/context'
 import { inMemoryTaskStore } from '../../src/server/stores'
@@ -1927,5 +1928,129 @@ describe('createMCPServer', () => {
 
     const response = await server.fetch(request)
     expect(response.ok).toBe(false)
+  })
+})
+
+describe('createMCPServer request _meta', () => {
+  function lookTool(seen: Array<unknown>) {
+    return toolDefinition({
+      name: 'look',
+      description: 'Keeps the request _meta',
+      inputSchema: z.object({}),
+    }).server<MCPToolContext>(async (_args, ctx) => {
+      seen.push(ctx.context.meta)
+      return 'ok'
+    })
+  }
+
+  it.each(['2025', '2026'] as const)(
+    'gives a spec %s tool the tools/call _meta on ctx.context.meta',
+    async (era) => {
+      const seen: Array<unknown> = []
+      const server = createMCPServer({
+        name: 'meta',
+        version: '1.0.0',
+        tools: [lookTool(seen)],
+      })
+
+      await withClient(server, { era }, async (client) => {
+        await client.callTool({
+          name: 'look',
+          arguments: {},
+          _meta: { 'standard-ui': { catalogs: ['basic'] } },
+        })
+      })
+
+      // On spec 2026 the SDK lifts the reserved envelope keys out first.
+      expect(seen).toEqual([{ 'standard-ui': { catalogs: ['basic'] } }])
+    },
+  )
+
+  it('gives a spec 2025 task tool the tools/call _meta', async () => {
+    const seen: Array<unknown> = []
+    const server = createMCPServer({
+      name: 'meta',
+      version: '1.0.0',
+      tools: [
+        toolDefinition({
+          name: 'slow',
+          description: 'Slow work',
+          execution: 'task',
+        }).server<MCPToolContext>(async (_args, ctx) => {
+          seen.push(ctx.context.meta)
+          return 'done'
+        }),
+      ],
+    })
+
+    await withClient(server, { era: '2025' }, async (client) => {
+      const { task } = await client.request(
+        {
+          method: 'tools/call',
+          params: {
+            name: 'slow',
+            arguments: {},
+            task: {},
+            _meta: { 'acme.dev/tenant': 't1' },
+          },
+        },
+        createTaskResult,
+      )
+      await taskResultOf(client, task.taskId)
+    })
+
+    expect(seen).toEqual([{ 'acme.dev/tenant': 't1' }])
+  })
+})
+
+describe('createMCPServer CallToolResult return', () => {
+  it('sends an mcpToolResult from a tool with an outputSchema as it is', async () => {
+    const surface = { surfaceId: 'revenue', count: 2 }
+    const server = createMCPServer({
+      name: 'result',
+      version: '1.0.0',
+      tools: [
+        toolDefinition({
+          name: 'compose',
+          description: 'Returns content blocks and structuredContent',
+          inputSchema: z.object({}),
+          outputSchema: z.object({ surfaceId: z.string(), count: z.number() }),
+        }).server(async () =>
+          mcpToolResult({
+            content: [
+              { type: 'text', text: 'Showing revenue.' },
+              {
+                type: 'resource',
+                resource: {
+                  uri: 'ui://surface/revenue',
+                  mimeType: 'application/json',
+                  text: '{}',
+                },
+              },
+            ],
+            structuredContent: surface,
+          }),
+        ),
+      ],
+    })
+
+    for (const era of ['2025', '2026'] as const) {
+      await withClient(server, { era }, async (client) => {
+        const result = await client.callTool({ name: 'compose', arguments: {} })
+        expect(result.content).toEqual([
+          { type: 'text', text: 'Showing revenue.' },
+          {
+            type: 'resource',
+            resource: {
+              uri: 'ui://surface/revenue',
+              mimeType: 'application/json',
+              text: '{}',
+            },
+          },
+        ])
+        expect(result.structuredContent).toEqual(surface)
+        expect(result.isError).not.toBe(true)
+      })
+    }
   })
 })

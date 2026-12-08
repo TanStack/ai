@@ -143,6 +143,8 @@ A template resource can take `list(ctx)`, which returns `{ resources }` for `res
 A tool reads its hooks on `ctx.context`.
 Give `.server()` the type `MCPToolContext` from `@tanstack/ai-mcp/server`.
 Then `ctx.context.requestInput` and `ctx.context.sample` type-check.
+A tool reads the `_meta` of its `tools/call` request as `ctx.context.meta`, on HTTP, on stdio, and with `createMCPClient({ server })`.
+The client sends it with `callTool(name, args, { meta })`.
 On spec 2026, `ctx.context.requestInput` throws, and the handler returns `input_required`.
 The client runs the tool again with the answer.
 Code before `requestInput` runs on each call, so it can run more than once.
@@ -250,6 +252,8 @@ Pass `setup: (server, context) => {}` to `createMCPServer` to change each SDK `M
 
 A tool with no `outputSchema` can return an MCP `CallToolResult`.
 The server sends it as is: its content blocks, its `structuredContent`, and its `isError`.
+A tool with an `outputSchema` returns `mcpToolResult({ content, structuredContent })` from `@tanstack/ai-mcp/server`, with no cast.
+`structuredContent` must have the output type. Use it only in a tool that an MCP server serves: `chat()` rejects a `CallToolResult` output.
 
 ### Spec 2025 on a host with many instances
 

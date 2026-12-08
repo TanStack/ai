@@ -36,6 +36,8 @@ if (process.env[childEnv] === '1') {
   startFlakyStreamServer()
 } else if (process.env[childEnv] === 'auth') {
   startAuthServer()
+} else if (process.env[childEnv] === 'meta') {
+  startMetaServer()
 } else {
   describe('serveMCPStdio', () => {
     it('lists and calls the tool for a spec 2025 stdio client', async () => {
@@ -60,6 +62,17 @@ if (process.env[childEnv] === '1') {
       expect(result.content).toEqual([{ type: 'text', text: 'hi' }])
       expect(result.stderr).toContain('stream open 2')
     }, 60000)
+
+    it.each(['2025', '2026'] as const)(
+      'gives the tool the tools/call _meta for a spec %s stdio client',
+      async (era) => {
+        const content = await metaOverStdio(era)
+        expect(content).toEqual([
+          { type: 'text', text: '{"standard-ui":{"catalogs":["basic"]}}' },
+        ])
+      },
+      60000,
+    )
 
     it('answers with a JSON-RPC error when the server returns an empty 401', async () => {
       // A pinned 2026 client reports any discover failure as a version
@@ -106,6 +119,24 @@ function startFlakyStreamServer() {
       return server.fetch(request)
     },
   })
+}
+
+// The tool answers with the request `_meta` it got, as JSON.
+function startMetaServer() {
+  const server = createMCPServer({
+    name: 'weather',
+    version: '1.0.0',
+    tools: [
+      toolDefinition({
+        name: 'look',
+        description: 'Returns the request _meta',
+        inputSchema: z.object({}),
+      }).server<MCPToolContext>(async (_args, ctx) =>
+        JSON.stringify(ctx.context.meta ?? null),
+      ),
+    ],
+  })
+  serveMCPStdio(server)
 }
 
 function askTool() {
@@ -217,6 +248,43 @@ async function askOverStdio() {
     const detail =
       error instanceof Error ? error.message : 'The stdio client failed.'
     throw new Error(`${detail}\n${stderrChunks.join('')}`)
+  } finally {
+    try {
+      await client.close()
+    } catch {
+      // close rejects when connect did not finish.
+    }
+  }
+}
+
+async function metaOverStdio(era: '2025' | '2026') {
+  const testFile = fileURLToPath(import.meta.url)
+  const packageRoot = fileURLToPath(new URL('../..', import.meta.url))
+  const stderrChunks: Array<string> = []
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: ['--import', 'jiti/register', testFile],
+    cwd: packageRoot,
+    env: { [childEnv]: 'meta' },
+    stderr: 'pipe',
+  })
+  transport.stderr?.on('data', (chunk) => {
+    stderrChunks.push(chunkText(chunk))
+  })
+  const client = clientFor(era)
+  try {
+    await client.connect(transport)
+    const looked = await client.callTool({
+      name: 'look',
+      arguments: {},
+      _meta: { 'standard-ui': { catalogs: ['basic'] } },
+    })
+    return looked.content
+  } catch (error) {
+    const detail =
+      error instanceof Error ? error.message : 'The stdio client failed.'
+    throw new Error(`${detail}
+${stderrChunks.join('')}`)
   } finally {
     try {
       await client.close()

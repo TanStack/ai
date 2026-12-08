@@ -69,6 +69,30 @@ describe('createMCPClient({ server })', () => {
     expect(await client.callTool('draft', {})).toBe('from-sample')
   })
 
+  it('gives the tool the callTool meta on ctx.context.meta', async () => {
+    const seen: Array<unknown> = []
+    const server = createMCPServer({
+      name: 'meta',
+      version: '1.0.0',
+      tools: [
+        toolDefinition({
+          name: 'look',
+          description: 'Keeps the request _meta',
+          inputSchema: z.object({}),
+        }).server<MCPToolContext>(async (_args, ctx) => {
+          seen.push(ctx.context.meta)
+          return 'ok'
+        }),
+      ],
+    })
+    const client = await createMCPClient({ server })
+
+    await client.callTool('look', {}, { meta: { 'standard-ui': { v: 1 } } })
+    await client.callTool('look', {})
+
+    expect(seen).toEqual([{ 'standard-ui': { v: 1 } }, undefined])
+  })
+
   it('rejects args that do not match the input schema', async () => {
     const client = await createMCPClient({ server: contextServer() })
     const loose = client as {

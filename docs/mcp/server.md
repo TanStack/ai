@@ -266,6 +266,48 @@ Rules for `setup`:
 
 To call the method from a client, see [Extension methods](../tools/mcp-manual#extension-methods).
 
+### Read the request meta in a tool
+
+A tool reads the `_meta` of its `tools/call` request as `ctx.context.meta`. Give `.server()` the type `MCPToolContext`:
+
+```ts
+import { toolDefinition } from '@tanstack/ai'
+import type { MCPToolContext } from '@tanstack/ai-mcp/server'
+import { z } from 'zod'
+
+export const search = toolDefinition({
+  name: 'search',
+  description: 'Search the invoices of the tenant',
+  inputSchema: z.object({ query: z.string() }),
+}).server<MCPToolContext>(async ({ query }, ctx) => {
+  const tenantId = ctx.context.meta?.['acme.com/tenantId']
+  return `Results for ${query} in ${String(tenantId)}`
+})
+```
+
+The client sends the `_meta` with `callTool`:
+
+```ts
+import { createMCPClient } from '@tanstack/ai-mcp'
+import type { server } from '../src/mcp-server'
+
+const client = await createMCPClient<typeof server>({
+  transport: { type: 'http', url: 'https://mcp.example.com/api/mcp' },
+})
+await client.callTool(
+  'search',
+  { query: 'invoices' },
+  { meta: { 'acme.com/tenantId': 'tenant-42' } },
+)
+```
+
+- It works over HTTP, over stdio, and with `createMCPClient({ server })`.
+- The value is `undefined` when the request has no `_meta`.
+- On spec 2026, the reserved `io.modelcontextprotocol/*` keys are not in it.
+- A tool with `execution: 'task'` gets it too.
+
+For more about `meta` on the client, see [Send request context](../tools/mcp-manual#send-request-context).
+
 ### Shape the result yourself
 
 By default, the server shapes the tool result for you:
@@ -299,6 +341,42 @@ export const countNotes = toolDefinition({
 
 The first block is a short summary for the model. The second block is the data.
 
+A tool with an `outputSchema` can also return a `CallToolResult`. Wrap it in `mcpToolResult`, so `.server()` accepts it. `structuredContent` must have the output type:
+
+```ts
+import { toolDefinition } from '@tanstack/ai'
+import { mcpToolResult } from '@tanstack/ai-mcp/server'
+import { z } from 'zod'
+import { db } from './db'
+
+export const listNotes = toolDefinition({
+  name: 'list_notes',
+  description: 'List the notes',
+  inputSchema: z.object({}),
+  outputSchema: z.object({ count: z.number() }),
+}).server(async () => {
+  const notes = await db.notes.list()
+  return mcpToolResult({
+    content: [
+      { type: 'text', text: `${notes.length} notes.` },
+      {
+        type: 'resource',
+        resource: {
+          uri: 'notes://all',
+          mimeType: 'application/json',
+          text: JSON.stringify(notes),
+        },
+      },
+    ],
+    structuredContent: { count: notes.length },
+  })
+})
+```
+
+The server sends the result as it is. A typed client still gets `structuredContent` as `{ count: number }`.
+
+Use `mcpToolResult` only in a tool that an MCP server serves. `chat()` checks the output with the `outputSchema`, and a `CallToolResult` fails that check.
+
 ### Fixed lists and subscriptions
 
 `createMCPServer` serves fixed lists of tools, resources, and prompts. As a result:
@@ -331,5 +409,6 @@ This client opens no connection. It calls the tool function directly and returns
 - The server `auth` option does not run.
 - The client has no `tools()`, so you cannot pass it to `chat()`.
 - A tool gets the spec 2026 context. `ctx.context.requestInput` throws, and `ctx.context.sample` uses the `sample` option of the server.
+- `callTool(name, args, { meta })` puts `meta` on the tool `ctx.context.meta`.
 - `callTool` parses the output with the tool `outputSchema`, the same as the HTTP server.
 - `readResource(uri, context)` puts `context` on the resource `ctx.context`. Without it, `ctx.context` is `{}`.

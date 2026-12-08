@@ -566,7 +566,13 @@ function registerServerTool(
         }
       }
       if (asTask) {
-        return runTaskTool(tool, parsedArgs, input, sdkCtx.http?.authInfo)
+        return runTaskTool(
+          tool,
+          parsedArgs,
+          input,
+          sdkCtx.http?.authInfo,
+          sdkCtx.mcpReq._meta,
+        )
       }
       const ctx = toolCallContext(
         input.era,
@@ -632,13 +638,20 @@ async function runTaskTool(
     appContext: AppContext
   },
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
 ) {
   const handle = await startTask(
     (signal) =>
       runTool(
         tool,
         args,
-        taskContext(input.options.sample, authInfo, input.appContext, signal),
+        taskContext(
+          input.options.sample,
+          authInfo,
+          meta,
+          input.appContext,
+          signal,
+        ),
       ),
     {
       store: input.taskStore,
@@ -664,6 +677,7 @@ async function runTaskTool(
 function taskContext(
   sample: MCPServerOptions['sample'],
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
   appContext: AppContext,
   signal: AbortSignal,
 ) {
@@ -671,6 +685,7 @@ function taskContext(
     context: {
       ...appContext(),
       authInfo,
+      meta,
       async requestInput(_request: ToolInputRequest): Promise<never> {
         throw new Error(
           'ctx.context.requestInput is not supported in an execution: "task" tool.',
@@ -716,6 +731,8 @@ function toolCallContext(
   appContext: AppContext,
 ) {
   const authInfo = sdkCtx.http?.authInfo
+  // The SDK lifts the reserved spec 2026 envelope keys out of `_meta`.
+  const meta = sdkCtx.mcpReq._meta
   const hooks =
     era === '2025'
       ? createServerToolContext({
@@ -736,6 +753,7 @@ function toolCallContext(
             : (request) => askClientToSample(sdkCtx, request),
           sample,
           authInfo,
+          meta,
         })
       : createServerToolContext({
           era: '2026',
@@ -743,6 +761,7 @@ function toolCallContext(
           inputDeclined: inputDeclined(sdkCtx),
           sample,
           authInfo,
+          meta,
         })
   // The hooks win over a same-named value from `handle` options.
   return {
