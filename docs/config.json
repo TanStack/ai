@@ -715,7 +715,7 @@
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "MCP Type Generation",
@@ -750,7 +750,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-11-16"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Serve Resources and Prompts",
