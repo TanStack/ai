@@ -252,8 +252,6 @@ Pass `setup: (server, context) => {}` to `createMCPServer` to change each SDK `M
 
 A tool with no `outputSchema` can return an MCP `CallToolResult`.
 The server sends it as is: its content blocks, its `structuredContent`, and its `isError`.
-A tool with an `outputSchema` returns `mcpToolResult({ content, structuredContent })` from `@tanstack/ai-mcp/server`, with no cast.
-`structuredContent` must have the output type. Use it only in a tool that an MCP server serves: `chat()` rejects a `CallToolResult` output.
 
 ### Spec 2025 on a host with many instances
 

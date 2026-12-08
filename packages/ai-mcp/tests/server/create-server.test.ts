@@ -15,7 +15,6 @@ import {
   resourceDefinition,
 } from '../../src/server/definitions'
 import { createMCPServer } from '../../src/server/create-server'
-import { mcpToolResult } from '../../src/server/output'
 import type { MCPHandleOptions } from '../../src/server/create-server'
 import type { MCPToolContext, SampleRequest } from '../../src/server/context'
 import { inMemoryTaskStore } from '../../src/server/stores'
@@ -2000,57 +1999,5 @@ describe('createMCPServer request _meta', () => {
     })
 
     expect(seen).toEqual([{ 'acme.dev/tenant': 't1' }])
-  })
-})
-
-describe('createMCPServer CallToolResult return', () => {
-  it('sends an mcpToolResult from a tool with an outputSchema as it is', async () => {
-    const surface = { surfaceId: 'revenue', count: 2 }
-    const server = createMCPServer({
-      name: 'result',
-      version: '1.0.0',
-      tools: [
-        toolDefinition({
-          name: 'compose',
-          description: 'Returns content blocks and structuredContent',
-          inputSchema: z.object({}),
-          outputSchema: z.object({ surfaceId: z.string(), count: z.number() }),
-        }).server(async () =>
-          mcpToolResult({
-            content: [
-              { type: 'text', text: 'Showing revenue.' },
-              {
-                type: 'resource',
-                resource: {
-                  uri: 'ui://surface/revenue',
-                  mimeType: 'application/json',
-                  text: '{}',
-                },
-              },
-            ],
-            structuredContent: surface,
-          }),
-        ),
-      ],
-    })
-
-    for (const era of ['2025', '2026'] as const) {
-      await withClient(server, { era }, async (client) => {
-        const result = await client.callTool({ name: 'compose', arguments: {} })
-        expect(result.content).toEqual([
-          { type: 'text', text: 'Showing revenue.' },
-          {
-            type: 'resource',
-            resource: {
-              uri: 'ui://surface/revenue',
-              mimeType: 'application/json',
-              text: '{}',
-            },
-          },
-        ])
-        expect(result.structuredContent).toEqual(surface)
-        expect(result.isError).not.toBe(true)
-      })
-    }
   })
 })

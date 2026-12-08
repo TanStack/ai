@@ -1,7 +1,6 @@
 export { createMCPServer } from './create-server'
 export type { MCPHandleOptions, MCPServer } from './create-server'
 export { promptDefinition, resourceDefinition } from './definitions'
-export { mcpToolResult } from './output'
 export type {
   MCPResourceContext,
   MCPResourceList,

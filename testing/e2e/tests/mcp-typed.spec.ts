@@ -284,9 +284,7 @@ test.describe('mcp: createMCPServer with auth, output schema, and a task', () =>
     })
   })
 
-  test('a tool reads the tools/call _meta and returns a whole CallToolResult', async ({
-    request,
-  }) => {
+  test('a tool reads the tools/call _meta on ctx.meta', async ({ request }) => {
     const url = '/api/mcp-typed-server?stateless'
     const opened = await request.post(url, legacyPost(initialize))
     expect(opened.ok(), await opened.text()).toBe(true)
@@ -306,17 +304,6 @@ test.describe('mcp: createMCPServer with auth, output schema, and a task', () =>
     )
     const result = rpcResult(await called.text())
     expect(result.isError).not.toBe(true)
-    expect(result.content).toEqual([
-      { type: 'text', text: 'Renderer cards' },
-      {
-        type: 'resource',
-        resource: {
-          uri: 'ui://notes/view',
-          mimeType: 'text/html',
-          text: '<p>cards</p>',
-        },
-      },
-    ])
-    expect(result.structuredContent).toEqual({ renderer: 'cards' })
+    expect(result.content).toEqual([{ type: 'text', text: 'Renderer cards' }])
   })
 })

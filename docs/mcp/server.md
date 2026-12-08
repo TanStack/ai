@@ -341,42 +341,6 @@ export const countNotes = toolDefinition({
 
 The first block is a short summary for the model. The second block is the data.
 
-A tool with an `outputSchema` can also return a `CallToolResult`. Wrap it in `mcpToolResult`, so `.server()` accepts it. `structuredContent` must have the output type:
-
-```ts
-import { toolDefinition } from '@tanstack/ai'
-import { mcpToolResult } from '@tanstack/ai-mcp/server'
-import { z } from 'zod'
-import { db } from './db'
-
-export const listNotes = toolDefinition({
-  name: 'list_notes',
-  description: 'List the notes',
-  inputSchema: z.object({}),
-  outputSchema: z.object({ count: z.number() }),
-}).server(async () => {
-  const notes = await db.notes.list()
-  return mcpToolResult({
-    content: [
-      { type: 'text', text: `${notes.length} notes.` },
-      {
-        type: 'resource',
-        resource: {
-          uri: 'notes://all',
-          mimeType: 'application/json',
-          text: JSON.stringify(notes),
-        },
-      },
-    ],
-    structuredContent: { count: notes.length },
-  })
-})
-```
-
-The server sends the result as it is. A typed client still gets `structuredContent` as `{ count: number }`.
-
-Use `mcpToolResult` only in a tool that an MCP server serves. `chat()` checks the output with the `outputSchema`, and a `CallToolResult` fails that check.
-
 ### Fixed lists and subscriptions
 
 `createMCPServer` serves fixed lists of tools, resources, and prompts. As a result:

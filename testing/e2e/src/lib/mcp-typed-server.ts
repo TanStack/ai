@@ -3,7 +3,6 @@ import {
   OAuthError,
   OAuthErrorCode,
   createMCPServer,
-  mcpToolResult,
   promptDefinition,
   resourceDefinition,
 } from '@tanstack/ai-mcp/server'
@@ -74,7 +73,7 @@ export const typedServer = createMCPServer({
  *   the `handle` context, and lists one concrete note.
  * - `show_note` links an MCP Apps view through `metadata._meta`.
  * - `describe_view` reads `acme.com/renderer` from the `tools/call` `_meta`
- *   and returns a whole `CallToolResult` with `mcpToolResult`.
+ *   on `ctx.meta`.
  * - `setup` serves the `com.example/notes` extension with a `notes/count`
  *   method that reads the `tenant` from the `handle` context.
  */
@@ -102,24 +101,9 @@ const describeView = toolDefinition({
   name: 'describe_view',
   description: 'Describe the view for the renderer of the caller',
   inputSchema: z.object({}),
-  outputSchema: z.object({ renderer: z.string() }),
-}).server(async (_args, ctx) => {
-  const renderer = String(ctx?.meta?.['acme.com/renderer'])
-  return mcpToolResult({
-    content: [
-      { type: 'text', text: `Renderer ${renderer}` },
-      {
-        type: 'resource',
-        resource: {
-          uri: 'ui://notes/view',
-          mimeType: 'text/html',
-          text: `<p>${renderer}</p>`,
-        },
-      },
-    ],
-    structuredContent: { renderer },
-  })
-})
+}).server(
+  async (_args, ctx) => `Renderer ${String(ctx?.meta?.['acme.com/renderer'])}`,
+)
 
 export const statelessServer = createMCPServer({
   name: 'stateless-notes',
