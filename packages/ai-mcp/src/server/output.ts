@@ -3,8 +3,9 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 
 /**
  * Internal. Parses a tool output with its `outputSchema`, like chat() does,
- * so the result matches the advertised output view. A result that fails
- * the schema but that the tool built itself (`isOwnResult`) is kept.
+ * so the result matches the advertised output view. When the output is a
+ * result the tool built itself (`isOwnResult`), parses `structuredContent`
+ * with the schema and keeps the rest of the result.
  * This module loads no MCP SDK, so the direct client can use it.
  */
 export async function parseToolOutput(
@@ -14,10 +15,24 @@ export async function parseToolOutput(
 ) {
   const parsed = await validateWithStandardSchema(tool.outputSchema, output)
   if (parsed.success) return parsed.data
-  if (isOwnResult(output)) return output
-  const issues = parsed.issues.map((issue) => issue.message).join(', ')
-  throw new Error(
-    `Tool ${tool.name} returned output that does not match its outputSchema: ${issues}`,
+  if (isOwnResult(output)) {
+    const own = output as Record<string, unknown>
+    const structured = await validateWithStandardSchema(
+      tool.outputSchema,
+      own.structuredContent,
+    )
+    if (structured.success) {
+      return { ...own, structuredContent: structured.data }
+    }
+    throw outputSchemaError(tool.name, structured.issues)
+  }
+  throw outputSchemaError(tool.name, parsed.issues)
+}
+
+function outputSchemaError(name: string, issues: Array<{ message: string }>) {
+  const text = issues.map((issue) => issue.message).join(', ')
+  return new Error(
+    `Tool ${name} returned output that does not match its outputSchema: ${text}`,
   )
 }
 
