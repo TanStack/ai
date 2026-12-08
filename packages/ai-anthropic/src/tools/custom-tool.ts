@@ -27,17 +27,33 @@ export function convertCustomToolToAdapterFormat(tool: Tool): CustomToolConfig {
   const metadata =
     (tool.metadata as { cacheControl?: CacheControl | null } | undefined) || {}
 
-  const jsonSchema = (tool.inputSchema ?? {
+  const fallback = {
     type: 'object',
     properties: {},
     required: [],
-  }) as JSONSchema
-
-  const inputSchema = {
-    type: 'object' as const,
-    properties: jsonSchema.properties || null,
-    required: jsonSchema.required || null,
   }
+  // A Standard Schema (Zod and others) is converted to JSON Schema before
+  // `chat()` calls the adapter. Spreading one here would send `~standard`.
+  const plain =
+    tool.inputSchema &&
+    typeof tool.inputSchema === 'object' &&
+    !('~standard' in tool.inputSchema)
+      ? (tool.inputSchema as JSONSchema)
+      : undefined
+  const jsonSchema = (plain ?? tool.inputSchema ?? fallback) as JSONSchema
+
+  const inputSchema = plain
+    ? {
+        ...plain,
+        type: 'object' as const,
+        properties: plain.properties || null,
+        required: plain.required || null,
+      }
+    : {
+        type: 'object' as const,
+        properties: jsonSchema.properties || null,
+        required: jsonSchema.required || null,
+      }
 
   return {
     name: tool.name,

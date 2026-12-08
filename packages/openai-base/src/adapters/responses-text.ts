@@ -62,6 +62,7 @@ import type {
   ResponseFunctionWebSearch,
   ResponseInput,
   ResponseInputContent,
+  ResponseOutputItem,
   ResponseOutputMessage,
   ResponseOutputText,
   ResponseStreamEvent,
@@ -528,6 +529,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   private readonly baseFetch: Fetch | undefined
 
   /**
+   * Default `modelOptions` for every call. `chat()` merges them under the
+   * call's `modelOptions`. A key the call sets replaces the default key in
+   * full.
+   */
+
+  /**
    * `options.fetch` must be the fetch that the client uses. A `wrapFetch`
    * call wraps it.
    */
@@ -535,9 +542,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     model: TModel,
     name: string,
     client: OpenAIClientLike,
-    options: OpenAIBaseTextAdapterOptions & { fetch?: Fetch | undefined } = {},
+    options: OpenAIBaseTextAdapterOptions & {
+      fetch?: Fetch | undefined
+      defaultModelOptions?: TProviderOptions | undefined
+    } = {},
   ) {
-    super({}, model)
+    super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
     this.strictFallbackWarning = options.strictFallbackWarning ?? true
@@ -1527,11 +1537,15 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
     // AG-UI lifecycle tracking
     let hasEmittedTextMessageStart = false
-    let reasoningMessageId: string | undefined
-    let reasoningItemId: string | undefined
-    let reasoningEncryptedContent: string | undefined
-    let closedReasoningMessageId: string | undefined
-    let hasClosedReasoning = false
+    type TrackedReasoningItem = {
+      messageId: string
+      itemId?: string
+      outputIndex?: number
+      encryptedContent?: string
+      emittedSignature?: string
+    }
+    let activeReasoning: TrackedReasoningItem | undefined
+    const closedReasoning: Array<TrackedReasoningItem> = []
     // Track whether we've emitted a terminal RUN_FINISHED so the
     // end-of-stream fallback below knows to synthesise one when the upstream
     // cuts off without a response.completed event.
@@ -1625,73 +1639,256 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
     }
 
-    const openReasoning = function* (): Generator<AdapterYieldChunk> {
-      if (reasoningMessageId) return
-      reasoningMessageId = generateId(adapterName)
+    const applyReasoningItem = (
+      entry: TrackedReasoningItem,
+      parsed: { id?: string; encrypted_content?: string },
+      outputIndex?: number,
+    ) => {
+      if (parsed.id) entry.itemId = parsed.id
+      if (parsed.encrypted_content) {
+        entry.encryptedContent = parsed.encrypted_content
+      }
+      if (outputIndex !== undefined && entry.outputIndex === undefined) {
+        entry.outputIndex = outputIndex
+      }
+    }
+
+    const emitReasoningSignature = function* (
+      entry: TrackedReasoningItem,
+    ): Generator<AdapterYieldChunk> {
+      const signature = packResponsesReasoningSignature(
+        entry.itemId,
+        entry.encryptedContent,
+      )
+      if (!signature || entry.emittedSignature === signature) return
+      entry.emittedSignature = signature
+      // The signature belongs to the reasoning message, so an AG-UI client
+      // finds that message by `entityId`.
+      yield {
+        type: EventType.REASONING_ENCRYPTED_VALUE,
+        subtype: 'message' as const,
+        entityId: entry.messageId,
+        encryptedValue: signature,
+        model: emitModel(),
+        timestamp: Date.now(),
+      }
+    }
+
+    const openReasoning = function* (
+      parsed?: { id?: string; encrypted_content?: string },
+      outputIndex?: number,
+    ): Generator<AdapterYieldChunk> {
+      if (activeReasoning) {
+        if (parsed) applyReasoningItem(activeReasoning, parsed, outputIndex)
+        return
+      }
+      const messageId = generateId(adapterName)
+      activeReasoning = {
+        messageId,
+        ...(parsed?.id ? { itemId: parsed.id } : {}),
+        ...(outputIndex !== undefined ? { outputIndex } : {}),
+        ...(parsed?.encrypted_content
+          ? { encryptedContent: parsed.encrypted_content }
+          : {}),
+      }
       const timestamp = Date.now()
       const currentModel = emitModel()
       yield {
         type: EventType.REASONING_START,
-        messageId: reasoningMessageId,
+        messageId,
         model: currentModel,
         timestamp,
       }
       yield {
         type: EventType.REASONING_MESSAGE_START,
-        messageId: reasoningMessageId,
+        messageId,
         role: 'reasoning' as const,
         model: currentModel,
         timestamp,
       }
     }
 
-    const captureReasoningItem = (item: unknown) => {
-      const parsed = readReasoningItem(item)
-      if (!parsed) return
-      if (parsed.id) reasoningItemId = parsed.id
-      if (parsed.encrypted_content) {
-        reasoningEncryptedContent = parsed.encrypted_content
+    // Some streams omit text deltas and include text only in terminal output.
+    const emitTerminalText = function* (
+      responseOutput: Array<ResponseOutputItem>,
+    ): Generator<AdapterYieldChunk> {
+      const terminalText = responseOutput
+        .flatMap((item) => (item.type === 'message' ? item.content : []))
+        .filter((part) => part.type === 'output_text')
+        .map((part) => part.text)
+        .join('')
+
+      if (accumulatedContent.length === 0 && terminalText.length > 0) {
+        if (!hasEmittedTextMessageStart) {
+          hasEmittedTextMessageStart = true
+          yield {
+            type: EventType.TEXT_MESSAGE_START,
+            messageId: aguiState.messageId,
+            model: model || options.model,
+            timestamp: Date.now(),
+            role: 'assistant',
+          }
+        }
+
+        accumulatedContent = terminalText
+        hasStreamedContentDeltas = true
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT,
+          messageId: aguiState.messageId,
+          model: model || options.model,
+          timestamp: Date.now(),
+          delta: terminalText,
+          content: accumulatedContent,
+        }
       }
     }
 
-    const closeReasoning = function* (): Generator<AdapterYieldChunk> {
-      if (!reasoningMessageId || hasClosedReasoning) return
-      hasClosedReasoning = true
+    const closeReasoning = function* (
+      flushIncompleteSignature = false,
+    ): Generator<AdapterYieldChunk> {
+      if (!activeReasoning) return
+      const entry = activeReasoning
+      activeReasoning = undefined
       const timestamp = Date.now()
       const currentModel = emitModel()
-      const signature = packResponsesReasoningSignature(
-        reasoningItemId,
-        reasoningEncryptedContent,
-      )
       yield {
         type: EventType.REASONING_MESSAGE_END,
-        messageId: reasoningMessageId,
+        messageId: entry.messageId,
         model: currentModel,
         timestamp,
       }
       yield {
         type: EventType.REASONING_END,
-        messageId: reasoningMessageId,
+        messageId: entry.messageId,
         model: currentModel,
         timestamp,
       }
-      closedReasoningMessageId = reasoningMessageId
-      // The signature belongs to the reasoning message, so an AG-UI client
-      // finds that message by `entityId`.
-      if (signature) {
-        yield {
-          type: EventType.REASONING_ENCRYPTED_VALUE,
-          subtype: 'message' as const,
-          entityId: reasoningMessageId,
-          encryptedValue: signature,
-          model: currentModel,
-          timestamp,
+      closedReasoning.push(entry)
+      // Providers such as Azure OpenAI Responses / Microsoft Foundry omit
+      // `encrypted_content` on `response.output_item.done` and attach it on
+      // `response.completed`. Emit immediately once ciphertext is present;
+      // hold ID-only signatures until terminal finalization so one reasoning
+      // message never emits two conflicting REASONING_ENCRYPTED_VALUE events.
+      if (entry.encryptedContent || flushIncompleteSignature) {
+        yield* emitReasoningSignature(entry)
+      }
+    }
+
+    const flushHeldReasoningSignatures =
+      function* (): Generator<AdapterYieldChunk> {
+        for (const entry of closedReasoning) {
+          if (!entry.emittedSignature) {
+            yield* emitReasoningSignature(entry)
+          }
         }
       }
-      reasoningMessageId = undefined
-      reasoningItemId = undefined
-      reasoningEncryptedContent = undefined
-      hasClosedReasoning = false
+
+    const finalizeReasoning = function* (
+      responseOutput: Array<unknown>,
+      openUnseen: boolean,
+    ): Generator<AdapterYieldChunk> {
+      const reasoningItems: Array<{
+        outputIndex: number
+        parsed: { id?: string; encrypted_content?: string }
+      }> = []
+      for (const [outputIndex, item] of responseOutput.entries()) {
+        const parsed = readReasoningItem(item)
+        if (parsed) reasoningItems.push({ outputIndex, parsed })
+      }
+
+      const matched = new Map<number, TrackedReasoningItem>()
+      const usedEntries = new Set<TrackedReasoningItem>()
+
+      const claimActive = (
+        itemIdx: number,
+        entry: TrackedReasoningItem,
+      ): void => {
+        matched.set(itemIdx, entry)
+        usedEntries.add(entry)
+      }
+
+      // Pass 1: exact itemId match (handles stable IDs even if indices shifted).
+      for (const [idx, { parsed }] of reasoningItems.entries()) {
+        if (!parsed.id) continue
+        if (
+          activeReasoning &&
+          !usedEntries.has(activeReasoning) &&
+          activeReasoning.itemId === parsed.id
+        ) {
+          claimActive(idx, activeReasoning)
+          continue
+        }
+        const entry = closedReasoning.find(
+          (e) => !usedEntries.has(e) && e.itemId === parsed.id,
+        )
+        if (entry) claimActive(idx, entry)
+      }
+
+      // Pass 2: outputIndex match (handles rotating item IDs at the same slot).
+      for (const [idx, { outputIndex }] of reasoningItems.entries()) {
+        if (matched.has(idx)) continue
+        if (
+          activeReasoning &&
+          !usedEntries.has(activeReasoning) &&
+          activeReasoning.outputIndex === outputIndex
+        ) {
+          claimActive(idx, activeReasoning)
+          continue
+        }
+        const entry = closedReasoning.find(
+          (e) => !usedEntries.has(e) && e.outputIndex === outputIndex,
+        )
+        if (entry) claimActive(idx, entry)
+      }
+
+      // Pass 3: unkeyed reasoning (streamed deltas without output_item events).
+      // Pair in stream order: closed entries came before the active one.
+      const streamOrder = activeReasoning
+        ? [...closedReasoning, activeReasoning]
+        : closedReasoning
+      for (const [idx] of reasoningItems.entries()) {
+        if (matched.has(idx)) continue
+        const entry = streamOrder.find((e) => !usedEntries.has(e) && !e.itemId)
+        if (entry) claimActive(idx, entry)
+      }
+
+      // Close any still-open reasoning message before processing unseen items
+      // so an earlier unseen item in `response.output` cannot mutate a
+      // reserved `activeReasoning` entry or nest a second open reasoning span.
+      let activeMatchedIdx: number | undefined
+      if (activeReasoning) {
+        for (const [idx, entry] of matched.entries()) {
+          if (entry === activeReasoning) {
+            activeMatchedIdx = idx
+            const matchedItem = reasoningItems[idx]
+            if (matchedItem) {
+              applyReasoningItem(
+                activeReasoning,
+                matchedItem.parsed,
+                matchedItem.outputIndex,
+              )
+            }
+            break
+          }
+        }
+        yield* closeReasoning(true)
+      }
+
+      for (const [idx, { outputIndex, parsed }] of reasoningItems.entries()) {
+        if (idx === activeMatchedIdx) continue
+        const entry = matched.get(idx)
+        if (entry) {
+          if (!entry.emittedSignature) {
+            applyReasoningItem(entry, parsed, outputIndex)
+            yield* emitReasoningSignature(entry)
+          }
+        } else if (openUnseen) {
+          yield* openReasoning(parsed, outputIndex)
+          yield* closeReasoning(true)
+        }
+      }
+
+      yield* flushHeldReasoningSignatures()
     }
 
     // A stateless stream (the ChatGPT plan route) can stream a tool call, then
@@ -1780,14 +1977,24 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
     const emitReasoningDelta = function* (
       text: string,
+      parsed?: { id?: string; encrypted_content?: string },
+      outputIndex?: number,
     ): Generator<AdapterYieldChunk> {
       if (!text) return
-      yield* openReasoning()
-      if (!reasoningMessageId) return
+      if (
+        activeReasoning &&
+        parsed?.id &&
+        activeReasoning.itemId &&
+        activeReasoning.itemId !== parsed.id
+      ) {
+        yield* closeReasoning()
+      }
+      yield* openReasoning(parsed, outputIndex)
+      if (!activeReasoning) return
       hasStreamedReasoningDeltas = true
       yield {
         type: EventType.REASONING_MESSAGE_CONTENT,
-        messageId: reasoningMessageId,
+        messageId: activeReasoning.messageId,
         delta: text,
         model: emitModel(),
         timestamp: Date.now(),
@@ -1857,6 +2064,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             chunk.type === 'response.failed' ||
             chunk.type === 'response.incomplete'
           ) {
+            // Apply ciphertext from the terminal output first. Items with
+            // none keep their ID-only signature.
+            yield* finalizeReasoning(chunk.response.output ?? [], false)
             const usage = this.responsesTokenUsage(
               chunk.response.usage,
               chunk.response,
@@ -1885,21 +2095,31 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           hasStreamedContentDeltas = false
           hasStreamedReasoningDeltas = false
           hasEmittedTextMessageStart = false
-          reasoningMessageId = undefined
-          hasClosedReasoning = false
+          activeReasoning = undefined
+          closedReasoning.length = 0
           accumulatedContent = ''
         }
 
         // response.failed and response.incomplete are TERMINAL events for
         // the current response. Close any open AG-UI message lifecycle FIRST
         // so consumers tracking start/end pairs don't see an unbalanced
-        // TEXT_MESSAGE_START. Then surface the error and mark the run as
-        // finished so the post-loop synthetic terminal block doesn't emit
-        // a duplicate RUN_FINISHED on top of RUN_ERROR.
+        // TEXT_MESSAGE_START. Emit a single terminal event for the run.
         if (
           chunk.type === 'response.failed' ||
           chunk.type === 'response.incomplete'
         ) {
+          // A response cut off by a known limit is a finished-but-capped
+          // answer, not a failure: end it like the chat-completions adapter
+          // does for finish_reason 'length' / 'content_filter', keeping usage.
+          const cappedFinishReason =
+            chunk.type === 'response.incomplete'
+              ? chunk.response.incomplete_details?.reason ===
+                'max_output_tokens'
+                ? ('length' as const)
+                : chunk.response.incomplete_details?.reason === 'content_filter'
+                  ? ('content_filter' as const)
+                  : undefined
+              : undefined
           if (chunk.type === 'response.incomplete') {
             for (const [index, item] of (
               chunk.response.output ?? []
@@ -1908,7 +2128,15 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             }
             yield* emitProviderWebSearchCalls(undefined, true)
           }
-          yield* closeReasoning()
+          yield* finalizeReasoning(
+            chunk.type === 'response.incomplete'
+              ? (chunk.response.output ?? [])
+              : [],
+            false,
+          )
+          if (cappedFinishReason) {
+            yield* emitTerminalText(chunk.response.output ?? [])
+          }
           if (hasEmittedTextMessageStart) {
             yield {
               type: EventType.TEXT_MESSAGE_END,
@@ -1917,6 +2145,24 @@ export abstract class OpenAIBaseResponsesTextAdapter<
               timestamp: Date.now(),
             }
             hasEmittedTextMessageStart = false
+          }
+          if (cappedFinishReason) {
+            const usage = this.responsesTokenUsage(
+              chunk.response.usage,
+              chunk.response,
+            )
+            yield {
+              type: EventType.RUN_FINISHED,
+              ...(responseId ? { responseId } : {}),
+              runId: aguiState.runId,
+              threadId: aguiState.threadId,
+              model: chunk.response.model || options.model,
+              timestamp: Date.now(),
+              ...(usage && { usage }),
+              finishReason: cappedFinishReason,
+            }
+            runFinishedEmitted = true
+            return
           }
           // Coalesce error + incomplete_details into a single RUN_ERROR
           // payload — emitting two distinct events for one terminal upstream
@@ -2014,7 +2260,19 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             : typeof chunk.delta === 'string'
               ? chunk.delta
               : ''
-          yield* emitReasoningDelta(reasoningDelta)
+          const itemId =
+            'item_id' in chunk && typeof chunk.item_id === 'string'
+              ? chunk.item_id
+              : undefined
+          const outputIndex =
+            'output_index' in chunk && typeof chunk.output_index === 'number'
+              ? chunk.output_index
+              : undefined
+          yield* emitReasoningDelta(
+            reasoningDelta,
+            itemId ? { id: itemId } : undefined,
+            outputIndex,
+          )
         }
 
         // Handle reasoning summary deltas (when using reasoning.summary option)
@@ -2024,7 +2282,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         ) {
           const summaryDelta =
             typeof chunk.delta === 'string' ? chunk.delta : ''
-          yield* emitReasoningDelta(summaryDelta)
+          yield* emitReasoningDelta(
+            summaryDelta,
+            typeof chunk.item_id === 'string'
+              ? { id: chunk.item_id }
+              : undefined,
+            chunk.output_index,
+          )
         }
 
         // handle content_part added events for text, reasoning and refusals
@@ -2042,7 +2306,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             continue
           }
           if (contentPart.type === 'reasoning_text') {
-            yield* emitReasoningDelta(contentPart.text || '')
+            yield* emitReasoningDelta(
+              contentPart.text || '',
+              { id: chunk.item_id },
+              chunk.output_index,
+            )
             continue
           }
           if (
@@ -2101,7 +2369,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           // for whichever stream this content_part belongs to before yielding
           // the CONTENT chunk; the post-loop block emits the matching END.
           if (contentPart.type === 'reasoning_text') {
-            yield* emitReasoningDelta(contentPart.text || '')
+            yield* emitReasoningDelta(
+              contentPart.text || '',
+              { id: chunk.item_id },
+              chunk.output_index,
+            )
             continue
           }
           if (
@@ -2135,8 +2407,16 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             recordProviderWebSearchCall(item, chunk.output_index)
           }
           if (item.type === 'reasoning') {
-            captureReasoningItem(item)
-            yield* openReasoning()
+            const parsed = readReasoningItem(item)
+            if (
+              activeReasoning &&
+              parsed?.id &&
+              activeReasoning.itemId &&
+              activeReasoning.itemId !== parsed.id
+            ) {
+              yield* closeReasoning()
+            }
+            yield* openReasoning(parsed, chunk.output_index)
           }
           if (item.type === 'function_call' && item.id) {
             // Track the item as soon as we see it so subsequent arg deltas
@@ -2208,6 +2488,22 @@ export abstract class OpenAIBaseResponsesTextAdapter<
                 source: `${this.name}.processStreamChunks`,
                 // No metadata yet, so the `call_id` is unknown here — only the
                 // output item id the delta referenced.
+                itemId: chunk.item_id,
+                rawDelta: chunk.delta,
+              },
+            )
+            continue
+          }
+          // A delta after this call's END (from args.done or the
+          // output_item.done backstop) would reach consumers as ARGS after
+          // END, and they would append it to arguments that END already
+          // reported as complete. Drop it so the finalized arguments stand.
+          if (metadata.ended) {
+            options.logger.errors(
+              `${this.name}.processStreamChunks late function_call_arguments.delta after TOOL_CALL_END`,
+              {
+                source: `${this.name}.processStreamChunks`,
+                toolCallId: metadata.callId,
                 itemId: chunk.item_id,
                 rawDelta: chunk.delta,
               },
@@ -2309,12 +2605,36 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             recordProviderWebSearchCall(item, chunk.output_index)
           }
           if (item.type === 'reasoning') {
-            captureReasoningItem(item)
-            yield* openReasoning()
-            // One response can carry several reasoning items (reason, search,
-            // reason again). Close each one at its end, so the next item opens
-            // its own step and does not overwrite this id and encrypted_content.
-            yield* closeReasoning()
+            const parsed = readReasoningItem(item)
+            if (activeReasoning) {
+              if (parsed) {
+                applyReasoningItem(activeReasoning, parsed, chunk.output_index)
+              }
+              // One response can carry several reasoning items (reason, search,
+              // reason again). Close each one at its end, so the next item opens
+              // its own step and does not overwrite this id and encrypted_content.
+              yield* closeReasoning()
+            } else {
+              const existing =
+                (parsed?.id
+                  ? closedReasoning.find((e) => e.itemId === parsed.id)
+                  : undefined) ??
+                closedReasoning.find(
+                  (e) => e.outputIndex === chunk.output_index,
+                ) ??
+                closedReasoning.find((e) => !e.itemId && !e.emittedSignature)
+              if (existing) {
+                if (parsed) {
+                  applyReasoningItem(existing, parsed, chunk.output_index)
+                }
+                if (existing.encryptedContent && !existing.emittedSignature) {
+                  yield* emitReasoningSignature(existing)
+                }
+              } else {
+                yield* openReasoning(parsed, chunk.output_index)
+                yield* closeReasoning()
+              }
+            }
           }
           if (item.type === 'function_call' && item.id) {
             const metadata = trackedCall(
@@ -2418,68 +2738,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             }
           }
 
-          // Some Responses API streams, notably reasoning-model responses,
-          // can omit text deltas and carry the successful final text only in
-          // response.completed.output. Recover that text so consumers never
-          // observe an empty result for a successful response.
-          const completedText = responseOutput
-            .flatMap((item) => (item.type === 'message' ? item.content : []))
-            .filter((part) => part.type === 'output_text')
-            .map((part) => part.text)
-            .join('')
+          yield* emitTerminalText(responseOutput)
 
-          if (accumulatedContent.length === 0 && completedText.length > 0) {
-            if (!hasEmittedTextMessageStart) {
-              hasEmittedTextMessageStart = true
-              yield {
-                type: EventType.TEXT_MESSAGE_START,
-                messageId: aguiState.messageId,
-                model: model || options.model,
-                timestamp: Date.now(),
-                role: 'assistant',
-              }
-            }
-
-            accumulatedContent = completedText
-            hasStreamedContentDeltas = true
-            yield {
-              type: EventType.TEXT_MESSAGE_CONTENT,
-              messageId: aguiState.messageId,
-              model: model || options.model,
-              timestamp: Date.now(),
-              delta: completedText,
-              content: accumulatedContent,
-            }
-          }
-
-          for (const item of responseOutput) {
-            captureReasoningItem(item)
-          }
-          // output_text already closed the streamed reasoning item. A second
-          // openReasoning() would emit an empty thinking part. Attach the
-          // completed item's id/blob to that reasoning message instead. Open only when
-          // this turn never started reasoning (encrypted-only output).
-          if (
-            !reasoningMessageId &&
-            (reasoningItemId || reasoningEncryptedContent)
-          ) {
-            const signature = packResponsesReasoningSignature(
-              reasoningItemId,
-              reasoningEncryptedContent,
-            )
-            if (closedReasoningMessageId && signature) {
-              yield {
-                type: EventType.REASONING_ENCRYPTED_VALUE,
-                subtype: 'message' as const,
-                entityId: closedReasoningMessageId,
-                encryptedValue: signature,
-                model: emitModel(),
-                timestamp: Date.now(),
-              }
-            } else if (!closedReasoningMessageId) {
-              yield* openReasoning()
-            }
-          }
+          // Attach completed reasoning item IDs/ciphertexts to their matching
+          // reasoning messages, open any encrypted-only items that never
+          // streamed, and flush any held ID-only signatures.
+          yield* finalizeReasoning(responseOutput, true)
 
           // Final backstop for function_call lifecycle: if a function_call
           // appears in `response.output[]` but was never matched by an
@@ -2581,7 +2845,6 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             yield* userToolChunks(item, outputIndex, true)
           }
 
-          yield* closeReasoning()
           // Emit TEXT_MESSAGE_END if we had text content
           if (hasEmittedTextMessageStart) {
             yield {
@@ -2701,6 +2964,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         }
 
         if (chunk.type === 'error') {
+          yield* flushHeldReasoningSignatures()
           // Conditional `code` spread keeps the wire shape spec-compliant
           // under `exactOptionalPropertyTypes` (see chatStream catch).
           const providerCode = chunk.code ?? undefined
@@ -2734,6 +2998,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
 
       if (pendingRunError) {
+        yield* flushHeldReasoningSignatures()
         yield pendingRunError
         return
       }
@@ -2743,7 +3008,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       // successful stop (#1447). The partial text was already emitted.
       if (!runFinishedEmitted && aguiState.hasEmittedRunStarted) {
         yield* emitProviderWebSearchCalls(undefined, true)
-        yield* closeReasoning()
+        yield* finalizeReasoning([], false)
         if (hasEmittedTextMessageStart) {
           yield {
             type: EventType.TEXT_MESSAGE_END,
@@ -2777,6 +3042,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           source: `${this.name}.processStreamChunks`,
         })
       }
+      // Flush any reasoning signatures held from completed items before
+      // yielding the terminal RUN_ERROR.
+      yield* flushHeldReasoningSignatures()
       // A held refusal wins over a later stream error. A caller abort stays
       // an abort.
       if (pendingRunError && !this.isAbortError(error)) {

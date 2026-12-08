@@ -36,12 +36,14 @@ export const providers: Provider[] = [
   'mistral',
   'byteplus',
   'elevenlabs',
+  'cartesia',
   'llmgateway',
   'cloudflare',
   'neon',
   'neon-anthropic',
   'neon-responses',
   'muse',
+  'zai',
 ]
 
 export { isSupported }

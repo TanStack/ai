@@ -72,6 +72,8 @@ export const typedServer = createMCPServer({
  * - `notes://{noteId}` reads the template variable and the `tenant` from
  *   the `handle` context, and lists one concrete note.
  * - `show_note` links an MCP Apps view through `metadata._meta`.
+ * - `describe_view` reads `acme.com/renderer` from the `tools/call` `_meta`
+ *   on `ctx.meta`.
  * - `setup` serves the `com.example/notes` extension with a `notes/count`
  *   method that reads the `tenant` from the `handle` context.
  */
@@ -95,11 +97,19 @@ const showNote = toolDefinition({
   metadata: { _meta: { ui: { resourceUri: 'ui://notes/view' } } },
 }).server(async () => 'shown')
 
+const describeView = toolDefinition({
+  name: 'describe_view',
+  description: 'Describe the view for the renderer of the caller',
+  inputSchema: z.object({}),
+}).server(
+  async (_args, ctx) => `Renderer ${String(ctx?.meta?.['acme.com/renderer'])}`,
+)
+
 export const statelessServer = createMCPServer({
   name: 'stateless-notes',
   version: '1.0.0',
   sessions: 'stateless',
-  tools: [showNote],
+  tools: [showNote, describeView],
   resources: [note],
   setup: (server, context) => {
     server.server.registerCapabilities({

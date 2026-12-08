@@ -1,5 +1,9 @@
 import { convertSchemaToJsonSchema } from './schema-converter'
-import { renderLazyCatalogEntry } from './lazy-tools'
+import {
+  lazySearchInputSchema,
+  renderLazyCatalogEntry,
+  searchLazyTools,
+} from './lazy-tools'
 import type { AnyTool, LazyToolsConfig, Tool } from '../../../types'
 
 /**
@@ -25,6 +29,8 @@ export class LazyToolManager {
   private hasNewDiscoveries: boolean
   private readonly discoveryTool: Tool | null
   private readonly lazyToolsConfig: LazyToolsConfig
+  /** Tools offered to the model this turn, set by `getExecutableTools()`. */
+  private offeredTools = new Map<string, AnyTool>()
 
   constructor(
     tools: ReadonlyArray<Tool>,
@@ -117,6 +123,13 @@ export class LazyToolManager {
     activeTools: ReadonlyArray<AnyTool>,
     pendingToolCallNames: ReadonlyArray<string>,
   ): ReadonlyArray<AnyTool> {
+    // `activeTools` is the set after middleware. The discovery tool reads it
+    // so it does not call an offered tool "Unknown".
+    this.offeredTools = new Map(
+      activeTools
+        .filter((t) => t.name !== DISCOVERY_TOOL_NAME)
+        .map((t) => [t.name, t]),
+    )
     if (
       this.discoveryTool &&
       pendingToolCallNames.includes(DISCOVERY_TOOL_NAME) &&
@@ -234,7 +247,11 @@ export class LazyToolManager {
     const allLazyEntries = Array.from(this.lazyToolMap.values()).map((t) =>
       renderLazyCatalogEntry(t.name, t.description, include),
     )
-    const description = `You have access to additional tools that can be discovered. Available tools: [${allLazyEntries.join(', ')}]. Call this tool with a list of tool names to discover their full descriptions and argument schemas before using them.`
+    // With catalog 'search', no tool is listed: the model finds them by query.
+    const search = this.lazyToolsConfig.catalog === 'search'
+    const description = search
+      ? `You have access to additional tools that are not listed here. Call this tool with a query that says what you need to do. It returns the best matching tools with their full descriptions and argument schemas, and you can use them after that. You can also pass exact tool names.`
+      : `You have access to additional tools that can be discovered. Available tools: [${allLazyEntries.join(', ')}]. Call this tool with a list of tool names to discover their full descriptions and argument schemas before using them.`
 
     // Use the arrow function to capture `this` context
     const manager = this
@@ -242,19 +259,21 @@ export class LazyToolManager {
     return {
       name: DISCOVERY_TOOL_NAME,
       description,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          toolNames: {
-            type: 'array',
-            items: { type: 'string' },
-            description:
-              'List of tool names to discover. Each name must match one of the available tools.',
+      inputSchema: search
+        ? lazySearchInputSchema
+        : {
+            type: 'object',
+            properties: {
+              toolNames: {
+                type: 'array',
+                items: { type: 'string' },
+                description:
+                  'List of tool names to discover. Each name must match one of the available tools.',
+              },
+            },
+            required: ['toolNames'],
           },
-        },
-        required: ['toolNames'],
-      },
-      execute: (args: { toolNames: Array<string> }) => {
+      execute: (args: { toolNames?: Array<string>; query?: string }) => {
         const tools: Array<{
           name: string
           description: string
@@ -262,14 +281,44 @@ export class LazyToolManager {
         }> = []
         const errors: Array<string> = []
 
-        for (const name of args.toolNames) {
-          const tool = lazyToolMap.get(name)
+        const names = new Set(args.toolNames ?? [])
+        const query = args.query?.trim() ?? ''
+        if (search && !query && names.size === 0) {
+          errors.push('Pass a query or toolNames.')
+        } else if (search && query) {
+          const ranked = searchLazyTools(
+            lazyToolMap.values(),
+            query,
+            lazyToolMap.size,
+          )
+          const fresh = ranked
+            .filter((tool) => !manager.discoveredTools.has(tool.name))
+            .slice(0, 10)
+          if (ranked.length === 0) {
+            errors.push(
+              `No tools match '${query.slice(0, 80)}'. Try other words.`,
+            )
+          } else if (fresh.length === 0) {
+            const listed = ranked
+              .slice(0, 10)
+              .map((tool) => tool.name)
+              .join(', ')
+            errors.push(`Already available: ${listed}.`)
+          }
+          for (const tool of fresh) names.add(tool.name)
+        }
+
+        for (const name of names) {
+          const lazyTool = lazyToolMap.get(name)
+          // A tool already offered this turn (eager, discovered, or added by
+          // middleware) returns its schema like a re-discovered lazy tool.
+          const tool = lazyTool ?? manager.offeredTools.get(name)
           if (tool) {
             // Only flag a refresh for genuinely new discoveries. Re-requesting
             // an already-discovered tool still returns its schema below (the
             // model asked for it), but must not trigger a redundant tool-list
             // refresh + continue in the agent loop.
-            if (!manager.discoveredTools.has(name)) {
+            if (lazyTool && !manager.discoveredTools.has(name)) {
               manager.discoveredTools.add(name)
               manager.hasNewDiscoveries = true
             }
@@ -283,7 +332,9 @@ export class LazyToolManager {
             })
           } else {
             errors.push(
-              `Unknown tool: '${name}'. Available tools: [${undiscoveredNames().join(', ')}]`,
+              search
+                ? `Unknown tool: '${name}'. Call this tool with a query to find tools.`
+                : `Unknown tool: '${name}'. Available tools: [${undiscoveredNames().join(', ')}]`,
             )
           }
         }

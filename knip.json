@@ -10,7 +10,8 @@
     "examples/**",
     "testing/**",
     "tools/**",
-    "packages/ai-code-mode/models-eval"
+    "packages/ai-code-mode/models-eval",
+    "evals/harbor"
   ],
   "ignore": [
     "kiira.config.ts",
@@ -53,6 +54,10 @@
     },
     "packages/ai-isolate-quickjs-bun": {
       "entry": ["src/index.ts", "benchmarks/*.ts"]
+    },
+    "packages/ai-isolate-process": {
+      "ignoreDependencies": ["@tanstack/ai-isolate-quickjs"],
+      "ignoreBinaries": ["setpriv"]
     },
     "packages/ai-sandbox": {
       "ignoreDependencies": ["@ngrok/ngrok"]

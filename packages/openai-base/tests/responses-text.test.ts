@@ -1876,6 +1876,120 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       expect(starts).toHaveLength(1)
       expect(ends).toHaveLength(1)
     })
+
+    it.each<{ completion: string; event: Record<string, unknown> }>([
+      {
+        completion: 'function_call_arguments.done',
+        event: {
+          type: 'response.function_call_arguments.done',
+          item_id: 'fc_late',
+          arguments: '{"location":"Paris"}',
+        },
+      },
+      {
+        completion: 'output_item.done',
+        event: {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: {
+            type: 'function_call',
+            id: 'fc_late',
+            name: 'lookup_weather',
+            arguments: '{"location":"Paris"}',
+          },
+        },
+      },
+    ])(
+      'drops an arguments delta that arrives after $completion',
+      async ({ event }) => {
+        // One more arguments delta for an already-completed call. Emitting it
+        // as TOOL_CALL_ARGS after TOOL_CALL_END would append it to arguments
+        // that END already reported as final.
+        const streamChunks = [
+          {
+            type: 'response.created',
+            response: {
+              id: 'resp-late',
+              model: 'test-model',
+              status: 'in_progress',
+            },
+          },
+          {
+            type: 'response.output_item.added',
+            output_index: 0,
+            item: {
+              type: 'function_call',
+              id: 'fc_late',
+              name: 'lookup_weather',
+            },
+          },
+          {
+            type: 'response.function_call_arguments.delta',
+            item_id: 'fc_late',
+            delta: '{"location":"Paris"}',
+          },
+          event,
+          {
+            type: 'response.function_call_arguments.delta',
+            item_id: 'fc_late',
+            delta: '}',
+          },
+          {
+            type: 'response.completed',
+            response: {
+              id: 'resp-late',
+              model: 'test-model',
+              status: 'completed',
+              output: [
+                {
+                  type: 'function_call',
+                  id: 'fc_late',
+                  name: 'lookup_weather',
+                  arguments: '{"location":"Paris"}',
+                },
+              ],
+              usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+            },
+          },
+        ]
+        setupMockResponsesClient(streamChunks)
+        const error = vi.fn()
+        const logger = resolveDebugOption({
+          logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error },
+        })
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'q' }],
+          tools: [weatherTool],
+        })) {
+          chunks.push(chunk)
+        }
+
+        const lateDeltaLogs = error.mock.calls.filter(([message]) =>
+          String(message).includes('late function_call_arguments.delta'),
+        )
+        expect(lateDeltaLogs).toHaveLength(1)
+
+        const args = chunks.filter((c) => c.type === 'TOOL_CALL_ARGS')
+        expect(args).toHaveLength(1)
+        if (args[0]?.type === 'TOOL_CALL_ARGS') {
+          expect(args[0].delta).toBe('{"location":"Paris"}')
+        }
+        const ends = chunks.filter((c) => c.type === 'TOOL_CALL_END')
+        expect(ends).toHaveLength(1)
+        if (ends[0]?.type === 'TOOL_CALL_END') {
+          expect(ends[0].input).toEqual({ location: 'Paris' })
+        }
+        const endIndex = chunks.findIndex((c) => c.type === 'TOOL_CALL_END')
+        expect(
+          chunks.slice(endIndex + 1).some((c) => c.type === 'TOOL_CALL_ARGS'),
+        ).toBe(false)
+      },
+    )
   })
 
   describe('raw tool arguments', () => {
@@ -2219,7 +2333,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
   })
 
   describe('error handling', () => {
-    it('flushes completed web searches before RUN_ERROR on incomplete response', async () => {
+    it('flushes completed web searches before RUN_FINISHED on a capped response', async () => {
       const webSearchCall = {
         type: 'web_search_call',
         id: 'ws-incomplete',
@@ -2276,15 +2390,18 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       const toolEndIndex = chunks.findIndex(
         (chunk) => chunk.type === EventType.TOOL_CALL_END,
       )
-      const runErrorIndex = chunks.findIndex(
-        (chunk) => chunk.type === EventType.RUN_ERROR,
+      const runFinishedIndex = chunks.findIndex(
+        (chunk) => chunk.type === EventType.RUN_FINISHED,
       )
       expect(toolStartIndex).toBeGreaterThanOrEqual(0)
       expect(toolEndIndex).toBeGreaterThan(toolStartIndex)
-      expect(runErrorIndex).toBeGreaterThan(toolEndIndex)
+      expect(runFinishedIndex).toBeGreaterThan(toolEndIndex)
+      expect(
+        chunks.filter((chunk) => chunk.type === EventType.RUN_FINISHED),
+      ).toHaveLength(1)
       expect(
         chunks.filter((chunk) => chunk.type === EventType.RUN_ERROR),
-      ).toHaveLength(1)
+      ).toHaveLength(0)
       expect(chunks[toolStartIndex]).toMatchObject({
         toolCallId: 'ws-incomplete',
         metadata: {
@@ -2410,7 +2527,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       }
     })
 
-    it('emits RUN_ERROR on response.incomplete event', async () => {
+    it('recovers terminal-only text and finishes with length and usage on a max_output_tokens response.incomplete', async () => {
       const streamChunks = [
         {
           type: 'response.incomplete',
@@ -2420,6 +2537,110 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
             status: 'incomplete',
             incomplete_details: {
               reason: 'max_output_tokens',
+            },
+            output: [
+              {
+                type: 'message',
+                id: 'msg-123',
+                role: 'assistant',
+                status: 'incomplete',
+                content: [
+                  {
+                    type: 'output_text',
+                    text: 'A partial answer',
+                    annotations: [],
+                  },
+                ],
+              },
+            ],
+            usage: {
+              input_tokens: 19,
+              input_tokens_details: { cached_tokens: 0 },
+              output_tokens: 16,
+              output_tokens_details: { reasoning_tokens: 0 },
+              total_tokens: 35,
+            },
+          },
+        },
+      ]
+
+      setupMockResponsesClient(streamChunks)
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Write a long story' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+      const text = chunks.filter((c) => c.type.startsWith('TEXT_MESSAGE_'))
+      expect(text.map((c) => c.type)).toEqual([
+        'TEXT_MESSAGE_START',
+        'TEXT_MESSAGE_CONTENT',
+        'TEXT_MESSAGE_END',
+      ])
+      expect(text[1]).toMatchObject({
+        delta: 'A partial answer',
+        content: 'A partial answer',
+      })
+      expect(chunks.at(-2)).toBe(text[2])
+      const finished = chunks.filter((c) => c.type === 'RUN_FINISHED')
+      expect(finished).toHaveLength(1)
+      expect(finished[0]).toMatchObject({
+        finishReason: 'length',
+        usage: { promptTokens: 19, completionTokens: 16, totalTokens: 35 },
+      })
+    })
+
+    it('emits RUN_FINISHED with finishReason content_filter on a content_filter response.incomplete', async () => {
+      const streamChunks = [
+        {
+          type: 'response.incomplete',
+          response: {
+            id: 'resp-123',
+            model: 'test-model',
+            status: 'incomplete',
+            incomplete_details: {
+              reason: 'content_filter',
+            },
+          },
+        },
+      ]
+
+      setupMockResponsesClient(streamChunks)
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Write a long story' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+      expect(chunks.filter((c) => c.type === 'RUN_FINISHED')).toMatchObject([
+        { finishReason: 'content_filter' },
+      ])
+    })
+
+    it('emits RUN_ERROR on response.incomplete without a known reason', async () => {
+      const streamChunks = [
+        {
+          type: 'response.incomplete',
+          response: {
+            id: 'resp-123',
+            model: 'test-model',
+            status: 'incomplete',
+            incomplete_details: {
+              reason: 'max_messages',
             },
           },
         },
@@ -2441,8 +2662,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       const errorChunks = chunks.filter((c) => c.type === 'RUN_ERROR')
       expect(errorChunks.length).toBeGreaterThan(0)
       const incompleteError = errorChunks.find(
-        (c) =>
-          c.type === 'RUN_ERROR' && c.error!.message === 'max_output_tokens',
+        (c) => c.type === 'RUN_ERROR' && c.error!.message === 'max_messages',
       )
       expect(incompleteError).toBeDefined()
     })
@@ -2459,7 +2679,7 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
               status: type === 'response.failed' ? 'failed' : 'incomplete',
               ...(type === 'response.failed'
                 ? { error: { message: 'Server error', code: 'server_error' } }
-                : { incomplete_details: { reason: 'content_filter' } }),
+                : { incomplete_details: { reason: 'max_messages' } }),
               usage: { input_tokens: 11, output_tokens: 3, total_tokens: 14 },
             },
           },
@@ -3983,6 +4203,949 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
       expect(targets.length).toBeGreaterThan(0)
       // An AG-UI client attaches the value to the message with this id.
       expect(new Set(targets)).toEqual(new Set(reasoningIds))
+    })
+
+    it('applies terminal ciphertext before a held refusal error', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-ref',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_ref' },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          item_id: 'rs_ref',
+          output_index: 0,
+          delta: 'thinking',
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_ref', summary: [] },
+        },
+        {
+          type: 'response.content_part.added',
+          item_id: 'msg_ref',
+          output_index: 1,
+          content_index: 0,
+          part: { type: 'refusal', refusal: 'No.' },
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-ref',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_ref',
+                summary: [],
+                encrypted_content: 'enc-ref',
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const signatures = chunks.flatMap((c) =>
+        c.type === EventType.REASONING_ENCRYPTED_VALUE
+          ? [c.encryptedValue]
+          : [],
+      )
+      expect(signatures.map((s) => JSON.parse(s))).toEqual([
+        { id: 'rs_ref', encrypted_content: 'enc-ref' },
+      ])
+      expect(chunks.at(-1)).toMatchObject({
+        type: EventType.RUN_ERROR,
+        code: 'refusal',
+      })
+    })
+
+    it('keys content_part-only reasoning by item_id so it gets its own ciphertext', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-cp',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.content_part.added',
+          item_id: 'rs_b',
+          output_index: 1,
+          content_index: 0,
+          part: { type: 'reasoning_text', text: 'streamed thought' },
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-cp',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_a',
+                summary: [],
+                encrypted_content: 'enc-a',
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_b',
+                summary: [],
+                encrypted_content: 'enc-b',
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const streamed = chunks.find(
+        (c) => c.type === EventType.REASONING_MESSAGE_CONTENT,
+      )
+      const signatureOf = (messageId: string | undefined) =>
+        chunks.flatMap((c) =>
+          c.type === EventType.REASONING_ENCRYPTED_VALUE &&
+          c.entityId === messageId
+            ? [JSON.parse(c.encryptedValue)]
+            : [],
+        )
+      expect(
+        signatureOf(
+          streamed?.type === EventType.REASONING_MESSAGE_CONTENT
+            ? streamed.messageId
+            : undefined,
+        ),
+      ).toEqual([{ id: 'rs_b', encrypted_content: 'enc-b' }])
+    })
+
+    it('pairs unkeyed reasoning with terminal items in stream order', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-uk',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        { type: 'response.reasoning_text.delta', delta: 'first' },
+        { type: 'response.output_text.delta', delta: 'hi' },
+        { type: 'response.reasoning_text.delta', delta: 'second' },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-uk',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_1',
+                summary: [],
+                encrypted_content: 'enc-1',
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_2',
+                summary: [],
+                encrypted_content: 'enc-2',
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const messageFor = (delta: string) =>
+        chunks.flatMap((c) =>
+          c.type === EventType.REASONING_MESSAGE_CONTENT && c.delta === delta
+            ? [c.messageId]
+            : [],
+        )[0]
+      const signatureOf = (messageId: string | undefined) =>
+        chunks.flatMap((c) =>
+          c.type === EventType.REASONING_ENCRYPTED_VALUE &&
+          c.entityId === messageId
+            ? [JSON.parse(c.encryptedValue)]
+            : [],
+        )
+      expect(signatureOf(messageFor('first'))).toEqual([
+        { id: 'rs_1', encrypted_content: 'enc-1' },
+      ])
+      expect(signatureOf(messageFor('second'))).toEqual([
+        { id: 'rs_2', encrypted_content: 'enc-2' },
+      ])
+    })
+
+    it('emits one REASONING_ENCRYPTED_VALUE when encrypted_content arrives only on response.completed', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-late-enc',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_late' },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          delta: 'Thinking.',
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: {
+            type: 'reasoning',
+            id: 'rs_late',
+            summary: [{ type: 'summary_text', text: 'Thinking.' }],
+          },
+        },
+        {
+          type: 'response.output_text.delta',
+          item_id: 'msg_1',
+          output_index: 1,
+          content_index: 0,
+          delta: 'Done.',
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-late-enc',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_late',
+                encrypted_content: 'enc-late-blob',
+                summary: [{ type: 'summary_text', text: 'Thinking.' }],
+              },
+              {
+                type: 'message',
+                id: 'msg_1',
+                role: 'assistant',
+                content: [{ type: 'output_text', text: 'Done.' }],
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const reasoningIds = chunks.flatMap((c) =>
+        c.type === EventType.REASONING_MESSAGE_START ? [c.messageId] : [],
+      )
+      const encryptedValues = chunks.filter(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      expect(reasoningIds).toHaveLength(1)
+      expect(encryptedValues).toHaveLength(1)
+      expect(encryptedValues[0]).toMatchObject({
+        subtype: 'message',
+        entityId: reasoningIds[0],
+        encryptedValue: JSON.stringify({
+          id: 'rs_late',
+          encrypted_content: 'enc-late-blob',
+        }),
+      })
+    })
+
+    it('does not duplicate REASONING_ENCRYPTED_VALUE when output_item.done already carries encrypted_content', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-no-dup',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_nodup' },
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: {
+            type: 'reasoning',
+            id: 'rs_nodup',
+            encrypted_content: 'enc-nodup',
+            summary: [],
+          },
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-no-dup',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_nodup',
+                encrypted_content: 'enc-nodup',
+                summary: [],
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const encryptedValues = chunks.filter(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      expect(encryptedValues).toHaveLength(1)
+      expect(encryptedValues[0]?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_nodup', encrypted_content: 'enc-nodup' }),
+      )
+    })
+
+    it('pairs multiple reasoning items by id without cross-item ciphertext leakage', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-multi-rs',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_first' },
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_first', summary: [] },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 1,
+          item: { type: 'reasoning', id: 'rs_second' },
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 1,
+          item: { type: 'reasoning', id: 'rs_second', summary: [] },
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-multi-rs',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_first',
+                encrypted_content: 'enc-first',
+                summary: [],
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_second',
+                summary: [],
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const reasoningIds = chunks.flatMap((c) =>
+        c.type === EventType.REASONING_MESSAGE_START ? [c.messageId] : [],
+      )
+      const encryptedValues = chunks.filter(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      expect(reasoningIds).toHaveLength(2)
+      expect(encryptedValues).toHaveLength(2)
+      expect(
+        encryptedValues.map((c) => ({
+          entityId: c.entityId,
+          encryptedValue: c.encryptedValue,
+        })),
+      ).toEqual([
+        {
+          entityId: reasoningIds[0],
+          encryptedValue: JSON.stringify({
+            id: 'rs_first',
+            encrypted_content: 'enc-first',
+          }),
+        },
+        {
+          entityId: reasoningIds[1],
+          encryptedValue: JSON.stringify({ id: 'rs_second' }),
+        },
+      ])
+    })
+
+    it('flushes a held ID-only reasoning signature when no encrypted_content arrives before stream termination', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-id-only-incomplete',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_id_only' },
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_id_only', summary: [] },
+        },
+        {
+          type: 'response.incomplete',
+          response: {
+            id: 'resp-id-only-incomplete',
+            model: 'test-model',
+            status: 'incomplete',
+            incomplete_details: { reason: 'max_output_tokens' },
+            output: [{ type: 'reasoning', id: 'rs_id_only', summary: [] }],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const encryptedValues = chunks.filter(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      expect(encryptedValues).toHaveLength(1)
+      expect(encryptedValues[0]?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_id_only' }),
+      )
+    })
+
+    it('flushes held ID-only reasoning signatures before terminal error events and thrown stream errors', async () => {
+      // Case 1: top-level `error` stream event after ID-only `output_item.done`.
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-id-only-error-event',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_before_error' },
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_before_error', summary: [] },
+        },
+        {
+          type: 'error',
+          code: 'server_error',
+          message: 'Upstream failed',
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const errorEventChunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        errorEventChunks.push(chunk)
+      }
+
+      const errorEventEncryptedIdx = errorEventChunks.findIndex(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      const errorEventRunErrorIdx = errorEventChunks.findIndex(
+        (c) => c.type === EventType.RUN_ERROR,
+      )
+      expect(errorEventEncryptedIdx).toBeGreaterThanOrEqual(0)
+      expect(errorEventRunErrorIdx).toBeGreaterThan(errorEventEncryptedIdx)
+      expect(errorEventChunks[errorEventEncryptedIdx]).toMatchObject({
+        type: EventType.REASONING_ENCRYPTED_VALUE,
+        encryptedValue: JSON.stringify({ id: 'rs_before_error' }),
+      })
+
+      // Case 2: stream throws after ID-only `output_item.done`.
+      mockResponsesCreate = vi.fn().mockResolvedValue({
+        async *[Symbol.asyncIterator]() {
+          yield {
+            type: 'response.created',
+            response: {
+              id: 'resp-id-only-throw',
+              model: 'test-model',
+              status: 'in_progress',
+            },
+          }
+          yield {
+            type: 'response.output_item.added',
+            output_index: 0,
+            item: { type: 'reasoning', id: 'rs_before_throw' },
+          }
+          yield {
+            type: 'response.output_item.done',
+            output_index: 0,
+            item: { type: 'reasoning', id: 'rs_before_throw', summary: [] },
+          }
+          throw new Error('Socket closed')
+        },
+      })
+
+      const thrownChunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        thrownChunks.push(chunk)
+      }
+
+      const thrownEncryptedIdx = thrownChunks.findIndex(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      const thrownRunErrorIdx = thrownChunks.findIndex(
+        (c) => c.type === EventType.RUN_ERROR,
+      )
+      expect(thrownEncryptedIdx).toBeGreaterThanOrEqual(0)
+      expect(thrownRunErrorIdx).toBeGreaterThan(thrownEncryptedIdx)
+      expect(thrownChunks[thrownEncryptedIdx]).toMatchObject({
+        type: EventType.REASONING_ENCRYPTED_VALUE,
+        encryptedValue: JSON.stringify({ id: 'rs_before_throw' }),
+      })
+    })
+
+    it('preserves an open active reasoning item when an unseen earlier item appears in response.completed', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-unseen-before-active',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        // Only item B at output_index 1 streamed and stays open until completion.
+        {
+          type: 'response.output_item.added',
+          output_index: 1,
+          item: { type: 'reasoning', id: 'rs_B' },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          output_index: 1,
+          item_id: 'rs_B',
+          delta: 'thinking B',
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-unseen-before-active',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_A',
+                encrypted_content: 'enc-A',
+                summary: [],
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_B',
+                encrypted_content: 'enc-B',
+                summary: [{ type: 'summary_text', text: 'thinking B' }],
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const contentChunk = chunks.find(
+        (c) => c.type === EventType.REASONING_MESSAGE_CONTENT,
+      )
+      expect(contentChunk).toBeDefined()
+      const messageIdB =
+        contentChunk?.type === EventType.REASONING_MESSAGE_CONTENT
+          ? contentChunk.messageId
+          : undefined
+
+      const encryptedValues = chunks.filter(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      expect(encryptedValues).toHaveLength(2)
+
+      const sigForB = encryptedValues.find((c) => c.entityId === messageIdB)
+      const sigForA = encryptedValues.find((c) => c.entityId !== messageIdB)
+      expect(sigForB?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_B', encrypted_content: 'enc-B' }),
+      )
+      expect(sigForA?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_A', encrypted_content: 'enc-A' }),
+      )
+    })
+
+    it('preserves an open active reasoning item that omits output_item.added and only streams deltas', async () => {
+      setupMockResponsesClient([
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-delta-only-active',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          output_index: 1,
+          item_id: 'rs_B',
+          delta: 'thinking B',
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-delta-only-active',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_A',
+                encrypted_content: 'enc-A',
+                summary: [],
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_B',
+                encrypted_content: 'enc-B',
+                summary: [{ type: 'summary_text', text: 'thinking B' }],
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      const chunks: Array<AdapterYieldChunk> = []
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+      })) {
+        chunks.push(chunk)
+      }
+
+      const contentChunk = chunks.find(
+        (c) => c.type === EventType.REASONING_MESSAGE_CONTENT,
+      )
+      expect(contentChunk).toBeDefined()
+      const messageIdB =
+        contentChunk?.type === EventType.REASONING_MESSAGE_CONTENT
+          ? contentChunk.messageId
+          : undefined
+
+      const encryptedValues = chunks.filter(
+        (c) => c.type === EventType.REASONING_ENCRYPTED_VALUE,
+      )
+      expect(encryptedValues).toHaveLength(2)
+
+      const sigForB = encryptedValues.find((c) => c.entityId === messageIdB)
+      const sigForA = encryptedValues.find((c) => c.entityId !== messageIdB)
+      expect(sigForB?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_B', encrypted_content: 'enc-B' }),
+      )
+      expect(sigForA?.encryptedValue).toBe(
+        JSON.stringify({ id: 'rs_A', encrypted_content: 'enc-A' }),
+      )
+    })
+
+    it('replays distinct ciphertexts through chat() when item A defers ciphertext and item B already has ciphertext', async () => {
+      const firstTurn = [
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-mixed-1',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 0,
+          item: { type: 'reasoning', id: 'rs_A' },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          output_index: 0,
+          item_id: 'rs_A',
+          delta: 'plan A',
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: {
+            type: 'reasoning',
+            id: 'rs_A',
+            summary: [{ type: 'summary_text', text: 'plan A' }],
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 1,
+          item: { type: 'reasoning', id: 'rs_B' },
+        },
+        {
+          type: 'response.reasoning_summary_text.delta',
+          output_index: 1,
+          item_id: 'rs_B',
+          delta: 'plan B',
+        },
+        {
+          type: 'response.output_item.done',
+          output_index: 1,
+          item: {
+            type: 'reasoning',
+            id: 'rs_B',
+            encrypted_content: 'enc-B',
+            summary: [{ type: 'summary_text', text: 'plan B' }],
+          },
+        },
+        {
+          type: 'response.output_item.added',
+          output_index: 2,
+          item: {
+            type: 'function_call',
+            id: 'fc_mixed_1',
+            call_id: 'call_mixed',
+            name: 'lookup_weather',
+            arguments: '',
+          },
+        },
+        {
+          type: 'response.function_call_arguments.done',
+          item_id: 'fc_mixed_1',
+          output_index: 2,
+          arguments: '{"location":"Seattle"}',
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-mixed-1',
+            model: 'test-model',
+            status: 'completed',
+            output: [
+              {
+                type: 'reasoning',
+                id: 'rs_A',
+                encrypted_content: 'enc-A',
+                summary: [{ type: 'summary_text', text: 'plan A' }],
+              },
+              {
+                type: 'reasoning',
+                id: 'rs_B',
+                encrypted_content: 'enc-B',
+                summary: [{ type: 'summary_text', text: 'plan B' }],
+              },
+              {
+                type: 'function_call',
+                id: 'fc_mixed_1',
+                call_id: 'call_mixed',
+                name: 'lookup_weather',
+                arguments: '{"location":"Seattle"}',
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ]
+      const secondTurn = [
+        {
+          type: 'response.created',
+          response: {
+            id: 'resp-mixed-2',
+            model: 'test-model',
+            status: 'in_progress',
+          },
+        },
+        {
+          type: 'response.output_text.delta',
+          item_id: 'msg_2',
+          output_index: 0,
+          content_index: 0,
+          delta: 'Rainy',
+        },
+        {
+          type: 'response.completed',
+          response: {
+            id: 'resp-mixed-2',
+            model: 'test-model',
+            status: 'completed',
+            output: [],
+            usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
+          },
+        },
+      ]
+
+      mockResponsesCreate = vi
+        .fn()
+        .mockResolvedValueOnce(createAsyncIterable(firstTurn))
+        .mockResolvedValueOnce(createAsyncIterable(secondTurn))
+      const execute = vi.fn().mockReturnValue({ temperature: 58 })
+
+      for await (const _chunk of chat({
+        threadId: 'thread-1',
+        adapter: new TestResponsesAdapter(testConfig, 'test-model'),
+        messages: [{ role: 'user', content: 'Weather in Seattle?' }],
+        tools: [{ ...weatherTool, execute }],
+      })) {
+        // consume both agent-loop turns
+      }
+
+      expect(execute).toHaveBeenCalledOnce()
+      expect(mockResponsesCreate).toHaveBeenCalledTimes(2)
+
+      const secondRequest = mockResponsesCreate.mock.calls[1]![0]
+      const replayedReasoning = (
+        secondRequest.input as Array<{
+          type: string
+          id?: string
+          encrypted_content?: string
+        }>
+      ).filter((item) => item.type === 'reasoning')
+      expect(replayedReasoning).toEqual([
+        {
+          type: 'reasoning',
+          id: 'rs_A',
+          encrypted_content: 'enc-A',
+          summary: [{ type: 'summary_text', text: 'plan A' }],
+        },
+        {
+          type: 'reasoning',
+          id: 'rs_B',
+          encrypted_content: 'enc-B',
+          summary: [{ type: 'summary_text', text: 'plan B' }],
+        },
+      ])
     })
 
     it('round-trips encrypted reasoning with no reasoning text through a server tool', async () => {

@@ -37,7 +37,7 @@ durableStream: a runId is required: send it as an X-Run-Id header or a
 
 This only affects a client that skips `@tanstack/ai-client` (a custom `fetch`, a hand-written reconnect). Make sure that it sends the header or the query parameter.
 
-A caller with no live `Request` (a cron, a Durable Object `alarm()`) makes one, as `durabilityFor` does in the [setup](./takeover#set-up-the-server).
+A caller with no live `Request` (a cron, a Durable Object `alarm()`) passes the run id directly: `durableStream({ runId }, options)`. `durabilityFor` does this in the [setup](./takeover#set-up-the-server).
 
 ## Why the POST route must not abort on disconnect
 
@@ -196,9 +196,17 @@ It means: **the replay made a different sequence of events than the log already 
 
 Treat it as a bug to fix. Do not catch it and continue. The log already went to the client. A stream past the mismatch has a prefix and a suffix that disagree about message ids, and the client cannot recover. Log the index and both fingerprints, let the run fail, and make sure that every `runId` is unique.
 
-### Bridge events are skipped, up to a limit
+### Bridge events and activity chunks are skipped
 
 `@tanstack/ai-codex` and `@tanstack/ai-claude-code` add host tool-bridge events to their output. The log holds `CUSTOM` chunks from live tool calls, and a replay runs no tools. So alignment skips those chunks, up to `DEFAULT_MAX_OUT_OF_BAND_SKIP` (64) in a row. The limit keeps this a tolerance and not a search. Without it, a real determinism bug scans forward for any fingerprint that happens to match.
+
+The log also holds activity chunks (`ACTIVITY_SNAPSHOT` and `ACTIVITY_DELTA`) from the live run:
+
+- `sandbox.status` chunks from the `withSandbox` setup. An attach sends none.
+- `sandbox.approval` chunks from the adapter.
+- Chunks from a bridged tool that calls `emitActivity`.
+
+A replay does not always send these chunks again, so alignment skips them too. They do not count toward the limit, because a bridged tool can send many progress updates while the agent waits.
 
 ### Reuse the record's threadId on attach
 

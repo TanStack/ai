@@ -1,5 +1,37 @@
 # ag-ui
 
+## 0.0.49
+
+### Patch Changes
+
+- Updated dependencies [[`518dee9`](https://github.com/TanStack/ai/commit/518dee986e84e1869008c67f9e4841832777c062), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`ad3553c`](https://github.com/TanStack/ai/commit/ad3553cda1be7df55d8eadb22781e43d8d4b78d9)]:
+  - @tanstack/ai-client@1.5.0
+  - @tanstack/ai-react@1.4.0
+
+## 0.0.48
+
+### Patch Changes
+
+- Updated dependencies [[`27fcd3f`](https://github.com/TanStack/ai/commit/27fcd3f6fa0551e1fd3bbf7ab655a4d4b0b7aee7), [`c831a68`](https://github.com/TanStack/ai/commit/c831a683c80026330c94f399023737fe059c6a95), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai-client@1.4.0
+  - @tanstack/ai-react@1.3.0
+
+## 0.0.47
+
+### Patch Changes
+
+- Updated dependencies [[`89574b1`](https://github.com/TanStack/ai/commit/89574b16fdbb82c689da7ac07ed2843c7a633b20), [`92e8799`](https://github.com/TanStack/ai/commit/92e8799d48bb80106234df5d700674f318c56bef), [`3c7320b`](https://github.com/TanStack/ai/commit/3c7320bbd6a490c0b4c9556dad25df17be8e36d6), [`a686f36`](https://github.com/TanStack/ai/commit/a686f360090bec30263ec194742b11333b4d9621)]:
+  - @tanstack/ai-client@1.3.0
+  - @tanstack/ai-react@1.2.0
+
+## 0.0.46
+
+### Patch Changes
+
+- Updated dependencies [[`56d9f96`](https://github.com/TanStack/ai/commit/56d9f960bae57357cfe0b8e231a9523dc9016c9f)]:
+  - @tanstack/ai-client@1.2.1
+  - @tanstack/ai-react@1.1.1
+
 ## 0.0.45
 
 ### Patch Changes

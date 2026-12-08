@@ -143,6 +143,8 @@ A template resource can take `list(ctx)`, which returns `{ resources }` for `res
 A tool reads its hooks on `ctx.context`.
 Give `.server()` the type `MCPToolContext` from `@tanstack/ai-mcp/server`.
 Then `ctx.context.requestInput` and `ctx.context.sample` type-check.
+A tool reads the `_meta` of its `tools/call` request as `ctx.meta` (no context generic needed), on HTTP, on stdio, and with `createMCPClient({ server })`.
+The client sends it with `callTool(name, args, { meta })`.
 On spec 2026, `ctx.context.requestInput` throws, and the handler returns `input_required`.
 The client runs the tool again with the answer.
 Code before `requestInput` runs on each call, so it can run more than once.
@@ -551,6 +553,13 @@ These rules apply to both `toolFilter` forms and to `needsApproval`:
   apply to `callTool()`.
 - `needsApproval` does not change `tools([defs])`: each `toolDefinition` keeps
   its own `needsApproval`.
+- In `useChat`, a gated MCP call with no same-name client tool arrives as
+  `kind: 'server-tool-approval'` (`toolName: string`, `originalArgs: unknown`,
+  `resolveInterrupt(approved)`). `inputSchema` is optional. When it is set, it
+  holds the MCP tool's JSON Schema; render the args from it. A same-name client
+  tool gives `tool-approval`, or `generic` when its schemas differ. The
+  browser needs no tool definition. The chat route must forward `parentRunId`
+  and `resume` to `chat()`.
 - MCP Apps widget calls have no approval step, so the call handler refuses a
   tool that `needsApproval` marks (`{ ok: false, error: 'Tool needs approval: <name>' }`).
 - Annotations are server-declared hints. For an untrusted server, use a
@@ -1273,10 +1282,14 @@ Gotchas:
 - Dedupe deliveries on `messageId`. A 503 after `onEvent` succeeded is retried.
 
 Capability check: `extensions["io.modelcontextprotocol/events"]` only.
-With `experimental_events` set, HTTP/SSE transports add `Mcp-Name` for
+With `experimental_events` set, HTTP, SSE, and a Streamable HTTP
+`Transport` instance add `Mcp-Name` and `Mcp-Param-*` on
 `events/subscribe` and `events/unsubscribe` (Base64 sentinel when the
-name is not printable ASCII). A failed subscribe deletes its `pending`
-record. Deliveries must send `X-MCP-Subscription-Id`.
+value is not printable ASCII). An event type with an invalid
+`x-mcp-header` annotation is left out of `list()`. HeaderMismatch
+(`-32020`) makes the client list events again and retry that request
+once. A failed subscribe deletes its `pending` record. Deliveries must
+send `X-MCP-Subscription-Id`.
 
 ## Error classes
 

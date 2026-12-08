@@ -43,6 +43,19 @@ test.describe('chat({ reasoning }) — wire format', () => {
     })
   })
 
+  test('openai sends reasoning.effort for gpt-6.1-terra', async ({
+    request,
+    testId,
+  }) => {
+    const { bodies } = await run(request, 'openai-terra', testId)
+    expect(bodies[0]?.['model']).toBe('gpt-6.1-terra')
+    expect(bodies[0]?.['reasoning']).toEqual({
+      effort: 'medium',
+      summary: 'auto',
+    })
+    expect(bodies[0]?.['include']).toEqual(['reasoning.encrypted_content'])
+  })
+
   test('openai-compatible sends reasoning_effort from the reasoning option', async ({
     request,
     testId,
@@ -62,6 +75,7 @@ test.describe('chat({ reasoning }) — wire format', () => {
     expect(bodies[0]?.['thinking']).toEqual({
       type: 'enabled',
       budget_tokens: 8192,
+      block_binding: { prefix_mismatch_behavior: 'drop_block' },
     })
     expect(bodies[0]?.['max_tokens']).toBeGreaterThan(8192)
   })
@@ -75,6 +89,7 @@ test.describe('chat({ reasoning }) — wire format', () => {
     expect(bodies[0]?.['thinking']).toEqual({
       type: 'adaptive',
       display: 'summarized',
+      block_binding: { prefix_mismatch_behavior: 'drop_block' },
     })
     expect(bodies[0]?.['output_config']).toEqual({ effort: 'medium' })
     expect(bodies[0]).not.toHaveProperty('effort')

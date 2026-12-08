@@ -93,6 +93,7 @@ For a full app with a tool, a resource, and a prompt, follow [Build an MCP Serve
 
 - You create the server once. `handleMcp` calls `server.fetch` for each request.
 - The server speaks MCP over HTTP. It finds the tool by name, parses the input with `inputSchema`, and runs your `.server()` function.
+- The input reaches the tool through its own `inputSchema`, as it does under `chat()`: a transform or a default applies, and an input that the schema refuses answers as a tool error (`isError`) naming the failed paths.
 - By default the server keeps no session. As a result, any instance can answer any request, and a serverless host works with no extra setup.
 
 To call this server from your own `chat()` route, see [MCP Server Tools](../tools/mcp).
@@ -198,6 +199,7 @@ Pick the one you need:
 
 - Serve documents and prompts: [Serve Resources and Prompts](./server-content).
 - Let only signed-in users call the tools: [MCP Server Auth](./server-auth).
+- Serve a tool whose code you do not fully trust: [Sandboxed Tools](./server-sandboxed-tools).
 - Ask the user a question from a tool: [Ask for Input](./server-input).
 - Run a long tool in the background: [MCP Server Tasks](./server-tasks).
 - Let a desktop host start your server as a local process: [MCP Server on stdio](./server-stdio).
@@ -264,6 +266,48 @@ Rules for `setup`:
 
 To call the method from a client, see [Extension methods](../tools/mcp-manual#extension-methods).
 
+### Read the request meta in a tool
+
+A tool reads the `_meta` of its `tools/call` request as `ctx.meta`:
+
+```ts
+import { toolDefinition } from '@tanstack/ai'
+import { z } from 'zod'
+
+export const search = toolDefinition({
+  name: 'search',
+  description: 'Search the invoices of the tenant',
+  inputSchema: z.object({ query: z.string() }),
+}).server(async ({ query }, ctx) => {
+  const tenantId = ctx?.meta?.['acme.com/tenantId']
+  return `Results for ${query} in ${String(tenantId)}`
+})
+```
+
+The client sends the `_meta` with `callTool`:
+
+```ts
+import { createMCPClient } from '@tanstack/ai-mcp'
+import type { server } from '../src/mcp-server'
+
+const client = await createMCPClient<typeof server>({
+  transport: { type: 'http', url: 'https://mcp.example.com/api/mcp' },
+})
+await client.callTool(
+  'search',
+  { query: 'invoices' },
+  { meta: { 'acme.com/tenantId': 'tenant-42' } },
+)
+```
+
+- It works over HTTP, over stdio, and with `createMCPClient({ server })`.
+- The value is `undefined` when the request has no `_meta`.
+- On spec 2026, the reserved `io.modelcontextprotocol/*` keys are not in it.
+- A tool with `execution: 'task'` gets it too.
+- `chat()` does not set it, so there it is `undefined`.
+
+For more about `meta` on the client, see [Send request context](../tools/mcp-manual#send-request-context).
+
 ### Shape the result yourself
 
 By default, the server shapes the tool result for you:
@@ -329,5 +373,6 @@ This client opens no connection. It calls the tool function directly and returns
 - The server `auth` option does not run.
 - The client has no `tools()`, so you cannot pass it to `chat()`.
 - A tool gets the spec 2026 context. `ctx.context.requestInput` throws, and `ctx.context.sample` uses the `sample` option of the server.
+- `callTool(name, args, { meta })` puts `meta` on the tool `ctx.meta`.
 - `callTool` parses the output with the tool `outputSchema`, the same as the HTTP server.
 - `readResource(uri, context)` puts `context` on the resource `ctx.context`. Without it, `ctx.context` is `{}`.

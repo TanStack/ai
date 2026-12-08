@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-vertex",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Google Vertex AI adapter for TanStack AI. Runs Gemini models on Vertex with regional endpoints and Google Cloud credentials.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -63,6 +63,6 @@
     "@google/genai": "^2.10.0",
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }

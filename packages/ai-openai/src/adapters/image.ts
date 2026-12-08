@@ -34,7 +34,9 @@ const EDIT_MAX_IMAGES = 16
 /**
  * Configuration for OpenAI image adapter
  */
-export interface OpenAIImageConfig extends OpenAIClientConfig {
+export interface OpenAIImageConfig<
+  TModel extends OpenAIImageModel = OpenAIImageModel,
+> extends OpenAIClientConfig {
   /**
    * Opt into fetching HTTP(S) image URL inputs for image edits. OpenAI's
    * `/images/edits` endpoint requires uploaded file bytes (no URL
@@ -44,14 +46,21 @@ export interface OpenAIImageConfig extends OpenAIClientConfig {
    * URI, or set this to `true` to opt into buffering.
    */
   allowUrlFetch?: boolean
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: OpenAIImageModelProviderOptionsByName[TModel]
 }
 
 /**
  * OpenAI Image Generation Adapter
  *
  * Tree-shakeable adapter for OpenAI image generation functionality.
- * Supports gpt-image-2.5-flare, gpt-image-2.5-sunburst, gpt-image-2,
- * gpt-image-1, and gpt-image-1-mini models.
+ * Supports gpt-image-2.6-flare, gpt-image-2.6-sunburst, gpt-image-2.5-flare,
+ * gpt-image-2.5-sunburst, gpt-image-2, gpt-image-1, and gpt-image-1-mini
+ * models.
  *
  * Features:
  * - Model-specific type-safe provider options
@@ -73,9 +82,9 @@ export class OpenAIImageAdapter<
   protected client: OpenAIClientLike
   private readonly allowUrlFetch: boolean
 
-  constructor(config: OpenAIImageConfig, model: TModel) {
-    super(model, {})
-    const { allowUrlFetch, ...clientOptions } = config
+  constructor(config: OpenAIImageConfig<TModel>, model: TModel) {
+    const { allowUrlFetch, defaultModelOptions, ...clientOptions } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(clientOptions)
     this.allowUrlFetch = allowUrlFetch ?? false
   }
@@ -119,8 +128,8 @@ export class OpenAIImageAdapter<
     // With exactOptionalPropertyTypes, vendor SDK request shapes reject
     // `T | undefined` in optional fields. Build the request incrementally and
     // only set `size` when it's actually defined. The SDK's `quality` type
-    // does not list the gpt-image-2.5 `xhigh` / `max` levels yet, so cast the
-    // spread.
+    // does not list the gpt-image-2.5 / 2.6 `xhigh` / `max` levels yet, so
+    // cast the spread.
     const request: OpenAI_SDK.Images.ImageGenerateParams = {
       model,
       prompt,
@@ -255,7 +264,7 @@ export class OpenAIImageAdapter<
       : undefined
 
     // The SDK's edit params do not list every gpt-image option (e.g. the
-    // gpt-image-2.5 `xhigh` / `max` quality levels), so cast the spread.
+    // gpt-image-2.5 / 2.6 `xhigh` / `max` quality levels), so cast the spread.
     const request: OpenAI_SDK.Images.ImageEditParamsNonStreaming = {
       model,
       prompt,
@@ -350,7 +359,7 @@ export class OpenAIImageAdapter<
 export function createOpenaiImage<TModel extends OpenAIImageModel>(
   model: TModel,
   apiKey: string,
-  config?: Omit<OpenAIImageConfig, 'apiKey'>,
+  config?: Omit<OpenAIImageConfig<TModel>, 'apiKey'>,
 ): OpenAIImageAdapter<TModel> {
   return new OpenAIImageAdapter({ apiKey, ...config }, model)
 }
@@ -381,7 +390,7 @@ export function createOpenaiImage<TModel extends OpenAIImageModel>(
  */
 export function openaiImage<TModel extends OpenAIImageModel>(
   model: TModel,
-  config?: Omit<OpenAIImageConfig, 'apiKey'>,
+  config?: Omit<OpenAIImageConfig<TModel>, 'apiKey'>,
 ): OpenAIImageAdapter<TModel> {
   const apiKey = getOpenAIApiKeyFromEnv()
   return createOpenaiImage(model, apiKey, config)

@@ -92,7 +92,7 @@ import { generateVideo, getVideoJobStatus } from '@tanstack/ai'
 import { openaiVideo } from '@tanstack/ai-openai'
 
 export const generateVideoFn = createServerFn({ method: 'POST' })
-  .inputValidator((data: { prompt: string; threadId: string }) => data)
+  .validator((data: { prompt: string; threadId: string }) => data)
   .handler(async ({ data }) => {
     const adapter = openaiVideo('sora-2')
     const { threadId } = data
@@ -141,7 +141,7 @@ import { generateVideo, toServerSentEventsResponse } from '@tanstack/ai'
 import { openaiVideo } from '@tanstack/ai-openai'
 
 export const generateVideoStreamFn = createServerFn({ method: 'POST' })
-  .inputValidator((data: { prompt: string; threadId: string }) => data)
+  .validator((data: { prompt: string; threadId: string }) => data)
   .handler(({ data }) => {
     return toServerSentEventsResponse(
       generateVideo({
@@ -545,8 +545,8 @@ Generated clips have an audio track. When the job is complete, the result has tw
 Seedance uses aspect-ratio sizes, like Grok Imagine. `size` takes a `ratio` or a `ratio_resolution` template:
 
 - Ratios: `16:9`, `9:16`, `4:3`, `3:4`, `1:1`, `21:9`, and `adaptive`.
-- Resolutions: `480p`, `720p`, and `1080p`. `dreamina-seedance-2-0-260128` also takes `4k`.
-- Seedance 2.5 (`dreamina-seedance-2-5-260628`) takes 480p, 720p, and 1080p, and runs up to 30 seconds.
+- Resolutions: `480p`, `720p`, and `1080p`. `dreamina-seedance-2-5-260628` and `dreamina-seedance-2-0-260128` also take `4k`.
+- The Seedance 2.5 models run up to 30 seconds. `dreamina-seedance-2-5-flash-261115` is the faster one, and it stops at `720p`.
 - No Seedance model has a 2K tier.
 
 ```typescript
@@ -573,7 +573,7 @@ Options depend on the model, and Ark checks them on the server. Ark rejects a fi
 | --- | --- |
 | `service_tier`, `camera_fixed` | Seedance 1.x only |
 | `frames` | The 1.0-pro models |
-| `draft` | 1.5-pro |
+| `draft` | `dreamina-seedance-2-5-260628` and 1.5-pro |
 | `priority` | Seedance 2.5 and the 2.0 family |
 | `duration: -1` (the model picks) | 2.5, 2.0, and 1.5-pro |
 

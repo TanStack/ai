@@ -127,6 +127,11 @@ For Vue, Solid, Svelte, Angular, and the other frameworks, see [Quick Start](../
 
 You now have a streaming GPT chat. [Tools](../tools/tools) and [Structured Outputs](../structured-outputs/overview) work the same as with every adapter.
 
+If an OpenAI Responses stream reaches its output token limit, the final
+`RUN_FINISHED` event reports `finishReason: 'length'`. If OpenAI stops the
+stream for content filtering, it reports `finishReason: 'content_filter'`.
+Both cases preserve partial text and include token usage when OpenAI supplies it.
+
 ## Images
 
 ```typescript
@@ -147,7 +152,7 @@ const result = await generateImage({
 console.log(result.images);
 ```
 
-`quality` takes `low`, `medium`, `high`, or `auto`. The `gpt-image-2.5` models also take `xhigh` and `max`. See [Image Generation](../media/image-generation).
+`quality` takes `low`, `medium`, `high`, or `auto`. The `gpt-image-2.6` and `gpt-image-2.5` models also take `xhigh` and `max`. See [Image Generation](../media/image-generation).
 
 ## Speech
 
@@ -245,6 +250,8 @@ console.log(result.summary);
 ## Realtime voice
 
 `openaiRealtime` and `openaiRealtimeToken` run a live voice chat. See [Realtime Voice Chat](../media/realtime-chat).
+
+`openaiLive` and `openaiLiveSession` run full-duplex voice with `gpt-live-1` and `gpt-live-1.1`. See [GPT-Live Voice](../media/live-voice).
 
 ## Files
 
@@ -356,10 +363,12 @@ const stream = chat({
 });
 ```
 
-- OpenAI rejects `temperature`, `top_p`, and `top_logprobs` on the reasoning models. `openaiText` drops the three options for these model ids:
-  - The `o` models (`o1`, `o3`, `o4-mini`, and so on).
+- On a reasoning model, `temperature`, `top_p`, and `top_logprobs` type-check only with `reasoning: "off"`. OpenAI rejects them at other efforts.
+- This rule applies to these model ids:
+  - The `o` models (`o1`, `o3`, `o4-mini`, and more).
   - Every `gpt-5` and `gpt-6` model, except ids that end in `-chat-latest`.
-- When reasoning effort is `none` (`reasoning: "off"`), OpenAI accepts the three options, so `openaiText` keeps them.
+- Some models have no `"off"` level (for example `gpt-6.1-sol`, `o3-deep-research`, and `o4-mini-deep-research`). On these models, the three options are always a type error.
+- `service_tier` takes the tiers of the OpenAI SDK: `"auto"`, `"default"`, `"flex"`, `"scale"`, `"priority"`, `"fast"`, and `"ultrafast"`. Not every model has every tier.
 - With `openaiChatCompletions`, the token limit is `max_tokens`.
 - Sampling options do not go at the root of `chat()`. See [Moving Sampling Options into modelOptions](../migration/sampling-options-to-model-options).
 
@@ -408,7 +417,7 @@ Newest first. The package exports the full lists, for example `OPENAI_CHAT_MODEL
 | Activity | Factory | Models |
 | --- | --- | --- |
 | Chat | `openaiText` | `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, the `gpt-5.6` models, `gpt-5.5`, `gpt-4.1`, `gpt-4o`, the `o` models, and more |
-| Images | `openaiImage` | `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2`, `gpt-image-1`, `gpt-image-1-mini` |
+| Images | `openaiImage` | `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2`, `gpt-image-1`, `gpt-image-1-mini` |
 | Speech | `openaiSpeech` | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` |
 | Transcription | `openaiTranscription` | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize` |
 | Embeddings | `openaiEmbedding` | `text-embedding-3-small`, `text-embedding-3-large` |
