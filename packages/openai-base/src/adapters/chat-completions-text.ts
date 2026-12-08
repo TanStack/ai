@@ -453,13 +453,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
 
       // Final provider-specific shaping pass (default passthrough). Null-widening
       // from strict mode is undone by the engine, not here. Record lists are
-      // restored here so direct adapter consumers see the original object too.
-      const transformed = jsonMode
-        ? this.transformStructuredOutput(parsed)
-        : this.restoreStructuredRecords(
-            this.transformStructuredOutput(parsed),
-            outputSchema,
-          )
+      // restored there too, through `normalizeStructuredOutput`.
+      const transformed = this.transformStructuredOutput(parsed)
 
       // Surface usage so non-stream structured paths (and
       // fallbackStructuredOutputStream) can forward tokens to middleware.
@@ -745,12 +740,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         return
       }
 
-      const transformed = jsonMode
-        ? this.transformStructuredOutput(parsed)
-        : this.restoreStructuredRecords(
-            this.transformStructuredOutput(parsed),
-            outputSchema,
-          )
+      const transformed = this.transformStructuredOutput(parsed)
 
       yield {
         type: EventType.CUSTOM,
@@ -1036,7 +1026,6 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected transformStructuredOutput(parsed: unknown): unknown {
     return parsed
   }
-
 
   /**
    * Processes streamed chunks from the Chat Completions API and yields AG-UI events.

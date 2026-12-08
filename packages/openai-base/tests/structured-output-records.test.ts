@@ -164,10 +164,11 @@ describe('structured output records', () => {
     ['chat-completions', chatCompletionsAdapter],
     ['responses', responsesAdapter],
   ] as const)(
-    'restores records in the standalone %s structuredOutput call',
+    'restores a direct %s structuredOutput result through the adapter hook',
     async (api, makeAdapter) => {
       const requests: Array<Record<string, any>> = []
       const adapter = makeAdapter(requests)
+      const jsonSchema = convertSchemaToJsonSchema(outputSchema)!
       const result = await adapter.structuredOutput({
         chatOptions: {
           threadId: 'thread-1',
@@ -175,11 +176,38 @@ describe('structured output records', () => {
           model: 'test-model',
           messages: [{ role: 'user', content: 'Return the labels' }],
         },
-        outputSchema: convertSchemaToJsonSchema(outputSchema)!,
+        outputSchema: jsonSchema,
       })
 
       expect(wireSchema(requests[0]!, api).properties.labels.type).toBe('array')
-      expect(result.data).toEqual({ labels: { env: 'prod' } })
+      // The adapter returns the wire shape. The engine restores it once,
+      // through the hook, as it does for strict nulls.
+      expect(
+        adapter.normalizeStructuredOutput(result.data, jsonSchema),
+      ).toEqual({ labels: { env: 'prod' } })
+    },
+  )
+
+  it.each([
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const)(
+    'restores records on a streamed %s result',
+    async (_api, make) => {
+      const stream = chat({
+        threadId: 'thread-1',
+        adapter: make([]),
+        messages: [{ role: 'user', content: 'Return the labels' }],
+        outputSchema,
+        stream: true,
+      })
+      let object: unknown
+      for await (const chunk of stream as AsyncIterable<any>) {
+        if (chunk.name === 'structured-output.complete') {
+          object = chunk.value.object
+        }
+      }
+      expect(object).toEqual({ labels: { env: 'prod' } })
     },
   )
 

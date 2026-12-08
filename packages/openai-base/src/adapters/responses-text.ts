@@ -782,13 +782,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
       // Provider-specific post-parse shaping (default passthrough). Null-widening
       // from strict mode is undone by the engine, not here. Record lists are
-      // restored here so direct adapter consumers see the original object too.
-      const transformed = jsonMode
-        ? this.transformStructuredOutput(parsed)
-        : this.restoreStructuredRecords(
-            this.transformStructuredOutput(parsed),
-            outputSchema,
-          )
+      // restored there too, through `normalizeStructuredOutput`.
+      const transformed = this.transformStructuredOutput(parsed)
 
       // Surface usage so non-stream structured paths (and
       // fallbackStructuredOutputStream) can forward tokens to middleware.
@@ -1157,14 +1152,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
       // Route through the same hook as the non-streaming path (default
       // passthrough). Engine un-widens nulls; the streaming path must not strip
-      // them blindly either. Record lists are restored before the engine sees
-      // the value, like the non-streaming parse site.
-      const transformed = jsonMode
-        ? this.transformStructuredOutput(parsed)
-        : this.restoreStructuredRecords(
-            this.transformStructuredOutput(parsed),
-            outputSchema,
-          )
+      // them blindly either. The engine also restores record lists, through
+      // `normalizeStructuredOutput`.
+      const transformed = this.transformStructuredOutput(parsed)
 
       yield {
         type: EventType.CUSTOM,
@@ -1496,7 +1486,6 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected transformStructuredOutput(parsed: unknown): unknown {
     return parsed
   }
-
 
   /**
    * The model's reasoning data for `chat({ reasoning })`. The default is
