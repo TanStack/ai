@@ -1746,6 +1746,193 @@ describe('StreamProcessor', () => {
       expect((thinkingParts[1] as any).content).toBe('Second thought')
     })
 
+    it('preserves arrival order for an encrypted-only step whose deferred signature arrives after a later step', () => {
+      const processor = new StreamProcessor()
+      processor.prepareAssistantMessage()
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.reasoningStart('step-a-empty'))
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'step-a-empty' }),
+      )
+      processor.processChunk(ev.toolStart('srvtoolu_1', 'one'))
+      processor.processChunk(ev.toolEnd('srvtoolu_1'))
+      processor.processChunk(ev.reasoningStart('step-b'))
+      processor.processChunk(ev.reasoningContent('plan B', 'step-b'))
+      processor.processChunk(
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId: 'step-b',
+          encryptedValue: 'sig-b',
+        }),
+      )
+      processor.processChunk(ev.toolStart('call_1', 'lookup'))
+      processor.processChunk(ev.toolEnd('call_1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId: 'step-a-empty',
+          encryptedValue: 'sig-a-empty',
+        }),
+      )
+      processor.processChunk(ev.runFinished('tool_calls'))
+
+      const parts = processor.getMessages()[0]!.parts
+      // Step A started before the first tool call, so it stays there.
+      expect(
+        parts.map((p) =>
+          p.type === 'thinking'
+            ? `thinking:${p.signature}`
+            : p.type === 'tool-call'
+              ? `tool-call:${p.id}`
+              : p.type,
+        ),
+      ).toEqual([
+        'thinking:sig-a-empty',
+        'tool-call:srvtoolu_1',
+        'thinking:sig-b',
+        'tool-call:call_1',
+      ])
+      const thinkingParts = parts.filter((p) => p.type === 'thinking')
+      expect(thinkingParts).toEqual([
+        { type: 'thinking', content: '', signature: 'sig-a-empty' },
+        { type: 'thinking', content: 'plan B', signature: 'sig-b' },
+      ])
+    })
+
+    describe('late signatures for steps with no text', () => {
+      const sig = (entityId: string) =>
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId,
+          encryptedValue: `sig-${entityId}`,
+        })
+      const order = (processor: StreamProcessor) =>
+        processor
+          .getMessages()
+          .at(-1)!
+          .parts.map((p) =>
+            p.type === 'thinking'
+              ? `thinking:${p.signature ?? p.content}`
+              : p.type === 'tool-call'
+                ? `tool-call:${p.id}`
+                : p.type,
+          )
+
+      it.each([
+        ['a', 'b'],
+        ['b', 'a'],
+      ])(
+        'keeps two steps at their start positions when signatures arrive %s then %s',
+        (first, second) => {
+          const processor = new StreamProcessor()
+          processor.prepareAssistantMessage()
+          processor.processChunk(ev.runStarted())
+          processor.processChunk(ev.reasoningStart('a'))
+          processor.processChunk(ev.toolStart('t1', 'one'))
+          processor.processChunk(ev.toolEnd('t1'))
+          processor.processChunk(ev.reasoningStart('b'))
+          processor.processChunk(ev.toolStart('t2', 'two'))
+          processor.processChunk(ev.toolEnd('t2'))
+          processor.processChunk(sig(first))
+          processor.processChunk(sig(second))
+
+          expect(order(processor)).toEqual([
+            'thinking:sig-a',
+            'tool-call:t1',
+            'thinking:sig-b',
+            'tool-call:t2',
+          ])
+        },
+      )
+
+      it('keeps start order for two steps that start at the same position', () => {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.reasoningStart('b'))
+        processor.processChunk(ev.toolStart('t1', 'one'))
+        processor.processChunk(ev.toolEnd('t1'))
+        processor.processChunk(sig('b'))
+        processor.processChunk(sig('a'))
+
+        expect(order(processor)).toEqual([
+          'thinking:sig-a',
+          'thinking:sig-b',
+          'tool-call:t1',
+        ])
+      })
+
+      it('adds the step after the parts of a message that existed before the start', () => {
+        const processor = new StreamProcessor({
+          initialMessages: [
+            {
+              id: 'm',
+              role: 'assistant',
+              parts: [{ type: 'text', content: 'earlier' }],
+              createdAt: new Date(),
+            },
+          ],
+        })
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.textStart('m'))
+        processor.processChunk(sig('a'))
+
+        expect(order(processor)).toEqual(['text', 'thinking:sig-a'])
+      })
+
+      it('does not move saved starts when a step adopts a hydrated thinking part', () => {
+        const processor = new StreamProcessor({
+          initialMessages: [
+            {
+              id: 'm',
+              role: 'assistant',
+              parts: [{ type: 'thinking', content: 'hydrated' }],
+              createdAt: new Date(),
+            },
+          ],
+        })
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.textStart('m'))
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.toolStart('t1', 'one'))
+        processor.processChunk(ev.toolEnd('t1'))
+        processor.processChunk(ev.reasoningStart('b'))
+        processor.processChunk(ev.toolStart('t2', 'two'))
+        processor.processChunk(ev.toolEnd('t2'))
+        processor.processChunk(sig('a'))
+        processor.processChunk(sig('b'))
+
+        expect(order(processor)).toEqual([
+          'thinking:sig-a',
+          'tool-call:t1',
+          'thinking:sig-b',
+          'tool-call:t2',
+        ])
+      })
+
+      it('keeps the start position when the placeholder message is renamed', () => {
+        const processor = new StreamProcessor()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningStart('r0'))
+        processor.processChunk(ev.reasoningContent('first thought', 'r0'))
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.textStart('server-msg'))
+        processor.processChunk(ev.toolStart('t1', 'one'))
+        processor.processChunk(ev.toolEnd('t1'))
+        processor.processChunk(sig('a'))
+
+        expect(processor.getMessages().at(-1)!.id).toBe('server-msg')
+        expect(order(processor)).toEqual([
+          'thinking:first thought',
+          'thinking:sig-a',
+          'tool-call:t1',
+        ])
+      })
+    })
+
     it('should keep the step id off the thinking part', () => {
       const processor = new StreamProcessor()
       processor.prepareAssistantMessage()

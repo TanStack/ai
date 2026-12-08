@@ -271,6 +271,58 @@ describe('translateAcpStream', () => {
     })
   })
 
+  it.each([
+    { label: 'no status', status: undefined },
+    { label: 'a null status', status: null },
+    { label: 'status pending', status: 'pending' as const },
+  ])(
+    'sends the args from a later update with $label before TOOL_CALL_END',
+    async ({ status }) => {
+      const chunks = await collect([
+        session,
+        {
+          kind: 'update',
+          update: {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'tc-partial',
+            title: 'list_dir',
+            kind: 'list_dir',
+            status: 'pending',
+          },
+        },
+        {
+          kind: 'update',
+          update: {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'tc-partial',
+            ...(status !== undefined && { status }),
+            rawInput: { target_directory: '.' },
+          },
+        },
+        {
+          kind: 'update',
+          update: {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'tc-partial',
+            status: 'completed',
+            rawOutput: 'ok',
+          },
+        },
+        done,
+      ])
+      const toolChunks = chunks.filter((c) => c.type.startsWith('TOOL_CALL_'))
+      expect(toolChunks.map((c) => c.type)).toEqual([
+        'TOOL_CALL_START',
+        'TOOL_CALL_ARGS',
+        'TOOL_CALL_END',
+        'TOOL_CALL_RESULT',
+      ])
+      expect(toolChunks[1]).toMatchObject({
+        args: JSON.stringify({ title: 'list_dir', target_directory: '.' }),
+      })
+    },
+  )
+
   it('treats a null rawInput like an omitted one and keeps the call open', async () => {
     const chunks = await collect([
       session,
