@@ -68,7 +68,10 @@ export class OpenAICompatibleEmbeddingAdapter<
         id: this.generateId(),
         model: response.model ?? model,
         embeddings: response.data
-          .map((item) => ({ vector: item.embedding, index: item.index }))
+          .map((item, arrayIndex) => ({
+            vector: item.embedding,
+            index: item.index ?? arrayIndex,
+          }))
           .sort((a, b) => a.index - b.index),
         ...(response.usage
           ? {

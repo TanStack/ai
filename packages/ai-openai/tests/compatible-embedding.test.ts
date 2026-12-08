@@ -96,6 +96,21 @@ describe('openaiCompatibleEmbedding', () => {
     ])
   })
 
+  it('uses array position when mock data items omit index', async () => {
+    const { adapter } = setup({
+      data: [{ embedding: [1, 2] }, { embedding: [3, 4] }],
+    })
+    const result = await embed({
+      adapter,
+      input: ['first', 'second'],
+      debug: false,
+    })
+    expect(result.embeddings).toEqual([
+      { vector: [1, 2], index: 0 },
+      { vector: [3, 4], index: 1 },
+    ])
+  })
+
   it('forwards dimensions, custom options, headers, fetch, and token credentials', async () => {
     const { requests, fetch } = setup()
     const adapter = openaiCompatibleEmbedding('my/model:v1', {
