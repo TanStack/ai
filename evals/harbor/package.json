@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-optimize-evals",
-  "version": "0.0.5",
+  "version": "0.0.7",
   "private": true,
   "description": "Context-optimization eval harness (Harbor adapter + Node runner). Not published.",
   "type": "module",

@@ -164,6 +164,9 @@ export interface BytePlusVideoCreateRequest {
   /** Cheap low-fidelity preview render. Default `false`. */
   draft?: boolean
 
+  /** Omni reference subtask: `auto`, `reference`, `edit` or `extend`. */
+  omni_reference_task_type?: string
+
   /** Queue priority `[0, 9]`. */
   priority?: number
 

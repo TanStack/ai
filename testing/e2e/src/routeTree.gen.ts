@@ -90,6 +90,7 @@ import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-reran
 import { Route as ApiByokChatRouteImport } from './routes/api.byok-chat'
 import { Route as ApiByteplusEncryptedReasoningWireRouteImport } from './routes/api.byteplus-encrypted-reasoning-wire'
 import { Route as ApiByteplusSeedance1080pWireRouteImport } from './routes/api.byteplus-seedance-1080p-wire'
+import { Route as ApiByteplusTts3WireRouteImport } from './routes/api.byteplus-tts-3-wire'
 import { Route as ApiCallOwnershipWireRouteImport } from './routes/api.call-ownership-wire'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiChatCallerAbortRouteImport } from './routes/api.chat-caller-abort'
@@ -131,6 +132,7 @@ import { Route as ApiGeminiServerToolsWireRouteImport } from './routes/api.gemin
 import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api.generation-persistence-resume'
 import { Route as ApiGenerationPersistenceServerRouteImport } from './routes/api.generation-persistence-server'
 import { Route as ApiGrokImage2OptionsRouteImport } from './routes/api.grok-image-2-options'
+import { Route as ApiGrokProviderToolsWireRouteImport } from './routes/api.grok-provider-tools-wire'
 import { Route as ApiHarnessAgentTreeRouteImport } from './routes/api.harness-agent-tree'
 import { Route as ApiHarnessClientEventsRouteImport } from './routes/api.harness-client-events'
 import { Route as ApiHarnessContinueRouteImport } from './routes/api.harness-continue'
@@ -690,6 +692,11 @@ const ApiByteplusSeedance1080pWireRoute =
     path: '/api/byteplus-seedance-1080p-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiByteplusTts3WireRoute = ApiByteplusTts3WireRouteImport.update({
+  id: '/api/byteplus-tts-3-wire',
+  path: '/api/byteplus-tts-3-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCallOwnershipWireRoute = ApiCallOwnershipWireRouteImport.update({
   id: '/api/call-ownership-wire',
   path: '/api/call-ownership-wire',
@@ -908,6 +915,12 @@ const ApiGrokImage2OptionsRoute = ApiGrokImage2OptionsRouteImport.update({
   path: '/api/grok-image-2-options',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGrokProviderToolsWireRoute =
+  ApiGrokProviderToolsWireRouteImport.update({
+    id: '/api/grok-provider-tools-wire',
+    path: '/api/grok-provider-tools-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessAgentTreeRoute = ApiHarnessAgentTreeRouteImport.update({
   id: '/api/harness-agent-tree',
   path: '/api/harness-agent-tree',
@@ -1703,6 +1716,7 @@ export interface FileRoutesByFullPath {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -1744,6 +1758,7 @@ export interface FileRoutesByFullPath {
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
+  '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
@@ -1962,6 +1977,7 @@ export interface FileRoutesByTo {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -2003,6 +2019,7 @@ export interface FileRoutesByTo {
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
+  '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
@@ -2222,6 +2239,7 @@ export interface FileRoutesById {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -2263,6 +2281,7 @@ export interface FileRoutesById {
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
+  '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
@@ -2483,6 +2502,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -2524,6 +2544,7 @@ export interface FileRouteTypes {
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
+    | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
     | '/api/harness-continue'
@@ -2742,6 +2763,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -2783,6 +2805,7 @@ export interface FileRouteTypes {
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
+    | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
     | '/api/harness-continue'
@@ -3001,6 +3024,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -3042,6 +3066,7 @@ export interface FileRouteTypes {
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
+    | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
     | '/api/harness-continue'
@@ -3261,6 +3286,7 @@ export interface RootRouteChildren {
   ApiByokChatRoute: typeof ApiByokChatRoute
   ApiByteplusEncryptedReasoningWireRoute: typeof ApiByteplusEncryptedReasoningWireRoute
   ApiByteplusSeedance1080pWireRoute: typeof ApiByteplusSeedance1080pWireRoute
+  ApiByteplusTts3WireRoute: typeof ApiByteplusTts3WireRoute
   ApiCallOwnershipWireRoute: typeof ApiCallOwnershipWireRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiChatCallerAbortRoute: typeof ApiChatCallerAbortRoute
@@ -3302,6 +3328,7 @@ export interface RootRouteChildren {
   ApiGenerationPersistenceResumeRoute: typeof ApiGenerationPersistenceResumeRoute
   ApiGenerationPersistenceServerRoute: typeof ApiGenerationPersistenceServerRoute
   ApiGrokImage2OptionsRoute: typeof ApiGrokImage2OptionsRoute
+  ApiGrokProviderToolsWireRoute: typeof ApiGrokProviderToolsWireRoute
   ApiHarnessAgentTreeRoute: typeof ApiHarnessAgentTreeRoute
   ApiHarnessClientEventsRoute: typeof ApiHarnessClientEventsRoute
   ApiHarnessContinueRoute: typeof ApiHarnessContinueRoute
@@ -4004,6 +4031,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiByteplusSeedance1080pWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/byteplus-tts-3-wire': {
+      id: '/api/byteplus-tts-3-wire'
+      path: '/api/byteplus-tts-3-wire'
+      fullPath: '/api/byteplus-tts-3-wire'
+      preLoaderRoute: typeof ApiByteplusTts3WireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/call-ownership-wire': {
       id: '/api/call-ownership-wire'
       path: '/api/call-ownership-wire'
@@ -4289,6 +4323,13 @@ declare module '@tanstack/react-router' {
       path: '/api/grok-image-2-options'
       fullPath: '/api/grok-image-2-options'
       preLoaderRoute: typeof ApiGrokImage2OptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/grok-provider-tools-wire': {
+      id: '/api/grok-provider-tools-wire'
+      path: '/api/grok-provider-tools-wire'
+      fullPath: '/api/grok-provider-tools-wire'
+      preLoaderRoute: typeof ApiGrokProviderToolsWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-agent-tree': {
@@ -5383,6 +5424,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiByteplusEncryptedReasoningWireRoute:
     ApiByteplusEncryptedReasoningWireRoute,
   ApiByteplusSeedance1080pWireRoute: ApiByteplusSeedance1080pWireRoute,
+  ApiByteplusTts3WireRoute: ApiByteplusTts3WireRoute,
   ApiCallOwnershipWireRoute: ApiCallOwnershipWireRoute,
   ApiChatRoute: ApiChatRoute,
   ApiChatCallerAbortRoute: ApiChatCallerAbortRoute,
@@ -5426,6 +5468,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGenerationPersistenceResumeRoute: ApiGenerationPersistenceResumeRoute,
   ApiGenerationPersistenceServerRoute: ApiGenerationPersistenceServerRoute,
   ApiGrokImage2OptionsRoute: ApiGrokImage2OptionsRoute,
+  ApiGrokProviderToolsWireRoute: ApiGrokProviderToolsWireRoute,
   ApiHarnessAgentTreeRoute: ApiHarnessAgentTreeRoute,
   ApiHarnessClientEventsRoute: ApiHarnessClientEventsRoute,
   ApiHarnessContinueRoute: ApiHarnessContinueRoute,
