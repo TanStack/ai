@@ -1066,6 +1066,8 @@ export interface SharedLogState<TState = unknown> {
   reduced: TState | undefined
   /** The position of the snapshot that the fold started from. */
   snapshotSeq?: number
+  /** The JSON length of the records that the load folded after the snapshot. */
+  bytesSinceSnapshot?: number
   /** The first `harness.*` record type of the log that this version does not know. */
   newerRecord?: string
 }
@@ -1464,8 +1466,11 @@ export async function loadLogState<TState = unknown>(options: {
   keep?: KeptRecords
   /** Gets the warning of a `project` or `reduce` that throws. Default: the console. */
   logger?: Logger
+  /** Count `bytesSinceSnapshot`, for the owner of the log. Default false. */
+  countBytes?: boolean
 }) {
   const { store, logId, rootThread, project, reduce, keep, logger } = options
+  const { countBytes = false } = options
   // A snapshot that does not load only makes the fold longer.
   const snapshot = await store.getSnapshot({ logId }).catch(() => null)
   const state =
@@ -1478,9 +1483,13 @@ export async function loadLogState<TState = unknown>(options: {
     ...(keep ? { keep } : {}),
     ...(logger ? { logger } : {}),
   }
-  await readAll(store, logId, state, (entry) =>
-    foldLogEntry(state, entry, fold),
-  )
+  let bytesSinceSnapshot = 0
+  await readAll(store, logId, state, (entry) => {
+    foldLogEntry(state, entry, fold)
+    // The owner counts them toward the snapshot limit, like the records it applies.
+    if (countBytes) bytesSinceSnapshot += JSON.stringify(entry.record).length
+  })
+  if (countBytes) state.bytesSinceSnapshot = bytesSinceSnapshot
   return state
 }
 
@@ -1967,6 +1976,7 @@ export class SharedLog<TState = unknown> {
     this.snapshotAfterMs = options.snapshot?.ms ?? SNAPSHOT_AFTER_MS
     this.logRecords = options.logRecords ?? 'all'
     this.snapshotSeq = options.state.snapshotSeq ?? 0
+    this.bytesSinceSnapshot = options.state.bytesSinceSnapshot ?? 0
     this.coalesceMs = options.coalesceMs
     this.eventBytes = options.eventBytes
     this.onIdle = options.onIdle ?? (() => {})
