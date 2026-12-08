@@ -186,6 +186,40 @@ const ollama = openaiCompatible({
 
 Ollama also has a dedicated adapter, [`@tanstack/ai-ollama`](./ollama), for its native API. If you want the OpenAI-compatible surface of Ollama, use `openaiCompatible`.
 
+## Text embeddings
+
+Call `openaiCompatibleEmbedding` with the embedding model ID from your server. It sends text to `POST {baseURL}/embeddings`.
+
+For example, load an embedding model in LM Studio, then run this on your server:
+
+```typescript
+import { embed } from "@tanstack/ai";
+import { openaiCompatibleEmbedding } from "@tanstack/ai-openai/compatible";
+
+const result = await embed({
+  adapter: openaiCompatibleEmbedding("custom-embedding-model", {
+    name: "lmstudio",
+    baseURL: "http://localhost:1234/v1",
+    apiKey: "local",
+  }),
+  input: ["Hello world", "TanStack AI"],
+});
+
+console.log(result.embeddings);
+```
+
+Replace `custom-embedding-model` with the ID of your loaded model. Each input produces one vector, in input order.
+
+- `input` accepts one string or an array of strings. Text parts also work.
+- `dimensions` requests a vector size from models that support it.
+- `modelOptions` passes provider-specific fields to the endpoint. The adapter controls `model`, `input`, and `encoding_format`.
+- The adapter configuration accepts `defaultHeaders`, `fetch`, and `defaultModelOptions`, like the text adapter.
+- `abortSignal` and `timeout` on `embed()` cancel the provider request.
+
+The adapter sends the entire batch in one request. Split large batches according to the limits of your provider.
+
+When the provider omits token usage, `result.usage` is absent. See [Embeddings](../embeddings) for the result format and middleware.
+
 ## LiteLLM proxy
 
 [LiteLLM](https://github.com/BerriAI/litellm) is a self-hosted gateway. It gives one OpenAI Chat Completions endpoint for 100+ providers (OpenAI, Anthropic, Google, Azure, AWS Bedrock, Mistral, Groq, and more). Point `openaiCompatible` at your proxy (default `http://localhost:4000/v1`). Pick a provider with the `provider/model` names of LiteLLM:

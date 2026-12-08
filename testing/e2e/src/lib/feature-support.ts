@@ -451,6 +451,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // /v1/projects/…), so it cannot reuse the Gemini /v1beta mount.
   embedding: new Set([
     'openai',
+    'openai-compatible',
     'gemini',
     'ollama',
     'mistral',
