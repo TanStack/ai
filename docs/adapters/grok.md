@@ -247,7 +247,7 @@ const stream = chat({
 - `grokFileSearchTool`: search your xAI file collections with `vector_store_ids`. `max_num_results` is 1 to 50.
 - `grokMCPTool`: connect a remote MCP server with `server_url` and `server_label`.
 
-**Supported models:** `grok-4.3` and `grok-build-0.1`. For your own tools, use `toolDefinition()`. See [Tools](../tools/tools.md).
+**Supported models:** `grok-4.7`, `grok-4.6`, `grok-4.5`, `grok-4.3`, and `grok-build-0.1`. For your own tools, use `toolDefinition()`. See [Tools](../tools/tools.md).
 
 ## Models and options
 

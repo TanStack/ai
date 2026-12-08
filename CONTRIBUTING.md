@@ -92,6 +92,8 @@ All commands are run from the repo root. Nx handles affected detection and cachi
 | E2E suite                     | `pnpm test:e2e`     |
 | E2E with Playwright UI        | `pnpm test:e2e:ui`  |
 
+On TanStack Source, the `autofix` check runs `pnpm format` on your PR and adds the result as a fixup. On a PR from GitHub, the fixup stays a suggestion until someone runs `src ci fixup apply <id>`.
+
 Working on a single package? `cd packages/<pkg>` and use its scripts directly (`pnpm test:lib`, `pnpm test:types`, etc.).
 
 ### Faster local runs
@@ -124,7 +126,9 @@ There is no baseline file to keep in sync, and nothing to update when a package 
 
 Read the numbers in the PR comment that the `Coverage` job posts. It shows a per-package table with deltas, and the job updates the same comment on each push. A PR from a fork gets no comment, because its token cannot write one. The same table is in the job summary: open the `Coverage` job from the PR's Checks tab.
 
-Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. Keep the `--` args in `coverage.yml` and `pr.yml` identical: Nx hashes them, so any difference causes a cache miss.
+On TanStack Source, the same check runs as the `coverage` workflow. Its table is on the Coverage card of the PR page, not in a comment.
+
+Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. On TanStack Source, the `warm` job of the `coverage` workflow fills the forge task cache in the same way. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. Keep the `--` args of the head run, the base run, and the `warm` job in `.source/workflows/coverage.ts` identical: Nx hashes them, so any difference causes a cache miss.
 
 ### If the job says coverage fell under 60%
 

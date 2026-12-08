@@ -7,8 +7,8 @@ import {
 } from './helpers'
 import { providersFor } from './test-matrix'
 
-// Gemini Lyria fixtures aren't wired yet; scope to elevenlabs music_v1 for now.
-const PROVIDERS = providersFor('audio-gen').filter((p) => p === 'elevenlabs')
+// Gemini Lyria fixtures aren't wired yet, so gemini is out for now.
+const PROVIDERS = providersFor('audio-gen').filter((p) => p !== 'gemini')
 
 for (const provider of PROVIDERS) {
   test.describe(`${provider} -- audio-gen`, () => {

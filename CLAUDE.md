@@ -332,9 +332,9 @@ Each package uses `exports` field in package.json for subpath exports (e.g., `@t
   failed. There is **no baseline file** —
   don't reintroduce one, it was removed precisely because it needed manual
   syncing and was platform-sensitive. The only remedy for a failure is tests.
-  `.github/workflows/coverage.yml` runs coverage on pushes to `main` purely to
-  warm the Nx Cloud cache so the base-side run is mostly cache restores. See
-  CONTRIBUTING.md.
+  The `warm` job of `.source/workflows/coverage.ts` runs coverage on pushes to
+  `main` purely to warm the task cache so the base-side run is mostly cache
+  restores. See CONTRIBUTING.md.
 - **E2E tests are mandatory** — see E2E Testing section below
 
 ### E2E Testing (REQUIRED)

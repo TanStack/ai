@@ -785,7 +785,7 @@ export const generate3dModelFn = createServerFn({ method: 'POST' })
  * exported gate for exactly this decision — it throws on a tier the model does
  * not offer — so probing it keeps one source of truth for a matrix that is
  * neither uniform nor guessable (there is no 2K tier anywhere, and 4k exists
- * only on `dreamina-seedance-2-0-260128`).
+ * only on the 2.5 and 2.0 flagships).
  */
 function acceptedResolutions(
   model: BytePlusVideoModel,
