@@ -69,14 +69,73 @@ export interface GeminiNativeImageProviderOptions {
    * Omit to use the API default (`true`).
    */
   store?: boolean
+
+  /**
+   * Ground the image in Google Search results. `true` uses web search.
+   * `{ imageSearch: true }` adds Google Image Search (not on
+   * `gemini-3-pro-image` or `gemini-3.1-flash-lite-image`).
+   *
+   * Google requires you to display `result.grounding.searchSuggestions`
+   * whenever grounding is used.
+   */
+  googleSearch?: boolean | { imageSearch?: boolean }
+}
+
+/**
+ * `imageConfig` for `gemini-nano-banana-3`. Adds the 8K tier, background
+ * control, the output MIME type, and the upscale / layered-SVG tasks.
+ */
+export type GeminiNanoBanana3ImageConfig = Omit<
+  GeminiNativeImageConfig,
+  'imageSize'
+> & {
+  imageSize?: '1K' | '2K' | '4K' | '8K'
+  /**
+   * `'transparent'` returns an RGBA PNG. It cannot be combined with
+   * `mimeType: 'image/jpeg'`. Defaults to `'auto'`.
+   */
+  background?: 'auto' | 'transparent' | 'opaque'
+  /** Output format. Unset: PNG for transparent images, JPEG otherwise. */
+  mimeType?: 'image/png' | 'image/jpeg'
+  /**
+   * `'upscale'` upscales the prompt's images (1 to 14, no text allowed) to
+   * `imageSize` (2K, 4K, or 8K). Do not set `aspectRatio` with it.
+   * `'svg_layering'` returns an editable layered SVG (`image/svg+xml`) plus a
+   * PNG preview. Single-turn only.
+   */
+  task?: 'upscale' | 'svg_layering'
+}
+
+/** Provider options for `gemini-nano-banana-3`. */
+export interface GeminiNanoBanana3ImageProviderOptions extends Omit<
+  GeminiNativeImageProviderOptions,
+  'imageConfig'
+> {
+  imageConfig?: GeminiNanoBanana3ImageConfig
+}
+
+/**
+ * The widest Gemini image option set: every field any image model accepts.
+ * The adapter reads requests through it. Calls are narrowed per model by
+ * {@link GeminiImageModelProviderOptionsByName}.
+ */
+export interface GeminiImageProviderOptions extends Omit<
+  GeminiNativeImageProviderOptions,
+  'imageConfig'
+> {
+  imageConfig?: Omit<GeminiNanoBanana3ImageConfig, 'imageSize'> & {
+    imageSize?: '512' | '1K' | '2K' | '4K' | '8K'
+  }
 }
 
 /**
  * Model-specific provider options mapping. Every Gemini image model goes
- * through the Interactions API and takes the same option set.
+ * through the Interactions API. Nano Banana 3 adds its own `imageConfig`.
  */
 export type GeminiImageModelProviderOptionsByName = {
-  [K in GeminiImageModels]: GeminiNativeImageProviderOptions
+  [K in GeminiImageModels]: K extends 'gemini-nano-banana-3'
+    ? GeminiNanoBanana3ImageProviderOptions
+    : GeminiNativeImageProviderOptions
 }
 
 /**
@@ -134,6 +193,15 @@ export type Gemini31FlashImageSize =
 export type Gemini31FlashLiteImageSize = `${GeminiExtendedImageAspectRatio}_1K`
 
 /**
+ * Sizes for `gemini-nano-banana-3`: all 14 aspect ratios at 1K / 2K / 4K /
+ * 8K. No 512 tier.
+ *
+ * @see https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3
+ */
+export type GeminiNanoBanana3ImageSize =
+  `${GeminiExtendedImageAspectRatio}_${'1K' | '2K' | '4K' | '8K'}`
+
+/**
  * Sizes for `gemini-nano-banana-2.1`: all 14 aspect ratios at 1K / 2K / 4K.
  * The API rejects the 512 tier on this model.
  *
@@ -166,6 +234,7 @@ export type GeminiNativeImageConfig = {
  * possible set and accepts combinations no single model supports.
  */
 export type GeminiNativeImageSize =
+  | GeminiNanoBanana3ImageSize
   | GeminiNanoBanana21ImageSize
   | Gemini31FlashImageSize
   | Gemini31FlashLiteImageSize
@@ -176,6 +245,7 @@ export type GeminiNativeImageSize =
  * resolution set (they genuinely differ).
  */
 export type GeminiImageModelSizeByName = {
+  'gemini-nano-banana-3': GeminiNanoBanana3ImageSize
   'gemini-nano-banana-2.1': GeminiNanoBanana21ImageSize
   'gemini-3.1-flash-image': Gemini31FlashImageSize
   'gemini-3.1-flash-lite-image': Gemini31FlashLiteImageSize
@@ -184,10 +254,13 @@ export type GeminiImageModelSizeByName = {
 
 /**
  * Per-model prompt input modalities. Every Gemini image model accepts image
- * parts in the multimodal prompt (image-conditioned generation).
+ * parts in the multimodal prompt (image-conditioned generation). Nano
+ * Banana 3 also accepts video parts.
  */
 export type GeminiImageModelInputModalitiesByName = {
-  [K in GeminiImageModels]: readonly ['image']
+  [K in GeminiImageModels]: K extends 'gemini-nano-banana-3'
+    ? readonly ['image', 'video']
+    : readonly ['image']
 }
 
 /**

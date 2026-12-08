@@ -69,6 +69,78 @@ describe('Gemini per-model image size gating', () => {
     })
   })
 
+  describe('gemini-nano-banana-3 — 14 ratios × 1K/2K/4K/8K', () => {
+    it('accepts 8K and the NB3 imageConfig fields', () => {
+      createImageOptions({
+        threadId: 'thread-1',
+        adapter: createGeminiImage('gemini-nano-banana-3', apiKey),
+        prompt: 'a banner',
+        size: '8:1_8K',
+        modelOptions: {
+          imageConfig: {
+            background: 'transparent',
+            mimeType: 'image/png',
+            task: 'svg_layering',
+          },
+          googleSearch: { imageSearch: true },
+        },
+      })
+    })
+
+    it('accepts video prompt parts', () => {
+      createImageOptions({
+        threadId: 'thread-1',
+        adapter: createGeminiImage('gemini-nano-banana-3', apiKey),
+        prompt: [
+          {
+            type: 'video',
+            source: { type: 'url', value: 'https://example.com/v.mp4' },
+          },
+        ],
+      })
+    })
+
+    it('rejects the 512 tier', () => {
+      createImageOptions({
+        threadId: 'thread-1',
+        adapter: createGeminiImage('gemini-nano-banana-3', apiKey),
+        prompt: 'a square',
+        // @ts-expect-error - Nano Banana 3 has no 512 tier
+        size: '1:1_512',
+      })
+    })
+
+    it('keeps NB3-only options and video off older models', () => {
+      createImageOptions({
+        threadId: 'thread-1',
+        adapter: createGeminiImage('gemini-nano-banana-2.1', apiKey),
+        prompt: 'a square',
+        // @ts-expect-error - 8K is Nano Banana 3 only
+        size: '1:1_8K',
+      })
+      createImageOptions({
+        threadId: 'thread-1',
+        adapter: createGeminiImage('gemini-nano-banana-2.1', apiKey),
+        prompt: 'a square',
+        modelOptions: {
+          // @ts-expect-error - background is Nano Banana 3 only
+          imageConfig: { background: 'transparent' },
+        },
+      })
+      createImageOptions({
+        threadId: 'thread-1',
+        adapter: createGeminiImage('gemini-3-pro-image', apiKey),
+        prompt: [
+          {
+            // @ts-expect-error - video input is Nano Banana 3 only
+            type: 'video',
+            source: { type: 'url', value: 'https://example.com/v.mp4' },
+          },
+        ],
+      })
+    })
+  })
+
   describe('gemini-nano-banana-2.1 — 14 ratios × 1K/2K/4K', () => {
     it('accepts 1K/2K/4K, including the banner ratios', () => {
       createImageOptions({
