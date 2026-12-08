@@ -1,5 +1,11 @@
 # @tanstack/ai-grok
 
+## 1.2.1
+
+### Patch Changes
+
+- [#2288](https://github.com/TanStack/ai/pull/2288) [`200e258`](https://github.com/TanStack/ai/commit/200e258f4afcbdd5ac59c96cea0be879e8e48813) - `grok-4.7`, `grok-4.6`, and `grok-4.5` now accept `grokWebSearchTool`, `grokXSearchTool`, `grokFileSearchTool`, and `grokMCPTool` in `tools`. Before, these calls were a type error on the three models. The request was already correct.
+
 ## 1.2.0
 
 ### Minor Changes
