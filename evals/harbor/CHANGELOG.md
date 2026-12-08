@@ -1,5 +1,12 @@
 # @tanstack/ai-optimize-evals
 
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies [[`1a6972a`](https://github.com/TanStack/ai/commit/1a6972ac0d6be26cef96107e531f73d3b9890b34)]:
+  - @tanstack/ai-anthropic@1.3.1
+
 ## 0.0.6
 
 ### Patch Changes
