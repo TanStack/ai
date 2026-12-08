@@ -266,4 +266,29 @@ describe('projectInstructions', () => {
       [],
     ])
   })
+
+  it('adds a nested instruction file to a write in its folder, once', async () => {
+    await put('project/AGENTS.md', 'Root rule.')
+    await put('project/src/AGENTS.md', 'Src rule.')
+    const { adapter, calls } = mockAdapter([
+      // The model creates a file in src/ without reading anything there.
+      () => toolCall('write_file', { path: 'src/new.ts', content: 'x' }, 'c1'),
+      () => toolCall('read_file', { path: 'src/new.ts' }, 'c2'),
+      () => text('done'),
+    ])
+    const { host, session } = await open(adapter, [
+      workspaceTools({ root }),
+      projectInstructions({ root, env: false }),
+    ])
+
+    await session.send('write')
+    await host.close()
+
+    const messages: Array<ModelMessage> = calls[2].messages
+    const [written, read] = messages
+      .filter((message) => message.role === 'tool')
+      .map((message) => String(message.content))
+    expect(written).toContain('Instructions from src/AGENTS.md:\nSrc rule.')
+    expect(read).not.toContain('Src rule.')
+  })
 })
