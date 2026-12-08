@@ -877,11 +877,25 @@ describe('Gemini Image Adapter', () => {
       ).rejects.toThrow(/failed/)
     })
 
-    it('rejects audio prompt parts', async () => {
+    it('rejects video and audio prompt parts', async () => {
       const adapter = createGeminiImage(
         'gemini-3.1-flash-image',
         'test-api-key',
       )
+
+      await expect(
+        adapter.generateImages({
+          model: 'gemini-3.1-flash-image',
+          prompt: [
+            { type: 'text', content: 'x' },
+            {
+              type: 'video',
+              source: { type: 'url', value: 'https://example.com/v.mp4' },
+            },
+          ],
+          logger: testLogger,
+        }),
+      ).rejects.toThrow(/video prompt parts/)
 
       await expect(
         adapter.generateImages({

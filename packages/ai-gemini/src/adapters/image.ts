@@ -127,6 +127,11 @@ export class GeminiImageAdapter<
         validatePrompt({ prompt: resolved.text, model })
       }
 
+      if (resolved.videos.length > 0 && model !== 'gemini-nano-banana-3') {
+        throw new Error(
+          `${this.name}.generateImages does not support video prompt parts (model: ${model}).`,
+        )
+      }
       if (resolved.audios.length > 0) {
         throw new Error(
           `${this.name}.generateImages does not support audio prompt parts (model: ${model}).`,
