@@ -608,6 +608,57 @@ test.describe('harness protocol inputs', () => {
       .toContain('The build is done.')
   })
 
+  test('ends the run of a turn cancelled while a server tool runs', async ({
+    request,
+    baseURL,
+    testId,
+    aimockPort,
+  }) => {
+    const user = asUser(request, testId, aimockPort)
+    const threadId = `cancel-tool-${testId}`
+    const response = await fetch(`${baseURL}/api/harness-protocol/run`, {
+      method: 'POST',
+      headers: user.json,
+      body: JSON.stringify({
+        threadId,
+        runId: `run-${testId}`,
+        messages: userMessage('[harness-background] build it'),
+        tools: [],
+        context: [],
+        state: {},
+      }),
+    })
+    if (!response.body) throw new Error('The run stream has no body.')
+    const reader = response.body
+      .pipeThrough(new TextDecoderStream())
+      .getReader()
+    let body = ''
+    // The model calls `slowBuild`, which waits for `release`, so the turn
+    // runs on with no model call streaming.
+    while (!sse(body).some((chunk) => chunk.type === 'TOOL_CALL_END')) {
+      const read = await reader.read()
+      if (read.done) throw new Error('The run stream ended early.')
+      body += read.value
+    }
+
+    expect(await user.control(threadId, { op: 'cancel' })).toMatchObject({
+      status: 'accepted',
+    })
+    for (;;) {
+      const read = await reader.read()
+      if (read.done) break
+      body += read.value
+    }
+
+    const runEnds = sse(body).filter(
+      (chunk) => chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR',
+    )
+    expect(runEnds.at(-1)).toMatchObject({
+      type: 'RUN_FINISHED',
+      outcome: { type: 'cancelled' },
+    })
+  })
+
   test('asks an MCP elicitation as a question and sends the answer to the server', async ({
     request,
     testId,
