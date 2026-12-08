@@ -131,9 +131,7 @@ function startMetaServer() {
         name: 'look',
         description: 'Returns the request _meta',
         inputSchema: z.object({}),
-      }).server<MCPToolContext>(async (_args, ctx) =>
-        JSON.stringify(ctx.context.meta ?? null),
-      ),
+      }).server(async (_args, ctx) => JSON.stringify(ctx?.meta ?? null)),
     ],
   })
   serveMCPStdio(server)

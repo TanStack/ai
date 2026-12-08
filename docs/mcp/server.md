@@ -268,19 +268,18 @@ To call the method from a client, see [Extension methods](../tools/mcp-manual#ex
 
 ### Read the request meta in a tool
 
-A tool reads the `_meta` of its `tools/call` request as `ctx.context.meta`. Give `.server()` the type `MCPToolContext`:
+A tool reads the `_meta` of its `tools/call` request as `ctx.meta`:
 
 ```ts
 import { toolDefinition } from '@tanstack/ai'
-import type { MCPToolContext } from '@tanstack/ai-mcp/server'
 import { z } from 'zod'
 
 export const search = toolDefinition({
   name: 'search',
   description: 'Search the invoices of the tenant',
   inputSchema: z.object({ query: z.string() }),
-}).server<MCPToolContext>(async ({ query }, ctx) => {
-  const tenantId = ctx.context.meta?.['acme.com/tenantId']
+}).server(async ({ query }, ctx) => {
+  const tenantId = ctx?.meta?.['acme.com/tenantId']
   return `Results for ${query} in ${String(tenantId)}`
 })
 ```
@@ -305,6 +304,7 @@ await client.callTool(
 - The value is `undefined` when the request has no `_meta`.
 - On spec 2026, the reserved `io.modelcontextprotocol/*` keys are not in it.
 - A tool with `execution: 'task'` gets it too.
+- `chat()` does not set it, so there it is `undefined`.
 
 For more about `meta` on the client, see [Send request context](../tools/mcp-manual#send-request-context).
 
@@ -409,6 +409,6 @@ This client opens no connection. It calls the tool function directly and returns
 - The server `auth` option does not run.
 - The client has no `tools()`, so you cannot pass it to `chat()`.
 - A tool gets the spec 2026 context. `ctx.context.requestInput` throws, and `ctx.context.sample` uses the `sample` option of the server.
-- `callTool(name, args, { meta })` puts `meta` on the tool `ctx.context.meta`.
+- `callTool(name, args, { meta })` puts `meta` on the tool `ctx.meta`.
 - `callTool` parses the output with the tool `outputSchema`, the same as the HTTP server.
 - `readResource(uri, context)` puts `context` on the resource `ctx.context`. Without it, `ctx.context` is `{}`.

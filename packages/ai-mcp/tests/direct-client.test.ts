@@ -69,7 +69,7 @@ describe('createMCPClient({ server })', () => {
     expect(await client.callTool('draft', {})).toBe('from-sample')
   })
 
-  it('gives the tool the callTool meta on ctx.context.meta', async () => {
+  it('gives the tool the callTool meta on ctx.meta', async () => {
     const seen: Array<unknown> = []
     const server = createMCPServer({
       name: 'meta',
@@ -79,8 +79,8 @@ describe('createMCPClient({ server })', () => {
           name: 'look',
           description: 'Keeps the request _meta',
           inputSchema: z.object({}),
-        }).server<MCPToolContext>(async (_args, ctx) => {
-          seen.push(ctx.context.meta)
+        }).server(async (_args, ctx) => {
+          seen.push(ctx?.meta)
           return 'ok'
         }),
       ],

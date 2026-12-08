@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { createMCPClient } from '../../src/client'
 import { createMCPServer } from '../../src/server/create-server'
 import { mcpToolResult } from '../../src/server/output'
-import type { MCPToolContext } from '../../src/server/context'
 
 const surfaceSchema = z.object({ surfaceId: z.string(), count: z.number() })
 
@@ -14,10 +13,9 @@ const compose = toolDefinition({
   description: 'Returns content blocks and structuredContent',
   inputSchema: z.object({}),
   outputSchema: surfaceSchema,
-}).server<MCPToolContext>(async (_args, ctx) => {
-  expectTypeOf(ctx.context.meta).toEqualTypeOf<
-    Record<string, unknown> | undefined
-  >()
+}).server(async (_args, ctx) => {
+  // No context generic: the request `_meta` is on the core context.
+  expectTypeOf(ctx?.meta).toEqualTypeOf<Record<string, unknown> | undefined>()
   return mcpToolResult({
     content: [
       { type: 'text', text: 'Showing revenue.' },
@@ -64,14 +62,4 @@ const client = await createMCPClient<typeof server>({
 const result = await client.callTool('compose', {}, { meta: { a: 1 } })
 expectTypeOf(result.structuredContent).toEqualTypeOf<
   { surfaceId: string; count: number } | undefined
->()
-
-// A context that an app builds by hand, with no `meta` key, still fits.
-const handBuilt: MCPToolContext = {
-  authInfo: undefined,
-  requestInput: async () => undefined,
-  sample: async () => undefined,
-}
-expectTypeOf(handBuilt.meta).toEqualTypeOf<
-  Record<string, unknown> | undefined
 >()

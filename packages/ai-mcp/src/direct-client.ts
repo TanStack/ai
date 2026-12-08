@@ -105,9 +105,9 @@ function directToolContext(
     context: createServerToolContext({
       era: '2026',
       sample: optionsOfServer(server)?.sample,
-      // Drop the reserved keys, like a client that sends `meta` on the wire.
-      meta: requestMetaParams(meta)._meta,
     }),
+    // Drop the reserved keys, like a client that sends `meta` on the wire.
+    meta: requestMetaParams(meta)._meta,
     abortSignal: signal ?? new AbortController().signal,
     emitCustomEvent() {},
   }
@@ -142,7 +142,7 @@ type ListedPrompt = {
  * with its output schema, like the HTTP server.
  * The tool gets the spec 2026 context: `ctx.context.requestInput` throws
  * `ToolInputRequiredError`, and `ctx.context.sample` uses the server
- * `sample` option. `options.meta` of `callTool` is `ctx.context.meta`.
+ * `sample` option. `options.meta` of `callTool` is `ctx.meta`.
  *
  * @param server - The server object to call
  *

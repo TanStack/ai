@@ -685,7 +685,6 @@ function taskContext(
     context: {
       ...appContext(),
       authInfo,
-      meta,
       async requestInput(_request: ToolInputRequest): Promise<never> {
         throw new Error(
           'ctx.context.requestInput is not supported in an execution: "task" tool.',
@@ -700,6 +699,7 @@ function taskContext(
         return sample(request)
       },
     },
+    meta,
     abortSignal: signal,
     emitCustomEvent() {},
   }
@@ -731,8 +731,6 @@ function toolCallContext(
   appContext: AppContext,
 ) {
   const authInfo = sdkCtx.http?.authInfo
-  // The SDK lifts the reserved spec 2026 envelope keys out of `_meta`.
-  const meta = sdkCtx.mcpReq._meta
   const hooks =
     era === '2025'
       ? createServerToolContext({
@@ -753,7 +751,6 @@ function toolCallContext(
             : (request) => askClientToSample(sdkCtx, request),
           sample,
           authInfo,
-          meta,
         })
       : createServerToolContext({
           era: '2026',
@@ -761,11 +758,12 @@ function toolCallContext(
           inputDeclined: inputDeclined(sdkCtx),
           sample,
           authInfo,
-          meta,
         })
   // The hooks win over a same-named value from `handle` options.
   return {
     context: { ...appContext(), ...hooks },
+    // The SDK lifts the reserved spec 2026 envelope keys out of `_meta`.
+    meta: sdkCtx.mcpReq._meta,
     abortSignal: sdkCtx.mcpReq.signal,
     emitCustomEvent() {},
   }

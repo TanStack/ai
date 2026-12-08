@@ -318,7 +318,7 @@ console.log(result.content, doc.contents, prompt.messages)
 
 `meta` goes on that one request only. The client sends no `_meta` with `tools/list`, `resources/list`, or `prompts/list`.
 
-A tool on a `createMCPServer` server reads it as `ctx.context.meta`. See [Read the request meta in a tool](../mcp/server#read-the-request-meta-in-a-tool).
+A tool on a `createMCPServer` server reads it as `ctx.meta`. See [Read the request meta in a tool](../mcp/server#read-the-request-meta-in-a-tool).
 
 On a `createMCPClients` pool, `readResource(uri, { serverId, meta })` reads only from the server with that config key. The other servers do not get the `_meta`.
 

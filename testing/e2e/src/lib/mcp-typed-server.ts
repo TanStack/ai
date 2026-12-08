@@ -7,7 +7,6 @@ import {
   promptDefinition,
   resourceDefinition,
 } from '@tanstack/ai-mcp/server'
-import type { MCPToolContext } from '@tanstack/ai-mcp/server'
 import { z } from 'zod'
 
 /**
@@ -104,8 +103,8 @@ const describeView = toolDefinition({
   description: 'Describe the view for the renderer of the caller',
   inputSchema: z.object({}),
   outputSchema: z.object({ renderer: z.string() }),
-}).server<MCPToolContext>(async (_args, ctx) => {
-  const renderer = String(ctx.context.meta?.['acme.com/renderer'])
+}).server(async (_args, ctx) => {
+  const renderer = String(ctx?.meta?.['acme.com/renderer'])
   return mcpToolResult({
     content: [
       { type: 'text', text: `Renderer ${renderer}` },

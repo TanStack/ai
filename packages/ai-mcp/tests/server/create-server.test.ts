@@ -1937,14 +1937,14 @@ describe('createMCPServer request _meta', () => {
       name: 'look',
       description: 'Keeps the request _meta',
       inputSchema: z.object({}),
-    }).server<MCPToolContext>(async (_args, ctx) => {
-      seen.push(ctx.context.meta)
+    }).server(async (_args, ctx) => {
+      seen.push(ctx?.meta)
       return 'ok'
     })
   }
 
   it.each(['2025', '2026'] as const)(
-    'gives a spec %s tool the tools/call _meta on ctx.context.meta',
+    'gives a spec %s tool the tools/call _meta on ctx.meta',
     async (era) => {
       const seen: Array<unknown> = []
       const server = createMCPServer({
@@ -1976,8 +1976,8 @@ describe('createMCPServer request _meta', () => {
           name: 'slow',
           description: 'Slow work',
           execution: 'task',
-        }).server<MCPToolContext>(async (_args, ctx) => {
-          seen.push(ctx.context.meta)
+        }).server(async (_args, ctx) => {
+          seen.push(ctx?.meta)
           return 'done'
         }),
       ],
