@@ -482,13 +482,12 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // there is no `/v1/images/edits` request for this spec's journal assertion
   // to find. The reference-image mapping is unit-tested instead.
   'image-to-image': new Set(['openai', 'lovable']),
-  // byteplus excluded: BytePlus has no music/audio generation product —
-  // Seed Speech is TTS + ASR only.
   // Vertex excluded for the same media-path reason as embedding: the
   // Gemini TTS / Veo / Lyria / Interactions mounts live under /v1beta.
   // Vertex posts those activities to /v1/projects/… instead.
-  'audio-gen': new Set(['gemini', 'elevenlabs']),
-  // byteplus excluded: no sound-effects endpoint (see audio-gen above).
+  'audio-gen': new Set(['gemini', 'elevenlabs', 'byteplus']),
+  // byteplus excluded: it has no sound-effects endpoint of its own. Seed
+  // Audio 1.5 is one endpoint, covered by audio-gen.
   'sound-effects': new Set(['elevenlabs']),
   tts: new Set([
     'openai',

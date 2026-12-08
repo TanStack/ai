@@ -28,6 +28,7 @@ import {
   createCartesiaTranscription,
 } from '@tanstack/ai-cartesia'
 import {
+  createBytePlusAudio,
   createBytePlusImage,
   createBytePlusSpeech,
   createBytePlusTranscription,
@@ -213,7 +214,7 @@ export function createTranscriptionAdapter(
         httpClient: {
           request: (request) => {
             const forwarded = new Request(request)
-            for (const [name, value] of Object.entries(headers))
+            for (const [name, value] of Object.entries(headers ?? {}))
               forwarded.headers.set(name, value)
             return fetch(forwarded)
           },
@@ -344,6 +345,13 @@ export function createAudioAdapter(
     gemini: () =>
       createGeminiAudio('lyria-3-clip-preview', DUMMY_KEY, {
         httpOptions: { baseUrl: base, headers },
+      }),
+    // Seed Audio 1.5 is on Ark: `POST /api/v3/contents/generations`, which
+    // `byteplusAudioMount()` serves.
+    byteplus: () =>
+      createBytePlusAudio('dola-seed-audio-1-5-261128', DUMMY_KEY, {
+        baseURL: bytePlusArkUrl(aimockPort),
+        defaultHeaders: headers,
       }),
   }
   const factory = factories[provider]

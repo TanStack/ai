@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-harness",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Build agent harnesses on TanStack AI: long-lived sessions, typed agents, and plugins",
   "keywords": [
     "agent",
@@ -87,7 +87,7 @@
     "@tanstack/store": "^0.11.1"
   },
   "devDependencies": {
-    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/api": "^1.9.0",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",

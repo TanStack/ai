@@ -90,6 +90,7 @@ import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-reran
 import { Route as ApiByokChatRouteImport } from './routes/api.byok-chat'
 import { Route as ApiByteplusEncryptedReasoningWireRouteImport } from './routes/api.byteplus-encrypted-reasoning-wire'
 import { Route as ApiByteplusSeedance1080pWireRouteImport } from './routes/api.byteplus-seedance-1080p-wire'
+import { Route as ApiByteplusTts3WireRouteImport } from './routes/api.byteplus-tts-3-wire'
 import { Route as ApiCallOwnershipWireRouteImport } from './routes/api.call-ownership-wire'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiChatCallerAbortRouteImport } from './routes/api.chat-caller-abort'
@@ -690,6 +691,11 @@ const ApiByteplusSeedance1080pWireRoute =
     path: '/api/byteplus-seedance-1080p-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiByteplusTts3WireRoute = ApiByteplusTts3WireRouteImport.update({
+  id: '/api/byteplus-tts-3-wire',
+  path: '/api/byteplus-tts-3-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCallOwnershipWireRoute = ApiCallOwnershipWireRouteImport.update({
   id: '/api/call-ownership-wire',
   path: '/api/call-ownership-wire',
@@ -1703,6 +1709,7 @@ export interface FileRoutesByFullPath {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -1962,6 +1969,7 @@ export interface FileRoutesByTo {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -2222,6 +2230,7 @@ export interface FileRoutesById {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -2483,6 +2492,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -2742,6 +2752,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -3001,6 +3012,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -3261,6 +3273,7 @@ export interface RootRouteChildren {
   ApiByokChatRoute: typeof ApiByokChatRoute
   ApiByteplusEncryptedReasoningWireRoute: typeof ApiByteplusEncryptedReasoningWireRoute
   ApiByteplusSeedance1080pWireRoute: typeof ApiByteplusSeedance1080pWireRoute
+  ApiByteplusTts3WireRoute: typeof ApiByteplusTts3WireRoute
   ApiCallOwnershipWireRoute: typeof ApiCallOwnershipWireRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiChatCallerAbortRoute: typeof ApiChatCallerAbortRoute
@@ -4002,6 +4015,13 @@ declare module '@tanstack/react-router' {
       path: '/api/byteplus-seedance-1080p-wire'
       fullPath: '/api/byteplus-seedance-1080p-wire'
       preLoaderRoute: typeof ApiByteplusSeedance1080pWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/byteplus-tts-3-wire': {
+      id: '/api/byteplus-tts-3-wire'
+      path: '/api/byteplus-tts-3-wire'
+      fullPath: '/api/byteplus-tts-3-wire'
+      preLoaderRoute: typeof ApiByteplusTts3WireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/call-ownership-wire': {
@@ -5383,6 +5403,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiByteplusEncryptedReasoningWireRoute:
     ApiByteplusEncryptedReasoningWireRoute,
   ApiByteplusSeedance1080pWireRoute: ApiByteplusSeedance1080pWireRoute,
+  ApiByteplusTts3WireRoute: ApiByteplusTts3WireRoute,
   ApiCallOwnershipWireRoute: ApiCallOwnershipWireRoute,
   ApiChatRoute: ApiChatRoute,
   ApiChatCallerAbortRoute: ApiChatCallerAbortRoute,
