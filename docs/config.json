@@ -992,7 +992,7 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-25"
+          "updatedAt": "2026-12-07"
         },
         {
           "label": "Transcription: Advanced",
@@ -1985,7 +1985,7 @@
           "label": "OpenRouter Adapter",
           "to": "adapters/openrouter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-07"
         },
         {
           "label": "OpenRouter: Advanced",

@@ -450,3 +450,40 @@ These topics are on [OpenRouter: Advanced](./openrouter-advanced):
 - Tools and structured output in one call, with the full code.
 - `webFetchTool`, cost tracking, video generation, and Sign in with OpenRouter.
 - The API reference.
+
+## Transcribe audio
+
+Call `generateTranscription()` with `openRouterTranscription()` to transcribe a file on your server:
+
+```typescript
+import { readFile } from 'node:fs/promises'
+import { generateTranscription } from '@tanstack/ai'
+import { openRouterTranscription } from '@tanstack/ai-openrouter'
+
+const audio = await readFile('recording.wav')
+const result = await generateTranscription({
+  adapter: openRouterTranscription('openai/whisper-1'),
+  threadId: 'recording',
+  audio: audio.toString('base64'),
+  language: 'en',
+  responseFormat: 'verbose_json',
+  modelOptions: {
+    audioFormat: 'wav',
+    timestamp_granularities: ['word', 'segment'],
+  },
+})
+
+console.log(result.text, result.usage?.cost)
+```
+
+`createOpenRouterTranscription(model, apiKey, config?)` accepts an explicit key. Both factories accept the usual OpenRouter configuration, including `serverURL` and `httpClient`.
+
+- Audio can be a `File`, `Blob`, `ArrayBuffer`, base64 string, data URL, or HTTP(S) URL.
+- Set `modelOptions.audioFormat` for raw base64 or an `ArrayBuffer`. Files and blobs use their MIME type or filename extension.
+- Response formats are `json` (default) and `verbose_json`. Timestamp support depends on the selected model.
+- Pass routing preferences and provider options through `modelOptions.provider`. OpenRouter downloads remote URLs on supported models.
+- Results include timestamps and segment speaker identifiers when available. Usage includes tokens, billed seconds, and cost when the provider reports them.
+
+`OPENROUTER_TRANSCRIPTION_MODELS` lists known models for autocomplete. You can also pass any STT model id available to your account.
+
+The result type has no fields for transcript confidence or word speaker labels. See the [OpenRouter STT reference](https://openrouter.ai/docs/guides/overview/multimodal/stt) for model limits and provider options.

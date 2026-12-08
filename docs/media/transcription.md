@@ -203,6 +203,7 @@ Swap the adapter to change the provider. Each adapter reads its key from the env
 | Provider | Adapter | Models | Key |
 | --- | --- | --- | --- |
 | OpenAI | `openaiTranscription` | `gpt-transcribe`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize`, `whisper-1` | `OPENAI_API_KEY` |
+| [OpenRouter](../adapters/openrouter#transcribe-audio) | `openRouterTranscription` | `openai/whisper-1`, `openai/gpt-4o-transcribe`, or another STT model id | `OPENROUTER_API_KEY` |
 | ElevenLabs | `elevenlabsTranscription` | `scribe_v2`, `scribe_v2_medical` | `ELEVENLABS_API_KEY` |
 | Cartesia | `cartesiaTranscription` | `ink-whisper` | `CARTESIA_API_KEY` |
 | Groq | `groqTranscription` | `whisper-large-v3-turbo`, `whisper-large-v3` | `GROQ_API_KEY` |

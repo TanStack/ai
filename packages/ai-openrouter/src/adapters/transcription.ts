@@ -1,0 +1,235 @@
+import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
+import { arrayBufferToBase64 } from '@tanstack/ai-utils'
+import { createCaller } from '../client/http'
+import { getOpenRouterApiKeyFromEnv } from '../utils/client'
+import type { OpenRouterClientOptions } from '../client/http'
+import type { TranscriptionOptions, TranscriptionResult } from '@tanstack/ai'
+import type {
+  OpenRouterTranscriptionAudioFormat,
+  OpenRouterTranscriptionModel,
+  OpenRouterTranscriptionProviderOptions,
+} from '../transcription/transcription-provider-options'
+
+export interface OpenRouterTranscriptionConfig extends OpenRouterClientOptions {
+  defaultModelOptions?: OpenRouterTranscriptionProviderOptions
+}
+
+const FORMATS: Record<string, OpenRouterTranscriptionAudioFormat> = {
+  wav: 'wav',
+  'x-wav': 'wav',
+  wave: 'wav',
+  mp3: 'mp3',
+  mpeg: 'mp3',
+  flac: 'flac',
+  'x-flac': 'flac',
+  m4a: 'm4a',
+  mp4: 'm4a',
+  'x-m4a': 'm4a',
+  ogg: 'ogg',
+  webm: 'webm',
+  aac: 'aac',
+}
+
+async function inputAudio(
+  audio: TranscriptionOptions['audio'],
+  explicitFormat: OpenRouterTranscriptionAudioFormat | undefined,
+) {
+  if (typeof audio === 'string' && /^https?:\/\//i.test(audio)) {
+    return { url: audio }
+  }
+  let format: string | undefined = explicitFormat
+  let data: string
+  if (typeof audio === 'string') {
+    const match = /^data:audio\/([^;,]+)(?:;[^,]*)?;base64,([\s\S]*)$/i.exec(
+      audio,
+    )
+    if (audio.startsWith('data:') && !match) {
+      throw new Error(
+        'OpenRouter transcription requires a base64 audio data URL',
+      )
+    }
+    format ??= match?.[1]?.toLowerCase()
+    data = match?.[2] ?? audio
+    if (
+      !data ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+        data,
+      )
+    ) {
+      throw new Error('OpenRouter transcription requires valid base64 audio')
+    }
+  } else {
+    if (audio instanceof Blob) {
+      format ??= audio.type.split(';')[0]?.split('/')[1]?.toLowerCase()
+      if (!format && typeof File !== 'undefined' && audio instanceof File) {
+        format = audio.name.split('.').pop()?.toLowerCase()
+      }
+      data = arrayBufferToBase64(await audio.arrayBuffer())
+    } else {
+      data = arrayBufferToBase64(audio)
+    }
+    if (!data)
+      throw new Error('OpenRouter transcription requires nonempty audio')
+  }
+  const normalized =
+    format && Object.hasOwn(FORMATS, format) ? FORMATS[format] : undefined
+  if (!normalized) {
+    throw new Error('Set modelOptions.audioFormat to a supported audio format')
+  }
+  return { data, format: normalized }
+}
+
+interface TranscriptionResponse {
+  text: string
+  language?: string
+  duration?: number
+  segments?: Array<{
+    id?: number
+    start: number
+    end: number
+    text: string
+    speaker?: number | string
+  }>
+  words?: TranscriptionResult['words']
+  usage?: {
+    seconds?: number
+    input_tokens?: number
+    output_tokens?: number
+    total_tokens?: number
+    cost?: number
+  }
+}
+
+/** File transcription through OpenRouter's dedicated STT endpoint. */
+export class OpenRouterTranscriptionAdapter<
+  TModel extends OpenRouterTranscriptionModel,
+> extends BaseTranscriptionAdapter<
+  TModel,
+  OpenRouterTranscriptionProviderOptions
+> {
+  readonly name = 'openrouter' as const
+  private readonly call: ReturnType<typeof createCaller>
+
+  constructor(
+    { defaultModelOptions, ...config }: OpenRouterTranscriptionConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
+    this.call = createCaller(config)
+  }
+
+  async transcribe(
+    options: TranscriptionOptions<OpenRouterTranscriptionProviderOptions>,
+  ): Promise<TranscriptionResult> {
+    const {
+      model,
+      audio,
+      language,
+      prompt,
+      responseFormat,
+      logger,
+      abortSignal,
+    } = options
+    try {
+      abortSignal?.throwIfAborted()
+      if (
+        responseFormat &&
+        responseFormat !== 'json' &&
+        responseFormat !== 'verbose_json'
+      ) {
+        throw new Error(
+          'OpenRouter transcription supports json and verbose_json response formats',
+        )
+      }
+      const { audioFormat, ...modelOptions } = options.modelOptions ?? {}
+      const input = await inputAudio(audio, audioFormat)
+      abortSignal?.throwIfAborted()
+      logger.request(
+        `activity=transcription provider=${this.name} model=${model}`,
+        { provider: this.name, model },
+      )
+      const { response } = await this.call(
+        {
+          method: 'POST',
+          path: 'audio/transcriptions',
+          body: {
+            ...modelOptions,
+            model,
+            input_audio: input,
+            language,
+            prompt,
+            response_format: responseFormat,
+          },
+          accept: 'application/json',
+          okStatus: 200,
+          okTypes: ['application/json'],
+          errorStatuses: [
+            400, 401, 402, 403, 404, 408, 413, 422, 429, 500, 502, 503, 524,
+            529,
+          ],
+        },
+        abortSignal ? { fetchOptions: { signal: abortSignal } } : undefined,
+      )
+      const data = (await response.json()) as TranscriptionResponse | null
+      if (!data || typeof data.text !== 'string')
+        throw new Error('OpenRouter transcription returned an invalid response')
+      const usage = data.usage
+      return {
+        id: response.headers.get('x-generation-id') ?? this.generateId(),
+        model,
+        text: data.text,
+        ...(data.language !== undefined && { language: data.language }),
+        ...(data.duration !== undefined && { duration: data.duration }),
+        ...(data.segments && {
+          segments: data.segments.map((s, index) => ({
+            id: s.id ?? index,
+            start: s.start,
+            end: s.end,
+            text: s.text,
+            ...(s.speaker !== undefined && { speaker: String(s.speaker) }),
+          })),
+        }),
+        ...(data.words && { words: data.words }),
+        ...(usage && {
+          usage: {
+            promptTokens: usage.input_tokens ?? 0,
+            completionTokens: usage.output_tokens ?? 0,
+            totalTokens:
+              usage.total_tokens ??
+              (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0),
+            ...(usage.seconds !== undefined && {
+              billed: { quantity: usage.seconds, unit: 'seconds' },
+            }),
+            ...(usage.cost !== undefined && { cost: usage.cost }),
+          },
+        }),
+      }
+    } catch (error) {
+      logger.errors(`${this.name}.transcribe fatal`, {
+        error,
+        source: `${this.name}.transcribe`,
+      })
+      throw error
+    }
+  }
+}
+
+export function createOpenRouterTranscription<
+  TModel extends OpenRouterTranscriptionModel,
+>(
+  model: TModel,
+  apiKey: string,
+  config?: Omit<OpenRouterTranscriptionConfig, 'apiKey'>,
+) {
+  return new OpenRouterTranscriptionAdapter({ apiKey, ...config }, model)
+}
+
+export function openRouterTranscription<
+  TModel extends OpenRouterTranscriptionModel,
+>(model: TModel, config?: Omit<OpenRouterTranscriptionConfig, 'apiKey'>) {
+  return createOpenRouterTranscription(
+    model,
+    getOpenRouterApiKeyFromEnv(),
+    config,
+  )
+}
