@@ -65,3 +65,13 @@ const result = await client.callTool('compose', {}, { meta: { a: 1 } })
 expectTypeOf(result.structuredContent).toEqualTypeOf<
   { surfaceId: string; count: number } | undefined
 >()
+
+// A context that an app builds by hand, with no `meta` key, still fits.
+const handBuilt: MCPToolContext = {
+  authInfo: undefined,
+  requestInput: async () => undefined,
+  sample: async () => undefined,
+}
+expectTypeOf(handBuilt.meta).toEqualTypeOf<
+  Record<string, unknown> | undefined
+>()
