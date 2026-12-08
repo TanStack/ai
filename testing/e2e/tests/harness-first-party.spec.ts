@@ -113,6 +113,18 @@ test.describe('harness first-party plugins', () => {
     )
   })
 
+  test('WorkspaceHooks: patch runs afterRemove for a deleted and a moved file', async ({
+    request,
+    testId,
+  }) => {
+    const body = await runScenario(request, 'patch-remove', testId)
+    expect(body.text).toBe('Cleaned up.')
+    expect(body.files).toEqual(['to.txt'])
+    expect(body.removed).toEqual(['old.txt', 'from.txt'])
+    expect(body.patchResult).toContain('Dropped old.txt from the index.')
+    expect(body.patchResult).toContain('Dropped from.txt from the index.')
+  })
+
   test('title(): the first turn names the session in the session index', async ({
     request,
     testId,

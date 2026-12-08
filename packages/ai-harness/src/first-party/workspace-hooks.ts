@@ -18,6 +18,12 @@ export interface WorkspaceHooks {
    */
   afterWrite?: (path: string) => Promise<string | void>
   /**
+   * Runs after `patch` removed the file at `path`, an absolute path: a
+   * deleted file, or the old path of a moved file. Return text to add to the
+   * result, or nothing to add nothing.
+   */
+  afterRemove?: (path: string) => Promise<string | void>
+  /**
    * Runs after `read_file` read the file at `path`, an absolute path. Return
    * text to add to the result, or `undefined` to add nothing.
    */

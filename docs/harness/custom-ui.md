@@ -567,7 +567,7 @@ Each event has:
 
 When the events come:
 
-- `write_file`, `edit_file`, and `patch` send the event after the [`afterWrite` hooks](./coding-tools-backends#run-code-after-a-read-or-a-write) run. So the patch also has the change of [`formatter()`](./coding-tools-backends#format-each-file-after-a-write).
+- `write_file`, `edit_file`, and `patch` send the event after the [`afterWrite` hooks](./coding-tools-backends#run-code-after-a-read-a-write-or-a-removal) run. So the patch also has the change of [`formatter()`](./coding-tools-backends#format-each-file-after-a-write).
 - A `patch` call sends one event for each file. A move is one `'moved'` event.
 - A write that leaves the text as it was sends no event.
 - `bash` sends none. With [`snapshots()`](./snapshots#see-what-a-step-changed), the session also gets `FileChanged` for the files of `bash`, at the end of each model step.

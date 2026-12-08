@@ -159,6 +159,29 @@
       "response": {
         "content": "The program edited notes.txt."
       }
+    },
+    {
+      "match": {
+        "userMessage": "[first-party-patch-remove] clean up",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "patch",
+            "arguments": "{\"patch\": \"*** Begin Patch\\n*** Delete File: old.txt\\n*** Update File: from.txt\\n*** Move to: to.txt\\n*** End Patch\"}"
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[first-party-patch-remove] clean up",
+        "sequenceIndex": 1
+      },
+      "response": {
+        "content": "Cleaned up."
+      }
     }
   ]
 }

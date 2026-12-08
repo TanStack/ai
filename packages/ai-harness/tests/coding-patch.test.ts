@@ -36,6 +36,8 @@ const diff = (...rows: Array<string>) => rows.map((row) => `${row}\n`).join('')
  * `FileChanged` values that the tool sent. With `canRemove: false`, the
  * backend has no `remove`. `dirs` are folders. The `beforeWrite` hook
  * refuses the files in `protect`, and `checked` lists the files it saw.
+ * `removed` lists the files that the `afterRemove` hook saw, in order; with
+ * `removeNote`, the hook returns a note, and with `removeError` it throws.
  */
 function workspace(
   files: Record<string, string>,
@@ -43,6 +45,8 @@ function workspace(
     canRemove = true,
     dirs = [] as Array<string>,
     protect = [] as Array<string>,
+    removeNote = false,
+    removeError = false,
   } = {},
 ) {
   const store = new Map<string, Uint8Array>()
@@ -77,6 +81,7 @@ function workspace(
   }
   const written: Array<string> = []
   const checked: Array<string> = []
+  const removed: Array<string> = []
   const changes: Array<unknown> = []
   const env: ToolEnv = {
     backend,
@@ -93,6 +98,13 @@ function workspace(
         afterWrite: async (path) => {
           written.push(shown(path))
         },
+        afterRemove: async (path) => {
+          removed.push(shown(path))
+          if (removeError) throw new Error(`Cannot index ${shown(path)}.`)
+          return removeNote
+            ? `Dropped ${shown(path)} from the index.`
+            : undefined
+        },
       },
     ],
     lock: (_path, fn) => fn(),
@@ -107,6 +119,7 @@ function workspace(
   return {
     written,
     checked,
+    removed,
     changes,
     run: async (text: string) => {
       if (!tool?.execute) throw new Error('No patch tool')
@@ -461,6 +474,7 @@ describe('patch tool', () => {
     ).rejects.toThrow('c.txt is protected.')
     expect(files.checked).toEqual(['a.txt', 'b.txt', 'c.txt'])
     expect(files.written).toEqual([])
+    expect(files.removed).toEqual([])
     expect(files.files()).toEqual({
       'a.txt': 'a\n',
       'b.txt': 'b\n',
@@ -486,7 +500,7 @@ describe('patch tool', () => {
     expect(files.written).toEqual(['a.txt', 'b.txt'])
   })
 
-  it('deletes a file, and runs no hook for it', async () => {
+  it('deletes a file, and runs afterRemove but not afterWrite for it', async () => {
     const files = workspace({ 'a.txt': 'a\n', 'b.txt': 'b\n' })
     const result = await files.run(
       patch('*** Add File: c.txt', '+c', '*** Delete File: a.txt'),
@@ -494,6 +508,37 @@ describe('patch tool', () => {
     expect(result).toBe('Applied the patch:\nadded c.txt\ndeleted a.txt')
     expect(files.files()).toEqual({ 'b.txt': 'b\n', 'c.txt': 'c\n' })
     expect(files.written).toEqual(['c.txt'])
+    expect(files.removed).toEqual(['a.txt'])
+  })
+
+  it('runs the afterRemove hook once for each deleted file and moved-away path', async () => {
+    const files = workspace({ 'old.txt': 'old\n', 'from.txt': 'from\n' })
+    await files.run(
+      patch(
+        '*** Delete File: old.txt',
+        '*** Update File: from.txt',
+        '*** Move to: to.txt',
+      ),
+    )
+    expect(files.files()).toEqual({ 'to.txt': 'from\n' })
+    expect(files.written).toEqual(['to.txt'])
+    expect(files.removed).toEqual(['old.txt', 'from.txt'])
+  })
+
+  it('adds the notes of the afterRemove hook to the result', async () => {
+    const files = workspace({ 'a.txt': 'a\n' }, { removeNote: true })
+    const result = await files.run(patch('*** Delete File: a.txt'))
+    expect(result).toBe(
+      'Applied the patch:\ndeleted a.txt\nDropped a.txt from the index.',
+    )
+  })
+
+  it('fails the call when the afterRemove hook throws', async () => {
+    const files = workspace({ 'a.txt': 'a\n' }, { removeError: true })
+    await expect(files.run(patch('*** Delete File: a.txt'))).rejects.toThrow(
+      'Cannot index a.txt.',
+    )
+    expect(files.removed).toEqual(['a.txt'])
   })
 
   it('moves a file, and applies its chunks', async () => {
@@ -533,6 +578,7 @@ describe('patch tool', () => {
       ),
     ).rejects.toThrow(error)
     expect(files.files()).toEqual(before)
+    expect(files.removed).toEqual([])
   })
 
   it.each([
