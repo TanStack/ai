@@ -1,5 +1,11 @@
 # @tanstack/ai-anthropic
 
+## 1.3.1
+
+### Patch Changes
+
+- [#2361](https://github.com/TanStack/ai/pull/2361) [`1a6972a`](https://github.com/TanStack/ai/commit/1a6972ac0d6be26cef96107e531f73d3b9890b34) - Fail before the request when the bytes of a text document do not match its charset. Before, the adapter replaced each bad byte with a U+FFFD character and sent the damaged text to Anthropic.
+
 ## 1.3.0
 
 ### Minor Changes

@@ -15,6 +15,7 @@ import {
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
+import { base64ToUint8Array } from '@tanstack/ai-utils'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getAnthropicProviderToolKind } from '../tools/anthropic-provider-tool'
 import {
@@ -2828,16 +2829,13 @@ function charsetOf(params: Array<string>): string {
 function decodeBase64Text(base64: string, charset: string): string {
   let decoder: TextDecoder
   try {
-    decoder = new TextDecoder(charset)
+    // fatal: bytes that do not match the charset throw. They do not reach
+    // the model as U+FFFD characters.
+    decoder = new TextDecoder(charset, { fatal: true })
   } catch {
     throw new Error(
       `Anthropic adapter cannot decode document charset "${charset}".`,
     )
   }
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i)
-  }
-  return decoder.decode(bytes)
+  return decoder.decode(base64ToUint8Array(base64))
 }

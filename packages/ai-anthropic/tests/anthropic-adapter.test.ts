@@ -470,6 +470,32 @@ describe('Anthropic adapter option mapping', () => {
     })
   })
 
+  it('emits RUN_ERROR for a text document whose bytes do not match the charset', async () => {
+    const chunks: Array<{ type: string }> = []
+
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter: createAdapter('claude-sonnet-4-5'),
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              // 0xE9 is Latin-1 "é". It is not valid UTF-8.
+              source: { type: 'data', value: '6Q==', mimeType: 'text/plain' },
+            },
+          ],
+        },
+      ],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(mocks.betaMessagesCreate).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).toMatchObject({ type: 'RUN_ERROR' })
+  })
+
   it('emits RUN_ERROR for unsupported non-PDF document MIME types without calling Anthropic', async () => {
     const adapter = createAdapter('claude-sonnet-4-5')
     const chunks: Array<{ type: string; message?: string }> = []
