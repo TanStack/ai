@@ -132,9 +132,17 @@ export function envFileContent(env: Record<string, string>): string {
     .join('')
 }
 
+/**
+ * Defines `tsai_alive <group>`: true while the group has a member that still
+ * runs. `kill -0` alone is also true for a dead member that no process
+ * reaped, and a sandbox can have no init that reaps. So where `/proc` exists,
+ * a group of only such members counts as stopped.
+ */
+const GROUP_ALIVE = `tsai_alive() { kill -0 -- -"$1" 2>/dev/null || return 1; [ -r /proc/self/stat ] || return 0; for tsai_s in /proc/[0-9]*/stat; do read -r tsai_l < "$tsai_s" || continue; set -- "$1" \${tsai_l##*) }; [ "$4" = "$1" ] && [ "$2" != Z ] && return 0; done 2>/dev/null; return 1; }`
+
 /** Stop a group without killing the supervisor that must reap it. */
 function stopGroup(group: string): string {
-  return `kill -TERM -- -${group} 2>/dev/null; for i in $(seq 20); do kill -0 -- -${group} 2>/dev/null || break; sleep 0.1; done; kill -KILL -- -${group} 2>/dev/null`
+  return `${GROUP_ALIVE}; kill -TERM -- -${group} 2>/dev/null; for i in $(seq 20); do tsai_alive ${group} || break; sleep 0.1; done; kill -KILL -- -${group} 2>/dev/null`
 }
 
 /**
@@ -198,8 +206,8 @@ export function killCommand(
   const grace =
     signal === 'KILL'
       ? ''
-      : `for i in $(seq 20); do sleep 0.1; kill -0 -- -$g 2>/dev/null || { ${cleanup}; exit 0; }; done; kill -KILL -- -$g 2>/dev/null; `
-  const kill = `mkdir -p ${PGID_DIR} && touch ${pgidFile}.killed; for i in $(seq 20); do [ -f ${pgidFile} ] && break; sleep 0.1; done; g=$(cat ${pgidFile} 2>/dev/null) || exit 0; kill -${signal} -- -$g 2>/dev/null || { ${cleanup}; exit 0; }; ${grace}${cleanup}; true`
+      : `for i in $(seq 20); do sleep 0.1; tsai_alive $g || { ${cleanup}; exit 0; }; done; kill -KILL -- -$g 2>/dev/null; `
+  const kill = `${GROUP_ALIVE}; mkdir -p ${PGID_DIR} && touch ${pgidFile}.killed; for i in $(seq 20); do [ -f ${pgidFile} ] && break; sleep 0.1; done; g=$(cat ${pgidFile} 2>/dev/null) || exit 0; kill -${signal} -- -$g 2>/dev/null || { ${cleanup}; exit 0; }; ${grace}${cleanup}; true`
   return `bash -c ${q(kill)}`
 }
 
