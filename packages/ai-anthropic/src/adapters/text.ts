@@ -1744,12 +1744,17 @@ export class AnthropicTextAdapter<
 
         this.appendThinkingBlocks(contentBlocks, message.thinking)
 
-        if (message.content) {
-          const content =
-            typeof message.content === 'string' ? message.content : ''
+        // Anthropic rejects an empty text block, so an empty text part sends
+        // none.
+        if (Array.isArray(message.content)) {
+          for (const part of message.content) {
+            if (part.type === 'text' && part.content === '') continue
+            contentBlocks.push(this.convertContentPartToAnthropic(part))
+          }
+        } else if (message.content) {
           const textBlock: TextBlockParam = {
             type: 'text',
-            text: content,
+            text: message.content,
           }
           contentBlocks.push(textBlock)
         }
