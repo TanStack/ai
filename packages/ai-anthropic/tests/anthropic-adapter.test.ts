@@ -1852,6 +1852,98 @@ describe('Anthropic adapter option mapping', () => {
     ])
   })
 
+  it('sends the text parts of an assistant message with tool calls', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        { role: 'user', content: 'Weather in Berlin?' },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'text', content: 'Let me ' },
+            { type: 'text', content: '' },
+            {
+              type: 'text',
+              content: 'check.',
+              metadata: { cache_control: { type: 'ephemeral' } },
+            },
+          ],
+          toolCalls: [
+            {
+              id: 'call_berlin',
+              type: 'function',
+              function: { name: 'lookup_weather', arguments: toolArguments },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_berlin', content: '{"temp":72}' },
+      ],
+      tools: [weatherTool],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages[1].content).toEqual([
+      { type: 'text', text: 'Let me ' },
+      {
+        type: 'text',
+        text: 'check.',
+        cache_control: { type: 'ephemeral' },
+      },
+      {
+        type: 'tool_use',
+        id: 'call_berlin',
+        name: 'lookup_weather',
+        input: { location: 'Berlin' },
+      },
+    ])
+  })
+
+  it('sends no text block for an assistant message with tool calls and only empty text parts', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        { role: 'user', content: 'Weather in Berlin?' },
+        {
+          role: 'assistant',
+          content: [{ type: 'text', content: '' }],
+          toolCalls: [
+            {
+              id: 'call_berlin',
+              type: 'function',
+              function: { name: 'lookup_weather', arguments: toolArguments },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_berlin', content: '{"temp":72}' },
+      ],
+      tools: [weatherTool],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages[1].content).toEqual([
+      {
+        type: 'tool_use',
+        id: 'call_berlin',
+        name: 'lookup_weather',
+        input: { location: 'Berlin' },
+      },
+    ])
+  })
+
   it('merges multiple consecutive tool result messages into one user message', async () => {
     // When multiple tools are called, each tool result becomes a role:'user' message.
     // These must be merged into a single user message.

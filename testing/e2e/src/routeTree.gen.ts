@@ -65,6 +65,7 @@ import { Route as ApiAdapterInputModalitiesRouteImport } from './routes/api.adap
 import { Route as ApiAiSdkClientRouteImport } from './routes/api.ai-sdk-client'
 import { Route as ApiAiSdkClientBridgeRouteImport } from './routes/api.ai-sdk-client-bridge'
 import { Route as ApiAiSdkServerRouteImport } from './routes/api.ai-sdk-server'
+import { Route as ApiAnthropicAssistantTextPartsWireRouteImport } from './routes/api.anthropic-assistant-text-parts-wire'
 import { Route as ApiAnthropicAuthWireRouteImport } from './routes/api.anthropic-auth-wire'
 import { Route as ApiAnthropicBugTestRouteImport } from './routes/api.anthropic-bug-test'
 import { Route as ApiAnthropicComputerToolsetWireRouteImport } from './routes/api.anthropic-computer-toolset-wire'
@@ -555,6 +556,12 @@ const ApiAiSdkServerRoute = ApiAiSdkServerRouteImport.update({
   path: '/api/ai-sdk-server',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAnthropicAssistantTextPartsWireRoute =
+  ApiAnthropicAssistantTextPartsWireRouteImport.update({
+    id: '/api/anthropic-assistant-text-parts-wire',
+    path: '/api/anthropic-assistant-text-parts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAnthropicAuthWireRoute = ApiAnthropicAuthWireRouteImport.update({
   id: '/api/anthropic-auth-wire',
   path: '/api/anthropic-auth-wire',
@@ -1704,6 +1711,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
   '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
   '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
+  '/api/anthropic-assistant-text-parts-wire': typeof ApiAnthropicAssistantTextPartsWireRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -1967,6 +1975,7 @@ export interface FileRoutesByTo {
   '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
   '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
   '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
+  '/api/anthropic-assistant-text-parts-wire': typeof ApiAnthropicAssistantTextPartsWireRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -2231,6 +2240,7 @@ export interface FileRoutesById {
   '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
   '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
   '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
+  '/api/anthropic-assistant-text-parts-wire': typeof ApiAnthropicAssistantTextPartsWireRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -2496,6 +2506,7 @@ export interface FileRouteTypes {
     | '/api/ai-sdk-client'
     | '/api/ai-sdk-client-bridge'
     | '/api/ai-sdk-server'
+    | '/api/anthropic-assistant-text-parts-wire'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -2759,6 +2770,7 @@ export interface FileRouteTypes {
     | '/api/ai-sdk-client'
     | '/api/ai-sdk-client-bridge'
     | '/api/ai-sdk-server'
+    | '/api/anthropic-assistant-text-parts-wire'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -3022,6 +3034,7 @@ export interface FileRouteTypes {
     | '/api/ai-sdk-client'
     | '/api/ai-sdk-client-bridge'
     | '/api/ai-sdk-server'
+    | '/api/anthropic-assistant-text-parts-wire'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -3286,6 +3299,7 @@ export interface RootRouteChildren {
   ApiAiSdkClientRoute: typeof ApiAiSdkClientRoute
   ApiAiSdkClientBridgeRoute: typeof ApiAiSdkClientBridgeRoute
   ApiAiSdkServerRoute: typeof ApiAiSdkServerRoute
+  ApiAnthropicAssistantTextPartsWireRoute: typeof ApiAnthropicAssistantTextPartsWireRoute
   ApiAnthropicAuthWireRoute: typeof ApiAnthropicAuthWireRoute
   ApiAnthropicBugTestRoute: typeof ApiAnthropicBugTestRoute
   ApiAnthropicComputerToolsetWireRoute: typeof ApiAnthropicComputerToolsetWireRoute
@@ -3881,6 +3895,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai-sdk-server'
       fullPath: '/api/ai-sdk-server'
       preLoaderRoute: typeof ApiAiSdkServerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/anthropic-assistant-text-parts-wire': {
+      id: '/api/anthropic-assistant-text-parts-wire'
+      path: '/api/anthropic-assistant-text-parts-wire'
+      fullPath: '/api/anthropic-assistant-text-parts-wire'
+      preLoaderRoute: typeof ApiAnthropicAssistantTextPartsWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/anthropic-auth-wire': {
@@ -5435,6 +5456,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiSdkClientRoute: ApiAiSdkClientRoute,
   ApiAiSdkClientBridgeRoute: ApiAiSdkClientBridgeRoute,
   ApiAiSdkServerRoute: ApiAiSdkServerRoute,
+  ApiAnthropicAssistantTextPartsWireRoute:
+    ApiAnthropicAssistantTextPartsWireRoute,
   ApiAnthropicAuthWireRoute: ApiAnthropicAuthWireRoute,
   ApiAnthropicBugTestRoute: ApiAnthropicBugTestRoute,
   ApiAnthropicComputerToolsetWireRoute: ApiAnthropicComputerToolsetWireRoute,
