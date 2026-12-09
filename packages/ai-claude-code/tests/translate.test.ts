@@ -28,6 +28,7 @@ async function collect(
   messages: Array<AgentSdkMessage>,
   context: ReturnType<typeof makeContext> & {
     expectStructuredOutput?: boolean
+    resumed?: boolean
   } = makeContext(),
 ): Promise<Array<AdapterYieldChunk>> {
   const chunks: Array<AdapterYieldChunk> = []
@@ -535,6 +536,18 @@ describe('translateSdkStream', () => {
         providerUsageDetails: { totalCostUsd: 0.75, modelUsage },
       },
     })
+  })
+
+  it('leaves usage.cost empty on a resumed run when the CLI sends no cost for the run', async () => {
+    const chunks = await collect(
+      [init, assistantText('hi'), { ...resultSuccess, total_cost_usd: 0.75 }],
+      { ...makeContext(), resumed: true },
+    )
+    const finished = chunks.find((c) => c.type === 'RUN_FINISHED')
+    expect(finished).toMatchObject({
+      usage: { providerUsageDetails: { totalCostUsd: 0.75 } },
+    })
+    expect(finished?.usage).not.toHaveProperty('cost')
   })
 
   it('skips subagent messages (parent_tool_use_id set)', async () => {

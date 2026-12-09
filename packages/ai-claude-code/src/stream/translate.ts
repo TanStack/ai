@@ -58,6 +58,8 @@ export interface TranslateContext {
   onSdkMessage?: (message: AgentSdkMessage) => void
   /** Emit structured-output events from `result.structured_output`. */
   expectStructuredOutput?: boolean
+  /** The run resumes an earlier session (`--resume`). */
+  resumed?: boolean
 }
 
 /**
@@ -99,6 +101,7 @@ function buildUsage(
   totalCostUsd: number | undefined,
   modelUsage: Record<string, SdkModelUsage> | undefined,
   runModelUsage: Record<string, SdkModelUsage> | undefined,
+  resumed: boolean,
 ): TokenUsage<ClaudeCodeProviderUsageDetails> | undefined {
   if (!usage) return undefined
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
@@ -121,10 +124,15 @@ function buildUsage(
   }
   // On a resumed session `total_cost_usd` is the total for the whole
   // session, so the cost of this run comes from `model_usage_since_last_result`.
-  // A CLI that does not send that field reports only `total_cost_usd`.
-  const cost = runModelUsage
-    ? Object.values(runModelUsage).reduce((sum, m) => sum + m.costUSD, 0)
-    : totalCostUsd
+  // Without that field, `total_cost_usd` is the cost of the run only when
+  // the run did not resume a session. On a resumed run there is no cost of
+  // the run to report, so `cost` stays empty.
+  let cost: number | undefined
+  if (runModelUsage) {
+    cost = Object.values(runModelUsage).reduce((sum, m) => sum + m.costUSD, 0)
+  } else if (!resumed) {
+    cost = totalCostUsd
+  }
   if (cost !== undefined) {
     result.cost = cost
   }
@@ -461,6 +469,7 @@ export async function* translateSdkStream(
       message.total_cost_usd,
       message.modelUsage,
       message.model_usage_since_last_result,
+      ctx.resumed === true,
     )
     if (ctx.expectStructuredOutput === true) {
       const fromResult = isUsefulStructuredObject(message.structured_output)

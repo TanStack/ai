@@ -733,6 +733,7 @@ export class ClaudeCodeTextAdapter<
               // `createRunScopedIdGen` in `@tanstack/ai-sandbox`.
               genId: createRunScopedIdGen(runId),
               ...(options.outputSchema ? { expectStructuredOutput: true } : {}),
+              resumed: resume !== undefined,
               onSdkMessage: (message) =>
                 logger.provider(`provider=claude-code type=${message.type}`, {
                   chunk: message,
