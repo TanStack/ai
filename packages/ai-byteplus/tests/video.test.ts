@@ -222,7 +222,7 @@ describe('createVideoJob', () => {
 
   it('rejects a resolution the model does not offer', async () => {
     const fetchMock = mockFetch(() => jsonResponse({ id: JOB_ID }))
-    // 4k is exclusive to the 2.0 flagship (live-probed).
+    // 4k is exclusive to the 2.5 and 2.0 flagships (live-probed).
     const adapter = adapterWithFetch(
       fetchMock,
       'dreamina-seedance-2-0-fast-260128',
@@ -280,7 +280,7 @@ describe('createVideoJob', () => {
 
   it('validates a resolution that modelOptions introduced', async () => {
     const fetchMock = mockFetch(() => jsonResponse({ id: JOB_ID }))
-    // 4k is exclusive to the 2.0 flagship; overriding a valid size with it
+    // 4k is exclusive to the two flagships; overriding a valid size with it
     // must fail locally rather than reaching Ark.
     const adapter = adapterWithFetch(fetchMock, 'seedance-1-5-pro-251215')
 
@@ -625,16 +625,61 @@ describe('createVideoJob content roles', () => {
     expect(sentRequest(fetchMock).resolution).toBe('1080p')
   })
 
-  it('rejects 4k on Seedance 2.5', async () => {
+  // Live-probed 2026-12-08: Ark accepts 4k on the 2.5 flagship.
+  it('accepts 4k on Seedance 2.5', async () => {
     const fetchMock = mockFetch(() => jsonResponse({ id: JOB_ID }))
     const adapter = adapterWithFetch(fetchMock, 'dreamina-seedance-2-5-260628')
 
+    await adapter.createVideoJob(createOptions({ size: '16:9_4k' }))
+
+    expect(sentRequest(fetchMock).resolution).toBe('4k')
+  })
+
+  it('rejects 1080p on Seedance 2.5 flash', async () => {
+    const fetchMock = mockFetch(() => jsonResponse({ id: JOB_ID }))
+    const adapter = adapterWithFetch(
+      fetchMock,
+      'dreamina-seedance-2-5-flash-261115',
+    )
+
     await expect(
       adapter.createVideoJob(
-        createOptions({ size: '16:9_4k' as '16:9_1080p' }),
+        createOptions({ size: '16:9_1080p' as '16:9_720p' }),
       ),
-    ).rejects.toThrow(/resolution "4k" is not supported.*480p, 720p, 1080p/s)
+    ).rejects.toThrow(/resolution "1080p" is not supported.*480p, 720p/s)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sends audio-only reference input and the task hint on Seedance 2.5 flash', async () => {
+    const fetchMock = mockFetch(() => jsonResponse({ id: JOB_ID }))
+    const adapter = adapterWithFetch(
+      fetchMock,
+      'dreamina-seedance-2-5-flash-261115',
+    )
+
+    await adapter.createVideoJob(
+      createOptions({
+        prompt: [
+          { type: 'text', content: 'use this score' },
+          {
+            type: 'audio',
+            source: { type: 'url', value: 'https://x/a.mp3' },
+          },
+        ],
+        modelOptions: { omni_reference_task_type: 'reference' },
+      }),
+    )
+
+    const request = sentRequest(fetchMock)
+    expect(request.omni_reference_task_type).toBe('reference')
+    expect(request.content).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'audio_url',
+          role: 'reference_audio',
+        }),
+      ]),
+    )
   })
 
   it('forwards output_format on Seedance 2.5', async () => {
@@ -1191,7 +1236,10 @@ describe('model id typing', () => {
     // does not offer stays a compile error.
     expectTypeOf<
       ResolveBytePlusVideoSize<'dreamina-seedance-2-5-260628'>
-    >().toEqualTypeOf<BytePlusVideoSize<'480p' | '720p' | '1080p'>>()
+    >().toEqualTypeOf<BytePlusVideoSize<'480p' | '720p' | '1080p' | '4k'>>()
+    expectTypeOf<
+      ResolveBytePlusVideoSize<'dreamina-seedance-2-5-flash-261115'>
+    >().toEqualTypeOf<BytePlusVideoSize<'480p' | '720p'>>()
     expectTypeOf<
       ResolveBytePlusVideoSize<'dreamina-seedance-2-0-fast-260128'>
     >().toEqualTypeOf<BytePlusVideoSize<'480p' | '720p'>>()
@@ -1208,6 +1256,7 @@ describe('model id typing', () => {
 
 describe('durations', () => {
   it.each([
+    ['dreamina-seedance-2-5-flash-261115', 4, 30],
     ['dreamina-seedance-2-5-260628', 4, 30],
     ['dreamina-seedance-2-0-260128', 4, 15],
     ['dreamina-seedance-2-0-fast-260128', 4, 15],

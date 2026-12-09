@@ -323,6 +323,34 @@ describe('GeminiTextInteractionsAdapter', () => {
     })
   })
 
+  it('sends the content of object-form system prompts as system_instruction', async () => {
+    mocks.interactionsCreateSpy.mockResolvedValue(
+      mkStream([
+        {
+          event_type: 'interaction.created',
+          interaction: { id: 'int_sys', status: 'in_progress' },
+        },
+        {
+          event_type: 'interaction.completed',
+          interaction: { id: 'int_sys', status: 'completed' },
+        },
+      ]),
+    )
+
+    const adapter = createAdapter()
+    await collectChunks(
+      chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        systemPrompts: ['Be concise.', { content: 'Answer in French.' }],
+      }),
+    )
+
+    const [payload] = mocks.interactionsCreateSpy.mock.calls[0]!
+    expect(payload.system_instruction).toBe('Be concise.\nAnswer in French.')
+  })
+
   it('includes trailing tool result when chaining with previous_interaction_id', async () => {
     mocks.interactionsCreateSpy.mockResolvedValue(
       mkStream([
