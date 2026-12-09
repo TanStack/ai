@@ -639,6 +639,27 @@ describe('child usage', () => {
     })
   })
 
+  it('gives the parent middleware the usage when the consumer stops at SUBAGENT_FINISHED', async () => {
+    const onSubagentUsage = vi.fn()
+    const stream = chat({
+      adapter: parentCalling(agents.stream.name).adapter,
+      messages: [{ role: 'user', content: 'Go' }],
+      threadId: 'thread-p',
+      subagents: { agents: [agents.stream] },
+      middleware: [{ name: 'cost', onSubagentUsage }],
+    }) as AsyncIterable<StreamChunk>
+
+    for await (const chunk of stream) {
+      if (chunk.type === 'SUBAGENT_FINISHED') break
+    }
+
+    expect(onSubagentUsage).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      subagentRunId: expect.any(String),
+      name: 'researcher',
+      usage: expect.objectContaining({ totalTokens: 12, cost: 0.25 }),
+    })
+  })
+
   it('counts the usage when a host onUsage hook throws', async () => {
     const researcher = defineAgent({
       name: 'researcher',

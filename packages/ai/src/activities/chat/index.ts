@@ -6650,18 +6650,44 @@ class TextEngine<
       }
     } catch (error) {
       toolError = error
-    }
-    const childUsage = (
-      this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
-    )[CHILD_USAGE]
-    try {
-      for (const info of childUsage?.splice(0) ?? []) {
-        yield* this.runWhileYielding(
-          this.middlewareRunner.runOnSubagentUsage(this.middlewareCtx, info),
-        )
+    } finally {
+      const childUsage = (
+        this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
+      )[CHILD_USAGE]
+      try {
+        while (childUsage && childUsage.length > 0) {
+          const info = childUsage.shift()
+          if (!info) break
+          if (this.consumerStopped) {
+            await this.middlewareRunner.runOnSubagentUsage(
+              this.middlewareCtx,
+              info,
+            )
+          } else {
+            try {
+              yield* this.runWhileYielding(
+                this.middlewareRunner.runOnSubagentUsage(
+                  this.middlewareCtx,
+                  info,
+                ),
+              )
+            } finally {
+              if (this.consumerStopped) {
+                while (childUsage.length > 0) {
+                  const rest = childUsage.shift()
+                  if (!rest) break
+                  await this.middlewareRunner.runOnSubagentUsage(
+                    this.middlewareCtx,
+                    rest,
+                  )
+                }
+              }
+            }
+          }
+        }
+      } catch (error) {
+        if (toolError === undefined) throw error
       }
-    } catch (error) {
-      if (toolError === undefined) throw error
     }
     if (toolError !== undefined) throw toolError
     return doneValue!
