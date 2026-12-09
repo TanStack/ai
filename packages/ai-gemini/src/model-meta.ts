@@ -1066,13 +1066,20 @@ const GEMINI_4_ARGON = {
 const GEMINI_4_CARBON = {
   name: 'gemini-4-carbon',
   max_input_tokens: 1_048_576,
-  max_output_tokens: 32_768,
+  max_output_tokens: 943_718,
   knowledge_cutoff: '2026-03-01',
   supports: {
     input: ['audio', 'document', 'image', 'text', 'video'],
     output: ['text'],
     capabilities: ['function_calling', 'structured_output', 'thinking'],
-    tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
+    tools: [
+      'code_execution',
+      'file_search',
+      'google_search',
+      'google_maps',
+      'url_context',
+      'computer_use',
+    ],
   },
   pricing: {
     input: {
@@ -1098,13 +1105,20 @@ const GEMINI_4_CARBON = {
 const GEMINI_4_HYDROGEN = {
   name: 'gemini-4-hydrogen',
   max_input_tokens: 1_048_576,
-  max_output_tokens: 65_536,
+  max_output_tokens: 943_718,
   knowledge_cutoff: '2026-03-01',
   supports: {
     input: ['audio', 'document', 'image', 'text', 'video'],
     output: ['text'],
     capabilities: ['function_calling', 'structured_output', 'thinking'],
-    tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
+    tools: [
+      'code_execution',
+      'file_search',
+      'google_search',
+      'google_maps',
+      'url_context',
+      'computer_use',
+    ],
   },
   pricing: {
     input: {
@@ -1130,13 +1144,20 @@ const GEMINI_4_HYDROGEN = {
 const GEMINI_4_NEON = {
   name: 'gemini-4-neon',
   max_input_tokens: 1_048_576,
-  max_output_tokens: 65_536,
+  max_output_tokens: 943_718,
   knowledge_cutoff: '2026-03-01',
   supports: {
     input: ['audio', 'document', 'image', 'text', 'video'],
     output: ['text'],
     capabilities: ['function_calling', 'structured_output', 'thinking'],
-    tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
+    tools: [
+      'code_execution',
+      'file_search',
+      'google_search',
+      'google_maps',
+      'url_context',
+      'computer_use',
+    ],
   },
   pricing: {
     input: {
@@ -1179,7 +1200,7 @@ export const GEMINI_MODELS = [
 /**
  * Gemini models that support combining `tools` + `responseSchema` in a
  * single streaming `generateContent` call (per issue #605). Per the
- * provider matrix, Gemini 3.x natively interleaves the schema-constrained
+ * provider matrix, Gemini 3.x and Gemini 4 natively interleave the schema-constrained
  * answer with function-calling on one pass; Gemini 2.x is unsupported /
  * brittle and keeps the engine's legacy finalization fallback.
  */

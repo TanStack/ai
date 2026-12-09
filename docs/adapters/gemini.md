@@ -362,7 +362,7 @@ const stream = chat({
 
 What goes to Gemini:
 
-- Gemini 3 models: `thinkingConfig.thinkingLevel`.
+- Gemini 3 and Gemini 4 models: `thinkingConfig.thinkingLevel`.
 - Gemini 2.5 models: `thinkingConfig.thinkingBudget`. Set it with `budgetTokens`, or the level picks it. `off` sends a budget of `0`.
 - `summary` sets `thinkingConfig.includeThoughts`, so the thinking text streams.
 - `geminiTextInteractions`: `generation_config.thinking_level` and `thinking_summaries`.

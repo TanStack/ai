@@ -104,6 +104,7 @@ describe('Gemini chat({ reasoning }) request shape', () => {
     'gemini-4-carbon',
     'gemini-4-hydrogen',
     'gemini-4-neon',
+    'gemini-3.1-pro-preview-customtools',
   ] as const)('sends thinkingLevel for %s', async (model) => {
     expect(await thinkingConfig(model, on('high'))).toEqual({
       includeThoughts: true,
