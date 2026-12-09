@@ -128,7 +128,10 @@ const result = await generateImage({
 
 What to know:
 
-- The mask must be a PNG with the same pixel size as the photo.
+- The mask must be a PNG with the same pixel size as the photo. It needs at least one white pixel.
+- The photo must be at least 512x512 and no larger than 2K, for example 2048x1536. A larger photo fails with `400 Request contains an invalid argument`, so scale it down first.
+- The aspect ratio of the photo can be at most 8:1.
+- Apply the EXIF rotation of a camera photo before you make the mask. The model uses the rotated size.
 - With one other image, the adapter marks it as the image to edit. With more images, the model picks it.
 
 ## Make an image from a video
