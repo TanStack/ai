@@ -416,6 +416,15 @@ function bindTools(
       .join('/')
 
   /**
+   * The path the model should name so an approval covers `full`. A path
+   * outside the thread root is relative, so `permissions()` asks for it.
+   */
+  const nameToAsk = (full: string) => {
+    const relativeReal = paths.relative(root, full).split(paths.sep).join('/')
+    return relativeReal.startsWith('..') ? relativeReal : shown(full)
+  }
+
+  /**
    * Where `full` really is: its real path as the rules see it, and if it is
    * outside the workspace. A UNC path of another server is outside, with no
    * real path: `realpath` on it connects to its server, and Windows can
@@ -553,7 +562,7 @@ function bindTools(
       )
     }
     throw new Error(
-      `${path} is a link to ${shown(real)}, and the permission rules ask before ${tool} uses ${shown(real)}. Name ${shown(real)} in the call, so the approval covers it.`,
+      `${path} is a link to ${shown(real)}, and the permission rules ask before ${tool} uses ${shown(real)}. Name ${nameToAsk(real)} in the call, so the approval covers it.`,
     )
   }
 
@@ -577,7 +586,7 @@ function bindTools(
     await check(path, tool, full, found)
     if (paths.relative(full, found.real) !== '') {
       throw new Error(
-        `${path} is a link to ${shown(found.real)}, and the permission rules ask before ${tool} uses ${shown(found.real)}. Name ${shown(found.real)} in the call, so the approval covers it.`,
+        `${path} is a link to ${shown(found.real)}, and the permission rules ask before ${tool} uses ${shown(found.real)}. Name ${nameToAsk(found.real)} in the call, so the approval covers it.`,
       )
     }
     return found.real
