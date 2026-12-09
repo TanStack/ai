@@ -1,5 +1,11 @@
 # @tanstack/ai
 
+## 1.13.1
+
+### Patch Changes
+
+- [#2391](https://github.com/TanStack/ai/pull/2391) [`ec38470`](https://github.com/TanStack/ai/commit/ec3847078c70363315f2e0105418ceac39aaef3b) - Count the token usage of a subagent whose `run` returns a plain value, such as the `text` of a `ctx.chat({ stream: false })` result. The usage of its `ctx.chat` calls, and of the children those calls start, now reaches the parent `RUN_FINISHED`. Before, it was dropped.
+
 ## 1.13.0
 
 ### Minor Changes
