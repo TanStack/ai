@@ -2702,6 +2702,29 @@ export interface PersistedArtifactRef {
 export type GeneratedImage = GeneratedMediaSource & {
   /** Revised prompt used by the model (if applicable) */
   revisedPrompt?: string
+  /**
+   * Content type of the image (e.g. `'image/png'`, `'image/svg+xml'`), when
+   * the provider reports it. Persistence stores the bytes under this type.
+   */
+  contentType?: string
+}
+
+/** A web page (and, for image search, the image) that grounded a generation. */
+export interface ImageGenerationSource {
+  url: string
+  title?: string
+  /** The source image, when an image search grounded the generation. */
+  imageUrl?: string
+}
+
+/** Search grounding the provider used for an image generation. */
+export interface ImageGenerationGrounding {
+  sources: Array<ImageGenerationSource>
+  /**
+   * HTML snippet of search suggestions. Google requires apps to display it
+   * whenever Google Search grounding was used.
+   */
+  searchSuggestions?: string
 }
 
 /**
@@ -2714,6 +2737,10 @@ export interface ImageGenerationResult {
   model: string
   /** Array of generated images */
   images: Array<GeneratedImage>
+  /** Text the model returned alongside the images (if any) */
+  text?: string
+  /** Search grounding the model used (if any) */
+  grounding?: ImageGenerationGrounding
   /** Token usage information (if available) */
   usage?: TokenUsage
   /** Persisted artifact references for generated assets, when available */
