@@ -148,8 +148,8 @@ class RuntaProvider implements SandboxProvider {
   async create(input: SandboxCreateInput): Promise<SandboxHandle> {
     // Honor the deterministic id ensure() supplies (see SandboxCreateInput.id):
     // a Runta runtime is addressable by its unique name.
-    const runtime = await this.client.createRuntime({
-      name: input.id ?? this.randomName(),
+    const name = input.id ?? this.randomName()
+    const options: Omit<RuntaCreateRuntimeOptions, 'name'> = {
       ...(this.config.image !== undefined ? { image: this.config.image } : {}),
       ...(this.config.vcpus !== undefined ? { vcpus: this.config.vcpus } : {}),
       ...(this.config.memoryMib !== undefined
@@ -157,14 +157,34 @@ class RuntaProvider implements SandboxProvider {
         : {}),
       ...this.runtimeOptions(input),
       wait: false,
-    })
-    return this.adopt(runtime, input)
+    }
+    try {
+      return await this.adopt(
+        await this.client.createRuntime({ name, ...options }),
+        input,
+      )
+    } catch (error) {
+      // A runtime that is being deleted keeps its name, so the POST answers
+      // already_exists. Wait for the name, then attach or create.
+      if (input.id === undefined || !isNameTaken(error)) throw error
+      const found = await this.client.getOrCreateRuntime(input.id, options)
+      return found.created
+        ? this.adopt(found.runtime, input)
+        : this.ready(found.runtime, input)
+    }
   }
 
   async resume(input: SandboxResumeInput): Promise<SandboxHandle | null> {
     const runtime = await this.client.findRuntime(input.id, input.signal)
     // A runtime that is being deleted is gone as far as a resume is concerned.
-    if (!runtime || runtime.status === 'deleting') return null
+    // `status` lags `desiredStatus`, so a delete that has started can still
+    // report `running`.
+    if (
+      !runtime ||
+      runtime.status === 'deleting' ||
+      runtime.desiredStatus === 'deleting'
+    )
+      return null
     try {
       // Exec does not wake a paused or suspended runtime, so do it here.
       return this.handle(
@@ -208,4 +228,11 @@ class RuntaProvider implements SandboxProvider {
  */
 export function runtaSandbox(config: RuntaSandboxConfig = {}): SandboxProvider {
   return new RuntaProvider(config)
+}
+
+function isNameTaken(error: unknown): boolean {
+  return (
+    error instanceof RuntaApiError &&
+    (error.code === 'already_exists' || error.status === 409)
+  )
 }

@@ -196,6 +196,25 @@ describe('runtaSandbox', () => {
     expect(await provider.resume({ id: 'gone' })).toBeNull()
   })
 
+  it('returns null when a running runtime is already being deleted', async () => {
+    await provider.create({ id: 'box' })
+    const runtime = fake.runtime('box')
+    if (!runtime) throw new Error('missing runtime')
+    runtime.desired_status = 'deleting'
+    expect(runtime.status).toBe('running')
+    expect(await provider.resume({ id: 'box' })).toBeNull()
+  })
+
+  it('creates again after a deleting runtime releases the name', async () => {
+    await provider.create({ id: 'box' })
+    const oldId = fake.runtime('box')?.id ?? ''
+    fake.setStatus('box', 'deleting')
+    setTimeout(() => fake.runtimes.delete(oldId), 50)
+    const next = await provider.create({ id: 'box' })
+    expect(next.id).toBe('box')
+    expect(fake.runtime('box')?.id).not.toBe(oldId)
+  })
+
   it.each([
     ['is deleted', (id: string) => void fake.runtimes.delete(id)],
     ['starts to be deleted', (id: string) => fake.setStatus(id, 'deleting')],

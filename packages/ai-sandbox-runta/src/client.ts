@@ -816,12 +816,11 @@ export class RuntaClient {
         if (options.stdin !== undefined) await stream.stdin.write(options.stdin)
         await stream.stdin.end()
       }
-      // A failed stdin write surfaces through wait(), so do not reject on it here.
       const [out, err, exitCode] = await Promise.all([
         collect(stream.stdout),
         collect(stream.stderr),
         stream.wait(),
-        feed().catch(() => undefined),
+        feed(),
       ])
       return {
         exitCode: timedOut ? 124 : exitCode,
@@ -1424,12 +1423,18 @@ function parseCheckpoint(value: unknown): RuntaCheckpoint {
     )
   }
   const state = record.state
+  if (state !== 'creating' && state !== 'ready' && state !== 'failed') {
+    throw new RuntaApiError(
+      `Runta: checkpoint ${record.id} has unexpected state ${String(state)}.`,
+      { code: 'internal' },
+    )
+  }
   return {
     id: record.id,
     name:
       typeof record.display_name === 'string' ? record.display_name : record.id,
     kind: typeof record.kind === 'string' ? record.kind : 'full',
-    state: state === 'creating' || state === 'failed' ? state : 'ready',
+    state,
   }
 }
 

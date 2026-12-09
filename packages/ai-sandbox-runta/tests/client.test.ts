@@ -758,6 +758,41 @@ describe('spawn', () => {
     await expect(write).rejects.toMatchObject({ code: 'failed_precondition' })
   })
 
+  it('rejects when the process exits before stdin is written', async () => {
+    const { runtime } = await client.getOrCreateRuntime('box')
+    class ExitFirst extends EventTarget {
+      readyState = 0
+      bufferedAmount = 0
+      constructor() {
+        super()
+        queueMicrotask(() => {
+          this.readyState = 1
+          this.dispatchEvent(new Event('open'))
+          this.dispatchEvent(
+            Object.assign(new Event('message'), {
+              data: JSON.stringify({ type: 'exit', code: 0 }),
+            }),
+          )
+        })
+      }
+      send(): void {}
+      close(): void {
+        if (this.readyState === 3) return
+        this.readyState = 3
+        this.dispatchEvent(new Event('close'))
+      }
+    }
+    const exiting = new RuntaClient({
+      apiKey: fake.apiKey,
+      endpoint: fake.endpoint,
+      fetch: fake.fetch,
+      WebSocket: ExitFirst as unknown as RuntaWebSocketCtor,
+    })
+    await expect(
+      exiting.exec(runtime.id, { argv: ['echo', 'hi'], stdin: 'lost' }),
+    ).rejects.toMatchObject({ code: 'failed_precondition' })
+  })
+
   it('rejects wait() with the abort reason', async () => {
     const { runtime } = await client.getOrCreateRuntime('box')
     const controller = new AbortController()
@@ -796,6 +831,28 @@ describe('checkpoints', () => {
       late.createCheckpoint(runtime.id, { readyTimeoutMs: 600 }),
     ).rejects.toMatchObject({ code: 'deadline_exceeded' })
     expect(Date.now() - started).toBeLessThan(850)
+  })
+
+  it('rejects a checkpoint state it does not know', async () => {
+    const { runtime } = await client.getOrCreateRuntime('box')
+    const odd = new RuntaClient({
+      apiKey: fake.apiKey,
+      endpoint: fake.endpoint,
+      fetch: async (input, init) => {
+        const response = await fake.fetch(input, init)
+        if (init?.method !== 'POST') return response
+        const created = (await response.json()) as {
+          data: Record<string, unknown>
+        }
+        return Response.json({
+          data: { ...created.data, state: 'archived' },
+        })
+      },
+      WebSocket: fake.WebSocket,
+    })
+    await expect(odd.createCheckpoint(runtime.id)).rejects.toMatchObject({
+      code: 'internal',
+    })
   })
 
   it('creates, lists, restores into a new runtime, and deletes', async () => {
