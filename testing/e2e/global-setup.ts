@@ -583,24 +583,33 @@ function geminiJsonSchemaToolMount(): Mountable {
 }
 
 /**
- * Answers a Gemini stream request only when `chat({ reasoning: { level:
- * 'medium' } })` reached the wire as a medium thinking budget.
+ * Answers a Gemini stream request only when the reasoning request reached the
+ * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
+ * a thinking budget of 8192.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
     async handleRequest(
       req: http.IncomingMessage,
       res: http.ServerResponse,
+      pathname: string,
     ): Promise<boolean> {
       if (req.method !== 'POST') return false
       const body = await readJsonRequestBody(req)
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
+      const byLevel = pathname.includes('gemini-4-argon')
+      const expected = byLevel
+        ? 'a MEDIUM thinking level'
+        : 'a thinking budget of 8192'
       if (
         thinking?.includeThoughts !== true ||
-        thinking.thinkingBudget !== 8192 ||
-        thinking.thinkingLevel !== undefined
+        (byLevel
+          ? thinking.thinkingLevel !== 'MEDIUM' ||
+            thinking.thinkingBudget !== undefined
+          : thinking.thinkingBudget !== 8192 ||
+            thinking.thinkingLevel !== undefined)
       ) {
         res.statusCode = 400
         res.setHeader('Content-Type', 'application/json')
@@ -608,7 +617,7 @@ function geminiReasoningWireMount(): Mountable {
           JSON.stringify({
             error: {
               code: 400,
-              message: `Expected a thinking budget of 8192, got ${JSON.stringify(thinking)}.`,
+              message: `Expected ${expected}, got ${JSON.stringify(thinking)}.`,
               status: 'INVALID_ARGUMENT',
             },
           }),
