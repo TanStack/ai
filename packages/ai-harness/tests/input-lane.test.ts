@@ -1249,4 +1249,63 @@ describe('an input id that another host stored', () => {
     expect(await lateTurn).toMatchObject({ text: 'Recovered.' })
     await late.host.close()
   })
+
+  it('recovers a joined steer of a host that stored the id and then stopped', async () => {
+    const { a, b } = twoStores()
+    const firstCall = gate()
+    const firstModel = mockAdapter([
+      after(firstCall.opened, 'One.'),
+      untilAborted(),
+    ])
+    const lateModel = mockAdapter([() => text('Recovered.')])
+    const late = await hostOn(
+      wrapLogStore(b, { subscribe: () => () => {} }),
+      harnessWith(lateModel.adapter),
+    )
+    const first = await hostOn(a, harnessWith(firstModel.adapter))
+    const firstTurn = first.session.send('Go.', { inputId: 'host' })
+    firstTurn.then(
+      () => {},
+      () => {},
+    )
+    await waitFor(() => expect(firstModel.calls).toHaveLength(1))
+    const firstSteer = first.session.send('Also.', {
+      inputId: 'steer',
+      mode: 'steer',
+    })
+    firstSteer.then(
+      () => {},
+      () => {},
+    )
+    await firstSteer.receipt
+    firstCall.open()
+    await waitFor(() => expect(firstModel.calls).toHaveLength(2))
+    await waitFor(async () => {
+      expect(
+        (await a.read({ logId: LOG })).some(
+          ({ record }) => record.type === 'harness.input.joined',
+        ),
+      ).toBe(true)
+    })
+    await first.host.close({ recoverable: true })
+    const stored = async () =>
+      (await a.read({ logId: LOG })).filter(
+        ({ record }) => record.type === 'harness.input',
+      )
+
+    const lateTurn = late.session.send('Also.', {
+      inputId: 'steer',
+      mode: 'steer',
+    })
+    expect(
+      await late.session.settled({
+        inputId: 'steer',
+        signal: AbortSignal.timeout(3_000),
+      }),
+    ).toMatchObject({ outcome: 'completed' })
+    expect(await stored()).toHaveLength(2)
+    expect(lateModel.calls).toHaveLength(1)
+    expect(await lateTurn).toMatchObject({ text: 'Recovered.' })
+    await late.host.close()
+  })
 })
