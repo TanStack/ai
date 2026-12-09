@@ -91,15 +91,16 @@ function pointerToken(name: string): string {
 type DefinitionMaps = Map<string, NullWideningMap>
 
 /**
- * One shared map per definition, filled in place. A `$ref` holds that object
- * (or a copy that shares `properties`), so a recursive schema stays cyclic
- * instead of walking forever. `undoNullWidening` walks the data, so it ends.
+ * One shared map per definition, plus `"#"` for the root, filled in place.
+ * A widened `$ref` shares `properties` and reads `items` from the live map:
+ * the target may still be filling. `undoNullWidening` walks the data.
  */
 function definitionMaps(
   original: JSONSchema,
   wire: JSONSchema,
 ): DefinitionMaps {
   const maps: DefinitionMaps = new Map()
+  maps.set('#', { properties: {} })
   const slots: Array<{
     map: NullWideningMap
     properties: Record<string, NullWideningMap>
@@ -149,14 +150,25 @@ function diffNullWidening(
 ): NullWideningMap | undefined {
   if (!original || !wire || typeof original !== 'object') return undefined
   const defs = maps ?? definitionMaps(original, wire)
+  const rootMap = maps ? undefined : defs.get('#')
   const source = unwrapSingleRefAllOf(original)
   const sent = unwrapSingleRefAllOf(wire)
 
   if (typeof source.$ref === 'string') {
     const defMap = defs.get(source.$ref)
     const widened = allowsNull(sent) && !allowsNull(source)
-    if (defMap) return widened ? { ...defMap, widened: true } : defMap
-    return widened ? { widened: true } : undefined
+    if (!defMap) return widened ? { widened: true } : undefined
+    if (!widened) return defMap
+    const view: NullWideningMap = {
+      widened: true,
+      properties: defMap.properties,
+    }
+    // ponytail: getter, not a copy. `items` is assigned after refs are taken.
+    Object.defineProperty(view, 'items', {
+      enumerable: true,
+      get: () => defMap.items,
+    })
+    return view
   }
 
   const map: NullWideningMap = {}
@@ -200,7 +212,22 @@ function diffNullWidening(
     if (inner?.items) map.items = inner.items
   }
 
-  return Object.keys(map).length > 0 ? map : undefined
+  const built = Object.keys(map).length > 0 ? map : undefined
+  if (!rootMap) return built
+  const rootProperties = rootMap.properties
+  if (rootProperties && built?.properties) {
+    Object.assign(rootProperties, built.properties)
+  }
+  if (built?.items) rootMap.items = built.items
+  if (built?.widened) rootMap.widened = true
+  if (
+    rootMap.widened ||
+    rootMap.items ||
+    (rootProperties && Object.keys(rootProperties).length > 0)
+  ) {
+    return rootMap
+  }
+  return undefined
 }
 
 /**

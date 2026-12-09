@@ -69,6 +69,21 @@ function unwrapSingleRefAllOf(
   return { ...rest, ...allOf[0] }
 }
 
+function coerceItems(
+  items: unknown,
+  root: Record<string, any>,
+): unknown {
+  if (Array.isArray(items)) {
+    return items.map((item) =>
+      isSchemaObject(item)
+        ? coerceStrictSchema(item, item.required || [], root)
+        : item,
+    )
+  }
+  if (!isSchemaObject(items)) return items
+  return coerceStrictSchema(items, items.required || [], root)
+}
+
 function coerceStrictSchema(
   schema: Record<string, any>,
   originalRequired: Array<string> | undefined,
@@ -92,14 +107,7 @@ function coerceStrictSchema(
       if (prop.type === 'object' && prop.properties) {
         prop = coerceStrictSchema(prop, prop.required || [], root)
       } else if (prop.type === 'array' && prop.items) {
-        prop = {
-          ...prop,
-          items: coerceStrictSchema(
-            prop.items,
-            prop.items.required || [],
-            root,
-          ),
-        }
+        prop = { ...prop, items: coerceItems(prop.items, root) }
       } else if (prop.anyOf) {
         prop = coerceStrictSchema(prop, prop.required || [], root)
       } else if (prop.oneOf) {
@@ -108,6 +116,10 @@ function coerceStrictSchema(
 
       // Step 2: Apply null-widening for optional properties (after recursion)
       if (wasOptional) {
+        if (isSchemaObject(prop) && 'const' in prop && prop.const !== null) {
+          const { const: constValue, ...withoutConst } = prop
+          prop = { ...withoutConst, enum: [constValue, null] }
+        }
         if (prop.anyOf) {
           // For anyOf, add a null variant if not already present
           if (!prop.anyOf.some((v: any) => v.type === 'null')) {
@@ -135,11 +147,7 @@ function coerceStrictSchema(
   }
 
   if (result.type === 'array' && result.items) {
-    result.items = coerceStrictSchema(
-      result.items,
-      result.items.required || [],
-      root,
-    )
+    result.items = coerceItems(result.items, root)
   }
 
   if (result.anyOf && Array.isArray(result.anyOf)) {

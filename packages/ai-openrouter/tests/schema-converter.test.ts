@@ -142,4 +142,128 @@ describe('Responses tool input inside definition pools', () => {
       root: { label: 'a', next: { label: 'b' } },
     })
   })
+
+  it('strips nulls behind a root $ref', () => {
+    const next = { allOf: [{ $ref: '#' }] }
+    const normalize = createToolInputNormalizer([
+      {
+        name: 'walk',
+        description: 'Walk a linked list',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            label: { type: 'string' },
+            note: { type: 'string' },
+            next,
+            kids: { type: 'array', items: next },
+          },
+          required: ['label', 'kids'],
+        },
+      },
+    ])
+
+    expect(
+      normalize('walk', {
+        label: 'a',
+        note: null,
+        next: { label: 'b', note: null, next: null, kids: [] },
+        kids: [{ label: 'c', note: null, next: null, kids: [] }],
+      }),
+    ).toEqual({
+      label: 'a',
+      next: { label: 'b', kids: [] },
+      kids: [{ label: 'c', kids: [] }],
+    })
+  })
+
+  it('strips nulls in an array definition that is keyed after its ref', () => {
+    const normalize = createToolInputNormalizer([
+      {
+        name: 'walk',
+        description: 'Walk',
+        inputSchema: {
+          type: 'object',
+          properties: { wrap: { $ref: '#/$defs/wrap' } },
+          required: ['wrap'],
+          $defs: {
+            wrap: {
+              type: 'object',
+              properties: { list: { $ref: '#/$defs/nodes' } },
+              required: [],
+            },
+            nodes: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string' },
+                  note: { type: 'string' },
+                },
+                required: ['label'],
+              },
+            },
+          },
+        },
+      },
+    ])
+
+    expect(
+      normalize('walk', { wrap: { list: [{ label: 'a', note: null }] } }),
+    ).toEqual({ wrap: { list: [{ label: 'a' }] } })
+  })
+})
+
+describe('tuple items and optional const inside definitions', () => {
+  it('converts each entry of a tuple items array', () => {
+    const schema = {
+      type: 'object',
+      properties: { pair: { $ref: '#/$defs/pair' } },
+      required: ['pair'],
+      $defs: {
+        pair: {
+          type: 'array',
+          items: [
+            {
+              type: 'object',
+              properties: { n: { type: 'string' } },
+              required: [],
+            },
+            { type: 'number' },
+          ],
+          minItems: 2,
+          maxItems: 2,
+        },
+      },
+    }
+
+    const result = makeStructuredOutputCompatible(schema, ['pair'])
+    const items = result.$defs.pair.items
+
+    expect(Array.isArray(items)).toBe(true)
+    expect(items[0].additionalProperties).toBe(false)
+    expect(items[0].properties.n).toEqual({ type: ['string', 'null'] })
+    expect(items[1]).toEqual({ type: 'number' })
+  })
+
+  it('turns an optional const into an enum that includes null', () => {
+    const schema = {
+      type: 'object',
+      properties: { tag: { $ref: '#/$defs/tag' } },
+      required: ['tag'],
+      $defs: {
+        tag: {
+          type: 'object',
+          properties: { value: { type: 'string', const: 'x' } },
+          required: [],
+        },
+      },
+    }
+
+    const result = makeStructuredOutputCompatible(schema, ['tag'])
+
+    expect(result.$defs.tag.properties.value).toEqual({
+      type: ['string', 'null'],
+      enum: ['x', null],
+    })
+  })
 })
