@@ -132,9 +132,12 @@ export function envFileContent(env: Record<string, string>): string {
     .join('')
 }
 
-/** Stop a group without killing the supervisor that must reap it. */
+/**
+ * Stop leftover descendants of a finished command. Do not poll `kill -0`:
+ * a SIGKILL'd child is a zombie until reaped, and that poll stalls exit for 2 s.
+ */
 function stopGroup(group: string): string {
-  return `kill -TERM -- -${group} 2>/dev/null; for i in $(seq 20); do kill -0 -- -${group} 2>/dev/null || break; sleep 0.1; done; kill -KILL -- -${group} 2>/dev/null`
+  return `kill -TERM -- -${group} 2>/dev/null; kill -KILL -- -${group} 2>/dev/null`
 }
 
 /**
