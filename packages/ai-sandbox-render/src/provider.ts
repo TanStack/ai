@@ -68,6 +68,10 @@ export interface RenderSandboxConfig {
 /** How long `create` waits for the sandbox to reach `running` (measured: under 2 s). */
 const CREATE_WAIT_MS = 120_000
 
+/** How long `resume` waits for `suspending` to become `running` or `suspended`. */
+const RESUME_WAIT_MS = 120_000
+const RESUME_POLL_MS = 250
+
 /** Statuses a sandbox never comes back from. */
 const ENDED = new Set(['errored', 'terminated'])
 
@@ -86,6 +90,24 @@ function networkPolicy(
  */
 function isMissing(error: unknown): boolean {
   return error instanceof ClientError && error.statusCode === 404
+}
+
+function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    function onAbort(): void {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
 class RenderProvider implements SandboxProvider {
@@ -270,6 +292,28 @@ class RenderProvider implements SandboxProvider {
           return null
         }
         throw error
+      }
+    } else if (status === 'suspending') {
+      // The SDK cannot exec from `suspending`, and `waitUntilRunning` throws
+      // once the sandbox becomes `suspended`. Poll until it is ready or gone.
+      const deadline = Date.now() + RESUME_WAIT_MS
+      for (;;) {
+        if (status === 'running' || status === 'suspended') break
+        if (ENDED.has(status)) return null
+        if (Date.now() >= deadline) {
+          throw new Error(
+            `render: sandbox ${input.id} still ${status} after ${RESUME_WAIT_MS}ms`,
+          )
+        }
+        await sleep(RESUME_POLL_MS, input.signal)
+        try {
+          status = (
+            await this.client.get(input.id, undefined, input.signal)
+          ).status
+        } catch (error) {
+          if (isMissing(error)) return null
+          throw error
+        }
       }
     }
     // A suspended sandbox resumes on the next exec or file call.

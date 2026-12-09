@@ -135,6 +135,16 @@ describe('resume', () => {
     expect(client.waitUntilRunning).toHaveBeenCalled()
   })
 
+  it('returns a handle only after suspending becomes suspended', async () => {
+    const { client, provider } = setup()
+    client.get
+      .mockResolvedValueOnce({ status: 'suspending' })
+      .mockResolvedValueOnce({ status: 'suspended' })
+    expect((await provider.resume({ id: 'sbx-1' }))?.id).toBe('sbx-1')
+    expect(client.get).toHaveBeenCalledTimes(2)
+    expect(client.waitUntilRunning).not.toHaveBeenCalled()
+  })
+
   it.each(['terminated', 'errored'])(
     'returns null when it becomes %s during the wait',
     async (status) => {
