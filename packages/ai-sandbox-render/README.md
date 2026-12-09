@@ -46,7 +46,7 @@ import { renderSandbox } from '@tanstack/ai-sandbox-render'
 const sandbox = defineSandbox({
   id: 'agent',
   provider: renderSandbox({ plan: '2c-4g', idleTimeoutSeconds: 900 }),
-  workspace: defineWorkspace({/* source, setup, secrets */}),
+  workspace: defineWorkspace({ source: { type: 'none' } }),
 })
 
 // Then pass `withSandbox(sandbox)` as chat() middleware.
