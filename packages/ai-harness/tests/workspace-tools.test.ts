@@ -2017,6 +2017,44 @@ describe('a workspace for each thread', () => {
     )
   })
 
+  it('runs an approved relative path after a link-out error names it', async () => {
+    const { workspace } = threadWorkspaces()
+    const { adapter, calls } = mockAdapter([
+      () => toolCall('read_file', { path: 'peek/secret.txt' }, 'c0'),
+      () => toolCall('read_file', { path: '../b/secret.txt' }, 'c1'),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/workspace-bind-link-names-relative',
+        adapter,
+        plugins: () => [
+          permissions({ root: '/ws' }),
+          workspaceTools({ workspace, outside: 'ask', web: false }),
+        ],
+      }),
+      { threadId: 'a' },
+    )
+    await session.send('read')
+    expect(resultOf(calls, 'c0')).toContain('Name ../b/secret.txt')
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    await session.resolve({
+      resume: [
+        {
+          interruptId: wait.waitId,
+          status: 'resolved',
+          payload: { answer: 'once' },
+        },
+      ],
+      inputId: 'yes-0',
+    })
+    await session.settled({ inputId: 'yes-0' })
+    expect(resultOf(calls, 'c1')).toBe('"1\\thunter2"')
+    await host.close()
+  })
+
   it('binds each thread once, names its root in the prompt, and works there', async () => {
     const { files, workspace, binds } = threadWorkspaces()
     const { adapter, calls } = mockAdapter([
