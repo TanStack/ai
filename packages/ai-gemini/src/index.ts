@@ -39,6 +39,7 @@ export type {
   GeminiNativeImageProviderOptions,
   GeminiNanoBanana3ImageConfig,
   GeminiNanoBanana3ImageProviderOptions,
+  GeminiWebSearchOnlyImageProviderOptions,
   GeminiImageModelProviderOptionsByName,
   // Per-model size narrowing. `GeminiImageModelSizeByName` is the map
   // `generateImage()` applies at the call site; the per-model aliases let you

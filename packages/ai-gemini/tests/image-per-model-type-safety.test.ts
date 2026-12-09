@@ -110,6 +110,33 @@ describe('Gemini per-model image size gating', () => {
       })
     })
 
+    it('keeps Image Search off the models that lack it', () => {
+      createImageOptions({
+        threadId: 'thread-1',
+        adapter: createGeminiImage('gemini-nano-banana-2.1', apiKey),
+        prompt: 'a square',
+        modelOptions: { googleSearch: { imageSearch: true } },
+      })
+      for (const model of [
+        'gemini-3-pro-image',
+        'gemini-3.1-flash-lite-image',
+      ] as const) {
+        createImageOptions({
+          threadId: 'thread-1',
+          adapter: createGeminiImage(model, apiKey),
+          prompt: 'a square',
+          modelOptions: { googleSearch: true },
+        })
+        createImageOptions({
+          threadId: 'thread-1',
+          adapter: createGeminiImage(model, apiKey),
+          prompt: 'a square',
+          // @ts-expect-error - no Google Image Search on this model
+          modelOptions: { googleSearch: { imageSearch: true } },
+        })
+      }
+    })
+
     it('keeps NB3-only options and video off older models', () => {
       createImageOptions({
         threadId: 'thread-1',

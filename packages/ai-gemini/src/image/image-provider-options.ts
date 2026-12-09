@@ -135,7 +135,22 @@ export interface GeminiImageProviderOptions extends Omit<
 export type GeminiImageModelProviderOptionsByName = {
   [K in GeminiImageModels]: K extends 'gemini-nano-banana-3'
     ? GeminiNanoBanana3ImageProviderOptions
-    : GeminiNativeImageProviderOptions
+    : K extends 'gemini-3-pro-image' | 'gemini-3.1-flash-lite-image'
+      ? GeminiWebSearchOnlyImageProviderOptions
+      : GeminiNativeImageProviderOptions
+}
+
+/**
+ * Options for `gemini-3-pro-image` and `gemini-3.1-flash-lite-image`. These
+ * models have no Google Image Search, so `googleSearch` takes only `true`
+ * (web search).
+ */
+export type GeminiWebSearchOnlyImageProviderOptions = Omit<
+  GeminiNativeImageProviderOptions,
+  'googleSearch'
+> & {
+  /** Ground the image in Google web search results. */
+  googleSearch?: boolean
 }
 
 /**
