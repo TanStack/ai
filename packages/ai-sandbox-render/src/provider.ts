@@ -315,9 +315,8 @@ class RenderProvider implements SandboxProvider {
         }
         await sleep(RESUME_POLL_MS, input.signal)
         try {
-          status = (
-            await this.client.get(input.id, undefined, input.signal)
-          ).status
+          status = (await this.client.get(input.id, undefined, input.signal))
+            .status
         } catch (error) {
           if (isMissing(error)) return null
           throw error
