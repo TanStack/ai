@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { defineAgent } from '../src/activities/chat/agents/define-agent'
 import { chat } from '../src/activities/chat'
 import { compactForModel } from '../src/activities/chat/tools/tool-calls'
+import { addTokenUsage, rebuildTokenUsage } from '../src/utilities/ag-ui-usage'
+import { tanstackMetadata } from '../src/utilities/merge-metadata'
 import { collectChunks, createMockAdapter, ev } from './test-utils'
 import type { ImageAdapter } from '../src/activities/generateImage/adapter'
 import type { GenerationMiddleware } from '../src/activities/middleware/types'
@@ -511,6 +513,125 @@ describe('nested children', () => {
     expect(onStart.mock.calls[0]?.[0].threadId).toBe(
       'thread-p:designer:illustrator',
     )
+  })
+})
+
+describe('child usage', () => {
+  const usage = {
+    promptTokens: 7,
+    completionTokens: 5,
+    totalTokens: 12,
+    cost: 0.25,
+  }
+
+  /** A model that answers once and reports `usage`. */
+  function answering() {
+    return createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart('t'),
+          ev.textContent('Found it', 't'),
+          ev.textEnd('t'),
+          ev.runFinished('stop', 'run-1', usage),
+        ],
+      ],
+    }).adapter
+  }
+
+  /** The usage on every RUN_FINISHED of the parent run, summed. */
+  function parentUsage(chunks: Array<StreamChunk>) {
+    return chunks.reduce(
+      (total, chunk) => {
+        if (chunk.type !== 'RUN_FINISHED') return total
+        const own = rebuildTokenUsage(
+          chunk.usage,
+          tanstackMetadata(chunk)?.usage,
+        )
+        return own ? addTokenUsage(total, own) : total
+      },
+      { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    )
+  }
+
+  const agents = {
+    string: defineAgent({
+      name: 'researcher',
+      description: 'Looks up facts',
+      run: async (ctx) =>
+        (await ctx.chat({ adapter: answering(), stream: false })).text,
+    }),
+    'chat result': defineAgent({
+      name: 'researcher',
+      description: 'Looks up facts',
+      run: (ctx) => ctx.chat({ adapter: answering(), stream: false }),
+    }),
+    stream: defineAgent({
+      name: 'researcher',
+      description: 'Looks up facts',
+      run: (ctx) => ctx.chat({ adapter: answering() }),
+    }),
+  }
+
+  it.each(Object.entries(agents))(
+    'counts the ctx.chat usage once when run returns a %s',
+    async (_shape, agent) => {
+      const chunks = await runParent(agent)
+
+      expect(parentUsage(chunks)).toMatchObject({
+        totalTokens: 12,
+        cost: 0.25,
+      })
+    },
+  )
+
+  it('counts the usage when a host onUsage hook throws', async () => {
+    const researcher = defineAgent({
+      name: 'researcher',
+      description: 'Looks up facts',
+      run: async (ctx) => {
+        try {
+          return (await ctx.chat({ adapter: answering(), stream: false })).text
+        } catch {
+          return 'fallback'
+        }
+      },
+    })
+    const host: ChatMiddleware = {
+      name: 'host',
+      onUsage: () => {
+        throw new Error('host hook failed')
+      },
+    }
+
+    const chunks = await runParent(researcher, { chatMiddleware: [host] })
+
+    expect(parentUsage(chunks)).toMatchObject({ totalTokens: 12 })
+  })
+
+  it('counts a nested child of a child that returns a string', async () => {
+    const fetcher = defineAgent({
+      name: 'fetcher',
+      description: 'Fetches facts',
+      run: (ctx) => ctx.chat({ adapter: answering() }),
+    })
+    const { adapter } = parentCalling('fetcher')
+    const researcher = defineAgent({
+      name: 'researcher',
+      description: 'Starts fetcher',
+      run: async (ctx) =>
+        (
+          await ctx.chat({
+            adapter,
+            subagents: { agents: [fetcher] },
+            stream: false,
+          })
+        ).text,
+    })
+
+    const chunks = await runParent(researcher)
+
+    expect(parentUsage(chunks)).toMatchObject({ totalTokens: 12 })
   })
 })
 

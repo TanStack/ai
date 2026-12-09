@@ -378,6 +378,8 @@ See [Let the provider compact](../advanced/compaction#let-the-provider-compact).
 
 OpenAI gives each answer item an `id` and a `phase`: `commentary` for text before a tool call, and `final_answer` for the answer. The Responses adapters (`openaiText` and `createOpenaiChat`) keep both in the assistant message, in `metadata.tanstack.responseItems`.
 
+With an `outputSchema`, only the `final_answer` text is the structured output. The adapter leaves out the `commentary` text, and does not save the `commentary` item in `responseItems`.
+
 When the same model gets that message again, for example on the next turn, the adapter sends each item back with its `id` and `phase`. Another model gets the plain text.
 
 Each saved item also has a `textLength`. Valid lengths restore the original item boundaries on replay, even when the current text block count matches the item count. Records without valid lengths use their existing text blocks when the counts match.

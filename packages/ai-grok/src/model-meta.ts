@@ -45,6 +45,13 @@ interface ModelMeta {
   reasoning?: ModelReasoning
 }
 
+const GROK_RESPONSES_TOOLS = [
+  'web_search',
+  'x_search',
+  'file_search',
+  'mcp',
+] as const satisfies ReadonlyArray<GrokProviderToolKind>
+
 const GROK_4_5 = {
   name: 'grok-4.5',
   context_window: 500_000,
@@ -52,7 +59,7 @@ const GROK_4_5 = {
     input: ['text', 'image', 'document'],
     output: ['text'],
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
-    tools: [],
+    tools: GROK_RESPONSES_TOOLS,
   },
   pricing: {
     input: {
@@ -73,7 +80,7 @@ const GROK_4_6 = {
     input: ['text', 'image', 'document'],
     output: ['text'],
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
-    tools: [],
+    tools: GROK_RESPONSES_TOOLS,
   },
   pricing: {
     input: {
@@ -95,7 +102,7 @@ const GROK_4_7 = {
     input: ['text', 'image', 'document'],
     output: ['text'],
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
-    tools: [],
+    tools: GROK_RESPONSES_TOOLS,
   },
   pricing: {
     input: {
@@ -114,13 +121,6 @@ export type GrokProviderToolKind =
   | 'x_search'
   | 'file_search'
   | 'mcp'
-
-const GROK_RESPONSES_TOOLS = [
-  'web_search',
-  'x_search',
-  'file_search',
-  'mcp',
-] as const satisfies ReadonlyArray<GrokProviderToolKind>
 
 // Imagine API image models. Pricing is per generated image (output only).
 const GROK_IMAGINE_IMAGE = {
@@ -470,6 +470,8 @@ export const GROK_MODEL_INPUT_MODALITIES: Readonly<
 export type GrokChatModelToolCapabilitiesByName = {
   [GROK_4_3.name]: typeof GROK_4_3.supports.tools
   [GROK_BUILD_0_1.name]: typeof GROK_BUILD_0_1.supports.tools
+  [GROK_4_5.name]: typeof GROK_4_5.supports.tools
+  [GROK_4_6.name]: typeof GROK_4_6.supports.tools
   [GROK_4_20_REASONING.name]: typeof GROK_4_20_REASONING.supports.tools
   [GROK_4_20_NON_REASONING.name]: typeof GROK_4_20_NON_REASONING.supports.tools
   [GROK_4_1_FAST_REASONING.name]: typeof GROK_4_1_FAST_REASONING.supports.tools

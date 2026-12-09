@@ -1166,6 +1166,11 @@ class TextEngine<
   private streamIdentityCaptured = false
   private accumulatedContent = ''
   private accumulatedThinking: NonNullable<ModelMessage['thinking']> = []
+  private thinkingStepIds: Array<string | null> = []
+  private readonly deferredEmptyThinkingSteps = new Map<
+    string,
+    Extract<TurnPart, { type: 'thinking' }> | null
+  >()
   /**
    * Arrival order of this iteration's thinking steps, text and tool calls.
    * A ModelMessage keeps `thinking` apart from `content`/`toolCalls`, so a
@@ -1182,6 +1187,11 @@ class TextEngine<
    */
   private pendingMidConversationChange: MidConversationChange | undefined =
     undefined
+  private currentThinkingMessageId: string | null = null
+  private currentThinkingPlaceholder: Extract<
+    TurnPart,
+    { type: 'thinking' }
+  > | null = null
   private currentThinkingContent = ''
   private currentThinkingSignature = ''
   private currentThinkingRedacted = false
@@ -2073,7 +2083,11 @@ class TextEngine<
     this.streamIdentityCaptured = false
     this.accumulatedContent = ''
     this.accumulatedThinking = []
+    this.thinkingStepIds = []
+    this.deferredEmptyThinkingSteps.clear()
     this.turnParts = []
+    this.currentThinkingMessageId = null
+    this.currentThinkingPlaceholder = null
     this.currentThinkingContent = ''
     this.currentThinkingSignature = ''
     this.currentThinkingRedacted = false
@@ -2507,7 +2521,7 @@ class TextEngine<
         break
       case 'REASONING_MESSAGE_START':
         // A new reasoning message starts a new thinking step.
-        this.finalizeCurrentThinkingStep()
+        this.handleReasoningMessageStartEvent(chunk)
         break
 
       case 'REASONING_MESSAGE_CONTENT':
@@ -2861,6 +2875,14 @@ class TextEngine<
     }
   }
 
+  private handleReasoningMessageStartEvent(
+    chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_START' }>,
+  ): void {
+    this.finalizeCurrentThinkingStep()
+    this.currentThinkingMessageId = chunk.messageId
+    this.noteThinkingStepPosition()
+  }
+
   private finalizeCurrentThinkingStep(): void {
     if (this.currentThinkingContent || this.currentThinkingSignature) {
       this.accumulatedThinking.push({
@@ -2870,23 +2892,41 @@ class TextEngine<
         }),
         ...(this.currentThinkingRedacted && { redacted: true }),
       })
+      this.thinkingStepIds.push(this.currentThinkingMessageId)
       if (this.turnParts) {
-        const placeholder = [...this.turnParts]
-          .reverse()
-          .find(
-            (part): part is Extract<TurnPart, { type: 'thinking' }> =>
-              part.type === 'thinking' && part.index === -1,
-          )
         const index = this.accumulatedThinking.length - 1
-        if (placeholder) {
-          placeholder.index = index
+        if (this.currentThinkingPlaceholder) {
+          this.currentThinkingPlaceholder.index = index
         } else {
           this.turnParts.push({ type: 'thinking', index })
         }
       }
-      this.currentThinkingContent = ''
-      this.currentThinkingSignature = ''
-      this.currentThinkingRedacted = false
+    } else if (this.currentThinkingMessageId) {
+      // A reasoning step may arrive with no summary text and receive its
+      // signature only at terminal finalization. Keep its position so a late
+      // REASONING_ENCRYPTED_VALUE attaches to this step instead of a later one.
+      this.deferredEmptyThinkingSteps.set(
+        this.currentThinkingMessageId,
+        this.currentThinkingPlaceholder,
+      )
+    } else if (this.currentThinkingPlaceholder && this.turnParts) {
+      const idx = this.turnParts.indexOf(this.currentThinkingPlaceholder)
+      if (idx >= 0) this.turnParts.splice(idx, 1)
+    }
+    this.currentThinkingMessageId = null
+    this.currentThinkingPlaceholder = null
+    this.currentThinkingContent = ''
+    this.currentThinkingSignature = ''
+    this.currentThinkingRedacted = false
+  }
+
+  private finalizeTurnThinking(): void {
+    this.finalizeCurrentThinkingStep()
+    this.deferredEmptyThinkingSteps.clear()
+    if (this.turnParts) {
+      this.turnParts = this.turnParts.filter(
+        (part) => !(part.type === 'thinking' && part.index === -1),
+      )
     }
   }
 
@@ -2894,15 +2934,16 @@ class TextEngine<
    * Record where the current thinking step sits among this turn's parts. A
    * step is finalized only when the next step starts (or the turn ends), by
    * which time later tool calls have already arrived, so the position has to
-   * be noted when the step's first content or signature shows up.
+   * be noted when the step starts or first emits content/signature.
    */
   private noteThinkingStepPosition(): void {
-    if (
-      this.turnParts &&
-      this.currentThinkingContent === '' &&
-      this.currentThinkingSignature === ''
-    ) {
-      this.turnParts.push({ type: 'thinking', index: -1 })
+    if (this.turnParts && !this.currentThinkingPlaceholder) {
+      const placeholder: Extract<TurnPart, { type: 'thinking' }> = {
+        type: 'thinking',
+        index: -1,
+      }
+      this.turnParts.push(placeholder)
+      this.currentThinkingPlaceholder = placeholder
     }
   }
 
@@ -2913,6 +2954,9 @@ class TextEngine<
     // not note a position: the signature that follows would note a second one,
     // and the unfilled placeholder drops the turn's block order.
     if (chunk.delta === '') return
+    if (this.currentThinkingMessageId === null && chunk.messageId) {
+      this.currentThinkingMessageId = chunk.messageId
+    }
     this.noteThinkingStepPosition()
     this.currentThinkingContent += chunk.delta
   }
@@ -2933,6 +2977,64 @@ class TextEngine<
         }
       }
       return
+    }
+
+    const existingIndex = this.thinkingStepIds.indexOf(chunk.entityId)
+    if (existingIndex !== -1) {
+      const existing = this.accumulatedThinking[existingIndex]
+      if (existing) {
+        this.accumulatedThinking[existingIndex] = {
+          ...existing,
+          signature: chunk.encryptedValue,
+          ...(isRedactedThinkingId(chunk.entityId) && { redacted: true }),
+        }
+      }
+      return
+    }
+
+    if (this.deferredEmptyThinkingSteps.has(chunk.entityId)) {
+      const placeholder =
+        this.deferredEmptyThinkingSteps.get(chunk.entityId) ?? null
+      this.deferredEmptyThinkingSteps.delete(chunk.entityId)
+      const entry = {
+        content: '',
+        signature: chunk.encryptedValue,
+        ...(isRedactedThinkingId(chunk.entityId) && { redacted: true }),
+      }
+      if (placeholder && this.turnParts) {
+        const placeholderPos = this.turnParts.indexOf(placeholder)
+        if (placeholderPos >= 0) {
+          let insertAt = 0
+          for (let i = 0; i < placeholderPos; i++) {
+            const part = this.turnParts[i]
+            if (part?.type === 'thinking' && part.index >= 0) {
+              insertAt++
+            }
+          }
+          this.accumulatedThinking.splice(insertAt, 0, entry)
+          this.thinkingStepIds.splice(insertAt, 0, chunk.entityId)
+          for (const part of this.turnParts) {
+            if (part.type === 'thinking' && part.index >= insertAt) {
+              part.index += 1
+            }
+          }
+          placeholder.index = insertAt
+          return
+        }
+      }
+      this.accumulatedThinking.push(entry)
+      this.thinkingStepIds.push(chunk.entityId)
+      return
+    }
+
+    if (
+      this.currentThinkingMessageId !== null &&
+      this.currentThinkingMessageId !== chunk.entityId
+    ) {
+      this.finalizeCurrentThinkingStep()
+      this.currentThinkingMessageId = chunk.entityId
+    } else if (this.currentThinkingMessageId === null) {
+      this.currentThinkingMessageId = chunk.entityId
     }
     this.noteThinkingStepPosition()
     this.currentThinkingSignature = chunk.encryptedValue
@@ -3608,7 +3710,7 @@ class TextEngine<
   }
 
   private addAssistantToolCallMessage(toolCalls: Array<ToolCall>): void {
-    this.finalizeCurrentThinkingStep()
+    this.finalizeTurnThinking()
     const from = this.messages.length
 
     const segments = this.buildOrderedAssistantSegments(
@@ -3668,7 +3770,7 @@ class TextEngine<
   }
 
   private addTerminalAssistantMessages(): void {
-    this.finalizeCurrentThinkingStep()
+    this.finalizeTurnThinking()
 
     const structuredResult = this.structuredOutputResult
     const raw = structuredResult
