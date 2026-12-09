@@ -79,6 +79,41 @@ describe('create', () => {
     expect(client.terminate).toHaveBeenCalledWith('sbx-3')
   })
 
+  it('terminates the sandbox when aborted during mkdir', async () => {
+    const { client, provider } = setup()
+    const controller = new AbortController()
+    const reason = new Error('cancelled')
+    const exec = client.exec.getMockImplementation()!
+    let mkdirStarted!: () => void
+    const started = new Promise<void>((resolve) => {
+      mkdirStarted = resolve
+    })
+    let releaseMkdir!: () => void
+    const mkdirGate = new Promise<void>((resolve) => {
+      releaseMkdir = resolve
+    })
+    client.exec.mockImplementation(
+      (id: string, command: string, owner?: string, signal?: AbortSignal) => {
+        if (String(command).includes('mkdir -p --')) {
+          mkdirStarted()
+          return Promise.resolve(
+            (async function* () {
+              await mkdirGate
+              yield { type: 'exit' as const, exit_code: 143 }
+            })(),
+          )
+        }
+        releaseMkdir()
+        return exec(id, command, owner, signal)
+      },
+    )
+    const creating = provider.create({ signal: controller.signal })
+    await started
+    controller.abort(reason)
+    await expect(creating).rejects.toBe(reason)
+    expect(client.terminate).toHaveBeenCalledWith('sbx-1')
+  })
+
   it('rejects image with snapshotName', () => {
     expect(() =>
       renderSandbox({
@@ -198,6 +233,33 @@ describe('deleteSnapshot', () => {
   it('uses the default group when none is configured', async () => {
     const { client, provider } = setup()
     await provider.deleteSnapshot!({ snapshotId: 'snp-1' })
+    expect(client.snapshots.delete).toHaveBeenCalledWith({
+      sandboxGroupId: 'sbg-default',
+      snapshotId: 'snp-1',
+    })
+  })
+
+  it('pages listGroups until it finds the default group', async () => {
+    const { client, provider } = setup()
+    client.listGroups
+      .mockResolvedValueOnce([
+        {
+          sandboxGroup: { id: 'sbg-new', isDefault: false },
+          cursor: 'page-2',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          sandboxGroup: { id: 'sbg-default', isDefault: true },
+          cursor: '',
+        },
+      ])
+    await provider.deleteSnapshot!({ snapshotId: 'snp-1' })
+    expect(client.listGroups).toHaveBeenNthCalledWith(1, { limit: 100 })
+    expect(client.listGroups).toHaveBeenNthCalledWith(2, {
+      cursor: 'page-2',
+      limit: 100,
+    })
     expect(client.snapshots.delete).toHaveBeenCalledWith({
       sandboxGroupId: 'sbg-default',
       snapshotId: 'snp-1',

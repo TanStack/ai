@@ -94,6 +94,7 @@ export function fakeClient(
     snapshots: {
       create: vi.fn(() => Promise.resolve({ id: 'snp-1' })),
       delete: vi.fn(() => Promise.resolve()),
+      waitUntilAvailable: vi.fn(() => Promise.resolve({ id: 'snp-1' })),
     },
     listGroups: vi.fn(() =>
       Promise.resolve([

@@ -7,8 +7,11 @@ import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { SandboxSnapshotCreateWaitError } from '@renderinc/sdk'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  SandboxSnapshotCreateWaitError,
+  SandboxSnapshotNotReadyError,
+} from '@renderinc/sdk'
 import { UnsupportedCapabilityError } from '@tanstack/ai-sandbox'
 import {
   RenderHandle,
@@ -437,6 +440,34 @@ describe('capabilities', () => {
       ),
     )
     await expect(handle.snapshot('live-test')).rejects.toThrow('wait failed')
+    await vi.waitFor(() => {
+      expect(fake.client.snapshots.delete).toHaveBeenCalledWith({
+        sandboxGroupId: 'sbg-1',
+        snapshotId: 'snp-wait',
+      })
+    })
+  })
+
+  it('retries snapshot delete after it becomes available', async () => {
+    fake.client.snapshots.create.mockRejectedValue(
+      new SandboxSnapshotCreateWaitError(
+        'wait failed',
+        'snp-wait',
+        'sbg-1',
+        new Error('timeout'),
+      ),
+    )
+    fake.client.snapshots.waitUntilAvailable.mockRejectedValueOnce(
+      new Error('still creating'),
+    )
+    fake.client.snapshots.delete.mockRejectedValueOnce(
+      new SandboxSnapshotNotReadyError('not ready', 409),
+    )
+    await expect(handle.snapshot('live-test')).rejects.toThrow('wait failed')
+    await vi.waitFor(() => {
+      expect(fake.client.snapshots.delete).toHaveBeenCalledTimes(2)
+    })
+    expect(fake.client.snapshots.waitUntilAvailable).toHaveBeenCalledTimes(2)
     expect(fake.client.snapshots.delete).toHaveBeenCalledWith({
       sandboxGroupId: 'sbg-1',
       snapshotId: 'snp-wait',

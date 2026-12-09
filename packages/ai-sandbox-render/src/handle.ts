@@ -17,7 +17,11 @@ import {
   UnsupportedCapabilityError,
   createExecBackedGit,
 } from '@tanstack/ai-sandbox'
-import { ClientError, SandboxSnapshotCreateWaitError } from '@renderinc/sdk'
+import {
+  ClientError,
+  SandboxSnapshotCreateWaitError,
+  SandboxSnapshotNotReadyError,
+} from '@renderinc/sdk'
 import type { SandboxSnapshotKind, SandboxesClient } from '@renderinc/sdk'
 import type {
   ExecResult,
@@ -807,12 +811,21 @@ export class RenderHandle implements SandboxHandle {
       return { id: snap.id, ...(label !== undefined ? { label } : {}) }
     } catch (error) {
       if (error instanceof SandboxSnapshotCreateWaitError) {
-        await this.client.snapshots
-          .delete({
-            sandboxGroupId: error.sandboxGroupId,
-            snapshotId: error.snapshotId,
+        const ids = {
+          sandboxGroupId: error.sandboxGroupId,
+          snapshotId: error.snapshotId,
+        }
+        // Delete fails while capture is still running. Wait it out off the
+        // snapshot() path, then delete.
+        void this.client.snapshots
+          .waitUntilAvailable(ids)
+          .catch(noop)
+          .then(() => this.client.snapshots.delete(ids))
+          .catch(async (deleteError: unknown) => {
+            if (!(deleteError instanceof SandboxSnapshotNotReadyError)) return
+            await this.client.snapshots.waitUntilAvailable(ids).catch(noop)
+            await this.client.snapshots.delete(ids).catch(noop)
           })
-          .catch(() => undefined)
       }
       throw error
     }

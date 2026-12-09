@@ -181,7 +181,7 @@ class RenderProvider implements SandboxProvider {
       })
       id = sandbox.id
       const handle = this.handle(id)
-      await handle.fs.mkdir(this.workdir)
+      await handle.fs.mkdir(this.workdir, signal ? { signal } : undefined)
       signal?.throwIfAborted()
       return handle
     } catch (error) {
@@ -254,16 +254,24 @@ class RenderProvider implements SandboxProvider {
     if (this.config.sandboxGroupId !== undefined) {
       return this.config.sandboxGroupId
     }
-    // ponytail: reads the first page of groups only. Follow the cursor if a
-    // workspace ever has more groups than one page.
-    const groups = await this.client.listGroups()
-    const group = groups.find(({ sandboxGroup }) => sandboxGroup.isDefault)
-    if (!group) {
-      throw new Error(
-        'render: no default sandbox group found; set sandboxGroupId',
-      )
+    // Newest first, 20 per page. The default group is oldest, so follow the
+    // cursor until isDefault, or until the last cursor is empty.
+    let cursor: string | undefined
+    for (;;) {
+      const groups = await this.client.listGroups({
+        limit: 100,
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
+      const group = groups.find(({ sandboxGroup }) => sandboxGroup.isDefault)
+      if (group) return group.sandboxGroup.id
+      const next = groups[groups.length - 1]?.cursor
+      if (!next) {
+        throw new Error(
+          'render: no default sandbox group found; set sandboxGroupId',
+        )
+      }
+      cursor = next
     }
-    return group.sandboxGroup.id
   }
 
   async resume(input: SandboxResumeInput): Promise<SandboxHandle | null> {
