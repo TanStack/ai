@@ -1215,4 +1215,38 @@ describe('an input id that another host stored', () => {
     expect(lateModel.calls).toHaveLength(0)
     await late.host.close()
   })
+
+  it('recovers the unfinished turn of a host that stored the id and then stopped', async () => {
+    const { a, b } = twoStores()
+    const firstModel = mockAdapter([untilAborted()])
+    const lateModel = mockAdapter([() => text('Recovered.')])
+    const late = await hostOn(
+      wrapLogStore(b, { subscribe: () => () => {} }),
+      harnessWith(lateModel.adapter),
+    )
+    const first = await hostOn(a, harnessWith(firstModel.adapter))
+    const firstTurn = first.session.send('Go.', { inputId: 'same' })
+    firstTurn.then(
+      () => {},
+      () => {},
+    )
+    await waitFor(() => expect(firstModel.calls).toHaveLength(1))
+    await first.host.close({ recoverable: true })
+    const stored = async () =>
+      (await a.read({ logId: LOG })).filter(
+        ({ record }) => record.type === 'harness.input',
+      )
+
+    const lateTurn = late.session.send('Go.', { inputId: 'same' })
+    expect(
+      await late.session.settled({
+        inputId: 'same',
+        signal: AbortSignal.timeout(3_000),
+      }),
+    ).toMatchObject({ outcome: 'completed' })
+    expect(await stored()).toHaveLength(1)
+    expect(lateModel.calls).toHaveLength(1)
+    expect(await lateTurn).toMatchObject({ text: 'Recovered.' })
+    await late.host.close()
+  })
 })

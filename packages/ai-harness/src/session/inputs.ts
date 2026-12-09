@@ -801,6 +801,10 @@ export abstract class SessionInputs<
       // Another host stored the id, and this host has its record now: the
       // input is a duplicate or a conflict.
       if (error instanceof InputStoredError) {
+        const logged = this.writer.state.inputs.get(inputId)
+        if (logged?.status === 'pending' || logged?.status === 'applied') {
+          await this.recoverFromLog(this.writer)
+        }
         return await this.admit({
           inputId,
           input,
