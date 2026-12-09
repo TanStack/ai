@@ -229,6 +229,7 @@ const stream = chat({
 What goes to Anthropic:
 
 - `off` sends `thinking: { type: "disabled" }` on the models with `off` in the table below. On a model without `off`, such as `claude-fable-5`, the types reject it. At run time, it moves to the lowest level that the model has.
+- On `claude-sonnet-5-5`, `off` sends `thinking: { type: "between_tools" }` and no effort. Claude does not think before it answers. Updates that it writes between tool calls can still come back as thinking. The adapter sends no `display` with it, so `summary` has no effect.
 - Claude 4.6 and later get adaptive thinking and `output_config.effort`. With an `outputSchema`, the adapter adds `output_config.format` next to the effort.
 - Budget models get `thinking: { type: "enabled", budget_tokens }`. The level picks the budget, or you set it with `budgetTokens`. If `max_tokens` is below the budget, the adapter raises it.
 - `summary: false` sends `display: "omitted"`, so the thinking text does not stream.
@@ -238,8 +239,9 @@ The levels of each model:
 
 | Model | Levels | `budgetTokens` |
 | --- | --- | --- |
-| `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7` | `low` to `max` | no |
+| `claude-fable-5-2`, `claude-opus-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7` | `low` to `max` | no |
 | `claude-haiku-5-5`, `claude-sonnet-5` | `off`, `low` to `max` | no |
+| `claude-sonnet-5-5` | `off` (as `between_tools`), `low` to `max` | no |
 | `claude-opus-4-6`, `claude-sonnet-4-6` | `low`, `medium`, `high`, `max` | yes |
 | `claude-opus-4-5` | `low`, `medium`, `high` | yes |
 | `claude-haiku-4-5`, `claude-sonnet-4-5` | `off` to `high` | yes |

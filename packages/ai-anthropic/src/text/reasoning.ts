@@ -42,6 +42,7 @@ export interface AnthropicThinkingFields {
         block_binding: typeof DROP_BLOCK
       }
     | { type: 'disabled' }
+    | { type: 'between_tools' }
   output_config?: { effort: AnthropicEffort }
 }
 
@@ -49,6 +50,9 @@ export interface AnthropicThinkingFields {
  * The thinking fields for `chat({ reasoning })`:
  * - `off`: thinking disabled. A model that cannot stop thinking never gets
  *   here, because the clamp moves `off` to its lowest level.
+ * - `off` on a model whose `off` is `between_tools` (Sonnet 5.5): that type
+ *   alone. It takes no other thinking field and no effort, so the request
+ *   runs at the API's default effort (`high`).
  * - a budget model without adaptive thinking, or a request with
  *   `budgetTokens`: `thinking.type: 'enabled'` with the budget (pi's table
  *   when the request sets none).
@@ -62,6 +66,8 @@ export function anthropicThinking(
 ): AnthropicThinkingFields {
   const resolved = resolveReasoning(request, reasoning)
   if (!resolved || !reasoning) return {}
+  if (resolved.value === 'between_tools')
+    return { thinking: { type: 'between_tools' } }
   if (resolved.level === 'off') return { thinking: { type: 'disabled' } }
   const budgetOnly =
     reasoning.budget &&
