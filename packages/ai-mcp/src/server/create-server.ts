@@ -566,7 +566,13 @@ function registerServerTool(
         }
       }
       if (asTask) {
-        return runTaskTool(tool, parsedArgs, input, sdkCtx.http?.authInfo)
+        return runTaskTool(
+          tool,
+          parsedArgs,
+          input,
+          sdkCtx.http?.authInfo,
+          sdkCtx.mcpReq._meta,
+        )
       }
       const ctx = toolCallContext(
         input.era,
@@ -632,13 +638,20 @@ async function runTaskTool(
     appContext: AppContext
   },
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
 ) {
   const handle = await startTask(
     (signal) =>
       runTool(
         tool,
         args,
-        taskContext(input.options.sample, authInfo, input.appContext, signal),
+        taskContext(
+          input.options.sample,
+          authInfo,
+          meta,
+          input.appContext,
+          signal,
+        ),
       ),
     {
       store: input.taskStore,
@@ -664,6 +677,7 @@ async function runTaskTool(
 function taskContext(
   sample: MCPServerOptions['sample'],
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
   appContext: AppContext,
   signal: AbortSignal,
 ) {
@@ -685,6 +699,7 @@ function taskContext(
         return sample(request)
       },
     },
+    meta,
     abortSignal: signal,
     emitCustomEvent() {},
   }
@@ -747,6 +762,8 @@ function toolCallContext(
   // The hooks win over a same-named value from `handle` options.
   return {
     context: { ...appContext(), ...hooks },
+    // The SDK lifts the reserved spec 2026 envelope keys out of `_meta`.
+    meta: sdkCtx.mcpReq._meta,
     abortSignal: sdkCtx.mcpReq.signal,
     emitCustomEvent() {},
   }

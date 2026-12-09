@@ -25,11 +25,16 @@ import { clientFor, extractRequestOptions } from '../utils/request-options'
 import type { Fetch } from '../utils/request-options'
 import {
   makeStructuredOutputCompatibleWithMap,
+  structuredOutputRecordOptions,
   warnStrictFallback,
 } from '../utils/schema-converter'
-import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
+import {
+  createToolInputNormalizer,
+  restoreRecords,
+} from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
 import { buildResponsesUsage } from '../usage'
@@ -698,7 +703,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const requestParams = this.mapOptionsToRequest(
       jsonMode ? withJsonModePrompt(chatOptions, outputSchema) : chatOptions,
     )
-    const textFormat = this.responsesStructuredFormat(jsonMode, outputSchema)
+    const textFormat = this.responsesStructuredFormat(
+      jsonMode,
+      outputSchema,
+      structuredOutputRecordOptions(outputSchema),
+    )
 
     try {
       // Strip streaming-only fields a subclass override of mapOptionsToRequest
@@ -772,7 +781,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
 
       // Provider-specific post-parse shaping (default passthrough). Null-widening
-      // from strict mode is undone by the engine, not here.
+      // from strict mode is undone by the engine, not here. Record lists are
+      // restored there too, through `normalizeStructuredOutput`.
       const transformed = this.transformStructuredOutput(parsed)
 
       // Surface usage so non-stream structured paths (and
@@ -822,7 +832,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const requestParams = this.mapOptionsToRequest(
       jsonMode ? withJsonModePrompt(chatOptions, outputSchema) : chatOptions,
     )
-    const textFormat = this.responsesStructuredFormat(jsonMode, outputSchema)
+    const textFormat = this.responsesStructuredFormat(
+      jsonMode,
+      outputSchema,
+      structuredOutputRecordOptions(outputSchema),
+    )
 
     const aguiState = {
       runId: generateId(this.name),
@@ -842,6 +856,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     let responseCompleted = false
     // A refusal is reported once the terminal event brings the usage.
     let refusal: string | undefined
+    // GPT-5.x can send a `commentary` message before the `final_answer`
+    // message. Its text is not part of the structured output.
+    const commentaryItemIds = new Set<string>()
 
     const closeReasoning = function* (this: {
       name: string
@@ -974,7 +991,17 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           continue
         }
 
+        if (
+          chunk.type === 'response.output_item.added' &&
+          chunk.item.type === 'message' &&
+          chunk.item.phase === 'commentary'
+        ) {
+          commentaryItemIds.add(chunk.item.id)
+          continue
+        }
+
         if (chunk.type === 'response.output_text.delta') {
+          if (commentaryItemIds.has(chunk.item_id)) continue
           const raw = (chunk as { delta?: unknown }).delta
           const textDelta = Array.isArray(raw)
             ? raw.join('')
@@ -1138,7 +1165,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
       // Route through the same hook as the non-streaming path (default
       // passthrough). Engine un-widens nulls; the streaming path must not strip
-      // them blindly either.
+      // them blindly either. The engine also restores record lists, through
+      // `normalizeStructuredOutput`.
       const transformed = this.transformStructuredOutput(parsed)
 
       yield {
@@ -1338,8 +1366,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): StructuredOutputCompatibility {
-    return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   /** Undo strict-mode nulls before the engine checks recorded arguments. */
@@ -1348,8 +1381,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
-    return createToolInputNormalizer(tools, (schema, required) =>
-      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    return createToolInputNormalizer(tools, (schema, required, options) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
   }
 
@@ -1361,9 +1394,47 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected makeStructuredOutputCompatible(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): Record<string, any> {
-    return this.makeStructuredOutputCompatibleWithMap(schema, originalRequired)
-      .schema
+    return this.makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    ).schema
+  }
+
+  /**
+   * Restore records that the strict response format sent as key/value lists.
+   * Uses the same conversion options as the request, so a schema that stayed
+   * non-strict on the wire is left alone.
+   */
+  protected restoreStructuredRecords(
+    value: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    const options = structuredOutputRecordOptions(schema)
+    if (!options) return value
+    const { nullWideningMap, recordMap } =
+      this.makeStructuredOutputCompatibleWithMap(
+        schema,
+        Array.isArray(schema.required)
+          ? (schema.required as Array<string>)
+          : undefined,
+        options,
+      )
+    return restoreRecords(value, recordMap, nullWideningMap)
+  }
+
+  /**
+   * Undo structured-output wire rewrites before the engine validates the
+   * result. The engine calls this for every structured-output path, so it
+   * is the only place a record list is restored.
+   */
+  normalizeStructuredOutput(
+    data: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    return this.restoreStructuredRecords(data, schema)
   }
 
   /**
@@ -1388,6 +1459,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected responsesStructuredFormat(
     jsonMode: boolean,
     schema: Record<string, any>,
+    options?: StrictSchemaOptions,
   ):
     | { type: 'json_object' }
     | {
@@ -1407,6 +1479,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         Array.isArray(schema.required)
           ? (schema.required as Array<string>)
           : undefined,
+        options,
       ),
       strict: true,
     }
@@ -1450,6 +1523,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       observedItemTypes.add(item.type)
       if (item.type === 'message') {
         sawMessageItem = true
+        // A `commentary` message (GPT-5.x) is not part of the answer.
+        if (item.phase === 'commentary') continue
         for (const part of item.content) {
           // Cast off the discriminated union before the type discrimination
           // so future SDK variants (e.g. `output_audio`, `output_image`) hit
@@ -1522,10 +1597,22 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
       options.tools,
-      (schema, required) =>
-        this.makeStructuredOutputCompatibleWithMap(schema, required),
+      (schema, required, recordOptions) =>
+        this.makeStructuredOutputCompatibleWithMap(
+          schema,
+          required,
+          recordOptions,
+        ),
     )
     let accumulatedContent = ''
+
+    // GPT-5.x can send a `commentary` message before the `final_answer`
+    // message. In structured output, the commentary text is not part of the
+    // answer. Normal chat keeps it as a visible preamble.
+    const structuredOutput = Boolean(options.outputSchema)
+    const commentaryItemIds = new Set<string>()
+    const isCommentaryMessage = (item: ResponseOutputItem) =>
+      structuredOutput && item.type === 'message' && item.phase === 'commentary'
 
     // Track if we've been streaming deltas to avoid duplicating content from done events
     let hasStreamedContentDeltas = false
@@ -1713,7 +1800,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       responseOutput: Array<ResponseOutputItem>,
     ): Generator<AdapterYieldChunk> {
       const terminalText = responseOutput
-        .flatMap((item) => (item.type === 'message' ? item.content : []))
+        .flatMap((item) =>
+          item.type === 'message' && !isCommentaryMessage(item)
+            ? item.content
+            : [],
+        )
         .filter((part) => part.type === 'output_text')
         .map((part) => part.text)
         .join('')
@@ -2213,7 +2304,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
         // Handle output text deltas (token-by-token streaming)
         // response.output_text.delta provides incremental text updates
-        if (chunk.type === 'response.output_text.delta' && chunk.delta) {
+        if (
+          chunk.type === 'response.output_text.delta' &&
+          chunk.delta &&
+          !commentaryItemIds.has(chunk.item_id)
+        ) {
           // Delta can be an array of strings or a single string
           const textDelta = Array.isArray(chunk.delta)
             ? chunk.delta.join('')
@@ -2294,6 +2389,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         // handle content_part added events for text, reasoning and refusals
         if (chunk.type === 'response.content_part.added') {
           const contentPart = chunk.part
+          if (
+            contentPart.type === 'output_text' &&
+            commentaryItemIds.has(chunk.item_id)
+          ) {
+            continue
+          }
           // The Responses API can announce a text part with an empty
           // placeholder before putting the actual text only on the completed
           // response. An empty placeholder is not streamed content and must
@@ -2347,6 +2448,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
         if (chunk.type === 'response.content_part.done') {
           const contentPart = chunk.part
+          if (
+            contentPart.type === 'output_text' &&
+            commentaryItemIds.has(chunk.item_id)
+          ) {
+            continue
+          }
 
           // Skip emitting chunks for content parts that we've already streamed via deltas
           // The done event is just a completion marker, not new content
@@ -2403,6 +2510,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         // handle output_item.added to capture function call metadata (name)
         if (chunk.type === 'response.output_item.added') {
           const item = chunk.item
+          if (item.type === 'message' && isCommentaryMessage(item)) {
+            commentaryItemIds.add(item.id)
+          }
           if (item.type === 'web_search_call') {
             recordProviderWebSearchCall(item, chunk.output_index)
           }
@@ -2913,7 +3023,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           // model that sends a phase gets them: an OpenAI-compatible server
           // keeps the plain-text replay.
           const answers = responseOutput.flatMap((item) =>
-            item.type === 'message' && item.id
+            item.type === 'message' && item.id && !isCommentaryMessage(item)
               ? [
                   {
                     id: item.id,
@@ -3115,7 +3225,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const textFormat = combinedSchema
       ? {
           text: {
-            format: this.responsesStructuredFormat(false, combinedSchema),
+            format: this.responsesStructuredFormat(
+              false,
+              combinedSchema,
+              structuredOutputRecordOptions(combinedSchema),
+            ),
           },
         }
       : undefined

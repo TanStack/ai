@@ -922,11 +922,14 @@ function rejectGeminiRequest(res: http.ServerResponse, message: string): true {
  * - `/api/gemini-native-image-wire` checks snake_case `safety_settings` and
  *   `generation_config.thinking_level`, then a chained edit that sends
  *   `previous_interaction_id` and no image block
+ * - `/api/gemini-nano-banana-3` sends `gemini-nano-banana-3` requests, which
+ *   `handleNanoBanana3` checks per stage
  */
 function geminiNativeImageMount(): Mountable {
   const NATIVE_IMAGE_MODELS = new Set([
     'gemini-3.1-flash-image',
     'gemini-nano-banana-2.1',
+    'gemini-nano-banana-3',
   ])
 
   // Coupled to the `size` values in api.gemini-image-ga-models.ts.
@@ -1009,6 +1012,10 @@ function geminiNativeImageMount(): Mountable {
           res,
           `Field "${leaked}" reached the Interactions image request.`,
         )
+      }
+
+      if (model === 'gemini-nano-banana-3') {
+        return handleNanoBanana3(body, format, res)
       }
 
       const generationConfig = asRecord(body.generation_config)
@@ -1097,6 +1104,130 @@ function geminiNativeImageMount(): Mountable {
       return true
     },
   }
+}
+
+/**
+ * Checks one `/api/gemini-nano-banana-3` stage. The stage is read from the
+ * request: a `generation_config.image_config.task`, a mask annotation, a video
+ * block, or (otherwise) the transparent + image-search stage. A wrong field
+ * gets a 400, so the route's stage reports the error.
+ */
+function handleNanoBanana3(
+  body: Record<string, unknown>,
+  format: Record<string, unknown>,
+  res: http.ServerResponse,
+): true {
+  const input = Array.isArray(body.input) ? body.input.map(asRecord) : []
+  const task = asRecord(asRecord(body.generation_config)?.image_config)?.task
+  const png = { type: 'image', mime_type: 'image/png', data: TINY_PNG_BASE64 }
+  let steps: Array<unknown>
+
+  if (task === 'upscale') {
+    if (input.length !== 1 || input[0]?.type !== 'image') {
+      return rejectGeminiRequest(res, 'upscale input must be one image block.')
+    }
+    if (format.image_size !== '4K' || 'aspect_ratio' in format) {
+      return rejectGeminiRequest(
+        res,
+        'upscale needs image_size "4K" and no aspect_ratio.',
+      )
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else if (task === 'svg_layering') {
+    const svg = {
+      type: 'image',
+      mime_type: 'image/svg+xml',
+      data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString(
+        'base64',
+      ),
+    }
+    steps = [{ type: 'model_output', content: [svg, png] }]
+  } else if (input.some((block) => Array.isArray(block?.annotations))) {
+    const types = input.map(
+      (block) =>
+        asRecord(
+          Array.isArray(block?.annotations) ? block.annotations[0] : undefined,
+        )?.reference_type,
+    )
+    if (types[0] !== 'base_image' || types[1] !== 'mask') {
+      return rejectGeminiRequest(
+        res,
+        `mask edit needs [base_image, mask] annotations, got ${JSON.stringify(types)}.`,
+      )
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else if (input.some((block) => block?.type === 'video')) {
+    const video = input.find((block) => block?.type === 'video')
+    if (typeof video?.uri !== 'string') {
+      return rejectGeminiRequest(res, 'video block must carry a uri.')
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else {
+    const tool = Array.isArray(body.tools) ? asRecord(body.tools[0]) : undefined
+    if (
+      format.background !== 'transparent' ||
+      format.mime_type !== 'image/png' ||
+      format.image_size !== '8K' ||
+      format.aspect_ratio !== '8:1'
+    ) {
+      return rejectGeminiRequest(
+        res,
+        `response_format must be transparent PNG at 8:1_8K, got ${JSON.stringify(format)}.`,
+      )
+    }
+    if (
+      tool?.type !== 'google_search' ||
+      JSON.stringify(tool.search_types) !==
+        JSON.stringify(['web_search', 'image_search'])
+    ) {
+      return rejectGeminiRequest(
+        res,
+        'tools must be [{ type: "google_search", search_types: ["web_search", "image_search"] }].',
+      )
+    }
+    steps = [
+      {
+        type: 'google_search_result',
+        call_id: 'search_1',
+        result: [{ search_suggestions: '<div>e2e suggestions</div>' }],
+      },
+      {
+        type: 'model_output',
+        content: [
+          {
+            type: 'text',
+            text: 'A grounded compass.',
+            annotations: [
+              {
+                type: 'url_citation',
+                url: 'https://example.com/compass',
+                title: 'Compass',
+              },
+            ],
+          },
+          png,
+        ],
+      },
+    ]
+  }
+
+  res.statusCode = 200
+  res.setHeader('Content-Type', 'application/json')
+  res.end(
+    JSON.stringify({
+      id: 'int_e2e_nb3',
+      object: 'interaction',
+      status: 'completed',
+      model: body.model,
+      steps,
+      usage: {
+        total_input_tokens: 8,
+        total_output_tokens: 1120,
+        total_tokens: 1128,
+      },
+    }),
+  )
+  return true
 }
 
 function inputHasImage(input: unknown): boolean {
