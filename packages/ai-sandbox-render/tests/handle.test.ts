@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { SandboxSnapshotCreateWaitError } from '@renderinc/sdk'
 import { UnsupportedCapabilityError } from '@tanstack/ai-sandbox'
 import {
   RenderHandle,
@@ -423,6 +424,22 @@ describe('capabilities', () => {
       kind: 'filesystem',
       name: 'tsai-after-setup',
       wait: true,
+    })
+  })
+
+  it('deletes the snapshot when the create wait fails', async () => {
+    fake.client.snapshots.create.mockRejectedValue(
+      new SandboxSnapshotCreateWaitError(
+        'wait failed',
+        'snp-wait',
+        'sbg-1',
+        new Error('timeout'),
+      ),
+    )
+    await expect(handle.snapshot('live-test')).rejects.toThrow('wait failed')
+    expect(fake.client.snapshots.delete).toHaveBeenCalledWith({
+      sandboxGroupId: 'sbg-1',
+      snapshotId: 'snp-wait',
     })
   })
 

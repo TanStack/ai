@@ -17,7 +17,7 @@ import {
   UnsupportedCapabilityError,
   createExecBackedGit,
 } from '@tanstack/ai-sandbox'
-import { ClientError } from '@renderinc/sdk'
+import { ClientError, SandboxSnapshotCreateWaitError } from '@renderinc/sdk'
 import type { SandboxSnapshotKind, SandboxesClient } from '@renderinc/sdk'
 import type {
   ExecResult,
@@ -797,13 +797,25 @@ export class RenderHandle implements SandboxHandle {
     })
 
   private async capture(label: string | undefined): Promise<SnapshotRef> {
-    const snap = await this.client.snapshots.create({
-      sandboxId: this.id,
-      kind: this.snapshotKind,
-      name: `${SNAPSHOT_PREFIX}${label ?? 'snap'}`.slice(0, SNAPSHOT_NAME_MAX),
-      wait: true,
-    })
-    return { id: snap.id, ...(label !== undefined ? { label } : {}) }
+    try {
+      const snap = await this.client.snapshots.create({
+        sandboxId: this.id,
+        kind: this.snapshotKind,
+        name: `${SNAPSHOT_PREFIX}${label ?? 'snap'}`.slice(0, SNAPSHOT_NAME_MAX),
+        wait: true,
+      })
+      return { id: snap.id, ...(label !== undefined ? { label } : {}) }
+    } catch (error) {
+      if (error instanceof SandboxSnapshotCreateWaitError) {
+        await this.client.snapshots
+          .delete({
+            sandboxGroupId: error.sandboxGroupId,
+            snapshotId: error.snapshotId,
+          })
+          .catch(() => undefined)
+      }
+      throw error
+    }
   }
 
   async destroy(): Promise<void> {
