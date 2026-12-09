@@ -7,6 +7,7 @@
 
 import { devtoolsMiddleware } from '@tanstack/ai-event-client'
 import { undoNullWidening } from '@tanstack/ai-utils'
+import type { NullWideningMap } from '@tanstack/ai-utils'
 import { streamToText } from '../../stream-to-response.js'
 import { normalizeReasoning } from '../../reasoning'
 import { resolveDebugOption } from '../../logger/resolve'
@@ -7638,6 +7639,27 @@ function runNonStreamingText(
 }
 
 /**
+ * Compose the engine's null-widening undo with the adapter's own structured
+ * output normalization. The engine owns the schema's null-widening map; the
+ * adapter owns provider-specific wire rewrites (for example records sent as
+ * key/value lists). Running both here covers the standalone finalization path
+ * and the native combined path, where the engine parses the text.
+ */
+function createStructuredOutputNormalizer(
+  adapter: AnyTextAdapter,
+  jsonSchema: JSONSchema,
+  nullWideningMap: NullWideningMap | undefined,
+): (data: unknown) => unknown {
+  const adapterNormalize = adapter.normalizeStructuredOutput
+  return (data) => {
+    const unwidened = undoNullWidening(data, nullWideningMap)
+    return adapterNormalize
+      ? adapterNormalize.call(adapter, unwidened, jsonSchema)
+      : unwidened
+  }
+}
+
+/**
  * Run agentic structured output:
  * 1. Execute the full agentic loop (with tools)
  * 2. Once complete, call adapter.structuredOutput with the conversation context
@@ -7679,11 +7701,15 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   // Un-widening runs in the engine the moment the structured output is
   // captured (`finalStructuredOutput.normalize`), so it applies uniformly to
-  // every adapter and to both stream modes — the engine is the only layer
-  // holding the schema's `nullWideningMap`. Validation then runs on the
-  // already-normalized data, so `validate` is a plain Standard Schema parse.
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  // every adapter and to both stream modes. The adapter then restores any
+  // provider-specific wire rewrites from its own schema conversion. Validation
+  // runs on the already-normalized data, so `validate` is a plain Standard
+  // Schema parse.
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // Validation runs INSIDE the engine (per spec §7.3) so validation failures
   // route through the engine's terminal-hook chooser as `onError`. We pass a
@@ -7954,7 +7980,7 @@ async function* fallbackStructuredOutputStream(
 function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   options: RuntimeTextActivityOptions<AnyTextAdapter, TSchema, true>,
 ): StructuredOutputStream<InferSchemaType<TSchema>> {
-  const { outputSchema } = options
+  const { adapter, outputSchema } = options
 
   if (!outputSchema) {
     throw new Error('outputSchema is required for streaming structured output')
@@ -7970,8 +7996,11 @@ function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   if (!jsonSchema) {
     throw new Error('Failed to convert output schema to JSON Schema')
   }
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // The implementation generator yields the broader internal type
   // (`StreamChunk | StructuredOutputCompleteEvent<T>`) so middleware and

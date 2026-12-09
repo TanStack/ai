@@ -1,4 +1,8 @@
 import { makeStructuredOutputCompatibleWithMap } from '@tanstack/openai-base'
+import type {
+  StrictSchemaOptions,
+  StructuredOutputCompatibility,
+} from '@tanstack/openai-base'
 
 /**
  * Recursively removes `required: []` from a schema object.
@@ -136,17 +140,27 @@ function normalizeObjectSchemas(
 export function makeGroqStructuredOutputCompatibleWithMap(
   schema: Record<string, any>,
   originalRequired: Array<string> = [],
-) {
+  options?: StrictSchemaOptions,
+): StructuredOutputCompatibility {
   // Recursively patch every `{ type: 'object' }` node so the ai-openai-base
   // transformer descends into nested empty objects too.
   const normalised = normalizeObjectSchemas(schema)
-  const { schema: converted, nullWideningMap } =
-    makeStructuredOutputCompatibleWithMap(normalised, originalRequired)
+  const {
+    schema: converted,
+    nullWideningMap,
+    recordMap,
+  } = makeStructuredOutputCompatibleWithMap(
+    normalised,
+    originalRequired,
+    options,
+  )
 
-  // Groq rejects `required` when it is an empty array
+  // Groq rejects `required` when it is an empty array. Keep the inverse map:
+  // a tool input converted to key/value lists needs it to restore the record.
   return {
     schema: removeEmptyRequired(converted),
     nullWideningMap,
+    recordMap,
   }
 }
 

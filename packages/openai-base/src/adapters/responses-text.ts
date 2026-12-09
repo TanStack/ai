@@ -25,11 +25,16 @@ import { clientFor, extractRequestOptions } from '../utils/request-options'
 import type { Fetch } from '../utils/request-options'
 import {
   makeStructuredOutputCompatibleWithMap,
+  structuredOutputRecordOptions,
   warnStrictFallback,
 } from '../utils/schema-converter'
-import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
+import {
+  createToolInputNormalizer,
+  restoreRecords,
+} from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
 import { buildResponsesUsage } from '../usage'
@@ -698,7 +703,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const requestParams = this.mapOptionsToRequest(
       jsonMode ? withJsonModePrompt(chatOptions, outputSchema) : chatOptions,
     )
-    const textFormat = this.responsesStructuredFormat(jsonMode, outputSchema)
+    const textFormat = this.responsesStructuredFormat(
+      jsonMode,
+      outputSchema,
+      structuredOutputRecordOptions(outputSchema),
+    )
 
     try {
       // Strip streaming-only fields a subclass override of mapOptionsToRequest
@@ -772,7 +781,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       }
 
       // Provider-specific post-parse shaping (default passthrough). Null-widening
-      // from strict mode is undone by the engine, not here.
+      // from strict mode is undone by the engine, not here. Record lists are
+      // restored there too, through `normalizeStructuredOutput`.
       const transformed = this.transformStructuredOutput(parsed)
 
       // Surface usage so non-stream structured paths (and
@@ -822,7 +832,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const requestParams = this.mapOptionsToRequest(
       jsonMode ? withJsonModePrompt(chatOptions, outputSchema) : chatOptions,
     )
-    const textFormat = this.responsesStructuredFormat(jsonMode, outputSchema)
+    const textFormat = this.responsesStructuredFormat(
+      jsonMode,
+      outputSchema,
+      structuredOutputRecordOptions(outputSchema),
+    )
 
     const aguiState = {
       runId: generateId(this.name),
@@ -1151,7 +1165,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
       // Route through the same hook as the non-streaming path (default
       // passthrough). Engine un-widens nulls; the streaming path must not strip
-      // them blindly either.
+      // them blindly either. The engine also restores record lists, through
+      // `normalizeStructuredOutput`.
       const transformed = this.transformStructuredOutput(parsed)
 
       yield {
@@ -1351,8 +1366,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): StructuredOutputCompatibility {
-    return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   /** Undo strict-mode nulls before the engine checks recorded arguments. */
@@ -1361,8 +1381,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
-    return createToolInputNormalizer(tools, (schema, required) =>
-      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    return createToolInputNormalizer(tools, (schema, required, options) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
   }
 
@@ -1374,9 +1394,47 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected makeStructuredOutputCompatible(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): Record<string, any> {
-    return this.makeStructuredOutputCompatibleWithMap(schema, originalRequired)
-      .schema
+    return this.makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    ).schema
+  }
+
+  /**
+   * Restore records that the strict response format sent as key/value lists.
+   * Uses the same conversion options as the request, so a schema that stayed
+   * non-strict on the wire is left alone.
+   */
+  protected restoreStructuredRecords(
+    value: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    const options = structuredOutputRecordOptions(schema)
+    if (!options) return value
+    const { nullWideningMap, recordMap } =
+      this.makeStructuredOutputCompatibleWithMap(
+        schema,
+        Array.isArray(schema.required)
+          ? (schema.required as Array<string>)
+          : undefined,
+        options,
+      )
+    return restoreRecords(value, recordMap, nullWideningMap)
+  }
+
+  /**
+   * Undo structured-output wire rewrites before the engine validates the
+   * result. The engine calls this for every structured-output path, so it
+   * is the only place a record list is restored.
+   */
+  normalizeStructuredOutput(
+    data: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    return this.restoreStructuredRecords(data, schema)
   }
 
   /**
@@ -1401,6 +1459,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   protected responsesStructuredFormat(
     jsonMode: boolean,
     schema: Record<string, any>,
+    options?: StrictSchemaOptions,
   ):
     | { type: 'json_object' }
     | {
@@ -1420,6 +1479,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         Array.isArray(schema.required)
           ? (schema.required as Array<string>)
           : undefined,
+        options,
       ),
       strict: true,
     }
@@ -1537,8 +1597,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
       options.tools,
-      (schema, required) =>
-        this.makeStructuredOutputCompatibleWithMap(schema, required),
+      (schema, required, recordOptions) =>
+        this.makeStructuredOutputCompatibleWithMap(
+          schema,
+          required,
+          recordOptions,
+        ),
     )
     let accumulatedContent = ''
 
@@ -3161,7 +3225,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     const textFormat = combinedSchema
       ? {
           text: {
-            format: this.responsesStructuredFormat(false, combinedSchema),
+            format: this.responsesStructuredFormat(
+              false,
+              combinedSchema,
+              structuredOutputRecordOptions(combinedSchema),
+            ),
           },
         }
       : undefined
