@@ -554,20 +554,26 @@ function bindTools(
     const isLink = paths.relative(full, real) !== ''
     const isLinkOut =
       isOutside && paths.relative(await throughRootLinks(full), real) !== ''
-    const wasAsked = session.asked?.has(path) === true
-    const askedCwd = wasAsked ? session.asked?.get(path) : access?.cwd?.()
+    // The rules read every call before it runs. A path without a folder
+    // here is one they did not read, or one whose folder was dropped below.
+    if (!session.asked?.has(path)) {
+      throw new Error(
+        `The permission rules did not see "${path}" before this call, so nobody approved it. Make the call again.`,
+      )
+    }
+    const askedCwd = session.asked.get(path)
     const seen = isOutside ? asNamed(askedCwd, path) : full
     const isSame = decision === decide(tool, { paths: [seen] })
     // An approval covers the file that the path named when the rules saw
     // it. `cwd` can change while the approval waits, and the same path
     // text then names another file.
-    const askedFull = wasAsked ? paths.resolve(folderOf(askedCwd), path) : full
+    const askedFull = paths.resolve(folderOf(askedCwd), path)
     const targetChanged = paths.relative(askedFull, full) !== ''
     if (isSame && !isLinkOut && !targetChanged) return
     if (targetChanged) {
-      // Forget the folder, so the next call asks at the new one. Until
-      // then it stays: another call with the same path can still wait.
-      session.asked?.delete(path)
+      // Forget the folder, so the next call asks at the new one. Another
+      // call with the same path that still waits is refused above.
+      session.asked.delete(path)
       throw new Error(
         `The working folder changed after the permission rules saw "${path}", so it names another file now. Nobody approved that file. Make the call again.`,
       )

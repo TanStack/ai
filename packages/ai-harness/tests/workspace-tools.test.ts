@@ -2042,7 +2042,11 @@ describe('a workspace for each thread', () => {
       await expect(run(path)).rejects.toThrow(
         'The working folder changed after the permission rules saw',
       )
-      // The refused call is over: the next one asks at the new folder.
+      // A third call with the same path waited too. Its folder is gone.
+      await expect(run(path)).rejects.toThrow(
+        'The permission rules did not see',
+      )
+      // The next call asks at the new folder.
       await ask(path)
       expect(await run(path)).toBe('1\thunter2')
     }
