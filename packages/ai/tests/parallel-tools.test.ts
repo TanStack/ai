@@ -248,6 +248,61 @@ describe('server tools of one batch', () => {
     ).toEqual(['b'])
   })
 
+  it('runs earlier held calls before a later client tool after an invalid approval', async () => {
+    const ran: Array<string> = []
+    const plain = serverTool('plain', () => {
+      ran.push('plain')
+      return 'ok'
+    })
+    const gated = {
+      ...serverTool('gated', () => {
+        ran.push('gated')
+        return 'ok'
+      }),
+      needsApproval: true,
+      inputSchema: {
+        type: 'object',
+        properties: { n: { type: 'number' } },
+        required: ['n'],
+      },
+    }
+
+    const generator = executeToolCalls(
+      [
+        call('s', 'plain'),
+        {
+          id: 'a',
+          type: 'function',
+          function: { name: 'gated', arguments: '{}' },
+        },
+        call('c', 'client'),
+      ],
+      [plain, gated, clientTool('client')],
+      'thread-1',
+      new Map(),
+      new Map(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'sequential',
+    )
+    let step = await generator.next()
+    while (!step.done) step = await generator.next()
+
+    expect(ran).toEqual(['plain'])
+    expect(step.value.needsApproval).toEqual([])
+    expect(
+      step.value.needsClientExecution.map((entry) => entry.toolCallId),
+    ).toEqual(['c'])
+    expect(step.value.results.map((entry) => entry.toolCallId)).toEqual([
+      's',
+      'a',
+    ])
+    expect(step.value.results[1]?.state).toBe('output-error')
+  })
+
   it('stop starting tools in sequential mode once the run aborts', async () => {
     const controller = new AbortController()
     const first = serverTool('first', () => {

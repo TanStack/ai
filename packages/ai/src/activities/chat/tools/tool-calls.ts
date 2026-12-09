@@ -1565,15 +1565,16 @@ export async function* executeToolCalls<TContext = unknown>(
 
   // No approval waits after all: each held-back call's preview failed its
   // check or its arguments. The held calls run now, so each call has a result.
-  // A sequential wait (client tool, subagent, or input request) keeps them
-  // pending instead, until that wait finishes on a later pass.
-  const sequentialWait =
-    runsInOrder &&
-    (needsClientExecution.length > 0 ||
-      inputRequired.length > 0 ||
-      [...interruptsByCall.values()].some((list) => list.length > 0))
+  // An approval-required call that still has no result keeps them pending.
+  const approvalCallLacksResult = toolCalls.some((toolCall) => {
+    if (isProviderExecutedToolCall(toolCall)) return false
+    const tool = toolMap.get(toolCall.function.name)
+    if (!tool?.needsApproval) return false
+    if (resumeState?.cancelledToolCallIds?.has(toolCall.id)) return false
+    return !results.some((entry) => entry.toolCallId === toolCall.id)
+  })
   let heldInterrupts: Array<Interrupt> = []
-  if (held.length > 0 && needsApproval.length === 0 && !sequentialWait) {
+  if (held.length > 0 && !approvalCallLacksResult) {
     const rest = yield* executeToolCalls(
       held,
       tools,
