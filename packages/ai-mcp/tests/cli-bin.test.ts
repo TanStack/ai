@@ -11,7 +11,7 @@ import binConfig from '../tsup.bin.config'
 describe('tanstack-ai-mcp bundle', () => {
   it('prints usage and loads mcp.config.ts', async () => {
     const pkgRoot = fileURLToPath(new URL('..', import.meta.url))
-    const outDir = join(pkgRoot, 'dist/cli-bin-test')
+    const outDir = join(pkgRoot, '.tsup/cli-bin-test')
     const cwd = mkdtempSync(join(tmpdir(), 'ai-mcp-cfg-'))
     try {
       await build({
