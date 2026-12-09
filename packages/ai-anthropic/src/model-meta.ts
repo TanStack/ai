@@ -48,8 +48,8 @@ const EFFORT_LOW_TO_MAX = {
   budget: false,
 } as const
 // Claude Sonnet 5.5 refuses `thinking: disabled`. Its lowest setting,
-// `between_tools`, skips thinking before the reply, but the progress updates
-// between tool calls still come back as thinking blocks.
+// `between_tools`, skips thinking before the reply. Progress updates between
+// tool calls can still come back as thinking blocks.
 const EFFORT_BETWEEN_TOOLS_LOW_TO_MAX = {
   levels: {
     off: 'between_tools',
