@@ -1929,3 +1929,75 @@ describe('createMCPServer', () => {
     expect(response.ok).toBe(false)
   })
 })
+
+describe('createMCPServer request _meta', () => {
+  function lookTool(seen: Array<unknown>) {
+    return toolDefinition({
+      name: 'look',
+      description: 'Keeps the request _meta',
+      inputSchema: z.object({}),
+    }).server(async (_args, ctx) => {
+      seen.push(ctx?.meta)
+      return 'ok'
+    })
+  }
+
+  it.each(['2025', '2026'] as const)(
+    'gives a spec %s tool the tools/call _meta on ctx.meta',
+    async (era) => {
+      const seen: Array<unknown> = []
+      const server = createMCPServer({
+        name: 'meta',
+        version: '1.0.0',
+        tools: [lookTool(seen)],
+      })
+
+      await withClient(server, { era }, async (client) => {
+        await client.callTool({
+          name: 'look',
+          arguments: {},
+          _meta: { 'standard-ui': { catalogs: ['basic'] } },
+        })
+      })
+
+      // On spec 2026 the SDK lifts the reserved envelope keys out first.
+      expect(seen).toEqual([{ 'standard-ui': { catalogs: ['basic'] } }])
+    },
+  )
+
+  it('gives a spec 2025 task tool the tools/call _meta', async () => {
+    const seen: Array<unknown> = []
+    const server = createMCPServer({
+      name: 'meta',
+      version: '1.0.0',
+      tools: [
+        toolDefinition({
+          name: 'slow',
+          description: 'Slow work',
+          execution: 'task',
+        }).server(async (_args, ctx) => {
+          seen.push(ctx?.meta)
+          return 'done'
+        }),
+      ],
+    })
+
+    await withClient(server, { era: '2025' }, async (client) => {
+      const { task } = await client.request(
+        {
+          method: 'tools/call',
+          params: {
+            name: 'slow',
+            arguments: {},
+            task: {},
+            _meta: { 'acme.dev/tenant': 't1' },
+          },
+        },
+        createTaskResult,
+      )
+      await taskResultOf(client, task.taskId)
+    })
+
+    expect(seen).toEqual([{ 'acme.dev/tenant': 't1' }])
+  })
+})

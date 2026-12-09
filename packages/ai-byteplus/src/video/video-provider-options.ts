@@ -10,7 +10,8 @@
  * `seed` means "accepted". Ark reports only one arbitrary invalid parameter
  * per request, so each cell was retried until a verdict repeated. Seedance 2.5
  * cells come from the public ModelArk create-task docs (opened 2026-08-07);
- * its resolution row was refreshed 2026-08-19 when native 1080p shipped.
+ * its resolution row was refreshed 2026-12-08, when `4k` was also probed.
+ * Seedance 2.5 flash is docs-only: the probing account has not activated it.
  *
  * Ark rejects an inapplicable field outright — "the specified parameter
  * `draft` is not supported for model seedance-1-0-pro in t2v, must be empty" —
@@ -62,6 +63,26 @@ export type BytePlusVideoServiceTier = 'default' | 'flex'
 export type BytePlusVideoOutputFormat = 'mp4' | 'mov'
 
 /**
+ * Subtask hint for a Seedance 2.5 omni reference-to-video request.
+ *
+ * - `auto` — the model reads the task from the inputs and the prompt. A
+ *   mismatch with the other parameters fails the task after it was created.
+ * - `reference` — a new video from reference images, video or audio.
+ * - `edit` — edit a source video. Needs a `reference_video` of 4–30 seconds,
+ *   `ratio: 'adaptive'` and `duration: -1`.
+ * - `extend` — extend a source video. Needs a `reference_video` and
+ *   `ratio: 'adaptive'`.
+ *
+ * With an explicit value Ark checks those constraints on submit and answers
+ * 400 without creating a task.
+ */
+export type BytePlusVideoOmniReferenceTaskType =
+  | 'auto'
+  | 'reference'
+  | 'edit'
+  | 'extend'
+
+/**
  * Provider-specific options for Seedance video generation. These map one-to-one
  * onto the create-task request body and take precedence over the values the
  * adapter derives from the generic `size` / `duration` options.
@@ -83,8 +104,8 @@ export interface BytePlusVideoProviderOptions {
   /**
    * Output resolution tier. Overrides the resolution half of the generic
    * `size`. Matched case-insensitively by the API; this package uses
-   * lowercase throughout. `4k` exists only on `dreamina-seedance-2-0-260128`,
-   * and there is no 2K tier on any model.
+   * lowercase throughout. `4k` exists only on `dreamina-seedance-2-5-260628`
+   * and `dreamina-seedance-2-0-260128`, and there is no 2K tier on any model.
    */
   resolution?: BytePlusVideoResolution
 
@@ -151,9 +172,15 @@ export interface BytePlusVideoProviderOptions {
    * Render a cheap, low-fidelity preview to sanity-check staging and camera
    * work before paying for the real thing.
    *
-   * Seedance 1.5-pro only.
+   * Seedance 2.5 (not 2.5 flash) and 1.5-pro only. A draft renders at 480p.
    */
   draft?: boolean
+
+  /**
+   * Names the omni reference-to-video subtask, so Ark checks its constraints
+   * on submit. Defaults to `auto`. Seedance 2.5 series only.
+   */
+  omni_reference_task_type?: BytePlusVideoOmniReferenceTaskType
 
   /**
    * Queue priority, `[0, 9]`. Seedance 2.5 and the 2.0 family — 1.5-pro
@@ -218,18 +245,18 @@ const BYTEPLUS_VIDEO_RATIOS: ReadonlyArray<string> = [
 /**
  * Resolutions each model accepts.
  *
- * 2.0 / 1.x cells were live-probed; 2.5 comes from the public ModelArk docs
- * and the live fal Seedance 2.5 spec (modelschemas.com, 2026-08-19). Two
+ * 2.0 / 1.x cells were live-probed; the 2.5 cells come from the public
+ * ModelArk docs (2026-12-08), and `4k` on 2.5 was probed the same day. Two
  * findings still contradict older prose: there is no 2K tier on any Seedance
  * model (`2k`/`2K` is rejected everywhere), and
  * `seedance-1-0-pro-fast-251015` does accept `1080p` despite being documented
- * as 480p/720p only. Seedance 2.5 is 480p/720p/1080p — it does **not** offer
- * the 2.0 flagship's 4k tier.
+ * as 480p/720p only.
  */
 const BYTEPLUS_VIDEO_RESOLUTIONS: {
   readonly [K in BytePlusVideoModel]: ReadonlyArray<BytePlusVideoResolution>
 } = {
-  'dreamina-seedance-2-5-260628': ['480p', '720p', '1080p'],
+  'dreamina-seedance-2-5-flash-261115': ['480p', '720p'],
+  'dreamina-seedance-2-5-260628': ['480p', '720p', '1080p', '4k'],
   'dreamina-seedance-2-0-260128': ['480p', '720p', '1080p', '4k'],
   'dreamina-seedance-2-0-fast-260128': ['480p', '720p'],
   'dreamina-seedance-2-0-mini-260615': ['480p', '720p'],
@@ -244,6 +271,7 @@ const BYTEPLUS_VIDEO_RESOLUTIONS: {
  * models reject it with "the specified task_type r2v does not support model …".
  */
 const BYTEPLUS_VIDEO_REFERENCE_MEDIA_MODELS: ReadonlySet<string> = new Set([
+  'dreamina-seedance-2-5-flash-261115',
   'dreamina-seedance-2-5-260628',
   'dreamina-seedance-2-0-260128',
   'dreamina-seedance-2-0-fast-260128',
@@ -256,6 +284,7 @@ const BYTEPLUS_VIDEO_REFERENCE_MEDIA_MODELS: ReadonlySet<string> = new Set([
  * does text-to-video and single-first-frame image-to-video only.
  */
 const BYTEPLUS_VIDEO_LAST_FRAME_MODELS: ReadonlySet<string> = new Set([
+  'dreamina-seedance-2-5-flash-261115',
   'dreamina-seedance-2-5-260628',
   'dreamina-seedance-2-0-260128',
   'dreamina-seedance-2-0-fast-260128',
@@ -266,11 +295,12 @@ const BYTEPLUS_VIDEO_LAST_FRAME_MODELS: ReadonlySet<string> = new Set([
 
 /**
  * Models that accept a reference-audio input without a visual reference
- * alongside it. Seedance 2.5 documents audio-only reference-to-video; the 2.0
- * family rejects it with "reference_audio cannot be the only reference input".
+ * alongside it. The Seedance 2.5 series documents audio-only
+ * reference-to-video; the 2.0 family rejects it with "reference_audio cannot
+ * be the only reference input".
  */
 const BYTEPLUS_VIDEO_AUDIO_ONLY_REFERENCE_MODELS: ReadonlySet<string> = new Set(
-  ['dreamina-seedance-2-5-260628'],
+  ['dreamina-seedance-2-5-flash-261115', 'dreamina-seedance-2-5-260628'],
 )
 
 /**
