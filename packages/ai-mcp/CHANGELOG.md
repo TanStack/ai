@@ -1,5 +1,17 @@
 # @tanstack/ai-mcp
 
+## 1.4.0
+
+### Minor Changes
+
+- [#2375](https://github.com/TanStack/ai/pull/2375) [`6a6e6a1`](https://github.com/TanStack/ai/commit/6a6e6a1c7f42d389b30e2fe083ff39e10146b62e) - A tool can read the `_meta` of the request that called it as `ctx.meta`, with no context generic. A `createMCPServer` tool gets the `_meta` of its `tools/call` request there: over HTTP, over stdio, for an `execution: 'task'` tool, and with `createMCPClient({ server })`, whose `callTool` now takes `{ meta }`. `chat()` does not set it.
+
+### Patch Changes
+
+- Updated dependencies [[`6a6e6a1`](https://github.com/TanStack/ai/commit/6a6e6a1c7f42d389b30e2fe083ff39e10146b62e), [`de74606`](https://github.com/TanStack/ai/commit/de746062e48098402ec0de21ba9e30b69bf7fa60)]:
+  - @tanstack/ai@1.13.0
+  - @tanstack/ai-harness@0.8.0
+
 ## 1.3.5
 
 ### Patch Changes
