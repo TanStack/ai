@@ -6643,9 +6643,11 @@ class TextEngine<
           this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
         )[CHILD_USAGE]
         for (const info of childUsage?.splice(0) ?? []) {
-          await this.middlewareRunner.runOnSubagentUsage(
-            this.middlewareCtx,
-            info,
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnSubagentUsage(
+              this.middlewareCtx,
+              info,
+            ),
           )
         }
         return next.value
