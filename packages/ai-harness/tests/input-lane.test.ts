@@ -1162,3 +1162,57 @@ describe('a cancel from any server', () => {
     await owner.host.close()
   })
 })
+
+describe('an input id that another host stored', () => {
+  /**
+   * The first host ran `same` and gave the log back. The late host has the
+   * session open, and got no notification of those appends.
+   */
+  async function lateHost() {
+    const { a, b } = twoStores()
+    const firstModel = mockAdapter([() => text('One.')])
+    const lateModel = mockAdapter([() => text('Again.')])
+    const late = await hostOn(
+      wrapLogStore(b, { subscribe: () => () => {} }),
+      harnessWith(lateModel.adapter),
+    )
+    const first = await hostOn(a, harnessWith(firstModel.adapter))
+    await first.session.send('Go.', { inputId: 'same' })
+    await first.host.close()
+    const stored = async () =>
+      (await a.read({ logId: LOG })).filter(
+        ({ record }) => record.type === 'harness.input',
+      )
+    return { late, lateModel, stored }
+  }
+
+  it('is a duplicate on a host whose copy of the log is behind', async () => {
+    const { late, lateModel, stored } = await lateHost()
+
+    const receipt = await late.session.send('Go.', { inputId: 'same' }).receipt
+
+    expect(receipt).toMatchObject({ inputId: 'same', status: 'accepted' })
+    expect(await stored()).toHaveLength(1)
+    expect(lateModel.calls).toHaveLength(0)
+    expect(contents(await late.session.transcript())).toEqual([
+      { role: 'user', content: 'Go.' },
+      { role: 'assistant', content: 'One.' },
+    ])
+    await late.host.close()
+  })
+
+  it('is a conflict for another payload on that host', async () => {
+    const { late, lateModel, stored } = await lateHost()
+
+    const other = late.session.send('Something else.', { inputId: 'same' })
+
+    await expect(other).rejects.toBeInstanceOf(InputRejectedError)
+    expect(await other.receipt).toMatchObject({
+      status: 'rejected',
+      reason: 'conflict',
+    })
+    expect(await stored()).toHaveLength(1)
+    expect(lateModel.calls).toHaveLength(0)
+    await late.host.close()
+  })
+})

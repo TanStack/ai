@@ -1,6 +1,7 @@
 import { EventType } from '@tanstack/ai'
 import { isRecord } from '../utils'
 import { isHumanTarget } from '../log-records'
+import { InputStoredError } from '../log'
 import { LogOwnedElsewhereError } from '../ownership'
 import { HARNESS_EVENTS, InputRejectedError } from '../types'
 import {
@@ -797,6 +798,18 @@ export abstract class SessionInputs<
     } catch (error) {
       // Not stored, so a retry with the same id is a new input.
       this.admitted.delete(inputId)
+      // Another host stored the id, and this host has its record now: the
+      // input is a duplicate or a conflict.
+      if (error instanceof InputStoredError) {
+        return await this.admit({
+          inputId,
+          input,
+          user,
+          options,
+          offer,
+          previous: undefined,
+        })
+      }
       if (!(error instanceof LogOwnedElsewhereError)) throw error
       // Another host owns the log. An offer stays for it. Else the input
       // goes to it.

@@ -257,6 +257,18 @@ export class LogVersionError extends Error {
   }
 }
 
+/**
+ * A write with a `harness.input` whose id the log already has: another host
+ * stored it, and this host read it only when the write took the log. Nothing
+ * was written.
+ */
+export class InputStoredError extends Error {
+  constructor(inputId: string) {
+    super(`The log already has the input ${JSON.stringify(inputId)}.`)
+    this.name = 'InputStoredError'
+  }
+}
+
 // The harness wrote every record of these types, so the fields are its own.
 function isHarnessRecord(record: LogRecord): record is HarnessRecord {
   return HARNESS_RECORD_TYPES.has(record.type)
@@ -2569,6 +2581,21 @@ export class SharedLog<TState = unknown> {
       throw error
     }
     const epoch = await this.own()
+    // `own()` read the records of the last owner. The session checked the id
+    // of its input before them, so it is checked again here, in the same
+    // queued write: no other host writes in between.
+    for (const record of batch) {
+      const isStored =
+        isHarnessRecord(record) &&
+        record.type === 'harness.input' &&
+        sessionOf(this.state, threadOf(record, this.rootThread)).inputs.has(
+          record.inputId,
+        )
+      if (!isStored) continue
+      // This host took the log for a write that it does not do.
+      void this.releaseWhenIdle()
+      throw new InputStoredError(record.inputId)
+    }
     const seq = this.state.seq + 1
     this.writing = true
     this.callsInWrite = 0
