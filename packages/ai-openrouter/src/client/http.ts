@@ -270,7 +270,9 @@ async function send(
   if (timeoutMs > 0) {
     const timeout = AbortSignal.timeout(timeoutMs)
     // A caller signal must not disable the configured timeout: abort on either.
-    init.signal = init.signal ? anySignal(init.signal, timeout) : timeout
+    init.signal = init.signal
+      ? AbortSignal.any([init.signal, timeout])
+      : timeout
   }
   const request = new Request(url, {
     ...init,
@@ -518,18 +520,6 @@ function retryAfter(response: Response) {
     return delta > 0 ? Math.ceil(delta) : 0
   }
   return 0
-}
-
-/** A signal that aborts, with the same reason, when `a` or `b` does. */
-function anySignal(a: AbortSignal, b: AbortSignal) {
-  if (typeof AbortSignal.any === 'function') return AbortSignal.any([a, b])
-  // Fallback for Node 18 and Node 20.0 to 20.2. The listeners stay on a
-  // long-lived caller signal until it aborts.
-  if (a.aborted) return a
-  const controller = new AbortController()
-  a.addEventListener('abort', () => controller.abort(a.reason), { once: true })
-  b.addEventListener('abort', () => controller.abort(b.reason), { once: true })
-  return controller.signal
 }
 
 /** Waits `ms`. Throws the abort reason as soon as `signal` aborts. */
