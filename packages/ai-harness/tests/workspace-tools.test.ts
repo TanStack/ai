@@ -2031,12 +2031,13 @@ describe('a workspace for each thread', () => {
       ['../../../secret.txt', 'open'],
       ['n.txt', 'one'],
     ] as const) {
+      // Two calls with the same path wait for an approval at `one`.
       cwd = 'one'
+      await ask(path)
       await ask(path)
       expect(await run(path)).toBe(`1\t${content}`)
 
-      // The rules see the next call at `one` too. Then the folder changes.
-      await ask(path)
+      // The folder changes before the second call runs.
       cwd = 'two/three'
       await expect(run(path)).rejects.toThrow(
         'The working folder changed after the permission rules saw',
