@@ -68,6 +68,10 @@ import {
 
 import type { FilesAdapter, StreamChunk } from '@tanstack/ai'
 import type {
+  GeminiNanoBanana3ImageProviderOptions,
+  GeminiNanoBanana3ImageSize,
+} from '@tanstack/ai-gemini'
+import type {
   BytePlusVideoModel,
   BytePlusVideoModelOrString,
   BytePlusVideoProviderOptions,
@@ -409,6 +413,32 @@ export const generateImageFn = createServerFn({ method: 'POST' })
         throw new Error(`Unknown model: ${data.model}`)
     }
   })
+
+/**
+ * Nano Banana 3 playground: the browser picks the size and model options.
+ * Prompts may carry text, image (incl. `role: 'mask'`) and video parts.
+ */
+export const generateNanoBanana3Fn = createServerFn({ method: 'POST' })
+  .validator(
+    (data: {
+      prompt: MediaPrompt
+      size?: GeminiNanoBanana3ImageSize
+      modelOptions?: GeminiNanoBanana3ImageProviderOptions
+    }) => {
+      if (!hasPromptContent(data.prompt)) throw new Error('Prompt is required')
+      return data
+    },
+  )
+  // ponytail: modelOptions go to Google as sent; the caller's own key pays.
+  .handler(({ data }) =>
+    generateImage({
+      threadId: 'media-nano-banana-3',
+      adapter: geminiI('gemini-nano-banana-3'),
+      prompt: asOmniPrompt(data.prompt),
+      size: data.size,
+      modelOptions: data.modelOptions,
+    }),
+  )
 
 /** What the browser sends for one video generation. */
 interface VideoRequest {
@@ -785,7 +815,7 @@ export const generate3dModelFn = createServerFn({ method: 'POST' })
  * exported gate for exactly this decision — it throws on a tier the model does
  * not offer — so probing it keeps one source of truth for a matrix that is
  * neither uniform nor guessable (there is no 2K tier anywhere, and 4k exists
- * only on `dreamina-seedance-2-0-260128`).
+ * only on the 2.5 and 2.0 flagships).
  */
 function acceptedResolutions(
   model: BytePlusVideoModel,

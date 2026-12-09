@@ -175,8 +175,10 @@ const GEMINI_3_PRO_IMAGE = {
 
 /**
  * Gemini 3.1 Flash Image ("Nano Banana 2") — GA. The only native image model
- * that accepts the four extreme banner ratios (1:4, 4:1, 1:8, 8:1) and the
- * 512 (0.5K) resolution tier.
+ * that accepts the 512 (0.5K) resolution tier.
+ *
+ * @deprecated Google names `gemini-nano-banana-3` as the replacement. No
+ * shutdown date is announced. Use {@link GEMINI_NANO_BANANA_3}.
  * @see https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-image
  */
 const GEMINI_3_1_FLASH_IMAGE = {
@@ -248,6 +250,38 @@ const GEMINI_NANO_BANANA_2_1 = {
   max_output_tokens: 65_536,
   supports: {
     input: ['text', 'image'],
+    output: ['text', 'image'],
+    capabilities: ['batch_api', 'thinking'],
+    tools: ['google_search'],
+  },
+  pricing: {
+    input: {
+      normal: 1.5,
+    },
+    output: {
+      normal: 7.5,
+    },
+  },
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions
+>
+
+/**
+ * Nano Banana 3 — GA. 1K / 2K / 4K / 8K output, no 512 tier. Adds
+ * transparent backgrounds, mask edits, upscaling, layered SVG output, video
+ * input, and Google Image Search grounding. Paid tier only. Pricing is per 1M
+ * tokens: image output is $30 / 1M ($0.0336 per 1K image, $0.3402 per 8K).
+ * @see https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3
+ */
+const GEMINI_NANO_BANANA_3 = {
+  name: 'gemini-nano-banana-3',
+  max_input_tokens: 131_072,
+  max_output_tokens: 65_536,
+  supports: {
+    input: ['text', 'image', 'video'],
     output: ['text', 'image'],
     capabilities: ['batch_api', 'thinking'],
     tools: ['google_search'],
@@ -1033,6 +1067,7 @@ export type GeminiImageModels = (typeof GEMINI_IMAGE_MODELS)[number]
  * Image generation models.
  */
 export const GEMINI_IMAGE_MODELS = [
+  GEMINI_NANO_BANANA_3.name,
   GEMINI_NANO_BANANA_2_1.name,
   GEMINI_3_1_FLASH_IMAGE.name,
   GEMINI_3_1_FLASH_LITE_IMAGE.name,
