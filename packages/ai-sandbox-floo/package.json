@@ -1,0 +1,52 @@
+{
+  "author": "",
+  "description": "Floo sandbox provider for TanStack AI: run harness adapters inside isolated Floo cloud sandboxes through the uniform SandboxHandle.",
+  "devDependencies": {
+    "@tanstack/ai-sandbox": "workspace:*",
+    "@vitest/coverage-v8": "4.1.12"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.js",
+      "types": "./dist/esm/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "keywords": [
+    "ai",
+    "tanstack",
+    "sandbox",
+    "floo",
+    "harness",
+    "agent",
+    "isolation"
+  ],
+  "license": "MIT",
+  "module": "./dist/esm/index.js",
+  "name": "@tanstack/ai-sandbox-floo",
+  "peerDependencies": {
+    "@tanstack/ai-sandbox": "workspace:^"
+  },
+  "repository": {
+    "directory": "packages/ai-sandbox-floo",
+    "type": "git",
+    "url": "git+https://github.com/TanStack/ai.git"
+  },
+  "scripts": {
+    "build": "vite build",
+    "clean": "premove ./build ./dist",
+    "lint:fix": "oxlint src --type-aware --fix",
+    "test:build": "publint --strict",
+    "test:coverage": "vitest run --coverage --coverage.include='src/**' --coverage.reporter=text-summary --coverage.reporter=json-summary",
+    "test:lib": "vitest",
+    "test:lib:dev": "pnpm test:lib --watch",
+    "test:oxlint": "oxlint src --type-aware",
+    "test:types": "tsc"
+  },
+  "type": "module",
+  "types": "./dist/esm/index.d.ts",
+  "version": "0.1.0"
+}
