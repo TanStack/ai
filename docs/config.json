@@ -1856,7 +1856,7 @@
           "label": "OpenAI: Advanced",
           "to": "adapters/openai-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-09"
         },
         {
           "label": "Anthropic",
