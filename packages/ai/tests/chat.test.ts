@@ -3051,6 +3051,166 @@ describe('chat()', () => {
       )
     })
 
+    it('runs an earlier approved sequential tool before a later approval wait', async () => {
+      const ran: Array<string> = []
+      const gatedA = {
+        ...serverTool('gatedA', () => {
+          ran.push('gatedA')
+          return 'a'
+        }),
+        needsApproval: true,
+      }
+      const gatedB = {
+        ...serverTool('gatedB', () => {
+          ran.push('gatedB')
+          return 'b'
+        }),
+        needsApproval: true,
+      }
+      const tools = [gatedA, clientTool('client'), gatedB]
+      const history = [
+        { role: 'user' as const, content: 'Run all' },
+        {
+          role: 'assistant' as const,
+          content: '',
+          toolCalls: [
+            {
+              id: 'call_a',
+              type: 'function' as const,
+              function: { name: 'gatedA', arguments: '{}' },
+            },
+            {
+              id: 'call_c',
+              type: 'function' as const,
+              function: { name: 'client', arguments: '{}' },
+            },
+            {
+              id: 'call_b',
+              type: 'function' as const,
+              function: { name: 'gatedB', arguments: '{}' },
+            },
+          ],
+        },
+      ]
+
+      const firstAdapter = createMockAdapter({ iterations: [] })
+      const firstChunks = await collectChunks(
+        chat({
+          adapter: firstAdapter.adapter,
+          messages: history,
+          tools,
+          threadId: 'thread-1',
+          runId: 'run-1',
+          toolExecution: 'sequential',
+        }) as AsyncIterable<StreamChunk>,
+      )
+      expect(ran).toEqual([])
+      expect(expectSingleRunFinished(firstChunks)).toMatchObject({
+        outcome: {
+          type: 'interrupt',
+          interrupts: [
+            {
+              id: 'approval_call_a',
+              reason: 'tool_call',
+              toolCallId: 'call_a',
+            },
+            {
+              id: 'client_tool_call_c',
+              reason: 'tanstack:client_tool_execution',
+              toolCallId: 'call_c',
+            },
+          ],
+        },
+      })
+
+      const secondAdapter = createMockAdapter({ iterations: [] })
+      const secondChunks = await collectChunks(
+        chat({
+          adapter: secondAdapter.adapter,
+          messages: history,
+          tools,
+          threadId: 'thread-1',
+          runId: 'run-2',
+          parentRunId: 'run-1',
+          toolExecution: 'sequential',
+          resume: [
+            {
+              interruptId: 'approval_call_a',
+              status: 'resolved',
+              payload: true,
+            },
+            {
+              interruptId: 'client_tool_call_c',
+              status: 'resolved',
+              payload: { result: 'c' },
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      )
+      expect(
+        secondChunks.some((chunk) => chunk.type === EventType.RUN_ERROR),
+      ).toBe(false)
+      expect(ran).toEqual(['gatedA'])
+      expect(secondAdapter.calls).toHaveLength(0)
+      expect(expectSingleRunFinished(secondChunks)).toMatchObject({
+        outcome: {
+          type: 'interrupt',
+          interrupts: [
+            {
+              id: 'approval_call_b',
+              reason: 'tool_call',
+              toolCallId: 'call_b',
+            },
+          ],
+        },
+      })
+
+      const resultMessages = secondChunks.flatMap((chunk) =>
+        chunk.type === EventType.TOOL_CALL_RESULT &&
+        'content' in chunk &&
+        typeof chunk.content === 'string'
+          ? [
+              {
+                role: 'tool' as const,
+                toolCallId: chunk.toolCallId,
+                content: chunk.content,
+              },
+            ]
+          : [],
+      )
+      const thirdAdapter = createMockAdapter({
+        iterations: [
+          [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+        ],
+      })
+      const thirdChunks = await collectChunks(
+        chat({
+          adapter: thirdAdapter.adapter,
+          messages: [...history, ...resultMessages],
+          tools,
+          threadId: 'thread-1',
+          runId: 'run-3',
+          parentRunId: 'run-2',
+          toolExecution: 'sequential',
+          resume: [
+            {
+              interruptId: 'approval_call_b',
+              status: 'resolved',
+              payload: true,
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      )
+      expect(
+        thirdChunks.some((chunk) => chunk.type === EventType.RUN_ERROR),
+      ).toBe(false)
+      expect(ran).toEqual(['gatedA', 'gatedB'])
+      expect(thirdAdapter.calls).toHaveLength(1)
+      expect(expectSingleRunFinished(thirdChunks).outcome?.type).not.toBe(
+        'interrupt',
+      )
+    })
+
     it('should end with an interrupt outcome for client tools with needsApproval', async () => {
       const { adapter } = createMockAdapter({
         iterations: [
@@ -6320,6 +6480,147 @@ describe('chat()', () => {
       ).toBe(false)
       expect(thirdAdapter.calls).toHaveLength(1)
       expect(expectSingleRunFinished(thirdChunks).outcome?.type).not.toBe(
+        'interrupt',
+      )
+    })
+
+    it('cancels every pending sequential server tool at a beforeTools interrupt', async () => {
+      const review = defineInterrupt({
+        id: 'before-tools-sequential-cancel',
+        responseSchema: z.object({ proceed: z.boolean() }),
+      })
+      const ran: Array<string> = []
+      const first = serverTool('first', () => {
+        ran.push('first')
+        return 'ok'
+      })
+      const second = serverTool('second', () => {
+        ran.push('second')
+        return 'ok'
+      })
+      const middleware = defineChatMiddleware({
+        onInterruptBoundary(ctx) {
+          if (ctx.parentRunId || ctx.phase !== 'beforeTools') return
+          return {
+            interrupts: [
+              review.interrupt({
+                key: 'tools',
+                reason: 'review',
+                message: 'Run tools?',
+              }),
+            ],
+          }
+        },
+        onInterruptResolution() {
+          return { toolResume: 'cancel' }
+        },
+      })
+      const history = [
+        { role: 'user' as const, content: 'Run both' },
+        {
+          role: 'assistant' as const,
+          content: '',
+          toolCalls: [
+            {
+              id: 'call_a',
+              type: 'function' as const,
+              function: { name: 'first', arguments: '{}' },
+            },
+            {
+              id: 'call_b',
+              type: 'function' as const,
+              function: { name: 'second', arguments: '{}' },
+            },
+          ],
+        },
+      ]
+
+      const firstAdapter = createMockAdapter({ iterations: [] })
+      const firstChunks = await collectChunks(
+        chat({
+          adapter: firstAdapter.adapter,
+          messages: history,
+          tools: [first, second],
+          interrupts: [review],
+          middleware: [middleware],
+          threadId: 'thread-1',
+          runId: 'run-1',
+          toolExecution: 'sequential',
+        }) as AsyncIterable<StreamChunk>,
+      )
+      expect(ran).toEqual([])
+      const firstOutcome = expectSingleRunFinished(firstChunks).outcome
+      expect(firstOutcome?.type).toBe('interrupt')
+      if (firstOutcome?.type !== 'interrupt') {
+        throw new Error('Expected a beforeTools interrupt')
+      }
+      const generic = firstOutcome.interrupts.find(
+        (interrupt) => interrupt.reason === 'review',
+      )
+      if (!generic) {
+        throw new Error('Expected generic interrupt descriptor')
+      }
+      const continuation = genericInterruptContinuationFromDescriptor(generic)
+      if (!continuation) {
+        throw new Error('Expected generic continuation metadata')
+      }
+
+      const secondAdapter = createMockAdapter({
+        iterations: [
+          [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+        ],
+      })
+      const secondChunks = await collectChunks(
+        chat({
+          adapter: secondAdapter.adapter,
+          messages: history,
+          tools: [first, second],
+          interrupts: [review],
+          middleware: [middleware],
+          threadId: 'thread-1',
+          runId: 'run-2',
+          parentRunId: 'run-1',
+          toolExecution: 'sequential',
+          resume: [
+            {
+              interruptId: generic.id,
+              status: 'resolved',
+              payload: { proceed: false },
+              metadata: wrapGenericInterruptContinuation(continuation),
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      )
+      expect(
+        secondChunks.some((chunk) => chunk.type === EventType.RUN_ERROR),
+      ).toBe(false)
+      expect(ran).toEqual([])
+      expect(secondAdapter.calls).toHaveLength(1)
+      expect(secondChunks).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: EventType.TOOL_CALL_RESULT,
+            toolCallId: 'call_a',
+            metadata: {
+              tanstack: {
+                state: 'output-error',
+                toolResultOutcome: 'cancelled',
+              },
+            },
+          }),
+          expect.objectContaining({
+            type: EventType.TOOL_CALL_RESULT,
+            toolCallId: 'call_b',
+            metadata: {
+              tanstack: {
+                state: 'output-error',
+                toolResultOutcome: 'cancelled',
+              },
+            },
+          }),
+        ]),
+      )
+      expect(expectSingleRunFinished(secondChunks).outcome?.type).not.toBe(
         'interrupt',
       )
     })

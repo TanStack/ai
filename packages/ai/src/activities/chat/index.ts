@@ -4989,6 +4989,7 @@ class TextEngine<
       this.tools,
       this.params.toolExecution,
       resume,
+      this.collectClientState().approvals,
     )
   }
 
@@ -6042,9 +6043,9 @@ class TextEngine<
       if (policy.toolResume === 'stop') {
         this.earlyTermination = true
       } else if (policy.toolResume === 'cancel') {
-        for (const request of pendingToolCalls) {
-          if (this.resumeDeniedToolResults.has(request.id)) continue
-          this.resumeCancelledToolCallIds.add(request.id)
+        for (const toolCall of this.getPendingToolCallsFromMessages()) {
+          if (this.resumeDeniedToolResults.has(toolCall.id)) continue
+          this.resumeCancelledToolCallIds.add(toolCall.id)
         }
       }
     }

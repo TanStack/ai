@@ -1077,14 +1077,16 @@ async function buildClientToolResult(
  *
  * Matches {@link executeToolCalls}: an approval preview does not stop the
  * pass. A client tool or an open server tool does. Calls held while an
- * approval is outstanding are skipped. A `client_tool_*` resume means that
- * call was already approved, so it is a client wait, not an approval.
+ * approval is outstanding are skipped. A call with an approval decision is
+ * not pending. A `client_tool_*` resume means that call was already approved,
+ * so it is a client wait, not an approval.
  */
 export function toolCallsBeforeSequentialWait(
   toolCalls: ReadonlyArray<ToolCall>,
   tools: ReadonlyArray<AnyTool>,
   toolExecution: TextOptions['toolExecution'] = 'parallel',
   resume?: ReadonlyArray<{ interruptId: string }>,
+  approvals?: ReadonlyMap<string, ToolApprovalResolution>,
 ): Array<ToolCall> {
   if (toolExecution !== 'sequential') return [...toolCalls]
 
@@ -1098,11 +1100,18 @@ export function toolCallsBeforeSequentialWait(
       clientResumeIds.add(entry.interruptId.slice('client_tool_'.length))
     }
   }
+  const approvalMap = approvals ?? new Map<string, ToolApprovalResolution>()
+  const hasDecision = (toolCallId: string) =>
+    approvalResolution(approvalMap, toolCallId) !== undefined
 
   const hasPendingApprovals = toolCalls.some((tc) => {
     if (isProviderExecutedToolCall(tc)) return false
     const tool = toolMap.get(tc.function.name)
-    return !!tool?.needsApproval && !clientResumeIds.has(tc.id)
+    return (
+      !!tool?.needsApproval &&
+      !clientResumeIds.has(tc.id) &&
+      !hasDecision(tc.id)
+    )
   })
 
   const issued: Array<ToolCall> = []
@@ -1114,13 +1123,14 @@ export function toolCallsBeforeSequentialWait(
       continue
     }
     const resumingClient = clientResumeIds.has(toolCall.id)
+    const isPendingApproval =
+      !!tool.needsApproval && !resumingClient && !hasDecision(toolCall.id)
     if (hasPendingApprovals) {
-      const isPendingApproval = !!tool.needsApproval && !resumingClient
       const isClientRequest =
         !tool.execute && (!tool.needsApproval || resumingClient)
       if (!isPendingApproval && !isClientRequest) continue
     }
-    if (!resumingClient && tool.needsApproval) {
+    if (isPendingApproval) {
       issued.push(toolCall)
       continue
     }
@@ -1291,6 +1301,7 @@ export async function* executeToolCalls<TContext = unknown>(
 
     // Skip non-pending tools while approvals are outstanding. A client tool
     // with no approval, or an approved one, is still sent to the client.
+    // Sequential mode runs a tool that already has an approval decision.
     if (hasPendingApprovals) {
       const resolution = approvalResolution(approvals, toolCall.id)
       const isPendingApproval = tool.needsApproval && resolution === undefined
@@ -1298,7 +1309,11 @@ export async function* executeToolCalls<TContext = unknown>(
         !tool.execute &&
         (!tool.needsApproval ||
           (resolution !== undefined && isApproved(resolution)))
-      if (!isPendingApproval && !isClientRequest) {
+      if (
+        !isPendingApproval &&
+        !isClientRequest &&
+        !(runsInOrder && tool.needsApproval && resolution !== undefined)
+      ) {
         held.push(toolCall)
         continue
       }
