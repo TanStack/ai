@@ -1470,6 +1470,40 @@ describe('Anthropic adapter option mapping', () => {
     expect(schema.$defs.person.additionalProperties).toBe(false)
   })
 
+  it('closes an object branch without properties in outputSchema', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(
+      createTextStream(JSON.stringify({ value: 'a', note: null })),
+    )
+    const adapter = new AnthropicTextAdapter(
+      { apiKey: 'test-key' },
+      'claude-sonnet-4-5',
+    )
+
+    await chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'which?' }],
+      outputSchema: {
+        type: 'object',
+        properties: {
+          value: { oneOf: [{ type: 'object' }, { type: 'string' }] },
+          note: { type: ['object', 'null'] },
+          open: { type: 'object', additionalProperties: true },
+        },
+        required: ['value', 'note'],
+      },
+    })
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    const { properties } = payload.output_config.format.schema
+    expect(properties.value.anyOf[0]).toEqual({
+      type: 'object',
+      additionalProperties: false,
+    })
+    expect(properties.note.additionalProperties).toBe(false)
+    expect(properties.open.additionalProperties).toBe(true)
+  })
+
   it('keeps an outputSchema oneOf on a node that already has anyOf', async () => {
     mocks.betaMessagesCreate.mockResolvedValueOnce(
       createTextStream(JSON.stringify({ value: 'a' })),
