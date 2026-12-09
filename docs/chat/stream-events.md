@@ -312,7 +312,10 @@ const { messages } = useChat({
 
 If there is no `retryAfterMs`, the provider sent no wait header. Pick your own backoff.
 
-`await chat({ stream: false })` and `await chat({ outputSchema })` reject with the same details. The `Error` has `retryAfterMs`, `errorType`, `requestId`, and `rawEvent`. `status` is the HTTP status, for example `429`, when the provider SDK set a numeric status. `code` can still be the provider code, such as `rate_limit_exceeded`.
+`await chat({ stream: false })` and `await chat({ outputSchema })` reject with the same details. The `Error` keeps `retryAfterMs`, `errorType`, `requestId`, `rawEvent`, and `status` when the `RUN_ERROR` had them. `status` is the numeric HTTP status. `code` is a separate string.
+
+- If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
+- If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
 
 ```typescript
 import { chat } from "@tanstack/ai";
@@ -326,9 +329,14 @@ try {
     stream: false,
   });
 } catch (error) {
-  const failed = error as Error & { status?: number; retryAfterMs?: number };
-  if (failed.status === 429) {
-    console.log(failed.retryAfterMs);
+  if (
+    error instanceof Error &&
+    "status" in error &&
+    error.status === 429 &&
+    "retryAfterMs" in error &&
+    typeof error.retryAfterMs === "number"
+  ) {
+    console.log(error.retryAfterMs);
   }
 }
 ```
@@ -373,7 +381,11 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
 - `errorType`: the error type from the provider, for example `overloaded_error` or `rate_limit_exceeded`. A string of at most 128 characters.
 - `requestId`: the id of the failed request, from the SDK error or the `request-id` / `x-request-id` header.
 
-`code` stays the HTTP status, for example `"529"`. The Anthropic adapter and the adapters built on `@tanstack/openai-base` set both fields when the provider sends them. The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
+`status` is the numeric HTTP status. `code` is a separate string.
+
+- If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
+- If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
+- The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
 
 On the server:
 
