@@ -632,14 +632,11 @@ describe('child usage', () => {
       ),
     ).rejects.toThrow('after hook failed')
 
-    expect(onSubagentUsage).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      {
-        subagentRunId: expect.any(String),
-        name: 'researcher',
-        usage: expect.objectContaining({ totalTokens: 12, cost: 0.25 }),
-      },
-    )
+    expect(onSubagentUsage).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      subagentRunId: expect.any(String),
+      name: 'researcher',
+      usage: expect.objectContaining({ totalTokens: 12, cost: 0.25 }),
+    })
   })
 
   it('counts the usage when a host onUsage hook throws', async () => {

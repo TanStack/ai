@@ -6657,10 +6657,7 @@ class TextEngine<
     try {
       for (const info of childUsage?.splice(0) ?? []) {
         yield* this.runWhileYielding(
-          this.middlewareRunner.runOnSubagentUsage(
-            this.middlewareCtx,
-            info,
-          ),
+          this.middlewareRunner.runOnSubagentUsage(this.middlewareCtx, info),
         )
       }
     } catch (error) {
