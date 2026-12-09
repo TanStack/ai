@@ -12,6 +12,7 @@ type WireResponse = {
   ok: boolean
   error?: string
   capturedRequests: Array<Record<string, unknown> | null>
+  capturedHeaders?: Array<Record<string, string>>
 }
 
 test.describe('anthropic — claude-sonnet-5-5 model options wire format', () => {
@@ -34,6 +35,29 @@ test.describe('anthropic — claude-sonnet-5-5 model options wire format', () =>
         expect.objectContaining({ type: 'web_search_20250305' }),
       ]),
     )
+    expect(payload.capturedHeaders?.[0]?.['anthropic-beta']).toContain(
+      'thinking-binding-controls-2026-08-01',
+    )
+  })
+
+  test('reasoning off sends between_tools and no binding beta', async ({
+    request,
+  }) => {
+    const res = await request.post(
+      '/api/anthropic-sonnet-5-5-wire?reasoning=off',
+    )
+    expect(res.ok()).toBe(true)
+    const payload = (await res.json()) as WireResponse
+    expect(payload.error).toBeUndefined()
+    expect(payload.ok).toBe(true)
+
+    expect(payload.capturedRequests).toHaveLength(1)
+    const body = payload.capturedRequests[0]
+    expect(body?.['thinking']).toEqual({ type: 'between_tools' })
+    expect(body).not.toHaveProperty('output_config')
+    expect(
+      payload.capturedHeaders?.[0]?.['anthropic-beta'] ?? '',
+    ).not.toContain('thinking-binding-controls-2026-08-01')
   })
 
   // #1703: the model rejects non-default sampling, so summarize must not send

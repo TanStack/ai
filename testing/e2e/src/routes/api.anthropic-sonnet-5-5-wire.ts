@@ -13,6 +13,8 @@ const DUMMY_KEY = 'sk-ant-e2e-test-dummy-key'
  *
  * The route sets `reasoning: 'medium'`, and the companion spec asserts that
  * the adapter sends it as `output_config.effort` in the Messages request.
+ * `?reasoning=off` sends `thinking: { type: 'between_tools' }` with
+ * `summary: false`, and no thinking-binding beta.
  *
  * A custom `fetch` captures the outgoing request and answers with a synthetic
  * Claude SSE stream, so the run finishes without a real Anthropic key or an
@@ -74,6 +76,7 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
     handlers: {
       POST: async ({ request }) => {
         const capturedRequests: Array<Record<string, unknown> | null> = []
+        const capturedHeaders: Array<Record<string, string>> = []
 
         /** Records the outgoing request and answers with the synthetic stream. */
         const capturingFetch: typeof fetch = async (input, init) => {
@@ -83,6 +86,9 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
           capturedRequests.push(
             rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : null,
           )
+          capturedHeaders.push({
+            'anthropic-beta': req.headers.get('anthropic-beta') ?? '',
+          })
           return new Response(makeSyntheticAnthropicStream(), {
             status: 200,
             headers: {
@@ -110,9 +116,15 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
               text: '[sonnet-5-5] summarize a short trip plan',
               maxLength: 64,
             })
-            return Response.json({ ok: true, capturedRequests })
+            return Response.json({
+              ok: true,
+              capturedRequests,
+              capturedHeaders,
+            })
           }
 
+          const reasoningOff =
+            new URL(request.url).searchParams.get('reasoning') === 'off'
           for await (const _ of chat({
             threadId: 'anthropic-sonnet-5-5-wire',
             adapter: createAnthropicChat('claude-sonnet-5-5', DUMMY_KEY, {
@@ -128,7 +140,10 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
               }),
             ],
             // The adapter sends the level as output_config.effort.
-            reasoning: 'medium',
+            // `off` sends thinking.type `between_tools` and ignores summary.
+            reasoning: reasoningOff
+              ? { level: 'off', summary: false }
+              : 'medium',
             modelOptions: { max_tokens: 1024 },
           })) {
             // Drain the stream.
@@ -138,10 +153,11 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
             ok: false,
             error: error instanceof Error ? error.message : String(error),
             capturedRequests,
+            capturedHeaders,
           })
         }
 
-        return Response.json({ ok: true, capturedRequests })
+        return Response.json({ ok: true, capturedRequests, capturedHeaders })
       },
     },
   },

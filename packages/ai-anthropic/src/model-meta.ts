@@ -58,6 +58,20 @@ const EFFORT_NONE_LOW_TO_MAX = {
   },
   budget: false,
 } as const
+// `off` is not an effort. The mapper sends `thinking: { type: 'between_tools' }`.
+// `{ type: 'disabled' }` is a 400 on this model. `between_tools` takes no
+// other thinking field, and it is a 400 at `xhigh` or `max`.
+const SONNET_5_5_REASONING = {
+  levels: {
+    off: 'between_tools',
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    xhigh: 'xhigh',
+    max: 'max',
+  },
+  budget: false,
+} as const
 
 interface ModelMeta<
   TProviderOptions = unknown,
@@ -711,8 +725,8 @@ const CLAUDE_OPUS_5_5 = {
 // Claude Sonnet 5.5: adaptive thinking is the default. `{type: 'disabled'}`
 // and the manual `{type: 'enabled', budget_tokens}` shape return a 400, and
 // so do non-default sampling parameters (`temperature`, `top_p`, `top_k`).
-// Its provider options therefore use the adaptive-only thinking shape and
-// `max_tokens` without the sampling knobs.
+// `reasoning: 'off'` sends `{type: 'between_tools'}` with no other thinking
+// field. Its provider options use `max_tokens` without the sampling knobs.
 const CLAUDE_SONNET_5_5 = {
   name: 'claude-sonnet-5-5',
   id: 'claude-sonnet-5-5',
@@ -745,7 +759,7 @@ const CLAUDE_SONNET_5_5 = {
       normal: 10,
     },
   },
-  reasoning: EFFORT_LOW_TO_MAX,
+  reasoning: SONNET_5_5_REASONING,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
     AnthropicContainerOptions &
