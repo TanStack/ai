@@ -200,6 +200,16 @@ describe('Anthropic chat({ reasoning }) request shape', () => {
     expect(withFallback.betas).toEqual(['server-side-fallback-2026-07-01'])
   })
 
+  it.each([true, false])(
+    'claude-sonnet-5-5: off sends between_tools alone (summary %s)',
+    async (summary) => {
+      const body = await send('claude-sonnet-5-5', { level: 'off', summary })
+      expect(body.thinking).toEqual({ type: 'between_tools' })
+      expect(body).not.toHaveProperty('output_config')
+      expect(body.betas ?? []).not.toContain(BINDING_BETA)
+    },
+  )
+
   it('an anthropic-beta request header keeps the binding beta', async () => {
     // The SDK lets a request header replace its `betas` header. Without the
     // binding beta, Anthropic rejects `thinking.block_binding` with a 400.

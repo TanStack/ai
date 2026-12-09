@@ -47,6 +47,20 @@ const EFFORT_LOW_TO_MAX = {
   },
   budget: false,
 } as const
+// Claude Sonnet 5.5 refuses `thinking: disabled`. Its lowest setting,
+// `between_tools`, skips thinking before the reply. Progress updates between
+// tool calls can still come back as thinking blocks.
+const EFFORT_BETWEEN_TOOLS_LOW_TO_MAX = {
+  levels: {
+    off: 'between_tools',
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    xhigh: 'xhigh',
+    max: 'max',
+  },
+  budget: false,
+} as const
 const EFFORT_NONE_LOW_TO_MAX = {
   levels: {
     off: 'none',
@@ -61,17 +75,7 @@ const EFFORT_NONE_LOW_TO_MAX = {
 // `off` is not an effort. The mapper sends `thinking: { type: 'between_tools' }`.
 // `{ type: 'disabled' }` is a 400 on this model. `between_tools` takes no
 // other thinking field, and it is a 400 at `xhigh` or `max`.
-const SONNET_5_5_REASONING = {
-  levels: {
-    off: 'between_tools',
-    low: 'low',
-    medium: 'medium',
-    high: 'high',
-    xhigh: 'xhigh',
-    max: 'max',
-  },
-  budget: false,
-} as const
+const SONNET_5_5_REASONING = EFFORT_BETWEEN_TOOLS_LOW_TO_MAX
 
 interface ModelMeta<
   TProviderOptions = unknown,

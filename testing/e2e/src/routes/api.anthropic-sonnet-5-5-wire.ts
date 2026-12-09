@@ -13,8 +13,9 @@ const DUMMY_KEY = 'sk-ant-e2e-test-dummy-key'
  *
  * The route sets `reasoning: 'medium'`, and the companion spec asserts that
  * the adapter sends it as `output_config.effort` in the Messages request.
- * `?reasoning=off` sends `thinking: { type: 'between_tools' }` with
- * `summary: false`, and no thinking-binding beta.
+ * `?reasoning=off` sends `off` with `summary: false` instead, which the
+ * adapter sends as `thinking: { type: 'between_tools' }` alone, and no
+ * thinking-binding beta.
  *
  * A custom `fetch` captures the outgoing request and answers with a synthetic
  * Claude SSE stream, so the run finishes without a real Anthropic key or an
@@ -77,12 +78,14 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
       POST: async ({ request }) => {
         const capturedRequests: Array<Record<string, unknown> | null> = []
         const capturedHeaders: Array<Record<string, string>> = []
+        const capturedBetaHeaders: Array<string | null> = []
 
         /** Records the outgoing request and answers with the synthetic stream. */
         const capturingFetch: typeof fetch = async (input, init) => {
           const req =
             input instanceof Request ? input : new Request(input, init)
           const rawBody = await req.text()
+          capturedBetaHeaders.push(req.headers.get('anthropic-beta'))
           capturedRequests.push(
             rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : null,
           )
@@ -97,6 +100,8 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
             },
           })
         }
+
+        const off = new URL(request.url).searchParams.get('reasoning') === 'off'
 
         try {
           // `?activity=summarize`: this model rejects sampling, so the
@@ -120,11 +125,11 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
               ok: true,
               capturedRequests,
               capturedHeaders,
+              capturedBetaHeaders,
             })
           }
 
-          const reasoningOff =
-            new URL(request.url).searchParams.get('reasoning') === 'off'
+          const reasoningOff = off
           for await (const _ of chat({
             threadId: 'anthropic-sonnet-5-5-wire',
             adapter: createAnthropicChat('claude-sonnet-5-5', DUMMY_KEY, {
@@ -154,10 +159,16 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
             error: error instanceof Error ? error.message : String(error),
             capturedRequests,
             capturedHeaders,
+            capturedBetaHeaders,
           })
         }
 
-        return Response.json({ ok: true, capturedRequests, capturedHeaders })
+        return Response.json({
+          ok: true,
+          capturedRequests,
+          capturedHeaders,
+          capturedBetaHeaders,
+        })
       },
     },
   },

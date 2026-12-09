@@ -48,10 +48,12 @@ export interface AnthropicThinkingFields {
 
 /**
  * The thinking fields for `chat({ reasoning })`:
- * - `off`: thinking disabled, or `between_tools` when that is the model's
- *   value for `off` (`claude-sonnet-5-5`). That object has no other field.
- *   A model that cannot stop thinking never gets here, because the clamp
- *   moves `off` to its lowest level.
+ * - `off`: thinking disabled. A model that cannot stop thinking never gets
+ *   here, because the clamp moves `off` to its lowest level.
+ * - `off` on a model whose `off` is `between_tools` (`claude-sonnet-5-5`):
+ *   that type alone. `between_tools` rejects `display`, `budget_tokens`, and
+ *   `block_binding`. It takes no other thinking field and no effort, so the
+ *   request runs at the API's default effort (`high`).
  * - a budget model without adaptive thinking, or a request with
  *   `budgetTokens`: `thinking.type: 'enabled'` with the budget (pi's table
  *   when the request sets none).
@@ -65,13 +67,11 @@ export function anthropicThinking(
 ): AnthropicThinkingFields {
   const resolved = resolveReasoning(request, reasoning)
   if (!resolved || !reasoning) return {}
-  if (resolved.level === 'off') {
+  if (resolved.value === 'between_tools') {
     // `between_tools` rejects `display`, `budget_tokens`, and `block_binding`.
-    if (resolved.value === 'between_tools') {
-      return { thinking: { type: 'between_tools' } }
-    }
-    return { thinking: { type: 'disabled' } }
+    return { thinking: { type: 'between_tools' } }
   }
+  if (resolved.level === 'off') return { thinking: { type: 'disabled' } }
   const budgetOnly =
     reasoning.budget &&
     (resolved.budgetTokens !== undefined || !ADAPTIVE_THINKING.test(model))
