@@ -6636,25 +6636,38 @@ class TextEngine<
     void
   > {
     let pending = generator.next()
-    while (true) {
-      const next = yield* this.runWhileYielding(pending)
-      if (next.done) {
-        const childUsage = (
-          this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
-        )[CHILD_USAGE]
-        for (const info of childUsage?.splice(0) ?? []) {
-          yield* this.runWhileYielding(
-            this.middlewareRunner.runOnSubagentUsage(
-              this.middlewareCtx,
-              info,
-            ),
-          )
+    let toolError: unknown
+    let doneValue: ExecuteToolCallsResult | undefined
+    try {
+      while (true) {
+        const next = yield* this.runWhileYielding(pending)
+        if (next.done) {
+          doneValue = next.value
+          break
         }
-        return next.value
+        yield* this.pipeThroughMiddleware(next.value)
+        pending = generator.next()
       }
-      yield* this.pipeThroughMiddleware(next.value)
-      pending = generator.next()
+    } catch (error) {
+      toolError = error
     }
+    const childUsage = (
+      this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
+    )[CHILD_USAGE]
+    try {
+      for (const info of childUsage?.splice(0) ?? []) {
+        yield* this.runWhileYielding(
+          this.middlewareRunner.runOnSubagentUsage(
+            this.middlewareCtx,
+            info,
+          ),
+        )
+      }
+    } catch (error) {
+      if (toolError === undefined) throw error
+    }
+    if (toolError !== undefined) throw toolError
+    return doneValue!
   }
 
   private createCustomEventChunk(

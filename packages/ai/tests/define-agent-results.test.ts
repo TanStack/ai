@@ -614,6 +614,34 @@ describe('child usage', () => {
     },
   )
 
+  it('gives the parent middleware the usage when onAfterToolCall throws', async () => {
+    const onSubagentUsage = vi.fn()
+    const onAfterToolCall = vi.fn(() => {
+      throw new Error('after hook failed')
+    })
+
+    await expect(
+      collectChunks(
+        chat({
+          adapter: parentCalling(agents.stream.name).adapter,
+          messages: [{ role: 'user', content: 'Go' }],
+          threadId: 'thread-p',
+          subagents: { agents: [agents.stream] },
+          middleware: [{ name: 'cost', onAfterToolCall, onSubagentUsage }],
+        }) as AsyncIterable<StreamChunk>,
+      ),
+    ).rejects.toThrow('after hook failed')
+
+    expect(onSubagentUsage).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        subagentRunId: expect.any(String),
+        name: 'researcher',
+        usage: expect.objectContaining({ totalTokens: 12, cost: 0.25 }),
+      },
+    )
+  })
+
   it('counts the usage when a host onUsage hook throws', async () => {
     const researcher = defineAgent({
       name: 'researcher',
