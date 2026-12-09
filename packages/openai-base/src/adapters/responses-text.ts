@@ -842,6 +842,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     let responseCompleted = false
     // A refusal is reported once the terminal event brings the usage.
     let refusal: string | undefined
+    // GPT-5.x can send a `commentary` message before the `final_answer`
+    // message. Its text is not part of the structured output.
+    const commentaryItemIds = new Set<string>()
 
     const closeReasoning = function* (this: {
       name: string
@@ -974,7 +977,17 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           continue
         }
 
+        if (
+          chunk.type === 'response.output_item.added' &&
+          chunk.item.type === 'message' &&
+          chunk.item.phase === 'commentary'
+        ) {
+          commentaryItemIds.add(chunk.item.id)
+          continue
+        }
+
         if (chunk.type === 'response.output_text.delta') {
+          if (commentaryItemIds.has(chunk.item_id)) continue
           const raw = (chunk as { delta?: unknown }).delta
           const textDelta = Array.isArray(raw)
             ? raw.join('')
@@ -1450,6 +1463,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       observedItemTypes.add(item.type)
       if (item.type === 'message') {
         sawMessageItem = true
+        // A `commentary` message (GPT-5.x) is not part of the answer.
+        if (item.phase === 'commentary') continue
         for (const part of item.content) {
           // Cast off the discriminated union before the type discrimination
           // so future SDK variants (e.g. `output_audio`, `output_image`) hit
@@ -1526,6 +1541,14 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         this.makeStructuredOutputCompatibleWithMap(schema, required),
     )
     let accumulatedContent = ''
+
+    // GPT-5.x can send a `commentary` message before the `final_answer`
+    // message. In structured output, the commentary text is not part of the
+    // answer. Normal chat keeps it as a visible preamble.
+    const structuredOutput = Boolean(options.outputSchema)
+    const commentaryItemIds = new Set<string>()
+    const isCommentaryMessage = (item: ResponseOutputItem) =>
+      structuredOutput && item.type === 'message' && item.phase === 'commentary'
 
     // Track if we've been streaming deltas to avoid duplicating content from done events
     let hasStreamedContentDeltas = false
@@ -1713,7 +1736,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       responseOutput: Array<ResponseOutputItem>,
     ): Generator<AdapterYieldChunk> {
       const terminalText = responseOutput
-        .flatMap((item) => (item.type === 'message' ? item.content : []))
+        .flatMap((item) =>
+          item.type === 'message' && !isCommentaryMessage(item)
+            ? item.content
+            : [],
+        )
         .filter((part) => part.type === 'output_text')
         .map((part) => part.text)
         .join('')
@@ -2213,7 +2240,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
         // Handle output text deltas (token-by-token streaming)
         // response.output_text.delta provides incremental text updates
-        if (chunk.type === 'response.output_text.delta' && chunk.delta) {
+        if (
+          chunk.type === 'response.output_text.delta' &&
+          chunk.delta &&
+          !commentaryItemIds.has(chunk.item_id)
+        ) {
           // Delta can be an array of strings or a single string
           const textDelta = Array.isArray(chunk.delta)
             ? chunk.delta.join('')
@@ -2294,6 +2325,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         // handle content_part added events for text, reasoning and refusals
         if (chunk.type === 'response.content_part.added') {
           const contentPart = chunk.part
+          if (
+            contentPart.type === 'output_text' &&
+            commentaryItemIds.has(chunk.item_id)
+          ) {
+            continue
+          }
           // The Responses API can announce a text part with an empty
           // placeholder before putting the actual text only on the completed
           // response. An empty placeholder is not streamed content and must
@@ -2347,6 +2384,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
         if (chunk.type === 'response.content_part.done') {
           const contentPart = chunk.part
+          if (
+            contentPart.type === 'output_text' &&
+            commentaryItemIds.has(chunk.item_id)
+          ) {
+            continue
+          }
 
           // Skip emitting chunks for content parts that we've already streamed via deltas
           // The done event is just a completion marker, not new content
@@ -2403,6 +2446,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         // handle output_item.added to capture function call metadata (name)
         if (chunk.type === 'response.output_item.added') {
           const item = chunk.item
+          if (item.type === 'message' && isCommentaryMessage(item)) {
+            commentaryItemIds.add(item.id)
+          }
           if (item.type === 'web_search_call') {
             recordProviderWebSearchCall(item, chunk.output_index)
           }
@@ -2913,7 +2959,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           // model that sends a phase gets them: an OpenAI-compatible server
           // keeps the plain-text replay.
           const answers = responseOutput.flatMap((item) =>
-            item.type === 'message' && item.id
+            item.type === 'message' && item.id && !isCommentaryMessage(item)
               ? [
                   {
                     id: item.id,
