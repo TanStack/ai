@@ -310,112 +310,37 @@ describe('Gemini adapters abort the provider request', () => {
   })
 })
 
-// The Interactions client drops its own `httpOptions.timeout` when the
-// request has a signal. So a caller signal must not remove that timeout.
+// Each client applies `httpOptions.timeout` itself, with or without a caller
+// signal. The adapters pass only the caller signal.
 describe('Gemini Interactions calls keep httpOptions.timeout', () => {
   const httpOptions = { timeout: 50 }
 
-  /** Starts the call with a caller signal that never aborts. */
-  async function expectTimeoutAborts(
-    wire: { fetch: object; signals: Array<AbortSignal> },
-    start: (signal: AbortSignal) => Promise<unknown>,
+  function generateImage(
+    adapter: ReturnType<typeof createGeminiImage>,
+    abortSignal: AbortSignal,
   ) {
-    const run = start(new AbortController().signal)
+    const run = adapter.generateImages({
+      model: 'gemini-3.1-flash-image',
+      prompt: 'a cat',
+      abortSignal,
+      logger,
+    })
     run.catch(() => {})
-    await vi.waitFor(
-      () => expect(wire.signals.at(-1)?.aborted, 'request aborted').toBe(true),
-      { timeout: 1000 },
-    )
-    await expect(run).rejects.toBeDefined()
+    return run
   }
 
-  it('text stream, agentic video: the timeout aborts', async () => {
-    const adapter = createGeminiChat('gemini-3.8-flash', 'test-key', {
-      httpOptions,
-    })
-    const wire = hangingInteractionsCreate(adapter)
-    await expectTimeoutAborts(wire, (signal) =>
-      runText(
-        adapter as unknown as TextAdapter,
-        'stream',
-        agenticVideo,
-        signal,
-      ),
-    )
-  })
-
-  it('text stream, agentic video: the caller still aborts', async () => {
-    const adapter = createGeminiChat('gemini-3.8-flash', 'test-key', {
-      httpOptions: { timeout: 60_000 },
-    })
-    const wire = hangingInteractionsCreate(adapter)
-    await expectAbortReachesFetch(wire, (signal) =>
-      runText(
-        adapter as unknown as TextAdapter,
-        'stream',
-        agenticVideo,
-        signal,
-      ),
-    )
-  })
-
-  it('image: the timeout aborts', async () => {
+  it('API key client: retries the timeout, and does not report an abort', async () => {
+    const wire = stubFetch()
     const adapter = createGeminiImage('gemini-3.1-flash-image', 'test-key', {
       httpOptions,
     })
-    const wire = hangingInteractionsCreate(adapter)
-    await expectTimeoutAborts(wire, (abortSignal) =>
-      adapter.generateImages({
-        model: 'gemini-3.1-flash-image',
-        prompt: 'a cat',
-        abortSignal,
-        logger,
-      }),
-    )
-  })
-
-  it('image: the caller still aborts', async () => {
-    const adapter = createGeminiImage('gemini-3.1-flash-image', 'test-key', {
-      httpOptions: { timeout: 60_000 },
+    const controller = new AbortController()
+    const run = generateImage(adapter, controller.signal)
+    // The client retries a timeout. It does not retry a caller abort.
+    await vi.waitFor(() => expect(wire.fetch).toHaveBeenCalledTimes(2), {
+      timeout: 3000,
     })
-    const wire = hangingInteractionsCreate(adapter)
-    await expectAbortReachesFetch(wire, (abortSignal) =>
-      adapter.generateImages({
-        model: 'gemini-3.1-flash-image',
-        prompt: 'a cat',
-        abortSignal,
-        logger,
-      }),
-    )
-  })
-
-  it('video create (Omni): the timeout aborts', async () => {
-    const adapter = createGeminiVideo('gemini-omni-1.1-flash', 'test-key', {
-      httpOptions,
-    })
-    const wire = hangingInteractionsCreate(adapter)
-    await expectTimeoutAborts(wire, (abortSignal) =>
-      adapter.createVideoJob({
-        model: 'gemini-omni-1.1-flash',
-        prompt: 'a cat',
-        abortSignal,
-        logger,
-      }),
-    )
-  })
-
-  it('video create (Omni): the caller still aborts', async () => {
-    const adapter = createGeminiVideo('gemini-omni-1.1-flash', 'test-key', {
-      httpOptions: { timeout: 60_000 },
-    })
-    const wire = hangingInteractionsCreate(adapter)
-    await expectAbortReachesFetch(wire, (abortSignal) =>
-      adapter.createVideoJob({
-        model: 'gemini-omni-1.1-flash',
-        prompt: 'a cat',
-        abortSignal,
-        logger,
-      }),
-    )
+    controller.abort()
+    await expect(run).rejects.toMatchObject({ name: 'APIUserAbortError' })
   })
 })

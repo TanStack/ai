@@ -8,7 +8,6 @@ import {
   createGeminiClient,
   generateId,
   getGeminiApiKeyFromEnv,
-  withHttpTimeout,
 } from '../utils'
 import { buildGeminiInteractionsUsage } from '../usage'
 import {
@@ -97,7 +96,6 @@ export class GeminiImageAdapter<
   }
 
   private readonly client: GeminiClient
-  private readonly timeoutMs: number | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiImageConfig,
@@ -105,7 +103,6 @@ export class GeminiImageAdapter<
   ) {
     super(model, { ...config, defaultModelOptions })
     this.client = createGeminiClient(config)
-    this.timeoutMs = config.httpOptions?.timeout
   }
 
   async generateImages(
@@ -227,9 +224,10 @@ export class GeminiImageAdapter<
       })
     }
 
-    const signal = withHttpTimeout(options.abortSignal, this.timeoutMs)
-    const interaction = signal
-      ? await this.client.interactions.create(request, { signal })
+    const interaction = options.abortSignal
+      ? await this.client.interactions.create(request, {
+          signal: options.abortSignal,
+        })
       : await this.client.interactions.create(request)
 
     return this.transformInteractionResponse(
