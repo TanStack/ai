@@ -4,6 +4,7 @@ import {
   MCPManager,
   mergeMcpContextIntoMessages,
 } from '../src/activities/chat/mcp/manager'
+import { mcpPromptToMessages } from '../src/activities/chat/mcp/prompt-messages'
 import { mcpResourceToContentPart } from '../src/activities/chat/mcp/resource-parts'
 import {
   executeServerTool,
@@ -683,6 +684,36 @@ describe('mcpResourceToContentPart (internal)', () => {
     expect((part as { type: 'text'; content: string }).content).toBe(
       '[binary resource file:///img.png]',
     )
+  })
+
+  it('treats a PDF mime parameter as application/pdf', () => {
+    const part = mcpResourceToContentPart({
+      uri: 'file:///doc.pdf',
+      mimeType: 'application/pdf;charset=binary',
+      blob: 'cGRm',
+    })
+    expect(part).toMatchObject({
+      type: 'document',
+      source: { mimeType: 'application/pdf' },
+    })
+  })
+
+  it('uses the placeholder when a block has no text and no blob', () => {
+    const part = mcpResourceToContentPart({ uri: 'file:///unknown' })
+    expect(part).toEqual({
+      type: 'text',
+      content: '[binary resource file:///unknown]',
+    })
+  })
+})
+
+describe('mcpPromptToMessages (internal)', () => {
+  it('throws when a prompt message is not text', () => {
+    expect(() =>
+      mcpPromptToMessages({
+        messages: [{ role: 'user', content: { type: 'image' } }],
+      }),
+    ).toThrow(/no text/)
   })
 })
 

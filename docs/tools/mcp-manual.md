@@ -224,9 +224,10 @@ const stream = chat({
 | Has a `blob` + `image/*` | `{ type: 'image', source: { type: 'data', ... } }` |
 | Has a `blob` + `audio/*` | `{ type: 'audio', source: { type: 'data', ... } }` |
 | Has a `blob` + `text/*` | `{ type: 'text', content: decoded }` |
-| Has a `blob` + PDF | `{ type: 'document', source: { type: 'data', ... } }` |
-| Has a `blob` without a known mime | text placeholder (or `onReject: 'omit' \| 'throw'`) |
-| Anything else | `{ type: 'text', content: JSON.stringify(content) }` |
+| Has a `blob` whose type is `application/pdf` | `{ type: 'document', source: { type: 'data', ... } }` |
+| No `text` field, or a blob with an unknown type | text placeholder, or `onReject: 'omit'` or `'throw'` |
+
+A parameter after `;` is ignored, so `application/pdf;charset=binary` is a PDF.
 
 To attach resources inside `chat({ mcp })` without this manual step, see [Attach MCP resources and prompts](./mcp-context).
 
@@ -303,7 +304,7 @@ export const Route = createFileRoute('/api/chat')({
 |---|---|
 | `role === 'assistant'` | `{ role: 'assistant', content: text }` |
 | Any other role | `{ role: 'user', content: text }` |
-| Content that is not text | `content` is the `JSON.stringify` output |
+| Content that is not text | throws `MCP prompt message has no text` |
 
 ## Send request context
 

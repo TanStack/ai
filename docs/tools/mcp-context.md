@@ -74,6 +74,8 @@ Default `max` is `8`.
 | `application/pdf` | document |
 | missing or other | text placeholder (or omit / throw) |
 
+A parameter after `;` is ignored, so `application/pdf;charset=binary` is a PDF.
+
 Control size and reject policy:
 
 ```ts

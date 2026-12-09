@@ -35,10 +35,13 @@ describe('mcpResourceToContentPart', () => {
   it('converts a PDF blob to a DocumentPart', () => {
     const part = mcpResourceToContentPart({
       uri: 'file:///doc.pdf',
-      mimeType: 'application/pdf',
+      mimeType: 'application/pdf;charset=binary',
       blob: 'cGRm',
     })
-    expect(part?.type).toBe('document')
+    expect(part).toMatchObject({
+      type: 'document',
+      source: { type: 'data', mimeType: 'application/pdf' },
+    })
   })
 
   it('decodes a text/* blob to a TextPart', () => {
@@ -75,7 +78,11 @@ describe('mcpResourceToContentPart', () => {
 
   it('omits rejected blobs when onReject is omit', () => {
     const part = mcpResourceToContentPart(
-      { uri: 'file:///x.bin', blob: 'abc', mimeType: 'application/octet-stream' },
+      {
+        uri: 'file:///x.bin',
+        blob: 'abc',
+        mimeType: 'application/octet-stream',
+      },
       { onReject: 'omit' },
     )
     expect(part).toBeNull()
@@ -102,16 +109,15 @@ describe('mcpResourceToContentPart', () => {
     expect(part?.type).toBe('text')
   })
 
-  it('falls back to JSON.stringify for unknown content', () => {
-    const input = {
+  it('uses the placeholder when a block has no text and no blob', () => {
+    const part = mcpResourceToContentPart({
       uri: 'file:///unknown',
       mimeType: 'application/octet-stream',
-    }
-    const part = mcpResourceToContentPart(input)
-    expect(part?.type).toBe('text')
-    expect((part as { type: 'text'; content: string }).content).toBe(
-      JSON.stringify(input),
-    )
+    })
+    expect(part).toEqual({
+      type: 'text',
+      content: '[binary resource file:///unknown]',
+    })
   })
 })
 

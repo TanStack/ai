@@ -83,7 +83,7 @@ export function mcpResourceToContentPart(
   if (typeof content.blob === 'string') {
     const mime =
       typeof content.mimeType === 'string'
-        ? content.mimeType.toLowerCase()
+        ? content.mimeType.split(';')[0].trim().toLowerCase()
         : ''
     if (decodedByteLength(content.blob) > maxBytes) {
       return reject(content.uri, 'over maxBytes', onReject)
@@ -111,8 +111,5 @@ export function mcpResourceToContentPart(
     )
   }
 
-  return {
-    type: 'text',
-    content: JSON.stringify(content),
-  }
+  return reject(content.uri, 'no text or blob', onReject)
 }
