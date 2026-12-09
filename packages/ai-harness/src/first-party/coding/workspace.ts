@@ -150,9 +150,10 @@ export interface OutsideAccess {
 interface SessionAccess {
   access?: OutsideAccess
   /**
-   * The working folder when `permissions()` saw each path of a call, by the
-   * path text, until the call runs. `check` refuses a path that needs an
-   * approval when `here` resolves the same text to another file.
+   * The working folder when `permissions()` first saw each path, by the
+   * path text, until the turn ends or the folder changes. `check` refuses a
+   * path that needs an approval when `here` resolves the same text to
+   * another file.
    */
   asked?: Map<string, string | undefined>
   hooks?: () => ReadonlyArray<WorkspaceHooks>
@@ -564,6 +565,9 @@ function bindTools(
     const targetChanged = paths.relative(askedFull, full) !== ''
     if (isSame && !isLinkOut && !targetChanged) return
     if (targetChanged) {
+      // Forget the folder, so the next call asks at the new one. Until
+      // then it stays: another call with the same path can still wait.
+      session.asked?.delete(path)
       throw new Error(
         `The working folder changed after the permission rules saw "${path}", so it names another file now. Nobody approved that file. Make the call again.`,
       )
@@ -581,14 +585,6 @@ function bindTools(
   // The boundary check uses real paths, so a link inside the workspace that
   // leads out of it counts as outside. The tools work on the resolved path.
   const reach: ToolEnv['reach'] = async (path, tool) => {
-    try {
-      return await reachChecked(path, tool)
-    } finally {
-      // The call ran or was refused: the next call asks again.
-      session.asked?.delete(path)
-    }
-  }
-  const reachChecked = async (path: string, tool: string) => {
     const full = paths.resolve(here(), path)
     const located = await locate(full)
     await check(path, tool, full, located)
