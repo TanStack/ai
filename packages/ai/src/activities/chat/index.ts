@@ -212,6 +212,7 @@ import type {
   InterruptResolutionCollection,
   SandboxFileHookEvent,
   StructuredOutputMiddlewareConfig,
+  SubagentUsageInfo,
 } from './middleware/types'
 import { provideGenericInterruptDefinitionRegistry } from './middleware/generic-interrupts'
 import type { CheckCoverage } from './middleware/builder'
@@ -284,6 +285,8 @@ const MAX_MODEL_ERROR_RETRIES = 2
 
 /** Resume entries a subagent tool call owns. The parent run skips them. */
 const CHILD_RESUME_IDS = Symbol('tanstack.ai.childResumeIds')
+/** What the child runs of the last tool phase spent. The engine empties it. */
+const CHILD_USAGE = Symbol('tanstack.ai.childUsage')
 
 /**
  * A durable resume check that `withPersistence` leaves on the init config.
@@ -6635,7 +6638,18 @@ class TextEngine<
     let pending = generator.next()
     while (true) {
       const next = yield* this.runWhileYielding(pending)
-      if (next.done) return next.value
+      if (next.done) {
+        const childUsage = (
+          this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
+        )[CHILD_USAGE]
+        for (const info of childUsage?.splice(0) ?? []) {
+          await this.middlewareRunner.runOnSubagentUsage(
+            this.middlewareCtx,
+            info,
+          )
+        }
+        return next.value
+      }
       yield* this.pipeThroughMiddleware(next.value)
       pending = generator.next()
     }
@@ -7097,6 +7111,7 @@ async function* streamTextChunks(
       }
     }
     const sink = createSubagentSink()
+    const childUsage: Array<SubagentUsageInfo> = []
     const calls = subagentCallMessages(
       new Set(bag.agents.map((agent: DefinedAgent) => agent.name)),
     )
@@ -7118,6 +7133,7 @@ async function* streamTextChunks(
       }),
       ...(turn && { turn }),
       sink,
+      onUsage: (info) => void childUsage.push(info),
     })
     yield* streamWithChildUsage(
       runChatEngine(
@@ -7125,6 +7141,8 @@ async function* streamTextChunks(
           ...options,
           threadId,
           runId,
+          // A spread, as for CHILD_RESUME_IDS: the key is not a public option.
+          ...{ [CHILD_USAGE]: childUsage },
           ...(turn && {
             [CHILD_RESUME_IDS]: new Set(
               turn.children.flatMap((child) =>
