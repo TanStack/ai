@@ -2,7 +2,7 @@
 title: Code Mode Isolate Drivers
 id: code-mode-isolates
 order: 4
-description: "Pick the sandbox that runs Code Mode for your server: Node isolated-vm, QuickJS WASM, QuickJS on Bun, Cloudflare Workers, Daytona, or E2B."
+description: "Pick the sandbox that runs Code Mode for your server: Node isolated-vm, QuickJS WASM, QuickJS on Bun, a child process, Cloudflare Workers, Daytona, or E2B."
 keywords:
   - tanstack ai
   - code mode
@@ -10,6 +10,7 @@ keywords:
   - isolated-vm
   - quickjs
   - quickjs-bun
+  - child process
   - bun
   - bun:ffi
   - cloudflare workers
@@ -30,6 +31,7 @@ An isolate driver is that sandbox. All drivers have the same `IsolateDriver` sha
 | Node.js | `createNodeIsolateDriver()` | `@tanstack/ai-isolate-node` |
 | Bun | `createQuickJSBunIsolateDriver()` | `@tanstack/ai-isolate-quickjs-bun` |
 | A browser, the edge, or anywhere without native addons | `createQuickJSIsolateDriver()` | `@tanstack/ai-isolate-quickjs` |
+| Node.js, when a hang or a crash in the code must not touch your server | `createProcessIsolateDriver()` | `@tanstack/ai-isolate-process` |
 | Any server, with code that runs on Cloudflare | `createCloudflareIsolateDriver()` | `@tanstack/ai-isolate-cloudflare` |
 | Any server, with code that runs in a full Linux sandbox | `createDaytonaIsolateDriver()` or `createE2BIsolateDriver()` | `@tanstack/ai-isolate-daytona` or `@tanstack/ai-isolate-e2b` |
 
@@ -49,15 +51,15 @@ Nothing else in your route changes.
 
 ## Compare the drivers
 
-|                      | Node (`isolated-vm`)     | QuickJS (WASM)              | QuickJS Bun (`bun:ffi`)  | Cloudflare Workers             | Daytona                            | E2B |
-| -------------------- | ------------------------ | --------------------------- | ------------------------ | ------------------------------ | ---------------------------------- | --- |
-| **Best for**         | Node.js servers          | Browsers, edge, portability | Bun servers              | Edge deployments on Cloudflare | Full remote Linux sandboxes        | Remote E2B sandboxes |
-| **Speed**            | Fast (V8 JIT)            | Slower (interpreted)        | Fast (native QuickJS)    | Fast (V8 on Cloudflare edge)   | Fast (native runtime, remote call) | Fast (native Node, remote call) |
-| **Native deps**      | Yes (C++ addon)          | None                        | None (TinyCC at runtime) | None                           | None                               | None |
-| **Runs in a browser** | No                      | Yes                         | No (Bun only)            | N/A                            | No                                 | No |
-| **Memory limit**     | Yes                      | Yes                         | Yes                      | N/A                            | No                                 | Yes |
-| **Stack size limit** | N/A                      | Yes                         | Yes                      | N/A                            | N/A                                | N/A |
-| **Setup**            | `pnpm add`               | `pnpm add`                  | `bun add`                | Deploy a Worker first          | Create or pass a Daytona sandbox   | Create or pass an E2B sandbox |
+|                      | Node (`isolated-vm`)     | QuickJS (WASM)              | QuickJS Bun (`bun:ffi`)  | Cloudflare Workers             | Daytona                            | E2B | Child process (QuickJS) |
+| -------------------- | ------------------------ | --------------------------- | ------------------------ | ------------------------------ | ---------------------------------- | --- | ------------------------ |
+| **Best for**         | Node.js servers          | Browsers, edge, portability | Bun servers              | Edge deployments on Cloudflare | Full remote Linux sandboxes        | Remote E2B sandboxes | Servers that run code from many users |
+| **Speed**            | Fast (V8 JIT)            | Slower (interpreted)        | Fast (native QuickJS)    | Fast (V8 on Cloudflare edge)   | Fast (native runtime, remote call) | Fast (native Node, remote call) | Starts a process for each run (a warm process removes most of the cost) |
+| **Native deps**      | Yes (C++ addon)          | None                        | None (TinyCC at runtime) | None                           | None                               | None | None |
+| **Runs in a browser** | No                      | Yes                         | No (Bun only)            | N/A                            | No                                 | No | No |
+| **Memory limit**     | Yes                      | Yes                         | Yes                      | N/A                            | No                                 | Yes | Yes |
+| **Stack size limit** | N/A                      | Yes                         | Yes                      | N/A                            | N/A                                | N/A | Yes |
+| **Setup**            | `pnpm add`               | `pnpm add`                  | `bun add`                | Deploy a Worker first          | Create or pass a Daytona sandbox   | Create or pass an E2B sandbox | `pnpm add` |
 
 ## Node.js driver
 
@@ -149,7 +151,7 @@ octane: @tanstack/ai-isolate-quickjs-bun
 
 <!-- ::end:tabs -->
 
-The driver needs Bun 1.3.14 or later. On Node.js, it throws an error when it creates a context, so use the Node or QuickJS WASM driver there. On Windows, set the `QUICKJS_BUN_NATIVE_LIBRARY` environment variable to a prebuilt QuickJS dynamic library.
+The driver needs Bun 1.4.0 or later. On Node.js, it throws an error when it creates a context, so use the Node or QuickJS WASM driver there. On Windows, set the `QUICKJS_BUN_NATIVE_LIBRARY` environment variable to a prebuilt QuickJS dynamic library.
 
 ```typescript
 import { createQuickJSBunIsolateDriver } from '@tanstack/ai-isolate-quickjs-bun'
@@ -240,14 +242,14 @@ The `worker_loader` binding works with `wrangler dev` on the Workers Free plan. 
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai-isolate-daytona @daytona/sdk
-vue: @tanstack/ai-isolate-daytona @daytona/sdk
-solid: @tanstack/ai-isolate-daytona @daytona/sdk
-svelte: @tanstack/ai-isolate-daytona @daytona/sdk
-preact: @tanstack/ai-isolate-daytona @daytona/sdk
-angular: @tanstack/ai-isolate-daytona @daytona/sdk
-vanilla: @tanstack/ai-isolate-daytona @daytona/sdk
-octane: @tanstack/ai-isolate-daytona @daytona/sdk
+react: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+vue: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+solid: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+svelte: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+preact: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+angular: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+vanilla: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+octane: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
 
 <!-- ::end:tabs -->
 
@@ -319,6 +321,84 @@ Your app owns these parts:
 - **Who shares a sandbox.** All executions in one sandbox see the same files and network. Use one sandbox for each user or trusted scope.
 - **Secrets.** The driver sends no API key or server environment into the sandbox.
 
+## Child process driver
+
+`@tanstack/ai-isolate-process` runs each execution in its own Node.js process. The process runs another driver (QuickJS by default). Your tools stay in your server process.
+
+If the code hangs, crashes, or uses too much memory, the driver kills that one process. Your server keeps running.
+
+<!-- ::start:tabs variant="package-manager" mode="install" -->
+
+react: @tanstack/ai-isolate-process
+vue: @tanstack/ai-isolate-process
+solid: @tanstack/ai-isolate-process
+svelte: @tanstack/ai-isolate-process
+preact: @tanstack/ai-isolate-process
+angular: @tanstack/ai-isolate-process
+vanilla: @tanstack/ai-isolate-process
+octane: @tanstack/ai-isolate-process
+
+<!-- ::end:tabs -->
+
+The package needs Node.js 22.14 or later. It installs the QuickJS driver for you.
+
+Create the driver one time and keep it. It keeps a child process ready, so call `close()` when the server shuts down:
+
+```typescript
+import { createProcessIsolateDriver } from '@tanstack/ai-isolate-process'
+
+const driver = createProcessIsolateDriver({
+  timeout: 30_000, // ms
+  poolSize: 1,
+  maxConcurrent: 8,
+  maxToolCalls: 1000,
+})
+
+process.on('SIGTERM', () => {
+  void driver.close().finally(() => process.exit(0))
+})
+```
+
+| Option          | Type                              | Default                            | Description |
+| --------------- | --------------------------------- | ---------------------------------- | ----------- |
+| `engine`        | `{ module, export?, options? }`   | QuickJS                            | The driver that runs the code inside each child process. A package name resolves from `@tanstack/ai-isolate-process`. For any other module, pass a `file:` URL. `options` must be JSON. |
+| `timeout`       | `number`                          | `30000`                            | Longest time for one execution, tool calls included, in ms. It applies only when a context gets no `timeout`. `createCodeMode` always gives one (default `30000`), so set `timeout` on `createCodeMode` instead. |
+| `poolSize`      | `number`                          | `1`                                | Child processes that start ahead of time. A child that is ready saves the start time of a process. |
+| `maxConcurrent` | `number`                          | `8`                                | Most executions at one time. Another execution fails with `ExecutorBusyError`. |
+| `maxToolCalls`  | `number`                          | `1000`                             | Most tool calls in one execution. At the next call, the execution stops with `ToolCallLimitError`. |
+| `linux`         | `{ uidBase, uidCount? }`          | none                               | Run each child under its own Linux user id. See [Code Mode Process Isolation](./code-mode-process-isolation). |
+| `execArgv`      | `string[]`                        | Permission model, 128 MB V8 heap   | Node flags for the child process. Your array replaces the default flags. To keep the permission model, add `--permission` and the `--allow-fs-read` flags yourself. |
+| `executorPath`  | `string`                          | Built in                           | The program that each child process runs. You need it only for a custom executor. |
+
+The `memoryLimit` of `createCodeMode` goes to the engine. On Linux, the driver also stops a child that holds more than `memoryLimit` plus 256 MB.
+
+On macOS and Windows, the driver does not check the memory of the child. Code that gets around the limit of the engine can use about 2 GB until the timeout. There, set a short `timeout` and a low `maxConcurrent`.
+
+The driver does these things for each execution:
+
+- It starts a new child process with an empty environment. No environment variable of your server reaches it. On Windows, Node adds 11 system variables, such as `PATH`, `USERNAME`, and `USERPROFILE`.
+- It runs your tools in your server process. The child sends a tool name and JSON arguments, and gets JSON back. The child gets each tool result, so do not return a secret from a tool.
+- It runs your tools on the event loop of your server. A tool that blocks the event loop also stops the timeout until it returns. Keep tools async.
+- It stops the child 1 second after the `timeout`. This also stops code that the engine cannot interrupt, for example BigInt arithmetic or a regular expression that backtracks without end.
+- It reads at most 32 MB in one message from the child, and checks the shape of each message. A bad message stops the execution.
+- It kills the child when the execution ends. Nothing carries over to the next execution.
+
+The driver turns on the Node.js [permission model](https://nodejs.org/api/permissions.html) in the child. The child can read the engine and its dependencies. It cannot write files or start processes. The permission model is a second line of defense, not a security boundary.
+
+Without the `linux` option, the child runs as the same user as your server. On Linux, a process with the same user can read the environment of your server through `/proc`, and often its memory too. Set `linux` to stop this.
+
+A failed execution has one of these error names:
+
+| Error name              | Meaning |
+| ----------------------- | ------- |
+| `TimeoutError`          | The code ran longer than `timeout`. |
+| `MemoryLimitError`      | The code used more memory than `memoryLimit`, or the child ran out of memory. |
+| `ToolCallLimitError`    | The code made more than `maxToolCalls` tool calls. |
+| `ExecutorBusyError`     | `maxConcurrent` executions were already running. |
+| `ProcessExecutionError` | The child did not start, exited without a result, or broke the message rules. |
+
+Abort and dispose give `AbortError` and `DisposedError`, as in the other drivers.
+
 ## Advanced
 
 ### How the Node driver works
@@ -370,6 +450,24 @@ Because the process does not replay, side effects in the sandbox happen one time
 
 The E2B driver kills the process group on timeout, on `dispose()`, and after each execution. This includes processes that the code started, unless they moved to their own process group (`detached: true`). If the driver cannot confirm the kill after an execution, the result log records it, and the process can still run in the sandbox. `dispose()` does not throw. The sandbox template must have `node`, `setsid`, and `timeout`. The default E2B templates have them.
 
+### How the child process driver works
+
+The driver keeps a child process ready. When an execution starts, the driver sends the code and the names of your tools to the child. The child runs the code in its engine. Each tool call goes back to your server:
+
+```text
+Your server (host)                  Child process
+------------------                  -------------
+Start a child process     ------->  Load the engine, say "ready"
+Send: code + tool names   ------->  Run the code in the engine
+                          <-------  Tool call: name + JSON arguments
+Run the tool locally
+Send the tool result      ------->  Continue from the same point
+                          <-------  Final result
+Kill the child process
+```
+
+The code runs one time, from start to finish. It does not replay. The child never holds a tool, a credential, or an environment variable of your server.
+
 ### The `IsolateDriver` interface
 
 All drivers implement this interface from `@tanstack/ai-code-mode`. Implement it yourself to build a custom driver, for example on Docker or a Deno subprocess:
@@ -405,6 +503,6 @@ interface ExecutionResult<T = unknown> {
 
 Code Mode passes the abort signal of the tool call as `options.signal`. When it aborts, stop the run and return a failure. The built-in drivers do this:
 
-- The Node, Cloudflare, E2B, and QuickJS drivers stop the run at once. After an abort, the Node and QuickJS contexts are disposed, the same as after a timeout.
+- The Node, Cloudflare, E2B, child process, and QuickJS drivers stop the run at once. After an abort, the Node and QuickJS contexts are disposed, the same as after a timeout.
 - The QuickJS on Bun driver stops the run between jobs. The context stays usable.
 - The Daytona driver returns at once and starts no more tool rounds. The Daytona SDK cannot cancel a `codeRun`, so a run that started continues in the sandbox until its `timeout`.

@@ -132,6 +132,27 @@ const CONTENT_FILTER_REASONS = new Set<FinishReason>([
   FinishReason.IMAGE_RECITATION,
 ])
 
+// Finish reasons where Gemini ended the turn without a usable answer (a
+// function call it could not form, or an unsupported language). Ending these
+// as a normal `stop` would make an agent loop stop silently with no output or
+// tool call, so they end the run with a RUN_ERROR. OTHER stays a normal stop.
+const ABNORMAL_FINISH_REASONS = new Map<FinishReason, [string, string]>([
+  [
+    FinishReason.MALFORMED_FUNCTION_CALL,
+    [
+      'malformed_function_call',
+      'The model produced a malformed function call (finishReason MALFORMED_FUNCTION_CALL).',
+    ],
+  ],
+  [
+    FinishReason.LANGUAGE,
+    [
+      'language',
+      'The model stopped because the response used an unsupported language (finishReason LANGUAGE).',
+    ],
+  ],
+])
+
 const DEFAULT_MEDIA_MIME_TYPES = {
   image: 'image/jpeg',
   audio: 'audio/mp3',
@@ -388,7 +409,16 @@ function buildInteractionsInput(
 /**
  * Configuration for Gemini text adapter
  */
-export interface GeminiTextConfig extends GeminiClientConfig {}
+export interface GeminiTextConfig<
+  TModel extends string = string,
+> extends GeminiClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
+}
 
 /**
  * Gemini-specific provider options for text/chat
@@ -470,8 +500,20 @@ export class GeminiTextAdapter<
   private readonly client: GeminiClient
   private readonly timeoutMs: number | undefined
 
-  constructor(config: GeminiTextConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTextConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'
@@ -605,8 +647,26 @@ export class GeminiTextAdapter<
         { signal: withHttpTimeout(options.request?.signal, this.timeoutMs) },
       )
 
-      const text = interaction.output_text ?? ''
       const usage = buildGeminiInteractionsUsage(interaction.usage)
+
+      // Only `completed` and `incomplete` (truncated) carry a result. Report
+      // every other status as an error, not as a successful `stop`.
+      if (
+        interaction.status !== 'completed' &&
+        interaction.status !== 'incomplete'
+      ) {
+        const message = `Gemini Interactions ${interaction.status}: the interaction ended without a usable response.`
+        logger.errors('gemini.interactionsStream non-success status', {
+          source: 'gemini.interactionsStream',
+          status: interaction.status,
+          interactionId: interaction.id,
+          usage,
+        })
+        yield structuredStreamError(options, message, interaction.status, usage)
+        return
+      }
+
+      const text = interaction.output_text ?? ''
       const responseMetadata = {
         tanstack: {
           ...(interaction.id && { responseId: interaction.id }),
@@ -653,7 +713,7 @@ export class GeminiTextAdapter<
         threadId,
         model,
         timestamp: Date.now(),
-        finishReason: 'stop',
+        finishReason: interaction.status === 'incomplete' ? 'length' : 'stop',
         ...(usage && { usage }),
       }
     } catch (error) {
@@ -945,6 +1005,30 @@ export class GeminiTextAdapter<
     >()
     let nextToolIndex = 0
 
+    const emitToolCallEnds = function* (): Generator<AdapterYieldChunk> {
+      for (const [toolCallId, toolCallData] of toolCallMap.entries()) {
+        // Malformed JSON sends no `input`, so core reports the error from
+        // the raw `args`.
+        let parsedInput: unknown
+        try {
+          const parsed = JSON.parse(toolCallData.args)
+          parsedInput = parsed && typeof parsed === 'object' ? parsed : {}
+        } catch {
+          // Keep `parsedInput` undefined for the tool error.
+        }
+
+        yield {
+          type: EventType.TOOL_CALL_END,
+          toolCallId,
+          toolCallName: toolCallData.name,
+          model,
+          timestamp: Date.now(),
+          args: toolCallData.args,
+          ...(parsedInput !== undefined && { input: parsedInput }),
+        }
+      }
+    }
+
     // AG-UI lifecycle tracking
     const runId = options.runId ?? generateId(this.name)
     const threadId = options.threadId
@@ -969,6 +1053,35 @@ export class GeminiTextAdapter<
     let lastCallId: string | undefined
     let textSinceCall = false
     const adapterName = this.name
+
+    const closeReasoning = function* (): Generator<AdapterYieldChunk> {
+      if (!reasoningMessageId || hasClosedReasoning) return
+      hasClosedReasoning = true
+      yield {
+        type: EventType.REASONING_MESSAGE_END,
+        messageId: reasoningMessageId,
+        model,
+        timestamp: Date.now(),
+      }
+      yield {
+        type: EventType.REASONING_END,
+        messageId: reasoningMessageId,
+        model,
+        timestamp: Date.now(),
+      }
+    }
+
+    const closeOpenMessages = function* (): Generator<AdapterYieldChunk> {
+      yield* closeReasoning()
+      if (hasEmittedTextMessageStart) {
+        yield {
+          type: EventType.TEXT_MESSAGE_END,
+          messageId,
+          model,
+          timestamp: Date.now(),
+        }
+      }
+    }
 
     const emitGroundingToolCall = function* (): Generator<AdapterYieldChunk> {
       if (groundingCallEmitted) return
@@ -1101,21 +1214,7 @@ export class GeminiTextAdapter<
               }
             } else if (part.text.trim()) {
               // Close reasoning before text starts
-              if (reasoningMessageId && !hasClosedReasoning) {
-                hasClosedReasoning = true
-                yield {
-                  type: EventType.REASONING_MESSAGE_END,
-                  messageId: reasoningMessageId,
-                  model,
-                  timestamp: Date.now(),
-                }
-                yield {
-                  type: EventType.REASONING_END,
-                  messageId: reasoningMessageId,
-                  model,
-                  timestamp: Date.now(),
-                }
-              }
+              yield* closeReasoning()
 
               // Skip whitespace-only text parts (e.g. "\n" during auto-continuation)
               // Emit TEXT_MESSAGE_START on first text content
@@ -1233,61 +1332,25 @@ export class GeminiTextAdapter<
         // Emit TOOL_CALL_END for all tracked tool calls. functionCall parts on
         // this chunk (including UNEXPECTED_TOOL_CALL finishes) were already
         // registered and started by the per-part loop above.
-        for (const [toolCallId, toolCallData] of toolCallMap.entries()) {
-          // Malformed JSON sends no `input`, so core reports the error from
-          // the raw `args`.
-          let parsedInput: unknown
-          try {
-            const parsed = JSON.parse(toolCallData.args)
-            parsedInput = parsed && typeof parsed === 'object' ? parsed : {}
-          } catch {
-            // Keep `parsedInput` undefined for the tool error.
-          }
-
-          yield {
-            type: EventType.TOOL_CALL_END,
-            toolCallId,
-            toolCallName: toolCallData.name,
-            model,
-            timestamp: Date.now(),
-            args: toolCallData.args,
-            ...(parsedInput !== undefined && { input: parsedInput }),
-          }
-        }
+        yield* emitToolCallEnds()
 
         // Reset so a new TEXT_MESSAGE_START is emitted if text follows tool calls
         if (toolCallMap.size > 0) {
           hasEmittedTextMessageStart = false
         }
 
-        // Close reasoning events if still open
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
-          yield {
-            type: EventType.REASONING_MESSAGE_END,
-            messageId: reasoningMessageId,
-            model,
-            timestamp: Date.now(),
-          }
-          yield {
-            type: EventType.REASONING_END,
-            messageId: reasoningMessageId,
-            model,
-            timestamp: Date.now(),
-          }
-        }
+        // Close reasoning, and text if we had text content
+        yield* closeOpenMessages()
 
-        // Emit TEXT_MESSAGE_END if we had text content
-        if (hasEmittedTextMessageStart) {
-          yield {
-            type: EventType.TEXT_MESSAGE_END,
-            messageId,
-            model,
-            timestamp: Date.now(),
-          }
-        }
-
-        if (finishReason === FinishReason.MAX_TOKENS) {
+        const abnormal =
+          finishReason === FinishReason.MAX_TOKENS
+            ? ([
+                'max_tokens',
+                'The response was cut off because the maximum token limit was reached.',
+              ] as [string, string])
+            : finishReason && ABNORMAL_FINISH_REASONS.get(finishReason)
+        if (abnormal) {
+          const [errorCode, errorMessage] = abnormal
           // RUN_ERROR ends the run (as in the Anthropic adapter), so it
           // carries the usage and no RUN_FINISHED follows.
           const usage = buildGeminiUsage(seen.usageMetadata)
@@ -1297,14 +1360,9 @@ export class GeminiTextAdapter<
             runId,
             model,
             timestamp: Date.now(),
-            message:
-              'The response was cut off because the maximum token limit was reached.',
-            code: 'max_tokens',
-            error: {
-              message:
-                'The response was cut off because the maximum token limit was reached.',
-              code: 'max_tokens',
-            },
+            message: errorMessage,
+            code: errorCode,
+            error: { message: errorMessage, code: errorCode },
             ...(usage && { usage }),
           }
           continue
@@ -1336,6 +1394,27 @@ export class GeminiTextAdapter<
     }
 
     yield* emitGroundingToolCall()
+
+    // The body ended with no finishReason and no blockReason, so the answer
+    // is cut off. An abort also ends the body, but that is not an error.
+    if (!sawFinishReason && !blockReason && !options.request?.signal?.aborted) {
+      // Close the open blocks first, as openai-base does (#1604).
+      yield* emitToolCallEnds()
+      yield* closeOpenMessages()
+      const message = 'Gemini stream ended without a finishReason'
+      const usage = buildGeminiUsage(seen.usageMetadata)
+      seen.reported = true
+      yield {
+        type: EventType.RUN_ERROR,
+        runId,
+        model,
+        timestamp: Date.now(),
+        message,
+        code: 'truncated-stream',
+        error: { message, code: 'truncated-stream' },
+        ...(usage && { usage }),
+      }
+    }
 
     // A blocked prompt gets no candidates, so no finishReason ends the run.
     if (blockReason && !sawFinishReason) {
@@ -1858,7 +1937,7 @@ function structuredStreamError(
 export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
   apiKey: string,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -1874,7 +1953,7 @@ export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
  */
 export function geminiText<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,

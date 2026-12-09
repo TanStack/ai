@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import type OpenAI from 'openai'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
@@ -18,6 +19,7 @@ import type {
   VercelGatewayModelReasoningByName,
 } from '../model-meta'
 import type { VercelGatewayMessageMetadataByModality } from '../message-types'
+import type { ExternalTextProviderOptions } from '../text/text-provider-options'
 import type { VercelGatewayClientConfig } from '../utils/client'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 
@@ -46,8 +48,13 @@ type ResolveToolCapabilities<TModel extends string> =
     ? NonNullable<VercelGatewayChatModelToolCapabilitiesByName[TModel]>
     : readonly []
 
-export interface VercelGatewayTextConfig
-  extends VercelGatewayClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface VercelGatewayTextConfig<
+  TProviderOptions = ExternalTextProviderOptions,
+>
+  extends
+    VercelGatewayClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 export type { ExternalTextProviderOptions as VercelGatewayTextProviderOptions } from '../text/text-provider-options'
 
@@ -75,12 +82,18 @@ export class VercelGatewayTextAdapter<
   override readonly kind = 'text' as const
   override readonly name = 'vercel-gateway' as const
 
-  constructor(config: VercelGatewayTextConfig, model: TModel) {
+  constructor(
+    {
+      defaultModelOptions,
+      ...config
+    }: VercelGatewayTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
     super(
       model,
       'vercel-gateway',
       createOpenAIClient(withVercelGatewayDefaults(config)),
-      config,
+      { ...config, defaultModelOptions },
     )
   }
 
@@ -118,5 +131,22 @@ export class VercelGatewayTextAdapter<
     )
     if (resolved) Object.assign(rest, { reasoning: gatewayReasoning(resolved) })
     return rest
+  }
+
+  /**
+   * AI Gateway streams thinking on `delta.reasoning` when the request does
+   * not set `exclude` (summary on). The Chat Completions base has no
+   * reasoning field, so that text is dropped without this override.
+   * https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/reasoning
+   */
+  protected override extractReasoning(
+    chunk: OpenAI.Chat.Completions.ChatCompletionChunk,
+  ): { text: string } | undefined {
+    const delta = chunk.choices?.[0]?.delta as
+      | { reasoning?: unknown }
+      | undefined
+    const raw = delta?.reasoning
+    if (typeof raw === 'string' && raw.length > 0) return { text: raw }
+    return undefined
   }
 }

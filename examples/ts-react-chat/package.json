@@ -49,6 +49,7 @@
     "@tanstack/ai-sandbox-local-process": "workspace:*",
     "@tanstack/ai-sandbox-railway": "workspace:*",
     "@tanstack/ai-sandbox-vercel": "workspace:*",
+    "@tanstack/ai-zai": "workspace:*",
     "@tanstack/react-devtools": "^0.9.10",
     "@tanstack/react-router": "^1.170.41",
     "@tanstack/react-router-devtools": "^1.158.4",
@@ -75,18 +76,18 @@
   "devDependencies": {
     "@tanstack/devtools-vite": "^0.5.3",
     "@tanstack/react-ai-devtools": "workspace:*",
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/react": "^16.3.2",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@types/ws": "^8.18.1",
-    "@vitejs/plugin-react": "^6.2.1",
+    "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^9.1.2",
     "jsdom": "^27.4.0",
     "typescript": "5.9.3",
-    "vite": "^8.2.1",
-    "vitest": "^4.1.10",
+    "vite": "^8.4.0",
+    "vitest": "^4.1.12",
     "web-vitals": "^5.1.0"
   }
 }

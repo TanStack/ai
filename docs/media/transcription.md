@@ -2,7 +2,7 @@
 title: Transcription
 id: transcription
 order: 4
-description: "Turn recorded speech into text with generateTranscription() and the useTranscription hook. Works with OpenAI, ElevenLabs, Groq, xAI, BytePlus, fal.ai, Cloudflare, and Lovable."
+description: "Turn recorded speech into text with generateTranscription() and the useTranscription hook. Works with OpenAI, ElevenLabs, Cartesia, Groq, xAI, BytePlus, fal.ai, Cloudflare, and Lovable."
 keywords:
   - tanstack ai
   - transcription
@@ -51,48 +51,93 @@ export async function POST(request: Request) {
     return new Response('Send the audio as a data URL.', { status: 400 })
   }
 
+  const abortController = new AbortController()
   const stream = generateTranscription({
-    adapter: openaiTranscription('gpt-4o-transcribe'),
+    adapter: openaiTranscription('gpt-transcribe'),
     audio: input.audio,
     language: input.language,
+    abortSignal: abortController.signal,
     stream: true,
     threadId,
   })
-  return toServerSentEventsResponse(stream)
+  return toServerSentEventsResponse(stream, { abortController })
 }
 ```
+
+An adapter with `transcribeStream` sends text deltas as they arrive. An adapter without it sends the completed text in one delta. If you pass `middleware`, the route sends one delta after the middleware completes.
 
 4. Add a component that reads a file and sends it:
 
 ```tsx
 import type { ChangeEvent } from 'react'
+import { useState } from 'react'
 import { fetchServerSentEvents, useTranscription } from '@tanstack/ai-react'
 
 export function Transcriber() {
-  const { generate, result, isLoading, error } = useTranscription({
+  const [transcript, setTranscript] = useState('')
+  const [isReading, setIsReading] = useState(false)
+  const [fileError, setFileError] = useState('')
+  const { generate, result, isLoading, error, reset } = useTranscription({
     connection: fetchServerSentEvents('/api/transcribe'),
     threadId: 'transcription',
+    onChunk(chunk) {
+      if (chunk.type === 'TEXT_MESSAGE_START') {
+        setTranscript('')
+      } else if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
+        setTranscript((current) => current + chunk.delta)
+      }
+    },
   })
+  const displayedTranscript =
+    isReading || isLoading || error || fileError
+      ? transcript
+      : (result?.text ?? transcript)
 
   function handleFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
 
+    reset()
+    setTranscript('')
+    setFileError('')
+    setIsReading(true)
     const reader = new FileReader()
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        void generate({ audio: reader.result, language: 'en' })
+      const audio = reader.result
+      if (typeof audio !== 'string') {
+        setFileError('Audio file read failed.')
+        setIsReading(false)
+        return
       }
+      void generate({ audio, language: 'en' })
+      setIsReading(false)
+    }
+    reader.onerror = () => {
+      setFileError(
+        reader.error?.message || 'Audio file read failed.',
+      )
+      setIsReading(false)
+    }
+    reader.onabort = () => {
+      setFileError('The browser stopped reading the audio file.')
+      setIsReading(false)
     }
     reader.readAsDataURL(file)
   }
 
   return (
     <div>
-      <input type="file" accept="audio/*" onChange={handleFile} />
+      <input
+        type="file"
+        accept="audio/*"
+        onChange={handleFile}
+        disabled={isReading || isLoading}
+      />
+      {isReading && <p>Reading audio file...</p>}
       {isLoading && <p>Transcribing...</p>}
+      {fileError && <p role="alert">{fileError}</p>}
       {error && <p role="alert">Error: {error.message}</p>}
-      {result && <p>{result.text}</p>}
+      {displayedTranscript && <p>{displayedTranscript}</p>}
     </div>
   )
 }
@@ -106,7 +151,10 @@ To record from the microphone instead of a file, see [Audio Recording](./audio-r
 
 - **The component** reads the file as a data URL. The hook sends its input as JSON, so the audio must be a string. A data URL also tells the provider the real audio type.
 - **The route** reads the input with `generationParamsFromRequest()`. Then `generateTranscription()` sends the audio to the model.
-- **The hook** gets the result back over Server-Sent Events. `result.text` holds the full text.
+- **The hook** gets the result back over Server-Sent Events. With `gpt-transcribe`, `gpt-4o-transcribe`, and `gpt-4o-mini-transcribe`, `onChunk` receives standard AG-UI text events as the transcription arrives. `result.text` holds the completed result.
+- When the format is `json`, or when you omit the format, `gpt-transcribe`, `gpt-4o-transcribe`, and `gpt-4o-mini-transcribe` send each text delta. When the format is not `json`, those models wait for the full result and send one text delta.
+- `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` accept `json` and `text`. The format `verbose_json` returns an API error.
+- When the request finishes, Whisper and an adapter without `transcribeStream` send the completed text in one delta.
 
 The result can also hold:
 
@@ -145,7 +193,7 @@ console.log(result.text)
 
 - A `File` or a `Blob`.
 - An `ArrayBuffer`.
-- A base64 string. The OpenAI and Groq adapters treat plain base64 as `audio/mpeg`.
+- A base64 string. The OpenAI, Groq, and Cartesia adapters treat plain base64 as `audio/mpeg`.
 - A data URL, such as `data:audio/webm;base64,...`. The type in the URL goes to the provider.
 
 ## Providers
@@ -154,8 +202,9 @@ Swap the adapter to change the provider. Each adapter reads its key from the env
 
 | Provider | Adapter | Models | Key |
 | --- | --- | --- | --- |
-| OpenAI | `openaiTranscription` | `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize`, `whisper-1` | `OPENAI_API_KEY` |
+| OpenAI | `openaiTranscription` | `gpt-transcribe`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize`, `whisper-1` | `OPENAI_API_KEY` |
 | ElevenLabs | `elevenlabsTranscription` | `scribe_v2`, `scribe_v2_medical` | `ELEVENLABS_API_KEY` |
+| Cartesia | `cartesiaTranscription` | `ink-whisper` | `CARTESIA_API_KEY` |
 | Groq | `groqTranscription` | `whisper-large-v3-turbo`, `whisper-large-v3` | `GROQ_API_KEY` |
 | xAI | `grokTranscription` | `grok-stt` | `XAI_API_KEY` |
 | BytePlus | `byteplusTranscription` | `seed-asr` | `BYTEPLUS_VOICE_API_KEY` |
@@ -165,14 +214,16 @@ Swap the adapter to change the provider. Each adapter reads its key from the env
 
 Need speaker labels? Use `gpt-4o-transcribe-diarize`, or BytePlus with `enable_speaker_info`. Examples for each provider are in [Transcription: Advanced](./transcription-advanced).
 
+If you omit `language` for Cartesia, the request uses English and translates other speech into English. When the recording is not English, pass `language`.
+
 ## Common options
 
 | Option | Type | Description |
 | --- | --- | --- |
 | `audio` | `string \| File \| Blob \| ArrayBuffer` | The audio to transcribe (required) |
 | `language` | `string` | The language in ISO-639-1 format, for example `"en"`, `"es"`, or `"ja"`. A correct language makes the result more accurate and faster. |
-| `prompt` | `string` | Words or names the model must expect, for example `"Technical terms: API, SDK, CLI"`. `gpt-4o-transcribe-diarize` does not support it. |
-| `responseFormat` | `'json' \| 'text' \| 'srt' \| 'verbose_json' \| 'vtt'` | The output format. `verbose_json` adds timestamps and segments. |
+| `prompt` | `string` | Words or names the model must expect, for example `"Technical terms: API, SDK, CLI"`. `gpt-4o-transcribe-diarize` and Cartesia do not support `prompt`. |
+| `responseFormat` | `'json' \| 'text' \| 'srt' \| 'verbose_json' \| 'vtt'` | The output format. `verbose_json` adds timestamps and segments. Cartesia accepts only `json` and `verbose_json`. For Cartesia, `verbose_json` returns word timestamps and does not return segments. |
 | `modelOptions` | `object` | Provider options. They are typed for the model you pass. |
 | `debug` | `DebugOption` | Log the request and every raw provider chunk. See [Debug Logging](../advanced/debug-logging). |
 

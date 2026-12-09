@@ -54,11 +54,16 @@ import type { SubagentScenario } from '@/lib/subagents-test'
  * - `result`: no router. `pricer` calls the bound `ctx.chat` with
  *   `stream: false`, so its `run` resolves to a string. The string streams as
  *   the child's text and goes back to the parent model as the result.
+ * - `string-usage`: `pricer` returns only the `text` of its `ctx.chat` result,
+ *   so the usage of that call reaches the parent with no chat chunks.
  * - `session`: no router. The parent model starts `researcher`, then a
  *   second `researcher` call continues it by its `sessionId`.
  *   `withPersistence` stores the child, so that call loads its transcript.
  * - `routed-brief`: a router picks `researcher` and gives it the `task` as
  *   `{ name, input }`. The child's only message is that task.
+ * - `routed-usage`, `routed-usage-handoff`: a router picks `researcher`,
+ *   with the `exclusive` or `handoff` strategy. `withPersistence` stores the
+ *   run, and GET returns the run record so a spec can read its `usage`.
  */
 /** One store per test, for scenarios whose resume is a second request. */
 const stores = new Map<string, ReturnType<typeof memoryPersistence>>()
@@ -159,17 +164,19 @@ function subagentsFor(
       }),
     }
   }
-  if (scenario === 'result') {
+  if (scenario === 'result' || scenario === 'string-usage') {
     const pricer = defineAgent({
       name: 'pricer',
       description: 'Prices one vendor',
       inputSchema: z.object({ task: z.string() }),
-      run: (ctx) =>
-        ctx.chat({
+      run: async (ctx) => {
+        const result = await ctx.chat({
           ...createTextAdapter('openai', undefined, aimockPort, testId),
           messages: [{ role: 'user', content: ctx.input.task }],
           stream: false,
-        }),
+        })
+        return scenario === 'result' ? result : result.text
+      },
     })
     const agents: Array<DefinedAgent> = [pricer]
     return { agents }
@@ -197,6 +204,15 @@ function subagentsFor(
     return {
       agents,
       keys: (provider: ByokProvider | string) => getByokKey(request, provider),
+    }
+  }
+  if (scenario === 'routed-usage' || scenario === 'routed-usage-handoff') {
+    const strategy: 'exclusive' | 'handoff' =
+      scenario === 'routed-usage' ? 'exclusive' : 'handoff'
+    return {
+      agents: [child('researcher', [])],
+      strategy,
+      router: () => 'researcher',
     }
   }
   return { agents: [child('researcher', [])] }
@@ -241,6 +257,13 @@ function fillSessionId(): ChatMiddleware {
 export const Route = createFileRoute('/api/subagents-test')({
   server: {
     handlers: {
+      GET: async ({ request }) => {
+        const query = new URL(request.url).searchParams
+        const run = await storeFor(
+          query.get('testId') ?? undefined,
+        ).stores.runs.get(query.get('runId') ?? '')
+        return Response.json(run ?? null)
+      },
       POST: async ({ request }) => {
         if (request.signal?.aborted) return new Response(null, { status: 499 })
         let params
@@ -278,8 +301,11 @@ export const Route = createFileRoute('/api/subagents-test')({
                   ],
                 }
               : {}),
-            // The resume is a second request, so the store outlives one.
-            ...(scenario === 'tool-approval'
+            // The resume and the usage read are second requests, so the store
+            // outlives one.
+            ...(scenario === 'tool-approval' ||
+            scenario === 'routed-usage' ||
+            scenario === 'routed-usage-handoff'
               ? { middleware: [withPersistence(storeFor(testId))] }
               : {}),
             agentLoopStrategy: maxIterations(4),

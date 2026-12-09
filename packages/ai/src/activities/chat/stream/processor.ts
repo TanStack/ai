@@ -22,6 +22,7 @@ import {
   aguiSnapshotMessageToUIMessage,
   coerceCreatedAt,
   generateMessageId,
+  isWhitespaceOnlyMessage,
   uiMessageToModelMessages,
 } from '../messages.js'
 import { runErrorEventToError } from '../../../utilities/errors'
@@ -30,6 +31,7 @@ import {
   isProviderExecutedToolCall,
 } from '../../../utilities/provider-executed'
 import {
+  appMetadata,
   mergeMetadata,
   tanstackMetadata,
   withTanstackMetadata,
@@ -44,6 +46,8 @@ import {
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
+  parseToolOutput,
+  textToolResultMark,
   toolResultErrorText,
 } from '../../../utilities/tool-result'
 import { defaultJSONParser } from './json-parser'
@@ -235,6 +239,15 @@ function interruptBatchHasGeneric(interrupts: Array<Interrupt>): boolean {
  * @see docs/chat-architecture.md#streamprocessor-internal-state — State field reference
  * @see docs/chat-architecture.md#adapter-contract — What this class expects from adapters
  */
+/** Where a reasoning message started, for a signature that arrives late. */
+interface ReasoningStart {
+  messageId: string | null
+  index: number
+  seq: number
+  /** Set when the start had no message: the message ids that existed then. */
+  knownIds?: Set<string>
+}
+
 export class StreamProcessor {
   private readonly chunkStrategy: ChunkStrategy
   private readonly events: StreamProcessorEvents
@@ -277,6 +290,10 @@ export class StreamProcessor {
     string,
     { messageId: string; stepId: string }
   >()
+  // Reasoning message id to the part count of its message when the reasoning
+  // started. A late signature of a step with no text goes back there.
+  private readonly reasoningStarts = new Map<string, ReasoningStart>()
+  private reasoningStartSeq = 0
   // Tool calls started since a RUN_STARTED that found no other run active, in
   // order. A success RUN_FINISHED hands the unanswered ones to the client.
   private runToolCallIds: Array<string> = []
@@ -480,6 +497,7 @@ export class StreamProcessor {
     const content = normalizeToolResult(output)
     const toolResultState: ToolResultState = error ? 'error' : 'complete'
 
+    const textMark = textToolResultMark(output)
     updatedMessages = updateToolResultPart(
       updatedMessages,
       messageWithToolCall.id,
@@ -487,6 +505,8 @@ export class StreamProcessor {
       content,
       toolResultState,
       error,
+      undefined,
+      textMark && { tanstack: textMark },
     )
 
     this.messages = updatedMessages
@@ -639,6 +659,7 @@ export class StreamProcessor {
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
     this.thinkingOwners.clear()
+    this.reasoningStarts.clear()
     this.openChunk = null
     this.childProcessors.clear()
     this.childToolCalls.clear()
@@ -801,6 +822,15 @@ export class StreamProcessor {
         // A new reasoning message starts a new thinking step.
         const current = target.id ? this.getMessageState(target.id) : undefined
         if (current) current.currentThinkingStepId = null
+        this.reasoningStarts.set(start.messageId, {
+          messageId: target.id,
+          index:
+            this.messages.find((m) => m.id === target.id)?.parts.length ?? 0,
+          seq: this.reasoningStartSeq++,
+          ...(target.id === null && {
+            knownIds: new Set(this.messages.map((m) => m.id)),
+          }),
+        })
         // No metadata: do not create an empty assistant row.
         if (start.metadata == null) break
         const { messageId } = this.ensureAssistantMessage(
@@ -1633,7 +1663,28 @@ export class StreamProcessor {
     return true
   }
 
-  private renameMessage(fromId: string, toId: string): void {
+  /**
+   * A step went in at `index`. Move the saved starts after it one place on.
+   * A start at the same index that came later also moves.
+   */
+  private shiftReasoningStarts(
+    messageId: string,
+    index: number,
+    seq: number,
+  ): void {
+    for (const start of this.reasoningStarts.values()) {
+      if (start.messageId !== null && start.messageId !== messageId) continue
+      if (start.index > index || (start.index === index && start.seq > seq)) {
+        start.index += 1
+      }
+    }
+  }
+
+  /**
+   * @param partOffset Parts that `toId` already had before the parts of
+   * `fromId` were added to it.
+   */
+  private renameMessage(fromId: string, toId: string, partOffset = 0): void {
     // Update the message's ID in the messages array
     this.messages = this.messages.map((msg) =>
       msg.id === fromId ? { ...msg, id: toId } : msg,
@@ -1684,6 +1735,12 @@ export class StreamProcessor {
         this.thinkingOwners.set(key, { messageId: toId, stepId: owner.stepId })
       }
     }
+    for (const start of this.reasoningStarts.values()) {
+      if (start.messageId === fromId) {
+        start.messageId = toId
+        start.index += partOffset
+      }
+    }
   }
 
   /**
@@ -1718,7 +1775,7 @@ export class StreamProcessor {
       pendingRun !== undefined &&
       targetRun !== undefined &&
       pendingRun !== targetRun
-    if (pendingId && !separateRuns) {
+    if (uiRole === 'assistant' && pendingId && !separateRuns) {
       this.pendingManualMessageId = null
 
       if (pendingId !== messageId) {
@@ -2260,21 +2317,24 @@ export class StreamProcessor {
             state: prev.state,
             ...(prev.approval !== undefined ? { approval: prev.approval } : {}),
             ...(prev.metadata !== undefined ? { metadata: prev.metadata } : {}),
+            ...(prev.resultMetadata !== undefined
+              ? { resultMetadata: prev.resultMetadata }
+              : {}),
           }
+        }
+
+        // The tool-result part holds the result metadata. Copy its app keys
+        // to the call, the same way the stream does.
+        if (result && next.resultMetadata === undefined) {
+          const resultMetadata = appMetadata(result.metadata)
+          if (resultMetadata !== undefined) next = { ...next, resultMetadata }
         }
 
         // Apply sibling tool-result when the call still has no output.
         if (result && next.output === undefined) {
-          let output: unknown
-          if (Array.isArray(result.content)) {
-            output = result.content
-          } else {
-            try {
-              output = JSON.parse(result.content)
-            } catch {
-              output = result.content
-            }
-          }
+          const output: unknown = Array.isArray(result.content)
+            ? result.content
+            : parseToolOutput(result.content, result.metadata)
           const errorText =
             result.state === 'error' ? toolResultErrorText(output) : undefined
           next = {
@@ -2365,10 +2425,10 @@ export class StreamProcessor {
     const delta = chunk.delta || ''
     const nextText = delta !== '' ? currentText + delta : currentText
 
-    // Calculate the delta for totalTextContent
-    const textDelta = nextText.slice(currentText.length)
+    // Append `delta` itself: a slice of the accumulated text can keep that
+    // text's whole backing string alive, so memory grows with its square.
     state.currentSegmentText = nextText
-    state.totalTextContent += textDelta
+    state.totalTextContent += delta
 
     const chunkPortion = chunk.delta || ''
     const shouldEmit = this.chunkStrategy.shouldEmit(
@@ -2424,7 +2484,7 @@ export class StreamProcessor {
               ? { ...m, parts: [...m.parts, ...placeholder.parts] }
               : m,
           )
-        this.renameMessage(pendingId, parentId)
+        this.renameMessage(pendingId, parentId, parent.parts.length)
       }
     }
 
@@ -2518,7 +2578,13 @@ export class StreamProcessor {
     if (!state) return
 
     const existingToolCall = state.toolCalls.get(toolCallId)
-    if (!existingToolCall) return
+    if (
+      !existingToolCall ||
+      existingToolCall.state === 'input-complete' ||
+      this.isToolCallPartTerminal(toolCallId)
+    ) {
+      return
+    }
 
     const wasAwaitingInput = existingToolCall.state === 'awaiting-input'
 
@@ -2639,20 +2705,19 @@ export class StreamProcessor {
       toolResultOutcome !== undefined
 
     // Step 1: Update the tool-call part's output field
-    let output: unknown
-    try {
-      output =
-        typeof chunk.content === 'string'
-          ? JSON.parse(chunk.content)
-          : chunk.content
-    } catch {
-      output = chunk.content
-    }
+    const output: unknown =
+      typeof chunk.content === 'string'
+        ? parseToolOutput(chunk.content, chunk.metadata)
+        : chunk.content
+    // The tool-call part gets only the app keys. The tool-result part below
+    // keeps the full metadata, with the reserved `tanstack` key.
     this.messages = updateToolCallWithOutput(
       this.messages,
       chunk.toolCallId,
       output,
       isOutputError ? 'error' : undefined,
+      undefined,
+      appMetadata(chunk.metadata),
     )
 
     // Step 2: Create/update the tool-result part
@@ -2669,7 +2734,7 @@ export class StreamProcessor {
       resultState,
       resultState === 'error' ? toolResultErrorText(output) : undefined,
       toolResultOutcome,
-      chunk.metadata,
+      chunk.metadata ?? {},
     )
     this.emitMessagesChange()
   }
@@ -3081,22 +3146,49 @@ export class StreamProcessor {
       target.id ?? undefined,
       !target.create,
     )
-    const stepId = state.currentThinkingStepId ?? chunk.entityId
+    const stepId =
+      state.currentThinkingStepId !== null &&
+      state.currentThinkingStepId !== chunk.entityId
+        ? chunk.entityId
+        : (state.currentThinkingStepId ?? chunk.entityId)
     this.rememberThinking(messageId, stepId, chunk.entityId)
     this.mergeMessageMetadata(messageId, chunk.metadata)
     state.thinkingStepSignatures.set(stepId, encryptedValue)
     const content = state.thinkingSteps.get(stepId) ?? ''
+    // A new step from a signature has no text. Put it where its reasoning
+    // message started, not after the parts that arrived since.
+    // A start with no message yet came before every part of a message made
+    // after it. A message that existed already keeps its parts first.
+    let start: ReasoningStart | undefined
     if (!state.thinkingSteps.has(stepId)) {
       state.thinkingSteps.set(stepId, content)
       state.thinkingStepOrder.push(stepId)
+      const saved = this.reasoningStarts.get(chunk.entityId)
+      this.reasoningStarts.delete(chunk.entityId)
+      if (
+        saved &&
+        (saved.messageId === messageId ||
+          (saved.messageId === null && !saved.knownIds?.has(messageId)))
+      ) {
+        start = saved
+      }
     }
+    const partCount = (): number =>
+      this.messages.find((m) => m.id === messageId)?.parts.length ?? 0
+    const before = partCount()
     this.messages = updateThinkingPart(
       this.messages,
       messageId,
       stepId,
       content,
       encryptedValue,
+      start?.index,
     )
+    // Move the saved starts only when a part went in. An adopted hydrated
+    // part takes no new place.
+    if (start && partCount() > before) {
+      this.shiftReasoningStarts(messageId, start.index, start.seq)
+    }
     this.emitMessagesChange()
   }
 
@@ -3536,7 +3628,7 @@ export class StreamProcessor {
     // that sometimes return just "\n" during auto-continuation).
     // Preserve the message on errors so the UI can show error state.
     if (lastAssistantMessage && !this.hasError) {
-      if (this.isWhitespaceOnlyMessage(lastAssistantMessage)) {
+      if (isWhitespaceOnlyMessage(lastAssistantMessage)) {
         this.messages = this.messages.filter(
           (m) => m.id !== lastAssistantMessage.id,
         )
@@ -3666,6 +3758,7 @@ export class StreamProcessor {
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
     this.thinkingOwners.clear()
+    this.reasoningStarts.clear()
     this.openChunk = null
     this.finishReason = null
     this.handOverAtStreamEnd = false
@@ -3683,17 +3776,6 @@ export class StreamProcessor {
     this.messages = []
     this.childProcessors.clear()
     this.childToolCalls.clear()
-  }
-
-  /**
-   * Check if a message contains only whitespace text and no other meaningful parts
-   * (no tool calls, tool results, thinking, etc.)
-   */
-  private isWhitespaceOnlyMessage(message: UIMessage): boolean {
-    if (message.parts.length === 0) return false
-    return message.parts.every(
-      (part) => part.type === 'text' && part.content.trim() === '',
-    )
   }
 
   /**

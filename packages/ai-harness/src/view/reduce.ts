@@ -1,10 +1,19 @@
 import { EventType, INTERRUPT_PAYLOAD_METADATA_KEY } from '@tanstack/ai'
+import { isActivityChunk } from '@tanstack/ai/adapter-internals'
+import { activityAfter } from '../log-records'
 import { isMediaRecord, mediaIdOf, mediaOfMessage } from '../media-ref'
 import { signInOf, waitKind } from '../waits'
 import { HARNESS_EVENTS } from '../types'
 import { addUsage } from '../usage'
-import type { Interrupt, ModelMessage, StreamChunk } from '@tanstack/ai'
+import type {
+  ActivityDeltaEvent,
+  ActivitySnapshotEvent,
+  Interrupt,
+  ModelMessage,
+  StreamChunk,
+} from '@tanstack/ai'
 import type { SessionDescription, SessionSnapshot } from '../session/index'
+import type { SessionActivity } from '../session/types'
 import type { PendingQuestion, SessionEvent } from '../types'
 import type { UsageCall } from '../usage'
 import type { PendingWait, Wait } from '../waits'
@@ -17,6 +26,7 @@ import type {
   SessionViewState,
   SignIn,
   ToolCallPart,
+  ViewActivity,
   ViewAgent,
   ViewInterrupt,
   ViewMessage,
@@ -70,6 +80,7 @@ export function emptyState(): SessionViewState {
     signIns: [],
     waits: [],
     agents: [],
+    activities: [],
     queuedTurns: 0,
     waitingInputs: [],
     commands: [],
@@ -110,6 +121,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function recordOf(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {}
+}
+
+/**
+ * The app keys of a tool result's metadata, as `useChat` shows them. The
+ * harness also reserves `harness` (a handoff result has it).
+ */
+function resultMetadataOf(metadata: unknown) {
+  const { tanstack: _tanstack, harness: _harness, ...app } = recordOf(metadata)
+  return Object.keys(app).length > 0 ? app : undefined
 }
 
 /** The fields of a media part that come from its record. */
@@ -311,19 +331,25 @@ function applyOwn(parts: Array<ViewPart>, event: StreamChunk): Array<ViewPart> {
           : parseJson(call.argsText),
     }))
   if (event.type === EventType.TOOL_CALL_RESULT)
-    return mapToolCall(parts, event.toolCallId, (call) => ({
-      ...call,
-      // A failed call shows as failed live too, as it does from the transcript.
-      status:
-        recordOf(recordOf(event.metadata).tanstack).state === 'output-error'
-          ? 'failed'
-          : 'done',
-      // Content parts (a multimodal result) stay as they are.
-      result:
-        typeof event.content === 'string'
-          ? parseJson(event.content)
-          : event.content,
-    }))
+    return mapToolCall(parts, event.toolCallId, (call) => {
+      const resultMetadata = resultMetadataOf(event.metadata)
+      // A later result replaces the result metadata of an earlier one.
+      const { resultMetadata: _earlier, ...rest } = call
+      return {
+        ...rest,
+        // A failed call shows as failed live too, as it does from the transcript.
+        status:
+          recordOf(recordOf(event.metadata).tanstack).state === 'output-error'
+            ? 'failed'
+            : 'done',
+        // Content parts (a multimodal result) stay as they are.
+        result:
+          typeof event.content === 'string'
+            ? parseJson(event.content)
+            : event.content,
+        ...(resultMetadata !== undefined ? { resultMetadata } : {}),
+      }
+    })
   return parts
 }
 
@@ -584,12 +610,45 @@ function withConfigValue(
   }
 }
 
+/**
+ * The typed form of an activity. The session keeps each activity as a tool,
+ * a middleware, or an adapter sent it, so a built-in type has its content.
+ * The cast only types it: a view does not check content, as the chat client
+ * does not.
+ */
+const typedActivity = (activity: SessionActivity) => activity as ViewActivity
+
+/** The activities of `snapshot`. A snapshot with no list has none. */
+export function activitiesOf(snapshot: SessionSnapshot) {
+  return (snapshot.activities ?? []).map(typedActivity)
+}
+
+/** `state` after an activity event: its activity changes in place, or is added. */
+function withActivity(
+  state: SessionViewState,
+  operationId: string,
+  event: ActivitySnapshotEvent | ActivityDeltaEvent,
+): SessionViewState {
+  const { activities } = state
+  const known = activities.find((item) => item.id === event.messageId)
+  const next = activityAfter(known, operationId, event)
+  if (!next) return state
+  const activity = typedActivity(next)
+  return {
+    ...state,
+    activities: known
+      ? activities.map((item) => (item === known ? activity : item))
+      : [...activities, activity],
+  }
+}
+
 /** Fold one session event into the state. Returns `state` when nothing changes. */
 export function applyEvent(
   state: SessionViewState,
   entry: SessionEvent,
 ): SessionViewState {
   const { event, operationId } = entry
+  if (isActivityChunk(event)) return withActivity(state, operationId, event)
   if (
     event.type === EventType.TOOL_CALL_RESULT &&
     subagentOf(event) === undefined
@@ -820,9 +879,11 @@ function interruptOfWait(wait: Wait): Interrupt {
 
 /**
  * Take status, approvals, client tools, questions, waits, background agents,
- * and waiting inputs from a snapshot. Plugin state is taken only for the first
- * snapshot. Later changes come as `STATE_SNAPSHOT` events. Returns `state`
- * when nothing changes.
+ * and waiting inputs from a snapshot. Plugin state and activities are taken
+ * only for the first snapshot. Later changes come as events
+ * (`STATE_SNAPSHOT`, `ACTIVITY_SNAPSHOT`, `ACTIVITY_DELTA`): a later snapshot
+ * can be older or newer than the events the view has, and a delta must not
+ * apply twice. Returns `state` when nothing changes.
  */
 export function applySnapshot(
   state: SessionViewState,
@@ -846,7 +907,7 @@ export function applySnapshot(
       kind: waitKind(interrupt),
     })),
     ...runWaits.map((wait) => ({
-      interrupt: interruptOfWait(wait),
+      interrupt: wait.interrupt ?? interruptOfWait(wait),
       kind: wait.kind,
     })),
   ]
@@ -897,15 +958,36 @@ export function applySnapshot(
     state.usage?.total.calls === snapshot.usage.total.calls
       ? state.usage
       : snapshot.usage
-  // In the snapshot too, so a sign-in that a turn waits for shows after a reload.
-  const newSignIns = turnInterrupts
-    .flatMap((interrupt) => signInOf(interrupt) ?? [])
-    .filter(
-      (signIn) =>
-        !state.signIns.some((item) => item.connector === signIn.connector),
-    )
+  // In the snapshot too, so a sign-in that a turn or run waits for shows after
+  // a reload, and disappears once that wait resolves, cancels, or expires.
+  const currentWaitSignIns = [
+    ...turnInterrupts,
+    ...runWaits.flatMap((wait) => (wait.interrupt ? [wait.interrupt] : [])),
+  ].flatMap((interrupt) => signInOf(interrupt) ?? [])
+  const currentWaitConnectors = new Set(
+    currentWaitSignIns.map((signIn) => signIn.connector),
+  )
+  const previousWaitConnectors = new Set(
+    state.waits.flatMap((wait) => {
+      const interrupt =
+        'interrupt' in wait ? (wait as PendingWait).interrupt : undefined
+      const signIn = interrupt ? signInOf(interrupt) : undefined
+      return signIn ? [signIn.connector] : []
+    }),
+  )
+  const keptSignIns = state.signIns.filter(
+    (item) =>
+      !previousWaitConnectors.has(item.connector) ||
+      currentWaitConnectors.has(item.connector),
+  )
+  const newSignIns = currentWaitSignIns.filter(
+    (signIn) =>
+      !keptSignIns.some((item) => item.connector === signIn.connector),
+  )
   const signIns =
-    newSignIns.length > 0 ? [...state.signIns, ...newSignIns] : state.signIns
+    keptSignIns.length === state.signIns.length && newSignIns.length === 0
+      ? state.signIns
+      : [...keptSignIns, ...newSignIns]
   const questions = keep(
     state.questions,
     pendingWaits.flatMap((wait) =>
@@ -952,6 +1034,9 @@ export function applySnapshot(
   )
   const messages = markWaiting(state.messages, waiting)
   const plugins = options.initial ? snapshot.plugins : state.plugins
+  const activities = options.initial
+    ? keep(state.activities, activitiesOf(snapshot))
+    : state.activities
   const isSame =
     snapshot.threadId === state.threadId &&
     snapshot.status === state.status &&
@@ -966,7 +1051,8 @@ export function applySnapshot(
     waits === state.waits &&
     agents === state.agents &&
     messages === state.messages &&
-    plugins === state.plugins
+    plugins === state.plugins &&
+    activities === state.activities
   if (isSame) return state
   return {
     ...state,
@@ -984,6 +1070,7 @@ export function applySnapshot(
     agents,
     messages,
     plugins,
+    activities,
   }
 }
 
@@ -1088,6 +1175,9 @@ export function messagesFromTranscript(
     if (!call) return
     call.status = message.error ? 'failed' : 'done'
     call.result = parseJson(textOf(message.content))
+    const resultMetadata = resultMetadataOf(message.metadata)
+    if (resultMetadata !== undefined) call.resultMetadata = resultMetadata
+    else delete call.resultMetadata
     // An agent tool result names its child run. The view loads the child's
     // own messages into this part.
     const outcome = recordOf(call.result)

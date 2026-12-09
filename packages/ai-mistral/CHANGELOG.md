@@ -1,5 +1,62 @@
 # @tanstack/ai-mistral
 
+## 1.2.1
+
+### Patch Changes
+
+- [#2347](https://github.com/TanStack/ai/pull/2347) [`1c98496`](https://github.com/TanStack/ai/commit/1c984967a9a8f0c6428f193ce27bae5e81e9dcb2) - Send the text of object-form `systemPrompts` entries (`{ content }`) to Mistral and to the experimental Gemini Interactions adapter. Both adapters joined the raw entries, so each object entry went to the model as the text `[object Object]`. String entries are unchanged.
+
+## 1.2.0
+
+### Minor Changes
+
+- [#2254](https://github.com/TanStack/ai/pull/2254) [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc) - Every first-party adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Reactor, and the Gemini and OpenRouter evaluate adapters, have no model options to send, so they do not take it. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. A call key set to `undefined` keeps the default. The middleware, the devtools events or logs, and the adapter all get the merged value.
+
+  ```ts
+  const adapter = openaiImage('gpt-image-2.6-flare', {
+    defaultModelOptions: { quality: 'high', output_format: 'webp' },
+  })
+  ```
+
+  `summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature. A per-call `maxLength` replaces a token limit that only comes from the defaults.
+
+  The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOptions` in the request. Before, they did not send them.
+
+  `ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of every text provider take `defaultModelOptions` too.
+
+  `ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
+
+  `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.
+
+  `ai-ollama`: for a model name that is not in the model list, `modelOptions` no longer accepts `model`. The adapter sets the model.
+
+  Custom adapters: each `Base*Adapter` class in `@tanstack/ai/adapters` takes `defaultModelOptions` in its constructor config and stores it. Pass it to `super()`. Do not declare the field again in the subclass. `DefaultModelOptionsConfig<TProviderOptions>` is the config type to extend.
+
+### Patch Changes
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+
+## 1.1.3
+
+### Patch Changes
+
+- [#2183](https://github.com/TanStack/ai/pull/2183) [`4c614ad`](https://github.com/TanStack/ai/commit/4c614ad6e60ddef5d9a848c3d783d927e003c0ec) - Mistral streams that end with `finish_reason: "error"` now end the run with `RUN_ERROR` instead of a clean `RUN_FINISHED`.
+
+- Updated dependencies [[`95c1d78`](https://github.com/TanStack/ai/commit/95c1d781c92904612e0d675a9ca38f1a8d9a1c09), [`df6f5a9`](https://github.com/TanStack/ai/commit/df6f5a9f5ff782db85c8a36715bac18a7f090180), [`40d1c61`](https://github.com/TanStack/ai/commit/40d1c61c6bdf1957bd124d09b1f07617a05e759d)]:
+  - @tanstack/ai@1.6.0
+
+## 1.1.2
+
+### Patch Changes
+
+- [#2111](https://github.com/TanStack/ai/pull/2111) [`6484f08`](https://github.com/TanStack/ai/commit/6484f0864f3b6c4476aad0bbf2a79ef5e4e6a9e8) - A Mistral response that stops with `finish_reason` `model_length` (the model's context window is exhausted) is now a `RUN_ERROR` with code `context_overflow`. `structuredOutput` throws the same code. Before, a streamed `model_length` stop was reported as a normal `stop`, and `structuredOutput` surfaced a JSON parse error.
+
+- [#2101](https://github.com/TanStack/ai/pull/2101) [`ece31b9`](https://github.com/TanStack/ai/commit/ece31b911634cb5d5cb1c22260e62626539d2934) - A Mistral chat stream that hits the token limit during a tool call reports `finishReason: 'length'`. Complete arguments are normalized onto `input`. Incomplete arguments keep the raw `args` and omit `input`, and the stream does not throw. A `tool_calls` finish with malformed arguments still throws.
+
+- Updated dependencies [[`1888233`](https://github.com/TanStack/ai/commit/1888233ddb501d14b17aa9a5f3497373a0e9242e)]:
+  - @tanstack/ai@1.4.1
+
 ## 1.1.1
 
 ### Patch Changes

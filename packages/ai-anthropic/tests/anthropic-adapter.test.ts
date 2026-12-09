@@ -302,6 +302,233 @@ describe('Anthropic adapter option mapping', () => {
     })
   })
 
+  it('sends text/* data document parts as plain text sources', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const csvText = 'name,amount\nAlice,100\n'
+    const utf8Text = 'Hello 世界 🚀'
+    const toBase64 = (value: string) =>
+      Buffer.from(value, 'utf8').toString('base64')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: toBase64(csvText),
+                mimeType: 'text/csv',
+              },
+              metadata: { filename: 'data.csv' },
+            },
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: toBase64(utf8Text),
+                mimeType: 'text/plain; charset=utf-8',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+
+    expect(payload.messages[0].content[0]).toEqual({
+      type: 'document',
+      source: {
+        type: 'text',
+        data: csvText,
+        media_type: 'text/plain',
+      },
+      title: 'data.csv',
+    })
+    expect(payload.messages[0].content[1]).toEqual({
+      type: 'document',
+      source: {
+        type: 'text',
+        data: utf8Text,
+        media_type: 'text/plain',
+      },
+      cache_control: { type: 'ephemeral' },
+    })
+  })
+
+  it('sends JSON, XML and YAML data documents as plain text sources', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const docs = [
+      { mimeType: 'application/json', text: '{"a":1}' },
+      { mimeType: 'application/xml', text: '<a>1</a>' },
+      { mimeType: 'application/x-yaml', text: 'a: 1\n' },
+      { mimeType: 'application/ld+json', text: '{"@id":"x"}' },
+    ]
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: docs.map((doc) => ({
+            type: 'document' as const,
+            source: {
+              type: 'data' as const,
+              value: Buffer.from(doc.text, 'utf8').toString('base64'),
+              mimeType: doc.mimeType,
+            },
+          })),
+        },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    docs.forEach((doc, i) => {
+      expect(payload.messages[0].content[i].source).toEqual({
+        type: 'text',
+        data: doc.text,
+        media_type: 'text/plain',
+      })
+    })
+  })
+
+  it('decodes text documents with the charset from the MIME type', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const text = 'café, naïve'
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: Buffer.from(text, 'latin1').toString('base64'),
+                mimeType: 'text/csv; charset="ISO-8859-1"',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages[0].content[0].source.data).toBe(text)
+  })
+
+  it('emits RUN_ERROR for an unknown document charset without calling Anthropic', async () => {
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const chunks: Array<{ type: string; message?: string }> = []
+
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: 'YQ==',
+                mimeType: 'text/plain; charset=not-a-charset',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      chunks.push(chunk as { type: string; message?: string })
+    }
+
+    expect(mocks.betaMessagesCreate).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: expect.stringContaining('not-a-charset'),
+    })
+  })
+
+  it('emits RUN_ERROR for a text document whose bytes do not match the charset', async () => {
+    const chunks: Array<{ type: string }> = []
+
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter: createAdapter('claude-sonnet-4-5'),
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              // 0xE9 is Latin-1 "é". It is not valid UTF-8.
+              source: { type: 'data', value: '6Q==', mimeType: 'text/plain' },
+            },
+          ],
+        },
+      ],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(mocks.betaMessagesCreate).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).toMatchObject({ type: 'RUN_ERROR' })
+  })
+
+  it('emits RUN_ERROR for unsupported non-PDF document MIME types without calling Anthropic', async () => {
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const chunks: Array<{ type: string; message?: string }> = []
+
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'document',
+              source: {
+                type: 'data',
+                value: 'AQID',
+                mimeType: 'application/octet-stream',
+              },
+            },
+          ],
+        },
+      ],
+    })) {
+      chunks.push(chunk as { type: string; message?: string })
+    }
+
+    expect(mocks.betaMessagesCreate).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: expect.stringContaining('application/octet-stream'),
+    })
+  })
+
   it('passes systemPrompts as TextBlockParam[] for prompt caching support', async () => {
     const mockStream = (async function* () {
       yield {
@@ -1389,7 +1616,10 @@ describe('Anthropic adapter option mapping', () => {
     expect(mocks.betaMessagesCreate).toHaveBeenCalledTimes(1)
     const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
 
-    expect(payload.betas).toEqual(['interleaved-thinking-2025-05-14'])
+    expect(payload.betas).toEqual([
+      'interleaved-thinking-2025-05-14',
+      'thinking-binding-controls-2026-08-01',
+    ])
     expect(payload.messages[1].content).toEqual([
       {
         type: 'thinking',
@@ -1618,6 +1848,98 @@ describe('Anthropic adapter option mapping', () => {
         id: 'call_paris',
         name: 'lookup_weather',
         input: {},
+      },
+    ])
+  })
+
+  it('sends the text parts of an assistant message with tool calls', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        { role: 'user', content: 'Weather in Berlin?' },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'text', content: 'Let me ' },
+            { type: 'text', content: '' },
+            {
+              type: 'text',
+              content: 'check.',
+              metadata: { cache_control: { type: 'ephemeral' } },
+            },
+          ],
+          toolCalls: [
+            {
+              id: 'call_berlin',
+              type: 'function',
+              function: { name: 'lookup_weather', arguments: toolArguments },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_berlin', content: '{"temp":72}' },
+      ],
+      tools: [weatherTool],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages[1].content).toEqual([
+      { type: 'text', text: 'Let me ' },
+      {
+        type: 'text',
+        text: 'check.',
+        cache_control: { type: 'ephemeral' },
+      },
+      {
+        type: 'tool_use',
+        id: 'call_berlin',
+        name: 'lookup_weather',
+        input: { location: 'Berlin' },
+      },
+    ])
+  })
+
+  it('sends no text block for an assistant message with tool calls and only empty text parts', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        { role: 'user', content: 'Weather in Berlin?' },
+        {
+          role: 'assistant',
+          content: [{ type: 'text', content: '' }],
+          toolCalls: [
+            {
+              id: 'call_berlin',
+              type: 'function',
+              function: { name: 'lookup_weather', arguments: toolArguments },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_berlin', content: '{"temp":72}' },
+      ],
+      tools: [weatherTool],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages[1].content).toEqual([
+      {
+        type: 'tool_use',
+        id: 'call_berlin',
+        name: 'lookup_weather',
+        input: { location: 'Berlin' },
       },
     ])
   })

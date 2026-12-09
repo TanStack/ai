@@ -33,6 +33,7 @@ import {
   inputDeclinedMessage,
 } from './context'
 import type { SampleRequest, ToolInputRequest } from './context'
+import { ToolInputError, parseToolInput } from './input'
 import { isServedOverStdio, rememberServerOptions } from './registry'
 import { parseToolOutput } from './output'
 import type { MCPResourceContext, MCPResourceList } from './definitions'
@@ -551,8 +552,27 @@ function registerServerTool(
       outputSchema,
     },
     async (args, sdkCtx) => {
+      // The SDK checks the JSON Schema view of `inputSchema`, which drops
+      // transforms and cannot express a default. Parse with the tool's own
+      // schema first, so the tool runs on the input chat() would give it.
+      let parsedArgs: unknown
+      try {
+        parsedArgs = await parseToolInput(tool, args)
+      } catch (error) {
+        if (!(error instanceof ToolInputError)) throw error
+        return {
+          content: [{ type: 'text' as const, text: error.message }],
+          isError: true,
+        }
+      }
       if (asTask) {
-        return runTaskTool(tool, args, input, sdkCtx.http?.authInfo)
+        return runTaskTool(
+          tool,
+          parsedArgs,
+          input,
+          sdkCtx.http?.authInfo,
+          sdkCtx.mcpReq._meta,
+        )
       }
       const ctx = toolCallContext(
         input.era,
@@ -562,7 +582,7 @@ function registerServerTool(
         input.appContext,
       )
       try {
-        const output = await runTool(tool, args, ctx)
+        const output = await runTool(tool, parsedArgs, ctx)
         return toCallToolResult(output, outputSchema !== undefined)
       } catch (error) {
         if (error instanceof ToolInputRequiredError) {
@@ -618,13 +638,20 @@ async function runTaskTool(
     appContext: AppContext
   },
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
 ) {
   const handle = await startTask(
     (signal) =>
       runTool(
         tool,
         args,
-        taskContext(input.options.sample, authInfo, input.appContext, signal),
+        taskContext(
+          input.options.sample,
+          authInfo,
+          meta,
+          input.appContext,
+          signal,
+        ),
       ),
     {
       store: input.taskStore,
@@ -650,6 +677,7 @@ async function runTaskTool(
 function taskContext(
   sample: MCPServerOptions['sample'],
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
   appContext: AppContext,
   signal: AbortSignal,
 ) {
@@ -671,6 +699,7 @@ function taskContext(
         return sample(request)
       },
     },
+    meta,
     abortSignal: signal,
     emitCustomEvent() {},
   }
@@ -733,6 +762,8 @@ function toolCallContext(
   // The hooks win over a same-named value from `handle` options.
   return {
     context: { ...appContext(), ...hooks },
+    // The SDK lifts the reserved spec 2026 envelope keys out of `_meta`.
+    meta: sdkCtx.mcpReq._meta,
     abortSignal: sdkCtx.mcpReq.signal,
     emitCustomEvent() {},
   }

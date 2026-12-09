@@ -254,7 +254,7 @@ The single canonical command is:
 pnpm test:pr
 ```
 
-This runs the exact target set the `PR` workflow runs in CI: `nx affected --targets=test:sherif,test:knip,test:docs,test:kiira,test:oxlint,test:lib,test:types,test:build,build`. There is **no** `--exclude=examples/**,testing/**` carve-out — the example apps and `testing/` packages are included, so Nx runs whatever of these targets they define (in practice `build` and `test:types`). Including them means `test:types` is checked at the call sites where the library is actually consumed, catching call-site type regressions that only manifest there (see issue #820). To type-check just the example apps + `testing/` packages locally, run `nx run-many --targets=test:types --projects=examples/**,testing/**`.
+This runs the exact target set the `PR` workflow runs in CI: `nx affected --targets=test:sherif,test:knip,test:docs,test:kiira,test:maintainer,test:ai-review,test:oxlint,test:lib,test:types,test:smoke,test:build,build`. `test:smoke` is the React Native smoke (`testing/react-native-smoke`), so it runs only when that project is affected: its own files, `@tanstack/ai-react` or `@tanstack/ai` and the packages they depend on, or `pnpm-lock.yaml`. There is **no** `--exclude=examples/**,testing/**` carve-out — the example apps and `testing/` packages are included, so Nx runs whatever of these targets they define (in practice `build` and `test:types`). Including them means `test:types` is checked at the call sites where the library is actually consumed, catching call-site type regressions that only manifest there (see issue #820). To type-check just the example apps + `testing/` packages locally, run `nx run-many --targets=test:types --projects=examples/**,testing/**`.
 
 If you can't run `test:pr` (e.g. it's too slow on your machine), at minimum run each of these and confirm they're green before pushing:
 
@@ -332,9 +332,9 @@ Each package uses `exports` field in package.json for subpath exports (e.g., `@t
   failed. There is **no baseline file** —
   don't reintroduce one, it was removed precisely because it needed manual
   syncing and was platform-sensitive. The only remedy for a failure is tests.
-  `.github/workflows/coverage.yml` runs coverage on pushes to `main` purely to
-  warm the Nx Cloud cache so the base-side run is mostly cache restores. See
-  CONTRIBUTING.md.
+  The `warm` job of `.source/workflows/coverage.ts` runs coverage on pushes to
+  `main` purely to warm the task cache so the base-side run is mostly cache
+  restores. See CONTRIBUTING.md.
 - **E2E tests are mandatory** — see E2E Testing section below
 
 ### E2E Testing (REQUIRED)

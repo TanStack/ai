@@ -28,6 +28,16 @@ import type { WorldLabsClientConfig } from '../utils/client'
 
 export type { WorldLabsClientConfig }
 
+/** Configuration for the World Labs world adapter. */
+export interface WorldLabsWorldConfig extends WorldLabsClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: WorldLabsWorldProviderOptions
+}
+
 type WorldOperation =
   | GenerateWorldResponse
   | GetOperationResponseUnionWorldPanoDepthToRgbResultExportWorldResult
@@ -56,9 +66,10 @@ export class WorldLabsWorldAdapter<
   readonly name = 'worldlabs' as const
   private readonly client: Client
 
-  constructor(model: TModel, config: WorldLabsClientConfig = {}) {
-    super(model, {})
-    this.client = createWorldLabsClient(config).client
+  constructor(model: TModel, config: WorldLabsWorldConfig = {}) {
+    const { defaultModelOptions, ...clientConfig } = config
+    super(model, { defaultModelOptions })
+    this.client = createWorldLabsClient(clientConfig).client
   }
 
   async createWorld(
@@ -212,7 +223,7 @@ export class WorldLabsWorldAdapter<
  */
 export function worldlabsWorld<TModel extends WorldLabsWorldModel>(
   model: TModel,
-  config?: WorldLabsClientConfig,
+  config?: WorldLabsWorldConfig,
 ): WorldLabsWorldAdapter<TModel> {
   const apiKey = config?.apiKey ?? getWorldLabsApiKeyFromEnv()
   return createWorldLabsWorld(model, apiKey, config)
@@ -224,7 +235,7 @@ export function worldlabsWorld<TModel extends WorldLabsWorldModel>(
 export function createWorldLabsWorld<TModel extends WorldLabsWorldModel>(
   model: TModel,
   apiKey: string,
-  config?: Omit<WorldLabsClientConfig, 'apiKey'>,
+  config?: Omit<WorldLabsWorldConfig, 'apiKey'>,
 ): WorldLabsWorldAdapter<TModel> {
   return new WorldLabsWorldAdapter(model, { ...config, apiKey })
 }

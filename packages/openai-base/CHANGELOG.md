@@ -1,5 +1,99 @@
 # @tanstack/openai-base
 
+## 1.2.1
+
+### Patch Changes
+
+- [#2404](https://github.com/TanStack/ai/pull/2404) [`d439de3`](https://github.com/TanStack/ai/commit/d439de3a065b71126913752435140995f6ae70b7) - Leave a GPT-5.x `commentary` message out of the structured output. A Responses answer can have a `commentary` message before the `final_answer` message, and the `commentary` text often holds a copy of the JSON. `chat({ outputSchema })`, `structuredOutputStream` and `structuredOutput` joined both texts, and the JSON parse failed. Now they use only the `final_answer` text. Normal chat (no `outputSchema`) keeps both messages.
+
+- Updated dependencies [[`ec38470`](https://github.com/TanStack/ai/commit/ec3847078c70363315f2e0105418ceac39aaef3b)]:
+  - @tanstack/ai@1.13.1
+
+## 1.2.0
+
+### Minor Changes
+
+- [#2254](https://github.com/TanStack/ai/pull/2254) [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc) - Every first-party adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Reactor, and the Gemini and OpenRouter evaluate adapters, have no model options to send, so they do not take it. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. A call key set to `undefined` keeps the default. The middleware, the devtools events or logs, and the adapter all get the merged value.
+
+  ```ts
+  const adapter = openaiImage('gpt-image-2.6-flare', {
+    defaultModelOptions: { quality: 'high', output_format: 'webp' },
+  })
+  ```
+
+  `summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature. A per-call `maxLength` replaces a token limit that only comes from the defaults.
+
+  The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOptions` in the request. Before, they did not send them.
+
+  `ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of every text provider take `defaultModelOptions` too.
+
+  `ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
+
+  `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.
+
+  `ai-ollama`: for a model name that is not in the model list, `modelOptions` no longer accepts `model`. The adapter sets the model.
+
+  Custom adapters: each `Base*Adapter` class in `@tanstack/ai/adapters` takes `defaultModelOptions` in its constructor config and stores it. Pass it to `super()`. Do not declare the field again in the subclass. `DefaultModelOptionsConfig<TProviderOptions>` is the config type to extend.
+
+### Patch Changes
+
+- [#2329](https://github.com/TanStack/ai/pull/2329) [`848ab21`](https://github.com/TanStack/ai/commit/848ab2166dbca4fd1013847d68bd254f7e767d04) - Anthropic tool `input_schema` keeps top-level JSON Schema keywords such as `additionalProperties`. Chat Completions rewrites a Responses-shaped `modelOptions.tool_choice` (`{ type: 'function', name }`) to `{ type: 'function', function: { name } }`.
+
+- [#2352](https://github.com/TanStack/ai/pull/2352) [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87) - Emit at most one `REASONING_ENCRYPTED_VALUE` event per reasoning message in the Responses API adapter, track reasoning items individually instead of via shared scalar state, and route deferred `REASONING_ENCRYPTED_VALUE` events by `entityId` in `chat()`. When a Responses-compatible provider such as Azure OpenAI Responses / Microsoft Foundry omits `encrypted_content` on `response.output_item.done` and attaches it on `response.completed`, the adapter previously emitted an ID-only `REASONING_ENCRYPTED_VALUE` on item completion and a second event with `encrypted_content` on `response.completed` (and also emitted a redundant duplicate even when `output_item.done` already included `encrypted_content`). The adapter now defers ID-only reasoning signatures until terminal finalization (including terminal error paths), pairs completed items back to their corresponding reasoning messages without cross-item ciphertext leakage, and `chat()` attaches late signatures to their matching reasoning step rather than overwriting a later step. `StreamProcessor` also keeps a reasoning step with no text at the position where it started when its signature arrives late.
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+
+## 1.1.3
+
+### Patch Changes
+
+- [#2079](https://github.com/TanStack/ai/pull/2079) [`b6fd9fe`](https://github.com/TanStack/ai/commit/b6fd9fe43259a339f31cf058312132b7565f1b9b) - Apply the strict structured-output conversion to schemas inside `$defs` and `definitions`. Recursive schemas (for example from zod 4) previously reached the API with optional properties missing from `required`, which OpenAI and Azure OpenAI reject.
+
+  An optional property that is only a `$ref`, or zod 4's `allOf: [{ $ref }]` form of it, now becomes `anyOf: [{ $ref }, { type: 'null' }]`, so recursive schemas such as `next?: Node` can end. Strict mode does not support `allOf`.
+
+- [#2264](https://github.com/TanStack/ai/pull/2264) [`ba37c63`](https://github.com/TanStack/ai/commit/ba37c638213695384fe42e93dcaefff5645da29b) - Drop a `response.function_call_arguments.delta` that arrives after the call already ended (via `function_call_arguments.done` or `output_item.done`). It was emitted as `TOOL_CALL_ARGS` after `TOOL_CALL_END`, so the extra text was appended to the finalized arguments, parsing failed, and the tool did not run. The late delta is now logged and ignored.
+
+- Updated dependencies [[`b6fd9fe`](https://github.com/TanStack/ai/commit/b6fd9fe43259a339f31cf058312132b7565f1b9b)]:
+  - @tanstack/ai@1.10.1
+
+## 1.1.2
+
+### Patch Changes
+
+- [#1929](https://github.com/TanStack/ai/pull/1929) [`08c9b29`](https://github.com/TanStack/ai/commit/08c9b29bcd00e10004af302e2bb1f6d3d5ca935a) - A Responses stream that ends with `response.incomplete` because of `max_output_tokens` or `content_filter` now finishes with `RUN_FINISHED` carrying the response's usage and `finishReason` `'length'` or `'content_filter'`, like the Chat Completions adapter, instead of `RUN_ERROR`. `response.failed` and an incomplete response with another or no reason still end in `RUN_ERROR`.
+
+  The stream also emits partial assistant text that OpenAI sends only in the terminal response.
+
+- Updated dependencies [[`7a5d2fe`](https://github.com/TanStack/ai/commit/7a5d2fe0647b60c5502dde06f89f7928859402f9), [`53cbb4c`](https://github.com/TanStack/ai/commit/53cbb4cc4ad9772c94394cf236723795898bb993), [`f6a2e66`](https://github.com/TanStack/ai/commit/f6a2e66ca2695550ef1c10c2e5fae94c686e8b0f), [`27fcd3f`](https://github.com/TanStack/ai/commit/27fcd3f6fa0551e1fd3bbf7ab655a4d4b0b7aee7), [`7cfd902`](https://github.com/TanStack/ai/commit/7cfd90249c6c53909e8addc6e15959936bfaa3b1), [`52c3a23`](https://github.com/TanStack/ai/commit/52c3a23878e8e25fcef53c4079fef6bb5a945e8d), [`de3cf8e`](https://github.com/TanStack/ai/commit/de3cf8e9cfc78280c9390b13e52eb51101f34bbd), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai@1.10.0
+
+## 1.1.1
+
+### Patch Changes
+
+- [#2193](https://github.com/TanStack/ai/pull/2193) [`c4cd64e`](https://github.com/TanStack/ai/commit/c4cd64ec3eda5cdc0d3a6f678c0f78fae4db1cc7) - Chat Completions streams keep the `runId` you pass to `chat()`. `RUN_STARTED` and `RUN_FINISHED` use that id, including a later tool-loop finish. When you omit `runId`, the adapter still creates one.
+
+- Updated dependencies [[`92e8799`](https://github.com/TanStack/ai/commit/92e8799d48bb80106234df5d700674f318c56bef), [`e5bb4d5`](https://github.com/TanStack/ai/commit/e5bb4d5e666663664321ea2d3c6cf06176c3d942), [`f25954a`](https://github.com/TanStack/ai/commit/f25954a2867ceacaad11c0a5995ba742e2201934), [`a686f36`](https://github.com/TanStack/ai/commit/a686f360090bec30263ec194742b11333b4d9621), [`c695ada`](https://github.com/TanStack/ai/commit/c695ada5091e7022bf13b235220645ceb65d43b0)]:
+  - @tanstack/ai@1.9.0
+
+## 1.1.0
+
+### Minor Changes
+
+- [#2110](https://github.com/TanStack/ai/pull/2110) [`95c1d78`](https://github.com/TanStack/ai/commit/95c1d781c92904612e0d675a9ca38f1a8d9a1c09) - Undo strict-mode `null`s on tool arguments before the input check. An approved call whose history still has those `null`s now runs when `repairToolInput` is off.
+
+### Patch Changes
+
+- Updated dependencies [[`95c1d78`](https://github.com/TanStack/ai/commit/95c1d781c92904612e0d675a9ca38f1a8d9a1c09), [`df6f5a9`](https://github.com/TanStack/ai/commit/df6f5a9f5ff782db85c8a36715bac18a7f090180), [`40d1c61`](https://github.com/TanStack/ai/commit/40d1c61c6bdf1957bd124d09b1f07617a05e759d)]:
+  - @tanstack/ai@1.6.0
+
+## 1.0.4
+
+### Patch Changes
+
+- [#2095](https://github.com/TanStack/ai/pull/2095) [`be3850f`](https://github.com/TanStack/ai/commit/be3850f869f649aa750adf1d3f6a5b3f4d9c3635) - A caller abort no longer logs a `fatal` entry on the `errors` debug channel. A direct `chatStream()` call that is aborted before the response arrives now yields `RUN_ERROR` with `code: 'aborted'`.
+
 ## 1.0.3
 
 ### Patch Changes

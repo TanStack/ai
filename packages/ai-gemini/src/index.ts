@@ -37,6 +37,9 @@ export {
 export type {
   GeminiNativeImageConfig,
   GeminiNativeImageProviderOptions,
+  GeminiNanoBanana3ImageConfig,
+  GeminiNanoBanana3ImageProviderOptions,
+  GeminiWebSearchOnlyImageProviderOptions,
   GeminiImageModelProviderOptionsByName,
   // Per-model size narrowing. `GeminiImageModelSizeByName` is the map
   // `generateImage()` applies at the call site; the per-model aliases let you
@@ -45,6 +48,7 @@ export type {
   GeminiImageModelSizeByName,
   GeminiStandardImageAspectRatio,
   GeminiExtendedImageAspectRatio,
+  GeminiNanoBanana3ImageSize,
   GeminiNanoBanana21ImageSize,
   Gemini31FlashImageSize,
   Gemini31FlashLiteImageSize,
@@ -129,6 +133,20 @@ export type {
   GeminiVideoProviderOptions,
   GeminiVideoSize,
 } from './video/video-provider-options'
+
+// Evaluate adapter — typed decisions via Gemini's /v1beta/decisions endpoint
+export {
+  GeminiEvaluateAdapter,
+  createGeminiDecider,
+  geminiDecider,
+  type GeminiEvaluateConfig,
+} from './adapters/evaluate'
+export {
+  GEMINI_EVALUATE_MODELS,
+  type GeminiEvaluateModel,
+  type KnownGeminiEvaluateModel,
+  type GeminiEvaluateProviderOptions,
+} from './evaluate/evaluate-provider-options'
 
 // Re-export models from model-meta for convenience
 export {

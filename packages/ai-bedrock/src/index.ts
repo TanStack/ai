@@ -1,10 +1,9 @@
 /**
  * @module @tanstack/ai-bedrock
  *
- * Amazon Bedrock adapter for TanStack AI via Bedrock's OpenAI-compatible APIs
- * and the native Converse API.  The public `bedrockText` / `createBedrockText`
- * factory branches between the Converse adapter (DEFAULT), the Chat Completions
- * adapter (`api: 'chat'`), and the Responses adapter (`api: 'responses'`).
+ * Bedrock chat uses Converse by default, or the OpenAI-compatible APIs with
+ * `api: 'chat'` or `api: 'responses'`. Embeddings and reranking use
+ * `bedrockEmbedding` and `bedrockRerank`.
  */
 
 import { BedrockTextAdapter } from './adapters/text'
@@ -23,14 +22,20 @@ import type {
   BedrockChatModels,
   BedrockConverseModels,
   BedrockResponsesModels,
+  ResolveConverseProviderOptions,
+  ResolveProviderOptions,
 } from './model-meta'
 
 /** Config for the branching factory's converse mode (default, or api: 'converse'). */
-export type BedrockConverseApiConfig = BedrockConverseConfig & {
+export type BedrockConverseApiConfig<
+  TModel extends BedrockConverseModels = BedrockConverseModels,
+> = BedrockConverseConfig<ResolveConverseProviderOptions<TModel>> & {
   api?: 'converse'
 }
 /** Config for the branching factory's chat mode (api: 'chat' required). */
-export type BedrockChatApiConfig = BedrockTextConfig & {
+export type BedrockChatApiConfig<
+  TModel extends BedrockChatModels = BedrockChatModels,
+> = BedrockTextConfig<ResolveProviderOptions<TModel>> & {
   api: 'chat'
 }
 /** Config for the branching factory's responses mode (api: 'responses' required). */
@@ -115,12 +120,12 @@ function build(
 export function createBedrockText<TModel extends BedrockConverseModels>(
   model: TModel,
   apiKey: string,
-  config?: BedrockConverseApiConfig,
+  config?: BedrockConverseApiConfig<TModel>,
 ): BedrockConverseTextAdapter<TModel>
 export function createBedrockText<TModel extends BedrockChatModels>(
   model: TModel,
   apiKey: string,
-  config: BedrockChatApiConfig,
+  config: BedrockChatApiConfig<TModel>,
 ): BedrockTextAdapter<TModel>
 export function createBedrockText<TModel extends BedrockResponsesModels>(
   model: TModel,
@@ -142,11 +147,11 @@ export function createBedrockText(
 // --- bedrockText: env-key counterpart, same overloads ---
 export function bedrockText<TModel extends BedrockConverseModels>(
   model: TModel,
-  config?: BedrockConverseApiConfig,
+  config?: BedrockConverseApiConfig<TModel>,
 ): BedrockConverseTextAdapter<TModel>
 export function bedrockText<TModel extends BedrockChatModels>(
   model: TModel,
-  config: BedrockChatApiConfig,
+  config: BedrockChatApiConfig<TModel>,
 ): BedrockTextAdapter<TModel>
 export function bedrockText<TModel extends BedrockResponsesModels>(
   model: TModel,
@@ -188,6 +193,12 @@ export {
   createBedrockEmbedding,
   type BedrockEmbeddingConfig,
 } from './adapters/embedding'
+export {
+  BedrockRerankAdapter,
+  bedrockRerank,
+  type BedrockRerankConfig,
+  type BedrockRerankProviderOptions,
+} from './adapters/rerank'
 export type {
   BedrockCohereEmbeddingInputType,
   BedrockCohereEmbeddingProviderOptions,
@@ -208,6 +219,8 @@ export {
   BEDROCK_RESPONSES_MODELS,
   BEDROCK_CONVERSE_MODELS,
   BEDROCK_EMBEDDING_MODELS,
+  BEDROCK_RERANK_MODELS,
+  type BedrockRerankModel,
   type BedrockEmbeddingModel,
   type BedrockEmbeddingModelProviderOptionsByName,
   type BedrockEmbeddingModelInputModalitiesByName,

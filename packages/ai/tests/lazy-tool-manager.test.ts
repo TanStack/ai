@@ -289,6 +289,62 @@ describe('LazyToolManager', () => {
     })
   })
 
+  describe('discovery of tools that are already offered', () => {
+    it('returns an eager tool instead of "Unknown tool"', async () => {
+      const manager = new LazyToolManager(
+        [makeTool('eagerA'), makeTool('lazyA', { lazy: true })],
+        [],
+      )
+      const active = manager.getActiveTools()
+      const exec = manager.getExecutableTools(active, [DISCOVERY_TOOL_NAME])
+      const discovery = exec.find((t) => t.name === DISCOVERY_TOOL_NAME)
+
+      const result = await discovery!.execute!({ toolNames: ['eagerA'] })
+
+      expect(result.tools).toEqual([
+        { name: 'eagerA', description: 'Tool: eagerA' },
+      ])
+      expect(result.errors).toBeUndefined()
+      expect(manager.hasNewlyDiscoveredTools()).toBe(false)
+    })
+
+    it('returns a tool that a middleware added to the offered set', async () => {
+      const manager = new LazyToolManager(
+        [makeTool('lazyA', { lazy: true })],
+        [],
+      )
+      const offered = [...manager.getActiveTools(), makeTool('fromMiddleware')]
+      const exec = manager.getExecutableTools(offered, [DISCOVERY_TOOL_NAME])
+      const discovery = exec.find((t) => t.name === DISCOVERY_TOOL_NAME)
+
+      const result = await discovery!.execute!({
+        toolNames: ['fromMiddleware'],
+      })
+
+      expect(result.tools.map((t: Tool) => t.name)).toEqual(['fromMiddleware'])
+      expect(result.errors).toBeUndefined()
+    })
+
+    it('still rejects an eager tool that a middleware filtered out', async () => {
+      const manager = new LazyToolManager(
+        [makeTool('eagerA'), makeTool('lazyA', { lazy: true })],
+        [],
+      )
+      const offered = manager
+        .getActiveTools()
+        .filter((t) => t.name !== 'eagerA')
+      const exec = manager.getExecutableTools(offered, [DISCOVERY_TOOL_NAME])
+      const discovery = exec.find((t) => t.name === DISCOVERY_TOOL_NAME)
+
+      const result = await discovery!.execute!({ toolNames: ['eagerA'] })
+
+      expect(result.tools).toEqual([])
+      expect(result.errors).toEqual([
+        "Unknown tool: 'eagerA'. Available tools: [lazyA]",
+      ])
+    })
+  })
+
   describe('idempotent discovery', () => {
     it('re-discovering an already-discovered tool returns its schema but does not flag a new discovery', async () => {
       const tools = [
@@ -479,5 +535,96 @@ describe('LazyToolManager — catalog includeDescription', () => {
       .find((t) => t.name === '__lazy__tool__discovery__')
     expect(discovery?.description).toContain('alpha — Does A.')
     expect(discovery?.description).toContain('beta — Does B.')
+  })
+})
+
+describe("LazyToolManager — catalog 'search'", () => {
+  const tools = [
+    lazyTool('search_inventory', 'Search the guitar inventory.'),
+    lazyTool('check_stock', 'Check stock level for a guitar.'),
+  ]
+  const discoveryOf = (mgr: LazyToolManager) =>
+    mgr.getActiveTools().find((t) => t.name === DISCOVERY_TOOL_NAME)!
+
+  it('lists no tool names and accepts a query', () => {
+    const discovery = discoveryOf(
+      new LazyToolManager(tools, [], { catalog: 'search' }),
+    )
+    expect(discovery.description).not.toContain('search_inventory')
+    expect(discovery.description).not.toContain('check_stock')
+    expect(discovery.inputSchema).toMatchObject({
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        toolNames: { type: 'array', items: { type: 'string' } },
+      },
+    })
+    expect(discovery.inputSchema).not.toHaveProperty('anyOf')
+  })
+
+  it('discovers the tools that match a query, sent from the next step', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    const result = await discoveryOf(mgr).execute!({ query: 'stock level' })
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'check_stock',
+    ])
+    expect(mgr.hasNewlyDiscoveredTools()).toBe(true)
+    expect(mgr.getActiveTools().map((t) => t.name)).toContain('check_stock')
+  })
+
+  it('says when nothing matches, without listing the tools', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    const result = await discoveryOf(mgr).execute!({ query: 'weather' })
+    expect(result.tools).toEqual([])
+    expect(result.errors?.[0]).toContain("No tools match 'weather'")
+    const unknown = await discoveryOf(mgr).execute!({ toolNames: ['nope'] })
+    expect(unknown.errors?.[0]).not.toContain('search_inventory')
+  })
+
+  it('still discovers exact names', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    const result = await discoveryOf(mgr).execute!({
+      toolNames: ['search_inventory'],
+    })
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'search_inventory',
+    ])
+  })
+
+  it('returns an error when called with no query and no names', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    const result = await discoveryOf(mgr).execute!({})
+    expect(result.tools).toEqual([])
+    expect(result.errors?.[0]).toContain('Pass a query or toolNames.')
+  })
+
+  it('a second search returns tools not yet discovered', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    await discoveryOf(mgr).execute!({ query: 'stock level' })
+    const result = await discoveryOf(mgr).execute!({ query: 'guitar' })
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'search_inventory',
+    ])
+  })
+
+  it('says tools are already available when a repeat query has no new match', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    await discoveryOf(mgr).execute!({ query: 'stock level' })
+    const result = await discoveryOf(mgr).execute!({ query: 'stock level' })
+    expect(result.tools).toEqual([])
+    expect(result.errors?.[0]).toContain('Already available: check_stock')
+    expect(result.errors?.[0]).not.toContain('No tools match')
+  })
+
+  it('returns a query match and an exact name together', async () => {
+    const mgr = new LazyToolManager(tools, [], { catalog: 'search' })
+    const result = await discoveryOf(mgr).execute!({
+      query: 'stock level',
+      toolNames: ['search_inventory'],
+    })
+    expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      'check_stock',
+      'search_inventory',
+    ])
   })
 })

@@ -1,5 +1,5 @@
 // The `Test` check of .github/workflows/pr.yml, on TanStack Source.
-// The Coverage job of pr.yml stays on GitHub for now. The preview job publishes the packages of the pull
+// The Coverage job of pr.yml runs as .source/workflows/coverage.ts. The preview job publishes the packages of the pull
 // request into the assets of the repository, like the Preview job of pr.yml does with pkg.pr.new.
 import {
   defineWorkflow,
@@ -24,8 +24,12 @@ export default defineWorkflow('pr', {
     // and the Playwright CDNs when the locked Playwright changes.
     egress: [
       'registry.npmjs.org',
+      // The pinned @tanstack/oracles tarball in pnpm-lock.yaml.
+      'pkg.pr.new',
       'nodejs.org',
       'cdn.playwright.dev',
+      // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
+      'storage.googleapis.com',
       'playwright.download.prss.microsoft.com',
     ],
     steps: [
@@ -42,8 +46,12 @@ export default defineWorkflow('pr', {
     env: { NX_NO_CLOUD: 'true' },
     egress: [
       'registry.npmjs.org',
+      // The pinned @tanstack/oracles tarball in pnpm-lock.yaml.
+      'pkg.pr.new',
       'nodejs.org',
       'cdn.playwright.dev',
+      // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
+      'storage.googleapis.com',
       'playwright.download.prss.microsoft.com',
     ],
     // Upload the packed packages to package-previews/ in the assets, and keep one comment on the pull request.

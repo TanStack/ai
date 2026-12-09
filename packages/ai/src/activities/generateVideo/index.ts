@@ -10,6 +10,7 @@
 import { aiEventClient } from '@tanstack/ai-event-client'
 import { toRunErrorPayload } from '../error-payload'
 import { resolveDebugOption } from '../../logger/resolve'
+import { withDefaultModelOptions } from '../default-model-options'
 import { assertPromptFileSourceSupport } from '../../utilities/content-source'
 import {
   applyGenerationResultTransforms,
@@ -25,7 +26,7 @@ import {
   createActivityAbortControls,
   isActivityAbortError,
   raceWithAbort,
-  toAbortError,
+  sleep,
 } from '../../utilities/activity-abort'
 import type { InternalLogger } from '../../logger/internal-logger'
 import type { DebugOption } from '../../logger/types'
@@ -462,6 +463,8 @@ function videoRunIdForJob(provider: string, jobId: string): string {
 async function runCreateVideoJob<
   TAdapter extends VideoAdapter<string, any, any, any, any, any>,
 >(options: VideoCreateOptions<TAdapter, boolean>): Promise<VideoJobResult> {
+  // Merge the adapter defaults once here, so middleware, devtools events and
+  // the adapter all read the same `modelOptions`.
   const {
     adapter,
     prompt,
@@ -471,7 +474,7 @@ async function runCreateVideoJob<
     middleware,
     timeout,
     abortSignal: callerAbortSignal,
-  } = options
+  } = withDefaultModelOptions(options)
   // Fail closed on `{ type: 'file' }` sources for adapters that haven't
   // declared support (see assertPromptFileSourceSupport).
   assertPromptFileSourceSupport(adapter, prompt)
@@ -562,27 +565,6 @@ async function runCreateVideoJob<
   return await applyGenerationResultTransforms(mwCtx, jobResult)
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  if (!signal) {
-    return new Promise((resolve) => setTimeout(resolve, ms))
-  }
-  if (signal.aborted) {
-    return Promise.reject(toAbortError(signal.reason))
-  }
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    const onAbort = () => {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', onAbort)
-      reject(toAbortError(signal.reason))
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
 /**
  * Internal streaming implementation for video generation.
  * Handles the full job lifecycle: create job → poll for status → stream updates → yield final result.
@@ -590,6 +572,8 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 async function* runStreamingVideoGeneration<
   TAdapter extends VideoAdapter<string, any, any, any, any, any>,
 >(options: VideoCreateOptions<TAdapter, true>): AsyncIterable<StreamChunk> {
+  // Merge the adapter defaults once here, so middleware, devtools events and
+  // the adapter all read the same `modelOptions`.
   const {
     adapter,
     prompt,
@@ -599,7 +583,7 @@ async function* runStreamingVideoGeneration<
     middleware,
     timeout,
     abortSignal: callerAbortSignal,
-  } = options
+  } = withDefaultModelOptions(options)
   // Fail closed on `{ type: 'file' }` sources for adapters that haven't
   // declared support (see assertPromptFileSourceSupport).
   assertPromptFileSourceSupport(adapter, prompt)

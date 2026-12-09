@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EventType } from '@tanstack/ai'
+import { CONTEXT_OVERFLOW_CODE, EventType } from '@tanstack/ai'
 import type { AdapterYieldChunk } from '@tanstack/ai'
 import { processConverseStream } from '../../src/converse/stream-processor'
 import type {
@@ -185,6 +185,25 @@ describe('processConverseStream', () => {
     }
   })
 
+  it('ends with a context_overflow RUN_ERROR when the context window is exceeded', async () => {
+    const events = await collect(
+      { contentBlockDelta: { delta: { text: 'hi' }, contentBlockIndex: 0 } },
+      { messageStop: { stopReason: 'model_context_window_exceeded' } },
+      {
+        metadata: {
+          usage: { inputTokens: 7, outputTokens: 11, totalTokens: 18 },
+        },
+      },
+    )
+    expect(events.some((e) => e.type === EventType.RUN_FINISHED)).toBe(false)
+    const errors = events.filter((e) => e.type === EventType.RUN_ERROR)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      code: CONTEXT_OVERFLOW_CODE,
+      usage: { promptTokens: 7, completionTokens: 11, totalTokens: 18 },
+    })
+  })
+
   // Run one text turn with this metadata usage and return the usage on the
   // terminal RUN_FINISHED.
   async function finishedUsage(usage: ConverseTokenUsage) {
@@ -257,7 +276,66 @@ describe('processConverseStream', () => {
     })
   })
 
-  it('drains a tool call that never received contentBlockStop (truncated stream)', async () => {
+  it('ends a stream that has no messageStop with incomplete-stream', async () => {
+    const events = await collect(
+      { messageStart: { role: 'assistant' } },
+      {
+        contentBlockDelta: { delta: { text: 'partial' }, contentBlockIndex: 0 },
+      },
+      {
+        contentBlockStart: {
+          start: { toolUse: { toolUseId: 't1', name: 'rm' } },
+          contentBlockIndex: 1,
+        },
+      },
+      {
+        contentBlockDelta: {
+          delta: { toolUse: { input: '{"a":' } },
+          contentBlockIndex: 1,
+        },
+      },
+      {
+        contentBlockDelta: {
+          delta: { reasoningContent: { text: 'think' } },
+          contentBlockIndex: 2,
+        },
+      },
+      {
+        metadata: {
+          usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+        },
+      },
+      // No contentBlockStop, no messageStop: the stream just ends.
+    )
+    const types = events.map((e) => e.type)
+    expect(types).not.toContain(EventType.TOOL_CALL_END)
+    expect(types).not.toContain(EventType.RUN_FINISHED)
+    expect(types).toContain(EventType.TEXT_MESSAGE_END)
+    expect(types).toContain(EventType.REASONING_END)
+    expect(events.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      runId: 'id-0',
+      code: 'incomplete-stream',
+      error: { code: 'incomplete-stream' },
+      usage: { totalTokens: 5 },
+    })
+  })
+
+  it('ends an aborted stream with no terminal event', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const types: Array<string> = []
+    for await (const c of processConverseStream(
+      gen({ messageStart: { role: 'assistant' } }),
+      counter(),
+      { threadId: 'thread-1', signal: controller.signal },
+    )) {
+      types.push(c.type)
+    }
+    expect(types).toEqual([EventType.RUN_STARTED])
+  })
+
+  it('drains a tool call that never received contentBlockStop when messageStop arrived', async () => {
     const events = await collect(
       {
         contentBlockStart: {
@@ -271,7 +349,7 @@ describe('processConverseStream', () => {
           contentBlockIndex: 0,
         },
       },
-      // No contentBlockStop, no messageStop — stream just ends.
+      { messageStop: { stopReason: 'tool_use' } },
     )
     const ends = events.filter((e) => e.type === EventType.TOOL_CALL_END)
     expect(ends).toHaveLength(1)
@@ -437,7 +515,7 @@ describe('processConverseStream', () => {
     expect(end).toMatchObject({ toolCallId: 't1', args: '{"n": 1.50}' })
   })
 
-  it('puts malformed raw arguments on TOOL_CALL_END without an input', async () => {
+  it('puts malformed raw arguments on TOOL_CALL_END without an input when messageStop arrived', async () => {
     const events = await collect(
       {
         contentBlockStart: {
@@ -451,7 +529,7 @@ describe('processConverseStream', () => {
           contentBlockIndex: 0,
         },
       },
-      // Truncated: the drained END still carries the raw string.
+      { messageStop: { stopReason: 'tool_use' } },
     )
     const end = events.find((e) => e.type === EventType.TOOL_CALL_END)
     expect(end).toMatchObject({ toolCallId: 't1', args: '{"a":' })
@@ -467,6 +545,7 @@ describe('processConverseStream', () => {
         },
       },
       { contentBlockStop: { contentBlockIndex: 0 } },
+      { messageStop: { stopReason: 'tool_use' } },
     )
     const end = events.find((e) => e.type === EventType.TOOL_CALL_END)
     expect(end).toMatchObject({ toolCallId: 't1', args: '' })

@@ -41,7 +41,7 @@ const adapter = createGeminiChat("gemini-3.8-flash", process.env.GEMINI_API_KEY!
 ```
 
 - `baseURL` sets `httpOptions.baseUrl`, and `defaultHeaders` sets `httpOptions.headers`. If you set both forms, `baseURL` and `defaultHeaders` win.
-- This adapter ignores [`wrapFetch`](../advanced/middleware#change-the-http-requests-of-a-call), because the `@google/genai` SDK does not take a custom fetch.
+- This adapter ignores [`wrapFetch`](../advanced/middleware#change-the-http-requests-of-a-call). To send the requests through your own `fetch`, set `httpOptions.fetch`. This option needs `@google/genai` 2.23.0 or later.
 
 ## Video understanding options
 
@@ -68,6 +68,8 @@ Supported models:
 - `gemini-3.5-flash-lite`
 
 With `agentic`, the adapter sends the request through the Interactions API of Gemini. You give the sampling rate in your prompt ("watch it at 2 fps"), not with `fps`. The result is deeper but slower, because the model looks at the video again on each turn.
+
+Gemini gives each interaction a status. If the status is `incomplete`, the answer is cut off and the run ends with `finishReason: 'length'`. If the status is not `completed` or `incomplete` (for example `failed` or `cancelled`), the run ends with `RUN_ERROR`. The error code is the status.
 
 ## Stateful conversations: Interactions API (experimental)
 
@@ -297,7 +299,7 @@ You have an image from a Gemini native model. You want to change that image, wit
 import { generateImage } from "@tanstack/ai";
 import { geminiImage } from "@tanstack/ai-gemini";
 
-const adapter = geminiImage("gemini-3.1-flash-image");
+const adapter = geminiImage("gemini-nano-banana-3");
 
 const first = await generateImage({
   adapter,
@@ -345,9 +347,10 @@ Each model has its own set. TypeScript narrows `size` to the set of the model:
 
 | Model | Aspect ratios | Resolutions |
 |-------|---------------|-------------|
-| `gemini-3.1-flash-image` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1` | `512`, `1K`, `2K`, `4K` |
-| `gemini-3.1-flash-lite-image` | the same 14 as above (see the note) | `1K` only |
+| `gemini-nano-banana-3` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1` | `1K`, `2K`, `4K`, `8K` |
 | `gemini-nano-banana-2.1` | the same 14 as above | `1K`, `2K`, `4K` |
+| `gemini-3.1-flash-image` | the same 14 as above | `512`, `1K`, `2K`, `4K` |
+| `gemini-3.1-flash-lite-image` | the same 14 as above (see the note) | `1K` only |
 | `gemini-3-pro-image` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9` | `1K`, `2K`, `4K` |
 
 - The `K` is case-sensitive. The API rejects `1k`.
@@ -366,20 +369,21 @@ import { generateImage } from "@tanstack/ai";
 import { geminiImage, ThinkingLevel } from "@tanstack/ai-gemini";
 
 const result = await generateImage({
-  adapter: geminiImage("gemini-3.1-flash-image"),
+  adapter: geminiImage("gemini-nano-banana-3"),
   prompt: "A beautiful garden",
   threadId: "thread-1",
   size: "16:9_4K",
   modelOptions: {
-    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
     // imageConfig replaces one field from size. The 16:9 ratio from size stays.
-    // imageConfig accepts only aspectRatio and imageSize.
     imageConfig: { imageSize: "2K" },
   },
 });
 ```
 
-- `thinkingConfig.thinkingLevel` takes `ThinkingLevel.MINIMAL`, `ThinkingLevel.LOW`, `ThinkingLevel.MEDIUM`, or `ThinkingLevel.HIGH`.
+- `thinkingConfig.thinkingLevel` takes `ThinkingLevel.MINIMAL`, `ThinkingLevel.LOW`, `ThinkingLevel.MEDIUM`, or `ThinkingLevel.HIGH`. Nano Banana 3 takes `MINIMAL`, `MEDIUM`, or `HIGH`.
+- On `gemini-nano-banana-3`, `imageConfig` also takes `background`, `mimeType`, and `task`. See [Gemini Image Features](../media/gemini-image-features).
+- `googleSearch` grounds the image in Google Search. See [Ground an image in Google Search](../media/gemini-image-features#ground-an-image-in-google-search).
 - `thinkingConfig.thinkingBudget` throws.
 - If `systemInstruction` contains an image, a file, or a tool call, the call throws.
 - To edit, pass the last result `id` as `previous_interaction_id`. See [Edit a Gemini native image](#edit-a-gemini-native-image).

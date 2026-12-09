@@ -7,6 +7,7 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 import type {
   OpenAIBaseOptions,
   OpenAIMetadataOptions,
+  OpenAIReasoningSamplingKeys,
   OpenAIStreamingOptions,
   OpenAIStructuredOutputOptions,
   OpenAIToolsOptions,
@@ -637,6 +638,48 @@ const GPT_IMAGE_1_MINI = {
     output: ['image'],
     endpoints: ['image-generation', 'image-edit'],
 
+    features: [],
+  },
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
+>
+
+const GPT_IMAGE_2_6_FLARE = {
+  name: 'gpt-image-2.6-flare',
+  pricing: {
+    input: {
+      normal: 5,
+      cached: 1.25,
+    },
+    output: {
+      normal: 30,
+    },
+  },
+  supports: {
+    input: ['text', 'image'],
+    output: ['image'],
+    endpoints: ['image-generation', 'image-edit'],
+    features: [],
+  },
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
+>
+
+const GPT_IMAGE_2_6_SUNBURST = {
+  name: 'gpt-image-2.6-sunburst',
+  pricing: {
+    input: {
+      normal: 5,
+      cached: 1.25,
+    },
+    output: {
+      normal: 30,
+    },
+  },
+  supports: {
+    input: ['text', 'image'],
+    output: ['image'],
+    endpoints: ['image-generation', 'image-edit'],
     features: [],
   },
 } as const satisfies ModelMeta<
@@ -2655,6 +2698,7 @@ const GPT_6_1_TERRA = {
       normal: 5,
     },
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
     OpenAIStructuredOutputOptions &
@@ -2695,6 +2739,7 @@ const GPT_6_1_TERRA_PRO = {
       normal: 5,
     },
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
     OpenAIStructuredOutputOptions &
@@ -2809,6 +2854,8 @@ export function openAIModelUsesExplicitPromptCache(model: string) {
 
 // Image generation models (based on endpoints: "image-generation" or "image-edit")
 export const OPENAI_IMAGE_MODELS = [
+  GPT_IMAGE_2_6_FLARE.name,
+  GPT_IMAGE_2_6_SUNBURST.name,
   GPT_IMAGE_2_5_FLARE.name,
   GPT_IMAGE_2_5_SUNBURST.name,
   GPT_IMAGE_2.name,
@@ -2864,6 +2911,7 @@ export type OpenAITTSModel = (typeof OPENAI_TTS_MODELS)[number]
  * Transcription models (based on endpoints: "transcription")
  */
 export const OPENAI_TRANSCRIPTION_MODELS = [
+  'gpt-transcribe',
   'whisper-1',
   'gpt-4o-transcribe',
   'gpt-4o-mini-transcribe',
@@ -3000,8 +3048,18 @@ export type OpenAIChatModelProviderOptionsByName = {
   [O3_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O3_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O4_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O3_DEEP_RESEARCH.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O4_MINI_DEEP_RESEARCH.name]: OpenAIBaseOptions & OpenAIMetadataOptions
+  // No reasoning data and no `off` level, so the sampling keys are never
+  // sent. `openAIModelRejectsSamplingParams` matches these by name.
+  [O3_DEEP_RESEARCH.name]: Omit<
+    OpenAIBaseOptions,
+    OpenAIReasoningSamplingKeys
+  > &
+    OpenAIMetadataOptions
+  [O4_MINI_DEEP_RESEARCH.name]: Omit<
+    OpenAIBaseOptions,
+    OpenAIReasoningSamplingKeys
+  > &
+    OpenAIMetadataOptions
   [O1.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O1_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
 
@@ -3396,6 +3454,8 @@ const OPENAI_REASONING = {
   [GPT_6_SOL_PRO.name]: GPT_6_SOL_PRO.reasoning,
   [GPT_6_1_SOL.name]: GPT_6_1_SOL.reasoning,
   [GPT_6_1_SOL_PRO.name]: GPT_6_1_SOL_PRO.reasoning,
+  [GPT_6_1_TERRA.name]: GPT_6_1_TERRA.reasoning,
+  [GPT_6_1_TERRA_PRO.name]: GPT_6_1_TERRA_PRO.reasoning,
 }
 
 /**

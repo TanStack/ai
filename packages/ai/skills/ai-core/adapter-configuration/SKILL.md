@@ -52,6 +52,7 @@ export async function POST(request: Request) {
     adapter: openaiText('gpt-5.2'),
     messages,
     threadId,
+    reasoning: 'off',
     modelOptions: {
       temperature: 0.7,
       max_output_tokens: 1000,
@@ -94,7 +95,7 @@ The text adapter is the primary one for chat/completions:
 | Neon AI Gateway   | `@tanstack/ai-neon`              | `neonText`                                  | `NEON_AI_GATEWAY_TOKEN` + `NEON_AI_GATEWAY_BASE_URL` (branch host)                     |
 
 > **BytePlus uses two keys.** `byteplusText` / `byteplusVideo` /
-> `byteplusImage` read `ARK_API_KEY` (ModelArk, `Authorization: Bearer`), but
+> `byteplusImage` / `byteplusAudio` read `ARK_API_KEY` (ModelArk, `Authorization: Bearer`), but
 > `byteplusSpeech` / `byteplusTranscription` are a separate product and read
 > **`BYTEPLUS_VOICE_API_KEY`** (Seed Speech, `X-Api-Key`). Ark keys are also
 > region-isolated — the default base URL is the ap-southeast endpoint.
@@ -279,6 +280,7 @@ chat({
   adapter: openaiText('gpt-5.2'),
   messages,
   threadId: 'thread-1',
+  reasoning: 'off',
   modelOptions: { temperature: 0.7, top_p: 0.9, max_output_tokens: 1000 },
 })
 
