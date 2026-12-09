@@ -236,6 +236,7 @@ export default async function globalSetup() {
   mock.mount('/v1/text-to-voice', elevenlabsVoiceMount())
 
   mock.mount('/api/v3', byteplusSeedanceMount())
+  mock.mount('/api/v3', byteplusAudioMount())
   mock.mount('/api/v3', byteplusTTSMount())
   mock.mount('/api/v3', byteplusASRMount())
 
@@ -582,24 +583,33 @@ function geminiJsonSchemaToolMount(): Mountable {
 }
 
 /**
- * Answers a Gemini stream request only when `chat({ reasoning: { level:
- * 'medium' } })` reached the wire as a medium thinking budget.
+ * Answers a Gemini stream request only when the reasoning request reached the
+ * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
+ * a thinking budget of 8192.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
     async handleRequest(
       req: http.IncomingMessage,
       res: http.ServerResponse,
+      pathname: string,
     ): Promise<boolean> {
       if (req.method !== 'POST') return false
       const body = await readJsonRequestBody(req)
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
+      const byLevel = pathname.includes('gemini-4-argon')
+      const expected = byLevel
+        ? 'a MEDIUM thinking level'
+        : 'a thinking budget of 8192'
       if (
         thinking?.includeThoughts !== true ||
-        thinking.thinkingBudget !== 8192 ||
-        thinking.thinkingLevel !== undefined
+        (byLevel
+          ? thinking.thinkingLevel !== 'MEDIUM' ||
+            thinking.thinkingBudget !== undefined
+          : thinking.thinkingBudget !== 8192 ||
+            thinking.thinkingLevel !== undefined)
       ) {
         res.statusCode = 400
         res.setHeader('Content-Type', 'application/json')
@@ -607,7 +617,7 @@ function geminiReasoningWireMount(): Mountable {
           JSON.stringify({
             error: {
               code: 400,
-              message: `Expected a thinking budget of 8192, got ${JSON.stringify(thinking)}.`,
+              message: `Expected ${expected}, got ${JSON.stringify(thinking)}.`,
               status: 'INVALID_ARGUMENT',
             },
           }),
@@ -921,11 +931,14 @@ function rejectGeminiRequest(res: http.ServerResponse, message: string): true {
  * - `/api/gemini-native-image-wire` checks snake_case `safety_settings` and
  *   `generation_config.thinking_level`, then a chained edit that sends
  *   `previous_interaction_id` and no image block
+ * - `/api/gemini-nano-banana-3` sends `gemini-nano-banana-3` requests, which
+ *   `handleNanoBanana3` checks per stage
  */
 function geminiNativeImageMount(): Mountable {
   const NATIVE_IMAGE_MODELS = new Set([
     'gemini-3.1-flash-image',
     'gemini-nano-banana-2.1',
+    'gemini-nano-banana-3',
   ])
 
   // Coupled to the `size` values in api.gemini-image-ga-models.ts.
@@ -1008,6 +1021,10 @@ function geminiNativeImageMount(): Mountable {
           res,
           `Field "${leaked}" reached the Interactions image request.`,
         )
+      }
+
+      if (model === 'gemini-nano-banana-3') {
+        return handleNanoBanana3(body, format, res)
       }
 
       const generationConfig = asRecord(body.generation_config)
@@ -1096,6 +1113,130 @@ function geminiNativeImageMount(): Mountable {
       return true
     },
   }
+}
+
+/**
+ * Checks one `/api/gemini-nano-banana-3` stage. The stage is read from the
+ * request: a `generation_config.image_config.task`, a mask annotation, a video
+ * block, or (otherwise) the transparent + image-search stage. A wrong field
+ * gets a 400, so the route's stage reports the error.
+ */
+function handleNanoBanana3(
+  body: Record<string, unknown>,
+  format: Record<string, unknown>,
+  res: http.ServerResponse,
+): true {
+  const input = Array.isArray(body.input) ? body.input.map(asRecord) : []
+  const task = asRecord(asRecord(body.generation_config)?.image_config)?.task
+  const png = { type: 'image', mime_type: 'image/png', data: TINY_PNG_BASE64 }
+  let steps: Array<unknown>
+
+  if (task === 'upscale') {
+    if (input.length !== 1 || input[0]?.type !== 'image') {
+      return rejectGeminiRequest(res, 'upscale input must be one image block.')
+    }
+    if (format.image_size !== '4K' || 'aspect_ratio' in format) {
+      return rejectGeminiRequest(
+        res,
+        'upscale needs image_size "4K" and no aspect_ratio.',
+      )
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else if (task === 'svg_layering') {
+    const svg = {
+      type: 'image',
+      mime_type: 'image/svg+xml',
+      data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString(
+        'base64',
+      ),
+    }
+    steps = [{ type: 'model_output', content: [svg, png] }]
+  } else if (input.some((block) => Array.isArray(block?.annotations))) {
+    const types = input.map(
+      (block) =>
+        asRecord(
+          Array.isArray(block?.annotations) ? block.annotations[0] : undefined,
+        )?.reference_type,
+    )
+    if (types[0] !== 'base_image' || types[1] !== 'mask') {
+      return rejectGeminiRequest(
+        res,
+        `mask edit needs [base_image, mask] annotations, got ${JSON.stringify(types)}.`,
+      )
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else if (input.some((block) => block?.type === 'video')) {
+    const video = input.find((block) => block?.type === 'video')
+    if (typeof video?.uri !== 'string') {
+      return rejectGeminiRequest(res, 'video block must carry a uri.')
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else {
+    const tool = Array.isArray(body.tools) ? asRecord(body.tools[0]) : undefined
+    if (
+      format.background !== 'transparent' ||
+      format.mime_type !== 'image/png' ||
+      format.image_size !== '8K' ||
+      format.aspect_ratio !== '8:1'
+    ) {
+      return rejectGeminiRequest(
+        res,
+        `response_format must be transparent PNG at 8:1_8K, got ${JSON.stringify(format)}.`,
+      )
+    }
+    if (
+      tool?.type !== 'google_search' ||
+      JSON.stringify(tool.search_types) !==
+        JSON.stringify(['web_search', 'image_search'])
+    ) {
+      return rejectGeminiRequest(
+        res,
+        'tools must be [{ type: "google_search", search_types: ["web_search", "image_search"] }].',
+      )
+    }
+    steps = [
+      {
+        type: 'google_search_result',
+        call_id: 'search_1',
+        result: [{ search_suggestions: '<div>e2e suggestions</div>' }],
+      },
+      {
+        type: 'model_output',
+        content: [
+          {
+            type: 'text',
+            text: 'A grounded compass.',
+            annotations: [
+              {
+                type: 'url_citation',
+                url: 'https://example.com/compass',
+                title: 'Compass',
+              },
+            ],
+          },
+          png,
+        ],
+      },
+    ]
+  }
+
+  res.statusCode = 200
+  res.setHeader('Content-Type', 'application/json')
+  res.end(
+    JSON.stringify({
+      id: 'int_e2e_nb3',
+      object: 'interaction',
+      status: 'completed',
+      model: body.model,
+      steps,
+      usage: {
+        total_input_tokens: 8,
+        total_output_tokens: 1120,
+        total_tokens: 1128,
+      },
+    }),
+  )
+  return true
 }
 
 function inputHasImage(input: unknown): boolean {
@@ -1589,6 +1730,94 @@ function subtitleFor(textPrompt: string): {
   return { sentences, words }
 }
 
+/**
+ * Answers Seed TTS 3.0 (`POST /api/v3/text-to-speech/{voice_id}/streaming`).
+ * The body is a different shape from Seed Audio 1.0: `text`, `model_id` and a
+ * nested `output_format`, with the voice in the path. The response is JSONL
+ * events, and the audio is split over two `audio` events so the spec proves
+ * the adapter joins the decoded bytes, not the base64 strings.
+ */
+function answerTTS3(
+  res: http.ServerResponse,
+  body: Record<string, unknown>,
+): true {
+  if (typeof body.text !== 'string' || !body.text) {
+    return rejectVoiceRequest(res, 'Missing text.')
+  }
+  if (body.model_id !== 'dola-seed-tts-3.0') {
+    return rejectVoiceRequest(
+      res,
+      `Unexpected model_id: ${String(body.model_id)}.`,
+    )
+  }
+  const format = asRecord(body.output_format)?.format
+  if (typeof format !== 'string' || !(format in FAKE_AUDIO_BY_FORMAT)) {
+    return rejectVoiceRequest(
+      res,
+      `Missing or unsupported output_format.format: ${String(format)}.`,
+    )
+  }
+  const audio = FAKE_AUDIO_BY_FORMAT[format]!
+  const events = [
+    { event: 'ready' },
+    { event: 'audio', audio: audio.subarray(0, 2).toString('base64') },
+    { event: 'audio', audio: audio.subarray(2).toString('base64') },
+    { event: 'final' },
+  ]
+  res.statusCode = 200
+  res.setHeader('Content-Type', 'application/x-ndjson')
+  res.end(events.map((event) => JSON.stringify(event)).join('\n'))
+  return true
+}
+
+/**
+ * Mounts BytePlus audio generation (Dola-Seed-Audio-1.5):
+ * `POST /api/v3/contents/generations`. The request is synchronous and the
+ * audio comes back as a URL. Seedance owns `/contents/generations/tasks`, so
+ * the two mounts do not overlap.
+ */
+function byteplusAudioMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (pathname !== '/contents/generations' || req.method !== 'POST') {
+        return false
+      }
+      const body = await readJsonRequestBody(req)
+      if (!body) return rejectArkRequest(res, 'Malformed JSON body.')
+      if (typeof body.model !== 'string' || !body.model) {
+        return rejectArkRequest(res, 'Missing model.')
+      }
+      const parts = Array.isArray(body.content) ? body.content : []
+      const text = asRecord(parts[0])
+      if (text?.type !== 'text' || typeof text.text !== 'string') {
+        return rejectArkRequest(
+          res,
+          'Missing content[0] text part (the prompt is a content part, not a top-level field).',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          id: 'audgen-e2e',
+          model: body.model,
+          created: 1765152000,
+          content: {
+            audios: [{ url: 'https://example.com/lo-fi-beat.wav' }],
+          },
+          output_format: 'wav',
+          usage: { duration_ms: 5000, final_duration_ms: 5000 },
+        }),
+      )
+      return true
+    },
+  }
+}
+
 function byteplusTTSMount(): Mountable {
   return {
     async handleRequest(
@@ -1596,12 +1825,17 @@ function byteplusTTSMount(): Mountable {
       res: http.ServerResponse,
       pathname: string,
     ): Promise<boolean> {
-      if (pathname !== '/tts/create' || req.method !== 'POST') return false
+      if (req.method !== 'POST') return false
+      const tts3Voice = /^\/text-to-speech\/([^/]+)\/streaming$/.exec(
+        pathname,
+      )?.[1]
+      if (pathname !== '/tts/create' && !tts3Voice) return false
 
       const body = await readJsonRequestBody(req)
       if (!body) {
         return rejectVoiceRequest(res, 'Malformed JSON body.')
       }
+      if (tts3Voice) return answerTTS3(res, body)
       if (typeof body.text_prompt !== 'string' || !body.text_prompt) {
         return rejectVoiceRequest(
           res,

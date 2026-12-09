@@ -2,7 +2,7 @@
 title: Audio Generation
 id: audio-generation
 order: 15
-description: "Make music, soundscapes, and sound effects from a text prompt with generateAudio() and the useGenerateAudio hook. Works with Gemini Lyria and fal.ai models."
+description: "Make music, soundscapes, and sound effects from a text prompt with generateAudio() and the useGenerateAudio hook. Works with Gemini Lyria, BytePlus Seed Audio, and fal.ai models."
 ---
 
 `generateAudio()` sends a text prompt to an audio model and returns the clip. `useGenerateAudio` plays it in the browser.
@@ -116,6 +116,7 @@ To call a TanStack Start server function instead of a route, pass `fetcher` to t
 | Provider | Adapter | Package | Models | Key |
 | --- | --- | --- | --- | --- |
 | Google Gemini | `geminiAudio` | `@tanstack/ai-gemini` | `lyria-3-pro-preview`, `lyria-3-clip-preview` | `GOOGLE_API_KEY` |
+| BytePlus | `byteplusAudio` | `@tanstack/ai-byteplus` | `dola-seed-audio-1-5-261128` | `ARK_API_KEY` or `BYTEPLUS_API_KEY` |
 | fal.ai | `falAudio` | `@tanstack/ai-fal` | MiniMax Music, DiffRhythm, Google Lyria 2, Stable Audio 2.5, MMAudio, ElevenLabs sound effects, Thinksound, and more | `FAL_KEY` |
 
 ### Google Lyria (music)
@@ -267,6 +268,7 @@ Each provider reads its key from the environment by default:
 
 ```bash
 GOOGLE_API_KEY=your-google-api-key
+ARK_API_KEY=your-byteplus-ark-key
 FAL_KEY=your-fal-api-key
 ```
 

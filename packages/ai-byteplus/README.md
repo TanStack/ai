@@ -21,7 +21,7 @@
 # @tanstack/ai-byteplus
 
 BytePlus ModelArk adapter for TanStack AI — Seed chat models, Seedance video
-generation, Seedream image generation, and Seed Speech text-to-speech and
+generation, Seedream image generation, Seed Audio generation, and Seed Speech text-to-speech and
 transcription.
 
 ## Installation
@@ -39,7 +39,7 @@ yarn add @tanstack/ai-byteplus
 BytePlus splits its models across two products with **two different API keys**:
 
 ```bash
-# Ark (ModelArk): chat, Seedance video, Seedream image
+# Ark (ModelArk): chat, Seedance video, Seedream image, Seed Audio
 export ARK_API_KEY="..."
 
 # Seed Speech: text-to-speech and transcription — a separate product key
@@ -193,20 +193,29 @@ Result URLs expire after 24 hours; pass `response_format: 'b64_json'` in
 - **Chat** — `dola-seed-2-1-turbo-260628`, the `seed-2-0-*` family,
   `seed-1-8-251228`, the `seed-1-6-*` family, plus `glm-*`, `deepseek-*` and
   `gpt-oss-120b-250805`.
-- **Video** — `dreamina-seedance-2-5-260628`,
+- **Video** — `dreamina-seedance-2-5-flash-261115`,
+  `dreamina-seedance-2-5-260628`,
   `dreamina-seedance-2-0-260128` (and `-fast-`/`-mini-`),
   `seedance-1-5-pro-251215`, `seedance-1-0-pro-250528`,
   `seedance-1-0-pro-fast-251015`.
 - **Image** — `dola-seedream-5-0-pro-260628`, `seedream-5-0-260128`,
   `seedream-5-0-lite-260128`, `seedream-4-5-251128`, `seedream-4-0-250828`.
-- **Speech** — `seed-audio-1.0` (TTS) and `seed-asr` (transcription).
+- **Audio** — `dola-seed-audio-1-5-261128` (`byteplusAudio`, on Ark).
+- **Speech** — `dola-seed-tts-3.0` and `seed-audio-1.0` (TTS), and `seed-asr`
+  (transcription).
 
 BytePlus retires model ids aggressively, so only dated ids that were verified
-live against the API are exported. (The two Seed Speech ids are the exception:
-`seed-audio-1.0` is undated, `seed-asr` is a synthetic id for an
-endpoint-addressed API that takes no `model` field, and neither could be
-verified live pending a Seed Speech key.) `BYTEPLUS_CHAT_MODELS`,
-`BYTEPLUS_VIDEO_MODELS`, `BYTEPLUS_IMAGE_MODELS`, `BYTEPLUS_TTS_MODELS` and
+live against the API are exported. There are two exceptions:
+
+- The Seed Speech ids. `dola-seed-tts-3.0` and `seed-audio-1.0` are undated,
+  `seed-asr` is a synthetic id for an endpoint-addressed API that takes no
+  `model` field, and none could be verified live pending a Seed Speech key.
+- `dreamina-seedance-2-5-flash-261115` and `dola-seed-audio-1-5-261128`. The
+  Ark API lists them, but the account that ran the checks had not activated
+  them, so their options come from the ModelArk API reference.
+
+`BYTEPLUS_CHAT_MODELS`, `BYTEPLUS_VIDEO_MODELS`, `BYTEPLUS_IMAGE_MODELS`,
+`BYTEPLUS_AUDIO_MODELS`, `BYTEPLUS_TTS_MODELS` and
 `BYTEPLUS_TRANSCRIPTION_MODELS` are the authoritative lists.
 
 ## Seedance: direct vs. via fal

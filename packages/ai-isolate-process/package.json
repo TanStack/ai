@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-isolate-process",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Child-process driver for TanStack AI Code Mode: every execution runs in its own single-use Node process, optionally under its own Linux uid.",
   "author": "",
   "license": "MIT",
