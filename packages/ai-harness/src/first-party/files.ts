@@ -187,8 +187,11 @@ export function projectInstructions(options: {
 
       /** Nested instruction files the model already got. */
       const given = new Set<string>()
-      /** The ones in the folders of `path` that the model did not get yet. */
-      const nested = async (path: string) => {
+      /**
+       * The ones in the folders of `path` that the model did not get yet.
+       * `hasText`: the model has the whole text of `path` (it read it).
+       */
+      const nested = async (path: string, hasText: boolean) => {
         const inside = relative(root, path)
         const isBelowRoot =
           inside !== '' && !inside.startsWith('..') && !isAbsolute(inside)
@@ -202,10 +205,14 @@ export function projectInstructions(options: {
           for (const name of names) {
             const file = join(dir, name)
             if (given.has(file)) continue
+            // A write may hold only a part of the file, so a later read
+            // in the folder gives the whole text.
+            if (file === path && !hasText) continue
             const text = await textOf(file)
-            if (text === '') continue
+            // Another call in parallel gave it while this one read it.
+            if (text === '' || given.has(file)) continue
             given.add(file)
-            // The model just read or wrote this file, so it has the text.
+            // The model just read this file, so it has the text.
             if (file !== path) {
               notes.push(`Instructions from ${shownPath(file)}:\n${text}`)
             }
@@ -223,7 +230,10 @@ export function projectInstructions(options: {
           (_, index) => () => sections[index] ?? '',
         ),
         contribute: [
-          WorkspaceHooks.item({ afterRead: nested, afterWrite: nested }),
+          WorkspaceHooks.item({
+            afterRead: (path) => nested(path, true),
+            afterWrite: (path) => nested(path, false),
+          }),
         ],
       }
     },
