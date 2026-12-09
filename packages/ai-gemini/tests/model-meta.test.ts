@@ -66,6 +66,26 @@ describe('Gemini Model Provider Options Type Assertions', () => {
     >().toEqualTypeOf<'text' | 'image' | 'video' | 'audio' | 'document'>()
   })
 
+  it('registers Gemini 4 chat models with thinking levels', () => {
+    expect(GEMINI_MODELS).toContain('gemini-4-neon')
+    expect(GEMINI_MODELS).toContain('gemini-4-hydrogen')
+    expect(GEMINI_MODELS).toContain('gemini-4-carbon')
+
+    const neon = createGeminiChat('gemini-4-neon', 'test-key')
+    const carbon = createGeminiChat('gemini-4-carbon', 'test-key')
+    expect(neon.supportsCombinedToolsAndSchema()).toBe(true)
+    expect(carbon.supportsCombinedToolsAndSchema()).toBe(true)
+    expectTypeOf<AdapterReasoning<typeof neon>['levels']>().toEqualTypeOf<
+      'low' | 'medium' | 'high' | 'xhigh'
+    >()
+    expectTypeOf<AdapterReasoning<typeof carbon>['levels']>().toEqualTypeOf<
+      'low' | 'medium' | 'high'
+    >()
+    expectTypeOf<
+      GeminiModelInputModalitiesByName['gemini-4-hydrogen'][number]
+    >().toEqualTypeOf<'text' | 'image' | 'video' | 'audio' | 'document'>()
+  })
+
   it('restricts gemini-3.8-flash thinking levels in both adapters', () => {
     const adapter = createGeminiChat('gemini-3.8-flash', 'test-key')
     const interactions = createGeminiTextInteractions(
