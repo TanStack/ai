@@ -1072,6 +1072,65 @@ async function buildClientToolResult(
 }
 
 /**
+ * Tool calls a sequential pass would issue before a wait. Later calls stay
+ * pending until that wait finishes. Parallel mode returns `toolCalls`.
+ *
+ * Matches {@link executeToolCalls}: an approval preview does not stop the
+ * pass. A client tool or an open server tool does. Calls held while an
+ * approval is outstanding are skipped. A `client_tool_*` resume means that
+ * call was already approved, so it is a client wait, not an approval.
+ */
+export function toolCallsBeforeSequentialWait(
+  toolCalls: ReadonlyArray<ToolCall>,
+  tools: ReadonlyArray<AnyTool>,
+  toolExecution: TextOptions['toolExecution'] = 'parallel',
+  resume?: ReadonlyArray<{ interruptId: string }>,
+): Array<ToolCall> {
+  if (toolExecution !== 'sequential') return [...toolCalls]
+
+  const toolMap = new Map<string, AnyTool>()
+  for (const tool of tools) {
+    toolMap.set(tool.name, tool)
+  }
+  const clientResumeIds = new Set<string>()
+  for (const entry of resume ?? []) {
+    if (entry.interruptId.startsWith('client_tool_')) {
+      clientResumeIds.add(entry.interruptId.slice('client_tool_'.length))
+    }
+  }
+
+  const hasPendingApprovals = toolCalls.some((tc) => {
+    if (isProviderExecutedToolCall(tc)) return false
+    const tool = toolMap.get(tc.function.name)
+    return !!tool?.needsApproval && !clientResumeIds.has(tc.id)
+  })
+
+  const issued: Array<ToolCall> = []
+  for (const toolCall of toolCalls) {
+    if (isProviderExecutedToolCall(toolCall)) continue
+    const tool = toolMap.get(toolCall.function.name)
+    if (!tool) {
+      issued.push(toolCall)
+      continue
+    }
+    const resumingClient = clientResumeIds.has(toolCall.id)
+    if (hasPendingApprovals) {
+      const isPendingApproval = !!tool.needsApproval && !resumingClient
+      const isClientRequest =
+        !tool.execute && (!tool.needsApproval || resumingClient)
+      if (!isPendingApproval && !isClientRequest) continue
+    }
+    if (!resumingClient && tool.needsApproval) {
+      issued.push(toolCall)
+      continue
+    }
+    issued.push(toolCall)
+    break
+  }
+  return issued
+}
+
+/**
  * Execute tool calls based on their configuration.
  * Yields CustomEvent chunks during tool execution for real-time progress updates.
  *
