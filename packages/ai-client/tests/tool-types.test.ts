@@ -612,5 +612,8 @@ describe('Tool Type Narrowing', () => {
     expectTypeOf(
       getProviderExecutedMetadata({} as NamedServerPart)?.sources,
     ).toEqualTypeOf<Array<ProviderExecutedToolSource> | undefined>()
+    expectTypeOf<
+      ToolCallPart<readonly [{ name: 'lookup' }]>['metadata']
+    >().toEqualTypeOf<unknown>()
   })
 })
