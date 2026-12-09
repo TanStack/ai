@@ -446,7 +446,7 @@ export function computeAnthropicBetas(
   modelOptions:
     | {
         thinking?: {
-          type?: 'enabled' | 'disabled' | 'adaptive'
+          type?: 'enabled' | 'disabled' | 'adaptive' | 'between_tools'
           budget_tokens?: number
         }
         context_management?: unknown | null
