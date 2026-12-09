@@ -31,20 +31,22 @@ const mcp = await createMCPClient({
   },
 })
 
-const stream = chat({
-  // Latest OpenAI chat models take text + image. Attach an image resource here.
-  // For a PDF (`application/pdf` → document part), pick a model whose
-  // `supports.input` includes `document`.
-  adapter: openaiText('gpt-6.1-sol'),
-  messages: [{ role: 'user', content: 'Describe this chart.' }],
-  threadId: 'thread-1',
-  mcp: {
-    clients: [mcp],
-    attachResources: { uris: ['file:///charts/q3.png'] },
-  },
-})
+export async function POST() {
+  const stream = chat({
+    // Latest OpenAI chat models take text + image. Attach an image resource here.
+    // For a PDF (`application/pdf` → document part), pick a model whose
+    // `supports.input` includes `document`.
+    adapter: openaiText('gpt-6.1-sol'),
+    messages: [{ role: 'user', content: 'Describe this chart.' }],
+    threadId: 'thread-1',
+    mcp: {
+      clients: [mcp],
+      attachResources: { uris: ['file:///charts/q3.png'] },
+    },
+  })
 
-return toServerSentEventsResponse(stream)
+  return toServerSentEventsResponse(stream)
+}
 ```
 
 2. Ask the model about the image. The resource is already on the last user message.
@@ -54,7 +56,11 @@ return toServerSentEventsResponse(stream)
 Use the first resources the server lists:
 
 ```ts
-mcp: {
+import type { MCPClient } from '@tanstack/ai-mcp'
+
+declare const mcp: MCPClient
+
+const mcpOptions = {
   clients: [mcp],
   attachResources: { auto: true, max: 3 },
 }
@@ -79,7 +85,11 @@ A parameter after `;` is ignored, so `application/pdf;charset=binary` is a PDF.
 Control size and reject policy:
 
 ```ts
-mcp: {
+import type { MCPClient } from '@tanstack/ai-mcp'
+
+declare const mcp: MCPClient
+
+const mcpOptions = {
   clients: [mcp],
   attachResources: { uris: ['file:///photo.png'] },
   resourcePartOptions: {
@@ -92,7 +102,11 @@ mcp: {
 ## Prepend an MCP prompt
 
 ```ts
-mcp: {
+import type { MCPClient } from '@tanstack/ai-mcp'
+
+declare const mcp: MCPClient
+
+const mcpOptions = {
   clients: [mcp],
   prompts: { name: 'summarize-doc', args: { tone: 'short' } },
 }
@@ -129,34 +143,39 @@ import {
   toServerSentEventsResponse,
 } from '@tanstack/ai'
 import { openaiText } from '@tanstack/ai-openai'
+import type { MCPClient } from '@tanstack/ai-mcp'
+
+declare const mcp: MCPClient
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-const { messages, threadId, forwardedProps } =
-  await chatParamsFromRequest(request)
-const promptName = forwardedProps.promptName
-const promptArgs = forwardedProps.promptArgs
+export async function POST(request: Request) {
+  const { messages, threadId, forwardedProps } =
+    await chatParamsFromRequest(request)
+  const promptName = forwardedProps.promptName
+  const promptArgs = forwardedProps.promptArgs
 
-const stream = chat({
-  adapter: openaiText('gpt-6.1-sol'),
-  messages,
-  threadId,
-  mcp: {
-    clients: [mcp],
-    ...(typeof promptName === 'string'
-      ? {
-          prompts: {
-            name: promptName,
-            args: isRecord(promptArgs) ? promptArgs : undefined,
-          },
-        }
-      : {}),
-  },
-})
+  const stream = chat({
+    adapter: openaiText('gpt-6.1-sol'),
+    messages,
+    threadId,
+    mcp: {
+      clients: [mcp],
+      ...(typeof promptName === 'string'
+        ? {
+            prompts: {
+              name: promptName,
+              args: isRecord(promptArgs) ? promptArgs : undefined,
+            },
+          }
+        : {}),
+    },
+  })
 
-return toServerSentEventsResponse(stream)
+  return toServerSentEventsResponse(stream)
+}
 ```
 
 3. In the client, send the prompt the user picked (and its args). `useChat` streams the SSE answer into `messages`:
@@ -166,6 +185,8 @@ import { useChat } from '@tanstack/ai-react'
 import { fetchServerSentEvents } from '@tanstack/ai-client'
 
 // From your prompt picker + argument form (not hard-coded to prompts[0]).
+const userSelectedPrompt: { name: string } = { name: 'summarize-doc' }
+const userSelectedPromptArgs: Record<string, string> = { tone: 'short' }
 const selectedPromptName = userSelectedPrompt.name
 const promptArgs = userSelectedPromptArgs
 
@@ -194,7 +215,11 @@ export function ChatWithPrompt() {
 ## Cap tools from many servers
 
 ```ts
-mcp: {
+import type { MCPClients } from '@tanstack/ai-mcp'
+
+declare const pool: MCPClients
+
+const mcpOptions = {
   clients: [pool],
   maxTools: 12,
   rankTools: 'annotation', // prefer readOnlyHint

@@ -77,6 +77,9 @@ import {
   createUserMcpTokenStore,
 } from '@tanstack/ai-mcp'
 
+declare const myDb: Parameters<typeof createUserMcpTokenStore>[0]['backend']
+declare const searchParams: URLSearchParams
+
 const tokenStore = createUserMcpTokenStore({
   userId: 'user-1',
   serverId: 'notion',
@@ -117,6 +120,14 @@ To build the transport yourself (advanced), see [Custom transport](#custom-trans
 Cap how many MCP tools the model sees at once:
 
 ```ts
+import { chat } from '@tanstack/ai'
+import type { ModelMessage } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+import type { MCPClients } from '@tanstack/ai-mcp'
+
+declare const messages: Array<ModelMessage>
+declare const pool: MCPClients
+
 chat({
   adapter: openaiText('gpt-6.1-sol'),
   messages,

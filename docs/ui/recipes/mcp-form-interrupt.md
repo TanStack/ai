@@ -39,7 +39,7 @@ function readMcpForm(metadata: Readonly<Record<string, unknown>> | undefined) {
 type ChatInterrupt = {
   id: string
   kind: string
-  message: string
+  message?: string
   metadata?: Readonly<Record<string, unknown>>
   resolveInterrupt: (value: unknown) => void
   cancel: () => void

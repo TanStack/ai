@@ -18,11 +18,11 @@ You need [MCP Client Input](../../tools/mcp-input) on the server route first.
 Pass these capabilities to `createMCPClient` on that route. The default client lists form elicitation only. A server does not send a URL request to that client.
 
 ```ts
-clientOptions: {
+const clientOptions = {
   capabilities: {
     elicitation: { form: {}, url: {} },
   },
-},
+}
 ```
 
 ## Full example (React)
