@@ -1089,7 +1089,9 @@ async function buildClientToolResult(
  * @param createCustomEventChunk - Factory to create CustomEvent chunks (optional)
  * @param toolExecution - `'parallel'` (default) prepares every call in call
  *   order, then starts the server tools together. `'sequential'` runs one
- *   call at a time. Results come back in call order either way.
+ *   call at a time. A call that waits (a client tool, a subagent interrupt,
+ *   or an input request) holds the later calls until it finishes. Results
+ *   come back in call order either way.
  * @param repairToolInput - How an input that fails the final check is
  *   repaired: the built-in repair (default), none (`false`), or a function.
  * @param capabilities - The run's capability readers. Each server tool gets
@@ -1465,9 +1467,11 @@ export async function* executeToolCalls<TContext = unknown>(
       setResultMetadata: resultMetadata.set,
     } as ToolExecutionContext<TContext>
 
-    // Client-side tool (no execute function), approved or with no approval
+    // Client-side tool (no execute function), approved or with no approval.
+    // Sequential mode leaves the later calls pending until this one returns.
     if (!tool.execute) {
       needsClientExecution.push({ toolCallId: toolCall.id, toolName, input })
+      if (runsInOrder) break
       continue
     }
 
@@ -1487,6 +1491,14 @@ export async function* executeToolCalls<TContext = unknown>(
     }
     yield* run
     if (failures.length > 0) break
+    // No result means the call is still open (a subagent interrupt or an
+    // input request). Later calls stay pending until this one finishes.
+    if (
+      runsInOrder &&
+      !results.some((entry) => entry.toolCallId === toolCall.id)
+    ) {
+      break
+    }
   }
 
   yield* mergeStreams(runs)
@@ -1494,8 +1506,15 @@ export async function* executeToolCalls<TContext = unknown>(
 
   // No approval waits after all: each held-back call's preview failed its
   // check or its arguments. The held calls run now, so each call has a result.
+  // A sequential wait (client tool, subagent, or input request) keeps them
+  // pending instead, until that wait finishes on a later pass.
+  const sequentialWait =
+    runsInOrder &&
+    (needsClientExecution.length > 0 ||
+      inputRequired.length > 0 ||
+      [...interruptsByCall.values()].some((list) => list.length > 0))
   let heldInterrupts: Array<Interrupt> = []
-  if (held.length > 0 && needsApproval.length === 0) {
+  if (held.length > 0 && needsApproval.length === 0 && !sequentialWait) {
     const rest = yield* executeToolCalls(
       held,
       tools,
