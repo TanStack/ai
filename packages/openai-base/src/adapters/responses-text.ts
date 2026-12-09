@@ -1427,8 +1427,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
 
   /**
    * Undo structured-output wire rewrites before the engine validates the
-   * result. Combined tools + output streams are parsed by the engine, so they
-   * need the same restore the standalone parse sites run.
+   * result. The engine calls this for every structured-output path, so it
+   * is the only place a record list is restored.
    */
   normalizeStructuredOutput(
     data: unknown,
