@@ -1,5 +1,8 @@
 import { makeStructuredOutputCompatibleWithMap } from '@tanstack/openai-base'
-import type { StrictSchemaOptions } from '@tanstack/openai-base'
+import type {
+  StrictSchemaOptions,
+  StructuredOutputCompatibility,
+} from '@tanstack/openai-base'
 
 /**
  * Recursively removes `required: []` from a schema object.
@@ -138,7 +141,7 @@ export function makeGroqStructuredOutputCompatibleWithMap(
   schema: Record<string, any>,
   originalRequired: Array<string> = [],
   options?: StrictSchemaOptions,
-) {
+): StructuredOutputCompatibility {
   // Recursively patch every `{ type: 'object' }` node so the ai-openai-base
   // transformer descends into nested empty objects too.
   const normalised = normalizeObjectSchemas(schema)

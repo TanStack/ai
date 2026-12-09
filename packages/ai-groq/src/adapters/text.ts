@@ -24,6 +24,7 @@ import type { GroqTextProviderOptions } from '../text/text-provider-options'
 import type {
   OpenAIBaseTextAdapterOptions,
   StrictSchemaOptions,
+  StructuredOutputCompatibility,
 } from '@tanstack/openai-base'
 import type OpenAI from 'openai'
 
@@ -164,7 +165,7 @@ export class GroqTextAdapter<
     schema: Record<string, any>,
     originalRequired?: Array<string>,
     options?: StrictSchemaOptions,
-  ) {
+  ): StructuredOutputCompatibility {
     return makeGroqStructuredOutputCompatibleWithMap(
       schema,
       originalRequired,
