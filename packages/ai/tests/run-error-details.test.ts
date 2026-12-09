@@ -37,7 +37,11 @@ describe('toRunErrorDetails', () => {
   it('reads the Anthropic error type and request id', () => {
     expect(
       toRunErrorDetails(anthropicError('overloaded_error', 'req_011')),
-    ).toEqual({ errorType: 'overloaded_error', requestId: 'req_011' })
+    ).toEqual({
+      errorType: 'overloaded_error',
+      requestId: 'req_011',
+      status: 529,
+    })
   })
 
   it('reads an Anthropic stream error, which has no `type` of its own', () => {
@@ -60,7 +64,11 @@ describe('toRunErrorDetails', () => {
   it('reads the OpenAI error type and x-request-id', () => {
     expect(
       toRunErrorDetails(openaiError('rate_limit_exceeded', 'req_abc')),
-    ).toEqual({ errorType: 'rate_limit_exceeded', requestId: 'req_abc' })
+    ).toEqual({
+      errorType: 'rate_limit_exceeded',
+      requestId: 'req_abc',
+      status: 429,
+    })
   })
 
   it('reads a request_id field and a plain header object', () => {
@@ -75,6 +83,13 @@ describe('toRunErrorDetails', () => {
   it('drops a value that is not a short string', () => {
     expect(toRunErrorDetails({ type: 'x'.repeat(500) })).toEqual({})
     expect(toRunErrorDetails({ type: 42, requestID: {} })).toEqual({})
+  })
+
+  it('reads a numeric HTTP status and ignores anything else', () => {
+    expect(toRunErrorDetails({ status: 429 })).toEqual({ status: 429 })
+    expect(toRunErrorDetails({ status: 'Forbidden' })).toEqual({})
+    expect(toRunErrorDetails({ status: 99 })).toEqual({})
+    expect(toRunErrorDetails({ status: 429.5 })).toEqual({})
   })
 
   it('gives an empty object when nothing is present', () => {
