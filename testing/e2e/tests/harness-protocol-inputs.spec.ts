@@ -633,9 +633,11 @@ test.describe('harness protocol inputs', () => {
       .pipeThrough(new TextDecoderStream())
       .getReader()
     let body = ''
+    // A read can end inside a frame: parse only the frames that ended.
+    const ended = () => sse(body.slice(0, body.lastIndexOf('\n\n') + 2))
     // The model calls `slowBuild`, which waits for `release`, so the turn
     // runs on with no model call streaming.
-    while (!sse(body).some((chunk) => chunk.type === 'TOOL_CALL_END')) {
+    while (!ended().some((chunk) => chunk.type === 'TOOL_CALL_END')) {
       const read = await reader.read()
       if (read.done) throw new Error('The run stream ended early.')
       body += read.value

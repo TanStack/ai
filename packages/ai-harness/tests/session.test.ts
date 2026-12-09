@@ -469,6 +469,71 @@ describe('chat turns', () => {
     await host.close()
   })
 
+  it('sends no second run end for a turn cancelled after it stopped for an approval', async () => {
+    const { host } = setup()
+    const disposing = gate()
+    const disposed = gate()
+    const remove = toolDefinition({
+      name: 'remove',
+      description: 'Remove a file',
+      needsApproval: true,
+      inputSchema: z.object({ path: z.string() }),
+    }).server(async () => ({ ok: true }))
+    // A turn plugin whose dispose waits, so the turn is still running after
+    // its run ended on the approval.
+    const slowDispose = definePlugin({
+      name: 'test/slow-dispose',
+      lifetime: 'turn',
+      setup: async (ctx) => {
+        await ctx.resources.acquire(
+          () => 'held',
+          async () => {
+            disposing.open()
+            await disposed.opened
+          },
+        )
+      },
+    })
+    const { adapter } = mockAdapter([
+      () => toolCall('remove', { path: 'a.txt' }, 'call_1'),
+    ])
+    const session = await host.open(
+      defineHarness({
+        name: 'test/cancel-after-interrupt',
+        adapter,
+        tools: [remove],
+        plugins: () => [slowDispose],
+      }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('remove a.txt')
+    await disposing.opened
+    const cancelled = turn.cancel()
+    disposed.open()
+    await cancelled
+    await turn.then(
+      () => {},
+      () => {},
+    )
+
+    const events = (await collect(turn.events({ from: '0' }))).map(
+      ({ event }) => event,
+    )
+    const runEnds = events.filter(
+      (event) =>
+        event.type === EventType.RUN_FINISHED ||
+        event.type === EventType.RUN_ERROR,
+    )
+    expect(runEnds).toEqual([
+      expect.objectContaining({
+        type: EventType.RUN_FINISHED,
+        outcome: expect.objectContaining({ type: 'interrupt' }),
+      }),
+    ])
+    await host.close()
+  })
+
   it('fails a turn past its time limit while a server tool runs with a timeout', async () => {
     const { host } = setup()
     const slow = toolDefinition({
