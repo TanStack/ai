@@ -1449,6 +1449,7 @@ export abstract class SessionTurn<
               if (chunk.type === EventType.RUN_ERROR) hasRunEnded = true
               if (chunk.type === EventType.RUN_FINISHED) {
                 hasRunEnded =
+                  chunk.outcome?.type === 'interrupt' ||
                   chunk.metadata?.tanstack?.finishReason !== 'tool_calls' ||
                   chunk.metadata.tanstack.loopStopped === true
               }

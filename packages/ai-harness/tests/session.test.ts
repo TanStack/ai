@@ -509,9 +509,8 @@ describe('chat turns', () => {
 
     const turn = session.send('remove a.txt')
     await disposing.opened
-    const cancelled = turn.cancel()
+    await expect(turn.cancel()).resolves.toMatchObject({ status: 'accepted' })
     disposed.open()
-    await cancelled
     await turn.then(
       () => {},
       () => {},
