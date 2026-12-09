@@ -184,6 +184,28 @@ function makeAdapter(opts: {
 }
 
 describe('chat({ outputSchema }) — Promise<T> path', () => {
+  it('runs the adapter normalizeStructuredOutput hook before validation', async () => {
+    const { adapter } = createMockAdapter({
+      structuredOutput: async () => ({
+        data: { labels: [{ key: 'env', value: 'prod' }] },
+        rawText: '',
+      }),
+    })
+    adapter.normalizeStructuredOutput = (data: any) => ({
+      labels: Object.fromEntries(data.labels.map((e: any) => [e.key, e.value])),
+    })
+
+    // Without the hook, the list fails the record schema.
+    const result = await chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'Give me labels' }],
+      outputSchema: z.object({ labels: z.record(z.string(), z.string()) }),
+    })
+
+    expect(result).toEqual({ labels: { env: 'prod' } })
+  })
+
   it('middleware observes chunks attributed to phase=structuredOutput', async () => {
     const { middleware, chunkLog, hookLog, configLog } = spy()
 
