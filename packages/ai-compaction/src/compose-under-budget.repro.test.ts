@@ -25,7 +25,7 @@ const ctx = {
 
 it('runs a later strategy when the estimate is already under maxTokens', async () => {
   const messages = history()
-  const alone = evictOldest({ keepRecentTokens: 50 })(messages, ctx)
+  const alone = await evictOldest({ keepRecentTokens: 50 })(messages, ctx)
   const composed = await composeStrategies(
     clearToolResults(),
     evictOldest({ keepRecentTokens: 50 }),
