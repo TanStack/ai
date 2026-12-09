@@ -715,7 +715,7 @@
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "MCP Type Generation",
@@ -750,7 +750,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-11-16"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Serve Resources and Prompts",
@@ -986,7 +986,7 @@
           "label": "Text-to-Speech",
           "to": "media/text-to-speech",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Transcription",
@@ -1016,19 +1016,24 @@
           "label": "Audio Generation",
           "to": "media/audio-generation",
           "addedAt": "2026-04-23",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Image Generation",
           "to": "media/image-generation",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Image Generation: Advanced",
           "to": "media/image-generation-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-08"
+        },
+        {
+          "label": "Gemini Image Features",
+          "to": "media/gemini-image-features",
+          "addedAt": "2026-12-08"
         },
         {
           "label": "Video Generation",
@@ -1040,7 +1045,7 @@
           "label": "Video Generation: Advanced",
           "to": "media/video-generation-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-06"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Live Generation",
@@ -1268,7 +1273,7 @@
           "label": "List, rename, and fork sessions",
           "to": "harness/sessions",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-10-23"
         },
         {
           "label": "Lifecycle and retention",
@@ -1747,7 +1752,7 @@
           "label": "Multimodal Content",
           "to": "advanced/multimodal-content",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Files API",
@@ -1869,13 +1874,13 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-13"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Google Vertex AI",
@@ -2080,12 +2085,13 @@
           "label": "BytePlus",
           "to": "adapters/byteplus",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "BytePlus: Advanced",
           "to": "adapters/byteplus-advanced",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Z.AI",
