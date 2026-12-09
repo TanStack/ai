@@ -260,7 +260,7 @@ const stream = chat({
 
 With an `outputSchema`, every model in `ANTHROPIC_MODELS` uses native structured output, so thinking stays on. A direct `structuredOutput()` call, or a model id that is not in that list, forces a tool. Claude cannot think while a tool is forced, so that call sends no thinking. See [Reasoning](../chat/reasoning) for the levels and the nearest-level rule.
 
-Anthropic does not take `oneOf` in a schema, so the adapter sends it as `anyOf`, which also accepts a reply that matches more than one branch. A non-streaming `chat()` checks the reply against a Standard Schema such as Zod, so a `z.discriminatedUnion` stays exact. A plain JSON Schema is not checked: when its `oneOf` branches overlap, check the reply yourself.
+Anthropic does not take `oneOf` in a schema, so the adapter sends a `oneOf` as `anyOf`, unless the node already has an `anyOf`. `anyOf` also accepts a reply that matches more than one branch. A non-streaming `chat()` checks the reply against a Standard Schema such as Zod, so a `z.discriminatedUnion` stays exact. A plain JSON Schema is not checked: when its `oneOf` branches overlap, check the reply yourself.
 
 ### Models
 
