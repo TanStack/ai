@@ -150,10 +150,11 @@ export interface OutsideAccess {
 interface SessionAccess {
   access?: OutsideAccess
   /**
-   * The working folder as `permissions()` saw it this turn. `check` refuses
-   * an outside path when `here` resolves the same path text to another file.
+   * The working folder when `permissions()` saw each path of a call, by the
+   * path text, until the call runs. `check` refuses a path that needs an
+   * approval when `here` resolves the same text to another file.
    */
-  askedCwd?: { set: boolean; value: string | undefined }
+  asked?: Map<string, string | undefined>
   hooks?: () => ReadonlyArray<WorkspaceHooks>
   /**
    * Add a note to the transcript. With `wake`, the model acts on it, in a
@@ -395,6 +396,25 @@ function bindTools(
       : real
   }
 
+  /**
+   * `full` through the links that `root` passes too: with the root
+   * `/tmp/ws` and `/tmp` at `/private/tmp`, `/tmp/x` is `/private/tmp/x`.
+   * Only the folders above both paths are resolved, so a link that just
+   * `full` passes stays in the result as its name.
+   */
+  const throughRootLinks = async (full: string) => {
+    let shared = root
+    while (
+      !within(shared, full, paths.sep) &&
+      paths.dirname(shared) !== shared
+    ) {
+      shared = paths.dirname(shared)
+    }
+    return within(shared, full, paths.sep)
+      ? paths.join(await realPath(shared), paths.relative(shared, full))
+      : full
+  }
+
   /** `full` with every link resolved, as a path in `root` when it is in it. */
   const resolved = async (full: string) => forRules(await realPath(full))
 
@@ -528,34 +548,26 @@ function bindTools(
     // Outside, the rules must have asked for the path as they saw it: the
     // root of `permissions()` can differ from the root of the thread. A
     // named path whose real path is another file never passes: the person
-    // saw the link name, not where it leads. A real path that only adds
-    // a prefix to the parent folder, like /private on macOS, is the same
-    // file: realpath of the parent plus the last name. A directory link
-    // is not that prefix.
+    // saw the link name, not where it leads. Only the links that the root
+    // passes too, like /tmp to /private/tmp on macOS, name the same file.
     const isLink = paths.relative(full, real) !== ''
-    let isLinkOut = isOutside && isLink
-    if (isLinkOut) {
-      const parent = paths.dirname(full)
-      const parentReal = await realPath(parent)
-      const namedReal = paths.join(parentReal, paths.basename(full))
-      const isPrefixedParent =
-        parentReal.length > parent.length && parentReal.endsWith(parent)
-      if (real === namedReal && isPrefixedParent) isLinkOut = false
-    }
-    const namedCwd = session.askedCwd?.set
-      ? session.askedCwd.value
-      : access?.cwd?.()
-    const seen = isOutside ? asNamed(namedCwd, path) : full
+    const isLinkOut =
+      isOutside && paths.relative(await throughRootLinks(full), real) !== ''
+    const wasAsked = session.asked?.has(path) === true
+    const askedCwd = wasAsked ? session.asked?.get(path) : access?.cwd?.()
+    const seen = isOutside ? asNamed(askedCwd, path) : full
     const isSame = decision === decide(tool, { paths: [seen] })
-    // An approval covers the file `here` resolved at ask time. `cwd` can
-    // change while the approval waits, and the same path text then names
-    // another file.
-    const askedFull =
-      isOutside && session.askedCwd?.set
-        ? paths.resolve(folderOf(session.askedCwd.value), path)
-        : full
+    // An approval covers the file that the path named when the rules saw
+    // it. `cwd` can change while the approval waits, and the same path
+    // text then names another file.
+    const askedFull = wasAsked ? paths.resolve(folderOf(askedCwd), path) : full
     const targetChanged = paths.relative(askedFull, full) !== ''
     if (isSame && !isLinkOut && !targetChanged) return
+    if (targetChanged) {
+      throw new Error(
+        `The working folder changed after the permission rules saw "${path}", so it names another file now. Nobody approved that file. Make the call again.`,
+      )
+    }
     if (!isLink) {
       throw new Error(
         `Path "${path}" is outside the workspace, and no rule allows it. The permission rules did not ask for it, so nobody approved it.`,
@@ -569,6 +581,14 @@ function bindTools(
   // The boundary check uses real paths, so a link inside the workspace that
   // leads out of it counts as outside. The tools work on the resolved path.
   const reach: ToolEnv['reach'] = async (path, tool) => {
+    try {
+      return await reachChecked(path, tool)
+    } finally {
+      // The call ran or was refused: the next call asks again.
+      session.asked?.delete(path)
+    }
+  }
+  const reachChecked = async (path: string, tool: string) => {
     const full = paths.resolve(here(), path)
     const located = await locate(full)
     await check(path, tool, full, located)
@@ -804,10 +824,8 @@ function threadTools(
   options: WorkspaceToolsOptions,
   session: SessionAccess,
 ) {
-  const askedCwd: { set: boolean; value: string | undefined } = {
-    set: false,
-    value: undefined,
-  }
+  // By the path text. One session has one `cwd`, so one map is enough.
+  const asked = new Map<string, string | undefined>()
   // By the log and the thread of the run.
   const bindings = new Map<string, Promise<BoundTools>>()
   const bound = new Map<string, BoundTools>()
@@ -850,7 +868,7 @@ function threadTools(
       const tools = bindTools(
         { backend: workspace, root: workspace.root },
         options,
-        { ...session, askedCwd },
+        { ...session, asked },
         false,
       )
       bound.set(key, tools)
@@ -897,11 +915,10 @@ function threadTools(
    * refuses what the rules did not see.
    */
   const fromHere = (path: string) => {
-    if (!askedCwd.set) {
-      askedCwd.set = true
-      askedCwd.value = session.access?.cwd?.()
-    }
-    return asNamed(askedCwd.value, path)
+    // The first time counts: the rules can read a call again when its
+    // approval comes, and the folder of the question is the one to keep.
+    if (!asked.has(path)) asked.set(path, session.access?.cwd?.())
+    return asNamed(asked.get(path), path)
   }
   const file = (input: unknown) => [fromHere(stringArg(input, 'path'))]
   const folder = (input: unknown) => [
@@ -969,7 +986,7 @@ function threadTools(
     threads,
     end,
     startTurn: (turn: { message?: unknown }) => {
-      if (turn.message !== undefined) askedCwd.set = false
+      if (turn.message !== undefined) asked.clear()
     },
   }
 }

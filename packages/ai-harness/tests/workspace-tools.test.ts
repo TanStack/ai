@@ -1779,7 +1779,10 @@ describe('a workspace for each thread', () => {
           ...bound,
           realpath: async (path, options) => {
             const real = await bound.realpath(path, options)
-            return real?.startsWith('/ws/') ? `/private${real}` : real
+            // `/ws` is the link, so its own real path has the prefix too.
+            return real === '/ws' || real?.startsWith('/ws/')
+              ? `/private${real}`
+              : real
           },
           readFile: (path, options) => bound.readFile(fromStore(path), options),
           stat: (path, options) => bound.stat(fromStore(path), options),
@@ -1979,41 +1982,92 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
-  it('refuses an approved outside path when cwd changes before the call runs', async () => {
-    const { files, workspace } = threadWorkspaces()
-    files.set('/secret.txt', encoder.encode('open'))
-    files.set('/ws/secret.txt', encoder.encode('hunter2'))
-    // A cwd change through the session ends a pending tool call, so this
-    // test gives the tools the cwd and the rules without a session.
-    let cwd = 'one'
+  /**
+   * The `read_file` tool of `workspace` for thread `a`, without a session:
+   * the test sets the working folder, and every read asks. `ask` is the
+   * rules reading a call, and `run` is the approved call.
+   */
+  function approvedRead(workspace: WorkspaceBinder, cwd: () => string) {
     const { tools, resources } = createWorkspaceTools(
       { workspace, outside: 'ask', web: false },
       {
         access: {
           mode: () => 'default',
-          cwd: () => cwd,
+          cwd,
           rules: () => (tool, touched) =>
-            decidePermission([], tool, 'default', {
-              resources: touched,
-              root: '/ws',
-            }),
+            decidePermission(
+              [{ tool: 'read_file', decision: 'ask' }],
+              tool,
+              'default',
+              { resources: touched, root: '/ws' },
+            ),
         },
       },
     )
     const read = tools.find((tool) => tool.name === 'read_file')
-    const input = { path: '../../../secret.txt' }
     const context = {
       emitCustomEvent: () => undefined,
       context: { run: { logId: 'log', threadId: 'a' } },
     }
-    // The rules see the call at `one`: `/secret.txt`. A person approves it.
-    await resources.read_file?.paths?.(input)
-    expect(await read?.execute?.(input, context)).toBe('1\topen')
+    return {
+      ask: (path: string) => resources.read_file?.paths?.({ path }),
+      run: (path: string) => read?.execute?.({ path }, context),
+    }
+  }
 
-    // At `two/three`, the same text names `/ws/secret.txt`.
-    cwd = 'two/three'
-    await expect(read?.execute?.(input, context)).rejects.toThrow(
-      'The permission rules did not ask for it, so nobody approved it.',
+  it('refuses an approved path when cwd changes before the call runs', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/secret.txt', encoder.encode('open'))
+    files.set('/ws/secret.txt', encoder.encode('hunter2'))
+    files.set('/ws/a/one/n.txt', encoder.encode('one'))
+    files.set('/ws/a/two/three/n.txt', encoder.encode('hunter2'))
+    // A cwd change through the session ends a pending tool call, so this
+    // test gives the tools the cwd and the rules without a session.
+    let cwd = 'one'
+    const { ask, run } = approvedRead(workspace, () => cwd)
+    // `../../../secret.txt` is `/secret.txt` at `one`, and `/ws/secret.txt`
+    // at `two/three`. `n.txt` is a file in the workspace at both.
+    for (const [path, content] of [
+      ['../../../secret.txt', 'open'],
+      ['n.txt', 'one'],
+    ] as const) {
+      cwd = 'one'
+      await ask(path)
+      expect(await run(path)).toBe(`1\t${content}`)
+
+      // The rules see the next call at `one` too. Then the folder changes.
+      await ask(path)
+      cwd = 'two/three'
+      await expect(run(path)).rejects.toThrow(
+        'The working folder changed after the permission rules saw',
+      )
+      // The refused call is over: the next one asks at the new folder.
+      await ask(path)
+      expect(await run(path)).toBe('1\thunter2')
+    }
+  })
+
+  it('refuses an approved outside path through a folder link that the root does not pass', async () => {
+    const { files, workspace } = threadWorkspaces()
+    files.set('/evil/data/x.txt', encoder.encode('hunter2'))
+    // `/data` is a link to `/evil/data`: the real path ends with the name.
+    const real = (path: string) => path.replace(/^\/data(?=\/|$)/, '/evil/data')
+    const linked: WorkspaceBinder = {
+      bind: async (input) => {
+        const bound = await workspace.bind(input)
+        return {
+          ...bound,
+          realpath: async (path, options) =>
+            real((await bound.realpath(path, options)) ?? path),
+          readFile: (path, options) => bound.readFile(real(path), options),
+          stat: (path, options) => bound.stat(real(path), options),
+        }
+      },
+    }
+    const { ask, run } = approvedRead(linked, () => '')
+    await ask('/data/x.txt')
+    await expect(run('/data/x.txt')).rejects.toThrow(
+      'is a link to /evil/data/x.txt',
     )
   })
 
