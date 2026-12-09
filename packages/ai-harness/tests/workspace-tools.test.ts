@@ -10,7 +10,7 @@ import {
   definePlugin,
   harnessAgent,
 } from '../src'
-import { permissions } from '../src/first-party/permissions'
+import { decidePermission, permissions } from '../src/first-party/permissions'
 import { hostBackend } from '../src/first-party/coding/backend'
 import {
   FileChanged,
@@ -1983,43 +1983,38 @@ describe('a workspace for each thread', () => {
     const { files, workspace } = threadWorkspaces()
     files.set('/secret.txt', encoder.encode('open'))
     files.set('/ws/secret.txt', encoder.encode('hunter2'))
-    const { adapter, calls } = mockAdapter([
-      () => toolCall('read_file', { path: '../../../secret.txt' }, 'c0'),
-      () => text('done'),
-    ])
-    const host = createHarnessHost({ persistence: memoryPersistence() })
-    const session = await host.open(
-      defineHarness({
-        name: 'test/workspace-bind-cwd-change',
-        adapter,
-        plugins: () => [
-          permissions({ root: '/ws' }),
-          workspaceTools({ workspace, outside: 'ask', web: false }),
-        ],
-      }),
-      { threadId: 'a' },
-    )
-    await session.updateThreadSettings({ settings: { cwd: 'one' } })
-    await session.send('read')
-    const [wait] = session.snapshot().pendingWaits
-    if (!wait) throw new Error('No approval.')
-    await session.updateThreadSettings({ settings: { cwd: 'two/three' } })
-    await session.resolve({
-      resume: [
-        {
-          interruptId: wait.waitId,
-          status: 'resolved',
-          payload: { answer: 'once' },
+    // A cwd change through the session ends a pending tool call, so this
+    // test gives the tools the cwd and the rules without a session.
+    let cwd = 'one'
+    const { tools, resources } = createWorkspaceTools(
+      { workspace, outside: 'ask', web: false },
+      {
+        access: {
+          mode: () => 'default',
+          cwd: () => cwd,
+          rules: () => (tool, touched) =>
+            decidePermission([], tool, 'default', {
+              resources: touched,
+              root: '/ws',
+            }),
         },
-      ],
-      inputId: 'yes-0',
-    })
-    await session.settled({ inputId: 'yes-0' })
-    expect(resultOf(calls, 'c0')).toContain(
+      },
+    )
+    const read = tools.find((tool) => tool.name === 'read_file')
+    const input = { path: '../../../secret.txt' }
+    const context = {
+      emitCustomEvent: () => undefined,
+      context: { run: { logId: 'log', threadId: 'a' } },
+    }
+    // The rules see the call at `one`: `/secret.txt`. A person approves it.
+    await resources.read_file?.paths?.(input)
+    expect(await read?.execute?.(input, context)).toBe('1\topen')
+
+    // At `two/three`, the same text names `/ws/secret.txt`.
+    cwd = 'two/three'
+    await expect(read?.execute?.(input, context)).rejects.toThrow(
       'The permission rules did not ask for it, so nobody approved it.',
     )
-    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain('hunter2')
-    await host.close()
   })
 
   it('binds each thread once, names its root in the prompt, and works there', async () => {
