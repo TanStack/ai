@@ -15,6 +15,7 @@ import type {
 import type {
   SandboxCapabilities,
   SandboxCreateInput,
+  SandboxDeleteSnapshotInput,
   SandboxDestroyInput,
   SandboxHandle,
   SandboxPolicy,
@@ -78,12 +79,13 @@ function networkPolicy(
   return config.networkPolicy
 }
 
-/** 404 for an unknown sandbox, 400 for a malformed id (measured): both are gone. */
+/**
+ * Only a 404 means gone. Any other 4xx (a 400 for a malformed id, measured)
+ * must surface: read as "missing", it would make `ensure()` create a second
+ * sandbox while the first still bills.
+ */
 function isMissing(error: unknown): boolean {
-  return (
-    error instanceof ClientError &&
-    (error.statusCode === 404 || error.statusCode === 400)
-  )
+  return error instanceof ClientError && error.statusCode === 404
 }
 
 class RenderProvider implements SandboxProvider {
@@ -193,8 +195,10 @@ class RenderProvider implements SandboxProvider {
   }
 
   restoreSnapshot(input: SandboxRestoreInput): Promise<SandboxHandle> {
-    // Env and network policy are not part of a snapshot (measured: create-time
-    // env is gone after restore), so both are reapplied here.
+    // Create-time env is not part of a snapshot (measured), so it is sent
+    // again. A snapshot boot keeps the source sandbox's network policy unless
+    // one is sent, so a `deny` policy or a configured `networkPolicy` is sent
+    // again here too.
     const policy = networkPolicy(this.config, input.policy)
     return this.boot(
       {
@@ -204,6 +208,40 @@ class RenderProvider implements SandboxProvider {
       },
       input.signal,
     )
+  }
+
+  /**
+   * Render keeps a snapshot after its sandbox is gone, so core calls this
+   * when a recorded snapshot goes stale.
+   */
+  async deleteSnapshot(input: SandboxDeleteSnapshotInput): Promise<void> {
+    input.signal?.throwIfAborted()
+    try {
+      await this.client.snapshots.delete({
+        sandboxGroupId: await this.groupId(),
+        snapshotId: input.snapshotId,
+      })
+    } catch (error) {
+      if (isMissing(error)) return
+      throw error
+    }
+  }
+
+  /** Render addresses a snapshot by its group. Without a configured group, sandboxes land in the workspace default. */
+  private async groupId(): Promise<string> {
+    if (this.config.sandboxGroupId !== undefined) {
+      return this.config.sandboxGroupId
+    }
+    // ponytail: reads the first page of groups only. Follow the cursor if a
+    // workspace ever has more groups than one page.
+    const groups = await this.client.listGroups()
+    const group = groups.find(({ sandboxGroup }) => sandboxGroup.isDefault)
+    if (!group) {
+      throw new Error(
+        'render: no default sandbox group found; set sandboxGroupId',
+      )
+    }
+    return group.sandboxGroup.id
   }
 
   async resume(input: SandboxResumeInput): Promise<SandboxHandle | null> {

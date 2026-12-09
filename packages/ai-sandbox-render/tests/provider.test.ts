@@ -153,16 +153,61 @@ describe('resume', () => {
     expect(await provider.resume({ id: 'sbx-1' })).toBeNull()
   })
 
-  it.each([404, 400])('returns null on a %s', async (code) => {
+  it('returns null on a 404', async () => {
     const { client, provider } = setup()
-    client.get.mockRejectedValue(new ClientError('gone', code))
+    client.get.mockRejectedValue(new ClientError('gone', 404))
     expect(await provider.resume({ id: 'sbx-1' })).toBeNull()
+  })
+
+  it('surfaces a 400, so ensure() does not duplicate a live sandbox', async () => {
+    const { client, provider } = setup()
+    client.get.mockRejectedValue(new ClientError('bad request', 400))
+    await expect(provider.resume({ id: 'sbx-1' })).rejects.toThrow(
+      'bad request',
+    )
   })
 
   it('surfaces other errors', async () => {
     const { client, provider } = setup()
     client.get.mockRejectedValue(new ServerError('boom', 500))
     await expect(provider.resume({ id: 'sbx-1' })).rejects.toThrow('boom')
+  })
+})
+
+describe('deleteSnapshot', () => {
+  it('deletes in the configured group', async () => {
+    const { client, provider } = setup({ sandboxGroupId: 'sbg-1' })
+    await provider.deleteSnapshot!({ snapshotId: 'snp-1' })
+    expect(client.snapshots.delete).toHaveBeenCalledWith({
+      sandboxGroupId: 'sbg-1',
+      snapshotId: 'snp-1',
+    })
+    expect(client.listGroups).not.toHaveBeenCalled()
+  })
+
+  it('uses the default group when none is configured', async () => {
+    const { client, provider } = setup()
+    await provider.deleteSnapshot!({ snapshotId: 'snp-1' })
+    expect(client.snapshots.delete).toHaveBeenCalledWith({
+      sandboxGroupId: 'sbg-default',
+      snapshotId: 'snp-1',
+    })
+  })
+
+  it('resolves when the snapshot is already gone', async () => {
+    const { client, provider } = setup({ sandboxGroupId: 'sbg-1' })
+    client.snapshots.delete.mockRejectedValue(new ClientError('gone', 404))
+    await expect(
+      provider.deleteSnapshot!({ snapshotId: 'snp-1' }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('surfaces other errors', async () => {
+    const { client, provider } = setup({ sandboxGroupId: 'sbg-1' })
+    client.snapshots.delete.mockRejectedValue(new ServerError('boom', 500))
+    await expect(
+      provider.deleteSnapshot!({ snapshotId: 'snp-1' }),
+    ).rejects.toThrow('boom')
   })
 })
 

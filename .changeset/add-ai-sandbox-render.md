@@ -8,7 +8,7 @@ It implements the `SandboxProvider` / `SandboxHandle` contract: native file
 transfer for reads and writes, shell-backed `list`, `mkdir`, `remove`,
 `rename`, `exists` and a non-following `lstat`, commands with separate stdout
 and stderr, background processes, a shared env overlay, filesystem or
-runtime snapshots, resume by id, and an enforced `deny-all` network policy.
+runtime snapshots, snapshot cleanup through `deleteSnapshot`, resume by id, and an enforced `deny-all` network policy.
 
 `killableProcesses` is `true` and measured against a real sandbox: every
 command records its process group, and `kill()` or an aborted `signal` sends

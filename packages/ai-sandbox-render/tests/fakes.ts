@@ -93,7 +93,14 @@ export function fakeClient(
     waitUntilRunning: vi.fn(() => Promise.resolve()),
     snapshots: {
       create: vi.fn(() => Promise.resolve({ id: 'snp-1' })),
+      delete: vi.fn(() => Promise.resolve()),
     },
+    listGroups: vi.fn(() =>
+      Promise.resolve([
+        { sandboxGroup: { id: 'sbg-other', isDefault: false } },
+        { sandboxGroup: { id: 'sbg-default', isDefault: true } },
+      ]),
+    ),
   }
   return { client, sdk: client as unknown as SandboxesClient, files }
 }

@@ -114,8 +114,9 @@ passes. Keep the returned id in your instance store.
 
 - **No ports and no stdin.** Harnesses that need either one, such as OpenCode
   and ACP harnesses, do not run on Render. Claude Code and Codex run.
-- **Snapshots are not deleted for you.** Delete `tsai-*` snapshots that you do
-  not use with `sandboxes.snapshots.delete()` from `@renderinc/sdk`.
+- **A snapshot boot keeps the source settings.** A sandbox that boots from a
+  snapshot (`snapshotName` or `restoreSnapshot`) keeps the network policy and
+  the timeouts of the source sandbox, unless you set them.
 - **Live tests need credentials.** `tests/render.test.ts` and the journal
   conformance suite run only with `RENDER_API_KEY` and `RENDER_WORKSPACE_ID`.
   Without them they report a named skip.

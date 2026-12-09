@@ -9,7 +9,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { UnsupportedCapabilityError } from '@tanstack/ai-sandbox'
-import { RenderHandle, envFileContent, groupSignal } from '../src/handle'
+import {
+  RenderHandle,
+  assertRemovablePath,
+  envFileContent,
+  groupSignal,
+} from '../src/handle'
 import { fakeClient } from './fakes'
 
 let dir: string
@@ -379,6 +384,26 @@ describe('fs', () => {
   it('refuses to remove the root', async () => {
     await expect(handle.fs.remove('/')).rejects.toThrow(/refusing/)
   })
+
+  it.each([
+    '',
+    '/',
+    '//',
+    'relative',
+    '/workspace/..',
+    '/workspace/../etc',
+    '/workspace/./a',
+    '/workspace/a\0b',
+  ])('refuses to remove %j', (path) => {
+    expect(() => assertRemovablePath(path)).toThrow(/^render: /)
+  })
+
+  it.each(['/workspace/a', '/workspace/a/', '/workspace//a', '/workspace/..a'])(
+    'allows removing %j',
+    (path) => {
+      expect(() => assertRemovablePath(path)).not.toThrow()
+    },
+  )
 })
 
 describe('capabilities', () => {

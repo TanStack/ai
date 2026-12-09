@@ -416,8 +416,13 @@ export class RenderHandle implements SandboxHandle {
       },
       exists: async (p, o) => {
         const path = q(this.abs(p))
-        const r = await this.sh(`test -e ${path} || test -L ${path}`, o?.signal)
-        return r.exitCode === 0
+        // Print the answer, so a non-zero exit means the command failed, not "missing".
+        const r = await this.check(
+          `if test -e ${path} || test -L ${path}; then echo 1; else echo 0; fi`,
+          `exists ${p}`,
+          o?.signal,
+        )
+        return r.stdout.trim() === '1'
       },
     }
 
@@ -782,7 +787,12 @@ export class RenderHandle implements SandboxHandle {
       } finally {
         // Keep a successful snapshot ref if write-back fails. The next queued
         // operation retries these exact bytes, including from a fresh handle.
-        await this.writeEnv(state).catch(noop)
+        await this.writeEnv(state).catch((error: unknown) => {
+          console.warn(
+            `render: could not write the env overlay of ${this.id} back after a runtime snapshot; the next command retries it`,
+            error,
+          )
+        })
       }
     })
 
