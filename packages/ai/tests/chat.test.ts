@@ -6224,9 +6224,7 @@ describe('chat()', () => {
       if (firstOutcome?.type !== 'interrupt') {
         throw new Error('Expected a beforeTools interrupt')
       }
-      expect(
-        firstOutcome.interrupts.map((interrupt) => interrupt.id),
-      ).toEqual([
+      expect(firstOutcome.interrupts.map((interrupt) => interrupt.id)).toEqual([
         'client_tool_call_a',
         expect.stringMatching(/^interrupt-/),
       ])
