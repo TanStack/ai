@@ -32,6 +32,7 @@ It ships **no engine**. Pick a driver package for a concrete engine:
 - [`@tanstack/ai-isolate-cloudflare`](https://www.npmjs.com/package/@tanstack/ai-isolate-cloudflare) — Cloudflare Workers
 - [`@tanstack/ai-isolate-e2b`](https://www.npmjs.com/package/@tanstack/ai-isolate-e2b) — E2B
 - [`@tanstack/ai-isolate-daytona`](https://www.npmjs.com/package/@tanstack/ai-isolate-daytona) — Daytona
+- [`@tanstack/ai-isolate-process`](https://www.npmjs.com/package/@tanstack/ai-isolate-process) — A Node.js child process for each execution
 
 ## Installation
 

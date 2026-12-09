@@ -123,7 +123,7 @@ The three weather calls run in parallel inside the sandbox. The model gets one r
 - When the model calls `execute_typescript`, Code Mode strips the TypeScript types and runs the code in a fresh sandbox.
 - Each `external_*` call leaves the sandbox and runs your real tool on your server. The sandbox code cannot reach the host.
 
-The Node, QuickJS, QuickJS Bun, and Cloudflare drivers have no access to the host file system, network, or process. The Daytona and E2B drivers run the code in a full remote Linux sandbox, with its own file system, network, and processes.
+The Node, QuickJS, QuickJS Bun, and Cloudflare drivers have no access to the host file system, network, or process. The child process driver runs the code in a Node.js process of its own, so a hang or a crash stops that process and not your server. The Daytona and E2B drivers run the code in a full remote Linux sandbox, with its own file system, network, and processes.
 
 ## Tool approval
 
@@ -133,6 +133,7 @@ Code Mode rejects tools that need approval. A tool marked `needsApproval: true` 
 
 - **Show the run to your users:** [Showing Code Mode in the UI](./client-integration).
 - **Run somewhere other than Node:** [Isolate Drivers](./code-mode-isolates).
+- **Keep a hang or a crash in generated code away from your server:** the child process driver in [Isolate Drivers](./code-mode-isolates#child-process-driver). On Linux, add [a user id for each execution](./code-mode-process-isolation).
 - **Let the model save and reuse code:** [Code Mode with Snippets](./code-mode-with-snippets).
 - **Have many tools:** [Lazy Tools](./lazy-tools) keeps rarely used tools out of the prompt.
 - **Run in a harness session:** [Code mode in a harness](../harness/code-mode) adds code mode as a plugin.
@@ -141,7 +142,7 @@ Code Mode rejects tools that need approval. A tool marked `needsApproval: true` 
 
 ### Stop tool calls when the run stops
 
-When a user stops a chat run, Code Mode disposes the isolate. With the Node and E2B drivers the program stops at once. With other drivers, the running code can continue until it ends or until its timeout. A tool call that the program started keeps going, unless the tool listens for the abort. Each `external_*` call gets the `abortSignal` of the chat run in its second argument. Pass it to the slow work:
+When a user stops a chat run, Code Mode disposes the isolate. With the Node, E2B, and child process drivers the program stops at once. With other drivers, the running code can continue until it ends or until its timeout. A tool call that the program started keeps going, unless the tool listens for the abort. Each `external_*` call gets the `abortSignal` of the chat run in its second argument. Pass it to the slow work:
 
 ```typescript
 import { toolDefinition } from "@tanstack/ai";
@@ -177,7 +178,7 @@ The tool does not get `toolCallId` or `inputResponse`. These fields belong to th
 | `driver` | `IsolateDriver` | Required. The sandbox that runs the code. See [Isolate Drivers](./code-mode-isolates). |
 | `tools` | `Array<ServerTool>` | Required, at least one. Each tool needs a `.server()` implementation. Each one becomes an `external_*` function. |
 | `timeout` | `number` | Time limit for one execution, in ms. Default: `30000`. |
-| `memoryLimit` | `number` | Memory limit in MB. Default: `128`. The Node, QuickJS, QuickJS Bun, and E2B drivers use it. |
+| `memoryLimit` | `number` | Memory limit in MB. Default: `128`. The Node, QuickJS, QuickJS Bun, child process, and E2B drivers use it. |
 | `getSnippetBindings` | `() => Promise<Record<string, ToolBinding>>` | Extra bindings that load at each execution. [Snippets](./code-mode-with-snippets) use it. |
 | `lazyToolsConfig` | `LazyToolsConfig` | How much of each lazy tool the catalog shows. See [Lazy Tools](./lazy-tools). |
 | `onSecretParameter` | `'warn' \| 'throw' \| 'ignore' \| (info) => void` | What to do when a tool parameter name looks like a secret. Default: `'warn'`. |

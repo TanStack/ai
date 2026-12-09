@@ -183,6 +183,10 @@ export default async function globalSetup() {
   // which request sections ended with a `cachePoint` block and answers with
   // Bedrock's cache usage counters; the companion spec asserts both.
   mock.mount('/bedrock-converse-cache', bedrockConverseCacheMount())
+  mock.mount(
+    '/bedrock-converse-incomplete-stream',
+    bedrockConverseIncompleteStreamMount(),
+  )
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
@@ -232,6 +236,7 @@ export default async function globalSetup() {
   mock.mount('/v1/text-to-voice', elevenlabsVoiceMount())
 
   mock.mount('/api/v3', byteplusSeedanceMount())
+  mock.mount('/api/v3', byteplusAudioMount())
   mock.mount('/api/v3', byteplusTTSMount())
   mock.mount('/api/v3', byteplusASRMount())
 
@@ -1585,6 +1590,94 @@ function subtitleFor(textPrompt: string): {
   return { sentences, words }
 }
 
+/**
+ * Answers Seed TTS 3.0 (`POST /api/v3/text-to-speech/{voice_id}/streaming`).
+ * The body is a different shape from Seed Audio 1.0: `text`, `model_id` and a
+ * nested `output_format`, with the voice in the path. The response is JSONL
+ * events, and the audio is split over two `audio` events so the spec proves
+ * the adapter joins the decoded bytes, not the base64 strings.
+ */
+function answerTTS3(
+  res: http.ServerResponse,
+  body: Record<string, unknown>,
+): true {
+  if (typeof body.text !== 'string' || !body.text) {
+    return rejectVoiceRequest(res, 'Missing text.')
+  }
+  if (body.model_id !== 'dola-seed-tts-3.0') {
+    return rejectVoiceRequest(
+      res,
+      `Unexpected model_id: ${String(body.model_id)}.`,
+    )
+  }
+  const format = asRecord(body.output_format)?.format
+  if (typeof format !== 'string' || !(format in FAKE_AUDIO_BY_FORMAT)) {
+    return rejectVoiceRequest(
+      res,
+      `Missing or unsupported output_format.format: ${String(format)}.`,
+    )
+  }
+  const audio = FAKE_AUDIO_BY_FORMAT[format]!
+  const events = [
+    { event: 'ready' },
+    { event: 'audio', audio: audio.subarray(0, 2).toString('base64') },
+    { event: 'audio', audio: audio.subarray(2).toString('base64') },
+    { event: 'final' },
+  ]
+  res.statusCode = 200
+  res.setHeader('Content-Type', 'application/x-ndjson')
+  res.end(events.map((event) => JSON.stringify(event)).join('\n'))
+  return true
+}
+
+/**
+ * Mounts BytePlus audio generation (Dola-Seed-Audio-1.5):
+ * `POST /api/v3/contents/generations`. The request is synchronous and the
+ * audio comes back as a URL. Seedance owns `/contents/generations/tasks`, so
+ * the two mounts do not overlap.
+ */
+function byteplusAudioMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (pathname !== '/contents/generations' || req.method !== 'POST') {
+        return false
+      }
+      const body = await readJsonRequestBody(req)
+      if (!body) return rejectArkRequest(res, 'Malformed JSON body.')
+      if (typeof body.model !== 'string' || !body.model) {
+        return rejectArkRequest(res, 'Missing model.')
+      }
+      const parts = Array.isArray(body.content) ? body.content : []
+      const text = asRecord(parts[0])
+      if (text?.type !== 'text' || typeof text.text !== 'string') {
+        return rejectArkRequest(
+          res,
+          'Missing content[0] text part (the prompt is a content part, not a top-level field).',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          id: 'audgen-e2e',
+          model: body.model,
+          created: 1765152000,
+          content: {
+            audios: [{ url: 'https://example.com/lo-fi-beat.wav' }],
+          },
+          output_format: 'wav',
+          usage: { duration_ms: 5000, final_duration_ms: 5000 },
+        }),
+      )
+      return true
+    },
+  }
+}
+
 function byteplusTTSMount(): Mountable {
   return {
     async handleRequest(
@@ -1592,12 +1685,17 @@ function byteplusTTSMount(): Mountable {
       res: http.ServerResponse,
       pathname: string,
     ): Promise<boolean> {
-      if (pathname !== '/tts/create' || req.method !== 'POST') return false
+      if (req.method !== 'POST') return false
+      const tts3Voice = /^\/text-to-speech\/([^/]+)\/streaming$/.exec(
+        pathname,
+      )?.[1]
+      if (pathname !== '/tts/create' && !tts3Voice) return false
 
       const body = await readJsonRequestBody(req)
       if (!body) {
         return rejectVoiceRequest(res, 'Malformed JSON body.')
       }
+      if (tts3Voice) return answerTTS3(res, body)
       if (typeof body.text_prompt !== 'string' || !body.text_prompt) {
         return rejectVoiceRequest(
           res,
@@ -2887,6 +2985,75 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   })
 }
 
+const utf8 = new TextEncoder()
+const converseCodec = new EventStreamCodec(
+  (bytes) => new TextDecoder().decode(bytes),
+  (text) => utf8.encode(text),
+)
+/** One `vnd.amazon.eventstream` frame of a Converse stream. */
+const converseFrame = (eventType: string, payload: unknown): Buffer =>
+  Buffer.from(
+    converseCodec.encode({
+      headers: {
+        ':event-type': { type: 'string', value: eventType },
+        ':message-type': { type: 'string', value: 'event' },
+        ':content-type': { type: 'string', value: 'application/json' },
+      },
+      body: utf8.encode(JSON.stringify(payload)),
+    }),
+  )
+
+/**
+ * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
+ * whose input is not finished, then ends the body with no `messageStop`, as
+ * when a proxy drops the stream. `/complete/...` closes the call and sends
+ * `messageStop` too.
+ */
+function bedrockConverseIncompleteStreamMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
+        pathname,
+      )?.[1]
+      if (req.method !== 'POST' || !scenario) return false
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 0,
+          delta: { text: 'partial' },
+        }),
+      )
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(
+        converseFrame('contentBlockStart', {
+          contentBlockIndex: 1,
+          start: { toolUse: { toolUseId: 'tooluse_1', name: 'lookup' } },
+        }),
+      )
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 1,
+          delta: { toolUse: { input: '{"query": "par' } },
+        }),
+      )
+      if (scenario === 'complete') {
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 1,
+            delta: { toolUse: { input: 'is"}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 1 }))
+        res.write(converseFrame('messageStop', { stopReason: 'tool_use' }))
+      }
+      res.end()
+      return true
+    },
+  }
+}
+
 /**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
@@ -2895,22 +3062,6 @@ function readBody(req: http.IncomingMessage): Promise<string> {
  * on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
-  const utf8 = new TextEncoder()
-  const codec = new EventStreamCodec(
-    (bytes) => new TextDecoder().decode(bytes),
-    (text) => utf8.encode(text),
-  )
-  const frame = (eventType: string, payload: unknown): Buffer =>
-    Buffer.from(
-      codec.encode({
-        headers: {
-          ':event-type': { type: 'string', value: eventType },
-          ':message-type': { type: 'string', value: 'event' },
-          ':content-type': { type: 'string', value: 'application/json' },
-        },
-        body: utf8.encode(JSON.stringify(payload)),
-      }),
-    )
   const endsWithCachePoint = (blocks: unknown): boolean => {
     if (!Array.isArray(blocks) || blocks.length === 0) return false
     const last: unknown = blocks[blocks.length - 1]
@@ -2945,18 +3096,18 @@ function bedrockConverseCacheMount(): Mountable {
 
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
-      res.write(frame('messageStart', { role: 'assistant' }))
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
       res.write(
-        frame('contentBlockDelta', {
+        converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
           delta: { text: JSON.stringify(observed) },
         }),
       )
-      res.write(frame('contentBlockStop', { contentBlockIndex: 0 }))
-      res.write(frame('messageStop', { stopReason: 'end_turn' }))
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(converseFrame('messageStop', { stopReason: 'end_turn' }))
       // Values from a real cache hit: inputTokens is the uncached remainder.
       res.write(
-        frame('metadata', {
+        converseFrame('metadata', {
           usage: {
             inputTokens: 3,
             outputTokens: 4,

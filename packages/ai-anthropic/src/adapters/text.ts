@@ -15,6 +15,7 @@ import {
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
+import { base64ToUint8Array } from '@tanstack/ai-utils'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getAnthropicProviderToolKind } from '../tools/anthropic-provider-tool'
 import {
@@ -84,6 +85,7 @@ import type {
   BetaFileImageSource,
   BetaImageBlockParam,
   BetaMessageParam,
+  BetaPlainTextSource,
   BetaRequestDocumentBlock,
   BetaTextBlockParam,
   BetaTool,
@@ -1589,6 +1591,7 @@ export class AnthropicTextAdapter<
         const title = metadata?.title ?? metadata?.filename
         let docSource:
           | BetaBase64PDFSource
+          | BetaPlainTextSource
           | BetaURLPDFSource
           | BetaFileDocumentSource
         if (isFileSource(part.source)) {
@@ -1597,10 +1600,24 @@ export class AnthropicTextAdapter<
             file_id: fileReferenceFor(part.source, this.name),
           }
         } else if (part.source.type === 'data') {
-          docSource = {
-            type: 'base64',
-            data: part.source.value,
-            media_type: part.source.mimeType as 'application/pdf',
+          const [rawType = '', ...params] = part.source.mimeType.split(';')
+          const mimeType = rawType.trim().toLowerCase()
+          if (mimeType === 'application/pdf') {
+            docSource = {
+              type: 'base64',
+              data: part.source.value,
+              media_type: 'application/pdf',
+            }
+          } else if (isTextMimeType(mimeType)) {
+            docSource = {
+              type: 'text',
+              data: decodeBase64Text(part.source.value, charsetOf(params)),
+              media_type: 'text/plain',
+            }
+          } else {
+            throw new Error(
+              `Anthropic does not support document MIME type "${part.source.mimeType}". Supported data document types are application/pdf, text/*, JSON, XML and YAML.`,
+            )
           }
         } else {
           docSource = {
@@ -2768,4 +2785,45 @@ export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
     ...config,
     auth: config?.auth ?? auth,
   })
+}
+
+// Anthropic text sources accept only text/plain, so any text format is sent as plain text.
+const TEXT_APPLICATION_TYPES = new Set([
+  'application/json',
+  'application/xml',
+  'application/yaml',
+  'application/x-yaml',
+])
+
+function isTextMimeType(mimeType: string): boolean {
+  return (
+    mimeType.startsWith('text/') ||
+    TEXT_APPLICATION_TYPES.has(mimeType) ||
+    mimeType.endsWith('+json') ||
+    mimeType.endsWith('+xml')
+  )
+}
+
+function charsetOf(params: Array<string>): string {
+  for (const param of params) {
+    const [key, value] = param.split('=', 2)
+    if (key?.trim().toLowerCase() === 'charset' && value) {
+      return value.trim().replace(/^"|"$/g, '')
+    }
+  }
+  return 'utf-8'
+}
+
+function decodeBase64Text(base64: string, charset: string): string {
+  let decoder: TextDecoder
+  try {
+    // fatal: bytes that do not match the charset throw. They do not reach
+    // the model as U+FFFD characters.
+    decoder = new TextDecoder(charset, { fatal: true })
+  } catch {
+    throw new Error(
+      `Anthropic adapter cannot decode document charset "${charset}".`,
+    )
+  }
+  return decoder.decode(base64ToUint8Array(base64))
 }

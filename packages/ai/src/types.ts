@@ -985,6 +985,17 @@ export type ToolExecutionContext<
    */
   runId?: string
   /**
+   * The `_meta` of the request that called the tool, when the host has
+   * one. An MCP server from `@tanstack/ai-mcp` sets it to the `_meta` of
+   * the `tools/call` request. `chat()` does not set it.
+   *
+   * @example
+   * ```ts
+   * const tenantId = context?.meta?.['acme.com/tenantId']
+   * ```
+   */
+  meta?: Record<string, unknown>
+  /**
    * Read a capability that a middleware of the run provided, by its
    * handle. It works like `ctx.get` in middleware and throws if the
    * capability was never provided. `chat()` sets it. It is missing when a

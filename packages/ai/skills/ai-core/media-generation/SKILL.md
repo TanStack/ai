@@ -3,7 +3,7 @@ name: ai-core/media-generation
 description: >
   Image, audio, video, speech (TTS), and transcription generation using
   activity-specific adapters: generateImage() with openaiImage/geminiImage/byteplusImage,
-  generateAudio() with geminiAudio/falAudio, generateVideo() with async
+  generateAudio() with geminiAudio/falAudio/byteplusAudio, generateVideo() with async
   polling (openaiVideo/geminiVideo/grokVideo/falVideo/byteplusVideo/openRouterVideo,
   per-model typed durations), generateSpeech() with openaiSpeech/byteplusSpeech/elevenlabsSpeech/cartesiaSpeech,
   generateTranscription() with openaiTranscription/byteplusTranscription/cartesiaTranscription,
@@ -369,8 +369,12 @@ and rejects audio parts. Other providers throw when those parts are passed.
 ### 2. Audio Generation (Music, Sound Effects)
 
 Distinct from TTS — `generateAudio()` produces non-speech audio content.
-Supported adapters: `geminiAudio` (Lyria 3 Pro / Lyria 3 Clip) and
-`falAudio` (MiniMax Music, DiffRhythm, Stable Audio, ElevenLabs SFX, etc.).
+Supported adapters: `geminiAudio` (Lyria 3 Pro / Lyria 3 Clip),
+`falAudio` (MiniMax Music, DiffRhythm, Stable Audio, ElevenLabs SFX, etc.) and
+`byteplusAudio` (`dola-seed-audio-1-5-261128`: dialogue, ambience, effects and
+music in one clip; reads `ARK_API_KEY`; ignores `duration`, so put the length
+in the prompt; reference media, track separation and dubbing go in
+`modelOptions.content`).
 
 ```typescript
 import { generateAudio } from '@tanstack/ai'
@@ -404,7 +408,8 @@ const { generate, result, isLoading } = useGenerateAudio({
 ### 3. Text-to-Speech
 
 Adapters include `openaiSpeech` (tts-1, tts-1-hd, gpt-4o-mini-tts),
-`byteplusSpeech` (`seed-audio-1.0`), `elevenlabsSpeech` (`eleven_v4`), and
+`byteplusSpeech` (`dola-seed-tts-3.0`, or `seed-audio-1.0` for dialogue and
+voice cloning), `elevenlabsSpeech` (`eleven_v4`), and
 `cartesiaSpeech` (`sonic-3.6`).
 
 `cartesiaSpeech` requires a Cartesia voice id as `voice`. It accepts
@@ -418,8 +423,14 @@ the selected provider format without WAV wrapping.
 
 > **BytePlus Seed Speech is a separate product from ModelArk** — it reads
 > **`BYTEPLUS_VOICE_API_KEY`**, not `ARK_API_KEY`, and an Ark key there fails
-> with `45000010 Invalid X-Api-Key`. Output is capped at **120 seconds**.
-> There is no top-level `speaker` field — `voice` is sent as
+> with `45000010 Invalid X-Api-Key`. The two models are different endpoints.
+> **`dola-seed-tts-3.0`**: one voice, sent in the URL path, not in
+> `references`. Its voice ids contain `_v3_` (for example
+> `multi_female_stokie_v3_uranus_bigtts`), and a `seed-audio-1.0` voice id does
+> not work. Formats: `mp3`, `pcm`, `ogg_opus`. `format: 'wav'` falls back to
+> `mp3` with a warning. Text is capped at 10000 characters.
+> **`seed-audio-1.0`** (the rest of this note): output is capped at
+> **120 seconds**. There is no top-level `speaker` field — `voice` is sent as
 > `references: [{ speaker }]`, and `modelOptions.references` **replaces** that
 > array rather than merging, so passing `references` for voice cloning silently
 > drops `voice`. Voice ids ending `_uranus_bigtts` are TTS 2.0,
@@ -493,12 +504,12 @@ Both are adapter capabilities, not universal. The activity rejects the request
 before it reaches the provider when the adapter cannot do it, so read
 `adapter.capabilities` rather than guessing:
 
-| Adapter                 | `maxSpeakers` | `timestamps`                                     |
-| ----------------------- | ------------- | ------------------------------------------------ |
-| `byteplusSpeech`        | 3             | yes (`enable_subtitle`, word + sentence)         |
-| `elevenlabsSpeech`      | 10            | yes (character, plus voice segments on dialogue) |
-| `geminiSpeech`          | 2             | no                                               |
-| every other TTS adapter | not supported | no                                               |
+| Adapter                 | `maxSpeakers`                                               | `timestamps`                                     |
+| ----------------------- | ----------------------------------------------------------- | ------------------------------------------------ |
+| `byteplusSpeech`        | 3 (`seed-audio-1.0` only; `dola-seed-tts-3.0` is one voice) | yes (`enable_subtitle`, word + sentence)         |
+| `elevenlabsSpeech`      | 10                                                          | yes (character, plus voice segments on dialogue) |
+| `geminiSpeech`          | 2                                                           | no                                               |
+| every other TTS adapter | not supported                                               | no                                               |
 
 ### 4. Voice Creation
 
@@ -844,7 +855,8 @@ outputs inherit the source clip's properties, so `size`/`aspect_ratio`/`resoluti
 throw in both modes and `duration` throws in edit mode — pass none of them there;
 generation uses the aspect-ratio size template like `'16:9_720p'` (1080p is 1.5-only),
 integer durations 1-15s, reports `usage.billed` seconds ({ quantity, unit: 'seconds' }) and exact `usage.cost`), `byteplusVideo(...)` (Seedance —
-aspect-ratio size template like `'16:9_720p'`, durations 4-15s on the 2.0 family,
+aspect-ratio size template like `'16:9_720p'`, durations 4-30s on the 2.5 series
+(`dreamina-seedance-2-5-260628` up to `4k`, `dreamina-seedance-2-5-flash-261115` up to `720p`), 4-15s on the 2.0 family,
 4-12s on 1.5-pro, 2-12s on the 1.0-pro models; reads `ARK_API_KEY`),
 `openRouterVideo(...)` (OpenRouter's dedicated `POST /api/v1/videos` gateway),
 and `falVideo(...)` (hosted models; `duration` typed from `@fal-ai/client`'s
@@ -855,9 +867,11 @@ and `falVideo(...)` (hosted models; `duration` typed from `@fal-ai/client`'s
 > **Seedance option applicability is per model and enforced server-side** —
 > Ark returns a 400 for an inapplicable field rather than ignoring it.
 > `service_tier` / `camera_fixed` are Seedance 1.x only, `frames` is
-> 1-0-pro + 1-0-pro-fast only, `draft` is 1-5-pro only, `priority` is the 2.0
-> family only, and `duration: -1` works on 2.0 + 1-5-pro. There is no 2K tier
-> on any model and `4k` exists only on `dreamina-seedance-2-0-260128`.
+> 1-0-pro + 1-0-pro-fast only, `draft` is `dreamina-seedance-2-5-260628` +
+> 1-5-pro only (not 2.5 flash), `priority` is the 2.5 series and the 2.0
+> family only, and `duration: -1` works on 2.5 + 2.0 + 1-5-pro. There is no
+> 2K tier on any model and `4k` exists only on `dreamina-seedance-2-5-260628`
+> and `dreamina-seedance-2-0-260128`.
 > **Video URLs expire 24 hours after the task completes** (task record kept 7
 > days). Seedance is also reachable via `falVideo` — `byteplusVideo` is the
 > direct-to-BytePlus path.
