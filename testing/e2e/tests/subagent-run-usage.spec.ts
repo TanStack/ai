@@ -53,3 +53,40 @@ test.describe('subagents router run usage', () => {
     })
   }
 })
+
+test('a child whose run returns a string adds its usage to the parent run', async ({
+  request,
+  testId,
+  aimockPort,
+}) => {
+  const scenario = 'string-usage'
+  const runId = `run-${scenario}-${testId}`
+  const response = await request.post('/api/subagents-test', {
+    data: {
+      threadId: `thread-${scenario}-${testId}`,
+      runId,
+      state: {},
+      messages: [
+        { id: 'u1', role: 'user', content: SUBAGENT_PROMPTS[scenario] },
+      ],
+      tools: [],
+      context: [],
+      forwardedProps: { scenario, testId, aimockPort },
+    },
+  })
+  expect(response.ok()).toBe(true)
+
+  let total = 0
+  for (const line of (await response.text()).split('\n')) {
+    if (!line.startsWith('data: {')) continue
+    const chunk = JSON.parse(line.slice('data: '.length)) as {
+      type: string
+      runId?: string
+      usage?: Array<{ totalTokens?: number }>
+    }
+    if (chunk.type !== 'RUN_FINISHED' || chunk.runId !== runId) continue
+    for (const entry of chunk.usage ?? []) total += entry.totalTokens ?? 0
+  }
+  // Two parent model calls (17 and 34 tokens) and the child's call (18).
+  expect(total).toBe(17 + 18 + 34)
+})

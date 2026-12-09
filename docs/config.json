@@ -261,7 +261,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-09"
         },
         {
           "label": "Agentic Cycle",
@@ -1044,13 +1044,18 @@
           "label": "Image Generation",
           "to": "media/image-generation",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Image Generation: Advanced",
           "to": "media/image-generation-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-08"
+        },
+        {
+          "label": "Gemini Image Features",
+          "to": "media/gemini-image-features",
+          "addedAt": "2026-12-08"
         },
         {
           "label": "Video Generation",
@@ -1873,7 +1878,7 @@
           "label": "OpenAI: Advanced",
           "to": "adapters/openai-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-09"
         },
         {
           "label": "Anthropic",
@@ -1891,13 +1896,13 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-13"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Google Vertex AI",
