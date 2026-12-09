@@ -15,6 +15,16 @@ Some MCP servers ask the user to open a URL (sign-in, payment). The interrupt pa
 
 You need [MCP Client Input](../../tools/mcp-input) on the server route first.
 
+Pass these capabilities to `createMCPClient` on that route. The default client lists form elicitation only. A server does not send a URL request to that client.
+
+```ts
+clientOptions: {
+  capabilities: {
+    elicitation: { form: {}, url: {} },
+  },
+},
+```
+
 ## Full example (React)
 
 ```tsx
@@ -26,9 +36,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function readMcpUrl(metadata: Readonly<Record<string, unknown>> | undefined) {
   const payload = metadata?.['tanstack:interruptPayload']
-  if (!isRecord(payload)) return undefined
-  // URL mode may arrive as kind 'url', or as a form-shaped request with a url field.
-  if (!isRecord(payload.request)) return undefined
+  if (!isRecord(payload) || payload.kind !== 'form') return undefined
+  if (!isRecord(payload.request) || payload.request.mode !== 'url') return undefined
   const url = payload.request.url
   if (typeof url !== 'string') return undefined
   return {

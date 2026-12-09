@@ -80,6 +80,21 @@ describe('createMCPClients', () => {
     await pool.close()
   })
 
+  it('throws when every resources() call rejects', async () => {
+    const a = await makeServerWithWeatherTool()
+    const b = await makeServerWithWeatherTool()
+    const pool = await createMCPClients({
+      alpha: { transport: a.clientTransport },
+      beta: { transport: b.clientTransport },
+    })
+    await pool.clients.alpha!.close()
+    await pool.clients.beta!.close()
+    await expect(pool.resources()).rejects.toThrow(
+      /Failed to list MCP resources from any pooled client/,
+    )
+    await pool.close()
+  })
+
   it('lists resources from a resource server when a tools-only server is also in the pool', async () => {
     const toolsOnly = await makeServerWithWeatherTool()
     const res = await makeServerWithResource()
@@ -90,7 +105,6 @@ describe('createMCPClients', () => {
     const listed = await pool.resources()
     expect(listed.map((item) => item.uri)).toEqual(['file:///hello.txt'])
   })
-
 
   it('readResource routes to the owning client and returns its result', async () => {
     // alpha has no resources; res owns file:///hello.txt. The pool tries each

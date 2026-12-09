@@ -89,9 +89,8 @@ describe('finishMCPOAuthRedirect', () => {
   })
 
   it('rejects saveTokens when access_token is empty', async () => {
-    const { createMCPClientWithOAuthRedirect } = await import(
-      '../src/oauth-redirect'
-    )
+    const { createMCPClientWithOAuthRedirect } =
+      await import('../src/oauth-redirect')
 
     let stored: McpTokenSet | undefined
     const tokenStore = {
@@ -127,5 +126,81 @@ describe('finishMCPOAuthRedirect', () => {
       }),
     ).rejects.toThrow(/missing access_token/)
     expect(stored).toBeUndefined()
+  })
+
+  it('returns scope and issuer, and stores expires_in 0', async () => {
+    const { createMCPClientWithOAuthRedirect } =
+      await import('../src/oauth-redirect')
+
+    let stored: McpTokenSet | undefined
+    const tokenStore = {
+      load: async () => stored,
+      save: async (tokens: McpTokenSet) => {
+        stored = tokens
+      },
+      clear: async () => {
+        stored = undefined
+      },
+      loadPending: async () => undefined,
+      savePending: async () => {},
+      clearPending: async () => {},
+    }
+
+    createMCPClient.mockImplementation(
+      async (opts: {
+        transport: {
+          authProvider: AuthProvider & {
+            saveTokens: (tokens: {
+              access_token: string
+              token_type: string
+              expires_in?: number
+              scope?: string
+              issuer?: string
+            }) => Promise<void>
+            tokens: () => Promise<
+              | {
+                  access_token: string
+                  scope?: string
+                  issuer?: string
+                  expires_in?: number
+                }
+              | undefined
+            >
+          }
+        }
+      }) => {
+        const provider = opts.transport.authProvider
+        provider.saveClientInformation({ client_id: 'client-1' })
+        await provider.saveTokens({
+          access_token: 'issued-token',
+          token_type: 'Bearer',
+          expires_in: 0,
+          scope: 'files',
+          issuer: 'https://as.invalid/issuer',
+        })
+        return { tokens: await provider.tokens() }
+      },
+    )
+
+    const client = await createMCPClientWithOAuthRedirect({
+      url: 'https://mcp.invalid/mcp',
+      callbackUrl: 'https://app.invalid/callback',
+      tokenStore,
+    })
+
+    expect(stored?.scope).toBe('files')
+    expect(stored?.client?.issuer).toBe('https://as.invalid/issuer')
+    expect(stored?.expiresAt).toEqual(expect.any(Number))
+    expect(client).toMatchObject({
+      status: 'connected',
+      client: {
+        tokens: {
+          access_token: 'issued-token',
+          scope: 'files',
+          issuer: 'https://as.invalid/issuer',
+          expires_in: 0,
+        },
+      },
+    })
   })
 })

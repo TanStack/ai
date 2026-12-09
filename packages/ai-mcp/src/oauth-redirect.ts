@@ -115,9 +115,7 @@ async function tokenStoreProvider(
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
         token_endpoint_auth_method: 'none',
-        ...(options.scopes?.length
-          ? { scope: options.scopes.join(' ') }
-          : {}),
+        ...(options.scopes?.length ? { scope: options.scopes.join(' ') } : {}),
       }
     },
     clientInformation: async () => {
@@ -151,7 +149,7 @@ async function tokenStoreProvider(
         access_token: saved.accessToken,
         token_type: 'Bearer',
         ...(saved.refreshToken ? { refresh_token: saved.refreshToken } : {}),
-        ...(saved.expiresAt
+        ...(saved.expiresAt !== undefined
           ? {
               expires_in: Math.max(
                 0,
@@ -159,6 +157,7 @@ async function tokenStoreProvider(
               ),
             }
           : {}),
+        ...(saved.scope ? { scope: saved.scope } : {}),
         ...(saved.client?.issuer ? { issuer: saved.client.issuer } : {}),
       } satisfies OAuthTokens
     },
@@ -175,12 +174,16 @@ async function tokenStoreProvider(
       ) {
         throw new Error('MCP OAuth token response is missing access_token')
       }
+      const stampedIssuer =
+        'issuer' in tokens &&
+        typeof tokens.issuer === 'string' &&
+        tokens.issuer.length > 0
+          ? tokens.issuer
+          : information.issuer
       await options.tokenStore.save({
         accessToken: tokens.access_token,
-        ...(tokens.refresh_token
-          ? { refreshToken: tokens.refresh_token }
-          : {}),
-        ...(tokens.expires_in
+        ...(tokens.refresh_token ? { refreshToken: tokens.refresh_token } : {}),
+        ...(typeof tokens.expires_in === 'number'
           ? { expiresAt: Date.now() + tokens.expires_in * 1000 }
           : {}),
         ...(tokens.scope ? { scope: tokens.scope } : {}),
@@ -189,7 +192,7 @@ async function tokenStoreProvider(
           ...(information.client_secret
             ? { clientSecret: information.client_secret }
             : {}),
-          ...(information.issuer ? { issuer: information.issuer } : {}),
+          ...(stampedIssuer ? { issuer: stampedIssuer } : {}),
         },
       })
       await options.tokenStore.clearPending?.()
@@ -346,10 +349,7 @@ export function createUserMcpTokenStore(options: {
   userId: string
   serverId: string
   backend: {
-    get: (
-      userId: string,
-      serverId: string,
-    ) => Promise<McpTokenSet | undefined>
+    get: (userId: string, serverId: string) => Promise<McpTokenSet | undefined>
     set: (
       userId: string,
       serverId: string,

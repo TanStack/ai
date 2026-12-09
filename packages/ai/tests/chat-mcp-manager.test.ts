@@ -549,6 +549,41 @@ describe('MCPManager resolveContext', () => {
     })
   })
 
+  it('throws when no source can list resources', async () => {
+    const s = {
+      tools: async () => [] as Array<AnyServerTool>,
+      close: async () => {},
+    }
+    const m = MCPManager.from({
+      clients: [s],
+      attachResources: { auto: true },
+      connection: 'keep-alive',
+    })
+    await expect(m.resolveContext()).rejects.toThrow(
+      /no mcp.clients source can list resources/,
+    )
+  })
+
+  it('keeps only content blocks for the requested uri', async () => {
+    const s = {
+      tools: async () => [] as Array<AnyServerTool>,
+      close: async () => {},
+      readResource: async (uri: string) => ({
+        contents: [
+          { uri, text: 'wanted' },
+          { uri: 'file:///other', text: 'extra' },
+        ],
+      }),
+    }
+    const m = MCPManager.from({
+      clients: [s],
+      attachResources: { uris: ['file:///wanted'] },
+      connection: 'keep-alive',
+    })
+    const ctx = await m.resolveContext()
+    expect(ctx.contentParts).toEqual([{ type: 'text', content: 'wanted' }])
+  })
+
   it('continues auto-attach when the first source list throws', async () => {
     const failing = {
       tools: async () => [] as Array<AnyServerTool>,
@@ -610,7 +645,9 @@ describe('MCPManager resolveContext', () => {
       resourcePartOptions: { onReject: 'omit' },
       connection: 'keep-alive',
     })
-    await expect(m.resolveContext()).rejects.toThrow(/every content block was omitted/)
+    await expect(m.resolveContext()).rejects.toThrow(
+      /every content block was omitted/,
+    )
   })
 
   it('surfaces source errors when every getPrompt fails', async () => {

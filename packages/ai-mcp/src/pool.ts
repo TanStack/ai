@@ -208,6 +208,12 @@ export async function createMCPClients<
           (c as MCPClient<ServerDescriptor>).resources(options),
         ),
       )
+      const rejected = listed.filter((result) => result.status === 'rejected')
+      if (listed.length > 0 && rejected.length === listed.length) {
+        throw new Error(`Failed to list MCP resources from any pooled client`, {
+          cause: new AggregateError(rejected.map((result) => result.reason)),
+        })
+      }
       const uris = new Set<string>()
       const out: Array<{ uri: string; name?: string; mimeType?: string }> = []
       for (const result of listed) {

@@ -285,8 +285,7 @@ export class MCPManager {
               ? `MCP prompt "${ref.name}" failed on every mcp.clients source`
               : `MCP prompt "${ref.name}" was not found on any mcp.clients source`,
             {
-              cause:
-                errors.length > 0 ? new AggregateError(errors) : undefined,
+              cause: errors.length > 0 ? new AggregateError(errors) : undefined,
             },
           )
         }
@@ -294,7 +293,10 @@ export class MCPManager {
     }
 
     if (this.#attachResources) {
-      const uris = await this.#resolveResourceUris(this.#attachResources, signal)
+      const uris = await this.#resolveResourceUris(
+        this.#attachResources,
+        signal,
+      )
       for (const uri of uris) {
         const result = await readUriFromSources(
           this.#sources,
@@ -307,12 +309,18 @@ export class MCPManager {
           )
         }
         const before = contentParts.length
+        let matched = 0
         for (const block of result.contents) {
-          const part = mcpResourceToContentPart(block, this.#resourcePartOptions)
+          if (block.uri !== uri) continue
+          matched += 1
+          const part = mcpResourceToContentPart(
+            block,
+            this.#resourcePartOptions,
+          )
           if (part) contentParts.push(part)
         }
-        // onReject: 'omit' can drop every block; do not pretend the attach worked.
-        if (result.contents.length > 0 && contentParts.length === before) {
+        // onReject: 'omit' can drop every matching block; do not pretend the attach worked.
+        if (matched > 0 && contentParts.length === before) {
           throw new Error(
             `MCP resource "${uri}" was read but every content block was omitted ` +
               `(resourcePartOptions.onReject: 'omit')`,
@@ -334,6 +342,14 @@ export class MCPManager {
     const errors: Array<unknown> = []
     let listAttempts = 0
     let listFailures = 0
+    const canList = this.#sources.some(
+      (source) => source.listResources ?? source.resources,
+    )
+    if (!canList) {
+      throw new Error(
+        'Failed to list MCP resources: no mcp.clients source can list resources',
+      )
+    }
     for (const source of this.#sources) {
       const list = source.listResources ?? source.resources
       if (!list) continue
@@ -403,10 +419,7 @@ export function mergeMcpContextIntoMessages(
   }
 
   if (lastUserIndex === -1) {
-    next = [
-      ...next,
-      { role: 'user', content: context.contentParts },
-    ]
+    next = [...next, { role: 'user', content: context.contentParts }]
     return next
   }
 

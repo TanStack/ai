@@ -111,4 +111,4 @@ Use the same `readMcpForm` helper with `useChat` from `@tanstack/ai-solid`. The 
 
 ## URL elicitation
 
-If `payload.kind` is not `form`, see [URL elicitation](./mcp-url-elicitation).
+If `payload.request.mode` is `url`, see [URL elicitation](./mcp-url-elicitation).
