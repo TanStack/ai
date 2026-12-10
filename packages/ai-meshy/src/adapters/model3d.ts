@@ -475,7 +475,10 @@ export class MeshyModel3dAdapter<
     try {
       assertCreatesRepresentableMesh(this.model, modelOptions)
       const mode = TEXT_TO_3D_MODES[this.model]
-      const promptFields: Record<string, unknown> = mapPromptToMeshyFields(this.model, options.prompt)
+      const promptFields: Record<string, unknown> = mapPromptToMeshyFields(
+        this.model,
+        options.prompt,
+      )
       // Meshy v2 Retexture names its model `texture_model`, and needs one.
       const isRetexture = this.model === 'retexture'
       const textureModel = this.aiModel ?? 'meshy-7'
