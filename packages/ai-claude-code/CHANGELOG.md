@@ -1,5 +1,17 @@
 # @tanstack/ai-claude-code
 
+## 1.3.0
+
+### Minor Changes
+
+- [#2383](https://github.com/TanStack/ai/pull/2383) [`a097c92`](https://github.com/TanStack/ai/commit/a097c9214e85b1fc382787507196fb9ec23b5247) - Add an `extraArgs` option to pass Claude Code CLI arguments as separate values, including JSON strings and executable paths with spaces.
+
+### Patch Changes
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+  - @tanstack/ai-sandbox@1.7.2
+
 ## 1.2.0
 
 ### Minor Changes
