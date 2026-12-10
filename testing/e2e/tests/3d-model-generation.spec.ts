@@ -19,6 +19,8 @@ const meshPart = {
 const MESHY_MESH_TASK = 'meshy-mesh-task'
 const MESHY_RIG_TASK = 'meshy-rig-task'
 const MESHY_ANIM_TASK = 'meshy-anim-task'
+const MESHY_QUAD_TASK = 'meshy-quad-task'
+const MESHY_EDIT_TASK = 'meshy-edit-task'
 const MESHY_ASSETS = 'https://assets.meshy.ai/e2e'
 
 // The fake Tripo in the route creates these task ids (see the route file).
@@ -58,6 +60,11 @@ function customEvents(events: Array<StreamEvent>) {
   )
 }
 
+/** The `GET` requests that read a Meshy v2 task `count` times. */
+function meshyTaskReads(id: string, count: number) {
+  return taskReads(`/v2/tasks/${id}`, count)
+}
+
 /** The `GET` requests that read a provider task `count` times. */
 function taskReads(path: string, count: number) {
   return Array.from({ length: count }, () => ({ method: 'GET', path }))
@@ -66,6 +73,8 @@ function taskReads(path: string, count: number) {
 /** The Meshy and Tripo steps that the route runs in wait mode. */
 type ProviderWaitStep =
   | { provider: 'meshy'; step: 'image-to-3d'; imageUrl: string }
+  | { provider: 'meshy'; step: 'text-to-3d'; prompt: string }
+  | { provider: 'meshy'; step: 'model-edit'; jobId: string; prompt: string }
   | { provider: 'meshy'; step: 'rigging'; jobId: string }
   | { provider: 'tripo'; step: 'image-to-model'; imageBase64: string }
   | { provider: 'tripo'; step: 'rig'; jobId: string }
@@ -162,7 +171,7 @@ test.describe('generate3dModel activity (fal)', () => {
 })
 
 test.describe('generate3dModel activity (meshy)', () => {
-  test('image-to-3d waits for the task and sends the image as image_url', async ({
+  test('image-to-3d sends the image, a default texture_model, and returns the low-poly copy', async ({
     request,
   }) => {
     const answer = await postWait(request, {
@@ -181,6 +190,11 @@ test.describe('generate3dModel activity (meshy)', () => {
           files: [
             { url: `${MESHY_ASSETS}/mesh.glb`, role: 'base', format: 'glb' },
             { url: `${MESHY_ASSETS}/mesh.fbx`, role: 'base', format: 'fbx' },
+            {
+              url: `${MESHY_ASSETS}/low.glb`,
+              role: 'low-poly',
+              format: 'glb',
+            },
           ],
           previewImageUrl: `${MESHY_ASSETS}/mesh.png`,
         },
@@ -188,10 +202,89 @@ test.describe('generate3dModel activity (meshy)', () => {
         meshyRequests: [
           {
             method: 'POST',
-            path: '/v1/image-to-3d',
-            body: { image_url: IMAGE_URL },
+            path: '/v2/image-to-3d',
+            body: {
+              texture_model: 'meshy-7',
+              add_low_poly: true,
+              image_url: IMAGE_URL,
+            },
           },
-          ...taskReads(`/v1/image-to-3d/${MESHY_MESH_TASK}`, 3),
+          ...meshyTaskReads(MESHY_MESH_TASK, 3),
+        ],
+      },
+    })
+  })
+
+  test('text-to-3d runs Meshy T3 Preview in one task and returns the quad mesh', async ({
+    request,
+  }) => {
+    const answer = await postWait(request, {
+      provider: 'meshy',
+      step: 'text-to-3d',
+      prompt: 'a stone golem',
+    })
+
+    expect(answer).toEqual({
+      status: 200,
+      body: {
+        result: {
+          jobId: MESHY_QUAD_TASK,
+          url: `${MESHY_ASSETS}/quad.glb`,
+          format: 'glb',
+          files: [
+            { url: `${MESHY_ASSETS}/quad.glb`, role: 'base', format: 'glb' },
+          ],
+        },
+        meshyRequests: [
+          {
+            method: 'POST',
+            path: '/v2/text-to-3d',
+            // Untextured, so no texture_model.
+            body: {
+              should_texture: false,
+              target_polycount: 5000,
+              prompt: 'a stone golem',
+              ai_model: 'meshy-t3-preview',
+            },
+          },
+          ...meshyTaskReads(MESHY_QUAD_TASK, 3),
+        ],
+      },
+    })
+  })
+
+  test('model-edit sends the mesh task id and the shape prompt', async ({
+    request,
+  }) => {
+    const answer = await postWait(request, {
+      provider: 'meshy',
+      step: 'model-edit',
+      jobId: MESHY_QUAD_TASK,
+      prompt: 'make the horns longer',
+    })
+
+    expect(answer).toEqual({
+      status: 200,
+      body: {
+        result: {
+          jobId: MESHY_EDIT_TASK,
+          url: `${MESHY_ASSETS}/edit.glb`,
+          format: 'glb',
+          files: [
+            { url: `${MESHY_ASSETS}/edit.glb`, role: 'base', format: 'glb' },
+          ],
+          previewImageUrl: `${MESHY_ASSETS}/edit.png`,
+        },
+        meshyRequests: [
+          {
+            method: 'POST',
+            path: '/v2/model-edit',
+            body: {
+              prompt: 'make the horns longer',
+              input_task_id: MESHY_QUAD_TASK,
+            },
+          },
+          ...meshyTaskReads(MESHY_EDIT_TASK, 3),
         ],
       },
     })
@@ -221,10 +314,10 @@ test.describe('generate3dModel activity (meshy)', () => {
         meshyRequests: [
           {
             method: 'POST',
-            path: '/v1/rigging',
+            path: '/v2/rigging',
             body: { input_task_id: MESHY_MESH_TASK },
           },
-          ...taskReads(`/v1/rigging/${MESHY_RIG_TASK}`, 3),
+          ...meshyTaskReads(MESHY_RIG_TASK, 3),
         ],
       },
     })
@@ -275,10 +368,10 @@ test.describe('generate3dModel activity (meshy)', () => {
         value: [
           {
             method: 'POST',
-            path: '/v1/animations',
+            path: '/v2/animations',
             body: { rig_task_id: MESHY_RIG_TASK, action_ids: [1, 4] },
           },
-          ...taskReads(`/v1/animations/${MESHY_ANIM_TASK}`, 3),
+          ...meshyTaskReads(MESHY_ANIM_TASK, 3),
         ],
       },
     ])

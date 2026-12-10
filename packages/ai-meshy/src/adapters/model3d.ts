@@ -4,7 +4,12 @@ import {
   isFileSource,
   resolveMediaPrompt,
 } from '@tanstack/ai'
-import { cancelMeshyTask, createMeshyClient, mapMeshyStatus } from '../client'
+import {
+  cancelMeshyTask,
+  createMeshyClient,
+  mapMeshyStatus,
+  meshyTaskPath,
+} from '../client'
 import { MESHY_ENDPOINT_PATHS, MESHY_PROMPT_ROUTES } from '../model-meta'
 import type {
   ContentPartSource,
@@ -125,6 +130,13 @@ function mapImages(
   const isOneImage = urls.length === 1 && first !== undefined
   const isUpToFourImages = urls.length <= 4
   switch (route) {
+    case 'reference_image_urls':
+      if (urls.length > 5) {
+        throw new Error(
+          `meshy: ${endpoint} takes 1 to 5 images (received ${urls.length}).`,
+        )
+      }
+      return { reference_image_urls: urls }
     case 'image_url':
     case 'texture_image_url':
       if (!isOneImage) {
@@ -141,7 +153,7 @@ function mapImages(
       }
       return { image_urls: urls }
     case 'style':
-      if (isOneImage) return { image_style_url: first }
+      if (isOneImage) return { texture_image_url: first }
       if (!isUpToFourImages) {
         throw new Error(
           `meshy: ${endpoint} takes 1 style image or 2 to 4 views (received ${urls.length}).`,
@@ -230,31 +242,42 @@ function assertCreatesRepresentableMesh(
   }
 }
 
-// Meshy reads 2 to 4 retexture views only with an explicit `meshy-7` or
-// `meshy-n1`, and never together with a text style.
+// Meshy reads 2 to 4 retexture views only with `meshy-7` or `meshy-n1`, and
+// never together with a text prompt.
 function assertMultiviewRetexture(
-  aiModel: string | undefined,
+  textureModel: string,
   promptFields: Record<string, unknown>,
 ) {
   if (!('multiview_image_urls' in promptFields)) return
-  if (aiModel !== 'meshy-7' && aiModel !== 'meshy-n1') {
+  if (textureModel !== 'meshy-7' && textureModel !== 'meshy-n1') {
     throw new Error(
       `meshy: retexture with 2 to 4 images needs meshy3dModel('retexture', 'meshy-7') or 'meshy-n1'.`,
     )
   }
-  if ('text_style_prompt' in promptFields) {
-    throw new Error(
-      'meshy: retexture takes 2 to 4 images or a text style, not both.',
-    )
+  if ('texture_prompt' in promptFields) {
+    throw new Error('meshy: retexture takes 2 to 4 images or a text, not both.')
   }
 }
 
-// `meshy-t2` and `meshy-t2.5` run only as Smart Topology models. A
-// `model_type` in modelOptions still wins.
-function smartTopologyDefault(aiModel: string | undefined) {
-  const isSmartTopologyModel =
-    aiModel === 'meshy-t2' || aiModel === 'meshy-t2.5'
-  return isSmartTopologyModel ? { model_type: 'smart-topology' } : {}
+const TEXTURED_GENERATION_ENDPOINTS: ReadonlySet<MeshyModel3dEndpoint> =
+  new Set(['text-to-3d', 'image-to-3d', 'multi-image-to-3d'])
+
+// Meshy v2 needs a `texture_model` on a textured generation, and has no
+// default. This picks the one Meshy v1 used: `meshy-6-lite` for that model,
+// else `meshy-7`. A `texture_model` in modelOptions still wins.
+function textureModelDefault(
+  endpoint: MeshyModel3dEndpoint,
+  aiModel: string | undefined,
+  modelOptions: object | undefined,
+) {
+  if (!TEXTURED_GENERATION_ENDPOINTS.has(endpoint)) return {}
+  const skipsTexture =
+    modelOptions !== undefined &&
+    'should_texture' in modelOptions &&
+    modelOptions.should_texture === false
+  if (skipsTexture) return {}
+  const isLite = aiModel === 'meshy-6-lite' && endpoint !== 'multi-image-to-3d'
+  return { texture_model: isLite ? 'meshy-6-lite' : 'meshy-7' }
 }
 
 const TEXT_TO_3D_MODES: Partial<
@@ -271,21 +294,27 @@ type MeshyModelUrlKey =
   | 'blend'
   | 'pre_remeshed_glb'
 
-/** The fields of a Meshy 3D task that the result mapper reads. */
+type MeshyUrls<K extends string> = Partial<Record<K, string | null>>
+
+/** The `output` fields of a Meshy v2 3D task that the result mapper reads. */
+interface MeshyModel3dOutput {
+  model_urls?: MeshyUrls<MeshyModelUrlKey> | null
+  texture_urls?: Array<MeshyUrls<string>> | null
+  thumbnail_url?: string | null
+  /** The Meshy 7.5 low-poly copy, with `add_low_poly`. */
+  low_poly?: { model_urls?: MeshyUrls<MeshyModelUrlKey> | null } | null
+  rigged_character_glb_url?: string | null
+  rigged_character_fbx_url?: string | null
+  basic_animations?: MeshyUrls<string> | null
+  animation_glb_url?: string | null
+  animation_fbx_url?: string | null
+  processed_usdz_url?: string | null
+  processed_armature_fbx_url?: string | null
+  processed_animation_fps_fbx_url?: string | null
+}
+
 interface MeshyModel3dTask extends MeshyTask {
-  model_urls?: Partial<Record<MeshyModelUrlKey, string>>
-  texture_urls?: Array<Partial<Record<string, string>>>
-  thumbnail_url?: string
-  result?: {
-    rigged_character_glb_url?: string
-    rigged_character_fbx_url?: string
-    basic_animations?: Partial<Record<string, string>> | null
-    animation_glb_url?: string
-    animation_fbx_url?: string
-    processed_usdz_url?: string
-    processed_armature_fbx_url?: string
-    processed_animation_fps_fbx_url?: string
-  }
+  output?: MeshyModel3dOutput | null
 }
 
 /**
@@ -317,13 +346,13 @@ function formatOfResultUrlKey(key: string) {
   return undefined
 }
 
-// Every non-empty file URL of a task. Meshy sends '' for a file it did not
-// make (for example the walk clip of a quadruped rig), so empty URLs are
-// skipped.
-function collectFiles(task: MeshyModel3dTask) {
+// Every non-empty file URL of a task output. Meshy sends '' or null for a
+// file it did not make (for example the walk clip of a quadruped rig), so
+// those are skipped. The Meshy 7.5 low-poly copy has the role 'low-poly'.
+function collectFiles(output: MeshyModel3dOutput) {
   const files: Array<Model3dFile> = []
   const add = (
-    url: string | undefined,
+    url: string | null | undefined,
     role: Model3dFileRole,
     format: Model3dFormat | undefined,
   ) => {
@@ -333,27 +362,32 @@ function collectFiles(task: MeshyModel3dTask) {
 
   // Meshy does not say whether a mesh has PBR maps, so every mesh is 'base'.
   // The OBJ material file (mtl) goes with the textures.
-  const modelUrls = task.model_urls ?? {}
-  for (const [key, format] of MODEL_URL_KEYS) {
-    add(modelUrls[key], key === 'mtl' ? 'texture' : 'base', format)
+  const addMeshes = (
+    modelUrls: MeshyUrls<MeshyModelUrlKey>,
+    role: Model3dFileRole,
+  ) => {
+    for (const [key, format] of MODEL_URL_KEYS) {
+      add(modelUrls[key], key === 'mtl' ? 'texture' : role, format)
+    }
   }
+  addMeshes(output.model_urls ?? {}, 'base')
+  addMeshes(output.low_poly?.model_urls ?? {}, 'low-poly')
 
-  const result = task.result ?? {}
-  add(result.rigged_character_glb_url, 'rigged', 'glb')
-  add(result.rigged_character_fbx_url, 'rigged', 'fbx')
+  add(output.rigged_character_glb_url, 'rigged', 'glb')
+  add(output.rigged_character_fbx_url, 'rigged', 'fbx')
   const animationUrls = Object.entries({
-    ...result.basic_animations,
-    animation_glb_url: result.animation_glb_url,
-    animation_fbx_url: result.animation_fbx_url,
-    processed_usdz_url: result.processed_usdz_url,
-    processed_armature_fbx_url: result.processed_armature_fbx_url,
-    processed_animation_fps_fbx_url: result.processed_animation_fps_fbx_url,
+    ...output.basic_animations,
+    animation_glb_url: output.animation_glb_url,
+    animation_fbx_url: output.animation_fbx_url,
+    processed_usdz_url: output.processed_usdz_url,
+    processed_armature_fbx_url: output.processed_armature_fbx_url,
+    processed_animation_fps_fbx_url: output.processed_animation_fps_fbx_url,
   })
   for (const [key, url] of animationUrls) {
     add(url, 'animation', formatOfResultUrlKey(key))
   }
 
-  const textureSets = task.texture_urls ?? []
+  const textureSets = output.texture_urls ?? []
   for (const textureSet of textureSets) {
     const textureUrls = Object.values(textureSet)
     for (const url of textureUrls) add(url, 'texture', undefined)
@@ -373,7 +407,8 @@ function isMeshFile(
  * else the first mesh file. Throws when the task has no mesh file.
  */
 function mapMeshyTaskToModel3dResult(jobId: string, task: MeshyModel3dTask) {
-  const files = collectFiles(task)
+  const output = task.output ?? {}
+  const files = collectFiles(output)
   const meshFiles = files.filter(isMeshFile)
   const main = meshFiles.find((file) => file.format === 'glb') ?? meshFiles[0]
   if (!main) {
@@ -384,15 +419,15 @@ function mapMeshyTaskToModel3dResult(jobId: string, task: MeshyModel3dTask) {
     url: main.url,
     format: main.format,
     files,
-    ...(task.thumbnail_url ? { previewImageUrl: task.thumbnail_url } : {}),
+    ...(output.thumbnail_url ? { previewImageUrl: output.thumbnail_url } : {}),
   }
 }
 
 /**
- * Meshy 3D model adapter. One class runs every Meshy 3D endpoint as a task:
- * text to 3D (preview and refine), image to 3D, multi-image to 3D,
- * retexture, remesh, convert, resize, UV unwrap, rigging, animation, and the
- * 3D print endpoints.
+ * Meshy 3D model adapter. One class runs every Meshy API v2 3D endpoint as a
+ * task: text to 3D, image to 3D, multi-image to 3D, model edit, retexture,
+ * remesh, convert, resize, UV unwrap, rigging, animation, relief, and the 3D
+ * print endpoints.
  *
  * The endpoint is the adapter model. Text, image, and `model3d` prompt parts
  * go to the request fields of the endpoint. A `model3d` part with a `file`
@@ -424,10 +459,6 @@ export class MeshyModel3dAdapter<
     this.client = createMeshyClient(config)
   }
 
-  private taskPath(jobId: string) {
-    return `${MESHY_ENDPOINT_PATHS[this.model]}/${encodeURIComponent(jobId)}`
-  }
-
   async create3dModelJob(
     options: Model3dGenerationOptions<MeshyModel3dProviderOptions<E>>,
   ) {
@@ -442,20 +473,28 @@ export class MeshyModel3dAdapter<
       assertCreatesRepresentableMesh(this.model, modelOptions)
       const mode = TEXT_TO_3D_MODES[this.model]
       const promptFields = mapPromptToMeshyFields(this.model, options.prompt)
-      assertMultiviewRetexture(this.aiModel, promptFields)
+      // Meshy v2 Retexture names its model `texture_model`, and needs one.
+      const isRetexture = this.model === 'retexture'
+      const textureModel = this.aiModel ?? 'meshy-7'
+      if (isRetexture) assertMultiviewRetexture(textureModel, promptFields)
+      const modelField = isRetexture
+        ? { texture_model: textureModel }
+        : this.aiModel
+          ? { ai_model: this.aiModel }
+          : {}
       const body = {
-        ...smartTopologyDefault(this.aiModel),
+        ...textureModelDefault(this.model, this.aiModel, modelOptions),
         ...modelOptions,
         ...promptFields,
-        ...(this.aiModel ? { ai_model: this.aiModel } : {}),
+        ...modelField,
         ...(mode ? { mode } : {}),
       }
-      const { result } = await this.client.post<{ result: string }>(
+      const { id } = await this.client.post<MeshyTask>(
         MESHY_ENDPOINT_PATHS[this.model],
         body,
         options.abortSignal,
       )
-      return { jobId: result, model: this.model }
+      return { jobId: id, model: this.model }
     } catch (error) {
       logger.errors('meshy.create3dModelJob fatal', {
         error,
@@ -469,7 +508,7 @@ export class MeshyModel3dAdapter<
     jobId: string,
     options?: { abortSignal?: AbortSignal },
   ) {
-    const task = await this.client.get<MeshyTask>(this.taskPath(jobId), {
+    const task = await this.client.get<MeshyTask>(meshyTaskPath(jobId), {
       signal: options?.abortSignal,
     })
     return { jobId, ...mapMeshyStatus(task) }
@@ -480,7 +519,7 @@ export class MeshyModel3dAdapter<
    * Meshy error message.
    */
   async get3dModel(jobId: string, options?: { abortSignal?: AbortSignal }) {
-    const task = await this.client.get<MeshyModel3dTask>(this.taskPath(jobId), {
+    const task = await this.client.get<MeshyModel3dTask>(meshyTaskPath(jobId), {
       signal: options?.abortSignal,
     })
     const { status, error } = mapMeshyStatus(task)
@@ -505,12 +544,7 @@ export class MeshyModel3dAdapter<
     jobId: string,
     options?: { abortSignal?: AbortSignal },
   ) {
-    await cancelMeshyTask(
-      this.client,
-      this.taskPath(jobId),
-      jobId,
-      options?.abortSignal,
-    )
+    await cancelMeshyTask(this.client, jobId, options?.abortSignal)
   }
 }
 
@@ -527,10 +561,10 @@ type MeshyModel3dArgs<E extends MeshyModel3dEndpoint> =
  *
  * @param endpoint - The Meshy endpoint, for example `'image-to-3d'` or
  *   `'rigging'`. It types `modelOptions` and the prompt parts.
- * @param args - An optional Meshy `ai_model`, then an optional config (API
- *   key, base URL, headers, fetch, `defaultModelOptions`). Only endpoints
- *   with an `ai_model` take the model. Without a model, the config can be the
- *   second argument.
+ * @param args - An optional Meshy `ai_model` (the `texture_model` for
+ *   `retexture`), then an optional config (API key, base URL, headers, fetch,
+ *   `defaultModelOptions`). Only endpoints with an `ai_model` take the model.
+ *   Without a model, the config can be the second argument.
  *
  * @example
  * ```ts
@@ -538,7 +572,7 @@ type MeshyModel3dArgs<E extends MeshyModel3dEndpoint> =
  * import { meshy3dModel } from '@tanstack/ai-meshy'
  *
  * const mesh = await generate3dModel({
- *   adapter: meshy3dModel('image-to-3d', 'meshy-7.1'),
+ *   adapter: meshy3dModel('image-to-3d', 'meshy-7.5'),
  *   threadId: 'thread-1',
  *   prompt: [
  *     { type: 'image', source: { type: 'url', value: 'https://example.com/knight.png' } },
