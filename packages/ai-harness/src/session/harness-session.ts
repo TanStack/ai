@@ -779,6 +779,96 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
   }
 
   /**
+   * Settle an interrupted input during recovery and close any open run and
+   * operation on the event feed so followers see the terminal lifecycle.
+   */
+  private async settleRecoveredOperation(
+    writer: LogWriter,
+    operationId: string | undefined,
+    outcome: SettlementOutcome,
+    settleFn: () => Promise<void>,
+  ): Promise<void> {
+    if (!operationId) {
+      await settleFn()
+      return
+    }
+    let hasRunStarted = false
+    let hasRunEnded = false
+    let hasOpStarted = false
+    let hasOpFinished = false
+    let runId = operationId
+    let threadId = this.threadId
+    const from = this.runStart(operationId) ?? '0'
+    for await (const { event } of writer.read({
+      from: String(from),
+      filter: (entry) => entry.operationId === operationId,
+      until: () => true,
+    })) {
+      if ('subagentRunId' in event && event.subagentRunId) continue
+      if (event.type === EventType.RUN_STARTED) {
+        hasRunStarted = true
+        if (event.runId) runId = event.runId
+        if (event.threadId) threadId = event.threadId
+      } else if (
+        event.type === EventType.RUN_FINISHED ||
+        event.type === EventType.RUN_ERROR
+      ) {
+        hasRunEnded = true
+      } else if (event.type === EventType.CUSTOM) {
+        if (event.name === HARNESS_EVENTS.operationStarted) {
+          hasOpStarted = true
+        } else if (event.name === HARNESS_EVENTS.operationFinished) {
+          hasOpFinished = true
+        }
+      }
+    }
+    if (hasRunStarted && !hasRunEnded) {
+      if (outcome.outcome === 'failed') {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_ERROR,
+          runId,
+          threadId,
+          message: outcome.error?.message ?? 'The operation failed.',
+          ...(outcome.error?.code ? { code: outcome.error.code } : {}),
+          timestamp: Date.now(),
+        })
+      } else if (outcome.outcome === 'aborted') {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          outcome: { type: 'cancelled' },
+          timestamp: Date.now(),
+        })
+      } else {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          outcome: { type: 'success' },
+          timestamp: Date.now(),
+        })
+      }
+    }
+    await settleFn()
+    if (hasOpStarted && !hasOpFinished) {
+      const status =
+        outcome.outcome === 'completed'
+          ? 'completed'
+          : outcome.outcome === 'aborted'
+            ? 'cancelled'
+            : 'failed'
+      this.feed.publish(
+        operationId,
+        customEvent(HARNESS_EVENTS.operationFinished, {
+          operationId,
+          status,
+        }),
+      )
+    }
+  }
+
+  /**
    * The part of a cut answer that the log has: the answer text and the
    * signed thinking blocks that operation `operationId` streamed after the
    * last transcript record. A thinking block with no signature, tool call
@@ -1365,7 +1455,12 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       )
       if (decision.action === 'settle') {
         const { action: _action, ...outcome } = decision
-        await ended(outcome)
+        await this.settleRecoveredOperation(
+          writer,
+          operationId,
+          outcome,
+          () => ended(outcome),
+        )
         continue
       }
       if (input.input.op === 'resolve') {
