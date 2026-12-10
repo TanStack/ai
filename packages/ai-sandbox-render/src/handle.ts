@@ -140,7 +140,9 @@ export function envFileContent(env: Record<string, string>): string {
  */
 const GROUP_ALIVE = `tsai_alive() { kill -0 -- -"$1" 2>/dev/null || return 1; [ -r /proc/self/stat ] || return 0; for tsai_s in /proc/[0-9]*/stat; do read -r tsai_l < "$tsai_s" || continue; set -- "$1" \${tsai_l##*) }; [ "$4" = "$1" ] && [ "$2" != Z ] && return 0; done 2>/dev/null; return 1; }`
 
-/** Stop a group without killing the supervisor that must reap it. */
+/**
+ * Stop leftover descendants of a finished command.
+ */
 function stopGroup(group: string): string {
   return `${GROUP_ALIVE}; kill -TERM -- -${group} 2>/dev/null; for i in $(seq 20); do tsai_alive ${group} || break; sleep 0.1; done; kill -KILL -- -${group} 2>/dev/null`
 }
