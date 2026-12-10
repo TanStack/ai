@@ -179,6 +179,31 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     expect(surfaces[0]?.document).toHaveLength(1)
   })
 
+  it('renders A2UI 1.0 Text variant h1', async () => {
+    const heading = {
+      messages: [
+        {
+          version: '1.0',
+          createSurface: {
+            surfaceId: 'heading',
+            components: [
+              { id: 'root', component: 'Text', text: 'Title', variant: 'h1' },
+            ],
+          },
+        },
+      ],
+    }
+
+    const { messages, calls, uiAdapter } = await runTurns([heading])
+    expect(toolAnswer(calls)).toMatchObject({ status: 'rendered', applied: 1 })
+    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
+    expect(surface?.components[0]).toMatchObject({
+      id: 'root',
+      component: 'Text',
+      variant: 'h1',
+    })
+  })
+
   it('preserves catalogId, sendDataModel, metadata, sibling keys, and null deletions across turns', async () => {
     const patchTurn = {
       messages: [
@@ -348,6 +373,49 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
       root: 'col',
     })
     expect(surface?.components).toHaveLength(2)
+  })
+
+  it('accepts A2UI v0.9 Tabs with tabItems', async () => {
+    const v09Tabs = {
+      operations: [
+        {
+          version: 'v0.9',
+          createSurface: {
+            surfaceId: 'tabs',
+            catalogId: 'basic',
+            root: 'tabs',
+          },
+        },
+        {
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: 'tabs',
+            components: [
+              {
+                id: 'tabs',
+                component: 'Tabs',
+                tabItems: [
+                  { title: 'One', child: 'p1' },
+                  { title: 'Two', child: 'p2' },
+                ],
+              },
+              { id: 'p1', component: 'Text', text: 'panel one' },
+              { id: 'p2', component: 'Text', text: 'panel two' },
+            ],
+          },
+        },
+      ],
+    }
+
+    const { messages, calls, uiAdapter } = await runTurns([v09Tabs], {
+      version: 'v0.9',
+    })
+    expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
+    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
+    expect(surface?.components.find((c) => c.id === 'tabs')?.tabItems).toEqual([
+      { title: 'One', child: 'p1' },
+      { title: 'Two', child: 'p2' },
+    ])
   })
 
   it('formats outbound A2UI 1.0 action messages', () => {

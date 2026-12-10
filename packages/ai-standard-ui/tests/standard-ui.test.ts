@@ -187,6 +187,27 @@ describe('@tanstack/ai-standard-ui adapter', () => {
     expect(create?.components).toHaveLength(3)
   })
 
+  it('drops a data key when a null update removes it', async () => {
+    const dropEmail = {
+      messages: [
+        {
+          version: '1.0',
+          updateDataModel: {
+            surfaceId: 'signup',
+            path: '/form/email',
+            value: null,
+          },
+        },
+      ],
+    }
+
+    const { messages, uiAdapter } = await runTurns(FORM_CREATE, dropEmail)
+    const surfaces = genUiSurfaces({ adapter: uiAdapter, messages })
+    const create = (surfaces[0]?.document?.[0] as { createSurface?: any })
+      ?.createSurface
+    expect('email' in (create?.dataModel?.form ?? {})).toBe(false)
+  })
+
   it('returns core documents when no client adapter is passed', async () => {
     const { messages } = await runTurns(FORM_CREATE)
     const [surface] = genUiSurfaces({

@@ -15,7 +15,7 @@ export const basicCatalog: A2uiCatalog = {
     Text: {
       properties: {
         text: {},
-        variant: { enum: ['caption', 'body'] },
+        variant: { enum: ['h1', 'h2', 'h3', 'h4', 'h5', 'caption', 'body'] },
         weight: {},
       },
       required: ['text'],
@@ -108,17 +108,18 @@ export const basicCatalog: A2uiCatalog = {
     Tabs: {
       properties: {
         tabs: { nestedChildPath: 'tabs/[]/child' },
+        tabItems: { nestedChildPath: 'tabItems/[]/child' },
         weight: {},
       },
-      required: ['tabs'],
     },
     Modal: {
       properties: {
         trigger: { childKind: 'one' },
         content: { childKind: 'one' },
+        entryPointChildId: { childKind: 'one' },
+        contentChildId: { childKind: 'one' },
         weight: {},
       },
-      required: ['trigger', 'content'],
     },
     Divider: {
       properties: {

@@ -133,6 +133,24 @@ function deepMergeRecords(
   return out
 }
 
+function mergeData(left: unknown, right: unknown): Record<string, unknown> {
+  if (!isRecord(right)) {
+    return isRecord(left) ? { ...left } : {}
+  }
+  const out: Record<string, unknown> = isRecord(left) ? { ...left } : {}
+  for (const [key, value] of Object.entries(right)) {
+    if (value === null) {
+      delete out[key]
+    } else if (isRecord(value) && isRecord(out[key])) {
+      out[key] =
+        Object.keys(value).length === 0 ? {} : mergeData(out[key], value)
+    } else {
+      out[key] = value
+    }
+  }
+  return out
+}
+
 function mergeRecords(left: unknown, right: unknown): Record<string, unknown> {
   return {
     ...(isRecord(left) ? left : {}),
@@ -146,7 +164,7 @@ function mergeCoreDocuments(
   const merged: Record<string, unknown> = {}
   for (const doc of docs) {
     const components = mergeRecords(merged.components, doc.components)
-    const data = deepMergeRecords(merged.data, doc.data)
+    const data = mergeData(merged.data, doc.data)
     const meta = deepMergeRecords(merged.meta, doc.meta)
     Object.assign(merged, doc)
     merged.components = components
@@ -226,7 +244,12 @@ function extractStandardUiSurfaces<TAdapter extends StandardUIV1 | undefined>(
     const document = mergeCoreDocuments(documents)
     return convertSurface(
       surface,
-      { ...document, data: deepMergeRecords(document.data, surface.data) },
+      {
+        ...document,
+        ...(isRecord(surface.data) && Object.keys(surface.data).length > 0
+          ? { data: surface.data }
+          : {}),
+      },
       adapter,
     )
   })
