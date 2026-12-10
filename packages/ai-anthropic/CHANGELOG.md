@@ -1,5 +1,20 @@
 # @tanstack/ai-anthropic
 
+## 1.4.0
+
+### Minor Changes
+
+- [#2394](https://github.com/TanStack/ai/pull/2394) [`a5b9ac9`](https://github.com/TanStack/ai/commit/a5b9ac95e028738bf761ee9bdac30f6fc6dcecb3) - `chat({ reasoning: 'off' })` on `claude-sonnet-5-5` sends `thinking: { type: 'between_tools' }`, its lowest thinking setting, with no effort and no thinking-binding beta. Claude does not think before it answers, and updates between tool calls can still come back as thinking. Before, `off` was a type error on this model and moved to `low` at run time.
+
+### Patch Changes
+
+- [#2380](https://github.com/TanStack/ai/pull/2380) [`a7485ef`](https://github.com/TanStack/ai/commit/a7485ef9d603bb59da0b07f0dd0927dc6875200f) - An assistant message with tool calls whose `content` is an array of content parts now sends each part, as an assistant message without tool calls already does. Before, it sent one empty text block, which Anthropic rejects with a 400. Empty text parts send no block.
+
+- [#2372](https://github.com/TanStack/ai/pull/2372) [`8c5c55f`](https://github.com/TanStack/ai/commit/8c5c55f4d30c225292320ba5f144b4e631bbca1f) - Send an `outputSchema` with a union of objects in a form Anthropic accepts. A `oneOf` (how Zod writes `z.discriminatedUnion`) now goes out as `anyOf`, and every object gets `additionalProperties: false`, including union branches and `$defs` entries. Before, Anthropic answered such a request with a 400.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
 ## 1.3.1
 
 ### Patch Changes
