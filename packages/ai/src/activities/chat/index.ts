@@ -4601,6 +4601,18 @@ class TextEngine<
           toolName: toolCall.function.name,
           toolCallId: toolCall.id,
         }),
+      wrapToolCall: (toolCall, tool, args, next) =>
+        this.middlewareRunner.runWrapToolCall(
+          this.middlewareCtx,
+          {
+            toolCall,
+            tool,
+            args,
+            toolName: toolCall.function.name,
+            toolCallId: toolCall.id,
+          },
+          next,
+        ),
       onAfterToolCall: async (info) => {
         this.logger.tools(`phase=after name=${info.toolName}`, {
           name: info.toolName,

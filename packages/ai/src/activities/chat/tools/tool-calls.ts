@@ -229,6 +229,13 @@ export interface ToolExecutionMiddlewareHooks {
     tool: Tool | undefined,
     args: unknown,
   ) => Promise<GuardToolCallDecision>
+  /** Wraps `tool.execute(...)` execution inside active middleware wrappers. */
+  wrapToolCall?: (
+    toolCall: ToolCall,
+    tool: Tool | undefined,
+    args: unknown,
+    next: () => unknown | Promise<unknown>,
+  ) => unknown | Promise<unknown>
   onAfterToolCall?: (info: AfterToolCallInfo) => Promise<AfterToolCallDecision>
 }
 
@@ -850,7 +857,8 @@ export async function* executeServerTool<TContext = unknown>(
   let metadata: Record<string, unknown> | undefined
   let resultRecorded = false
   try {
-    if (!tool.execute) {
+    const execute = tool.execute
+    if (!execute) {
       throw new Error(`Tool ${toolName} has no execute() implementation`)
     }
     const subagent = isSubagentTool(tool)
@@ -859,7 +867,12 @@ export async function* executeServerTool<TContext = unknown>(
         [EMIT_STREAM_CHUNK]: (chunk: StreamChunk) => pendingEvents.push(chunk),
       })
     }
-    const executionPromise = Promise.resolve(tool.execute(input, context))
+    const runExecute = () => execute.call(tool, input, context)
+    const executionPromise = Promise.resolve(
+      middlewareHooks?.wrapToolCall
+        ? middlewareHooks.wrapToolCall(toolCall, tool, input, runExecute)
+        : runExecute(),
+    )
     let result = yield* executeWithEventPolling(executionPromise, pendingEvents)
     const duration = Date.now() - startTime
 

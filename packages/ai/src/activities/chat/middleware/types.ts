@@ -988,6 +988,17 @@ export interface ChatMiddleware<
   ) => AfterToolCallDecision | Promise<AfterToolCallDecision>
 
   /**
+   * Wraps execution of a server-side tool around `tool.execute(...)`.
+   * Middleware run in array order (first middleware is outermost).
+   * Call `next()` to run the next wrapper or the tool implementation.
+   */
+  wrapToolCall?: (
+    ctx: ChatMiddlewareContext<TContext>,
+    hookCtx: ToolCallHookContext,
+    next: () => unknown | Promise<unknown>,
+  ) => unknown | Promise<unknown>
+
+  /**
    * Called after all tool calls in an iteration have been processed.
    * Provides aggregate data about tool execution results, approvals, and client tools.
    */

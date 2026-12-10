@@ -23,6 +23,7 @@ import type {
 } from '@opentelemetry/api'
 import type {
   ChatMiddleware,
+  ChatMiddlewareConfig,
   ChatMiddlewareContext,
 } from '../activities/chat/middleware/types'
 import type {
@@ -102,10 +103,12 @@ export interface OtelMiddlewareOptions {
   meter?: Meter
   /**
    * When `true`, prompt and completion content is attached to iteration spans
-   * as `gen_ai.*.message` / `gen_ai.choice` events. Media spans get the
-   * prompt, input media and output (URLs or transcript text) as
-   * `gen_ai.input.messages` / `gen_ai.output.messages`. Defaults to `false` so
-   * that PII never lands on a span by accident.
+   * as `gen_ai.*.message` / `gen_ai.choice` events and `gen_ai.input.messages` /
+   * `gen_ai.output.messages` attributes, and tool spans record
+   * `gen_ai.tool.call.arguments` / `gen_ai.tool.call.result`. When omitted,
+   * falls back to the `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`
+   * environment variable (`true`, `1`, or `SPAN_ONLY`), defaulting to `false`
+   * so PII never lands on a span by accident.
    */
   captureContent?: boolean
   /**
@@ -341,6 +344,30 @@ function messageEventName(role: string): string {
   }
 }
 
+function envCaptureContentEnabled(): boolean {
+  const proc = (
+    globalThis as {
+      process?: { env?: Record<string, string | undefined> }
+    }
+  ).process
+  const raw = proc?.env?.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT
+  if (!raw) return false
+  const normalized = raw.trim().toLowerCase()
+  return (
+    normalized === 'true' ||
+    normalized === '1' ||
+    normalized === 'span_only' ||
+    normalized === 'span_and_event'
+  )
+}
+
+function providerAttributes(provider: string): Record<string, AttributeValue> {
+  return {
+    'gen_ai.provider.name': provider,
+    'gen_ai.system': provider,
+  }
+}
+
 function safeCall<T>(label: string, fn: () => T): T | undefined {
   try {
     return fn()
@@ -359,7 +386,7 @@ export function otelMiddleware(
   const {
     tracer,
     meter,
-    captureContent = false,
+    captureContent = envCaptureContentEnabled(),
     redact = (s) => s,
     maxContentLength = DEFAULT_MAX_CONTENT_LENGTH,
     spanNameFormatter,
@@ -438,7 +465,7 @@ export function otelMiddleware(
   ): void => {
     if (!durationHistogram) return
     durationHistogram.record(durationMs / 1000, {
-      'gen_ai.system': ctx.provider,
+      ...providerAttributes(ctx.provider),
       'gen_ai.operation.name': OPERATION_NAME[ctx.activity],
       'gen_ai.request.model': ctx.model,
       ...(errorType ? { 'error.type': errorType } : {}),
@@ -478,7 +505,7 @@ export function otelMiddleware(
       const baseOptions: SpanOptions = {
         kind: SpanKind.CLIENT,
         attributes: {
-          'gen_ai.system': ctx.provider,
+          ...providerAttributes(ctx.provider),
           'gen_ai.operation.name': operationName,
           'gen_ai.request.model': ctx.model,
         },
@@ -546,8 +573,11 @@ export function otelMiddleware(
         const baseOptions: SpanOptions = {
           kind: SpanKind.INTERNAL,
           attributes: {
-            'gen_ai.system': chatCtx.provider,
+            ...providerAttributes(chatCtx.provider),
             'gen_ai.request.model': chatCtx.model,
+            ...(chatCtx.threadId
+              ? { 'gen_ai.conversation.id': chatCtx.threadId }
+              : {}),
             // NOTE: `gen_ai.operation.name` is deliberately NOT set on the
             // root span. The root represents a `chat()` invocation that may
             // span multiple model calls; only iteration spans correspond to
@@ -593,6 +623,7 @@ export function otelMiddleware(
       // already opened spans via `beforeModel` is not double-counted.
       if (ctx.phase !== 'beforeModel' && ctx.phase !== 'structuredOutput')
         return
+      let wrapFetch: ChatMiddlewareConfig['wrapFetch']
       safeCall('otel.onConfig', () => {
         const state = stateByCtx.get(ctx)
         if (!state) return
@@ -618,9 +649,10 @@ export function otelMiddleware(
           `chat ${ctx.model} #${iteration}`
 
         const baseAttrs: Record<string, AttributeValue> = {
-          'gen_ai.system': ctx.provider,
+          ...providerAttributes(ctx.provider),
           'gen_ai.operation.name': 'chat',
           'gen_ai.request.model': ctx.model,
+          ...(ctx.threadId ? { 'gen_ai.conversation.id': ctx.threadId } : {}),
           'tanstack.ai.iteration': iteration,
         }
         // Sampling options now live in provider-native `modelOptions`, and
@@ -778,8 +810,12 @@ export function otelMiddleware(
         }
 
         state.iterationCount += 1
+        wrapFetch = (next) => (input, init) => {
+          const activeCtx = otelTrace.setSpan(otelContext.active(), iterSpan)
+          return otelContext.with(activeCtx, () => next(input, init))
+        }
       })
-      return undefined
+      return wrapFetch ? { wrapFetch } : undefined
     },
 
     onChunk(ctx, chunk) {
@@ -875,7 +911,7 @@ export function otelMiddleware(
         // adapter emits `onUsage` outside the iteration window.
         if (tokenHistogram) {
           const metricAttrs = {
-            'gen_ai.system': chatCtx.provider,
+            ...providerAttributes(chatCtx.provider),
             'gen_ai.operation.name': 'chat',
             'gen_ai.request.model': chatCtx.model,
           }
@@ -915,6 +951,7 @@ export function otelMiddleware(
           `execute_tool ${hookCtx.toolName}`
 
         const baseAttrs: Record<string, AttributeValue> = {
+          'gen_ai.operation.name': 'execute_tool',
           'gen_ai.tool.name': hookCtx.toolName,
           'gen_ai.tool.call.id': hookCtx.toolCallId,
           'gen_ai.tool.type': 'function',
@@ -949,6 +986,7 @@ export function otelMiddleware(
                   JSON.stringify(hookCtx.args ?? null),
                 ) ?? '[unserializable_tool_args]')
           const redactedArgs = redactContent(argsBody)
+          toolSpan.setAttribute('gen_ai.tool.call.arguments', redactedArgs)
           const toolInputJson = JSON.stringify([
             { role: 'tool', content: redactedArgs },
           ])
@@ -963,6 +1001,14 @@ export function otelMiddleware(
         })
       })
       return undefined
+    },
+
+    wrapToolCall(ctx, hookCtx, next) {
+      const state = stateByCtx.get(ctx)
+      const entry = state?.toolSpans.get(hookCtx.toolCallId)
+      if (!entry) return next()
+      const activeCtx = otelTrace.setSpan(otelContext.active(), entry.span)
+      return otelContext.with(activeCtx, next)
     },
 
     onAfterToolCall(ctx, info) {
@@ -997,6 +1043,9 @@ export function otelMiddleware(
                   JSON.stringify(info.result ?? null),
                 ) ?? '[unserializable_tool_result]')
           const redactedBody = redactContent(body)
+          if (info.ok || info.result !== undefined) {
+            toolSpan.setAttribute('gen_ai.tool.call.result', redactedBody)
+          }
           if (state.currentIterationSpan) {
             state.currentIterationSpan.addEvent('gen_ai.tool.message', {
               content: redactedBody,
@@ -1105,7 +1154,7 @@ export function otelMiddleware(
 
         if (durationHistogram) {
           durationHistogram.record(info.duration / 1000, {
-            'gen_ai.system': chatCtx.provider,
+            ...providerAttributes(chatCtx.provider),
             'gen_ai.operation.name': 'chat',
             'gen_ai.request.model': chatCtx.model,
             'error.type': errType,
@@ -1187,7 +1236,7 @@ export function otelMiddleware(
 
         if (durationHistogram) {
           durationHistogram.record(info.duration / 1000, {
-            'gen_ai.system': chatCtx.provider,
+            ...providerAttributes(chatCtx.provider),
             'gen_ai.operation.name': 'chat',
             'gen_ai.request.model': chatCtx.model,
             'error.type': 'cancelled',
@@ -1246,7 +1295,7 @@ export function otelMiddleware(
 
         if (durationHistogram) {
           durationHistogram.record(info.duration / 1000, {
-            'gen_ai.system': chatCtx.provider,
+            ...providerAttributes(chatCtx.provider),
             'gen_ai.operation.name': 'chat',
             'gen_ai.request.model': chatCtx.model,
           })

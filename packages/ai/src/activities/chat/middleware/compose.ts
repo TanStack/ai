@@ -631,6 +631,26 @@ export class MiddlewareRunner<
   }
 
   /**
+   * Wrap server-side tool execution through all middleware `wrapToolCall` hooks
+   * in array order (first middleware is outermost around `execute`).
+   */
+  runWrapToolCall(
+    ctx: ChatMiddlewareContext<TContext>,
+    hookCtx: ToolCallHookContext,
+    execute: () => unknown | Promise<unknown>,
+  ): unknown | Promise<unknown> {
+    let runner = execute
+    for (let i = this.middlewares.length - 1; i >= 0; i--) {
+      const mw = this.middlewares[i]
+      const wrap = mw?.wrapToolCall
+      if (!wrap) continue
+      const next = runner
+      runner = () => wrap(ctx, hookCtx, next)
+    }
+    return runner()
+  }
+
+  /**
    * Run onUsage on all middleware in order.
    */
   async runOnUsage(
