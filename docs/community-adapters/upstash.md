@@ -2,7 +2,7 @@
 title: Upstash
 id: upstash-adapter
 order: 3
-description: "Keep TanStack AI persistence, resumable streams, locks, and memory in Upstash Redis, so they work across serverless instances, reloads, and devices."
+description: "Keep TanStack AI persistence, resumable streams, locks, memory, sandbox snapshots, MCP stores, and stored credentials in Upstash Redis, so they work across serverless instances, reloads, and devices."
 keywords:
   - tanstack ai
   - upstash
@@ -11,11 +11,14 @@ keywords:
   - resumable streams
   - locks
   - memory
+  - sandbox
+  - mcp
+  - byok
   - serverless
   - community adapter
 ---
 
-`@upstash/agentkit-tanstack-ai` stores chat state in Upstash Redis. Every serverless instance then reads the same messages, streams, and locks. Upstash maintains it.
+`@upstash/agentkit-tanstack-ai` stores chat state in Upstash Redis. Every serverless instance then reads the same messages, streams, locks, sandboxes, and MCP sessions. Upstash maintains it.
 
 | TanStack AI part | Upstash adapter |
 | --- | --- |
@@ -23,6 +26,11 @@ keywords:
 | `StreamDurability` for resumable streams | `upstashStream()` |
 | `LockStore` for `withLocks()` | `upstashLocks()` |
 | `MemoryAdapter` for `memoryMiddleware()` | `upstashMemory()` |
+| `SandboxCheckpointStore` / `SandboxInstanceStore` for `createSandboxSnapshots()` and `withSandbox()` | `upstashSandboxCheckpointStore()`, `upstashSandboxInstanceStore()` |
+| `TaskStore` for `createMCPServer()` | `upstashMcpTaskStore()` |
+| `MCPEventStore` for MCP Events | `upstashMcpEventStore()` |
+| `McpSessionStore` for `createMcpAppCallHandler()` | `upstashMcpSessionStore()` |
+| `CredentialStore` for stored provider keys | `upstashCredentials()` |
 
 The client is `@upstash/redis`. It talks HTTP, so it works on edge and serverless runtimes with no connection pool.
 
@@ -41,10 +49,14 @@ octane: @upstash/agentkit-tanstack-ai @tanstack/ai
 
 <!-- ::end:tabs -->
 
-Persistence and memory have their own entry points. Also install the TanStack package for each one that you use:
+Persistence, memory, sandbox, and MCP have their own entry points. Also install the TanStack package for each one that you use:
 
 - `@tanstack/ai-persistence` for `/persistence`.
 - `@tanstack/ai-memory` for `/memory`.
+- `@tanstack/ai-sandbox` for `/sandbox`.
+- `@tanstack/ai-mcp` for `/mcp`.
+
+`/byok` needs only `@tanstack/ai`.
 
 ## 2. Set the Redis credentials
 
@@ -81,13 +93,14 @@ The chat history of `support-chat` is now in Redis, so every instance can load i
 
 `upstashPersistence()` gives these stores:
 
-- `messages`, `runs`, `interrupts`, and `metadata`.
-- `generationRuns` and `artifacts`.
-- `blobs`, when you pass a bucket. See [Keep generated files](#keep-generated-files).
+- `messages`, `activities`, `runs`, `interrupts`, and `metadata`.
+- `generationRuns`, for `withGenerationPersistence()`.
+- `sessions` (a `SessionIndexStore`) and `log` (a `LogStore`).
+- `artifacts` and `blobs`, when you pass a bucket. See [Keep generated files](#keep-generated-files).
 
 ## Keep generated files
 
-To keep generated files, pass an [Upstash Blob](https://upstash.com/docs/blob) bucket. It adds a `blobs` store:
+To keep generated files, pass an [Upstash Blob](https://upstash.com/docs/blob) bucket. It adds the `artifacts` and `blobs` stores, which TanStack AI needs together:
 
 ```ts
 import { Bucket } from '@upstash/blob'
@@ -161,7 +174,7 @@ export const stream = chat({
 
 ## Memory
 
-`upstashMemory()` is a `MemoryAdapter` on Upstash Redis Search. Recall is a BM25 full-text query in Redis, so it does not scan every record on each turn:
+`upstashMemory()` is a `MemoryAdapter` on Upstash Redis Search. Recall is one hybrid (keyword and semantic) query in Redis, so it does not scan every record on each turn:
 
 ```ts
 import { chat } from '@tanstack/ai'
@@ -191,6 +204,118 @@ export const stream = chat({
 
 See [Memory](../memory/overview).
 
+## Sandbox snapshots
+
+`upstashSandboxCheckpointStore()` and `upstashSandboxInstanceStore()` keep [portable snapshots](../sandbox/portable-snapshots) and sandbox records in Redis. Any server can then resume or fork a thread's sandbox:
+
+```ts
+import { chat } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+import { withPersistence } from '@tanstack/ai-persistence'
+import { createSandboxSnapshots, withSandbox } from '@tanstack/ai-sandbox'
+import type { SandboxDefinition } from '@tanstack/ai-sandbox'
+import { Bucket } from '@upstash/blob'
+import { upstashLocks } from '@upstash/agentkit-tanstack-ai'
+import { upstashPersistence } from '@upstash/agentkit-tanstack-ai/persistence'
+import {
+  upstashSandboxCheckpointStore,
+  upstashSandboxInstanceStore,
+} from '@upstash/agentkit-tanstack-ai/sandbox'
+
+declare const sandbox: SandboxDefinition
+
+const persistence = upstashPersistence({ bucket: Bucket.fromEnv() })
+const instances = upstashSandboxInstanceStore()
+const snapshots = createSandboxSnapshots({
+  persistence,
+  checkpoints: upstashSandboxCheckpointStore(),
+  instances,
+  locks: upstashLocks(),
+})
+
+export const stream = chat({
+  adapter: openaiText('gpt-5.5'),
+  messages: [{ role: 'user', content: 'hi' }],
+  threadId: 'thread-1',
+  middleware: [
+    withPersistence(snapshots.persistence),
+    withSandbox(sandbox, { instances, snapshots }),
+  ],
+})
+```
+
+- The file bytes go to the bucket. Checkpoints, heads, and sandbox records go to Redis.
+- Use the same `redis` and `prefix` for the checkpoint store and `upstashPersistence()`. A fork copies the checkpoint and writes the new thread's transcript in one script.
+- Checkpoint writes check the writer's lease, so a writer that lost it changes nothing.
+- For the sandbox itself, see the [Upstash Box provider](../sandbox/providers).
+
+## MCP stores
+
+`/mcp` has three stores, so MCP state works across instances and restarts:
+
+```ts
+import { createMCPClient } from '@tanstack/ai-mcp'
+import { createMcpAppCallHandler } from '@tanstack/ai-mcp/apps'
+import { createMCPServer } from '@tanstack/ai-mcp/server'
+import {
+  upstashMcpEventStore,
+  upstashMcpSessionStore,
+  upstashMcpTaskStore,
+} from '@upstash/agentkit-tanstack-ai/mcp'
+
+// Server: tasks/get and tasks/result work on any instance.
+export const server = createMCPServer({
+  name: 'tools',
+  version: '1.0.0',
+  tools: [],
+  taskStore: upstashMcpTaskStore(),
+})
+
+// Client: MCP Events subscriptions that every instance shares.
+export const mcp = await createMCPClient({
+  transport: { type: 'http', url: 'https://mcp.example.com/mcp' },
+  experimental_events: { store: upstashMcpEventStore() },
+})
+
+// MCP Apps: widget calls reconnect on any instance.
+export const handleCall = createMcpAppCallHandler({
+  clients: mcp,
+  store: upstashMcpSessionStore({ encryptionKey: process.env.MCP_SESSION_KEY }),
+})
+```
+
+- `upstashMcpTaskStore()` keeps task records. Cancelling a task still stops it only on the instance that runs it, because TanStack AI keeps the abort controller in memory.
+- `upstashMcpEventStore()` keeps subscriptions and cursors. `update` is a compare-and-set.
+- `upstashMcpSessionStore()` stores the JSON part of each server descriptor. A function such as `needsApproval` or an `authProvider` cannot be stored, so `resolve` gives it back on `get`. If `resolve` does not return a field that was dropped, `get` returns `null`, so a widget never skips an approval gate.
+
+See [MCP Server Tasks](../mcp/server-tasks), [MCP Events](../tools/mcp-events), and [MCP Apps](../mcp/apps).
+
+## Stored credentials
+
+`upstashCredentials()` is a `CredentialStore` for the provider keys and OAuth tokens that users or organizations save:
+
+```ts
+import { storedProviderKeys } from '@tanstack/ai/byok/server'
+import { upstashCredentials } from '@upstash/agentkit-tanstack-ai/byok'
+
+declare const session: { tenantId: string; userId: string }
+
+const credentials = upstashCredentials({
+  encryptionKey: process.env.CREDENTIALS_KEY,
+})
+
+export const keys = storedProviderKeys(credentials, {
+  tenantId: session.tenantId,
+  userId: session.userId,
+})
+```
+
+- Set `encryptionKey` (32 bytes) to encrypt secrets with AES-256-GCM. Without it, they are stored as plain JSON.
+- `list` returns ids and types only, never a secret.
+- `setIf` is a compare-and-set, so two instances that refresh one OAuth token do not overwrite each other.
+
+See [Server Keys](../advanced/server-keys).
+
 ## Also in the package
 
 - `toolCache()`: chat middleware that answers repeated tool calls from Redis.
@@ -206,7 +331,7 @@ See [Memory](../memory/overview).
 | `redis` | `Redis.fromEnv()` | Your `@upstash/redis` client. |
 | `prefix` | `'agentkit:tanstack'` | The key namespace. |
 | `messagesTtlSeconds` | none | Expire idle transcripts. Runs, interrupts, and metadata never expire. |
-| `bucket` | none | An Upstash Blob bucket for the `blobs` store. |
+| `bucket` | none | An Upstash Blob bucket for the `artifacts` and `blobs` stores. |
 
 ### `upstashStream()`
 
@@ -225,6 +350,16 @@ See [Memory](../memory/overview).
 | `captureUserMessages` | `true` | Store the user message of each turn. |
 | `waitForIndexing` | `true` | Wait for the index on save, so the next turn can recall a memory. |
 
+### Sandbox, MCP, and credential stores
+
+| Option | Applies to | What it does |
+| --- | --- | --- |
+| `redis`, `prefix` | all | Your client and the key namespace. |
+| `ttlSeconds` | instance, task, and MCP session stores | Expire records. Task records expire only after the task finishes. MCP sessions default to 1800 seconds and slide on each read. |
+| `encryptionKey` | `upstashCredentials()`, `upstashMcpSessionStore()` | Encrypt stored values at rest. |
+| `requireEncryption` | `upstashCredentials()` | Refuse plaintext rows saved before you set a key. |
+| `resolve` | `upstashMcpSessionStore()` | Give back the descriptor fields that cannot be stored. |
+
 For every option and feature, see the [AgentKit for TanStack AI docs](https://upstash.com/docs/redis/sdks/agentkit/tanstack-ai). The source and the issues are on [GitHub](https://github.com/upstash/agentkit/tree/main/packages/tanstack-ai).
 
 ## Advanced
@@ -239,5 +374,6 @@ For every option and feature, see the [AgentKit for TanStack AI docs](https://up
 
 ### Contract tests
 
-- `upstashPersistence()` passes `runPersistenceConformance` with all seven stores.
+- `upstashPersistence()` passes `runPersistenceConformance` and `runDurableRunFieldsConformance`.
 - `upstashMemory()` passes `runMemoryAdapterContract`.
+- The sandbox stores pass `runSandboxCheckpointStoreConformance`, `runSandboxCheckpointForkConformance`, and `runSandboxInstanceStoreConformance`.

@@ -1,5 +1,14 @@
 # @tanstack/openai-base
 
+## 1.2.1
+
+### Patch Changes
+
+- [#2404](https://github.com/TanStack/ai/pull/2404) [`d439de3`](https://github.com/TanStack/ai/commit/d439de3a065b71126913752435140995f6ae70b7) - Leave a GPT-5.x `commentary` message out of the structured output. A Responses answer can have a `commentary` message before the `final_answer` message, and the `commentary` text often holds a copy of the JSON. `chat({ outputSchema })`, `structuredOutputStream` and `structuredOutput` joined both texts, and the JSON parse failed. Now they use only the `final_answer` text. Normal chat (no `outputSchema`) keeps both messages.
+
+- Updated dependencies [[`ec38470`](https://github.com/TanStack/ai/commit/ec3847078c70363315f2e0105418ceac39aaef3b)]:
+  - @tanstack/ai@1.13.1
+
 ## 1.2.0
 
 ### Minor Changes

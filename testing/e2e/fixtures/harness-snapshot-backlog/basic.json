@@ -1,0 +1,12 @@
+{
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "[harness-snapshot-backlog] say hello"
+      },
+      "response": {
+        "content": "Hello after the backlog."
+      }
+    }
+  ]
+}

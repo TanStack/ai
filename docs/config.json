@@ -249,7 +249,7 @@
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-11-26"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Subagents",
@@ -261,7 +261,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-09"
         },
         {
           "label": "Agentic Cycle",
@@ -1027,13 +1027,18 @@
           "label": "Image Generation",
           "to": "media/image-generation",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Image Generation: Advanced",
           "to": "media/image-generation-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-08"
+        },
+        {
+          "label": "Gemini Image Features",
+          "to": "media/gemini-image-features",
+          "addedAt": "2026-12-08"
         },
         {
           "label": "Video Generation",
@@ -1493,7 +1498,7 @@
           "label": "Providers",
           "to": "sandbox/providers",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Harnesses",
@@ -1619,7 +1624,7 @@
           "label": "Providers (Advanced)",
           "to": "sandbox/providers-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-29"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "The Run Journal",
@@ -1856,13 +1861,13 @@
           "label": "OpenAI: Advanced",
           "to": "adapters/openai-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-09"
         },
         {
           "label": "Anthropic",
           "to": "adapters/anthropic",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Anthropic: Advanced",
@@ -1874,13 +1879,13 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-13"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Google Vertex AI",
@@ -2145,7 +2150,7 @@
           "label": "Upstash",
           "to": "community-adapters/upstash",
           "addedAt": "2026-09-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         }
       ]
     },

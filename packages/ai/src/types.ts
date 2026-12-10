@@ -835,6 +835,8 @@ export interface TanStackRunMetadata {
   errorType?: string
   /** On a `RUN_ERROR`. See `RunErrorEvent.requestId`. */
   requestId?: string
+  /** On a `RUN_ERROR`. See `RunErrorEvent.status`. */
+  status?: number
   state?: ToolOutputState
   /** Parsed `TOOL_CALL_END` input. Spec `TOOL_CALL_END` has no top-level `input`. */
   input?: unknown
@@ -1847,13 +1849,15 @@ export interface RunErrorEvent extends Pick<
   /**
    * How long the provider asks you to wait before a retry, in milliseconds.
    * Adapters read it from the `retry-after-ms` or `retry-after` header.
-   * `chat()` moves it to `metadata.tanstack.retryAfterMs`.
+   * `chat()` moves it to `metadata.tanstack.retryAfterMs`. A rejected
+   * `chat({ stream: false })` or `chat({ outputSchema })` copies it onto
+   * the thrown error.
    */
   retryAfterMs?: number
   /**
    * The provider's error type, for example `overloaded_error` or
-   * `rate_limit_exceeded`. `code` stays the HTTP status. A string of at most
-   * 128 characters. `chat()` moves it to `metadata.tanstack.errorType`.
+   * `rate_limit_exceeded`. A string of at most 128 characters.
+   * `chat()` moves it to `metadata.tanstack.errorType`.
    */
   errorType?: string
   /**
@@ -1862,6 +1866,14 @@ export interface RunErrorEvent extends Pick<
    * `chat()` moves it to `metadata.tanstack.requestId`.
    */
   requestId?: string
+  /**
+   * HTTP status of the provider response, for example `429`, when the SDK
+   * error has a numeric `status`. `code` is the provider code when the body
+   * has one, and the status only when it does not. `chat()` moves this to
+   * `metadata.tanstack.status`. A rejected `chat({ stream: false })` or
+   * `chat({ outputSchema })` copies it onto the thrown error.
+   */
+  status?: number
   metadata?: { tanstack?: TanStackRunMetadata } & Record<string, any>
 }
 
@@ -2702,6 +2714,29 @@ export interface PersistedArtifactRef {
 export type GeneratedImage = GeneratedMediaSource & {
   /** Revised prompt used by the model (if applicable) */
   revisedPrompt?: string
+  /**
+   * Content type of the image (e.g. `'image/png'`, `'image/svg+xml'`), when
+   * the provider reports it. Persistence stores the bytes under this type.
+   */
+  contentType?: string
+}
+
+/** A web page (and, for image search, the image) that grounded a generation. */
+export interface ImageGenerationSource {
+  url: string
+  title?: string
+  /** The source image, when an image search grounded the generation. */
+  imageUrl?: string
+}
+
+/** Search grounding the provider used for an image generation. */
+export interface ImageGenerationGrounding {
+  sources: Array<ImageGenerationSource>
+  /**
+   * HTML snippet of search suggestions. Google requires apps to display it
+   * whenever Google Search grounding was used.
+   */
+  searchSuggestions?: string
 }
 
 /**
@@ -2714,6 +2749,10 @@ export interface ImageGenerationResult {
   model: string
   /** Array of generated images */
   images: Array<GeneratedImage>
+  /** Text the model returned alongside the images (if any) */
+  text?: string
+  /** Search grounding the model used (if any) */
+  grounding?: ImageGenerationGrounding
   /** Token usage information (if available) */
   usage?: TokenUsage
   /** Persisted artifact references for generated assets, when available */
