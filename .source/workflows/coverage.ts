@@ -72,13 +72,26 @@ function projectNames(stdout: string) {
 
 // Runs test:coverage for the packages, and collects the summaries into dir.
 // On a failure, it prints the logs of the failed tasks, then throws.
-async function measure(ctx: StepContext, names: Array<string>, dir: string) {
+// With `onBase`, a failure does not throw: a test that fails on the merge base
+// says nothing about the PR, and a PR that fixes it must still pass. The failed
+// package writes no summary, so the compare reports it as new.
+async function measure(
+  ctx: StepContext,
+  names: Array<string>,
+  dir: string,
+  onBase = false,
+) {
   const list = names.join(',')
   const run = await ctx.sh
     .nothrow`pnpm exec nx run-many --targets=test:coverage --projects=${list} --outputStyle=static -- ${vitestArgs}`
   if (run.code !== 0) {
     await ctx.sh`node --disable-warning=ExperimentalWarning ${files.failedLogs} --cache .nx/cache --data .nx/workspace-data || echo ${'Could not print failed task logs'}`
-    throw new Error(`test:coverage failed with exit code ${run.code}`)
+    if (!onBase) {
+      throw new Error(`test:coverage failed with exit code ${run.code}`)
+    }
+    await ctx.sh`echo ${'test:coverage failed on the merge base. The failed packages have no base numbers.'}`
+    await ctx.sh`node ${files.check} --collect ${dir}`
+    return
   }
   await ctx.sh`node ${files.check} --collect ${dir} --expect ${list}`
 }
@@ -154,7 +167,7 @@ export default defineWorkflow('coverage', {
             await mkdir(files.base, { recursive: true })
             return
           }
-          await measure(ctx, baseProjects, files.base)
+          await measure(ctx, baseProjects, files.base, true)
         },
       },
       {

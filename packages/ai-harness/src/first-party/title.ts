@@ -29,9 +29,10 @@ function cleanTitle(answer: string) {
 /**
  * Give each session a title. At the first turn of a session with no title,
  * `adapter` writes a short title from the first user message, and the plugin
- * saves it as the `title` of the session index entry. The call runs next to
- * the turn: it does not slow the turn, and a failure does not fail it. A
- * failure sends a {@link TitleFailed} event, and the next turn tries again.
+ * saves it as the `title` of the session index entry, unless the session got
+ * a title while the call ran. The call runs next to the turn: it does not
+ * slow the turn, and a failure does not fail it. A failure sends a
+ * {@link TitleFailed} event, and the next turn tries again.
  * Without `stores.sessions`, the plugin does nothing.
  *
  * @example
@@ -68,7 +69,12 @@ export function title(options: {
           },
         })
         const text = cleanTitle(answer.text)
-        if (text) await ctx.session.updateIndexEntry({ title: text })
+        // A title that the session got while the call ran stays.
+        if (text) {
+          await ctx.session.updateIndexEntry((current) =>
+            current.title ? undefined : { title: text },
+          )
+        }
       }
       return {
         middleware: [

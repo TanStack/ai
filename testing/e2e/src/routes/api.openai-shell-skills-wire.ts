@@ -12,9 +12,11 @@ const freeFormMapTool = {
   inputSchema: {
     type: 'object',
     properties: {
+      // Any value: a typed string-keyed record would stay strict as a
+      // key/value list, so this map must be truly free-form.
       labels: {
         type: 'object',
-        additionalProperties: { type: 'string' },
+        additionalProperties: true,
       },
     },
     required: ['labels'],

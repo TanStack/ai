@@ -1162,3 +1162,150 @@ describe('a cancel from any server', () => {
     await owner.host.close()
   })
 })
+
+describe('an input id that another host stored', () => {
+  /**
+   * The first host ran `same` and gave the log back. The late host has the
+   * session open, and got no notification of those appends.
+   */
+  async function lateHost() {
+    const { a, b } = twoStores()
+    const firstModel = mockAdapter([() => text('One.')])
+    const lateModel = mockAdapter([() => text('Again.')])
+    const late = await hostOn(
+      wrapLogStore(b, { subscribe: () => () => {} }),
+      harnessWith(lateModel.adapter),
+    )
+    const first = await hostOn(a, harnessWith(firstModel.adapter))
+    await first.session.send('Go.', { inputId: 'same' })
+    await first.host.close()
+    const stored = async () =>
+      (await a.read({ logId: LOG })).filter(
+        ({ record }) => record.type === 'harness.input',
+      )
+    return { late, lateModel, stored }
+  }
+
+  it('is a duplicate on a host whose copy of the log is behind', async () => {
+    const { late, lateModel, stored } = await lateHost()
+
+    const receipt = await late.session.send('Go.', { inputId: 'same' }).receipt
+
+    expect(receipt).toMatchObject({ inputId: 'same', status: 'accepted' })
+    expect(await stored()).toHaveLength(1)
+    expect(lateModel.calls).toHaveLength(0)
+    expect(contents(await late.session.transcript())).toEqual([
+      { role: 'user', content: 'Go.' },
+      { role: 'assistant', content: 'One.' },
+    ])
+    await late.host.close()
+  })
+
+  it('is a conflict for another payload on that host', async () => {
+    const { late, lateModel, stored } = await lateHost()
+
+    const other = late.session.send('Something else.', { inputId: 'same' })
+
+    await expect(other).rejects.toBeInstanceOf(InputRejectedError)
+    expect(await other.receipt).toMatchObject({
+      status: 'rejected',
+      reason: 'conflict',
+    })
+    expect(await stored()).toHaveLength(1)
+    expect(lateModel.calls).toHaveLength(0)
+    await late.host.close()
+  })
+
+  it('recovers the unfinished turn of a host that stored the id and then stopped', async () => {
+    const { a, b } = twoStores()
+    const firstModel = mockAdapter([untilAborted()])
+    const lateModel = mockAdapter([() => text('Recovered.')])
+    const late = await hostOn(
+      wrapLogStore(b, { subscribe: () => () => {} }),
+      harnessWith(lateModel.adapter),
+    )
+    const first = await hostOn(a, harnessWith(firstModel.adapter))
+    const firstTurn = first.session.send('Go.', { inputId: 'same' })
+    firstTurn.then(
+      () => {},
+      () => {},
+    )
+    await waitFor(() => expect(firstModel.calls).toHaveLength(1))
+    await first.host.close({ recoverable: true })
+    const stored = async () =>
+      (await a.read({ logId: LOG })).filter(
+        ({ record }) => record.type === 'harness.input',
+      )
+
+    const lateTurn = late.session.send('Go.', { inputId: 'same' })
+    expect(
+      await late.session.settled({
+        inputId: 'same',
+        signal: AbortSignal.timeout(3_000),
+      }),
+    ).toMatchObject({ outcome: 'completed' })
+    expect(await stored()).toHaveLength(1)
+    expect(lateModel.calls).toHaveLength(1)
+    expect(await lateTurn).toMatchObject({ text: 'Recovered.' })
+    await late.host.close()
+  })
+
+  it('recovers a joined steer of a host that stored the id and then stopped', async () => {
+    const { a, b } = twoStores()
+    const firstCall = gate()
+    const firstModel = mockAdapter([
+      after(firstCall.opened, 'One.'),
+      untilAborted(),
+    ])
+    const lateModel = mockAdapter([() => text('Recovered.')])
+    const late = await hostOn(
+      wrapLogStore(b, { subscribe: () => () => {} }),
+      harnessWith(lateModel.adapter),
+    )
+    const first = await hostOn(a, harnessWith(firstModel.adapter))
+    const firstTurn = first.session.send('Go.', { inputId: 'host' })
+    firstTurn.then(
+      () => {},
+      () => {},
+    )
+    await waitFor(() => expect(firstModel.calls).toHaveLength(1))
+    const firstSteer = first.session.send('Also.', {
+      inputId: 'steer',
+      mode: 'steer',
+    })
+    firstSteer.then(
+      () => {},
+      () => {},
+    )
+    await firstSteer.receipt
+    firstCall.open()
+    await waitFor(() => expect(firstModel.calls).toHaveLength(2))
+    await waitFor(async () => {
+      expect(
+        (await a.read({ logId: LOG })).some(
+          ({ record }) => record.type === 'harness.input.joined',
+        ),
+      ).toBe(true)
+    })
+    await first.host.close({ recoverable: true })
+    const stored = async () =>
+      (await a.read({ logId: LOG })).filter(
+        ({ record }) => record.type === 'harness.input',
+      )
+
+    const lateTurn = late.session.send('Also.', {
+      inputId: 'steer',
+      mode: 'steer',
+    })
+    expect(
+      await late.session.settled({
+        inputId: 'steer',
+        signal: AbortSignal.timeout(3_000),
+      }),
+    ).toMatchObject({ outcome: 'completed' })
+    expect(await stored()).toHaveLength(2)
+    expect(lateModel.calls).toHaveLength(1)
+    expect(await lateTurn).toMatchObject({ text: 'Recovered.' })
+    await late.host.close()
+  })
+})

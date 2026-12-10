@@ -283,4 +283,27 @@ test.describe('mcp: createMCPServer with auth, output schema, and a task', () =>
       ui: { resourceUri: 'ui://notes/view' },
     })
   })
+
+  test('a tool reads the tools/call _meta on ctx.meta', async ({ request }) => {
+    const url = '/api/mcp-typed-server?stateless'
+    const opened = await request.post(url, legacyPost(initialize))
+    expect(opened.ok(), await opened.text()).toBe(true)
+
+    const called = await request.post(
+      url,
+      legacyPost({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: {
+          name: 'describe_view',
+          arguments: {},
+          _meta: { 'acme.com/renderer': 'cards' },
+        },
+      }),
+    )
+    const result = rpcResult(await called.text())
+    expect(result.isError).not.toBe(true)
+    expect(result.content).toEqual([{ type: 'text', text: 'Renderer cards' }])
+  })
 })

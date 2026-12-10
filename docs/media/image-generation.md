@@ -142,7 +142,7 @@ Change the adapter. The rest of the code stays the same.
 | Provider | Adapter | Package | Newest model | Key |
 | --- | --- | --- | --- | --- |
 | OpenAI | `openaiImage` | `@tanstack/ai-openai` | `gpt-image-2.5-flare` | `OPENAI_API_KEY` |
-| Gemini | `geminiImage` | `@tanstack/ai-gemini` | `gemini-nano-banana-2.1` | `GOOGLE_API_KEY` or `GEMINI_API_KEY` |
+| Gemini | `geminiImage` | `@tanstack/ai-gemini` | `gemini-nano-banana-3` | `GOOGLE_API_KEY` or `GEMINI_API_KEY` |
 | BytePlus | `byteplusImage` | `@tanstack/ai-byteplus` | `dola-seedream-5-0-pro-260628` | `ARK_API_KEY` or `BYTEPLUS_API_KEY` |
 | Grok | `grokImage` | `@tanstack/ai-grok` | `grok-imagine-image-2.0` | `XAI_API_KEY` |
 | OpenRouter | `openRouterImage` | `@tanstack/ai-openrouter` | `google/gemini-nano-banana-2.1` | `OPENROUTER_API_KEY` |
@@ -152,14 +152,14 @@ Anthropic has no image generation API.
 
 ### Gemini
 
-Gemini image models (Nano Banana), such as `gemini-nano-banana-2.1`, use the Interactions API. `size` is `"<aspectRatio>_<resolution>"`.
+Gemini image models (Nano Banana), such as `gemini-nano-banana-3`, use the Interactions API. `size` is `"<aspectRatio>_<resolution>"`.
 
 ```typescript
 import { generateImage } from '@tanstack/ai'
 import { geminiImage } from '@tanstack/ai-gemini'
 
 const result = await generateImage({
-  adapter: geminiImage('gemini-nano-banana-2.1'),
+  adapter: geminiImage('gemini-nano-banana-3'),
   prompt: 'A futuristic cityscape at night',
   threadId: 'thread-1',
   size: '16:9_4K',
@@ -167,6 +167,8 @@ const result = await generateImage({
 
 console.log(result.images[0]?.b64Json)
 ```
+
+Nano Banana 3 also makes transparent images, upscales, and editable SVGs. See [Gemini Image Features](./gemini-image-features).
 
 ### BytePlus
 
@@ -207,7 +209,7 @@ You have an image from a Gemini native model. You want to change it, without a s
 import { generateImage } from '@tanstack/ai'
 import { geminiImage } from '@tanstack/ai-gemini'
 
-const adapter = geminiImage('gemini-nano-banana-2.1')
+const adapter = geminiImage('gemini-nano-banana-3')
 
 const first = await generateImage({
   adapter,
