@@ -154,7 +154,7 @@ Put `projectInstructions()` last in the plugin list. Then a changed file goes in
 
 `title({ adapter })` and `usage()` write to the session index, one entry per thread:
 
-- `title` names the session from its first message. The turn does not wait for it.
+- `title` names the session from its first message. The turn does not wait for it. A title that the session gets while the title call runs, such as a rename by the user, stays.
 - When `usage` knows the cost of the session, it writes the cost. A cost that the provider reports is used as it is.
 - To price the calls of a provider that reports no cost, pass `usage({ model })`. [Track usage and cost](./usage#show-usage-and-price-the-calls) shows how.
 
