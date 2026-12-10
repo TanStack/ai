@@ -305,11 +305,15 @@ export class HostOwnership {
     }
   }
 
-  /** Release every owned log and stop the timer, for `host.close()`. */
+  /**
+   * Release every owned log and stop the timer, for `host.close()`. Waits
+   * for the releases that already run too, such as an idle log's.
+   */
   async close() {
     this.stopTimer()
     const logIds = [...this.owned.keys()]
     await Promise.allSettled(logIds.map((logId) => this.release(logId)))
+    await Promise.allSettled(this.releasing.values())
   }
 
   private startTimer() {

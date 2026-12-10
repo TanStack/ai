@@ -214,11 +214,22 @@ function harnessFor(request: Request) {
         context: toolContext?.context ?? null,
         threadId: toolContext?.threadId ?? null,
       })),
-      // It supports `detach`, so a client can move it to the background.
+      // It supports `detach`, so a client can move it to the background,
+      // and it stops when the turn is cancelled.
       slowBuild.server((_input, toolContext) => {
-        const work = drafterGate(testId).opened.then(() => ({
-          built: '[harness-background-done]',
-        }))
+        const stopped = new Promise<{ built: string }>((resolve) =>
+          toolContext?.abortSignal?.addEventListener(
+            'abort',
+            () => resolve({ built: 'stopped' }),
+            { once: true },
+          ),
+        )
+        const work = Promise.race([
+          drafterGate(testId).opened.then(() => ({
+            built: '[harness-background-done]',
+          })),
+          stopped,
+        ])
         const detach = toolContext?.detach
         return detach ? Promise.race([work, detach(work)]) : work
       }),

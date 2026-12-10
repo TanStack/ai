@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { embed } from '@tanstack/ai'
+import { HTTPClient } from '@openrouter/sdk'
+import { createOpenRouterEmbedding } from '@tanstack/ai-openrouter'
 import { createOpenaiEmbedding } from '@tanstack/ai-openai'
 import { createGeminiEmbedding } from '@tanstack/ai-gemini'
 import { createMistralEmbedding } from '@tanstack/ai-mistral'
@@ -48,6 +50,24 @@ function createEmbeddingAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Partial<Record<Provider, () => any>> = {
+    openrouter: () => {
+      const httpClient = new HTTPClient()
+      if (testId) {
+        httpClient.addHook('beforeRequest', (request) => {
+          const forwarded = new Request(request)
+          forwarded.headers.set('X-Test-Id', testId)
+          return forwarded
+        })
+      }
+      return createOpenRouterEmbedding(
+        'openai/text-embedding-3-small',
+        DUMMY_KEY,
+        {
+          serverURL: openaiUrl(aimockPort),
+          httpClient,
+        },
+      )
+    },
     openai: () =>
       createOpenaiEmbedding('text-embedding-3-small', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),

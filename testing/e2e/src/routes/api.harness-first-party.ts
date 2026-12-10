@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -209,6 +209,120 @@ async function sessionTitle(
     entry = await host.sessions.get({ threadId: 'e2e-title' })
   }
   return { text: turn.text, title: entry?.title, failures }
+}
+
+/**
+ * `projectInstructions()` and a write: the model creates a file in `src/`
+ * without reading anything there. Returns the tool result of the write.
+ */
+async function instructionsAfterWrite(
+  host: HarnessHost,
+  model: () => AnyTextAdapter,
+) {
+  const root = await mkdtemp(join(tmpdir(), 'e2e-instructions-write-'))
+  try {
+    await writeFile(join(root, 'AGENTS.md'), 'Root rule.')
+    await mkdir(join(root, 'src'))
+    await writeFile(join(root, 'src', 'AGENTS.md'), 'Tests in src use vitest.')
+    const session = await host.open(
+      defineHarness({
+        name: 'e2e/harness-instructions-write',
+        adapter: model(),
+        plugins: () => [
+          workspaceTools({ root, editStyle: 'edit' }),
+          projectInstructions({ root, env: false }),
+        ],
+      }),
+      {
+        threadId: 'e2e-instructions-write',
+      },
+    )
+    const turn = await session.send(
+      '[first-party-instructions-write] add a test',
+    )
+    const writeResult = (await session.transcript()).find(
+      (message) => message.role === 'tool',
+    )?.content
+    return { text: turn.text, writeResult }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+/**
+ * `title()` and a rename: the user names the session while the title call
+ * runs. The title call waits until the rename is saved, and the scenario
+ * returns the title once the plugin wrote its own.
+ */
+async function sessionTitleRename(
+  model: () => AnyTextAdapter,
+  titleModel: AnyTextAdapter,
+) {
+  let titleCallStarted = () => {}
+  const started = new Promise<void>((resolve) => {
+    titleCallStarted = resolve
+  })
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const heldTitleModel = new Proxy(titleModel, {
+    get(target, key) {
+      if (key === 'chatStream') {
+        return async function* (
+          options: Parameters<AnyTextAdapter['chatStream']>[0],
+        ) {
+          titleCallStarted()
+          await answered
+          yield* target.chatStream(options)
+        }
+      }
+      const value = Reflect.get(target, key)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+
+  // The first read of the index entry after the title call answered is the
+  // plugin's write.
+  const persistence = memoryPersistence()
+  const { sessions } = persistence.stores
+  let isAnswered = false
+  let titleWriteStarted = () => {}
+  const writing = new Promise<void>((resolve) => {
+    titleWriteStarted = resolve
+  })
+  const getVersioned = sessions.getVersioned.bind(sessions)
+  sessions.getVersioned = (key) => {
+    if (isAnswered) titleWriteStarted()
+    return getVersioned(key)
+  }
+
+  const harness = defineHarness({
+    name: 'e2e/harness-title-rename',
+    adapter: model(),
+    plugins: () => [title({ adapter: heldTitleModel })],
+  })
+  const host = createHarnessHost({ persistence })
+  try {
+    const threadId = 'e2e-title-rename'
+    const session = await host.open(harness, { threadId })
+    await session.send('[first-party-title] plan a trip to Rome')
+    await started
+    await host.sessions.update({
+      harness,
+      threadId,
+      update: { title: 'My Rome plan' },
+    })
+    isAnswered = true
+    answer()
+    await writing
+    // Writes to one entry run one at a time, so this one ends after the
+    // plugin's write.
+    await host.sessions.update({ harness, threadId, update: () => undefined })
+    return { title: (await host.sessions.get({ threadId }))?.title }
+  } finally {
+    await host.close()
+  }
 }
 
 /** The key that the user pastes in the `provider-keys` scenario. */
@@ -453,7 +567,7 @@ async function codeModeEdit(host: HarnessHost, model: () => AnyTextAdapter) {
 
 /**
  * First-party harness plugins, one scenario per request:
- * `?scenario=agents|plan-subagent|env|title|goal|provider-keys|plan-connect|code-mode|code-mode-edit&testId=...`.
+ * `?scenario=agents|plan-subagent|env|instructions-write|title|title-rename|goal|provider-keys|plan-connect|code-mode|code-mode-edit&testId=...`.
  * The models are OpenAI adapters against aimock.
  */
 export const Route = createFileRoute('/api/harness-first-party')({
@@ -477,8 +591,12 @@ export const Route = createFileRoute('/api/harness-first-party')({
               return Response.json(await planSubagent(host, model))
             case 'env':
               return Response.json(await environmentPrompt(host, model))
+            case 'instructions-write':
+              return Response.json(await instructionsAfterWrite(host, model))
             case 'title':
               return Response.json(await sessionTitle(host, model, nano()))
+            case 'title-rename':
+              return Response.json(await sessionTitleRename(model, nano()))
             case 'provider-keys':
               return Response.json(await connectedKey(host, testId))
             case 'plan-connect':

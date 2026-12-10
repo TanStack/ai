@@ -212,4 +212,12 @@ test.describe('harness lifecycle', () => {
       answers: [ANSWER],
     })
   })
+
+  test('a host that closes after an idle session closed leaves its thread free for another host', async ({
+    request,
+  }) => {
+    const response = await request.post('/api/harness-close-release')
+    expect(response.ok()).toBe(true)
+    expect(await response.json()).toEqual({ otherHostCanTake: true })
+  })
 })
