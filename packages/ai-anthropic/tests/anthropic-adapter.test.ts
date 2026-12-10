@@ -1376,6 +1376,165 @@ describe('Anthropic adapter option mapping', () => {
     expect(name.description).toBe('{not: {"const":""}}')
   })
 
+  it('sends a discriminated union in outputSchema as anyOf of closed objects', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(
+      createTextStream(
+        JSON.stringify({
+          operations: [
+            { op: 'add', text: 'a' },
+            { op: 'remove', id: 2 },
+          ],
+        }),
+      ),
+    )
+    const adapter = new AnthropicTextAdapter(
+      { apiKey: 'test-key' },
+      'claude-sonnet-4-5',
+    )
+
+    const result = await chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'edit' }],
+      outputSchema: z.object({
+        operations: z.array(
+          z.discriminatedUnion('op', [
+            z.object({ op: z.literal('add'), text: z.string() }),
+            z.object({ op: z.literal('remove'), id: z.number() }),
+          ]),
+        ),
+      }),
+    })
+
+    expect(result).toEqual({
+      operations: [
+        { op: 'add', text: 'a' },
+        { op: 'remove', id: 2 },
+      ],
+    })
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    const union =
+      payload.output_config.format.schema.properties.operations.items
+    expect(union).not.toHaveProperty('oneOf')
+    expect(union.anyOf).toHaveLength(2)
+    for (const branch of union.anyOf) {
+      expect(branch).toMatchObject({
+        type: 'object',
+        additionalProperties: false,
+      })
+    }
+  })
+
+  it('closes the objects of a plain union and of $defs in outputSchema', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(
+      createTextStream(
+        JSON.stringify({ pet: { meows: true }, owner: { name: 'Ada' } }),
+      ),
+    )
+    const adapter = new AnthropicTextAdapter(
+      { apiKey: 'test-key' },
+      'claude-sonnet-4-5',
+    )
+
+    await chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'who?' }],
+      outputSchema: {
+        type: 'object',
+        properties: {
+          pet: {
+            anyOf: [
+              { type: 'object', properties: { meows: { type: 'boolean' } } },
+              { type: 'object', properties: { barks: { type: 'boolean' } } },
+            ],
+          },
+          owner: { $ref: '#/$defs/person' },
+        },
+        required: ['pet', 'owner'],
+        $defs: {
+          person: {
+            type: 'object',
+            properties: { name: { type: 'string' } },
+          },
+        },
+      },
+    })
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    const { schema } = payload.output_config.format
+    expect(schema.additionalProperties).toBe(false)
+    for (const branch of schema.properties.pet.anyOf) {
+      expect(branch.additionalProperties).toBe(false)
+    }
+    expect(schema.$defs.person.additionalProperties).toBe(false)
+  })
+
+  it('closes an object branch without properties in outputSchema', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(
+      createTextStream(JSON.stringify({ value: 'a', note: null })),
+    )
+    const adapter = new AnthropicTextAdapter(
+      { apiKey: 'test-key' },
+      'claude-sonnet-4-5',
+    )
+
+    await chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'which?' }],
+      outputSchema: {
+        type: 'object',
+        properties: {
+          value: { oneOf: [{ type: 'object' }, { type: 'string' }] },
+          note: { type: ['object', 'null'] },
+          open: { type: 'object', additionalProperties: true },
+        },
+        required: ['value', 'note'],
+      },
+    })
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    const { properties } = payload.output_config.format.schema
+    expect(properties.value.anyOf[0]).toEqual({
+      type: 'object',
+      additionalProperties: false,
+    })
+    expect(properties.note.additionalProperties).toBe(false)
+    expect(properties.open.additionalProperties).toBe(true)
+  })
+
+  it('keeps an outputSchema oneOf on a node that already has anyOf', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(
+      createTextStream(JSON.stringify({ value: 'a' })),
+    )
+    const adapter = new AnthropicTextAdapter(
+      { apiKey: 'test-key' },
+      'claude-sonnet-4-5',
+    )
+
+    await chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'which?' }],
+      outputSchema: {
+        type: 'object',
+        properties: {
+          value: {
+            anyOf: [{ type: 'string' }, { type: 'number' }],
+            oneOf: [{ type: 'string' }, { type: 'boolean' }],
+          },
+        },
+        required: ['value'],
+      },
+    })
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    const { value } = payload.output_config.format.schema.properties
+    expect(value.anyOf).toEqual([{ type: 'string' }, { type: 'number' }])
+    expect(value.oneOf).toEqual([{ type: 'string' }, { type: 'boolean' }])
+  })
+
   it('native combined mode (#605): claude-sonnet-5, claude-fable-5, and claude-opus-4-8 use the single-request path', () => {
     const sonnet5 = new AnthropicTextAdapter(
       { apiKey: 'test-key' },

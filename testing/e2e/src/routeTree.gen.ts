@@ -81,6 +81,7 @@ import { Route as ApiAnthropicSonnet55WireRouteImport } from './routes/api.anthr
 import { Route as ApiAnthropicStreamFailureUsageRouteImport } from './routes/api.anthropic-stream-failure-usage'
 import { Route as ApiAnthropicThinkingOrderWireRouteImport } from './routes/api.anthropic-thinking-order-wire'
 import { Route as ApiAnthropicTruncatedToolInputWireRouteImport } from './routes/api.anthropic-truncated-tool-input-wire'
+import { Route as ApiAnthropicUnionOutputSchemaWireRouteImport } from './routes/api.anthropic-union-output-schema-wire'
 import { Route as ApiArktypeToolWireRouteImport } from './routes/api.arktype-tool-wire'
 import { Route as ApiAudioRouteImport } from './routes/api.audio'
 import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-openai-wire'
@@ -647,6 +648,12 @@ const ApiAnthropicTruncatedToolInputWireRoute =
   ApiAnthropicTruncatedToolInputWireRouteImport.update({
     id: '/api/anthropic-truncated-tool-input-wire',
     path: '/api/anthropic-truncated-tool-input-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAnthropicUnionOutputSchemaWireRoute =
+  ApiAnthropicUnionOutputSchemaWireRouteImport.update({
+    id: '/api/anthropic-union-output-schema-wire',
+    path: '/api/anthropic-union-output-schema-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiArktypeToolWireRoute = ApiArktypeToolWireRouteImport.update({
@@ -1740,6 +1747,7 @@ export interface FileRoutesByFullPath {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -2006,6 +2014,7 @@ export interface FileRoutesByTo {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -2273,6 +2282,7 @@ export interface FileRoutesById {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -2541,6 +2551,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -2807,6 +2818,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -3073,6 +3085,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -3340,6 +3353,7 @@ export interface RootRouteChildren {
   ApiAnthropicStreamFailureUsageRoute: typeof ApiAnthropicStreamFailureUsageRoute
   ApiAnthropicThinkingOrderWireRoute: typeof ApiAnthropicThinkingOrderWireRoute
   ApiAnthropicTruncatedToolInputWireRoute: typeof ApiAnthropicTruncatedToolInputWireRoute
+  ApiAnthropicUnionOutputSchemaWireRoute: typeof ApiAnthropicUnionOutputSchemaWireRoute
   ApiArktypeToolWireRoute: typeof ApiArktypeToolWireRoute
   ApiAudioRoute: typeof ApiAudioRouteWithChildren
   ApiAzureOpenaiWireRoute: typeof ApiAzureOpenaiWireRoute
@@ -4034,6 +4048,13 @@ declare module '@tanstack/react-router' {
       path: '/api/anthropic-truncated-tool-input-wire'
       fullPath: '/api/anthropic-truncated-tool-input-wire'
       preLoaderRoute: typeof ApiAnthropicTruncatedToolInputWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/anthropic-union-output-schema-wire': {
+      id: '/api/anthropic-union-output-schema-wire'
+      path: '/api/anthropic-union-output-schema-wire'
+      fullPath: '/api/anthropic-union-output-schema-wire'
+      preLoaderRoute: typeof ApiAnthropicUnionOutputSchemaWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/arktype-tool-wire': {
@@ -5516,6 +5537,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAnthropicThinkingOrderWireRoute: ApiAnthropicThinkingOrderWireRoute,
   ApiAnthropicTruncatedToolInputWireRoute:
     ApiAnthropicTruncatedToolInputWireRoute,
+  ApiAnthropicUnionOutputSchemaWireRoute:
+    ApiAnthropicUnionOutputSchemaWireRoute,
   ApiArktypeToolWireRoute: ApiArktypeToolWireRoute,
   ApiAudioRoute: ApiAudioRouteWithChildren,
   ApiAzureOpenaiWireRoute: ApiAzureOpenaiWireRoute,

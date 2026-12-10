@@ -379,15 +379,22 @@ const SUBSCHEMA_KEYWORDS = new Set([
 /**
  * Moves the JSON Schema keywords that Anthropic rejects into `description`,
  * like the SDK's `transformJSONSchema`. The SDK helper is not used because it
- * also moves `enum`, `const` and `default`, which Anthropic supports. The
- * response is still validated against the original schema.
+ * also moves `enum`, `const` and `default`, which Anthropic supports. Like the
+ * SDK, it sends `oneOf` as `anyOf` and closes every object with
+ * `additionalProperties: false`, which Anthropic requires, including objects
+ * that `makeStructuredOutputCompatible` does not reach, such as union
+ * branches. Core validates the response against the original schema only
+ * when that schema is a Standard Schema: a raw JSON Schema `oneOf` is sent
+ * and accepted as `anyOf`.
  */
 function toAnthropicOutputSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(toAnthropicOutputSchema)
   if (!schema || typeof schema !== 'object') return schema
   const result: Record<string, unknown> = {}
   const moved: Array<string> = []
-  for (const [key, value] of Object.entries(schema)) {
+  const sendsOneOfAsAnyOf = 'oneOf' in schema && !('anyOf' in schema)
+  for (const [schemaKey, value] of Object.entries(schema)) {
+    const key = sendsOneOfAsAnyOf && schemaKey === 'oneOf' ? 'anyOf' : schemaKey
     if (
       UNSUPPORTED_SCHEMA_KEYWORDS.has(key) ||
       (key === 'minItems' && typeof value === 'number' && value > 1) ||
@@ -410,6 +417,13 @@ function toAnthropicOutputSchema(schema: unknown): unknown {
         ? toAnthropicOutputSchema(value)
         : value
     }
+  }
+  const isObject =
+    result.type === 'object' ||
+    (Array.isArray(result.type) && result.type.includes('object')) ||
+    (!!result.properties && typeof result.properties === 'object')
+  if (isObject && !('additionalProperties' in result)) {
+    result.additionalProperties = false
   }
   if (moved.length > 0) {
     const description =
@@ -1210,15 +1224,13 @@ export class AnthropicTextAdapter<
     >,
   ): Array<TextBlockParam> | undefined {
     if (prompts.length === 0 && !this.oauth) return undefined
-    const blocks = prompts.map(
-      (p): TextBlockParam => ({
-        type: 'text',
-        text: p.content,
-        ...(p.metadata?.cache_control && {
-          cache_control: p.metadata.cache_control,
-        }),
+    const blocks = prompts.map((p): TextBlockParam => ({
+      type: 'text',
+      text: p.content,
+      ...(p.metadata?.cache_control && {
+        cache_control: p.metadata.cache_control,
       }),
-    )
+    }))
     return this.oauth
       ? [
           {
@@ -1495,9 +1507,10 @@ export class AnthropicTextAdapter<
     for (const [before, change] of split.at) {
       const content: Array<BetaContentBlockParam> = [
         ...(channels.systemPrompts
-          ? change.systemPrompts.map(
-              (p): TextBlockParam => ({ type: 'text', text: p.content }),
-            )
+          ? change.systemPrompts.map((p): TextBlockParam => ({
+              type: 'text',
+              text: p.content,
+            }))
           : []),
         ...(toolMode
           ? change.tools.map((tool) => ({
