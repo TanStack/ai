@@ -1530,6 +1530,8 @@ export interface TextOptions<
   /**
    * How the server tools of one model turn run. `'parallel'` (the default)
    * starts them together, and `'sequential'` runs them one at a time.
+   * With `'sequential'`, a call that waits holds the later calls of that
+   * turn until it finishes.
    */
   toolExecution?: 'parallel' | 'sequential'
   /**

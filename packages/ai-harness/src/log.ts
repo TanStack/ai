@@ -534,12 +534,43 @@ export function commonPrefix(
   return index
 }
 
-/** The transcript record that turns `current` into `next`, or none. */
+/**
+ * `next` without an `id` that only `next` has. A snapshot assigns ids to
+ * messages that had none. That is not a change to the message.
+ */
+function withoutAddedId(message: ModelMessage, next: ModelMessage | undefined) {
+  if (next === undefined || message.id !== undefined || next.id === undefined) {
+    return next
+  }
+  const { id: _id, ...rest } = next
+  return rest
+}
+
+/**
+ * The transcript record that turns `current` into `next`, or none.
+ * Messages before `modelStart` (a compaction summary) that only gained an
+ * `id` stay in the kept prefix. A `keep` of 0 would replace the transcript
+ * with the model context and drop the history the summary stands for.
+ */
 function transcriptRecord(
   current: ReadonlyArray<ModelMessage>,
   next: ReadonlyArray<ModelMessage>,
+  modelStart = 0,
 ): Array<HarnessRecord> {
-  const keep = commonPrefix(current, next)
+  let keep = commonPrefix(current, next)
+  if (
+    keep < modelStart &&
+    next.length >= modelStart &&
+    current
+      .slice(0, modelStart)
+      .every((message, index) =>
+        isSameMessage(message, withoutAddedId(message, next[index])),
+      )
+  ) {
+    keep =
+      modelStart +
+      commonPrefix(current.slice(modelStart), next.slice(modelStart))
+  }
   const isSame = keep === current.length && keep === next.length
   if (isSame) return []
   return [
@@ -2410,6 +2441,7 @@ export class SharedLog<TState = unknown> {
             : transcriptRecord(
                 sessionOf(this.state, thread).messages,
                 options.messages,
+                sessionOf(this.state, thread).modelStart,
               )
           ).map((record) => this.stamp(record, thread)),
           ...staged,

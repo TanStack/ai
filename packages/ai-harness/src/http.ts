@@ -30,6 +30,7 @@ import {
   HARNESS_PROTOCOL_VERSION,
   versionError,
   parseControlFrame,
+  BadRequestError,
   parseHarnessInput,
   requestIdOf,
   retriedMessage,
@@ -273,10 +274,10 @@ const failed = (error: unknown) => {
   if (error instanceof MediaError) {
     return json({ error: error.message }, error.status)
   }
-  return json(
-    { error: error instanceof Error ? error.message : String(error) },
-    400,
-  )
+  if (error instanceof BadRequestError) {
+    return json({ error: error.message }, 400)
+  }
+  return json({ error: 'Internal server error' }, 500)
 }
 
 /**
@@ -723,8 +724,16 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
    * A request body as JSON, read up to `media.maxBodyBytes`. A bigger body is
    * a `MediaError` with 413.
    */
-  const readJson = async (request: Request): Promise<unknown> =>
-    JSON.parse(await readBodyText(request, harness.media))
+  const readJson = async (request: Request): Promise<unknown> => {
+    const text = await readBodyText(request, harness.media)
+    try {
+      return JSON.parse(text)
+    } catch (error) {
+      throw new BadRequestError(
+        error instanceof Error ? error.message : 'Invalid JSON',
+      )
+    }
+  }
   /** What a signed media URL holds: which file of which tenant, until when. */
   interface SignedMedia {
     tenantId: string
@@ -1722,13 +1731,12 @@ export function handleHarnessSocket<U extends HarnessUser = HarnessUser>(
             // The close waits for this frame: it goes out first.
             .catch((error: unknown) => {
               // The view ends its read on a revoke too.
-              if (endReason === 'closed')
-                endReason =
-                  error instanceof AccessDeniedError ? 'revoked' : 'error'
+              const denied = error instanceof AccessDeniedError
+              if (endReason === 'closed') endReason = denied ? 'revoked' : 'error'
               return send({
                 type: 'harness.error',
-                message: errorMessage(scrubbedBy(holding, error)),
-                code: 'internal',
+                message: denied ? 'forbidden' : 'Internal server error',
+                code: denied ? 'forbidden' : 'internal',
                 requestId,
               })
             })
@@ -1768,11 +1776,15 @@ export function handleHarnessSocket<U extends HarnessUser = HarnessUser>(
           ...receipt,
         })
       } catch (error) {
-        const code =
-          error instanceof AccessDeniedError ? 'forbidden' : 'internal'
-        // The held session scrubs its secrets. Before the first input,
-        // no session is open, so there is none to scrub.
-        fail(code, errorMessage(scrubbedBy(holding, error)), requestId)
+        if (error instanceof AccessDeniedError) {
+          fail('forbidden', 'forbidden', requestId)
+          return
+        }
+        if (error instanceof BadRequestError) {
+          fail('invalid_frame', error.message, requestId)
+          return
+        }
+        fail('internal', 'Internal server error', requestId)
       }
     })
   })
