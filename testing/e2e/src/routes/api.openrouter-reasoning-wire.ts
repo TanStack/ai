@@ -18,106 +18,19 @@ async function captureReasoningReplay(
 ) {
   const model = 'openai/gpt-5.5'
   const requests: Array<unknown> = []
-  const httpClient = new HTTPClient({
-    fetcher: async (request) => {
-      if (!(request instanceof Request)) throw new Error('Expected a Request')
-      requests.push(await request.json())
-      const first = requests.length === 1
-      const choices = first
-        ? [
-            {
-              delta:
-                scenario !== 'text'
-                  ? {
-                      reasoning: 'Look up ',
-                      reasoning_details: [
-                        {
-                          type: 'reasoning.text',
-                          index: 0,
-                          id: 'reason-1',
-                          format: 'anthropic-claude-v1',
-                          text: 'Look up ',
-                        },
-                      ],
-                    }
-                  : { reasoning: 'Look up ' },
-            },
-            {
-              delta:
-                scenario !== 'text'
-                  ? {
-                      reasoning: 'Boston',
-                      reasoning_details: [
-                        {
-                          type: 'reasoning.text',
-                          index: 0,
-                          id: '',
-                          text: 'Boston',
-                          signature: 'opaque-signature',
-                        },
-                        {
-                          type: 'reasoning.encrypted',
-                          index: 1,
-                          data: 'opaque-reasoning',
-                        },
-                        {
-                          type: 'reasoning.summary',
-                          id: 'summary-1',
-                          summary: 'Use ',
-                        },
-                      ],
-                    }
-                  : { reasoning: 'Boston' },
-            },
-            {
-              delta: {
-                ...(scenario !== 'text' && {
-                  reasoning_details: [
-                    {
-                      type: 'reasoning.summary',
-                      id: 'summary-1',
-                      summary: 'the city',
-                    },
-                    ...(scenario === 'malformed'
-                      ? [{ type: 'reasoning.unknown', value: 'unknown-frame' }]
-                      : []),
-                  ],
-                }),
-                tool_calls: [
-                  {
-                    index: 0,
-                    id: 'call_lookup',
-                    type: 'function',
-                    function: {
-                      name: 'lookup',
-                      arguments: '{"city":"Boston"}',
-                    },
-                  },
-                ],
-              },
-              finish_reason: 'tool_calls',
-            },
-          ]
-        : [{ delta: { content: 'Done' }, finish_reason: 'stop' }]
-      const events = choices.map((choice) => ({
-        id: first ? 'gen-1' : 'gen-2',
-        object: 'chat.completion.chunk',
-        created: 1,
-        model: first && scenario === 'fallback' ? 'openai/gpt-5.4' : model,
-        choices: [{ index: 0, ...choice }],
-      }))
-      return new Response(
-        events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') +
-          'data: [DONE]\n\n',
-        { headers: { 'content-type': 'text/event-stream' } },
-      )
-    },
+  const httpClient = new HTTPClient()
+  httpClient.addHook('beforeRequest', async (request) => {
+    requests.push(await request.clone().json())
+    return request
   })
   const errors: Array<string> = []
   let text = ''
   for await (const event of chat({
     ...createChatOptions({
-      adapter: createOpenRouterText(model, DUMMY_KEY, { httpClient }),
+      adapter: createOpenRouterText(model, DUMMY_KEY, {
+        serverURL: `${LLMOCK_DEFAULT_BASE}/openrouter-reasoning-replay/${scenario}/v1`,
+        httpClient,
+      }),
     }),
     threadId: 'openrouter-reasoning-replay',
     messages: [{ role: 'user', content: 'Look up Boston' }],
