@@ -1,8 +1,10 @@
 import { createExtensionPoint } from '../extensions'
 
 /**
- * Hooks for the workspace tools. Each runs inside the tool, while the tool
- * holds the lock on that path. A hook that throws fails the tool call.
+ * Hooks for the workspace tools. Each runs inside the tool. `afterRead` runs
+ * while `read_file` holds the lock on that path; the others run outside the
+ * lock, so another call can change the path first. A hook that throws fails
+ * the tool call.
  */
 export interface WorkspaceHooks {
   /**
