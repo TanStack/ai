@@ -710,6 +710,32 @@ describe('meshy3dModel get3dModel', () => {
     })
   })
 
+  it('get3dModel picks the FBX base mesh when only the low-poly copy is GLB', async () => {
+    const result = await resultFor(
+      (config) => meshy3dModel('image-to-3d', config),
+      {
+        id: 'task-9',
+        status: 'SUCCEEDED',
+        output: {
+          model_urls: { fbx: 'https://m/a.fbx' },
+          low_poly: {
+            model_urls: { glb: 'https://m/low.glb' },
+          },
+        },
+      },
+    )
+
+    expect(result).toEqual({
+      jobId: 'task-9',
+      url: 'https://m/a.fbx',
+      format: 'fbx',
+      files: [
+        { url: 'https://m/a.fbx', format: 'fbx', role: 'base' },
+        { url: 'https://m/low.glb', format: 'glb', role: 'low-poly' },
+      ],
+    })
+  })
+
   it('get3dModel maps rigging result with roles and skips empty quadruped URLs', async () => {
     const result = await resultFor(
       (config) => meshy3dModel('rigging', config),

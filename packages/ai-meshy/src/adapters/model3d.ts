@@ -403,14 +403,17 @@ function isMeshFile(
 }
 
 /**
- * Maps a finished Meshy task to a `Model3dResult`. `url` is the first GLB,
- * else the first mesh file. Throws when the task has no mesh file.
+ * Maps a finished Meshy task to a `Model3dResult`. `url` is the first GLB
+ * that is not `'low-poly'`, else the first such mesh file. Throws when the
+ * task has no mesh file.
  */
 function mapMeshyTaskToModel3dResult(jobId: string, task: MeshyModel3dTask) {
   const output = task.output ?? {}
   const files = collectFiles(output)
   const meshFiles = files.filter(isMeshFile)
-  const main = meshFiles.find((file) => file.format === 'glb') ?? meshFiles[0]
+  const preferred = meshFiles.filter((file) => file.role !== 'low-poly')
+  const pool = preferred.length > 0 ? preferred : meshFiles
+  const main = pool.find((file) => file.format === 'glb') ?? pool[0]
   if (!main) {
     throw new Error(`meshy: task ${jobId} returned no 3D model file.`)
   }
