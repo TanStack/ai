@@ -20,4 +20,11 @@ describe('audioExtension', () => {
     expect(audioExtension('audio/x-unknown')).toBeUndefined()
     expect(audioExtension('')).toBeUndefined()
   })
+
+  it.each(['constructor', '__proto__'])(
+    'gives no extension for %s, a name on every object',
+    (mimeType) => {
+      expect(audioExtension(mimeType)).toBeUndefined()
+    },
+  )
 })
