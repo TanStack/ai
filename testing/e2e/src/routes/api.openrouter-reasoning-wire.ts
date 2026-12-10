@@ -14,7 +14,7 @@ const lookup = toolDefinition({
 }).server(({ city }) => city)
 
 async function captureReasoningReplay(
-  scenario: 'details' | 'text' | 'malformed',
+  scenario: 'details' | 'text' | 'malformed' | 'fallback',
 ) {
   const model = 'openai/gpt-5.5'
   const requests: Array<unknown> = []
@@ -103,7 +103,7 @@ async function captureReasoningReplay(
         id: first ? 'gen-1' : 'gen-2',
         object: 'chat.completion.chunk',
         created: 1,
-        model,
+        model: first && scenario === 'fallback' ? 'openai/gpt-5.4' : model,
         choices: [{ index: 0, ...choice }],
       }))
       return new Response(
@@ -141,7 +141,12 @@ export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
       POST: async ({ request }) => {
         const url = new URL(request.url)
         const replay = url.searchParams.get('replay')
-        if (replay === 'details' || replay === 'text' || replay === 'malformed')
+        if (
+          replay === 'details' ||
+          replay === 'text' ||
+          replay === 'malformed' ||
+          replay === 'fallback'
+        )
           return captureReasoningReplay(replay)
         const testId = url.searchParams.get('testId') ?? undefined
         const scenario =

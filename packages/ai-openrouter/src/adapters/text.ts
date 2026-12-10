@@ -1406,7 +1406,7 @@ export class OpenRouterTextAdapter<
     // so the remaining sampling/provider options flow through `...restModelOptions`.
     const { variant, ...restModelOptions } = (options.modelOptions ??
       {}) as ExternalTextProviderOptions
-    const variantSuffix = variant ? `:${variant}` : ''
+    const requestModel = variant ? `${options.model}:${variant}` : options.model
     // `chat({ reasoning })`. `ChatRequestEffort` is an open enum, so a newer
     // effort value still goes out.
     const effort = openRouterEffort(
@@ -1476,7 +1476,7 @@ export class OpenRouterTextAdapter<
     for (const m of replay.messages) {
       if (m.role !== 'tool' && toolImages.length > 0)
         messages.push({ role: 'user', content: toolImages.splice(0) })
-      messages.push(this.convertMessage(m, options.model))
+      messages.push(this.convertMessage(m, options.model, requestModel))
       if (
         m.role === 'tool' &&
         Array.isArray(m.content) &&
@@ -1524,7 +1524,7 @@ export class OpenRouterTextAdapter<
       ...toolChoiceField,
       ...restModelOptions,
       ...(effort && { reasoning: { effort: effort as ChatRequestEffort } }),
-      model: options.model + variantSuffix,
+      model: requestModel,
       messages,
       ...(tools && tools.length > 0 && { tools }),
       ...(combinedSchema && {
@@ -1565,6 +1565,7 @@ export class OpenRouterTextAdapter<
   protected convertMessage(
     message: ModelMessage,
     model: string = this.model,
+    requestModel: string = model,
   ): ChatMessages {
     if (message.role === 'tool') {
       // For structured (Array<ContentPart>) tool results, extract the text
@@ -1615,10 +1616,12 @@ export class OpenRouterTextAdapter<
       const hasToolCalls = !!toolCalls && toolCalls.length > 0
       const metadata = tanstackMetadata(message.metadata)
       const source = metadata?.source
+      const servedModel = metadata?.model ?? source?.model
       const reasoning =
         source?.provider === this.provider &&
         source.api === this.api &&
-        source.model === model
+        source.model === model &&
+        (servedModel === model || servedModel === requestModel)
           ? metadata?.openRouterReasoning
           : undefined
       return {

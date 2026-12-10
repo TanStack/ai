@@ -8,7 +8,7 @@ type JournalEntry = {
 }
 
 test.describe('openrouter — reasoning wire format', () => {
-  for (const replay of ['details', 'text', 'malformed'] as const) {
+  for (const replay of ['details', 'text', 'malformed', 'fallback'] as const) {
     test(`handles ${replay} reasoning on the next tool iteration (#2191)`, async ({
       request,
     }) => {

@@ -122,6 +122,83 @@ function sdk(
 }
 
 describe('native OpenRouter replay parity', () => {
+  it('omits structured reasoning after switching to the model that served a fallback', async () => {
+    const mock = sdk('chat')
+    const fallback = 'openai/gpt-5.4'
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model: fallback,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            thinking: [{ content: 'Earlier reasoning' }],
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                model: fallback,
+                openRouterReasoning: {
+                  details: [
+                    { type: 'reasoning.text', text: 'Earlier reasoning' },
+                  ],
+                },
+              },
+            },
+          },
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [{ role: 'assistant' }, { role: 'user' }],
+    })
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
+  })
+
+  it('replays structured reasoning when the provider echoes the requested variant', async () => {
+    const mock = sdk('chat')
+    const details = [{ type: 'reasoning.text', text: 'Earlier reasoning' }]
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        modelOptions: { variant: 'thinking' },
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                model: model + ':thinking',
+                openRouterReasoning: { details },
+              },
+            },
+          },
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      model: model + ':thinking',
+      messages: [
+        { role: 'assistant', reasoning_details: details },
+        { role: 'user' },
+      ],
+    })
+  })
+
   it('omits malformed reasoning details from restored history', async () => {
     const mock = sdk('chat')
     await collect(

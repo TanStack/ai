@@ -456,7 +456,7 @@ const stream = chat({
 - `openRouterText` takes no `budgetTokens`. `openRouterResponsesText` sends `budgetTokens` as `reasoning.maxTokens`, and adds `summary: "auto"` so that the thinking text streams.
 - The types know the levels of each model. Your editor shows them when you type `reasoning`.
 
-During tool calls, `openRouterText` sends the model's reasoning back when the same model receives the tool result. It keeps structured reasoning in order and preserves its signatures and encrypted data.
+During tool calls, `openRouterText` sends the model's reasoning back when the same model receives the tool result. It keeps structured reasoning in order and preserves its signatures and encrypted data. Structured reasoning replay requires the original request and response to use the same model as the next request.
 
 See [Reasoning](../chat/reasoning).
 
