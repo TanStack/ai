@@ -1732,7 +1732,8 @@ export function handleHarnessSocket<U extends HarnessUser = HarnessUser>(
             .catch((error: unknown) => {
               // The view ends its read on a revoke too.
               const denied = error instanceof AccessDeniedError
-              if (endReason === 'closed') endReason = denied ? 'revoked' : 'error'
+              if (endReason === 'closed')
+                endReason = denied ? 'revoked' : 'error'
               return send({
                 type: 'harness.error',
                 message: denied ? 'forbidden' : 'Internal server error',
