@@ -428,6 +428,44 @@ describe('renewals', () => {
     await host.close()
   })
 
+  it('waits in host.close() for the release of a log whose session closed idle', async () => {
+    const base = memoryLogStore()
+    const held = gate()
+    const started = gate()
+    let isReleaseWritten = false
+    const log = wrapLogStore(base, {
+      releaseOwnership: async (claim) => {
+        started.open()
+        await held.opened
+        await base.releaseOwnership(claim)
+        isReleaseWritten = true
+      },
+    })
+    const { adapter } = mockAdapter([() => text('done')])
+    const host = createHarnessHost({
+      persistence: { stores: { log } },
+      lifecycle: { closeIdleSessionsAfterMs: 0 },
+    })
+    const session = await host.open(
+      defineHarness({ name: 'test/ownership', adapter }),
+      { threadId: THREAD },
+    )
+    await session.send('go', { inputId: 'i1' })
+    await session.settled({ inputId: 'i1' })
+
+    // The last handle goes, so the idle session closes at once, and its log
+    // gives its ownership up on its own.
+    await session.close()
+    await started.opened
+
+    // The release is written one macrotask after host.close() starts.
+    setTimeout(held.open, 0)
+    await host.close()
+
+    expect(isReleaseWritten).toBe(true)
+    expect(await canOtherHostTake(base, LOG)).toBe(true)
+  })
+
   it('keeps the log after a renewal that fails, and renews it at the next tick', async () => {
     const log = memoryLogStore()
     const ownership = new HostOwnership({

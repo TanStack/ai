@@ -124,6 +124,15 @@ test.describe('harness first-party plugins', () => {
     })
   })
 
+  test('title(): keeps a title that the user set while the title call ran', async ({
+    request,
+    testId,
+  }) => {
+    expect(await runScenario(request, 'title-rename', testId)).toEqual({
+      title: 'My Rome plan',
+    })
+  })
+
   test('providerKeys(): /connect saves the pasted key, and the next turn uses it', async ({
     request,
     testId,
