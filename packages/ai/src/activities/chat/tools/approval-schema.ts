@@ -91,15 +91,22 @@ function toJsonSchema(value: Record<string, unknown>): JSONSchema {
   return result
 }
 
+function tryStandardJsonSchema(schema: SchemaInput): JSONSchema | undefined {
+  if (!isStandardJSONSchema(schema)) return undefined
+  try {
+    return toJsonSchema(
+      schema['~standard'].jsonSchema.input({
+        target: 'draft-2020-12',
+      }),
+    )
+  } catch {
+    return undefined
+  }
+}
+
 function schemaToWire(schema: SchemaInput): NormalizedSchemaInput {
   if (isStandardSchema(schema)) {
-    const jsonSchema = isStandardJSONSchema(schema)
-      ? toJsonSchema(
-          schema['~standard'].jsonSchema.input({
-            target: 'draft-2020-12',
-          }),
-        )
-      : undefined
+    const jsonSchema = tryStandardJsonSchema(schema)
     return {
       source: schema,
       validator: schema,
