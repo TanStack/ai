@@ -31,13 +31,13 @@ interface MeshyRequest {
 }
 
 /**
- * A fake Meshy API behind the injected `fetch`. It records every request and
- * answers with `respond`, which gets the request. By default it creates
- * task `task-1`.
+ * A fake Meshy API v2 behind the injected `fetch`. It records every request
+ * and answers with `respond`, which gets the request. By default it creates
+ * task `task-1` and answers with the new task, like Meshy v2 does.
  */
 function fakeMeshy(
   respond: (request: MeshyRequest) => Response = () =>
-    json({ result: 'task-1' }, 202),
+    json({ id: 'task-1', status: 'PENDING' }, 202),
 ) {
   const requests: Array<MeshyRequest> = []
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
@@ -119,8 +119,9 @@ describe('meshy3dModel types', () => {
   it('types ai_model per endpoint', () => {
     expectTypeOf<MeshyAiModelFor<'rigging'>>().toBeNever()
     expectTypeOf<MeshyAiModelFor<'retexture'>>().toEqualTypeOf<
-      'latest' | 'meshy-7' | 'meshy-6' | 'meshy-6-lite' | 'meshy-n1'
+      'meshy-7' | 'meshy-n1' | 'meshy-6-lite'
     >()
+    expectTypeOf<'meshy-t3-preview'>().toExtend<MeshyAiModelFor<'text-to-3d'>>()
     const config = { apiKey: 'key' }
     // @ts-expect-error rigging takes no ai_model
     meshy3dModel('rigging', 'meshy-7.1', config)
@@ -139,10 +140,87 @@ describe('meshy3dModel types', () => {
     expectTypeOf<MeshyModel3dInputModalities<'retexture'>>().toEqualTypeOf<
       ReadonlyArray<'image' | 'model3d'>
     >()
+    expectTypeOf<MeshyModel3dInputModalities<'model-edit'>>().toEqualTypeOf<
+      ReadonlyArray<'image' | 'model3d'>
+    >()
   })
 })
 
 describe('meshy3dModel create3dModelJob', () => {
+  it('text-to-3d sends one task with the T3 quad options and a default texture_model', async () => {
+    const requests = await submit(
+      (config) => meshy3dModel('text-to-3d', 'meshy-t3-preview', config),
+      [text('a stone golem'), image(IMAGE_URL)],
+      { topology: 'quad', target_polycount: 5000 },
+    )
+    expect(requests).toEqual(
+      post('/v2/text-to-3d', {
+        texture_model: 'meshy-7',
+        topology: 'quad',
+        target_polycount: 5000,
+        prompt: 'a stone golem',
+        texture_image_url: IMAGE_URL,
+        ai_model: 'meshy-t3-preview',
+      }),
+    )
+  })
+
+  it('image-to-3d picks texture_model from the ai_model, skips it untextured, and modelOptions wins', async () => {
+    const bodyFor = async (
+      modelOptions?: MeshyModel3dProviderOptions<'image-to-3d'>,
+    ) => {
+      const requests = await submit(
+        (config) => meshy3dModel('image-to-3d', 'meshy-6-lite', config),
+        [image(IMAGE_URL)],
+        modelOptions,
+      )
+      return requests[0]?.body
+    }
+    const base = { image_url: IMAGE_URL, ai_model: 'meshy-6-lite' }
+    expect(await bodyFor()).toEqual({ ...base, texture_model: 'meshy-6-lite' })
+    expect(await bodyFor({ should_texture: false })).toEqual({
+      ...base,
+      should_texture: false,
+    })
+    expect(await bodyFor({ texture_model: 'meshy-n1' })).toEqual({
+      ...base,
+      texture_model: 'meshy-n1',
+    })
+  })
+
+  it('image-to-3d sends the Meshy 7.5 low-poly options', async () => {
+    const requests = await submit(
+      (config) => meshy3dModel('image-to-3d', 'meshy-7.5', config),
+      [image(IMAGE_URL)],
+      { add_low_poly: true, low_poly_detail: 'high' },
+    )
+    expect(requests).toEqual(
+      post('/v2/image-to-3d', {
+        texture_model: 'meshy-7',
+        add_low_poly: true,
+        low_poly_detail: 'high',
+        image_url: IMAGE_URL,
+        ai_model: 'meshy-7.5',
+      }),
+    )
+  })
+
+  it('model-edit maps the mesh, the shape prompt, and reference images', async () => {
+    const requests = await submit(
+      (config) => meshy3dModel('model-edit', config),
+      [meshyTask('mesh-1'), text('make the horns longer'), image(IMAGE_URL)],
+      { selection_face_indices: [0, 1, 2] },
+    )
+    expect(requests).toEqual(
+      post('/v2/model-edit', {
+        selection_face_indices: [0, 1, 2],
+        prompt: 'make the horns longer',
+        reference_image_urls: [IMAGE_URL],
+        input_task_id: 'mesh-1',
+      }),
+    )
+  })
+
   it('text-to-3d-preview sends prompt, mode preview and ai_model', async () => {
     const requests = await submit(
       (config) => meshy3dModel('text-to-3d-preview', 'meshy-7.1', config),
@@ -191,7 +269,8 @@ describe('meshy3dModel create3dModelJob', () => {
       [part, text('painted steel')],
     )
     expect(requests).toEqual(
-      post('/v1/image-to-3d', {
+      post('/v2/image-to-3d', {
+        texture_model: 'meshy-7',
         image_url: url,
         texture_prompt: 'painted steel',
       }),
@@ -208,7 +287,8 @@ describe('meshy3dModel create3dModelJob', () => {
       ],
     )
     expect(requests).toEqual(
-      post('/v1/multi-image-to-3d', {
+      post('/v2/multi-image-to-3d', {
+        texture_model: 'meshy-7',
         image_urls: [
           'https://x/front.png',
           'https://x/side.png',
@@ -221,9 +301,9 @@ describe('meshy3dModel create3dModelJob', () => {
 
   it.each([
     [
-      'one image to image_style_url',
+      'one image to texture_image_url',
       [image(IMAGE_URL)],
-      { image_style_url: IMAGE_URL },
+      { texture_image_url: IMAGE_URL },
     ],
     [
       'two images to multiview_image_urls',
@@ -236,10 +316,38 @@ describe('meshy3dModel create3dModelJob', () => {
       [mesh(MESH_URL), ...images],
     )
     expect(requests).toEqual(
-      post('/v1/retexture', {
+      post('/v2/retexture', {
         ...fields,
         model_url: MESH_URL,
-        ai_model: 'meshy-n1',
+        texture_model: 'meshy-n1',
+      }),
+    )
+  })
+
+  it('retexture sends the text to texture_prompt and defaults texture_model to meshy-7', async () => {
+    const requests = await submit(
+      (config) => meshy3dModel('retexture', config),
+      [mesh(MESH_URL), text('gold leaf')],
+    )
+    expect(requests).toEqual(
+      post('/v2/retexture', {
+        texture_prompt: 'gold leaf',
+        model_url: MESH_URL,
+        texture_model: 'meshy-7',
+      }),
+    )
+  })
+
+  it('retexture drops texture_prompt when a mesh, text, and one image are present', async () => {
+    const requests = await submit(
+      (config) => meshy3dModel('retexture', config),
+      [mesh(MESH_URL), text('gold leaf'), image(IMAGE_URL)],
+    )
+    expect(requests).toEqual(
+      post('/v2/retexture', {
+        texture_image_url: IMAGE_URL,
+        model_url: MESH_URL,
+        texture_model: 'meshy-7',
       }),
     )
   })
@@ -258,7 +366,7 @@ describe('meshy3dModel create3dModelJob', () => {
       { height_meters: 1.8 },
     )
     expect(requests).toEqual(
-      post('/v1/rigging', { height_meters: 1.8, ...fields }),
+      post('/v2/rigging', { height_meters: 1.8, ...fields }),
     )
   })
 
@@ -269,7 +377,7 @@ describe('meshy3dModel create3dModelJob', () => {
       { action_ids: [1, 4] },
     )
     expect(requests).toEqual(
-      post('/v1/animations', { action_ids: [1, 4], rig_task_id: 'rig-1' }),
+      post('/v2/animations', { action_ids: [1, 4], rig_task_id: 'rig-1' }),
     )
   })
 
@@ -288,7 +396,7 @@ describe('meshy3dModel create3dModelJob', () => {
       ],
     )
     expect(requests).toEqual(
-      post('/v1/remesh', {
+      post('/v2/remesh', {
         model_url: 'data:application/octet-stream;base64,Z2xURg==',
       }),
     )
@@ -333,6 +441,12 @@ describe('meshy3dModel create3dModelJob', () => {
       Array.from({ length: 5 }, () => image(IMAGE_URL)),
       /takes 1 to 4 images \(received 5\)/,
     ],
+    [
+      'six reference images on model-edit',
+      'model-edit',
+      [mesh(MESH_URL), ...Array.from({ length: 6 }, () => image(IMAGE_URL))],
+      /takes 1 to 5 images \(received 6\)/,
+    ],
   ]
 
   it.each(rejectedPrompts)(
@@ -371,7 +485,7 @@ describe('meshy3dModel create3dModelJob', () => {
       { target_formats: ['blend'] },
     )
     expect(requests).toEqual(
-      post('/v1/print/split', {
+      post('/v2/print/split', {
         target_formats: ['blend'],
         prompt: 'head, body, base',
         input_task_id: 'mesh-1',
@@ -400,39 +514,31 @@ describe('meshy3dModel create3dModelJob', () => {
       { size_mm: 80 },
     )
     expect(requests).toEqual(
-      post('/v1/relief', { size_mm: 80, image_url: IMAGE_URL }),
-    )
-  })
-
-  it('sends model_type smart-topology for meshy-t2.5, and modelOptions wins', async () => {
-    const requests = await submit(
-      (config) => meshy3dModel('image-to-3d', 'meshy-t2.5', config),
-      [image(IMAGE_URL)],
-    )
-    expect(requests).toEqual(
-      post('/v1/image-to-3d', {
-        model_type: 'smart-topology',
+      post('/v2/relief', {
+        target_formats: ['glb', 'stl'],
+        size_mm: 80,
         image_url: IMAGE_URL,
-        ai_model: 'meshy-t2.5',
       }),
     )
-
-    const standard = await submit(
-      (config) => meshy3dModel('image-to-3d', 'meshy-t2.5', config),
-      [image(IMAGE_URL)],
-      { model_type: 'standard' },
-    )
-    expect(standard[0]?.body).toMatchObject({ model_type: 'standard' })
   })
 
-  it('throws before POST for retexture views without meshy-7 or meshy-n1', async () => {
-    const { error, requests } = await submitError('retexture', [
-      mesh(MESH_URL),
-      image('https://x/front.png'),
-      image('https://x/back.png'),
-    ])
-    expect(String(error)).toMatch(/2 to 4 images needs/)
-    expect(requests).toEqual([])
+  it('throws before POST for retexture views with meshy-6-lite', async () => {
+    const meshy = fakeMeshy()
+    const adapter = meshy3dModel('retexture', 'meshy-6-lite', {
+      apiKey: 'key',
+      fetch: meshy.fetch,
+    })
+    const create = adapter.create3dModelJob({
+      model: adapter.model,
+      prompt: [
+        mesh(MESH_URL),
+        image('https://x/front.png'),
+        image('https://x/back.png'),
+      ],
+      logger,
+    })
+    await expect(create).rejects.toThrow(/2 to 4 images needs/)
+    expect(meshy.requests).toEqual([])
   })
 
   it('throws before POST for retexture views with a text style', async () => {
@@ -491,6 +597,8 @@ describe('meshy3dModel create3dModelJob', () => {
   it.each([
     ['print-repair', 'model/obj', /only GLB or glTF/],
     ['print-multi-color', 'model/gltf+json', /only GLB as inline data/],
+    ['model-edit', 'model/gltf+json', /only GLB as inline data/],
+    ['uv-unwrap', 'model/obj', /only GLB as inline data/],
   ] as const)(
     '%s rejects a %s data mesh before POST',
     async (endpoint, mimeType, message) => {
@@ -564,7 +672,7 @@ describe('meshy3dModel get3dModelStatus', () => {
 
     expect(status).toEqual({ jobId: 'task-9', ...expected })
     expect(meshy.requests).toEqual([
-      { method: 'GET', url: `${BASE}/v1/animations/task-9`, body: undefined },
+      { method: 'GET', url: `${BASE}/v2/tasks/task-9`, body: undefined },
     ])
   })
 })
@@ -576,22 +684,29 @@ describe('meshy3dModel get3dModel', () => {
       {
         id: 'task-9',
         status: 'SUCCEEDED',
-        model_urls: {
-          fbx: 'https://m/a.fbx',
-          glb: 'https://m/a.glb',
-          obj: 'https://m/a.obj',
-          mtl: 'https://m/a.mtl',
-          usdz: '',
-          pre_remeshed_glb: 'https://m/raw.glb',
-        },
-        texture_urls: [
-          {
-            base_color: 'https://m/base.png',
-            normal: 'https://m/normal.png',
-            metallic: '',
+        output: {
+          model_urls: {
+            fbx: 'https://m/a.fbx',
+            glb: 'https://m/a.glb',
+            obj: 'https://m/a.obj',
+            mtl: 'https://m/a.mtl',
+            usdz: null,
+            pre_remeshed_glb: 'https://m/raw.glb',
           },
-        ],
-        thumbnail_url: 'https://m/thumb.png',
+          texture_urls: [
+            {
+              base_color: 'https://m/base.png',
+              normal: 'https://m/normal.png',
+              metallic: null,
+            },
+          ],
+          thumbnail_url: 'https://m/thumb.png',
+          low_poly: {
+            id: 'low-1',
+            status: 'SUCCEEDED',
+            model_urls: { glb: 'https://m/low.glb' },
+          },
+        },
       },
     )
 
@@ -606,8 +721,35 @@ describe('meshy3dModel get3dModel', () => {
         { url: 'https://m/a.obj', format: 'obj', role: 'base' },
         { url: 'https://m/raw.glb', format: 'glb', role: 'base' },
         { url: 'https://m/a.mtl', role: 'texture' },
+        { url: 'https://m/low.glb', format: 'glb', role: 'low-poly' },
         { url: 'https://m/base.png', role: 'texture' },
         { url: 'https://m/normal.png', role: 'texture' },
+      ],
+    })
+  })
+
+  it('get3dModel picks the FBX base mesh when only the low-poly copy is GLB', async () => {
+    const result = await resultFor(
+      (config) => meshy3dModel('image-to-3d', config),
+      {
+        id: 'task-9',
+        status: 'SUCCEEDED',
+        output: {
+          model_urls: { fbx: 'https://m/a.fbx' },
+          low_poly: {
+            model_urls: { glb: 'https://m/low.glb' },
+          },
+        },
+      },
+    )
+
+    expect(result).toEqual({
+      jobId: 'task-9',
+      url: 'https://m/a.fbx',
+      format: 'fbx',
+      files: [
+        { url: 'https://m/a.fbx', format: 'fbx', role: 'base' },
+        { url: 'https://m/low.glb', format: 'glb', role: 'low-poly' },
       ],
     })
   })
@@ -618,13 +760,13 @@ describe('meshy3dModel get3dModel', () => {
       {
         id: 'task-9',
         status: 'SUCCEEDED',
-        result: {
+        output: {
           rigged_character_fbx_url: 'https://m/rig.fbx',
           rigged_character_glb_url: 'https://m/rig.glb',
           basic_animations: {
             walking_glb_url: 'https://m/walk.glb',
             walking_fbx_url: '',
-            walking_armature_glb_url: '',
+            walking_armature_glb_url: null,
             running_glb_url: '',
             running_fbx_url: '',
             running_armature_glb_url: '',
@@ -651,7 +793,7 @@ describe('meshy3dModel get3dModel', () => {
       {
         id: 'task-9',
         status: 'SUCCEEDED',
-        result: {
+        output: {
           animation_fbx_url: 'https://m/anim.fbx',
           animation_glb_url: 'https://m/anim.glb',
           processed_usdz_url: 'https://m/anim.usdz',
@@ -677,7 +819,7 @@ describe('meshy3dModel get3dModel', () => {
       {
         id: 'task-9',
         status: 'SUCCEEDED',
-        model_urls: { '3mf': 'https://m/print.3mf' },
+        output: { model_urls: { '3mf': 'https://m/print.3mf' } },
       },
     )
 
@@ -705,7 +847,7 @@ describe('meshy3dModel get3dModel', () => {
     const result = resultFor((config) => meshy3dModel('remesh', config), {
       id: 'task-9',
       status: 'SUCCEEDED',
-      model_urls: { glb: '' },
+      output: { model_urls: { glb: '' } },
     })
 
     await expect(result).rejects.toThrow(
@@ -715,7 +857,7 @@ describe('meshy3dModel get3dModel', () => {
 })
 
 describe('meshy3dModel cancel3dModelJob', () => {
-  const TASK_URL = `${BASE}/v1/rigging/task-9`
+  const TASK_URL = `${BASE}/v2/tasks/task-9`
   const RUNNING = 'Meshy task task-9 is already running and cannot be canceled'
 
   /** A fake Meshy where GET answers `status` and DELETE answers `onDelete`. */

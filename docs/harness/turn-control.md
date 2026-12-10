@@ -287,9 +287,9 @@ const coder = defineHarness({
 | Value | What it does |
 |---|---|
 | `'parallel'` (default) | Prepares each call in call order: the input check, the approval check, and `onBeforeToolCall`. Then the server tools start together. |
-| `'sequential'` | Runs one call at a time, in call order. Each call finishes `onBeforeToolCall`, its run, and `onAfterToolCall` before the next call starts. |
+| `'sequential'` | Runs one call at a time, in call order. Each call finishes `onBeforeToolCall`, its run, and `onAfterToolCall` before the next call starts. A call that waits holds the later calls until it finishes. |
 
-With both values, the model gets the results in the order of its calls. Client tools do not change.
+With both values, the model gets the results in the order of its calls. With `'parallel'`, the client receives every client tool of the turn at the same time. With `'sequential'`, a client tool holds the later calls until the client sends a result.
 
 Use `'sequential'` when:
 

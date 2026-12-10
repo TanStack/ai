@@ -415,6 +415,10 @@ const groups: Record<string, Record<string, unknown>> = {
     OpenResponsesResult: models.OpenResponsesResult$inboundSchema,
     StreamEvents: models.StreamEvents$inboundSchema,
   },
+  embedding: {
+    EmbeddingRequest: operations.CreateEmbeddingsRequestBody$outboundSchema,
+    EmbeddingResponse: operations.CreateEmbeddingsResponse$inboundSchema,
+  },
   rerank: {
     RerankRequest: operations.CreateRerankRequestBody$outboundSchema,
     RerankResponse: operations.CreateRerankResponse$inboundSchema,
@@ -429,6 +433,7 @@ const groups: Record<string, Record<string, unknown>> = {
 const VALIDATED = [
   'ChatResult',
   'OpenResponsesResult',
+  'EmbeddingResponse',
   'RerankResponse',
   'VideoGenerationResponse',
 ]

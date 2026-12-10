@@ -1718,6 +1718,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
       ...(reduce ? { reduce } : {}),
       keep,
       logger,
+      countBytes: true,
     }).then((state) => {
       const log = new SharedLog({
         store,

@@ -113,6 +113,17 @@ test.describe('harness first-party plugins', () => {
     )
   })
 
+  test('projectInstructions(): a write in a folder gets its instruction file', async ({
+    request,
+    testId,
+  }) => {
+    const body = await runScenario(request, 'instructions-write', testId)
+    expect(body.text).toBe('Wrote the test.')
+    expect(body.writeResult).toContain(
+      'Instructions from src/AGENTS.md:\nTests in src use vitest.',
+    )
+  })
+
   test('WorkspaceHooks: patch runs afterRemove for a deleted and a moved file', async ({
     request,
     testId,

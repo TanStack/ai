@@ -1,5 +1,12 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -212,6 +219,44 @@ async function sessionTitle(
     entry = await host.sessions.get({ threadId: 'e2e-title' })
   }
   return { text: turn.text, title: entry?.title, failures }
+}
+
+/**
+ * `projectInstructions()` and a write: the model creates a file in `src/`
+ * without reading anything there. Returns the tool result of the write.
+ */
+async function instructionsAfterWrite(
+  host: HarnessHost,
+  model: () => AnyTextAdapter,
+) {
+  const root = await mkdtemp(join(tmpdir(), 'e2e-instructions-write-'))
+  try {
+    await writeFile(join(root, 'AGENTS.md'), 'Root rule.')
+    await mkdir(join(root, 'src'))
+    await writeFile(join(root, 'src', 'AGENTS.md'), 'Tests in src use vitest.')
+    const session = await host.open(
+      defineHarness({
+        name: 'e2e/harness-instructions-write',
+        adapter: model(),
+        plugins: () => [
+          workspaceTools({ root, editStyle: 'edit' }),
+          projectInstructions({ root, env: false }),
+        ],
+      }),
+      {
+        threadId: 'e2e-instructions-write',
+      },
+    )
+    const turn = await session.send(
+      '[first-party-instructions-write] add a test',
+    )
+    const writeResult = (await session.transcript()).find(
+      (message) => message.role === 'tool',
+    )?.content
+    return { text: turn.text, writeResult }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 }
 
 /**
@@ -580,7 +625,7 @@ async function codeModeEdit(host: HarnessHost, model: () => AnyTextAdapter) {
 
 /**
  * First-party harness plugins, one scenario per request:
- * `?scenario=agents|plan-subagent|env|patch-remove|title|title-rename|goal|provider-keys|plan-connect|code-mode|code-mode-edit&testId=...`.
+ * `?scenario=agents|plan-subagent|env|instructions-write|patch-remove|title|title-rename|goal|provider-keys|plan-connect|code-mode|code-mode-edit&testId=...`.
  * The models are OpenAI adapters against aimock.
  */
 export const Route = createFileRoute('/api/harness-first-party')({
@@ -604,6 +649,8 @@ export const Route = createFileRoute('/api/harness-first-party')({
               return Response.json(await planSubagent(host, model))
             case 'env':
               return Response.json(await environmentPrompt(host, model))
+            case 'instructions-write':
+              return Response.json(await instructionsAfterWrite(host, model))
             case 'patch-remove':
               return Response.json(await patchRemove(host, model))
             case 'title':

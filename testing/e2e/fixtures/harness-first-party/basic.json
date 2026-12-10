@@ -162,6 +162,29 @@
     },
     {
       "match": {
+        "userMessage": "[first-party-instructions-write] add a test",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "write_file",
+            "arguments": "{\"path\": \"src/new.test.ts\", \"content\": \"test('x', () => {})\\n\"}"
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[first-party-instructions-write] add a test",
+        "sequenceIndex": 1
+      },
+      "response": {
+        "content": "Wrote the test."
+      }
+    },
+    {
+      "match": {
         "userMessage": "[first-party-patch-remove] clean up",
         "sequenceIndex": 0
       },

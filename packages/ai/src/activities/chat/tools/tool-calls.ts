@@ -1072,6 +1072,75 @@ async function buildClientToolResult(
 }
 
 /**
+ * Tool calls a sequential pass would issue before a wait. Later calls stay
+ * pending until that wait finishes. Parallel mode returns `toolCalls`.
+ *
+ * Matches {@link executeToolCalls}: an approval preview does not stop the
+ * pass. A client tool or an open server tool does. Calls held while an
+ * approval is outstanding are skipped. A call with an approval decision is
+ * not pending. A `client_tool_*` resume means that call was already approved,
+ * so it is a client wait, not an approval.
+ */
+export function toolCallsBeforeSequentialWait(
+  toolCalls: ReadonlyArray<ToolCall>,
+  tools: ReadonlyArray<AnyTool>,
+  toolExecution: TextOptions['toolExecution'] = 'parallel',
+  resume?: ReadonlyArray<{ interruptId: string }>,
+  approvals?: ReadonlyMap<string, ToolApprovalResolution>,
+): Array<ToolCall> {
+  if (toolExecution !== 'sequential') return [...toolCalls]
+
+  const toolMap = new Map<string, AnyTool>()
+  for (const tool of tools) {
+    toolMap.set(tool.name, tool)
+  }
+  const clientResumeIds = new Set<string>()
+  for (const entry of resume ?? []) {
+    if (entry.interruptId.startsWith('client_tool_')) {
+      clientResumeIds.add(entry.interruptId.slice('client_tool_'.length))
+    }
+  }
+  const approvalMap = approvals ?? new Map<string, ToolApprovalResolution>()
+  const hasDecision = (toolCallId: string) =>
+    approvalResolution(approvalMap, toolCallId) !== undefined
+
+  const hasPendingApprovals = toolCalls.some((tc) => {
+    if (isProviderExecutedToolCall(tc)) return false
+    const tool = toolMap.get(tc.function.name)
+    return (
+      !!tool?.needsApproval &&
+      !clientResumeIds.has(tc.id) &&
+      !hasDecision(tc.id)
+    )
+  })
+
+  const issued: Array<ToolCall> = []
+  for (const toolCall of toolCalls) {
+    if (isProviderExecutedToolCall(toolCall)) continue
+    const tool = toolMap.get(toolCall.function.name)
+    if (!tool) {
+      issued.push(toolCall)
+      continue
+    }
+    const resumingClient = clientResumeIds.has(toolCall.id)
+    const isPendingApproval =
+      !!tool.needsApproval && !resumingClient && !hasDecision(toolCall.id)
+    if (hasPendingApprovals) {
+      const isClientRequest =
+        !tool.execute && (!tool.needsApproval || resumingClient)
+      if (!isPendingApproval && !isClientRequest) continue
+    }
+    if (isPendingApproval) {
+      issued.push(toolCall)
+      continue
+    }
+    issued.push(toolCall)
+    break
+  }
+  return issued
+}
+
+/**
  * Execute tool calls based on their configuration.
  * Yields CustomEvent chunks during tool execution for real-time progress updates.
  *
@@ -1089,7 +1158,9 @@ async function buildClientToolResult(
  * @param createCustomEventChunk - Factory to create CustomEvent chunks (optional)
  * @param toolExecution - `'parallel'` (default) prepares every call in call
  *   order, then starts the server tools together. `'sequential'` runs one
- *   call at a time. Results come back in call order either way.
+ *   call at a time. A call that waits (a client tool, a subagent interrupt,
+ *   or an input request) holds the later calls until it finishes. Results
+ *   come back in call order either way.
  * @param repairToolInput - How an input that fails the final check is
  *   repaired: the built-in repair (default), none (`false`), or a function.
  * @param capabilities - The run's capability readers. Each server tool gets
@@ -1230,6 +1301,7 @@ export async function* executeToolCalls<TContext = unknown>(
 
     // Skip non-pending tools while approvals are outstanding. A client tool
     // with no approval, or an approved one, is still sent to the client.
+    // Sequential mode runs a tool that already has an approval decision.
     if (hasPendingApprovals) {
       const resolution = approvalResolution(approvals, toolCall.id)
       const isPendingApproval = tool.needsApproval && resolution === undefined
@@ -1237,7 +1309,11 @@ export async function* executeToolCalls<TContext = unknown>(
         !tool.execute &&
         (!tool.needsApproval ||
           (resolution !== undefined && isApproved(resolution)))
-      if (!isPendingApproval && !isClientRequest) {
+      if (
+        !isPendingApproval &&
+        !isClientRequest &&
+        !(runsInOrder && tool.needsApproval && resolution !== undefined)
+      ) {
         held.push(toolCall)
         continue
       }
@@ -1465,9 +1541,11 @@ export async function* executeToolCalls<TContext = unknown>(
       setResultMetadata: resultMetadata.set,
     } as ToolExecutionContext<TContext>
 
-    // Client-side tool (no execute function), approved or with no approval
+    // Client-side tool (no execute function), approved or with no approval.
+    // Sequential mode leaves the later calls pending until this one returns.
     if (!tool.execute) {
       needsClientExecution.push({ toolCallId: toolCall.id, toolName, input })
+      if (runsInOrder) break
       continue
     }
 
@@ -1487,6 +1565,14 @@ export async function* executeToolCalls<TContext = unknown>(
     }
     yield* run
     if (failures.length > 0) break
+    // No result means the call is still open (a subagent interrupt or an
+    // input request). Later calls stay pending until this one finishes.
+    if (
+      runsInOrder &&
+      !results.some((entry) => entry.toolCallId === toolCall.id)
+    ) {
+      break
+    }
   }
 
   yield* mergeStreams(runs)
@@ -1494,8 +1580,16 @@ export async function* executeToolCalls<TContext = unknown>(
 
   // No approval waits after all: each held-back call's preview failed its
   // check or its arguments. The held calls run now, so each call has a result.
+  // An approval-required call that still has no result keeps them pending.
+  const approvalCallLacksResult = toolCalls.some((toolCall) => {
+    if (isProviderExecutedToolCall(toolCall)) return false
+    const tool = toolMap.get(toolCall.function.name)
+    if (!tool?.needsApproval) return false
+    if (resumeState?.cancelledToolCallIds?.has(toolCall.id)) return false
+    return !results.some((entry) => entry.toolCallId === toolCall.id)
+  })
   let heldInterrupts: Array<Interrupt> = []
-  if (held.length > 0 && needsApproval.length === 0) {
+  if (held.length > 0 && !approvalCallLacksResult) {
     const rest = yield* executeToolCalls(
       held,
       tools,
