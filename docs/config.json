@@ -1357,7 +1357,7 @@
           "label": "Sandbox and extend the coding tools",
           "to": "harness/coding-tools-backends",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Run the coding tools for many threads",

@@ -193,7 +193,8 @@ export const generatedFiles = definePlugin({
 - `afterRead` gets the absolute path. The text that it gives is added after the lines that `read_file` shows.
 - `afterWrite` runs after `write_file`, `edit_file`, and `patch`.
 - `afterRemove` runs after `patch` deletes a file, and for the old path of a file that `patch` moves. The text that it gives is added to the result of `patch`.
-- A hook runs while the tool holds the lock on that path. A hook that throws fails the tool call.
+- `afterRead` runs while `read_file` holds the lock on that path. `beforeWrite`, `afterWrite`, and `afterRemove` run outside the lock, so another call can change the path before the hook runs.
+- A hook that throws fails the tool call. The changes that the tool already made are still reported.
 
 Add the plugin next to the tools: `plugins: () => [workspaceTools({ root }), generatedFiles]`.
 

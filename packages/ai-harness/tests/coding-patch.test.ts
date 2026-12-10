@@ -539,6 +539,12 @@ describe('patch tool', () => {
       'Cannot index a.txt.',
     )
     expect(files.removed).toEqual(['a.txt'])
+    expect(files.changes).toEqual([
+      expect.objectContaining({
+        path: join(root, 'a.txt'),
+        change: 'deleted',
+      }),
+    ])
   })
 
   it('moves a file, and applies its chunks', async () => {

@@ -509,10 +509,20 @@ export function patchTools(env: ToolEnv, versions: FileVersions) {
         run = () => env.lock(path, inner)
       }
       const { changes, written, removed, reports } = await run()
-      const notes = await afterWriteSeen(env, versions, written)
-      for (const full of removed) notes.push(...(await afterRemove(env, full)))
-      for (const report of reports) {
-        await reportChange(env, { ...report, toolCallId: context?.toolCallId })
+      const notes: Array<string> = []
+      try {
+        notes.push(...(await afterWriteSeen(env, versions, written)))
+        for (const full of removed) {
+          notes.push(...(await afterRemove(env, full)))
+        }
+      } finally {
+        // The files changed, so a hook that throws still reports them.
+        for (const report of reports) {
+          await reportChange(env, {
+            ...report,
+            toolCallId: context?.toolCallId,
+          })
+        }
       }
       return ['Applied the patch:', ...changes, ...notes].join('\n')
     }),
