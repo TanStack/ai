@@ -1,5 +1,18 @@
 # @tanstack/ai-gemini
 
+## 1.6.0
+
+### Minor Changes
+
+- [#2415](https://github.com/TanStack/ai/pull/2415) [`eb03f7e`](https://github.com/TanStack/ai/commit/eb03f7e53d2227dfe648c4a44f2d5c29fad241c4) - `geminiText` accepts `gemini-4-neon`, `gemini-4-hydrogen`, and `gemini-4-carbon`. Neon and Hydrogen take thinking levels `low`, `medium`, `high`, and `xhigh`. Carbon takes `low`, `medium`, and `high`. Each model accepts text, image, audio, video, and document input, and can combine tools with a response schema in one call.
+
+### Patch Changes
+
+- [#2336](https://github.com/TanStack/ai/pull/2336) [`54a9493`](https://github.com/TanStack/ai/commit/54a949389edafb4e0bb393c1432b9c1a6a817d47) - Add `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-4-neon` and `gemini-3.1-pro-preview-customtools` to `geminiText`. Give `gemini-4-argon` its reasoning levels (`low`, `medium`, `high`) so `chat({ reasoning })` sends `thinkingConfig`, let it combine tools with a response schema, and update its price to $4 / $20 per million tokens.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
 ## 1.5.0
 
 ### Minor Changes

@@ -1224,13 +1224,15 @@ export class AnthropicTextAdapter<
     >,
   ): Array<TextBlockParam> | undefined {
     if (prompts.length === 0 && !this.oauth) return undefined
-    const blocks = prompts.map((p): TextBlockParam => ({
-      type: 'text',
-      text: p.content,
-      ...(p.metadata?.cache_control && {
-        cache_control: p.metadata.cache_control,
+    const blocks = prompts.map(
+      (p): TextBlockParam => ({
+        type: 'text',
+        text: p.content,
+        ...(p.metadata?.cache_control && {
+          cache_control: p.metadata.cache_control,
+        }),
       }),
-    }))
+    )
     return this.oauth
       ? [
           {
@@ -1507,10 +1509,12 @@ export class AnthropicTextAdapter<
     for (const [before, change] of split.at) {
       const content: Array<BetaContentBlockParam> = [
         ...(channels.systemPrompts
-          ? change.systemPrompts.map((p): TextBlockParam => ({
-              type: 'text',
-              text: p.content,
-            }))
+          ? change.systemPrompts.map(
+              (p): TextBlockParam => ({
+                type: 'text',
+                text: p.content,
+              }),
+            )
           : []),
         ...(toolMode
           ? change.tools.map((tool) => ({

@@ -257,6 +257,18 @@ export class LogVersionError extends Error {
   }
 }
 
+/**
+ * A write with a `harness.input` whose id the log already has: another host
+ * stored it, and this host read it only when the write took the log. Nothing
+ * was written.
+ */
+export class InputStoredError extends Error {
+  constructor(inputId: string) {
+    super(`The log already has the input ${JSON.stringify(inputId)}.`)
+    this.name = 'InputStoredError'
+  }
+}
+
 // The harness wrote every record of these types, so the fields are its own.
 function isHarnessRecord(record: LogRecord): record is HarnessRecord {
   return HARNESS_RECORD_TYPES.has(record.type)
@@ -522,12 +534,43 @@ export function commonPrefix(
   return index
 }
 
-/** The transcript record that turns `current` into `next`, or none. */
+/**
+ * `next` without an `id` that only `next` has. A snapshot assigns ids to
+ * messages that had none. That is not a change to the message.
+ */
+function withoutAddedId(message: ModelMessage, next: ModelMessage | undefined) {
+  if (next === undefined || message.id !== undefined || next.id === undefined) {
+    return next
+  }
+  const { id: _id, ...rest } = next
+  return rest
+}
+
+/**
+ * The transcript record that turns `current` into `next`, or none.
+ * Messages before `modelStart` (a compaction summary) that only gained an
+ * `id` stay in the kept prefix. A `keep` of 0 would replace the transcript
+ * with the model context and drop the history the summary stands for.
+ */
 function transcriptRecord(
   current: ReadonlyArray<ModelMessage>,
   next: ReadonlyArray<ModelMessage>,
+  modelStart = 0,
 ): Array<HarnessRecord> {
-  const keep = commonPrefix(current, next)
+  let keep = commonPrefix(current, next)
+  if (
+    keep < modelStart &&
+    next.length >= modelStart &&
+    current
+      .slice(0, modelStart)
+      .every((message, index) =>
+        isSameMessage(message, withoutAddedId(message, next[index])),
+      )
+  ) {
+    keep =
+      modelStart +
+      commonPrefix(current.slice(modelStart), next.slice(modelStart))
+  }
   const isSame = keep === current.length && keep === next.length
   if (isSame) return []
   return [
@@ -2398,6 +2441,7 @@ export class SharedLog<TState = unknown> {
             : transcriptRecord(
                 sessionOf(this.state, thread).messages,
                 options.messages,
+                sessionOf(this.state, thread).modelStart,
               )
           ).map((record) => this.stamp(record, thread)),
           ...staged,
@@ -2579,6 +2623,21 @@ export class SharedLog<TState = unknown> {
       throw error
     }
     const epoch = await this.own()
+    // `own()` read the records of the last owner. The session checked the id
+    // of its input before them, so it is checked again here, in the same
+    // queued write: no other host writes in between.
+    for (const record of batch) {
+      const isStored =
+        isHarnessRecord(record) &&
+        record.type === 'harness.input' &&
+        sessionOf(this.state, threadOf(record, this.rootThread)).inputs.has(
+          record.inputId,
+        )
+      if (!isStored) continue
+      // This host took the log for a write that it does not do.
+      void this.releaseWhenIdle()
+      throw new InputStoredError(record.inputId)
+    }
     const seq = this.state.seq + 1
     this.writing = true
     this.callsInWrite = 0

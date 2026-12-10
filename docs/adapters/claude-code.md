@@ -425,9 +425,20 @@ Pass these as the second argument of `claudeCodeText`:
 | `systemPromptMode` | `'append'` (default) adds your `systemPrompts` to the Claude Code prompt. `'replace'` sends only yours. |
 | `authMode` | `'api-key'` (default) gives `ANTHROPIC_API_KEY` to the process. `'host'` uses `claude login`. See [Harness Auth](../sandbox/auth). |
 | `claudeExecutable` | The path or name of the `claude` executable in the sandbox. Default `claude`. |
+| `extraArgs` | Extra CLI arguments placed before the adapter flags. Use one array entry per argument. Set `extraArgs: []` to use an executable path that contains spaces. |
 | `streamPartials` | Stream text and tool arguments token by token. Default `true`. With `false`, each arrives whole. |
 | `env` | More environment variables for the `claude` process. |
 | `emitDiff` | Send the `file.changed` event with the `git diff` after the run. Default `true`. |
+
+Put flags and their values in separate entries. For a JSON value, pass the whole JSON string as one entry.
+
+```typescript
+import { claudeCodeText } from "@tanstack/ai-claude-code";
+
+const adapter = claudeCodeText("haiku", {
+  extraArgs: ["--settings", JSON.stringify({ env: { APP_REGION: "New York" } })],
+});
+```
 
 ### Per-call options
 

@@ -144,7 +144,7 @@ Your repository has an `AGENTS.md` or a `CLAUDE.md` with its rules. `projectInst
 
 - It reads `AGENTS.md` and `CLAUDE.md` in each folder from the repository root (the folder with `.git`) down to `root`. Set other file names with `files`.
 - `global` adds files that come first, for example `['~/.config/AGENTS.md']`.
-- When `read_file` reads a file in a subfolder, the model also gets the instruction files of the folders on the way, once each.
+- When `read_file` reads a file in a subfolder, or `write_file`, `edit_file`, or `patch` writes one, the model also gets the instruction files of the folders on the way, once each.
 - An environment block gives the date, the platform, the working folder, and the git repository and branch. `env: false` turns it off.
 - When you change an instruction file, the next turn sends the new text as a note.
 

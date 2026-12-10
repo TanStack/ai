@@ -134,6 +134,21 @@ const adapter = createTypesafeDecider("jev-latest", process.env.TYPESAFE_API_KEY
 
 `baseUrl` and `headers` are aliases of the same two options. If you set both forms, `baseURL` and `defaultHeaders` win.
 
+### Another System One server
+
+The adapter works with any server that implements TypeSafe's `POST /v1/systemone`. Set `baseURL` to that server's host, without `/v1`, and pass its key and model. For example, [Drex](https://console.nace.ai/docs/integrations/tanstack-ai) by Nace:
+
+```typescript
+import { createTypesafeDecider } from "@tanstack/ai-typesafe";
+
+const adapter = createTypesafeDecider("drex-latest", process.env.NACE_API_KEY!, {
+  baseURL: "https://console.nace.ai",
+  defaultHeaders: { "X-Nace-Legend": "object" },
+});
+```
+
+Drex returns a score answer's `legend` as an array unless you send `X-Nace-Legend: object`. The header makes it the object that the score answer's type declares.
+
 ### Handle a failed request
 
 A rate limit needs a retry, but a bad API key does not. When TypeSafe sends an error response, the thrown error has the HTTP status code in `status`:

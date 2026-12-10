@@ -404,7 +404,7 @@
           "label": "Tools",
           "to": "tools/tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Server Tools",
@@ -1063,13 +1063,13 @@
           "label": "Motion Generation",
           "to": "media/motion-generation",
           "addedAt": "2026-11-19",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "3D Model Generation",
           "to": "media/3d-model-generation",
           "addedAt": "2026-11-18",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "3D Model Generation: Advanced",
@@ -1093,7 +1093,7 @@
           "label": "Embeddings",
           "to": "embeddings",
           "addedAt": "2026-07-10",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-12-08"
         }
       ],
       "tab": "guides"
@@ -1303,7 +1303,7 @@
           "label": "Control how a turn ends",
           "to": "harness/turn-control",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Store settings per thread",
@@ -1880,7 +1880,7 @@
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Google Vertex AI",
@@ -1969,12 +1969,14 @@
         {
           "label": "Meshy",
           "to": "adapters/meshy",
-          "addedAt": "2026-11-20"
+          "addedAt": "2026-11-20",
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Meshy: Advanced",
           "to": "adapters/meshy-advanced",
-          "addedAt": "2026-11-20"
+          "addedAt": "2026-11-20",
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Tripo",
@@ -1990,7 +1992,7 @@
           "label": "OpenRouter Adapter",
           "to": "adapters/openrouter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-07"
         },
         {
           "label": "OpenRouter: Advanced",
@@ -2020,7 +2022,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "OpenAI-Compatible: Advanced",

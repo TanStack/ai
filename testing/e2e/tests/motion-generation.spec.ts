@@ -12,7 +12,8 @@ const PROMPT = 'A heavy two-handed overhead axe swing'
 const UTHANA_JOB_ID = 'uthana-job?character=orc-e2e&fps=30'
 // The fake Meshy in the route creates this task id.
 const MESHY_JOB_ID = 'motion-task-e2e'
-const MESHY_TASK_PATH = `/v1/text-to-motion/${MESHY_JOB_ID}`
+const MESHY_TASK_PATH = `/v2/tasks/${MESHY_JOB_ID}`
+const MESHY_VIDEO_URL = 'https://example.com/dance.mp4'
 const MESHY_CLIP_URL = 'https://assets.meshy.ai/e2e/swing.fbx'
 
 interface StreamEvent {
@@ -52,7 +53,10 @@ function customEvents(events: Array<StreamEvent>) {
 async function streamMotion(
   request: APIRequestContext,
   testId: string,
-  props: { scenario: 'complete' | 'fail' } | { provider: 'uthana' | 'meshy' },
+  props:
+    | { scenario: 'complete' | 'fail' }
+    | { provider: 'uthana' | 'meshy' }
+    | { provider: 'meshy'; meshyModel: 'video'; prompt: string },
 ) {
   const res = await request.post('/api/motion', {
     data: {
@@ -355,7 +359,7 @@ test.describe('generate3dMotion activity (meshy)', () => {
         value: [
           {
             method: 'POST',
-            path: '/v1/text-to-motion',
+            path: '/v2/text-to-motion',
             body: { prompt: PROMPT, mode: 'prime', duration: 4 },
           },
           { method: 'GET', path: MESHY_TASK_PATH },
@@ -365,6 +369,48 @@ test.describe('generate3dMotion activity (meshy)', () => {
         ],
       },
     ])
+    expect(events.at(-1)?.type).toBe('RUN_FINISHED')
+  })
+
+  test('streams a Meshy video to motion task until the GLB clip is ready', async ({
+    request,
+    testId,
+  }) => {
+    const events = await streamMotion(request, testId, {
+      provider: 'meshy',
+      meshyModel: 'video',
+      prompt: MESHY_VIDEO_URL,
+    })
+
+    const custom = customEvents(events)
+    expect(custom.find((event) => event.name === 'generation:result')).toEqual({
+      name: 'generation:result',
+      value: {
+        jobId: MESHY_JOB_ID,
+        model: 'video',
+        assets: [
+          {
+            url: 'https://assets.meshy.ai/e2e/dance.glb',
+            format: 'glb',
+            fileName: 'meshy-motion-task-e2e.glb',
+          },
+        ],
+      },
+    })
+    expect(custom.find((event) => event.name === 'meshy:requests')).toEqual({
+      name: 'meshy:requests',
+      value: [
+        {
+          method: 'POST',
+          path: '/v2/video-to-motion',
+          body: { video_url: MESHY_VIDEO_URL },
+        },
+        ...Array.from({ length: 4 }, () => ({
+          method: 'GET',
+          path: MESHY_TASK_PATH,
+        })),
+      ],
+    })
     expect(events.at(-1)?.type).toBe('RUN_FINISHED')
   })
 
