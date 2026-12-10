@@ -149,6 +149,7 @@ Each interface extends the base `CustomEvent` (`type: 'CUSTOM'` and an optional 
 | `SandboxResumedEvent` | `sandbox.resumed` | `{ sandboxId: string; provider: string }` | Deprecated. `withSandbox`, once when an existing sandbox is ready again |
 | `FileChangedEvent` | `file.changed` | `{ path: string; diff: string }` | A harness adapter (Grok Build, Claude Code, and more), once after the run completes |
 | `SessionIdEvent` | `` `${string}.session-id` `` | `{ sessionId: string }` | A harness adapter, once when it creates or resumes its session in the sandbox |
+| `ClaudeCodeSyntheticMessageEvent` | `claude-code.synthetic-message` | `{ content: string \| Array<{ type: string; [key: string]: unknown }> }` | The [Claude Code adapter](../adapters/claude-code#record-the-text-claude-code-adds), for each message Claude Code adds itself, such as a loaded Skill's body, right after the result of the call that caused it |
 | `CodeModeExecutionStartedEvent` | `code_mode:execution_started` | `{ timestamp: number; codeLength: number }` | [Code Mode](../code-mode/code-mode), when sandbox execution starts |
 | `CodeModeConsoleEvent` | `code_mode:console` | `{ level: 'log' \| 'warn' \| 'error' \| 'info'; message: string; timestamp: number }` | Code Mode, for each `console.*` call in the sandbox |
 | `CodeModeExternalCallEvent` | `code_mode:external_call` | `{ function: string; args: unknown; timestamp: number }` | Code Mode, before a bound `external_*` function runs |
