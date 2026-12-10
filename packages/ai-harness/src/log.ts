@@ -257,6 +257,18 @@ export class LogVersionError extends Error {
   }
 }
 
+/**
+ * A write with a `harness.input` whose id the log already has: another host
+ * stored it, and this host read it only when the write took the log. Nothing
+ * was written.
+ */
+export class InputStoredError extends Error {
+  constructor(inputId: string) {
+    super(`The log already has the input ${JSON.stringify(inputId)}.`)
+    this.name = 'InputStoredError'
+  }
+}
+
 // The harness wrote every record of these types, so the fields are its own.
 function isHarnessRecord(record: LogRecord): record is HarnessRecord {
   return HARNESS_RECORD_TYPES.has(record.type)
@@ -1066,6 +1078,8 @@ export interface SharedLogState<TState = unknown> {
   reduced: TState | undefined
   /** The position of the snapshot that the fold started from. */
   snapshotSeq?: number
+  /** The JSON length of the records that the load folded after the snapshot. */
+  bytesSinceSnapshot?: number
   /** The first `harness.*` record type of the log that this version does not know. */
   newerRecord?: string
 }
@@ -1464,8 +1478,11 @@ export async function loadLogState<TState = unknown>(options: {
   keep?: KeptRecords
   /** Gets the warning of a `project` or `reduce` that throws. Default: the console. */
   logger?: Logger
+  /** Count `bytesSinceSnapshot`, for the owner of the log. Default false. */
+  countBytes?: boolean
 }) {
   const { store, logId, rootThread, project, reduce, keep, logger } = options
+  const { countBytes = false } = options
   // A snapshot that does not load only makes the fold longer.
   const snapshot = await store.getSnapshot({ logId }).catch(() => null)
   const state =
@@ -1478,9 +1495,13 @@ export async function loadLogState<TState = unknown>(options: {
     ...(keep ? { keep } : {}),
     ...(logger ? { logger } : {}),
   }
-  await readAll(store, logId, state, (entry) =>
-    foldLogEntry(state, entry, fold),
-  )
+  let bytesSinceSnapshot = 0
+  await readAll(store, logId, state, (entry) => {
+    foldLogEntry(state, entry, fold)
+    // The owner counts them toward the snapshot limit, like the records it applies.
+    if (countBytes) bytesSinceSnapshot += JSON.stringify(entry.record).length
+  })
+  if (countBytes) state.bytesSinceSnapshot = bytesSinceSnapshot
   return state
 }
 
@@ -1967,6 +1988,7 @@ export class SharedLog<TState = unknown> {
     this.snapshotAfterMs = options.snapshot?.ms ?? SNAPSHOT_AFTER_MS
     this.logRecords = options.logRecords ?? 'all'
     this.snapshotSeq = options.state.snapshotSeq ?? 0
+    this.bytesSinceSnapshot = options.state.bytesSinceSnapshot ?? 0
     this.coalesceMs = options.coalesceMs
     this.eventBytes = options.eventBytes
     this.onIdle = options.onIdle ?? (() => {})
@@ -2569,6 +2591,21 @@ export class SharedLog<TState = unknown> {
       throw error
     }
     const epoch = await this.own()
+    // `own()` read the records of the last owner. The session checked the id
+    // of its input before them, so it is checked again here, in the same
+    // queued write: no other host writes in between.
+    for (const record of batch) {
+      const isStored =
+        isHarnessRecord(record) &&
+        record.type === 'harness.input' &&
+        sessionOf(this.state, threadOf(record, this.rootThread)).inputs.has(
+          record.inputId,
+        )
+      if (!isStored) continue
+      // This host took the log for a write that it does not do.
+      void this.releaseWhenIdle()
+      throw new InputStoredError(record.inputId)
+    }
     const seq = this.state.seq + 1
     this.writing = true
     this.callsInWrite = 0

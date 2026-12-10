@@ -144,6 +144,7 @@ import { Route as ApiHarnessContinueRecoveredRouteImport } from './routes/api.ha
 import { Route as ApiHarnessFirstPartyRouteImport } from './routes/api.harness-first-party'
 import { Route as ApiHarnessForwardingRouteImport } from './routes/api.harness-forwarding'
 import { Route as ApiHarnessRetryAfterRouteImport } from './routes/api.harness-retry-after'
+import { Route as ApiHarnessSnapshotBacklogRouteImport } from './routes/api.harness-snapshot-backlog'
 import { Route as ApiHarnessToolResultMetadataRouteImport } from './routes/api.harness-tool-result-metadata'
 import { Route as ApiHarnessTransferRouteImport } from './routes/api.harness-transfer'
 import { Route as ApiHarnessWorkerRouteImport } from './routes/api.harness-worker'
@@ -985,6 +986,12 @@ const ApiHarnessRetryAfterRoute = ApiHarnessRetryAfterRouteImport.update({
   path: '/api/harness-retry-after',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHarnessSnapshotBacklogRoute =
+  ApiHarnessSnapshotBacklogRouteImport.update({
+    id: '/api/harness-snapshot-backlog',
+    path: '/api/harness-snapshot-backlog',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessToolResultMetadataRoute =
   ApiHarnessToolResultMetadataRouteImport.update({
     id: '/api/harness-tool-result-metadata',
@@ -1810,6 +1817,7 @@ export interface FileRoutesByFullPath {
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -2077,6 +2085,7 @@ export interface FileRoutesByTo {
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -2345,6 +2354,7 @@ export interface FileRoutesById {
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -2614,6 +2624,7 @@ export interface FileRouteTypes {
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -2881,6 +2892,7 @@ export interface FileRouteTypes {
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -3148,6 +3160,7 @@ export interface FileRouteTypes {
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -3416,6 +3429,7 @@ export interface RootRouteChildren {
   ApiHarnessFirstPartyRoute: typeof ApiHarnessFirstPartyRoute
   ApiHarnessForwardingRoute: typeof ApiHarnessForwardingRoute
   ApiHarnessRetryAfterRoute: typeof ApiHarnessRetryAfterRoute
+  ApiHarnessSnapshotBacklogRoute: typeof ApiHarnessSnapshotBacklogRoute
   ApiHarnessToolResultMetadataRoute: typeof ApiHarnessToolResultMetadataRoute
   ApiHarnessTransferRoute: typeof ApiHarnessTransferRoute
   ApiHarnessWorkerRoute: typeof ApiHarnessWorkerRoute
@@ -4489,6 +4503,13 @@ declare module '@tanstack/react-router' {
       path: '/api/harness-retry-after'
       fullPath: '/api/harness-retry-after'
       preLoaderRoute: typeof ApiHarnessRetryAfterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/harness-snapshot-backlog': {
+      id: '/api/harness-snapshot-backlog'
+      path: '/api/harness-snapshot-backlog'
+      fullPath: '/api/harness-snapshot-backlog'
+      preLoaderRoute: typeof ApiHarnessSnapshotBacklogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-tool-result-metadata': {
@@ -5606,6 +5627,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHarnessFirstPartyRoute: ApiHarnessFirstPartyRoute,
   ApiHarnessForwardingRoute: ApiHarnessForwardingRoute,
   ApiHarnessRetryAfterRoute: ApiHarnessRetryAfterRoute,
+  ApiHarnessSnapshotBacklogRoute: ApiHarnessSnapshotBacklogRoute,
   ApiHarnessToolResultMetadataRoute: ApiHarnessToolResultMetadataRoute,
   ApiHarnessTransferRoute: ApiHarnessTransferRoute,
   ApiHarnessWorkerRoute: ApiHarnessWorkerRoute,

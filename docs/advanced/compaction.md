@@ -184,7 +184,7 @@ withCompaction({
 
 ## Combine strategies
 
-`composeStrategies` runs several strategies in order. It stops as soon as the result is under `maxTokens`. Put the cheap, targeted strategy first and a broad fallback last.
+`composeStrategies` runs several strategies in order. It skips a strategy that returns `null`. After a strategy changes the list, it stops when the estimate is at or under `maxTokens`. Put the cheap strategy first and a broad fallback last.
 
 This example clears old tool output first. It drops old messages only when that is not enough:
 
