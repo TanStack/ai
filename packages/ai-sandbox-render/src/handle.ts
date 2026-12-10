@@ -145,10 +145,17 @@ function stopGroup(group: string): string {
   return `${GROUP_ALIVE}; kill -TERM -- -${group} 2>/dev/null; for i in $(seq 20); do tsai_alive ${group} || break; sleep 0.1; done; kill -KILL -- -${group} 2>/dev/null`
 }
 
+/** SIGKILL leftovers at once: the TERM grace would wait on ignored TERM. */
+function reapGroup(group: string): string {
+  return `kill -KILL -- -${group} 2>/dev/null`
+}
+
 /**
  * Job control gives the command its own group. The supervisor stops surviving
- * descendants before reporting exit. Publish the group atomically before
- * checking cancellation, so a kill either prevents startup or finds its group.
+ * descendants before reporting exit. A SIGKILL'd command (exit 137) reaps
+ * leftovers at once so kill('SIGKILL') does not wait out the TERM grace.
+ * Publish the group atomically before checking cancellation, so a kill either
+ * prevents startup or finds its group.
  */
 export function wrapCommand(
   command: string,
@@ -159,7 +166,7 @@ export function wrapCommand(
 ): string {
   const sourceStep = envFiles.map((file) => `. ${q(file)} && `).join('')
   const inner = `echo $$ > ${pgidFile}.tmp && mv -f ${pgidFile}.tmp ${pgidFile} || exit $?; [ ! -e ${pgidFile}.killed ] || exit 143; ${sourceStep}rm -f ${callEnvFile} && cd ${q(cwd)} && exec bash -c ${q(command)}`
-  const supervisor = `mkdir -p ${PGID_DIR} || exit $?; set -m; bash -c ${q(inner)} & tsai_group=$!; set +m; wait "$tsai_group" 2>/dev/null; tsai_status=$?; ${stopGroup('"$tsai_group"')}; rm -f ${pgidFile} ${pgidFile}.tmp ${callEnvFile} ${pgidFile}.killed; exit $tsai_status`
+  const supervisor = `mkdir -p ${PGID_DIR} || exit $?; set -m; bash -c ${q(inner)} & tsai_group=$!; set +m; wait "$tsai_group" 2>/dev/null; tsai_status=$?; if [ "$tsai_status" -eq 137 ]; then ${reapGroup('"$tsai_group"')}; else ${stopGroup('"$tsai_group"')}; fi; rm -f ${pgidFile} ${pgidFile}.tmp ${callEnvFile} ${pgidFile}.killed; exit $tsai_status`
   return `bash -c ${q(supervisor)}`
 }
 

@@ -270,6 +270,7 @@ const twoNotes = defineHarness({
 - A reasoning block with no signature (the crash cut it) is left out, because providers reject it. A partial with only such reasoning runs the model call again, with no note.
 - The input of a cut tool call is left out.
 - A crash before any answer text or finished reasoning runs the model call again, with no note.
+- Each note has `metadata: { tanstack: { synthetic: true } }`, like the note of a [`'continue'` retry](./turn-control#retry-model-errors), so a UI can hide it. `createSessionView` does not show it.
 - It also works after a [stop for a deploy](#stop-a-host-for-a-deploy).
 
 ## One host drives a thread

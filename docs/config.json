@@ -249,7 +249,7 @@
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-11-26"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Subagents",
@@ -1063,13 +1063,13 @@
           "label": "Motion Generation",
           "to": "media/motion-generation",
           "addedAt": "2026-11-19",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "3D Model Generation",
           "to": "media/3d-model-generation",
           "addedAt": "2026-11-18",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "3D Model Generation: Advanced",
@@ -1862,7 +1862,7 @@
           "label": "Anthropic",
           "to": "adapters/anthropic",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "Anthropic: Advanced",
@@ -1874,7 +1874,7 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Google Gemini: Advanced",
@@ -1969,12 +1969,14 @@
         {
           "label": "Meshy",
           "to": "adapters/meshy",
-          "addedAt": "2026-11-20"
+          "addedAt": "2026-11-20",
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Meshy: Advanced",
           "to": "adapters/meshy-advanced",
-          "addedAt": "2026-11-20"
+          "addedAt": "2026-11-20",
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Tripo",
@@ -2145,7 +2147,7 @@
           "label": "Upstash",
           "to": "community-adapters/upstash",
           "addedAt": "2026-09-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-08"
         }
       ]
     },

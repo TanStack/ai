@@ -835,6 +835,8 @@ export interface TanStackRunMetadata {
   errorType?: string
   /** On a `RUN_ERROR`. See `RunErrorEvent.requestId`. */
   requestId?: string
+  /** On a `RUN_ERROR`. See `RunErrorEvent.status`. */
+  status?: number
   state?: ToolOutputState
   /** Parsed `TOOL_CALL_END` input. Spec `TOOL_CALL_END` has no top-level `input`. */
   input?: unknown
@@ -1849,13 +1851,15 @@ export interface RunErrorEvent extends Pick<
   /**
    * How long the provider asks you to wait before a retry, in milliseconds.
    * Adapters read it from the `retry-after-ms` or `retry-after` header.
-   * `chat()` moves it to `metadata.tanstack.retryAfterMs`.
+   * `chat()` moves it to `metadata.tanstack.retryAfterMs`. A rejected
+   * `chat({ stream: false })` or `chat({ outputSchema })` copies it onto
+   * the thrown error.
    */
   retryAfterMs?: number
   /**
    * The provider's error type, for example `overloaded_error` or
-   * `rate_limit_exceeded`. `code` stays the HTTP status. A string of at most
-   * 128 characters. `chat()` moves it to `metadata.tanstack.errorType`.
+   * `rate_limit_exceeded`. A string of at most 128 characters.
+   * `chat()` moves it to `metadata.tanstack.errorType`.
    */
   errorType?: string
   /**
@@ -1864,6 +1868,14 @@ export interface RunErrorEvent extends Pick<
    * `chat()` moves it to `metadata.tanstack.requestId`.
    */
   requestId?: string
+  /**
+   * HTTP status of the provider response, for example `429`, when the SDK
+   * error has a numeric `status`. `code` is the provider code when the body
+   * has one, and the status only when it does not. `chat()` moves this to
+   * `metadata.tanstack.status`. A rejected `chat({ stream: false })` or
+   * `chat({ outputSchema })` copies it onto the thrown error.
+   */
+  status?: number
   metadata?: { tanstack?: TanStackRunMetadata } & Record<string, any>
 }
 
@@ -2950,6 +2962,7 @@ export type Model3dFormat =
  * - `'animation'`: an animated version of the mesh.
  * - `'texture'`: a texture image for the mesh.
  * - `'part'`: one part of a mesh that the provider split into parts.
+ * - `'low-poly'`: a low-poly copy of the mesh, made in the same job.
  *
  * @experimental 3D model generation is experimental and may change.
  */
@@ -2960,6 +2973,7 @@ export type Model3dFileRole =
   | 'animation'
   | 'texture'
   | 'part'
+  | 'low-poly'
 
 /**
  * Metadata for a {@link Model3dPart} in a media prompt.

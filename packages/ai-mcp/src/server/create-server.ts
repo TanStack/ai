@@ -200,6 +200,8 @@ type LegacySession = {
   server: McpServer
   owner: string | undefined
   lastUsed: number
+  /** Call when the client opened its GET stream. */
+  streamOpened: () => void
   // ponytail: the latest request's context. Two calls in flight on one
   // session share it; both belong to the same owner.
   context: Record<string, unknown> | undefined
@@ -361,7 +363,7 @@ export function createMCPServer<
               authInfo,
               context,
               onerror: options.onerror,
-              build: (appContext) =>
+              build: (appContext, clientStream) =>
                 buildMcpServer({
                   options,
                   resources,
@@ -372,6 +374,7 @@ export function createMCPServer<
                   hasTaskTool,
                   owner,
                   appContext,
+                  clientStream,
                 }),
             }),
           resume: (sessionId) =>
@@ -487,6 +490,7 @@ function buildMcpServer(input: {
   hasTaskTool: boolean
   owner: string | undefined
   appContext: AppContext
+  clientStream?: Promise<void>
 }) {
   const server = new McpServer(
     { name: input.options.name, version: input.options.version },
@@ -538,6 +542,7 @@ function registerServerTool(
     sessionless: boolean
     owner: string | undefined
     appContext: AppContext
+    clientStream?: Promise<void>
   },
 ) {
   // A task tool answers with a task handle, not with its output.
@@ -580,6 +585,7 @@ function registerServerTool(
         sdkCtx,
         input.options.sample,
         input.appContext,
+        input.clientStream,
       )
       try {
         const output = await runTool(tool, parsedArgs, ctx)
@@ -729,8 +735,18 @@ function toolCallContext(
   sdkCtx: ServerContext,
   sample: MCPServerOptions['sample'],
   appContext: AppContext,
+  clientStream: Promise<void> | undefined,
 ) {
   const authInfo = sdkCtx.http?.authInfo
+  // A request to the client goes on the GET stream of the session. The
+  // client opens that stream after initialize and does not wait for it, and
+  // the SDK drops a request when no stream is open. So wait for the stream.
+  // ponytail: a client that never opens the stream waits here with no end.
+  // Send the request on the stream of the tool call if such a client exists.
+  const onClientStream = async <T>(ask: () => Promise<T>) => {
+    await clientStream
+    return ask()
+  }
   const hooks =
     era === '2025'
       ? createServerToolContext({
@@ -740,7 +756,7 @@ function toolCallContext(
                 Promise.reject(
                   new Error(`ctx.context.requestInput ${sessionlessMessage}`),
                 )
-            : (request) => waitForInput(sdkCtx, request),
+            : (request) => onClientStream(() => waitForInput(sdkCtx, request)),
           clientSample: sessionless
             ? (request) =>
                 sample === undefined
@@ -748,7 +764,8 @@ function toolCallContext(
                       new Error(`ctx.context.sample ${sessionlessMessage}`),
                     )
                   : sample(request)
-            : (request) => askClientToSample(sdkCtx, request),
+            : (request) =>
+                onClientStream(() => askClientToSample(sdkCtx, request)),
           sample,
           authInfo,
         })
@@ -1068,9 +1085,11 @@ async function resumeLegacySession(
   }
   session.lastUsed = Date.now()
   session.context = caller.context
-  return session.transport.handleRequest(request, {
+  const response = await session.transport.handleRequest(request, {
     authInfo: caller.authInfo,
   })
+  if (request.method === 'GET' && response.ok) session.streamOpened()
+  return response
 }
 
 async function openLegacySession(
@@ -1081,15 +1100,20 @@ async function openLegacySession(
     authInfo: AuthInfo | undefined
     context: Record<string, unknown> | undefined
     onerror: ((error: Error) => void) | undefined
-    build: (appContext: AppContext) => McpServer
+    build: (appContext: AppContext, clientStream: Promise<void>) => McpServer
   },
 ) {
   // Before the session exists, the opening request's context applies.
   let session: LegacySession | undefined
   let server: McpServer
+  let streamOpened = () => {}
+  const clientStream = new Promise<void>((resolve) => {
+    streamOpened = resolve
+  })
   try {
-    server = input.build(() =>
-      session === undefined ? input.context : session.context,
+    server = input.build(
+      () => (session === undefined ? input.context : session.context),
+      clientStream,
     )
   } catch (error) {
     // `setup` runs in build. Answer the way the SDK does on the other paths.
@@ -1106,6 +1130,7 @@ async function openLegacySession(
         server,
         owner: input.owner,
         lastUsed: Date.now(),
+        streamOpened,
         context: input.context,
       }
       input.sessions.set(id, session)
