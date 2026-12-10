@@ -1066,6 +1066,78 @@ describe('createMCPServer', () => {
     ])
   })
 
+  it('keeps a spec 2025 input request until the client opens its GET stream', async () => {
+    const server = createMCPServer({
+      name: 'trips',
+      version: '1.0.0',
+      sessions: 'memory',
+      tools: [
+        toolDefinition({
+          name: 'ask',
+          description: 'Ask for a city',
+          inputSchema: z.object({}),
+        }).server<MCPToolContext>(async (_args, ctx) =>
+          String(await ctx.context.requestInput({ message: 'City?' })),
+        ),
+      ],
+    })
+    const post = (body: object, sessionId?: string) =>
+      server.fetch(
+        new Request(serverUrl, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            ...(sessionId === undefined
+              ? {}
+              : {
+                  'mcp-session-id': sessionId,
+                  'mcp-protocol-version': '2025-11-25',
+                }),
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', ...body }),
+        }),
+      )
+    const opened = await post({
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-11-25',
+        capabilities: { elicitation: { form: {} } },
+        clientInfo: { name: 'raw', version: '1.0.0' },
+      },
+    })
+    const sessionId = opened.headers.get('mcp-session-id')
+    if (sessionId === null) throw new Error('The server opened no session')
+    await post({ method: 'notifications/initialized' }, sessionId)
+
+    // The tool asks before the client has a GET stream.
+    void post(
+      { id: 2, method: 'tools/call', params: { name: 'ask', arguments: {} } },
+      sessionId,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const stream = await server.fetch(
+      new Request(serverUrl, {
+        headers: {
+          accept: 'text/event-stream',
+          'mcp-session-id': sessionId,
+          'mcp-protocol-version': '2025-11-25',
+        },
+      }),
+    )
+    if (stream.body === null) throw new Error('The GET stream has no body')
+    const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader()
+    let text = ''
+    while (!text.includes('elicitation/create')) {
+      const read = await reader.read()
+      if (read.done) break
+      text += read.value
+    }
+    await reader.cancel()
+    expect(text).toContain('"message":"City?"')
+  })
+
   it('handles spec 2025 declines, empty answers, and text-less samples', async () => {
     let answer: { action: 'accept' | 'decline' } = { action: 'decline' }
     const server = createMCPServer({

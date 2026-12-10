@@ -117,6 +117,19 @@ describe('Gemini chat({ reasoning }) request shape', () => {
     })
   })
 
+  it.each([
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-3.1-pro-preview-customtools',
+  ] as const)('sends thinkingLevel for %s', async (model) => {
+    expect(await thinkingConfig(model, on('high'))).toEqual({
+      includeThoughts: true,
+      thinkingLevel: 'HIGH',
+    })
+  })
+
   it('off on Gemini 2.5 Pro, which cannot stop thinking: the minimal budget', async () => {
     expect(await thinkingConfig('gemini-2.5-pro', on('off'))).toEqual({
       includeThoughts: true,

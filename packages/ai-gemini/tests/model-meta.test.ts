@@ -100,6 +100,39 @@ describe('Gemini Model Provider Options Type Assertions', () => {
     >().toEqualTypeOf<'low' | 'medium' | 'high'>()
   })
 
+  describe.each([
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-3.1-pro-preview-customtools',
+  ] as const)('%s', (model) => {
+    it('is registered with structured output and combined tools + schema', () => {
+      const adapter = createGeminiChat(model, 'test-key')
+      expect(GEMINI_MODELS).toContain(model)
+      expect(adapter.supportsCombinedToolsAndSchema()).toBe(true)
+      expectTypeOf<
+        GeminiChatModelProviderOptionsByName[typeof model]
+      >().toEqualTypeOf<BaseOptions & GeminiStructuredOutputOptions>()
+      expectTypeOf<
+        GeminiModelInputModalitiesByName[typeof model][number]
+      >().toEqualTypeOf<'text' | 'image' | 'video' | 'audio' | 'document'>()
+    })
+  })
+
+  describe.each([
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-3.1-pro-preview-customtools',
+  ] as const)('%s', (model) => {
+    it('reasons at low, medium and high', () => {
+      const adapter = createGeminiChat(model, 'test-key')
+      expectTypeOf<AdapterReasoning<typeof adapter>['levels']>().toEqualTypeOf<
+        'low' | 'medium' | 'high'
+      >()
+    })
+  })
+
   describe('Models WITH thinking support', () => {
     it('gemini-3.1-pro-preview should support its options', () => {
       type Model = 'gemini-3.1-pro-preview'

@@ -1805,7 +1805,7 @@ export class GeminiTextAdapter<
 
     // Native combined mode (issue #605): when the engine threads
     // `outputSchema` through TextOptions, the adapter declared
-    // `supportsCombinedToolsAndSchema` (Gemini 3 and Gemini 4). The schema is
+    // `supportsCombinedToolsAndSchema` (Gemini 3.x and Gemini 4). The schema is
     // already JSON Schema (pre-converted at the activity boundary). Wire
     // it into `config.responseSchema` + `responseMimeType: 'application/json'`
     // alongside any `tools` — the model emits function calls during the
@@ -1886,7 +1886,7 @@ export class GeminiTextAdapter<
   }
 
   /**
-   * Gemini 3 and Gemini 4 combine `tools` + `responseSchema` in a single
+   * Gemini 3.x and Gemini 4 natively combine `tools` + `responseSchema` in a single
    * streaming `generateContentStream` call (issue #605). Gemini 2.x is
    * documented as brittle for the combination and keeps the engine's
    * legacy finalization path.
