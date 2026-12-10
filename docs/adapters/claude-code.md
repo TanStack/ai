@@ -166,10 +166,7 @@ To learn more about sandboxes, see [Sandboxes](../sandbox/overview).
 
 Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. The event comes right after the `TOOL_CALL_RESULT` of the call that caused it.
 
-The value of the event has two fields:
-
-- `content`: the message as Claude Code sent it. It is a string or an array of content blocks.
-- `uuid`: the id of the message, when Claude Code sends one.
+The value of the event has one field, `content`: the message as Claude Code sent it. It is a string or an array of content blocks.
 
 The event goes to the client with the other custom events. The body of a Skill starts with the path of the Skill on the server. To keep it on the server, record the event in a middleware and drop it:
 

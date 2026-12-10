@@ -1143,7 +1143,7 @@ including the client `joinRun` side, is in `docs/sandbox/takeover.md`.
 
 - `claude-code.session-id` (CUSTOM) — resumable session id → pass back via
   `modelOptions.sessionId`.
-- `claude-code.synthetic-message` (CUSTOM): `{ uuid?, content }`, a message
+- `claude-code.synthetic-message` (CUSTOM): `{ content }`, a message
   Claude Code added itself (a loaded Skill's body), right after the result of
   the call that caused it. It reaches the client unless a middleware drops it.
 - `file.changed` (CUSTOM) — `{ path, diff }` working-tree diff after the run.

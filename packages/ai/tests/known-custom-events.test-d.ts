@@ -23,7 +23,6 @@ if (isSessionIdEvent(ev)) {
   expectTypeOf(ev.value).toEqualTypeOf<{ sessionId: string }>()
 }
 if (ev.name === 'claude-code.synthetic-message') {
-  expectTypeOf(ev.value.uuid).toEqualTypeOf<string | undefined>()
   expectTypeOf(ev.value.content).toEqualTypeOf<
     string | Array<{ type: string; [key: string]: unknown }>
   >()

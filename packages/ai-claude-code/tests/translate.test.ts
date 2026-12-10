@@ -330,7 +330,6 @@ describe('translateSdkStream', () => {
         type: 'user',
         message: { role: 'user', content: body },
         parent_tool_use_id: null,
-        uuid: 'uuid-skill-body',
         isSynthetic: true,
       },
       resultSuccess,
@@ -342,7 +341,7 @@ describe('translateSdkStream', () => {
     )
     expect(synthetic).toBe(resultIndex + 1)
     expect(chunks[synthetic]).toMatchObject({
-      value: { uuid: 'uuid-skill-body', content: body },
+      value: { content: body },
     })
     expect(chunks.filter((c) => c.type === 'TOOL_CALL_RESULT')).toHaveLength(1)
   })

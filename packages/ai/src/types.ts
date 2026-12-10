@@ -2102,7 +2102,6 @@ export interface SessionIdEvent extends CustomEvent {
 export interface ClaudeCodeSyntheticMessageEvent extends CustomEvent {
   name: 'claude-code.synthetic-message'
   value: {
-    uuid?: string
     content: string | Array<{ type: string; [key: string]: unknown }>
   }
 }

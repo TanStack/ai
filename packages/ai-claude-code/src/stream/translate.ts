@@ -422,10 +422,7 @@ export async function* translateSdkStream(
   function* handleUser(message: SdkUserMessage): Generator<AdapterYieldChunk> {
     const content = message.message.content
     if (message.isSynthetic === true) {
-      const value: ClaudeCodeSyntheticMessageEvent['value'] = {
-        ...(message.uuid !== undefined && { uuid: message.uuid }),
-        content,
-      }
+      const value: ClaudeCodeSyntheticMessageEvent['value'] = { content }
       yield {
         type: EventType.CUSTOM,
         model,
@@ -433,7 +430,6 @@ export async function* translateSdkStream(
         name: SYNTHETIC_MESSAGE_EVENT,
         value,
       }
-      return
     }
     if (typeof content === 'string') return
     for (const block of content) {

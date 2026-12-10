@@ -53,7 +53,6 @@ export interface SdkUserMessage {
     content: string | Array<SdkUserContentBlock>
   }
   parent_tool_use_id: string | null
-  uuid?: string
   /** Set on a message Claude Code added itself, such as a loaded Skill's body. */
   isSynthetic?: boolean
 }
