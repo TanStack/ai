@@ -66,8 +66,8 @@ The model is almost right, but the horns are too short. Regenerating it can chan
 import { generate3dModel } from '@tanstack/ai'
 import { meshy3dModel } from '@tanstack/ai-meshy'
 
-// An untextured Meshy model, for example from `text-to-3d` with
-// `should_texture: false`.
+// An untextured Meshy model, for example from `image-to-3d` with
+// `should_texture: false` and `ai_model: 'meshy-7.5'`.
 const meshJobId = 'your-mesh-task-id'
 
 const edited = await generate3dModel({

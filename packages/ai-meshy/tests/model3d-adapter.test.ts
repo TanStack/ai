@@ -338,6 +338,20 @@ describe('meshy3dModel create3dModelJob', () => {
     )
   })
 
+  it('retexture drops texture_prompt when a mesh, text, and one image are present', async () => {
+    const requests = await submit(
+      (config) => meshy3dModel('retexture', config),
+      [mesh(MESH_URL), text('gold leaf'), image(IMAGE_URL)],
+    )
+    expect(requests).toEqual(
+      post('/v2/retexture', {
+        texture_image_url: IMAGE_URL,
+        model_url: MESH_URL,
+        texture_model: 'meshy-7',
+      }),
+    )
+  })
+
   it.each([
     ['a url mesh to model_url', mesh(MESH_URL), { model_url: MESH_URL }],
     [
