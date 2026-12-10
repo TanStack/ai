@@ -25,6 +25,7 @@ import type {
   ChatMiddleware,
   ChatMiddlewareConfig,
   ChatMiddlewareContext,
+  ToolCallHookContext,
 } from '../activities/chat/middleware/types'
 import type {
   GenerationActivity,
@@ -553,6 +554,80 @@ export function otelMiddleware(
     span.end()
   }
 
+  const ensureToolSpan = (
+    ctx: ChatMiddlewareContext,
+    hookCtx: ToolCallHookContext,
+  ): { span: Span; toolName: string } | undefined => {
+    // A client tool runs in the client, not here, so it gets no
+    // execute_tool span. Middleware sees its input before dispatch.
+    if (hookCtx.tool && !hookCtx.tool.execute) return undefined
+    const state = stateByCtx.get(ctx)
+    if (!state) return undefined
+    const existing = state.toolSpans.get(hookCtx.toolCallId)
+    if (existing) return existing
+
+    const parent = state.currentIterationSpan ?? state.rootSpan
+    const info: OtelSpanInfo<'tool'> = {
+      kind: 'tool',
+      ctx,
+      toolName: hookCtx.toolName,
+      toolCallId: hookCtx.toolCallId,
+      iteration: state.iterationCount - 1,
+    }
+    const name =
+      safeCall('otel.spanNameFormatter', () => spanNameFormatter?.(info)) ??
+      `execute_tool ${hookCtx.toolName}`
+
+    const baseAttrs: Record<string, AttributeValue> = {
+      'gen_ai.operation.name': 'execute_tool',
+      'gen_ai.tool.name': hookCtx.toolName,
+      'gen_ai.tool.call.id': hookCtx.toolCallId,
+      'gen_ai.tool.type': 'function',
+    }
+    const baseOptions: SpanOptions = {
+      kind: SpanKind.INTERNAL,
+      attributes: baseAttrs,
+    }
+    const spanOptions =
+      safeCall('otel.onBeforeSpanStart', () =>
+        onBeforeSpanStart?.(info, baseOptions),
+      ) ?? baseOptions
+
+    const parentCtx = otelTrace.setSpan(otelContext.active(), parent)
+    let toolSpan!: Span
+    otelContext.with(parentCtx, () => {
+      toolSpan = tracer.startSpan(name, spanOptions, parentCtx)
+    })
+
+    const enriched = safeCall('otel.attributeEnricher', () =>
+      attributeEnricher?.(info),
+    )
+    if (enriched) toolSpan.setAttributes(enriched)
+
+    // Stamp the tool args onto the tool span so backends that render an
+    // input panel per span (e.g. PostHog) have something to show.
+    if (captureContent) {
+      const argsBody =
+        typeof hookCtx.args === 'string'
+          ? hookCtx.args
+          : (safeCall('otel.serializeToolArgs', () =>
+              JSON.stringify(hookCtx.args ?? null),
+            ) ?? '[unserializable_tool_args]')
+      const redactedArgs = redactContent(argsBody)
+      toolSpan.setAttribute('gen_ai.tool.call.arguments', redactedArgs)
+      const toolInputJson = JSON.stringify([
+        { role: 'tool', content: redactedArgs },
+      ])
+      toolSpan.setAttribute('gen_ai.input.messages', toolInputJson)
+      // Langfuse-native (highest priority in Langfuse mapping).
+      toolSpan.setAttribute('langfuse.observation.input', toolInputJson)
+    }
+
+    const entry = { span: toolSpan, toolName: hookCtx.toolName }
+    state.toolSpans.set(hookCtx.toolCallId, entry)
+    return entry
+  }
+
   return {
     name: 'otel',
 
@@ -932,80 +1007,15 @@ export function otelMiddleware(
 
     onBeforeToolCall(ctx, hookCtx) {
       safeCall('otel.onBeforeToolCall', () => {
-        // A client tool runs in the client, not here, so it gets no
-        // execute_tool span. Middleware sees its input before dispatch.
-        if (hookCtx.tool && !hookCtx.tool.execute) return
-        const state = stateByCtx.get(ctx)
-        if (!state) return
-        const parent = state.currentIterationSpan ?? state.rootSpan
-
-        const info: OtelSpanInfo<'tool'> = {
-          kind: 'tool',
-          ctx,
-          toolName: hookCtx.toolName,
-          toolCallId: hookCtx.toolCallId,
-          iteration: state.iterationCount - 1,
-        }
-        const name =
-          safeCall('otel.spanNameFormatter', () => spanNameFormatter?.(info)) ??
-          `execute_tool ${hookCtx.toolName}`
-
-        const baseAttrs: Record<string, AttributeValue> = {
-          'gen_ai.operation.name': 'execute_tool',
-          'gen_ai.tool.name': hookCtx.toolName,
-          'gen_ai.tool.call.id': hookCtx.toolCallId,
-          'gen_ai.tool.type': 'function',
-        }
-        const baseOptions: SpanOptions = {
-          kind: SpanKind.INTERNAL,
-          attributes: baseAttrs,
-        }
-        const spanOptions =
-          safeCall('otel.onBeforeSpanStart', () =>
-            onBeforeSpanStart?.(info, baseOptions),
-          ) ?? baseOptions
-
-        const parentCtx = otelTrace.setSpan(otelContext.active(), parent)
-        let toolSpan!: Span
-        otelContext.with(parentCtx, () => {
-          toolSpan = tracer.startSpan(name, spanOptions, parentCtx)
-        })
-
-        const enriched = safeCall('otel.attributeEnricher', () =>
-          attributeEnricher?.(info),
-        )
-        if (enriched) toolSpan.setAttributes(enriched)
-
-        // Stamp the tool args onto the tool span so backends that render an
-        // input panel per span (e.g. PostHog) have something to show.
-        if (captureContent) {
-          const argsBody =
-            typeof hookCtx.args === 'string'
-              ? hookCtx.args
-              : (safeCall('otel.serializeToolArgs', () =>
-                  JSON.stringify(hookCtx.args ?? null),
-                ) ?? '[unserializable_tool_args]')
-          const redactedArgs = redactContent(argsBody)
-          toolSpan.setAttribute('gen_ai.tool.call.arguments', redactedArgs)
-          const toolInputJson = JSON.stringify([
-            { role: 'tool', content: redactedArgs },
-          ])
-          toolSpan.setAttribute('gen_ai.input.messages', toolInputJson)
-          // Langfuse-native (highest priority in Langfuse mapping).
-          toolSpan.setAttribute('langfuse.observation.input', toolInputJson)
-        }
-
-        state.toolSpans.set(hookCtx.toolCallId, {
-          span: toolSpan,
-          toolName: hookCtx.toolName,
-        })
+        ensureToolSpan(ctx, hookCtx)
       })
       return undefined
     },
 
     wrapToolCall(ctx, hookCtx, next) {
-      const state = stateByCtx.get(ctx)
-      const entry = state?.toolSpans.get(hookCtx.toolCallId)
+      const entry = safeCall('otel.wrapToolCall', () =>
+        ensureToolSpan(ctx, hookCtx),
+      )
       if (!entry) return next()
       const activeCtx = otelTrace.setSpan(otelContext.active(), entry.span)
       return otelContext.with(activeCtx, next)

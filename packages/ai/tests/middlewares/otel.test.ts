@@ -2083,4 +2083,64 @@ describe('otelMiddleware — semconv & active span propagation', () => {
 
     expect(seenFetchParentSpanIds).toEqual([iterSpan!.spanContext().spanId])
   })
+
+  it('creates and activates execute_tool span even when an earlier middleware returns transformArgs', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const seenReceiverNames: Array<string | undefined> = []
+
+    const argTransformer: ChatMiddleware = {
+      name: 'arg-transformer',
+      onBeforeToolCall: (_ctx, hookCtx) => ({
+        type: 'transformArgs',
+        args: { ...(hookCtx.args as Record<string, unknown>), extra: true },
+      }),
+      wrapToolCall(_ctx, _hookCtx, next) {
+        seenReceiverNames.push(this.name)
+        return next()
+      },
+    }
+
+    const lookup = serverTool('lookup', async (args: unknown) => {
+      const dbSpan = tracer.startSpan('db.query', {}, otelContext.active())
+      dbSpan.end()
+      return args
+    })
+
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('tc-tx', 'lookup'),
+          ev.toolArgs('tc-tx', '{"q":"abc"}'),
+          ev.toolEnd('tc-tx'),
+          ev.runFinished('tool_calls'),
+        ],
+        [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+      ],
+    })
+
+    await chat({
+      threadId: 'conv-tx',
+      adapter,
+      messages: [{ role: 'user', content: 'Look up' }],
+      tools: [lookup],
+      middleware: [
+        argTransformer,
+        otelMiddleware({ tracer, captureContent: true }),
+      ],
+      stream: false,
+    })
+
+    expect(seenReceiverNames).toEqual(['arg-transformer'])
+    const toolSpan = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-tx',
+    )
+    expect(toolSpan).toBeDefined()
+    expect(toolSpan!.ended).toBe(true)
+    expect(toolSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
+      '{"q":"abc","extra":true}',
+    )
+    const dbSpan = spans.find((s) => s.name === 'db.query')
+    expect(dbSpan?.parent).toBe(toolSpan)
+  })
 })

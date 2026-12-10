@@ -645,7 +645,7 @@ export class MiddlewareRunner<
       const wrap = mw?.wrapToolCall
       if (!wrap) continue
       const next = runner
-      runner = () => wrap(ctx, hookCtx, next)
+      runner = () => wrap.call(mw, ctx, hookCtx, next)
     }
     return runner()
   }
