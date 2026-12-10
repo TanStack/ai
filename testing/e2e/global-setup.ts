@@ -51,6 +51,10 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  // Transcription uploads: answers with the name and type of the uploaded
+  // file as the transcript text, so a spec can check how an adapter names a
+  // Blob or a data URL on the wire.
+  mock.mount('/transcription-file-name', transcriptionFileNameMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -2001,6 +2005,35 @@ function cartesiaSTTMount(): Mountable {
           duration: 2.4,
         }),
       )
+      return true
+    },
+  }
+}
+
+/** Answer a transcription upload with the name and type of its file. */
+function transcriptionFileNameMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith('/audio/transcriptions')
+      ) {
+        return false
+      }
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      }).formData()
+      const file = form.get('file')
+      res.setHeader('Content-Type', 'application/json')
+      if (!(file instanceof File)) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: 'No file' }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
       return true
     },
   }

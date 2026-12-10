@@ -9,9 +9,11 @@ import { createOpenaiTranscription } from '@tanstack/ai-openai'
  *
  * POST /api/transcription-file-name-wire/run transcribes a few recordings
  * with the OpenAI, Groq, and Lovable adapters. Each adapter's `baseURL` is
- * this same route, whose `upstream/audio/transcriptions` answers with the
- * name and type of the uploaded file as the transcript text.
+ * the aimock `/transcription-file-name` mount, which answers with the name
+ * and type of the uploaded file as the transcript text.
  */
+
+const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
 
 const bytes = Uint8Array.from([1, 2, 3])
 
@@ -24,15 +26,8 @@ const recordings = {
 export const Route = createFileRoute('/api/transcription-file-name-wire/$')({
   server: {
     handlers: {
-      POST: async ({ request, params }) => {
+      POST: async ({ params }) => {
         const path = params._splat ?? ''
-        if (path === 'upstream/audio/transcriptions') {
-          const file = (await request.formData()).get('file')
-          if (!(file instanceof File)) {
-            return Response.json({ error: 'No file' }, { status: 400 })
-          }
-          return Response.json({ text: `${file.name} ${file.type}` })
-        }
         if (path !== 'run') {
           return Response.json(
             { error: `Unknown path ${path}` },
@@ -40,7 +35,7 @@ export const Route = createFileRoute('/api/transcription-file-name-wire/$')({
           )
         }
 
-        const baseURL = `${new URL(request.url).origin}/api/transcription-file-name-wire/upstream`
+        const baseURL = `${LLMOCK_DEFAULT_BASE}/transcription-file-name`
         type Audio = string | Blob
         const transcribers: Record<string, (audio: Audio) => Promise<string>> =
           {
