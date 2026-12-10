@@ -554,6 +554,24 @@ export function otelMiddleware(
     span.end()
   }
 
+  const stampToolInput = (toolSpan: Span, args: unknown): void => {
+    if (!captureContent) return
+    const argsBody =
+      typeof args === 'string'
+        ? args
+        : (safeCall('otel.serializeToolArgs', () =>
+            JSON.stringify(args ?? null),
+          ) ?? '[unserializable_tool_args]')
+    const redactedArgs = redactContent(argsBody)
+    toolSpan.setAttribute('gen_ai.tool.call.arguments', redactedArgs)
+    const toolInputJson = JSON.stringify([
+      { role: 'tool', content: redactedArgs },
+    ])
+    toolSpan.setAttribute('gen_ai.input.messages', toolInputJson)
+    // Langfuse-native (highest priority in Langfuse mapping).
+    toolSpan.setAttribute('langfuse.observation.input', toolInputJson)
+  }
+
   const ensureToolSpan = (
     ctx: ChatMiddlewareContext,
     hookCtx: ToolCallHookContext,
@@ -564,7 +582,10 @@ export function otelMiddleware(
     const state = stateByCtx.get(ctx)
     if (!state) return undefined
     const existing = state.toolSpans.get(hookCtx.toolCallId)
-    if (existing) return existing
+    if (existing) {
+      stampToolInput(existing.span, hookCtx.args)
+      return existing
+    }
 
     const parent = state.currentIterationSpan ?? state.rootSpan
     const info: OtelSpanInfo<'tool'> = {
@@ -606,22 +627,7 @@ export function otelMiddleware(
 
     // Stamp the tool args onto the tool span so backends that render an
     // input panel per span (e.g. PostHog) have something to show.
-    if (captureContent) {
-      const argsBody =
-        typeof hookCtx.args === 'string'
-          ? hookCtx.args
-          : (safeCall('otel.serializeToolArgs', () =>
-              JSON.stringify(hookCtx.args ?? null),
-            ) ?? '[unserializable_tool_args]')
-      const redactedArgs = redactContent(argsBody)
-      toolSpan.setAttribute('gen_ai.tool.call.arguments', redactedArgs)
-      const toolInputJson = JSON.stringify([
-        { role: 'tool', content: redactedArgs },
-      ])
-      toolSpan.setAttribute('gen_ai.input.messages', toolInputJson)
-      // Langfuse-native (highest priority in Langfuse mapping).
-      toolSpan.setAttribute('langfuse.observation.input', toolInputJson)
-    }
+    stampToolInput(toolSpan, hookCtx.args)
 
     const entry = { span: toolSpan, toolName: hookCtx.toolName }
     state.toolSpans.set(hookCtx.toolCallId, entry)

@@ -2143,4 +2143,58 @@ describe('otelMiddleware — semconv & active span propagation', () => {
     const dbSpan = spans.find((s) => s.name === 'db.query')
     expect(dbSpan?.parent).toBe(toolSpan)
   })
+
+  it('refreshes captured tool input attributes when a later middleware transforms arguments', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const argTransformer: ChatMiddleware = {
+      name: 'late-arg-transformer',
+      onBeforeToolCall: (_ctx, hookCtx) => ({
+        type: 'transformArgs',
+        args: { ...(hookCtx.args as Record<string, unknown>), extra: true },
+      }),
+    }
+
+    const lookup = serverTool('lookup', async (args: unknown) => args)
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('tc-late', 'lookup'),
+          ev.toolArgs('tc-late', '{"q":"abc"}'),
+          ev.toolEnd('tc-late'),
+          ev.runFinished('tool_calls'),
+        ],
+        [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+      ],
+    })
+
+    await chat({
+      threadId: 'conv-late-tx',
+      adapter,
+      messages: [{ role: 'user', content: 'Look up' }],
+      tools: [lookup],
+      middleware: [
+        otelMiddleware({
+          tracer,
+          captureContent: true,
+          redact: (s) => s.replace(/abc/g, '[REDACTED]'),
+        }),
+        argTransformer,
+      ],
+      stream: false,
+    })
+
+    const toolSpan = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-late',
+    )
+    expect(toolSpan).toBeDefined()
+    expect(toolSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
+      '{"q":"[REDACTED]","extra":true}',
+    )
+    expect(toolSpan!.attributes['gen_ai.input.messages']).toBe(
+      JSON.stringify([
+        { role: 'tool', content: '{"q":"[REDACTED]","extra":true}' },
+      ]),
+    )
+  })
 })
