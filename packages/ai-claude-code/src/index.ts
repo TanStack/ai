@@ -16,7 +16,6 @@ export {
 } from './stream/translate'
 export type {
   ClaudeCodeProviderUsageDetails,
-  ClaudeCodeSyntheticMessage,
   TranslateContext,
 } from './stream/translate'
 export type { AgentSdkMessage } from './stream/sdk-types'

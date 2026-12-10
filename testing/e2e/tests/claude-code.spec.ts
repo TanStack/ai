@@ -15,7 +15,7 @@
 import { expect, test } from '@playwright/test'
 import { chat } from '@tanstack/ai'
 import { claudeCodeText } from '@tanstack/ai-claude-code'
-import { defineSandbox, withSandbox } from '@tanstack/ai-sandbox'
+import { defineSandbox, fileSkill, withSandbox } from '@tanstack/ai-sandbox'
 import { localProcessSandbox } from '@tanstack/ai-sandbox-local-process'
 import type {
   StreamChunk,
@@ -37,6 +37,25 @@ const sandbox = defineSandbox({
   workspace: {
     source: { type: 'none' },
     instructions: 'Claude Code streaming smoke test workspace.',
+  },
+  lifecycle: { reuse: 'none', snapshot: 'none', destroyOnComplete: true },
+  fileEvents: false,
+})
+
+const SKILL_MARK = 'SKILL-BODY-7731'
+
+const skillSandbox = defineSandbox({
+  id: 'claude-code-e2e-skill',
+  provider: localProcessSandbox(),
+  workspace: {
+    source: { type: 'none' },
+    instructions: 'Claude Code Skill smoke test workspace.',
+    skills: [
+      fileSkill({
+        path: '.claude/skills/probe/SKILL.md',
+        content: `---\nname: probe\ndescription: Probe skill. Load it when asked.\n---\n\n${SKILL_MARK}: reply with the word ok.\n`,
+      }),
+    ],
   },
   lifecycle: { reuse: 'none', snapshot: 'none', destroyOnComplete: true },
   fileEvents: false,
@@ -98,6 +117,46 @@ test.describe('claude-code harness (gated live smoke)', () => {
       .map((chunk) => (chunk as { delta?: string }).delta ?? '')
       .join('')
     expect(text.toLowerCase()).toContain('pong')
+  })
+
+  test('sends a loaded Skill body as a synthetic-message event after its result', async () => {
+    test.setTimeout(180_000)
+
+    const chunks: Array<StreamChunk> = []
+    const stream = chat({
+      adapter: claudeCodeText('haiku', {
+        maxTurns: 3,
+        allowedTools: ['Skill'],
+        disallowedTools: ['Bash', 'Write', 'Edit'],
+      }),
+      middleware: [withSandbox(skillSandbox)],
+      threadId: 'thread-claude-code-skill',
+      messages: [
+        {
+          role: 'user',
+          content:
+            'Load the Skill named probe with the Skill tool, then follow it.',
+        },
+      ],
+    })
+
+    for await (const chunk of stream) chunks.push(chunk)
+
+    const start = chunks
+      .filter(isToolCallStart)
+      .find((chunk) => chunk.toolCallName === 'Skill')
+    expect(start).toBeDefined()
+    const resultIndex = chunks.findIndex(
+      (chunk) =>
+        chunk.type === 'TOOL_CALL_RESULT' &&
+        chunk.toolCallId === start?.toolCallId,
+    )
+    const synthetic = chunks[resultIndex + 1]
+    expect(
+      synthetic?.type === 'CUSTOM' &&
+        synthetic.name === 'claude-code.synthetic-message' &&
+        JSON.stringify(synthetic.value.content),
+    ).toContain(SKILL_MARK)
   })
 
   test('streams tool-call argument deltas', async () => {

@@ -4,7 +4,11 @@ import {
   structuredOutputCompleteChunk,
   structuredOutputStartChunk,
 } from '@tanstack/ai/adapter-internals'
-import type { AdapterYieldChunk, TokenUsage } from '@tanstack/ai'
+import type {
+  AdapterYieldChunk,
+  ClaudeCodeSyntheticMessageEvent,
+  TokenUsage,
+} from '@tanstack/ai'
 import type {
   AgentSdkMessage,
   SdkAssistantMessage,
@@ -26,12 +30,6 @@ export const SESSION_ID_EVENT = 'claude-code.session-id'
  * caused it. The model reads it, so it belongs in any record of the run.
  */
 export const SYNTHETIC_MESSAGE_EVENT = 'claude-code.synthetic-message'
-
-/** Value of a {@link SYNTHETIC_MESSAGE_EVENT} event. */
-export type ClaudeCodeSyntheticMessage = {
-  uuid?: string
-  content: SdkUserMessage['message']['content']
-}
 
 /** Server name used for bridged TanStack tools (model sees `mcp__tanstack__<name>`). */
 export const BRIDGED_MCP_SERVER_NAME = 'tanstack'
@@ -424,7 +422,7 @@ export async function* translateSdkStream(
   function* handleUser(message: SdkUserMessage): Generator<AdapterYieldChunk> {
     const content = message.message.content
     if (message.isSynthetic === true) {
-      const value: ClaudeCodeSyntheticMessage = {
+      const value: ClaudeCodeSyntheticMessageEvent['value'] = {
         ...(message.uuid !== undefined && { uuid: message.uuid }),
         content,
       }

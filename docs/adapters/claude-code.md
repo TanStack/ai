@@ -162,9 +162,36 @@ Ask it "Fix the failing test in utils.test.ts". You see the agent's text, plus a
 
 To learn more about sandboxes, see [Sandboxes](../sandbox/overview).
 
-## Messages Claude Code adds
+## Record the text Claude Code adds
 
-Claude Code adds some messages to the conversation itself. When the model loads a Skill, the Skill's body reaches the model as such a message, after the Skill call's result. The adapter sends each one as a custom event named `claude-code.synthetic-message`, right after that `TOOL_CALL_RESULT`. Its value is the message's `uuid` and `content` as the CLI sent them. Record it when you need everything the model read.
+Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. The event comes right after the `TOOL_CALL_RESULT` of the call that caused it.
+
+The value of the event has two fields:
+
+- `content`: the message as Claude Code sent it. It is a string or an array of content blocks.
+- `uuid`: the id of the message, when Claude Code sends one.
+
+The event goes to the client with the other custom events. The body of a Skill starts with the path of the Skill on the server. To keep it on the server, record the event in a middleware and drop it:
+
+```ts
+import type { ChatMiddleware } from "@tanstack/ai";
+
+const recordSkillText: ChatMiddleware = {
+  name: "record-skill-text",
+  onChunk: (_ctx, chunk) => {
+    if (
+      chunk.type === "CUSTOM" &&
+      chunk.name === "claude-code.synthetic-message"
+    ) {
+      console.log(chunk.value.content);
+      return null;
+    }
+    return chunk;
+  },
+};
+```
+
+Add `recordSkillText` to `middleware`, after `withSandbox(sandbox)`. Your log now has the text of each Skill the model loaded.
 
 ## Resume a session
 

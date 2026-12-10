@@ -2094,6 +2094,18 @@ export interface SessionIdEvent extends CustomEvent {
   name: `${string}.session-id`
   value: { sessionId: string }
 }
+/**
+ * A message Claude Code added to the conversation itself, such as the body of
+ * a Skill the model loaded. It follows the TOOL_CALL_RESULT of the call that
+ * caused it. `content` is the message content as the CLI sent it.
+ */
+export interface ClaudeCodeSyntheticMessageEvent extends CustomEvent {
+  name: 'claude-code.synthetic-message'
+  value: {
+    uuid?: string
+    content: string | Array<{ type: string; [key: string]: unknown }>
+  }
+}
 
 // ── Code-mode events ────────────────────────────────────────────────────────
 export interface CodeModeExecutionStartedEvent extends CustomEvent {
@@ -2155,6 +2167,7 @@ export type KnownCustomEvent =
   | SandboxResumedEvent
   | FileChangedEvent
   | SessionIdEvent
+  | ClaudeCodeSyntheticMessageEvent
   | CodeModeExecutionStartedEvent
   | CodeModeConsoleEvent
   | CodeModeExternalCallEvent
