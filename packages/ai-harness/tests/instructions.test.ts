@@ -266,4 +266,88 @@ describe('projectInstructions', () => {
       [],
     ])
   })
+
+  it('adds a nested instruction file to a write in its folder, once', async () => {
+    await put('project/AGENTS.md', 'Root rule.')
+    await put('project/src/AGENTS.md', 'Src rule.')
+    const { adapter, calls } = mockAdapter([
+      // The model creates a file in src/ without reading anything there.
+      () => toolCall('write_file', { path: 'src/new.ts', content: 'x' }, 'c1'),
+      () => toolCall('read_file', { path: 'src/new.ts' }, 'c2'),
+      () => text('done'),
+    ])
+    const { host, session } = await open(adapter, [
+      workspaceTools({ root }),
+      projectInstructions({ root, env: false }),
+    ])
+
+    await session.send('write')
+    await host.close()
+
+    const messages: Array<ModelMessage> = calls[2].messages
+    const [written, read] = messages
+      .filter((message) => message.role === 'tool')
+      .map((message) => String(message.content))
+    expect(written).toContain('Instructions from src/AGENTS.md:\nSrc rule.')
+    expect(read).not.toContain('Src rule.')
+  })
+
+  it('gives the whole nested instruction file after the model edited a part of it', async () => {
+    await put('project/AGENTS.md', 'Root rule.')
+    await put('project/src/AGENTS.md', 'Src rule one.\nSrc rule two.')
+    await put('project/src/a.ts', 'x')
+    const { adapter, calls } = mockAdapter([
+      // The model edits one line of src/AGENTS.md without reading it.
+      () =>
+        toolCall(
+          'edit_file',
+          { path: 'src/AGENTS.md', old: 'Src rule two.', new: 'Src rule 2.' },
+          'c1',
+        ),
+      () => toolCall('read_file', { path: 'src/a.ts' }, 'c2'),
+      () => text('done'),
+    ])
+    const { host, session } = await open(adapter, [
+      workspaceTools({ root }),
+      projectInstructions({ root, env: false }),
+    ])
+
+    await session.send('edit')
+    await host.close()
+
+    const messages: Array<ModelMessage> = calls[2].messages
+    const [, read] = messages
+      .filter((message) => message.role === 'tool')
+      .map((message) => String(message.content))
+    expect(read).toContain(
+      'Instructions from src/AGENTS.md:\nSrc rule one.\nSrc rule 2.',
+    )
+  })
+
+  it('adds a nested instruction file once to writes that run at the same time', async () => {
+    await put('project/AGENTS.md', 'Root rule.')
+    await put('project/src/AGENTS.md', 'Src rule.')
+    const [start, a] = [
+      toolCall('write_file', { path: 'src/a.ts', content: 'a' }, 'c1'),
+      toolCall('write_file', { path: 'src/b.ts', content: 'b' }, 'c2'),
+    ]
+    const { adapter, calls } = mockAdapter([
+      // One reply with both writes, which run in parallel.
+      () => [...start.slice(0, -1), ...a.slice(1)],
+      () => text('done'),
+    ])
+    const { host, session } = await open(adapter, [
+      workspaceTools({ root }),
+      projectInstructions({ root, env: false }),
+    ])
+
+    await session.send('write')
+    await host.close()
+
+    const messages: Array<ModelMessage> = calls[1].messages
+    const notes = messages
+      .filter((message) => message.role === 'tool')
+      .filter((message) => String(message.content).includes('Src rule.'))
+    expect(notes).toHaveLength(1)
+  })
 })

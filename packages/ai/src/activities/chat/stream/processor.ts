@@ -239,6 +239,15 @@ function interruptBatchHasGeneric(interrupts: Array<Interrupt>): boolean {
  * @see docs/chat-architecture.md#streamprocessor-internal-state — State field reference
  * @see docs/chat-architecture.md#adapter-contract — What this class expects from adapters
  */
+/** Where a reasoning message started, for a signature that arrives late. */
+interface ReasoningStart {
+  messageId: string | null
+  index: number
+  seq: number
+  /** Set when the start had no message: the message ids that existed then. */
+  knownIds?: Set<string>
+}
+
 export class StreamProcessor {
   private readonly chunkStrategy: ChunkStrategy
   private readonly events: StreamProcessorEvents
@@ -281,6 +290,10 @@ export class StreamProcessor {
     string,
     { messageId: string; stepId: string }
   >()
+  // Reasoning message id to the part count of its message when the reasoning
+  // started. A late signature of a step with no text goes back there.
+  private readonly reasoningStarts = new Map<string, ReasoningStart>()
+  private reasoningStartSeq = 0
   // Tool calls started since a RUN_STARTED that found no other run active, in
   // order. A success RUN_FINISHED hands the unanswered ones to the client.
   private runToolCallIds: Array<string> = []
@@ -646,6 +659,7 @@ export class StreamProcessor {
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
     this.thinkingOwners.clear()
+    this.reasoningStarts.clear()
     this.openChunk = null
     this.childProcessors.clear()
     this.childToolCalls.clear()
@@ -808,6 +822,15 @@ export class StreamProcessor {
         // A new reasoning message starts a new thinking step.
         const current = target.id ? this.getMessageState(target.id) : undefined
         if (current) current.currentThinkingStepId = null
+        this.reasoningStarts.set(start.messageId, {
+          messageId: target.id,
+          index:
+            this.messages.find((m) => m.id === target.id)?.parts.length ?? 0,
+          seq: this.reasoningStartSeq++,
+          ...(target.id === null && {
+            knownIds: new Set(this.messages.map((m) => m.id)),
+          }),
+        })
         // No metadata: do not create an empty assistant row.
         if (start.metadata == null) break
         const { messageId } = this.ensureAssistantMessage(
@@ -1640,7 +1663,28 @@ export class StreamProcessor {
     return true
   }
 
-  private renameMessage(fromId: string, toId: string): void {
+  /**
+   * A step went in at `index`. Move the saved starts after it one place on.
+   * A start at the same index that came later also moves.
+   */
+  private shiftReasoningStarts(
+    messageId: string,
+    index: number,
+    seq: number,
+  ): void {
+    for (const start of this.reasoningStarts.values()) {
+      if (start.messageId !== null && start.messageId !== messageId) continue
+      if (start.index > index || (start.index === index && start.seq > seq)) {
+        start.index += 1
+      }
+    }
+  }
+
+  /**
+   * @param partOffset Parts that `toId` already had before the parts of
+   * `fromId` were added to it.
+   */
+  private renameMessage(fromId: string, toId: string, partOffset = 0): void {
     // Update the message's ID in the messages array
     this.messages = this.messages.map((msg) =>
       msg.id === fromId ? { ...msg, id: toId } : msg,
@@ -1689,6 +1733,12 @@ export class StreamProcessor {
     for (const [key, owner] of this.thinkingOwners) {
       if (owner.messageId === fromId) {
         this.thinkingOwners.set(key, { messageId: toId, stepId: owner.stepId })
+      }
+    }
+    for (const start of this.reasoningStarts.values()) {
+      if (start.messageId === fromId) {
+        start.messageId = toId
+        start.index += partOffset
       }
     }
   }
@@ -1831,7 +1881,12 @@ export class StreamProcessor {
   private handleMessagesSnapshotEvent(
     chunk: Extract<StreamChunk, { type: 'MESSAGES_SNAPSHOT' }>,
   ): void {
-    this.resetStreamState()
+    // A snapshot replaces the transcript. With no run open (a late join)
+    // it also clears stream state. During a run, RUN_STARTED and
+    // RUN_FINISHED own that state: clearing it drops the following
+    // RUN_FINISHED (#2391).
+    const duringRun = this.activeRuns.size > 0
+    if (!duringRun) this.resetStreamState()
     // Normalize AG-UI snapshot messages to UIMessage[] so every message has a
     // `parts` array. AG-UI messages carry `content` but no `parts`, so casting
     // them directly to UIMessage[] is unsafe and causes "Cannot read properties
@@ -1866,7 +1921,51 @@ export class StreamProcessor {
       prevMessages,
       this.attachSnapshotSubagents(reconciled, top, groups, prevMessages),
     )
+    if (duringRun) this.retainRunStateForSnapshot(this.messages)
     this.emitMessagesChange()
+  }
+
+  /**
+   * Drop per-message stream state for rows the snapshot removed.
+   * Keep `activeRuns` and the message ids that are still present.
+   */
+  private retainRunStateForSnapshot(messages: Array<UIMessage>): void {
+    const kept = new Set(messages.map((message) => message.id))
+    for (const id of this.messageStates.keys()) {
+      if (!kept.has(id)) this.messageStates.delete(id)
+    }
+    for (const [toolCallId, messageId] of this.toolCallToMessage) {
+      if (!kept.has(messageId)) this.toolCallToMessage.delete(toolCallId)
+    }
+    for (const id of this.activeMessageIds) {
+      if (!kept.has(id)) this.activeMessageIds.delete(id)
+    }
+    for (const id of this.structuredMessageIds) {
+      if (!kept.has(id)) this.structuredMessageIds.delete(id)
+    }
+    for (const id of this.structuredOutputUpdateBatches.keys()) {
+      if (!kept.has(id)) this.structuredOutputUpdateBatches.delete(id)
+    }
+    for (const ids of this.callMessageIds.values()) {
+      for (const id of ids) if (!kept.has(id)) ids.delete(id)
+    }
+    for (const id of this.unassignedCallMessageIds) {
+      if (!kept.has(id)) this.unassignedCallMessageIds.delete(id)
+    }
+    for (const id of this.sealedMessageIds) {
+      if (!kept.has(id)) this.sealedMessageIds.delete(id)
+    }
+    if (this.pendingManualMessageId && !kept.has(this.pendingManualMessageId)) {
+      this.pendingManualMessageId = null
+    }
+    for (const [key, owner] of this.thinkingOwners) {
+      if (!kept.has(owner.messageId)) this.thinkingOwners.delete(key)
+    }
+    for (const [id, start] of this.reasoningStarts) {
+      if (start.messageId && !kept.has(start.messageId)) {
+        this.reasoningStarts.delete(id)
+      }
+    }
   }
 
   /**
@@ -2434,7 +2533,7 @@ export class StreamProcessor {
               ? { ...m, parts: [...m.parts, ...placeholder.parts] }
               : m,
           )
-        this.renameMessage(pendingId, parentId)
+        this.renameMessage(pendingId, parentId, parent.parts.length)
       }
     }
 
@@ -3096,22 +3195,49 @@ export class StreamProcessor {
       target.id ?? undefined,
       !target.create,
     )
-    const stepId = state.currentThinkingStepId ?? chunk.entityId
+    const stepId =
+      state.currentThinkingStepId !== null &&
+      state.currentThinkingStepId !== chunk.entityId
+        ? chunk.entityId
+        : (state.currentThinkingStepId ?? chunk.entityId)
     this.rememberThinking(messageId, stepId, chunk.entityId)
     this.mergeMessageMetadata(messageId, chunk.metadata)
     state.thinkingStepSignatures.set(stepId, encryptedValue)
     const content = state.thinkingSteps.get(stepId) ?? ''
+    // A new step from a signature has no text. Put it where its reasoning
+    // message started, not after the parts that arrived since.
+    // A start with no message yet came before every part of a message made
+    // after it. A message that existed already keeps its parts first.
+    let start: ReasoningStart | undefined
     if (!state.thinkingSteps.has(stepId)) {
       state.thinkingSteps.set(stepId, content)
       state.thinkingStepOrder.push(stepId)
+      const saved = this.reasoningStarts.get(chunk.entityId)
+      this.reasoningStarts.delete(chunk.entityId)
+      if (
+        saved &&
+        (saved.messageId === messageId ||
+          (saved.messageId === null && !saved.knownIds?.has(messageId)))
+      ) {
+        start = saved
+      }
     }
+    const partCount = (): number =>
+      this.messages.find((m) => m.id === messageId)?.parts.length ?? 0
+    const before = partCount()
     this.messages = updateThinkingPart(
       this.messages,
       messageId,
       stepId,
       content,
       encryptedValue,
+      start?.index,
     )
+    // Move the saved starts only when a part went in. An adopted hydrated
+    // part takes no new place.
+    if (start && partCount() > before) {
+      this.shiftReasoningStarts(messageId, start.index, start.seq)
+    }
     this.emitMessagesChange()
   }
 
@@ -3681,6 +3807,7 @@ export class StreamProcessor {
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
     this.thinkingOwners.clear()
+    this.reasoningStarts.clear()
     this.openChunk = null
     this.finishReason = null
     this.handOverAtStreamEnd = false

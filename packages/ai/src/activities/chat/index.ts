@@ -7,6 +7,7 @@
 
 import { devtoolsMiddleware } from '@tanstack/ai-event-client'
 import { undoNullWidening } from '@tanstack/ai-utils'
+import type { NullWideningMap } from '@tanstack/ai-utils'
 import { streamToText } from '../../stream-to-response.js'
 import { normalizeReasoning } from '../../reasoning'
 import { resolveDebugOption } from '../../logger/resolve'
@@ -35,6 +36,13 @@ import {
   digestInterruptJson,
 } from '../../interrupt-serialization'
 import { readErrorUsage, rebuildTokenUsage } from '../../utilities/ag-ui-usage'
+import { errorFromRunDetails } from '../../utilities/errors'
+import {
+  toRetryAfterMs,
+  toRunErrorDetails,
+  toRunErrorPayload,
+  toRunErrorRawEvent,
+} from '../error-payload'
 import { uiMessagesToWire } from '../../utilities/ag-ui-wire'
 import {
   mergeMetadata,
@@ -91,6 +99,7 @@ import {
   ToolCallManager,
   approvalResolution,
   executeToolCalls,
+  toolCallsBeforeSequentialWait,
 } from './tools/tool-calls'
 import {
   convertSchemaForStructuredOutput,
@@ -1108,6 +1117,48 @@ function addSandboxDecisions(
   }
 }
 
+/** What `await chat({ outputSchema })` throws, plus the middleware `onError`. */
+interface FinalizationError {
+  message: string
+  code?: string
+  cause?: unknown
+  /** Full model text, when a structured-output parse failed (#1485). */
+  rawText?: string
+  rawEvent?: unknown
+  retryAfterMs?: number
+  errorType?: string
+  requestId?: string
+  status?: number
+}
+
+/**
+ * Copy the retry details off a `RUN_ERROR`. The public chunk keeps them on
+ * `metadata.tanstack`; an adapter chunk still has them at the top level.
+ */
+function finalizationErrorFromRunError(
+  chunk: Extract<StreamChunk, { type: 'RUN_ERROR' }>,
+  message: string,
+): FinalizationError {
+  const meta = tanstackMetadata(chunk)
+  const retryAfterMs = chunk.retryAfterMs ?? meta?.retryAfterMs
+  const errorType = chunk.errorType ?? meta?.errorType
+  const requestId = chunk.requestId ?? meta?.requestId
+  const rawText = chunk.rawText ?? meta?.rawText
+  const status = chunk.status ?? meta?.status
+  return {
+    message,
+    ...(chunk.code !== undefined ? { code: chunk.code } : {}),
+    ...(chunk.rawEvent !== undefined ? { rawEvent: chunk.rawEvent } : {}),
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+    ...(errorType !== undefined ? { errorType } : {}),
+    ...(requestId !== undefined ? { requestId } : {}),
+    ...(rawText !== undefined ? { rawText } : {}),
+    ...(typeof status === 'number' && Number.isFinite(status)
+      ? { status }
+      : {}),
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -1165,6 +1216,11 @@ class TextEngine<
   private streamIdentityCaptured = false
   private accumulatedContent = ''
   private accumulatedThinking: NonNullable<ModelMessage['thinking']> = []
+  private thinkingStepIds: Array<string | null> = []
+  private readonly deferredEmptyThinkingSteps = new Map<
+    string,
+    Extract<TurnPart, { type: 'thinking' }> | null
+  >()
   /**
    * Arrival order of this iteration's thinking steps, text and tool calls.
    * A ModelMessage keeps `thinking` apart from `content`/`toolCalls`, so a
@@ -1181,6 +1237,11 @@ class TextEngine<
    */
   private pendingMidConversationChange: MidConversationChange | undefined =
     undefined
+  private currentThinkingMessageId: string | null = null
+  private currentThinkingPlaceholder: Extract<
+    TurnPart,
+    { type: 'thinking' }
+  > | null = null
   private currentThinkingContent = ''
   private currentThinkingSignature = ''
   private currentThinkingRedacted = false
@@ -1291,13 +1352,7 @@ class TextEngine<
   // but unvalidated payload from the structured-output.complete chunk).
   private validatedStructuredOutput: unknown = undefined
   private hasValidatedStructuredOutput = false
-  private finalizationError: {
-    message: string
-    code?: string
-    cause?: unknown
-    /** Full model text, when a structured-output parse failed (#1485). */
-    rawText?: string
-  } | null = null
+  private finalizationError: FinalizationError | null = null
   private combinedCompleteEmitted = false
   private readonly finalStructuredOutput?: {
     jsonSchema: JSONSchema
@@ -1550,12 +1605,7 @@ class TextEngine<
   }
 
   /** Returns the recorded finalization error, if any. */
-  getFinalizationError(): {
-    message: string
-    code?: string
-    cause?: unknown
-    rawText?: string
-  } | null {
+  getFinalizationError(): FinalizationError | null {
     return this.finalizationError
   }
 
@@ -1596,24 +1646,7 @@ class TextEngine<
     this.terminalHookCalled = true
 
     if (this.finalizationError) {
-      const errForHook = new Error(
-        this.finalizationError.message,
-        this.finalizationError.cause !== undefined
-          ? { cause: this.finalizationError.cause }
-          : undefined,
-      )
-      if (this.finalizationError.code !== undefined) {
-        Object.defineProperty(errForHook, 'code', {
-          value: this.finalizationError.code,
-          enumerable: true,
-        })
-      }
-      if (this.finalizationError.rawText !== undefined) {
-        Object.defineProperty(errForHook, 'rawText', {
-          value: this.finalizationError.rawText,
-          enumerable: true,
-        })
-      }
+      const errForHook = errorFromRunDetails(this.finalizationError)
       yield* this.runWhileYielding(
         this.middlewareRunner.runOnError(this.middlewareCtx, {
           error: errForHook,
@@ -2072,7 +2105,11 @@ class TextEngine<
     this.streamIdentityCaptured = false
     this.accumulatedContent = ''
     this.accumulatedThinking = []
+    this.thinkingStepIds = []
+    this.deferredEmptyThinkingSteps.clear()
     this.turnParts = []
+    this.currentThinkingMessageId = null
+    this.currentThinkingPlaceholder = null
     this.currentThinkingContent = ''
     this.currentThinkingSignature = ''
     this.currentThinkingRedacted = false
@@ -2506,7 +2543,7 @@ class TextEngine<
         break
       case 'REASONING_MESSAGE_START':
         // A new reasoning message starts a new thinking step.
-        this.finalizeCurrentThinkingStep()
+        this.handleReasoningMessageStartEvent(chunk)
         break
 
       case 'REASONING_MESSAGE_CONTENT':
@@ -2854,12 +2891,19 @@ class TextEngine<
   ): void {
     this.earlyTermination = true
     if (this.finalizationError === null) {
-      const message = chunk.message || 'Run failed'
-      this.finalizationError = {
-        message,
-        ...(chunk.code !== undefined ? { code: chunk.code } : {}),
-      }
+      this.finalizationError = finalizationErrorFromRunError(
+        chunk,
+        chunk.message || 'Run failed',
+      )
     }
+  }
+
+  private handleReasoningMessageStartEvent(
+    chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_START' }>,
+  ): void {
+    this.finalizeCurrentThinkingStep()
+    this.currentThinkingMessageId = chunk.messageId
+    this.noteThinkingStepPosition()
   }
 
   private finalizeCurrentThinkingStep(): void {
@@ -2871,23 +2915,41 @@ class TextEngine<
         }),
         ...(this.currentThinkingRedacted && { redacted: true }),
       })
+      this.thinkingStepIds.push(this.currentThinkingMessageId)
       if (this.turnParts) {
-        const placeholder = [...this.turnParts]
-          .reverse()
-          .find(
-            (part): part is Extract<TurnPart, { type: 'thinking' }> =>
-              part.type === 'thinking' && part.index === -1,
-          )
         const index = this.accumulatedThinking.length - 1
-        if (placeholder) {
-          placeholder.index = index
+        if (this.currentThinkingPlaceholder) {
+          this.currentThinkingPlaceholder.index = index
         } else {
           this.turnParts.push({ type: 'thinking', index })
         }
       }
-      this.currentThinkingContent = ''
-      this.currentThinkingSignature = ''
-      this.currentThinkingRedacted = false
+    } else if (this.currentThinkingMessageId) {
+      // A reasoning step may arrive with no summary text and receive its
+      // signature only at terminal finalization. Keep its position so a late
+      // REASONING_ENCRYPTED_VALUE attaches to this step instead of a later one.
+      this.deferredEmptyThinkingSteps.set(
+        this.currentThinkingMessageId,
+        this.currentThinkingPlaceholder,
+      )
+    } else if (this.currentThinkingPlaceholder && this.turnParts) {
+      const idx = this.turnParts.indexOf(this.currentThinkingPlaceholder)
+      if (idx >= 0) this.turnParts.splice(idx, 1)
+    }
+    this.currentThinkingMessageId = null
+    this.currentThinkingPlaceholder = null
+    this.currentThinkingContent = ''
+    this.currentThinkingSignature = ''
+    this.currentThinkingRedacted = false
+  }
+
+  private finalizeTurnThinking(): void {
+    this.finalizeCurrentThinkingStep()
+    this.deferredEmptyThinkingSteps.clear()
+    if (this.turnParts) {
+      this.turnParts = this.turnParts.filter(
+        (part) => !(part.type === 'thinking' && part.index === -1),
+      )
     }
   }
 
@@ -2895,15 +2957,16 @@ class TextEngine<
    * Record where the current thinking step sits among this turn's parts. A
    * step is finalized only when the next step starts (or the turn ends), by
    * which time later tool calls have already arrived, so the position has to
-   * be noted when the step's first content or signature shows up.
+   * be noted when the step starts or first emits content/signature.
    */
   private noteThinkingStepPosition(): void {
-    if (
-      this.turnParts &&
-      this.currentThinkingContent === '' &&
-      this.currentThinkingSignature === ''
-    ) {
-      this.turnParts.push({ type: 'thinking', index: -1 })
+    if (this.turnParts && !this.currentThinkingPlaceholder) {
+      const placeholder: Extract<TurnPart, { type: 'thinking' }> = {
+        type: 'thinking',
+        index: -1,
+      }
+      this.turnParts.push(placeholder)
+      this.currentThinkingPlaceholder = placeholder
     }
   }
 
@@ -2914,6 +2977,9 @@ class TextEngine<
     // not note a position: the signature that follows would note a second one,
     // and the unfilled placeholder drops the turn's block order.
     if (chunk.delta === '') return
+    if (this.currentThinkingMessageId === null && chunk.messageId) {
+      this.currentThinkingMessageId = chunk.messageId
+    }
     this.noteThinkingStepPosition()
     this.currentThinkingContent += chunk.delta
   }
@@ -2934,6 +3000,64 @@ class TextEngine<
         }
       }
       return
+    }
+
+    const existingIndex = this.thinkingStepIds.indexOf(chunk.entityId)
+    if (existingIndex !== -1) {
+      const existing = this.accumulatedThinking[existingIndex]
+      if (existing) {
+        this.accumulatedThinking[existingIndex] = {
+          ...existing,
+          signature: chunk.encryptedValue,
+          ...(isRedactedThinkingId(chunk.entityId) && { redacted: true }),
+        }
+      }
+      return
+    }
+
+    if (this.deferredEmptyThinkingSteps.has(chunk.entityId)) {
+      const placeholder =
+        this.deferredEmptyThinkingSteps.get(chunk.entityId) ?? null
+      this.deferredEmptyThinkingSteps.delete(chunk.entityId)
+      const entry = {
+        content: '',
+        signature: chunk.encryptedValue,
+        ...(isRedactedThinkingId(chunk.entityId) && { redacted: true }),
+      }
+      if (placeholder && this.turnParts) {
+        const placeholderPos = this.turnParts.indexOf(placeholder)
+        if (placeholderPos >= 0) {
+          let insertAt = 0
+          for (let i = 0; i < placeholderPos; i++) {
+            const part = this.turnParts[i]
+            if (part?.type === 'thinking' && part.index >= 0) {
+              insertAt++
+            }
+          }
+          this.accumulatedThinking.splice(insertAt, 0, entry)
+          this.thinkingStepIds.splice(insertAt, 0, chunk.entityId)
+          for (const part of this.turnParts) {
+            if (part.type === 'thinking' && part.index >= insertAt) {
+              part.index += 1
+            }
+          }
+          placeholder.index = insertAt
+          return
+        }
+      }
+      this.accumulatedThinking.push(entry)
+      this.thinkingStepIds.push(chunk.entityId)
+      return
+    }
+
+    if (
+      this.currentThinkingMessageId !== null &&
+      this.currentThinkingMessageId !== chunk.entityId
+    ) {
+      this.finalizeCurrentThinkingStep()
+      this.currentThinkingMessageId = chunk.entityId
+    } else if (this.currentThinkingMessageId === null) {
+      this.currentThinkingMessageId = chunk.entityId
     }
     this.noteThinkingStepPosition()
     this.currentThinkingSignature = chunk.encryptedValue
@@ -3609,7 +3733,7 @@ class TextEngine<
   }
 
   private addAssistantToolCallMessage(toolCalls: Array<ToolCall>): void {
-    this.finalizeCurrentThinkingStep()
+    this.finalizeTurnThinking()
     const from = this.messages.length
 
     const segments = this.buildOrderedAssistantSegments(
@@ -3669,7 +3793,7 @@ class TextEngine<
   }
 
   private addTerminalAssistantMessages(): void {
-    this.finalizeCurrentThinkingStep()
+    this.finalizeTurnThinking()
 
     const structuredResult = this.structuredOutputResult
     const raw = structuredResult
@@ -4428,7 +4552,7 @@ class TextEngine<
       this.middlewareCtx.context,
       this.toolAbortSignal,
       this.toolResumeState(),
-      undefined,
+      this.params.toolExecution,
       this.params.repairToolInput,
       this.toolCapabilities(),
       this.toolInputNormalizer(tools),
@@ -4864,7 +4988,31 @@ class TextEngine<
         byId.set(toolCallId, toolCall)
       }
     }
-    return pending
+    const ordered: Array<ToolCall> = []
+    const seen = new Set<string>()
+    for (const message of this.messages) {
+      if (message.role !== 'assistant' || !message.toolCalls) continue
+      for (const toolCall of message.toolCalls) {
+        const found = byId.get(toolCall.id)
+        if (!found || seen.has(toolCall.id)) continue
+        ordered.push(found)
+        seen.add(toolCall.id)
+      }
+    }
+    for (const toolCall of pending) {
+      if (seen.has(toolCall.id)) continue
+      ordered.push(toolCall)
+      seen.add(toolCall.id)
+    }
+    // Sequential mode emitted only the waiting prefix. Reconstruct that set
+    // so later unissued client and approval calls are not in this batch.
+    return toolCallsBeforeSequentialWait(
+      ordered,
+      this.tools,
+      this.params.toolExecution,
+      resume,
+      this.collectClientState().approvals,
+    )
   }
 
   private createSyntheticFinishedEvent(
@@ -5410,8 +5558,7 @@ class TextEngine<
           // can carry the provider's error body as `rawEvent` (#1005).
           const cause = fallbackAdapterError ?? chunk.rawEvent
           this.finalizationError = {
-            message: chunk.message,
-            ...(chunk.code ? { code: chunk.code } : {}),
+            ...finalizationErrorFromRunError(chunk, chunk.message),
             ...(cause !== undefined ? { cause } : {}),
             ...(rawText ? { rawText } : {}),
           }
@@ -5728,6 +5875,7 @@ class TextEngine<
     const clientRequests: Array<ClientToolRequest> = []
     // Prefer resume-aware reconstruction so client-tool outputs already written
     // into history for UI still validate against the resume batch.
+    // Sequential mode keeps this list to the interrupts the last pass emitted.
     const pendingToolCalls = this.getToolCallsForEphemeralResume(config.resume)
     const resumeInterruptIds = new Set(
       config.resume?.map((entry) => entry.interruptId),
@@ -5916,9 +6064,9 @@ class TextEngine<
       if (policy.toolResume === 'stop') {
         this.earlyTermination = true
       } else if (policy.toolResume === 'cancel') {
-        for (const request of pendingToolCalls) {
-          if (this.resumeDeniedToolResults.has(request.id)) continue
-          this.resumeCancelledToolCallIds.add(request.id)
+        for (const toolCall of this.getPendingToolCallsFromMessages()) {
+          if (this.resumeDeniedToolResults.has(toolCall.id)) continue
+          this.resumeCancelledToolCallIds.add(toolCall.id)
         }
       }
     }
@@ -7538,6 +7686,27 @@ function runNonStreamingText(
 }
 
 /**
+ * Compose the engine's null-widening undo with the adapter's own structured
+ * output normalization. The engine owns the schema's null-widening map; the
+ * adapter owns provider-specific wire rewrites (for example records sent as
+ * key/value lists). Running both here covers the standalone finalization path
+ * and the native combined path, where the engine parses the text.
+ */
+function createStructuredOutputNormalizer(
+  adapter: AnyTextAdapter,
+  jsonSchema: JSONSchema,
+  nullWideningMap: NullWideningMap | undefined,
+): (data: unknown) => unknown {
+  const adapterNormalize = adapter.normalizeStructuredOutput
+  return (data) => {
+    const unwidened = undoNullWidening(data, nullWideningMap)
+    return adapterNormalize
+      ? adapterNormalize.call(adapter, unwidened, jsonSchema)
+      : unwidened
+  }
+}
+
+/**
  * Run agentic structured output:
  * 1. Execute the full agentic loop (with tools)
  * 2. Once complete, call adapter.structuredOutput with the conversation context
@@ -7579,11 +7748,15 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   // Un-widening runs in the engine the moment the structured output is
   // captured (`finalStructuredOutput.normalize`), so it applies uniformly to
-  // every adapter and to both stream modes — the engine is the only layer
-  // holding the schema's `nullWideningMap`. Validation then runs on the
-  // already-normalized data, so `validate` is a plain Standard Schema parse.
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  // every adapter and to both stream modes. The adapter then restores any
+  // provider-specific wire rewrites from its own schema conversion. Validation
+  // runs on the already-normalized data, so `validate` is a plain Standard
+  // Schema parse.
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // Validation runs INSIDE the engine (per spec §7.3) so validation failures
   // route through the engine's terminal-hook chooser as `onError`. We pass a
@@ -7645,25 +7818,7 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   const finalizationError = engine.getFinalizationError()
   if (finalizationError) {
-    const err = new Error(
-      finalizationError.message,
-      finalizationError.cause !== undefined
-        ? { cause: finalizationError.cause }
-        : undefined,
-    )
-    if (finalizationError.code !== undefined) {
-      Object.defineProperty(err, 'code', {
-        value: finalizationError.code,
-        enumerable: true,
-      })
-    }
-    if (finalizationError.rawText !== undefined) {
-      Object.defineProperty(err, 'rawText', {
-        value: finalizationError.rawText,
-        enumerable: true,
-      })
-    }
-    throw err
+    throw errorFromRunDetails(finalizationError)
   }
 
   // If a validator ran, return the validated value (typed by InferSchemaType
@@ -7720,9 +7875,9 @@ function readStructuredOutputCompleteValue(
  *
  * `onAdapterError`, when provided, is invoked with the raw error from
  * `adapter.structuredOutput` before the synthesized RUN_ERROR is yielded.
- * The engine uses this to preserve the original error (stack, cause, custom
- * properties like provider `status`/`code`) as `finalizationError.cause`,
- * because the RUN_ERROR wire shape only carries `message` and `code`.
+ * The engine uses this to preserve the original error (stack and cause) as
+ * `finalizationError.cause`. The synthesized `RUN_ERROR` also carries the
+ * provider code, raw body, `retryAfterMs`, and HTTP `status`.
  */
 async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
@@ -7760,7 +7915,10 @@ async function* fallbackStructuredOutputStream(
     const parseFailed =
       error instanceof SyntaxError ||
       (error instanceof Error && error.cause instanceof SyntaxError)
-    const code = parseFailed ? 'structured-output-parse-failed' : undefined
+    const payload = toRunErrorPayload(error, message)
+    const code = parseFailed ? 'structured-output-parse-failed' : payload.code
+    const rawEvent = toRunErrorRawEvent(error)
+    const retryAfterMs = toRetryAfterMs(error)
     const usage = readErrorUsage(error)
     yield {
       type: EventType.RUN_ERROR,
@@ -7769,9 +7927,12 @@ async function* fallbackStructuredOutputStream(
       model,
       timestamp: Date.now(),
       message,
-      ...(code ? { code } : {}),
+      ...(code !== undefined ? { code } : {}),
+      ...(rawEvent !== undefined ? { rawEvent } : {}),
+      ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      ...toRunErrorDetails(error),
       ...(usage ? { usage } : {}),
-      error: { message, ...(code ? { code } : {}) },
+      error: { message, ...(code !== undefined ? { code } : {}) },
     }
     return
   }
@@ -7854,7 +8015,7 @@ async function* fallbackStructuredOutputStream(
 function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   options: RuntimeTextActivityOptions<AnyTextAdapter, TSchema, true>,
 ): StructuredOutputStream<InferSchemaType<TSchema>> {
-  const { outputSchema } = options
+  const { adapter, outputSchema } = options
 
   if (!outputSchema) {
     throw new Error('outputSchema is required for streaming structured output')
@@ -7870,8 +8031,11 @@ function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   if (!jsonSchema) {
     throw new Error('Failed to convert output schema to JSON Schema')
   }
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // The implementation generator yields the broader internal type
   // (`StreamChunk | StructuredOutputCompleteEvent<T>`) so middleware and

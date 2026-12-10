@@ -65,6 +65,7 @@ import { Route as ApiAdapterInputModalitiesRouteImport } from './routes/api.adap
 import { Route as ApiAiSdkClientRouteImport } from './routes/api.ai-sdk-client'
 import { Route as ApiAiSdkClientBridgeRouteImport } from './routes/api.ai-sdk-client-bridge'
 import { Route as ApiAiSdkServerRouteImport } from './routes/api.ai-sdk-server'
+import { Route as ApiAnthropicAssistantTextPartsWireRouteImport } from './routes/api.anthropic-assistant-text-parts-wire'
 import { Route as ApiAnthropicAuthWireRouteImport } from './routes/api.anthropic-auth-wire'
 import { Route as ApiAnthropicBugTestRouteImport } from './routes/api.anthropic-bug-test'
 import { Route as ApiAnthropicComputerToolsetWireRouteImport } from './routes/api.anthropic-computer-toolset-wire'
@@ -80,6 +81,7 @@ import { Route as ApiAnthropicSonnet55WireRouteImport } from './routes/api.anthr
 import { Route as ApiAnthropicStreamFailureUsageRouteImport } from './routes/api.anthropic-stream-failure-usage'
 import { Route as ApiAnthropicThinkingOrderWireRouteImport } from './routes/api.anthropic-thinking-order-wire'
 import { Route as ApiAnthropicTruncatedToolInputWireRouteImport } from './routes/api.anthropic-truncated-tool-input-wire'
+import { Route as ApiAnthropicUnionOutputSchemaWireRouteImport } from './routes/api.anthropic-union-output-schema-wire'
 import { Route as ApiArktypeToolWireRouteImport } from './routes/api.arktype-tool-wire'
 import { Route as ApiAudioRouteImport } from './routes/api.audio'
 import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-openai-wire'
@@ -90,6 +92,7 @@ import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-reran
 import { Route as ApiByokChatRouteImport } from './routes/api.byok-chat'
 import { Route as ApiByteplusEncryptedReasoningWireRouteImport } from './routes/api.byteplus-encrypted-reasoning-wire'
 import { Route as ApiByteplusSeedance1080pWireRouteImport } from './routes/api.byteplus-seedance-1080p-wire'
+import { Route as ApiByteplusTts3WireRouteImport } from './routes/api.byteplus-tts-3-wire'
 import { Route as ApiCallOwnershipWireRouteImport } from './routes/api.call-ownership-wire'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiChatCallerAbortRouteImport } from './routes/api.chat-caller-abort'
@@ -125,17 +128,23 @@ import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-c
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
+import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
+import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
 import { Route as ApiGeminiServerToolsWireRouteImport } from './routes/api.gemini-server-tools-wire'
 import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api.generation-persistence-resume'
 import { Route as ApiGenerationPersistenceServerRouteImport } from './routes/api.generation-persistence-server'
 import { Route as ApiGrokImage2OptionsRouteImport } from './routes/api.grok-image-2-options'
+import { Route as ApiGrokProviderToolsWireRouteImport } from './routes/api.grok-provider-tools-wire'
 import { Route as ApiHarnessAgentTreeRouteImport } from './routes/api.harness-agent-tree'
 import { Route as ApiHarnessClientEventsRouteImport } from './routes/api.harness-client-events'
+import { Route as ApiHarnessCloseReleaseRouteImport } from './routes/api.harness-close-release'
 import { Route as ApiHarnessContinueRouteImport } from './routes/api.harness-continue'
+import { Route as ApiHarnessContinueRecoveredRouteImport } from './routes/api.harness-continue-recovered'
 import { Route as ApiHarnessFirstPartyRouteImport } from './routes/api.harness-first-party'
 import { Route as ApiHarnessForwardingRouteImport } from './routes/api.harness-forwarding'
 import { Route as ApiHarnessRetryAfterRouteImport } from './routes/api.harness-retry-after'
+import { Route as ApiHarnessSnapshotBacklogRouteImport } from './routes/api.harness-snapshot-backlog'
 import { Route as ApiHarnessToolResultMetadataRouteImport } from './routes/api.harness-tool-result-metadata'
 import { Route as ApiHarnessTransferRouteImport } from './routes/api.harness-transfer'
 import { Route as ApiHarnessWorkerRouteImport } from './routes/api.harness-worker'
@@ -179,6 +188,7 @@ import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
+import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
 import { Route as ApiMistralTruncatedToolCallRouteImport } from './routes/api.mistral-truncated-tool-call'
 import { Route as ApiMoonshotUsageDetailsRouteImport } from './routes/api.moonshot-usage-details'
 import { Route as ApiMotionRouteImport } from './routes/api.motion'
@@ -193,6 +203,7 @@ import { Route as ApiOpenaiComputerUseWireRouteImport } from './routes/api.opena
 import { Route as ApiOpenaiImage25ModelsRouteImport } from './routes/api.openai-image-2-5-models'
 import { Route as ApiOpenaiLateArgsDeltaWireRouteImport } from './routes/api.openai-late-args-delta-wire'
 import { Route as ApiOpenaiMalformedToolArgumentsRouteImport } from './routes/api.openai-malformed-tool-arguments'
+import { Route as ApiOpenaiResponsesReasoningSignatureRouteImport } from './routes/api.openai-responses-reasoning-signature'
 import { Route as ApiOpenaiResponsesUsageRouteImport } from './routes/api.openai-responses-usage'
 import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.openai-shell-skills-wire'
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
@@ -223,6 +234,7 @@ import { Route as ApiProviderSearchMetadataWireRouteImport } from './routes/api.
 import { Route as ApiProviderToolDispatchWireRouteImport } from './routes/api.provider-tool-dispatch-wire'
 import { Route as ApiReasoningWireRouteImport } from './routes/api.reasoning-wire'
 import { Route as ApiResponsesAnswerItemsWireRouteImport } from './routes/api.responses-answer-items-wire'
+import { Route as ApiResponsesCommentaryStructuredOutputRouteImport } from './routes/api.responses-commentary-structured-output'
 import { Route as ApiResponsesIncompleteRouteImport } from './routes/api.responses-incomplete'
 import { Route as ApiRetryAfterRouteImport } from './routes/api.retry-after'
 import { Route as ApiSandboxBridgeActivityRouteImport } from './routes/api.sandbox-bridge-activity'
@@ -548,6 +560,12 @@ const ApiAiSdkServerRoute = ApiAiSdkServerRouteImport.update({
   path: '/api/ai-sdk-server',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAnthropicAssistantTextPartsWireRoute =
+  ApiAnthropicAssistantTextPartsWireRouteImport.update({
+    id: '/api/anthropic-assistant-text-parts-wire',
+    path: '/api/anthropic-assistant-text-parts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAnthropicAuthWireRoute = ApiAnthropicAuthWireRouteImport.update({
   id: '/api/anthropic-auth-wire',
   path: '/api/anthropic-auth-wire',
@@ -633,6 +651,12 @@ const ApiAnthropicTruncatedToolInputWireRoute =
     path: '/api/anthropic-truncated-tool-input-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAnthropicUnionOutputSchemaWireRoute =
+  ApiAnthropicUnionOutputSchemaWireRouteImport.update({
+    id: '/api/anthropic-union-output-schema-wire',
+    path: '/api/anthropic-union-output-schema-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiArktypeToolWireRoute = ApiArktypeToolWireRouteImport.update({
   id: '/api/arktype-tool-wire',
   path: '/api/arktype-tool-wire',
@@ -687,6 +711,11 @@ const ApiByteplusSeedance1080pWireRoute =
     path: '/api/byteplus-seedance-1080p-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiByteplusTts3WireRoute = ApiByteplusTts3WireRouteImport.update({
+  id: '/api/byteplus-tts-3-wire',
+  path: '/api/byteplus-tts-3-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCallOwnershipWireRoute = ApiCallOwnershipWireRouteImport.update({
   id: '/api/call-ownership-wire',
   path: '/api/call-ownership-wire',
@@ -870,6 +899,17 @@ const ApiGeminiImageGaModelsRoute = ApiGeminiImageGaModelsRouteImport.update({
   path: '/api/gemini-image-ga-models',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGeminiInteractionsSystemPromptsWireRoute =
+  ApiGeminiInteractionsSystemPromptsWireRouteImport.update({
+    id: '/api/gemini-interactions-system-prompts-wire',
+    path: '/api/gemini-interactions-system-prompts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGeminiNanoBanana3Route = ApiGeminiNanoBanana3RouteImport.update({
+  id: '/api/gemini-nano-banana-3',
+  path: '/api/gemini-nano-banana-3',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGeminiNativeImageWireRoute =
   ApiGeminiNativeImageWireRouteImport.update({
     id: '/api/gemini-native-image-wire',
@@ -899,6 +939,12 @@ const ApiGrokImage2OptionsRoute = ApiGrokImage2OptionsRouteImport.update({
   path: '/api/grok-image-2-options',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGrokProviderToolsWireRoute =
+  ApiGrokProviderToolsWireRouteImport.update({
+    id: '/api/grok-provider-tools-wire',
+    path: '/api/grok-provider-tools-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessAgentTreeRoute = ApiHarnessAgentTreeRouteImport.update({
   id: '/api/harness-agent-tree',
   path: '/api/harness-agent-tree',
@@ -909,11 +955,22 @@ const ApiHarnessClientEventsRoute = ApiHarnessClientEventsRouteImport.update({
   path: '/api/harness-client-events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHarnessCloseReleaseRoute = ApiHarnessCloseReleaseRouteImport.update({
+  id: '/api/harness-close-release',
+  path: '/api/harness-close-release',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHarnessContinueRoute = ApiHarnessContinueRouteImport.update({
   id: '/api/harness-continue',
   path: '/api/harness-continue',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHarnessContinueRecoveredRoute =
+  ApiHarnessContinueRecoveredRouteImport.update({
+    id: '/api/harness-continue-recovered',
+    path: '/api/harness-continue-recovered',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessFirstPartyRoute = ApiHarnessFirstPartyRouteImport.update({
   id: '/api/harness-first-party',
   path: '/api/harness-first-party',
@@ -929,6 +986,12 @@ const ApiHarnessRetryAfterRoute = ApiHarnessRetryAfterRouteImport.update({
   path: '/api/harness-retry-after',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHarnessSnapshotBacklogRoute =
+  ApiHarnessSnapshotBacklogRouteImport.update({
+    id: '/api/harness-snapshot-backlog',
+    path: '/api/harness-snapshot-backlog',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessToolResultMetadataRoute =
   ApiHarnessToolResultMetadataRouteImport.update({
     id: '/api/harness-tool-result-metadata',
@@ -1147,6 +1210,12 @@ const ApiMistralStrictToolNullWireRoute =
     path: '/api/mistral-strict-tool-null-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMistralSystemPromptsWireRoute =
+  ApiMistralSystemPromptsWireRouteImport.update({
+    id: '/api/mistral-system-prompts-wire',
+    path: '/api/mistral-system-prompts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMistralTruncatedToolCallRoute =
   ApiMistralTruncatedToolCallRouteImport.update({
     id: '/api/mistral-truncated-tool-call',
@@ -1222,6 +1291,12 @@ const ApiOpenaiMalformedToolArgumentsRoute =
   ApiOpenaiMalformedToolArgumentsRouteImport.update({
     id: '/api/openai-malformed-tool-arguments',
     path: '/api/openai-malformed-tool-arguments',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiOpenaiResponsesReasoningSignatureRoute =
+  ApiOpenaiResponsesReasoningSignatureRouteImport.update({
+    id: '/api/openai-responses-reasoning-signature',
+    path: '/api/openai-responses-reasoning-signature',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiOpenaiResponsesUsageRoute = ApiOpenaiResponsesUsageRouteImport.update({
@@ -1389,6 +1464,12 @@ const ApiResponsesAnswerItemsWireRoute =
   ApiResponsesAnswerItemsWireRouteImport.update({
     id: '/api/responses-answer-items-wire',
     path: '/api/responses-answer-items-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiResponsesCommentaryStructuredOutputRoute =
+  ApiResponsesCommentaryStructuredOutputRouteImport.update({
+    id: '/api/responses-commentary-structured-output',
+    path: '/api/responses-commentary-structured-output',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiResponsesIncompleteRoute = ApiResponsesIncompleteRouteImport.update({
@@ -1657,6 +1738,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
   '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
   '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
+  '/api/anthropic-assistant-text-parts-wire': typeof ApiAnthropicAssistantTextPartsWireRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -1672,6 +1754,7 @@ export interface FileRoutesByFullPath {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -1682,6 +1765,7 @@ export interface FileRoutesByFullPath {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -1717,17 +1801,23 @@ export interface FileRoutesByFullPath {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
+  '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
+  '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
+  '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
+  '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -1771,6 +1861,7 @@ export interface FileRoutesByFullPath {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -1785,6 +1876,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
@@ -1815,6 +1907,7 @@ export interface FileRoutesByFullPath {
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
   '/api/reasoning-wire': typeof ApiReasoningWireRoute
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
+  '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
@@ -1913,6 +2006,7 @@ export interface FileRoutesByTo {
   '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
   '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
   '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
+  '/api/anthropic-assistant-text-parts-wire': typeof ApiAnthropicAssistantTextPartsWireRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -1928,6 +2022,7 @@ export interface FileRoutesByTo {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -1938,6 +2033,7 @@ export interface FileRoutesByTo {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -1973,17 +2069,23 @@ export interface FileRoutesByTo {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
+  '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
+  '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
+  '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
+  '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -2027,6 +2129,7 @@ export interface FileRoutesByTo {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -2041,6 +2144,7 @@ export interface FileRoutesByTo {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
@@ -2071,6 +2175,7 @@ export interface FileRoutesByTo {
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
   '/api/reasoning-wire': typeof ApiReasoningWireRoute
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
+  '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
@@ -2170,6 +2275,7 @@ export interface FileRoutesById {
   '/api/ai-sdk-client': typeof ApiAiSdkClientRoute
   '/api/ai-sdk-client-bridge': typeof ApiAiSdkClientBridgeRoute
   '/api/ai-sdk-server': typeof ApiAiSdkServerRoute
+  '/api/anthropic-assistant-text-parts-wire': typeof ApiAnthropicAssistantTextPartsWireRoute
   '/api/anthropic-auth-wire': typeof ApiAnthropicAuthWireRoute
   '/api/anthropic-bug-test': typeof ApiAnthropicBugTestRoute
   '/api/anthropic-computer-toolset-wire': typeof ApiAnthropicComputerToolsetWireRoute
@@ -2185,6 +2291,7 @@ export interface FileRoutesById {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -2195,6 +2302,7 @@ export interface FileRoutesById {
   '/api/byok-chat': typeof ApiByokChatRoute
   '/api/byteplus-encrypted-reasoning-wire': typeof ApiByteplusEncryptedReasoningWireRoute
   '/api/byteplus-seedance-1080p-wire': typeof ApiByteplusSeedance1080pWireRoute
+  '/api/byteplus-tts-3-wire': typeof ApiByteplusTts3WireRoute
   '/api/call-ownership-wire': typeof ApiCallOwnershipWireRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
@@ -2230,17 +2338,23 @@ export interface FileRoutesById {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
+  '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
+  '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
+  '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
+  '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -2284,6 +2398,7 @@ export interface FileRoutesById {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
+  '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
@@ -2298,6 +2413,7 @@ export interface FileRoutesById {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
@@ -2328,6 +2444,7 @@ export interface FileRoutesById {
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
   '/api/reasoning-wire': typeof ApiReasoningWireRoute
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
+  '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
@@ -2428,6 +2545,7 @@ export interface FileRouteTypes {
     | '/api/ai-sdk-client'
     | '/api/ai-sdk-client-bridge'
     | '/api/ai-sdk-server'
+    | '/api/anthropic-assistant-text-parts-wire'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -2443,6 +2561,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -2453,6 +2572,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -2488,17 +2608,23 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
+    | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
+    | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
+    | '/api/harness-close-release'
     | '/api/harness-continue'
+    | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -2542,6 +2668,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -2556,6 +2683,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
@@ -2586,6 +2714,7 @@ export interface FileRouteTypes {
     | '/api/provider-tool-dispatch-wire'
     | '/api/reasoning-wire'
     | '/api/responses-answer-items-wire'
+    | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
@@ -2684,6 +2813,7 @@ export interface FileRouteTypes {
     | '/api/ai-sdk-client'
     | '/api/ai-sdk-client-bridge'
     | '/api/ai-sdk-server'
+    | '/api/anthropic-assistant-text-parts-wire'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -2699,6 +2829,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -2709,6 +2840,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -2744,17 +2876,23 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
+    | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
+    | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
+    | '/api/harness-close-release'
     | '/api/harness-continue'
+    | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -2798,6 +2936,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -2812,6 +2951,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
@@ -2842,6 +2982,7 @@ export interface FileRouteTypes {
     | '/api/provider-tool-dispatch-wire'
     | '/api/reasoning-wire'
     | '/api/responses-answer-items-wire'
+    | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
@@ -2940,6 +3081,7 @@ export interface FileRouteTypes {
     | '/api/ai-sdk-client'
     | '/api/ai-sdk-client-bridge'
     | '/api/ai-sdk-server'
+    | '/api/anthropic-assistant-text-parts-wire'
     | '/api/anthropic-auth-wire'
     | '/api/anthropic-bug-test'
     | '/api/anthropic-computer-toolset-wire'
@@ -2955,6 +3097,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -2965,6 +3108,7 @@ export interface FileRouteTypes {
     | '/api/byok-chat'
     | '/api/byteplus-encrypted-reasoning-wire'
     | '/api/byteplus-seedance-1080p-wire'
+    | '/api/byteplus-tts-3-wire'
     | '/api/call-ownership-wire'
     | '/api/chat'
     | '/api/chat-caller-abort'
@@ -3000,17 +3144,23 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
+    | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
+    | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
+    | '/api/harness-close-release'
     | '/api/harness-continue'
+    | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -3054,6 +3204,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-strict-tool-null-wire'
+    | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
@@ -3068,6 +3219,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
@@ -3098,6 +3250,7 @@ export interface FileRouteTypes {
     | '/api/provider-tool-dispatch-wire'
     | '/api/reasoning-wire'
     | '/api/responses-answer-items-wire'
+    | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
@@ -3197,6 +3350,7 @@ export interface RootRouteChildren {
   ApiAiSdkClientRoute: typeof ApiAiSdkClientRoute
   ApiAiSdkClientBridgeRoute: typeof ApiAiSdkClientBridgeRoute
   ApiAiSdkServerRoute: typeof ApiAiSdkServerRoute
+  ApiAnthropicAssistantTextPartsWireRoute: typeof ApiAnthropicAssistantTextPartsWireRoute
   ApiAnthropicAuthWireRoute: typeof ApiAnthropicAuthWireRoute
   ApiAnthropicBugTestRoute: typeof ApiAnthropicBugTestRoute
   ApiAnthropicComputerToolsetWireRoute: typeof ApiAnthropicComputerToolsetWireRoute
@@ -3212,6 +3366,7 @@ export interface RootRouteChildren {
   ApiAnthropicStreamFailureUsageRoute: typeof ApiAnthropicStreamFailureUsageRoute
   ApiAnthropicThinkingOrderWireRoute: typeof ApiAnthropicThinkingOrderWireRoute
   ApiAnthropicTruncatedToolInputWireRoute: typeof ApiAnthropicTruncatedToolInputWireRoute
+  ApiAnthropicUnionOutputSchemaWireRoute: typeof ApiAnthropicUnionOutputSchemaWireRoute
   ApiArktypeToolWireRoute: typeof ApiArktypeToolWireRoute
   ApiAudioRoute: typeof ApiAudioRouteWithChildren
   ApiAzureOpenaiWireRoute: typeof ApiAzureOpenaiWireRoute
@@ -3222,6 +3377,7 @@ export interface RootRouteChildren {
   ApiByokChatRoute: typeof ApiByokChatRoute
   ApiByteplusEncryptedReasoningWireRoute: typeof ApiByteplusEncryptedReasoningWireRoute
   ApiByteplusSeedance1080pWireRoute: typeof ApiByteplusSeedance1080pWireRoute
+  ApiByteplusTts3WireRoute: typeof ApiByteplusTts3WireRoute
   ApiCallOwnershipWireRoute: typeof ApiCallOwnershipWireRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiChatCallerAbortRoute: typeof ApiChatCallerAbortRoute
@@ -3257,17 +3413,23 @@ export interface RootRouteChildren {
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
+  ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
   ApiGeminiServerToolsWireRoute: typeof ApiGeminiServerToolsWireRoute
   ApiGenerationPersistenceResumeRoute: typeof ApiGenerationPersistenceResumeRoute
   ApiGenerationPersistenceServerRoute: typeof ApiGenerationPersistenceServerRoute
   ApiGrokImage2OptionsRoute: typeof ApiGrokImage2OptionsRoute
+  ApiGrokProviderToolsWireRoute: typeof ApiGrokProviderToolsWireRoute
   ApiHarnessAgentTreeRoute: typeof ApiHarnessAgentTreeRoute
   ApiHarnessClientEventsRoute: typeof ApiHarnessClientEventsRoute
+  ApiHarnessCloseReleaseRoute: typeof ApiHarnessCloseReleaseRoute
   ApiHarnessContinueRoute: typeof ApiHarnessContinueRoute
+  ApiHarnessContinueRecoveredRoute: typeof ApiHarnessContinueRecoveredRoute
   ApiHarnessFirstPartyRoute: typeof ApiHarnessFirstPartyRoute
   ApiHarnessForwardingRoute: typeof ApiHarnessForwardingRoute
   ApiHarnessRetryAfterRoute: typeof ApiHarnessRetryAfterRoute
+  ApiHarnessSnapshotBacklogRoute: typeof ApiHarnessSnapshotBacklogRoute
   ApiHarnessToolResultMetadataRoute: typeof ApiHarnessToolResultMetadataRoute
   ApiHarnessTransferRoute: typeof ApiHarnessTransferRoute
   ApiHarnessWorkerRoute: typeof ApiHarnessWorkerRoute
@@ -3311,6 +3473,7 @@ export interface RootRouteChildren {
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
+  ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
   ApiMistralTruncatedToolCallRoute: typeof ApiMistralTruncatedToolCallRoute
   ApiMoonshotUsageDetailsRoute: typeof ApiMoonshotUsageDetailsRoute
   ApiMotionRoute: typeof ApiMotionRoute
@@ -3325,6 +3488,7 @@ export interface RootRouteChildren {
   ApiOpenaiImage25ModelsRoute: typeof ApiOpenaiImage25ModelsRoute
   ApiOpenaiLateArgsDeltaWireRoute: typeof ApiOpenaiLateArgsDeltaWireRoute
   ApiOpenaiMalformedToolArgumentsRoute: typeof ApiOpenaiMalformedToolArgumentsRoute
+  ApiOpenaiResponsesReasoningSignatureRoute: typeof ApiOpenaiResponsesReasoningSignatureRoute
   ApiOpenaiResponsesUsageRoute: typeof ApiOpenaiResponsesUsageRoute
   ApiOpenaiShellSkillsWireRoute: typeof ApiOpenaiShellSkillsWireRoute
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
@@ -3355,6 +3519,7 @@ export interface RootRouteChildren {
   ApiProviderToolDispatchWireRoute: typeof ApiProviderToolDispatchWireRoute
   ApiReasoningWireRoute: typeof ApiReasoningWireRoute
   ApiResponsesAnswerItemsWireRoute: typeof ApiResponsesAnswerItemsWireRoute
+  ApiResponsesCommentaryStructuredOutputRoute: typeof ApiResponsesCommentaryStructuredOutputRoute
   ApiResponsesIncompleteRoute: typeof ApiResponsesIncompleteRoute
   ApiRetryAfterRoute: typeof ApiRetryAfterRoute
   ApiSandboxBridgeActivityRoute: typeof ApiSandboxBridgeActivityRoute
@@ -3787,6 +3952,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiSdkServerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/anthropic-assistant-text-parts-wire': {
+      id: '/api/anthropic-assistant-text-parts-wire'
+      path: '/api/anthropic-assistant-text-parts-wire'
+      fullPath: '/api/anthropic-assistant-text-parts-wire'
+      preLoaderRoute: typeof ApiAnthropicAssistantTextPartsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/anthropic-auth-wire': {
       id: '/api/anthropic-auth-wire'
       path: '/api/anthropic-auth-wire'
@@ -3892,6 +4064,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAnthropicTruncatedToolInputWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/anthropic-union-output-schema-wire': {
+      id: '/api/anthropic-union-output-schema-wire'
+      path: '/api/anthropic-union-output-schema-wire'
+      fullPath: '/api/anthropic-union-output-schema-wire'
+      preLoaderRoute: typeof ApiAnthropicUnionOutputSchemaWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/arktype-tool-wire': {
       id: '/api/arktype-tool-wire'
       path: '/api/arktype-tool-wire'
@@ -3960,6 +4139,13 @@ declare module '@tanstack/react-router' {
       path: '/api/byteplus-seedance-1080p-wire'
       fullPath: '/api/byteplus-seedance-1080p-wire'
       preLoaderRoute: typeof ApiByteplusSeedance1080pWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/byteplus-tts-3-wire': {
+      id: '/api/byteplus-tts-3-wire'
+      path: '/api/byteplus-tts-3-wire'
+      fullPath: '/api/byteplus-tts-3-wire'
+      preLoaderRoute: typeof ApiByteplusTts3WireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/call-ownership-wire': {
@@ -4207,6 +4393,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGeminiImageGaModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gemini-interactions-system-prompts-wire': {
+      id: '/api/gemini-interactions-system-prompts-wire'
+      path: '/api/gemini-interactions-system-prompts-wire'
+      fullPath: '/api/gemini-interactions-system-prompts-wire'
+      preLoaderRoute: typeof ApiGeminiInteractionsSystemPromptsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-nano-banana-3': {
+      id: '/api/gemini-nano-banana-3'
+      path: '/api/gemini-nano-banana-3'
+      fullPath: '/api/gemini-nano-banana-3'
+      preLoaderRoute: typeof ApiGeminiNanoBanana3RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-native-image-wire': {
       id: '/api/gemini-native-image-wire'
       path: '/api/gemini-native-image-wire'
@@ -4242,6 +4442,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGrokImage2OptionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/grok-provider-tools-wire': {
+      id: '/api/grok-provider-tools-wire'
+      path: '/api/grok-provider-tools-wire'
+      fullPath: '/api/grok-provider-tools-wire'
+      preLoaderRoute: typeof ApiGrokProviderToolsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/harness-agent-tree': {
       id: '/api/harness-agent-tree'
       path: '/api/harness-agent-tree'
@@ -4256,11 +4463,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHarnessClientEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/harness-close-release': {
+      id: '/api/harness-close-release'
+      path: '/api/harness-close-release'
+      fullPath: '/api/harness-close-release'
+      preLoaderRoute: typeof ApiHarnessCloseReleaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/harness-continue': {
       id: '/api/harness-continue'
       path: '/api/harness-continue'
       fullPath: '/api/harness-continue'
       preLoaderRoute: typeof ApiHarnessContinueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/harness-continue-recovered': {
+      id: '/api/harness-continue-recovered'
+      path: '/api/harness-continue-recovered'
+      fullPath: '/api/harness-continue-recovered'
+      preLoaderRoute: typeof ApiHarnessContinueRecoveredRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-first-party': {
@@ -4282,6 +4503,13 @@ declare module '@tanstack/react-router' {
       path: '/api/harness-retry-after'
       fullPath: '/api/harness-retry-after'
       preLoaderRoute: typeof ApiHarnessRetryAfterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/harness-snapshot-backlog': {
+      id: '/api/harness-snapshot-backlog'
+      path: '/api/harness-snapshot-backlog'
+      fullPath: '/api/harness-snapshot-backlog'
+      preLoaderRoute: typeof ApiHarnessSnapshotBacklogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-tool-result-metadata': {
@@ -4585,6 +4813,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMistralStrictToolNullWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mistral-system-prompts-wire': {
+      id: '/api/mistral-system-prompts-wire'
+      path: '/api/mistral-system-prompts-wire'
+      fullPath: '/api/mistral-system-prompts-wire'
+      preLoaderRoute: typeof ApiMistralSystemPromptsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mistral-truncated-tool-call': {
       id: '/api/mistral-truncated-tool-call'
       path: '/api/mistral-truncated-tool-call'
@@ -4681,6 +4916,13 @@ declare module '@tanstack/react-router' {
       path: '/api/openai-malformed-tool-arguments'
       fullPath: '/api/openai-malformed-tool-arguments'
       preLoaderRoute: typeof ApiOpenaiMalformedToolArgumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/openai-responses-reasoning-signature': {
+      id: '/api/openai-responses-reasoning-signature'
+      path: '/api/openai-responses-reasoning-signature'
+      fullPath: '/api/openai-responses-reasoning-signature'
+      preLoaderRoute: typeof ApiOpenaiResponsesReasoningSignatureRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openai-responses-usage': {
@@ -4891,6 +5133,13 @@ declare module '@tanstack/react-router' {
       path: '/api/responses-answer-items-wire'
       fullPath: '/api/responses-answer-items-wire'
       preLoaderRoute: typeof ApiResponsesAnswerItemsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/responses-commentary-structured-output': {
+      id: '/api/responses-commentary-structured-output'
+      path: '/api/responses-commentary-structured-output'
+      fullPath: '/api/responses-commentary-structured-output'
+      preLoaderRoute: typeof ApiResponsesCommentaryStructuredOutputRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/responses-incomplete': {
@@ -5290,6 +5539,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiSdkClientRoute: ApiAiSdkClientRoute,
   ApiAiSdkClientBridgeRoute: ApiAiSdkClientBridgeRoute,
   ApiAiSdkServerRoute: ApiAiSdkServerRoute,
+  ApiAnthropicAssistantTextPartsWireRoute:
+    ApiAnthropicAssistantTextPartsWireRoute,
   ApiAnthropicAuthWireRoute: ApiAnthropicAuthWireRoute,
   ApiAnthropicBugTestRoute: ApiAnthropicBugTestRoute,
   ApiAnthropicComputerToolsetWireRoute: ApiAnthropicComputerToolsetWireRoute,
@@ -5307,6 +5558,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAnthropicThinkingOrderWireRoute: ApiAnthropicThinkingOrderWireRoute,
   ApiAnthropicTruncatedToolInputWireRoute:
     ApiAnthropicTruncatedToolInputWireRoute,
+  ApiAnthropicUnionOutputSchemaWireRoute:
+    ApiAnthropicUnionOutputSchemaWireRoute,
   ApiArktypeToolWireRoute: ApiArktypeToolWireRoute,
   ApiAudioRoute: ApiAudioRouteWithChildren,
   ApiAzureOpenaiWireRoute: ApiAzureOpenaiWireRoute,
@@ -5320,6 +5573,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiByteplusEncryptedReasoningWireRoute:
     ApiByteplusEncryptedReasoningWireRoute,
   ApiByteplusSeedance1080pWireRoute: ApiByteplusSeedance1080pWireRoute,
+  ApiByteplusTts3WireRoute: ApiByteplusTts3WireRoute,
   ApiCallOwnershipWireRoute: ApiCallOwnershipWireRoute,
   ApiChatRoute: ApiChatRoute,
   ApiChatCallerAbortRoute: ApiChatCallerAbortRoute,
@@ -5356,17 +5610,24 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
+  ApiGeminiInteractionsSystemPromptsWireRoute:
+    ApiGeminiInteractionsSystemPromptsWireRoute,
+  ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
   ApiGeminiServerToolsWireRoute: ApiGeminiServerToolsWireRoute,
   ApiGenerationPersistenceResumeRoute: ApiGenerationPersistenceResumeRoute,
   ApiGenerationPersistenceServerRoute: ApiGenerationPersistenceServerRoute,
   ApiGrokImage2OptionsRoute: ApiGrokImage2OptionsRoute,
+  ApiGrokProviderToolsWireRoute: ApiGrokProviderToolsWireRoute,
   ApiHarnessAgentTreeRoute: ApiHarnessAgentTreeRoute,
   ApiHarnessClientEventsRoute: ApiHarnessClientEventsRoute,
+  ApiHarnessCloseReleaseRoute: ApiHarnessCloseReleaseRoute,
   ApiHarnessContinueRoute: ApiHarnessContinueRoute,
+  ApiHarnessContinueRecoveredRoute: ApiHarnessContinueRecoveredRoute,
   ApiHarnessFirstPartyRoute: ApiHarnessFirstPartyRoute,
   ApiHarnessForwardingRoute: ApiHarnessForwardingRoute,
   ApiHarnessRetryAfterRoute: ApiHarnessRetryAfterRoute,
+  ApiHarnessSnapshotBacklogRoute: ApiHarnessSnapshotBacklogRoute,
   ApiHarnessToolResultMetadataRoute: ApiHarnessToolResultMetadataRoute,
   ApiHarnessTransferRoute: ApiHarnessTransferRoute,
   ApiHarnessWorkerRoute: ApiHarnessWorkerRoute,
@@ -5410,6 +5671,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
+  ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,
   ApiMistralTruncatedToolCallRoute: ApiMistralTruncatedToolCallRoute,
   ApiMoonshotUsageDetailsRoute: ApiMoonshotUsageDetailsRoute,
   ApiMotionRoute: ApiMotionRoute,
@@ -5424,6 +5686,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiImage25ModelsRoute: ApiOpenaiImage25ModelsRoute,
   ApiOpenaiLateArgsDeltaWireRoute: ApiOpenaiLateArgsDeltaWireRoute,
   ApiOpenaiMalformedToolArgumentsRoute: ApiOpenaiMalformedToolArgumentsRoute,
+  ApiOpenaiResponsesReasoningSignatureRoute:
+    ApiOpenaiResponsesReasoningSignatureRoute,
   ApiOpenaiResponsesUsageRoute: ApiOpenaiResponsesUsageRoute,
   ApiOpenaiShellSkillsWireRoute: ApiOpenaiShellSkillsWireRoute,
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
@@ -5458,6 +5722,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProviderToolDispatchWireRoute: ApiProviderToolDispatchWireRoute,
   ApiReasoningWireRoute: ApiReasoningWireRoute,
   ApiResponsesAnswerItemsWireRoute: ApiResponsesAnswerItemsWireRoute,
+  ApiResponsesCommentaryStructuredOutputRoute:
+    ApiResponsesCommentaryStructuredOutputRoute,
   ApiResponsesIncompleteRoute: ApiResponsesIncompleteRoute,
   ApiRetryAfterRoute: ApiRetryAfterRoute,
   ApiSandboxBridgeActivityRoute: ApiSandboxBridgeActivityRoute,

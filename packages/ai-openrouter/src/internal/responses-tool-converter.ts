@@ -67,28 +67,122 @@ function allowsNull(schema: JSONSchema | undefined): boolean {
 }
 
 /**
+ * zod 4 writes a recursive reference as `allOf: [{ $ref }]`. The converter
+ * emits the bare `$ref` (wrapped in `anyOf` when the field was optional).
+ */
+function unwrapSingleRefAllOf(schema: JSONSchema): JSONSchema {
+  const allOf = schema.allOf
+  if (
+    !Array.isArray(allOf) ||
+    allOf.length !== 1 ||
+    !allOf[0] ||
+    typeof allOf[0].$ref !== 'string'
+  ) {
+    return schema
+  }
+  const { allOf: _allOf, ...rest } = schema
+  return { ...rest, ...allOf[0] }
+}
+
+function pointerToken(name: string): string {
+  return name.replace(/~/g, '~0').replace(/\//g, '~1')
+}
+
+type DefinitionMaps = Map<string, NullWideningMap>
+
+/**
+ * One shared map per definition, plus `"#"` for the root, filled in place.
+ * A widened `$ref` shares `properties` and reads `items` from the live map:
+ * the target may still be filling. `undoNullWidening` walks the data.
+ */
+function definitionMaps(
+  original: JSONSchema,
+  wire: JSONSchema,
+): DefinitionMaps {
+  const maps: DefinitionMaps = new Map()
+  maps.set('#', { properties: {} })
+  const slots: Array<{
+    map: NullWideningMap
+    properties: Record<string, NullWideningMap>
+    originalDef: JSONSchema | undefined
+    wireDef: JSONSchema | undefined
+  }> = []
+
+  for (const pool of ['$defs', 'definitions'] as const) {
+    const originalDefs = original[pool]
+    const wireDefs = wire[pool]
+    if (!originalDefs || !wireDefs) continue
+    for (const name of Object.keys(wireDefs)) {
+      const properties: Record<string, NullWideningMap> = {}
+      const map: NullWideningMap = { properties }
+      maps.set(`#/${pool}/${pointerToken(name)}`, map)
+      slots.push({
+        map,
+        properties,
+        originalDef: originalDefs[name],
+        wireDef: wireDefs[name],
+      })
+    }
+  }
+
+  for (const slot of slots) {
+    const filled = diffNullWidening(slot.originalDef, slot.wireDef, maps)
+    if (!filled) continue
+    if (filled.properties) Object.assign(slot.properties, filled.properties)
+    if (filled.items) slot.map.items = filled.items
+    if (filled.widened) slot.map.widened = true
+  }
+  return maps
+}
+
+/**
  * Diff the original tool schema against the strict wire schema and mark every
  * position where the converter added `null`. Diffing the actual wire schema
  * keeps the map aligned with a subclass-supplied `schemaConverter`. A field
  * that already allowed `null` (`.nullable()`, `.nullish()`) is not marked, so
- * its `null` survives.
+ * its `null` survives. `$ref` properties use the shared definition map, so
+ * nulls synthesized inside `$defs` / `definitions` are stripped too.
  */
 function diffNullWidening(
   original: JSONSchema | undefined,
   wire: JSONSchema | undefined,
+  maps?: DefinitionMaps,
 ): NullWideningMap | undefined {
   if (!original || !wire || typeof original !== 'object') return undefined
-  const map: NullWideningMap = {}
-  if (allowsNull(wire) && !allowsNull(original)) map.widened = true
+  const defs = maps ?? definitionMaps(original, wire)
+  const rootMap = maps ? undefined : defs.get('#')
+  const source = unwrapSingleRefAllOf(original)
+  const sent = unwrapSingleRefAllOf(wire)
 
-  if (original.properties && wire.properties) {
+  if (typeof source.$ref === 'string') {
+    const defMap = defs.get(source.$ref)
+    const widened = allowsNull(sent) && !allowsNull(source)
+    if (!defMap) return widened ? { widened: true } : undefined
+    if (!widened) return defMap
+    const view: NullWideningMap = {
+      widened: true,
+      properties: defMap.properties,
+    }
+    // ponytail: getter, not a copy. `items` is assigned after refs are taken.
+    Object.defineProperty(view, 'items', {
+      enumerable: true,
+      get: () => defMap.items,
+    })
+    return view
+  }
+
+  const map: NullWideningMap = {}
+  if (allowsNull(sent) && !allowsNull(source)) map.widened = true
+
+  if (source.properties && sent.properties) {
     // Entries, not assignment: `map['__proto__'] = x` sets the prototype and
     // drops a property that is really named `__proto__`.
     const properties: Array<[string, NullWideningMap]> = []
-    for (const key of Object.keys(wire.properties)) {
+    for (const key of Object.keys(sent.properties)) {
       const child = diffNullWidening(
-        original.properties[key],
-        wire.properties[key],
+        source.properties[key],
+        sent.properties[key],
+        defs,
       )
       if (child) properties.push([key, child])
     }
@@ -96,12 +190,12 @@ function diffNullWidening(
   }
 
   if (
-    original.items &&
-    wire.items &&
-    !Array.isArray(original.items) &&
-    !Array.isArray(wire.items)
+    source.items &&
+    sent.items &&
+    !Array.isArray(source.items) &&
+    !Array.isArray(sent.items)
   ) {
-    const items = diffNullWidening(original.items, wire.items)
+    const items = diffNullWidening(source.items, sent.items, defs)
     if (items) map.items = items
   }
 
@@ -110,15 +204,34 @@ function diffNullWidening(
   // variant. A union of several shapes is ambiguous, so it is left alone.
   const nonNullVariants = (schema: JSONSchema) =>
     (schema.anyOf ?? []).filter((variant) => variant.type !== 'null')
-  const originalVariants = nonNullVariants(original)
-  const wireVariants = nonNullVariants(wire)
+  const originalVariants = nonNullVariants(source)
+  const wireVariants = nonNullVariants(sent)
   if (originalVariants.length === 1 && wireVariants.length === 1) {
-    const inner = diffNullWidening(originalVariants[0], wireVariants[0])
+    const inner = diffNullWidening(originalVariants[0], wireVariants[0], defs)
     if (inner?.properties) map.properties = inner.properties
     if (inner?.items) map.items = inner.items
   }
 
-  return Object.keys(map).length > 0 ? map : undefined
+  const built = Object.keys(map).length > 0 ? map : undefined
+  if (!rootMap) return built
+  const rootProperties = rootMap.properties
+  if (rootProperties && built?.properties) {
+    // Define, not assign: assigning `__proto__` sets the prototype.
+    Object.defineProperties(
+      rootProperties,
+      Object.getOwnPropertyDescriptors(built.properties),
+    )
+  }
+  if (built?.items) rootMap.items = built.items
+  if (built?.widened) rootMap.widened = true
+  if (
+    rootMap.widened ||
+    rootMap.items ||
+    (rootProperties && Object.keys(rootProperties).length > 0)
+  ) {
+    return rootMap
+  }
+  return undefined
 }
 
 /**
