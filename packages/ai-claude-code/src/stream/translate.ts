@@ -27,10 +27,8 @@ export const SESSION_ID_EVENT = 'claude-code.session-id'
 /**
  * Name of the CUSTOM event carrying a message Claude Code added to the
  * conversation itself (`isSynthetic` in its stream), such as the body of a
- * Skill the model loaded. It comes after the TOOL_CALL_RESULT of the call that
- * caused it and before the model's next output. It names no tool call, and
- * events from bridged tools can arrive in between. The model reads it, so it
- * belongs in any record of the run.
+ * Skill the model loaded. The model reads it, so it belongs in any record of
+ * the run.
  */
 export const SYNTHETIC_MESSAGE_EVENT = 'claude-code.synthetic-message'
 

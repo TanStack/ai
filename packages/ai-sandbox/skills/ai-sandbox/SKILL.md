@@ -1144,10 +1144,10 @@ including the client `joinRun` side, is in `docs/sandbox/takeover.md`.
 - `claude-code.session-id` (CUSTOM) — resumable session id → pass back via
   `modelOptions.sessionId`.
 - `claude-code.synthetic-message` (CUSTOM): `{ content }`, a message
-  Claude Code added itself (a loaded Skill's body), after the result of the
-  call that caused it and before the model's next output. It names no tool
-  call, and events from bridged tools can come in between. It reaches the
-  client unless a middleware drops it.
+  Claude Code added itself, such as a loaded Skill's body, which comes after
+  the Skill call's result. It names no tool call. It reaches the client as
+  tool results do; a run with `durability` must not drop it, or a takeover
+  diverges.
 - `file.changed` (CUSTOM) — `{ path, diff }` working-tree diff after the run.
 - `sandbox.file` (CUSTOM) — `{ type, path, timestamp }` per file create/change/
   delete, emitted automatically when a sandbox is active.

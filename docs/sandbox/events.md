@@ -80,7 +80,7 @@ On top of the standard chunks, the sandbox and harness layers send `CUSTOM` even
 | --- | --- | --- | --- |
 | `grok-build.session-id` | Grok Build adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
 | `claude-code.session-id` | Claude Code adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
-| `claude-code.synthetic-message` | Claude Code adapter | Each time Claude Code adds a message to the conversation, for example the body of a Skill the model loaded. It comes after the result of the call that caused it and before the model's next output. It names no tool call. | `{ content: string \| Array<{ type: string; [key: string]: unknown }> }`: the message as Claude Code sent it |
+| `claude-code.synthetic-message` | Claude Code adapter | Each time Claude Code adds a message to the conversation, for example the body of a Skill the model loaded. It names no tool call. See [the adapter docs](../adapters/claude-code#record-the-text-claude-code-adds). | `{ content: string \| Array<{ type: string; [key: string]: unknown }> }`: the message as Claude Code sent it |
 | `codex.session-id` | Codex adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
 | `opencode.session-id` | OpenCode adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
 | `file.changed` | Harness adapter (for example Grok Build, Claude Code) | After the run completes | `{ path: string; diff: string }`: the whole working-tree `git diff`. `path` is always `'.'`, the tree root. |

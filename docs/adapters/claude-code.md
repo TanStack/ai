@@ -164,11 +164,11 @@ To learn more about sandboxes, see [Sandboxes](../sandbox/overview).
 
 ## Record the text Claude Code adds
 
-Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. The event comes after the `TOOL_CALL_RESULT` of the call that caused it and before the model's next output. The event does not name the call, and events from bridged tools can come between the result and the event.
+Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. It comes after the `TOOL_CALL_RESULT` of the Skill call and before the model's next output. The event does not name the call, and events from bridged tools can come between the result and the event. A message that no call caused has no result before it.
 
 The value of the event has one field, `content`: the message as Claude Code sent it. It is a string or an array of content blocks.
 
-The event goes to the client with the other custom events. The body of a Skill starts with the path of the Skill on the server. To keep it on the server, record the event in a middleware and drop it:
+The event goes to the client with the other custom events, as tool results do. To record it, read it in a middleware:
 
 ```ts
 import type { ChatMiddleware } from "@tanstack/ai";
@@ -181,14 +181,14 @@ const recordSkillText: ChatMiddleware = {
       chunk.name === "claude-code.synthetic-message"
     ) {
       console.log(chunk.value.content);
-      return null;
     }
-    return chunk;
   },
 };
 ```
 
 Add `recordSkillText` to `middleware`, after `withSandbox(sandbox)`. Your log now has the text of each Skill the model loaded.
+
+Do not drop the event in a run with `durability`. A takeover translates the journal again and compares it with the stored log, so a log without the event diverges. See [Replay and divergence](../sandbox/takeover-advanced#replay-and-divergence).
 
 ## Resume a session
 
