@@ -38,6 +38,9 @@ function node(
   return { id: ctx.id, type, props, ...extra }
 }
 
+const num = (v: unknown, fallback: number): number =>
+  typeof v === 'number' ? v : fallback
+
 const str = (v: unknown): string =>
   typeof v === 'string' ? v : v == null ? '' : String(v)
 
@@ -112,7 +115,8 @@ export const BASIC_CATALOG_PROFILE: Record<string, MappingFn> = {
   },
 
   Text: (ctx) => {
-    const hint = str(ctx.props.usageHint)
+    // v0.9 `usageHint`, 1.0 `variant`.
+    const hint = str(ctx.props.usageHint ?? ctx.props.variant)
     const variant = /^h[1-5]$/.test(hint)
       ? 'heading'
       : hint === 'caption'
@@ -122,7 +126,7 @@ export const BASIC_CATALOG_PROFILE: Record<string, MappingFn> = {
   },
 
   Image: (ctx) => {
-    const alt = ctx.props.alt
+    const alt = ctx.props.alt ?? ctx.props.description
     if (typeof alt !== 'string' || alt === '') {
       ctx.addDiagnostic(
         'image-alt-synthesised',
@@ -143,7 +147,7 @@ export const BASIC_CATALOG_PROFILE: Record<string, MappingFn> = {
     }),
 
   TextField: (ctx) => {
-    const kind = str(ctx.props.textFieldType)
+    const kind = str(ctx.props.textFieldType ?? ctx.props.variant)
     const props: Record<string, unknown> = { label: str(ctx.props.label) }
     if (typeof ctx.props.validationRegexp === 'string') {
       props.validation = { pattern: ctx.props.validationRegexp }
@@ -169,8 +173,8 @@ export const BASIC_CATALOG_PROFILE: Record<string, MappingFn> = {
   Slider: (ctx) =>
     node(ctx, 'Slider', {
       label: str(ctx.props.label),
-      min: typeof ctx.props.minValue === 'number' ? ctx.props.minValue : 0,
-      max: typeof ctx.props.maxValue === 'number' ? ctx.props.maxValue : 100,
+      min: num(ctx.props.min ?? ctx.props.minValue, 0),
+      max: num(ctx.props.max ?? ctx.props.maxValue, 100),
     }),
 
   DateTimeInput: (ctx) => {

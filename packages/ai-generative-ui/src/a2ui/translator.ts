@@ -8,8 +8,8 @@
  */
 
 import {
+  bindingPath,
   getByPointer,
-  isBinding,
   parseA2uiOperations,
   pointerToStatePath,
   setByPointer,
@@ -48,7 +48,13 @@ const STRUCTURAL_KEYS = new Set([
   'child',
   'children',
   'tabItems',
+  'tabs',
   'action',
+  // 1.0 envelope keys: not catalog props.
+  '@catalogId',
+  '@accessibility',
+  '@metadata',
+  '@checks',
 ])
 
 /** Components whose `value` prop is a two-way input binding (§A2.4). */
@@ -95,9 +101,13 @@ export class A2uiSurfaceStore {
     const surfaceId = entry.surfaceId
 
     if (kind === 'createSurface') {
-      const { catalogId, root } = (
-        op as Extract<A2uiOperation, { createSurface: unknown }>
-      ).createSurface
+      const {
+        catalogId = '',
+        root,
+        components,
+        dataModel,
+      } = (op as Extract<A2uiOperation, { createSurface: unknown }>)
+        .createSurface
       if (
         this.options.knownCatalogIds &&
         !this.options.knownCatalogIds.includes(catalogId)
@@ -115,12 +125,14 @@ export class A2uiSurfaceStore {
           surfaceId,
         })
       }
+      // 1.0 has no `root` field: the component with id "root" is the root.
+      const rootId = root ?? (op.version === '1.0' ? 'root' : undefined)
       this.surfaces.set(surfaceId, {
         surfaceId,
         catalogId,
-        ...(root ? { rootId: root } : {}),
-        components: new Map(),
-        dataModel: undefined,
+        ...(rootId ? { rootId } : {}),
+        components: new Map(components?.map((c) => [c.id, c])),
+        dataModel,
         revision: 1,
       })
       // Flush anything that raced ahead of creation, in arrival order.
@@ -166,7 +178,7 @@ export class A2uiSurfaceStore {
         const { path, value } = (
           op as Extract<A2uiOperation, { updateDataModel: unknown }>
         ).updateDataModel
-        state.dataModel = setByPointer(state.dataModel, path, value)
+        state.dataModel = setByPointer(state.dataModel, path ?? '/', value)
         state.revision++
         break
       }
@@ -239,28 +251,38 @@ export class A2uiSurfaceStore {
       const bind: Record<string, string> = {}
       for (const [key, value] of Object.entries(comp)) {
         if (STRUCTURAL_KEYS.has(key)) continue
+        const path = bindingPath(value)
         if (
           (key === 'value' || key === 'selectedValues') &&
           INPUT_COMPONENTS.has(comp.component) &&
-          isBinding(value)
+          path !== undefined
         ) {
-          bind.value = pointerToStatePath(value.path)
+          bind.value = pointerToStatePath(path)
           // Seed the rendered value from the data model too. The bind alone
           // wires two-way editing, but the renderer seeds initial input state
           // from `props.value`, so without this an input bound to an
           // agent-populated path (e.g. `/passenger/name`) renders empty.
-          props.value = getByPointer(state.dataModel, value.path)
+          props.value = getByPointer(state.dataModel, path)
           continue
         }
         props[key] = this.resolveValue(value, state.dataModel, id, push)
       }
 
-      // `tabItems` is model output — guard the shape before mapping it, or a
-      // string/object value throws here and removes the whole surface.
-      const labels = Array.isArray(comp.tabItems)
-        ? comp.tabItems.map((t) =>
-            typeof t?.title === 'string' ? t.title : '',
-          )
+      if (comp.children && !Array.isArray(comp.children)) {
+        push(
+          'template-unsupported',
+          `Component "${id}" repeats a template over a data list; templates are not translated, so it has no children.`,
+          id,
+        )
+      }
+      // `tabItems`/`tabs` is model output — guard the shape before mapping it,
+      // or a string/object value throws here and removes the whole surface.
+      const rawTabs = comp.tabItems ?? comp.tabs
+      const labels = Array.isArray(rawTabs)
+        ? rawTabs.map((t) => {
+            const title = this.resolveValue(t?.title, state.dataModel, id, push)
+            return typeof title === 'string' ? title : ''
+          })
         : undefined
       const childText = childNodes.find((n) => n.type === 'Text')?.props
         ?.content
@@ -303,13 +325,22 @@ export class A2uiSurfaceStore {
         // unguarded throws "Cannot destructure property 'name' of undefined"
         // and removes the whole surface. Drop a malformed action with a
         // diagnostic instead.
-        const event = comp.action?.event
+        const event =
+          comp.action && 'event' in comp.action ? comp.action.event : undefined
         if (event && typeof event.name === 'string') {
           const { name, context } = event
+          const resolvedContext = context
+            ? (this.resolveValue(context, state.dataModel, id, push) as Record<
+                string,
+                unknown
+              >)
+            : undefined
           result.on = {
-            click: context ? { intent: name, payload: context } : name,
+            click: resolvedContext
+              ? { intent: name, payload: resolvedContext }
+              : name,
           }
-        } else if (comp.action) {
+        } else if (comp.action && !('functionCall' in comp.action)) {
           push(
             'action-malformed',
             `Action on "${id}" has no event.name; dropped.`,
@@ -390,16 +421,36 @@ export class A2uiSurfaceStore {
     componentId: string,
     push: (code: string, message: string, componentId?: string) => void,
   ): unknown {
-    if (isBinding(value)) {
-      const resolved = getByPointer(dataModel, value.path)
+    const path = bindingPath(value)
+    if (path !== undefined) {
+      const resolved = getByPointer(dataModel, path)
       if (resolved === undefined) {
         push(
           'binding-unresolved',
-          `Binding "${value.path}" on "${componentId}" does not resolve against the current data model.`,
+          `Binding "${path}" on "${componentId}" does not resolve against the current data model.`,
           componentId,
         )
       }
       return resolved
+    }
+    // 1.0 function call. formatString is the one the basic catalog tells the
+    // model to use for text; others are host functions this store cannot run.
+    if (typeof value === 'object' && value !== null && '@call' in value) {
+      const call = value as { '@call': unknown; args?: { value?: unknown } }
+      if (
+        call['@call'] === 'formatString' &&
+        typeof call.args?.value === 'string'
+      ) {
+        return call.args.value.replace(/\$\{([^}]*)\}/g, (_, ptr: string) =>
+          String(getByPointer(dataModel, ptr) ?? ''),
+        )
+      }
+      push(
+        'function-call-unsupported',
+        `Function "${String(call['@call'])}" on "${componentId}" cannot run in this store; the prop is omitted.`,
+        componentId,
+      )
+      return undefined
     }
     if (Array.isArray(value)) {
       return value.map((v) =>
@@ -421,10 +472,16 @@ function childIdsOf(comp: A2uiComponent): Array<string> {
   const ids: Array<string> = []
   if (typeof comp.child === 'string') ids.push(comp.child)
   if (Array.isArray(comp.children)) ids.push(...comp.children)
-  if (Array.isArray(comp.tabItems))
-    for (const tab of comp.tabItems) ids.push(tab.child)
-  // Modal references its parts from props rather than child/children.
-  for (const key of ['entryPointChildId', 'contentChildId']) {
+  for (const tab of comp.tabItems ?? comp.tabs ?? []) {
+    if (typeof tab?.child === 'string') ids.push(tab.child)
+  }
+  // Modal references its parts from props rather than child/children
+  // (v0.9 entryPointChildId/contentChildId, 1.0 trigger/content).
+  const modalKeys =
+    comp.component === 'Modal'
+      ? ['entryPointChildId', 'contentChildId', 'trigger', 'content']
+      : []
+  for (const key of modalKeys) {
     if (typeof comp[key] === 'string') ids.push(comp[key] as string)
   }
   return ids

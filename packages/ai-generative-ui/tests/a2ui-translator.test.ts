@@ -293,3 +293,124 @@ describe('malformed component data degrades, never throws (addendum §9.3)', () 
     expect(btn?.on).toBeUndefined()
   })
 })
+
+describe('A2UI 1.0', () => {
+  it('resolves @path bindings against the data model and action context', () => {
+    const store = new A2uiSurfaceStore()
+    store.applyContainer([
+      {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'flight',
+          catalogId: 'basic',
+          dataModel: { origin: 'PDX' },
+          components: [
+            { id: 'root', component: 'Column', children: ['origin', 'book'] },
+            { id: 'origin', component: 'Text', text: { '@path': '/origin' } },
+            {
+              id: 'book',
+              component: 'Button',
+              child: 'lbl',
+              action: {
+                event: {
+                  name: 'book',
+                  context: { origin: { '@path': '/origin' } },
+                },
+              },
+            },
+            { id: 'lbl', component: 'Text', text: 'Book' },
+          ],
+        },
+      },
+    ])
+    expect(find(store.getGraph('flight')!.root, 'origin')!.props!.content).toBe(
+      'PDX',
+    )
+    expect(find(store.getGraph('flight')!.root, 'book')!.on).toEqual({
+      click: { intent: 'book', payload: { origin: 'PDX' } },
+    })
+  })
+
+  it('deletes keys when updateDataModel value is null', () => {
+    const store = new A2uiSurfaceStore()
+    store.applyContainer([
+      {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 's',
+          dataModel: { title: 'Hello' },
+          components: [
+            { id: 'root', component: 'Text', text: { '@path': '/title' } },
+          ],
+        },
+      },
+      {
+        version: '1.0',
+        updateDataModel: { surfaceId: 's', path: '/title', value: null },
+      },
+    ])
+    const res = store.getGraphWithDiagnostics('s')
+    expect(res.diagnostics.some((d) => d.code === 'binding-unresolved')).toBe(
+      true,
+    )
+  })
+
+  it('interpolates formatString against the data model', () => {
+    const store = new A2uiSurfaceStore()
+    store.applyContainer([
+      {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 's',
+          dataModel: { name: 'Ada' },
+          components: [
+            {
+              id: 'root',
+              component: 'Text',
+              text: {
+                '@call': 'formatString',
+                args: { value: 'Hello ${/name}' },
+              },
+            },
+          ],
+        },
+      },
+    ])
+    expect(store.getGraph('s')!.root.props!.content).toBe('Hello Ada')
+  })
+
+  it('resolves bound and formatString tab titles against the data model', () => {
+    const store = new A2uiSurfaceStore()
+    store.applyContainer([
+      {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 's',
+          dataModel: { flight: 'Flight', hotel: 'Hotel' },
+          components: [
+            {
+              id: 'root',
+              component: 'Tabs',
+              tabs: [
+                { title: { '@path': '/flight' }, child: 'p1' },
+                {
+                  title: {
+                    '@call': 'formatString',
+                    args: { value: '${/hotel}' },
+                  },
+                  child: 'p2',
+                },
+              ],
+            },
+            { id: 'p1', component: 'Text', text: 'panel one' },
+            { id: 'p2', component: 'Text', text: 'panel two' },
+          ],
+        },
+      },
+    ])
+    expect(store.getGraph('s')!.root.props!.tabs).toEqual([
+      { id: 'p1', label: 'Flight' },
+      { id: 'p2', label: 'Hotel' },
+    ])
+  })
+})

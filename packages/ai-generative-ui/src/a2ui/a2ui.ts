@@ -1,5 +1,5 @@
 /**
- * A2UI v0.9 — operation types, container parsing, and JSON Pointer helpers.
+ * A2UI v0.9 and 1.0 — operation types, container parsing, and JSON Pointer helpers.
  *
  * Open Generative UI Draft 0.1, addendum §A2. Implemented from the A2UI
  * specification (Apache 2.0), not from any CopilotKit source. CopilotKit's
@@ -15,13 +15,15 @@ export interface A2uiComponent {
   component: string
   /** Singular child reference (Card, Modal, ...). */
   child?: string
-  /** Child references (Column, Row, List, ...). */
-  children?: Array<string>
-  /** Tabs: labelled panel references. */
+  /** Child references (Column, Row, List, ...). 1.0 also allows a data template. */
+  children?: Array<string> | { componentId: string; path: string }
+  /** Tabs (v0.9): labelled panel references. */
   tabItems?: Array<{ title?: string; child: string }>
+  /** Tabs (1.0): labelled panel references. */
+  tabs?: Array<{ title?: unknown; child: string }>
   /** A2UI action descriptor on interactive components. */
-  action?: A2uiAction
-  /** All remaining catalog props, literals or { path } bindings. */
+  action?: A2uiAction | A2uiFunctionCallAction
+  /** All remaining catalog props, literals or { path } / { @path } bindings. */
   [prop: string]: unknown
 }
 
@@ -32,36 +34,56 @@ export interface A2uiAction {
   }
 }
 
-/** A data-model binding: a JSON Pointer into the surface's data model. */
-export interface A2uiBinding {
-  path: string
+/** 1.0: an action that runs a function on the device, not an agent event. */
+export interface A2uiFunctionCallAction {
+  functionCall: Record<string, unknown>
+}
+
+/** A data-model binding: `{ path }` (v0.9) or `{ "@path" }` (1.0). */
+export type A2uiBinding = { path: string } | { '@path': string }
+
+/** The JSON Pointer of a binding, or undefined when the value is not one. */
+export function bindingPath(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const entries = Object.entries(value)
+  if (entries.length !== 1) return undefined
+  const [key, path] = entries[0] ?? []
+  return (key === 'path' || key === '@path') && typeof path === 'string'
+    ? path
+    : undefined
 }
 
 export function isBinding(value: unknown): value is A2uiBinding {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'path' in value &&
-    typeof (value as { path: unknown }).path === 'string' &&
-    Object.keys(value as object).length === 1
-  )
+  return bindingPath(value) !== undefined
 }
 
-/** v0.9 operations are NESTED: dispatch is on the operation key. */
+/** The A2UI versions this adapter reads. */
+export type A2uiVersion = 'v0.9' | '1.0'
+
+/** Operations are NESTED: dispatch is on the operation key. */
 export type A2uiOperation =
   | {
-      version: 'v0.9'
-      createSurface: { surfaceId: string; catalogId: string; root?: string }
+      version: A2uiVersion
+      createSurface: {
+        surfaceId: string
+        catalogId?: string
+        /** v0.9 only. In 1.0 the root is the component with id "root". */
+        root?: string
+        /** 1.0: the whole UI in one message. */
+        components?: Array<A2uiComponent>
+        dataModel?: unknown
+      }
     }
   | {
-      version: 'v0.9'
+      version: A2uiVersion
       updateComponents: { surfaceId: string; components: Array<A2uiComponent> }
     }
   | {
-      version: 'v0.9'
-      updateDataModel: { surfaceId: string; path: string; value: unknown }
+      version: A2uiVersion
+      /** No path (1.0) writes the whole data model. */
+      updateDataModel: { surfaceId: string; path?: string; value: unknown }
     }
-  | { version: 'v0.9'; deleteSurface: { surfaceId: string } }
+  | { version: A2uiVersion; deleteSurface: { surfaceId: string } }
 
 export type A2uiOperationKind =
   | 'createSurface'
@@ -120,12 +142,16 @@ function parseOne(
     return undefined
   }
 
-  // Pin v0.9: a future version's operations diagnostic-and-drop here
+  // Pin known versions: a future version's operations diagnostic-and-drop here
   // rather than being best-effort parsed into a wrong surface.
-  if (typeof obj.version === 'string' && obj.version !== 'v0.9') {
+  if (
+    typeof obj.version === 'string' &&
+    obj.version !== 'v0.9' &&
+    obj.version !== '1.0'
+  ) {
     diagnostics.push({
       code: 'version-unsupported',
-      message: `A2UI version "${obj.version}" is not supported by this adapter (pinned to v0.9); operation ignored.`,
+      message: `A2UI version "${obj.version}" is not supported by this adapter (v0.9 and 1.0); operation ignored.`,
     })
     return undefined
   }
@@ -133,7 +159,8 @@ function parseOne(
   for (const kind of OP_KINDS) {
     if (kind in obj) {
       const payload = obj[kind]
-      if (!isValidOpPayload(kind, payload)) {
+      const version: A2uiVersion = obj.version === '1.0' ? '1.0' : 'v0.9'
+      if (!isValidOpPayload(kind, payload, version)) {
         diagnostics.push({
           code: 'op-malformed',
           message: `A2UI ${kind} payload has an invalid shape; ignored.`,
@@ -141,7 +168,7 @@ function parseOne(
         return undefined
       }
       // Version is carried by the container in some integrations; default it.
-      return { version: 'v0.9', [kind]: payload } as A2uiOperation
+      return { version, [kind]: payload } as A2uiOperation
     }
   }
   diagnostics.push({
@@ -162,7 +189,11 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  * the whole surface with it. A malformed payload is dropped with a diagnostic,
  * matching the addendum's contract that every translation problem is reported.
  */
-function isValidOpPayload(kind: A2uiOperationKind, p: unknown): boolean {
+function isValidOpPayload(
+  kind: A2uiOperationKind,
+  p: unknown,
+  version: A2uiVersion,
+): boolean {
   if (!isRecord(p) || typeof p.surfaceId !== 'string') return false
   switch (kind) {
     case 'updateComponents':
@@ -171,7 +202,9 @@ function isValidOpPayload(kind: A2uiOperationKind, p: unknown): boolean {
         p.components.every((c) => isRecord(c) && typeof c.id === 'string')
       )
     case 'updateDataModel':
-      return typeof p.path === 'string'
+      return version === '1.0'
+        ? p.path === undefined || typeof p.path === 'string'
+        : typeof p.path === 'string'
     case 'createSurface':
     case 'deleteSurface':
       // A valid `surfaceId` (checked above) is all the store dereferences.
@@ -241,13 +274,15 @@ export function getByPointer(model: unknown, pointer: string): unknown {
   return current
 }
 
-/** Returns a new model with `value` set at `pointer` ("/" replaces the root). */
+/** Returns a new model with `value` set at `pointer` ("/" replaces the root, `null` deletes the key). */
 export function setByPointer(
   model: unknown,
   pointer: string,
   value: unknown,
 ): unknown {
-  if (pointer === '' || pointer === '/') return value
+  if (pointer === '' || pointer === '/') {
+    return value === null ? {} : value
+  }
   const segments = pointer.replace(/^\//, '').split('/').map(unescapeSegment)
   const set = (node: unknown, depth: number): unknown => {
     const seg = segments[depth]
@@ -255,14 +290,23 @@ export function setByPointer(
     const last = depth === segments.length - 1
     if (Array.isArray(node)) {
       const copy = [...node]
-      copy[Number(seg)] = last ? value : set(copy[Number(seg)], depth + 1)
+      if (last && value === null) {
+        copy.splice(Number(seg), 1)
+      } else {
+        copy[Number(seg)] = last ? value : set(copy[Number(seg)], depth + 1)
+      }
       return copy
     }
     if (typeof node === 'object' && node !== null) {
       const copy = { ...(node as Record<string, unknown>) }
-      copy[seg] = last ? value : set(copy[seg], depth + 1)
+      if (last && value === null) {
+        delete copy[seg]
+      } else {
+        copy[seg] = last ? value : set(copy[seg], depth + 1)
+      }
       return copy
     }
+    if (last && value === null) return node
     // No container here yet: create one shaped by this segment.
     if (/^\d+$/.test(seg)) {
       const arr: Array<unknown> = []

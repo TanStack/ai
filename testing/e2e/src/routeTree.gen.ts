@@ -32,6 +32,7 @@ import { Route as DevtoolsToolsRouteImport } from './routes/devtools-tools'
 import { Route as ForeignChunkEventsRouteImport } from './routes/foreign-chunk-events'
 import { Route as ForeignClientToolRouteImport } from './routes/foreign-client-tool'
 import { Route as ForeignInterruptRouteImport } from './routes/foreign-interrupt'
+import { Route as GenUiTestRouteImport } from './routes/gen-ui-test'
 import { Route as GenerationPersistenceResumeRouteImport } from './routes/generation-persistence-resume'
 import { Route as GenerationPersistenceServerRouteImport } from './routes/generation-persistence-server'
 import { Route as HeadlessUiRouteImport } from './routes/headless-ui'
@@ -130,6 +131,7 @@ import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './ro
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
 import { Route as ApiGeminiServerToolsWireRouteImport } from './routes/api.gemini-server-tools-wire'
+import { Route as ApiGenUiTestRouteImport } from './routes/api.gen-ui-test'
 import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api.generation-persistence-resume'
 import { Route as ApiGenerationPersistenceServerRouteImport } from './routes/api.generation-persistence-server'
 import { Route as ApiGrokImage2OptionsRouteImport } from './routes/api.grok-image-2-options'
@@ -385,6 +387,11 @@ const ForeignClientToolRoute = ForeignClientToolRouteImport.update({
 const ForeignInterruptRoute = ForeignInterruptRouteImport.update({
   id: '/foreign-interrupt',
   path: '/foreign-interrupt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GenUiTestRoute = GenUiTestRouteImport.update({
+  id: '/gen-ui-test',
+  path: '/gen-ui-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GenerationPersistenceResumeRoute =
@@ -905,6 +912,11 @@ const ApiGeminiServerToolsWireRoute =
     path: '/api/gemini-server-tools-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGenUiTestRoute = ApiGenUiTestRouteImport.update({
+  id: '/api/gen-ui-test',
+  path: '/api/gen-ui-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGenerationPersistenceResumeRoute =
   ApiGenerationPersistenceResumeRouteImport.update({
     id: '/api/generation-persistence-resume',
@@ -1672,6 +1684,7 @@ export interface FileRoutesByFullPath {
   '/foreign-chunk-events': typeof ForeignChunkEventsRoute
   '/foreign-client-tool': typeof ForeignClientToolRoute
   '/foreign-interrupt': typeof ForeignInterruptRoute
+  '/gen-ui-test': typeof GenUiTestRoute
   '/generation-persistence-resume': typeof GenerationPersistenceResumeRoute
   '/generation-persistence-server': typeof GenerationPersistenceServerRoute
   '/headless-ui': typeof HeadlessUiRoute
@@ -1769,6 +1782,7 @@ export interface FileRoutesByFullPath {
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
+  '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
@@ -1935,6 +1949,7 @@ export interface FileRoutesByTo {
   '/foreign-chunk-events': typeof ForeignChunkEventsRoute
   '/foreign-client-tool': typeof ForeignClientToolRoute
   '/foreign-interrupt': typeof ForeignInterruptRoute
+  '/gen-ui-test': typeof GenUiTestRoute
   '/generation-persistence-resume': typeof GenerationPersistenceResumeRoute
   '/generation-persistence-server': typeof GenerationPersistenceServerRoute
   '/headless-ui': typeof HeadlessUiRoute
@@ -2032,6 +2047,7 @@ export interface FileRoutesByTo {
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
+  '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
@@ -2199,6 +2215,7 @@ export interface FileRoutesById {
   '/foreign-chunk-events': typeof ForeignChunkEventsRoute
   '/foreign-client-tool': typeof ForeignClientToolRoute
   '/foreign-interrupt': typeof ForeignInterruptRoute
+  '/gen-ui-test': typeof GenUiTestRoute
   '/generation-persistence-resume': typeof GenerationPersistenceResumeRoute
   '/generation-persistence-server': typeof GenerationPersistenceServerRoute
   '/headless-ui': typeof HeadlessUiRoute
@@ -2296,6 +2313,7 @@ export interface FileRoutesById {
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
+  '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
@@ -2464,6 +2482,7 @@ export interface FileRouteTypes {
     | '/foreign-chunk-events'
     | '/foreign-client-tool'
     | '/foreign-interrupt'
+    | '/gen-ui-test'
     | '/generation-persistence-resume'
     | '/generation-persistence-server'
     | '/headless-ui'
@@ -2561,6 +2580,7 @@ export interface FileRouteTypes {
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
+    | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
@@ -2727,6 +2747,7 @@ export interface FileRouteTypes {
     | '/foreign-chunk-events'
     | '/foreign-client-tool'
     | '/foreign-interrupt'
+    | '/gen-ui-test'
     | '/generation-persistence-resume'
     | '/generation-persistence-server'
     | '/headless-ui'
@@ -2824,6 +2845,7 @@ export interface FileRouteTypes {
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
+    | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
@@ -2990,6 +3012,7 @@ export interface FileRouteTypes {
     | '/foreign-chunk-events'
     | '/foreign-client-tool'
     | '/foreign-interrupt'
+    | '/gen-ui-test'
     | '/generation-persistence-resume'
     | '/generation-persistence-server'
     | '/headless-ui'
@@ -3087,6 +3110,7 @@ export interface FileRouteTypes {
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
+    | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
@@ -3254,6 +3278,7 @@ export interface RootRouteChildren {
   ForeignChunkEventsRoute: typeof ForeignChunkEventsRoute
   ForeignClientToolRoute: typeof ForeignClientToolRoute
   ForeignInterruptRoute: typeof ForeignInterruptRoute
+  GenUiTestRoute: typeof GenUiTestRoute
   GenerationPersistenceResumeRoute: typeof GenerationPersistenceResumeRoute
   GenerationPersistenceServerRoute: typeof GenerationPersistenceServerRoute
   HeadlessUiRoute: typeof HeadlessUiRoute
@@ -3351,6 +3376,7 @@ export interface RootRouteChildren {
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
   ApiGeminiServerToolsWireRoute: typeof ApiGeminiServerToolsWireRoute
+  ApiGenUiTestRoute: typeof ApiGenUiTestRoute
   ApiGenerationPersistenceResumeRoute: typeof ApiGenerationPersistenceResumeRoute
   ApiGenerationPersistenceServerRoute: typeof ApiGenerationPersistenceServerRoute
   ApiGrokImage2OptionsRoute: typeof ApiGrokImage2OptionsRoute
@@ -3650,6 +3676,13 @@ declare module '@tanstack/react-router' {
       path: '/foreign-interrupt'
       fullPath: '/foreign-interrupt'
       preLoaderRoute: typeof ForeignInterruptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gen-ui-test': {
+      id: '/gen-ui-test'
+      path: '/gen-ui-test'
+      fullPath: '/gen-ui-test'
+      preLoaderRoute: typeof GenUiTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/generation-persistence-resume': {
@@ -4336,6 +4369,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-server-tools-wire'
       fullPath: '/api/gemini-server-tools-wire'
       preLoaderRoute: typeof ApiGeminiServerToolsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gen-ui-test': {
+      id: '/api/gen-ui-test'
+      path: '/api/gen-ui-test'
+      fullPath: '/api/gen-ui-test'
+      preLoaderRoute: typeof ApiGenUiTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/generation-persistence-resume': {
@@ -5403,6 +5443,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForeignChunkEventsRoute: ForeignChunkEventsRoute,
   ForeignClientToolRoute: ForeignClientToolRoute,
   ForeignInterruptRoute: ForeignInterruptRoute,
+  GenUiTestRoute: GenUiTestRoute,
   GenerationPersistenceResumeRoute: GenerationPersistenceResumeRoute,
   GenerationPersistenceServerRoute: GenerationPersistenceServerRoute,
   HeadlessUiRoute: HeadlessUiRoute,
@@ -5507,6 +5548,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
   ApiGeminiServerToolsWireRoute: ApiGeminiServerToolsWireRoute,
+  ApiGenUiTestRoute: ApiGenUiTestRoute,
   ApiGenerationPersistenceResumeRoute: ApiGenerationPersistenceResumeRoute,
   ApiGenerationPersistenceServerRoute: ApiGenerationPersistenceServerRoute,
   ApiGrokImage2OptionsRoute: ApiGrokImage2OptionsRoute,

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
+import { fetchServerSentEvents, useChat, useGenUi } from '@tanstack/ai-react'
+import { a2ui } from '@tanstack/ai-a2ui'
+import { standardUI } from '@tanstack/ai-standard-ui'
+import { a2ui as standardA2ui } from '@standard_ui/a2ui'
 import {
   A2uiSurfaceStore,
   type Diagnostic,
@@ -8,23 +11,21 @@ import {
 import { GenerativeUIRenderer } from '@tanstack/ai-generative-ui/react'
 
 /**
- * Chat-driven A2UI. The model emits A2UI v0.9 operations through the a2ui_ops
- * tool (server/a2ui-chat-route.ts). Here every a2ui_ops call across the whole
- * conversation is replayed, in order, into one persistent A2uiSurfaceStore — so
- * "build a dashboard" then "add a budget metric" accumulate into an evolving
- * surface, rendered by the same GenerativeUIRenderer the Chat tab uses.
+ * Chat-driven A2UI using core `useGenUi()` with either:
+ * - `@tanstack/ai-a2ui` (default, first-class A2UI 1.0)
+ * - `@tanstack/ai-standard-ui` with `@standard_ui/a2ui` (Standard UI transport)
  */
 
 const STARTERS = [
   'Show a flight card from PDX to SFO',
-  'Build a spend dashboard: two metrics and a bar chart by week',
   'Make a signup form with name, email, and a submit button',
+  'List three hiking trails near Portland',
 ]
 
 const FOLLOW_UPS = [
-  'Add a budget metric',
-  'Turn the chart into a pie chart',
-  'Add a row to the table',
+  'Change the destination to LAX',
+  'Add a phone number field',
+  'Add a fourth trail',
 ]
 
 interface ToolCallPart {
@@ -32,26 +33,6 @@ interface ToolCallPart {
   name?: string
   arguments?: string
   id?: string
-}
-
-/** Pull the ordered a2ui_ops operation batches out of the message history. */
-function collectOps(messages: Array<any>): Array<unknown> {
-  const batches: Array<unknown> = []
-  for (const m of messages) {
-    for (const part of (m.parts ?? []) as Array<ToolCallPart>) {
-      if (part.type !== 'tool-call' || part.name !== 'a2ui_ops') continue
-      if (!part.arguments) continue
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(part.arguments)
-      } catch {
-        continue // still streaming
-      }
-      const ops = (parsed as { operations?: unknown }).operations
-      if (Array.isArray(ops)) batches.push(...ops)
-    }
-  }
-  return batches
 }
 
 /** First text content of a message (prose). */
@@ -70,6 +51,9 @@ export function A2uiChatSurface() {
   const [provider, setProvider] = useState('openai')
   const providerRef = useRef(provider)
   providerRef.current = provider
+  const [mode, setMode] = useState<'a2ui' | 'standard-ui'>('a2ui')
+  const modeRef = useRef(mode)
+  modeRef.current = mode
   const [input, setInput] = useState('')
   const [intents, setIntents] = useState<Array<string>>([])
   const endRef = useRef<HTMLDivElement | null>(null)
@@ -89,28 +73,50 @@ export function A2uiChatSurface() {
       .catch(() => {})
   }, [])
 
+  const [threadId] = useState(() => crypto.randomUUID())
   const { messages, sendMessage, isLoading } = useChat({
-    threadId: 'generative-ui:a2ui-chat',
+    threadId,
     connection: fetchServerSentEvents('/api/a2ui-chat', async () => ({
-      body: { provider: providerRef.current },
+      body: { provider: providerRef.current, mode: modeRef.current },
     })),
   })
 
-  // Replay every a2ui_ops batch into a fresh store — a pure function of the
-  // message history, so it's deterministic across re-renders.
+  const a2uiSurfaces = useGenUi({
+    adapter: a2ui(),
+    messages,
+  })
+  const standardUiSurfaces = useGenUi({
+    adapter: standardUI({ adapter: standardA2ui }),
+    messages,
+  })
+
   const { surfaces, diagnostics } = useMemo(() => {
     const store = new A2uiSurfaceStore()
     const diags: Array<Diagnostic> = []
-    for (const op of collectOps(messages as Array<any>)) {
-      diags.push(...store.applyContainer(op))
+
+    if (mode === 'standard-ui') {
+      for (const { document, issues = [], surface } of standardUiSurfaces) {
+        if (document) diags.push(...store.applyContainer(document))
+        for (const issue of [...issues, ...surface.issues]) {
+          diags.push({ code: issue.code ?? 'issue', message: issue.message })
+        }
+      }
+    } else {
+      for (const s of a2uiSurfaces) {
+        diags.push(...store.applyContainer(s.operations))
+        for (const issue of s.issues) {
+          diags.push({ code: issue.code, message: issue.message })
+        }
+      }
     }
+
     const built = store.listSurfaces().map((id) => {
       const result = store.getGraphWithDiagnostics(id)
       diags.push(...result.diagnostics)
       return result.graph
     })
     return { surfaces: built.filter(Boolean), diagnostics: diags }
-  }, [messages])
+  }, [a2uiSurfaces, standardUiSurfaces, mode])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -142,8 +148,19 @@ export function A2uiChatSurface() {
         <div className="flex flex-col min-h-0 rounded-xl border border-white/10 bg-[#0b1120]">
           <div className="flex items-center justify-between px-3 h-10 border-b border-white/5">
             <span className="text-[11px] font-mono text-slate-400">
-              a2ui agent · emits a2ui_ops
+              a2ui agent · adapter: {mode}
             </span>
+            <label className="ml-auto mr-2 flex items-center gap-1 text-[11px] text-slate-400">
+              <input
+                type="checkbox"
+                checked={mode === 'standard-ui'}
+                onChange={(e) =>
+                  setMode(e.target.checked ? 'standard-ui' : 'a2ui')
+                }
+                disabled={isLoading}
+              />
+              Standard UI
+            </label>
             {providers.length > 0 ? (
               <select
                 value={provider}
@@ -172,7 +189,9 @@ export function A2uiChatSurface() {
                 const text = textOf(m)
                 const toolCalls = (
                   (m.parts ?? []) as Array<ToolCallPart>
-                ).filter((p) => p.type === 'tool-call' && p.name === 'a2ui_ops')
+                ).filter(
+                  (p) => p.type === 'tool-call' && p.name === 'render_ui',
+                )
                 if (m.role === 'user') {
                   return (
                     <div key={m.id} className="flex justify-end">
@@ -194,7 +213,7 @@ export function A2uiChatSurface() {
                         key={tc.id ?? i}
                         className="inline-flex items-center gap-1.5 rounded bg-white/5 px-2 py-1 text-[10px] font-mono text-emerald-300"
                       >
-                        ⚙ a2ui_ops
+                        ⚙ render_ui
                       </div>
                     ))}
                   </div>

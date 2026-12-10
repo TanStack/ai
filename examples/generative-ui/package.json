@@ -14,13 +14,16 @@
   "dependencies": {
     "@mcp-ui/client": "^7.1.1",
     "@modelcontextprotocol/ext-apps": "^1.7.4",
+    "@standard_ui/a2ui": "^0.5.1",
     "@tanstack/ai": "workspace:*",
+    "@tanstack/ai-a2ui": "workspace:*",
     "@tanstack/ai-anthropic": "workspace:*",
     "@tanstack/ai-generative-ui": "workspace:*",
     "@tanstack/ai-mcp": "workspace:*",
     "@tanstack/ai-openai": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
     "@tanstack/ai-react": "workspace:*",
+    "@tanstack/ai-standard-ui": "workspace:*",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },
