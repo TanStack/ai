@@ -1093,7 +1093,7 @@
           "label": "Embeddings",
           "to": "embeddings",
           "addedAt": "2026-07-10",
-          "updatedAt": "2026-12-07"
+          "updatedAt": "2026-12-08"
         }
       ],
       "tab": "guides"
@@ -2022,7 +2022,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-08"
         },
         {
           "label": "OpenAI-Compatible: Advanced",

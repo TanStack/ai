@@ -80,6 +80,7 @@ You now have one `number[]` vector per input string. Store them in your vector d
 | Provider          | Adapter                                   | Models                                                                                                  | Input        |
 | ----------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------ |
 | OpenAI            | `openaiEmbedding` (`@tanstack/ai-openai`) | `text-embedding-3-small`, `text-embedding-3-large`                                                      | text         |
+| OpenAI-compatible | `openaiCompatibleEmbedding` (`@tanstack/ai-openai/compatible`) | Any embedding model ID served by your endpoint | text |
 | Cohere            | `cohereEmbedding` (`@tanstack/ai-cohere`) | `embed-v4.0`                                                                                            | text + image |
 | Google Gemini     | `geminiEmbedding` (`@tanstack/ai-gemini`) | `gemini-embedding-001`                                                                                  | text         |
 | Mistral           | `mistralEmbedding` (`@tanstack/ai-mistral`) | `mistral-embed`, `codestral-embed`                                                                    | text         |
@@ -88,6 +89,8 @@ You now have one `number[]` vector per input string. Store them in your vector d
 | Vercel AI Gateway | `vercelGatewayEmbedding` (`@tanstack/ai-vercel-gateway`) | OpenAI-compatible models such as `openai/text-embedding-3-small`                         | text         |
 | OpenRouter | `openRouterEmbedding` (`@tanstack/ai-openrouter`) | `openai/text-embedding-3-small`, `nvidia/nemotron-3.5-embed-1b:free`, or any embedding model id | text |
 | Neon AI Gateway   | `neonEmbedding` (`@tanstack/ai-neon`) | `qwen3-embedding-0-6b`, `gte-large-en`, `bge-large-en` (1024 dimensions)                                | text         |
+
+For local models served by LM Studio or vLLM, use `openaiCompatibleEmbedding`. See the [local embedding example](./adapters/openai-compatible#text-embeddings).
 
 Vercel AI Gateway takes a `creator/model` id:
 
