@@ -315,6 +315,38 @@ describe('translateSdkStream', () => {
     expect(start).toMatchObject({ toolCallName: 'lookup_user' })
   })
 
+  it('surfaces a Skill body Claude Code adds as a CUSTOM claude-code.synthetic-message event after its tool result', async () => {
+    const body = [
+      {
+        type: 'text',
+        text: 'Base directory for this skill: /repo/.claude/skills/probe\n\nFollow the probe.\n',
+      },
+    ]
+    const chunks = await collect([
+      init,
+      assistantTool('toolu_skill', 'Skill', { skill: 'probe' }),
+      toolResult('toolu_skill', 'Launching skill: probe'),
+      {
+        type: 'user',
+        message: { role: 'user', content: body },
+        parent_tool_use_id: null,
+        uuid: 'uuid-skill-body',
+        isSynthetic: true,
+      },
+      resultSuccess,
+    ])
+
+    const resultIndex = chunks.findIndex((c) => c.type === 'TOOL_CALL_RESULT')
+    const synthetic = chunks.findIndex(
+      (c) => c.type === 'CUSTOM' && c.name === 'claude-code.synthetic-message',
+    )
+    expect(synthetic).toBe(resultIndex + 1)
+    expect(chunks[synthetic]).toMatchObject({
+      value: { uuid: 'uuid-skill-body', content: body },
+    })
+    expect(chunks.filter((c) => c.type === 'TOOL_CALL_RESULT')).toHaveLength(1)
+  })
+
   it('marks errored tool results with state output-error', async () => {
     const chunks = await collect([
       init,

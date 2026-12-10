@@ -80,6 +80,7 @@ On top of the standard chunks, the sandbox and harness layers send `CUSTOM` even
 | --- | --- | --- | --- |
 | `grok-build.session-id` | Grok Build adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
 | `claude-code.session-id` | Claude Code adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
+| `claude-code.synthetic-message` | Claude Code adapter | Each time Claude Code adds a message itself, such as a loaded Skill's body, right after the result of the call that caused it | `{ uuid?: string; content }`: the message as the CLI sent it |
 | `codex.session-id` | Codex adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
 | `opencode.session-id` | OpenCode adapter | Once, when the session is created or resumed | `{ sessionId: string }` |
 | `file.changed` | Harness adapter (for example Grok Build, Claude Code) | After the run completes | `{ path: string; diff: string }`: the whole working-tree `git diff`. `path` is always `'.'`, the tree root. |

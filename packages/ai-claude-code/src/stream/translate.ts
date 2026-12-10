@@ -19,6 +19,20 @@ import type {
 /** Name of the CUSTOM event carrying the Claude Code session id. */
 export const SESSION_ID_EVENT = 'claude-code.session-id'
 
+/**
+ * Name of the CUSTOM event carrying a message Claude Code added to the
+ * conversation itself (`isSynthetic` in its stream), such as the body of a
+ * Skill the model loaded. It follows the TOOL_CALL_RESULT of the call that
+ * caused it. The model reads it, so it belongs in any record of the run.
+ */
+export const SYNTHETIC_MESSAGE_EVENT = 'claude-code.synthetic-message'
+
+/** Value of a {@link SYNTHETIC_MESSAGE_EVENT} event. */
+export type ClaudeCodeSyntheticMessage = {
+  uuid?: string
+  content: SdkUserMessage['message']['content']
+}
+
 /** Server name used for bridged TanStack tools (model sees `mcp__tanstack__<name>`). */
 export const BRIDGED_MCP_SERVER_NAME = 'tanstack'
 
@@ -409,6 +423,20 @@ export async function* translateSdkStream(
 
   function* handleUser(message: SdkUserMessage): Generator<AdapterYieldChunk> {
     const content = message.message.content
+    if (message.isSynthetic === true) {
+      const value: ClaudeCodeSyntheticMessage = {
+        ...(message.uuid !== undefined && { uuid: message.uuid }),
+        content,
+      }
+      yield {
+        type: EventType.CUSTOM,
+        model,
+        timestamp: now(),
+        name: SYNTHETIC_MESSAGE_EVENT,
+        value,
+      }
+      return
+    }
     if (typeof content === 'string') return
     for (const block of content) {
       if (block.type !== 'tool_result') continue

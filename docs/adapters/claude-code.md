@@ -162,6 +162,10 @@ Ask it "Fix the failing test in utils.test.ts". You see the agent's text, plus a
 
 To learn more about sandboxes, see [Sandboxes](../sandbox/overview).
 
+## Messages Claude Code adds
+
+Claude Code adds some messages to the conversation itself. When the model loads a Skill, the Skill's body reaches the model as such a message, after the Skill call's result. The adapter sends each one as a custom event named `claude-code.synthetic-message`, right after that `TOOL_CALL_RESULT`. Its value is the message's `uuid` and `content` as the CLI sent them. Record it when you need everything the model read.
+
 ## Resume a session
 
 Claude Code keeps its working context between turns: the files it read, the commands it ran, and what it found. The adapter sends the session id of each run as a custom event named `claude-code.session-id`. Send it back in `modelOptions.sessionId` to continue the session.
