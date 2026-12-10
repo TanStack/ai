@@ -151,12 +151,23 @@ test.describe('claude-code harness (gated live smoke)', () => {
         chunk.type === 'TOOL_CALL_RESULT' &&
         chunk.toolCallId === start?.toolCallId,
     )
-    const synthetic = chunks[resultIndex + 1]
+    const syntheticIndex = chunks.findIndex(
+      (chunk) =>
+        chunk.type === 'CUSTOM' &&
+        chunk.name === 'claude-code.synthetic-message' &&
+        JSON.stringify(chunk.value.content).includes(SKILL_MARK),
+    )
+    expect(syntheticIndex).toBeGreaterThan(resultIndex)
     expect(
-      synthetic?.type === 'CUSTOM' &&
-        synthetic.name === 'claude-code.synthetic-message' &&
-        JSON.stringify(synthetic.value.content),
-    ).toContain(SKILL_MARK)
+      chunks
+        .slice(resultIndex + 1, syntheticIndex)
+        .some(
+          (chunk) =>
+            chunk.type === 'TOOL_CALL_START' ||
+            chunk.type === 'TEXT_MESSAGE_START' ||
+            chunk.type === 'REASONING_MESSAGE_START',
+        ),
+    ).toBe(false)
   })
 
   test('streams tool-call argument deltas', async () => {

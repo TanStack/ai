@@ -164,7 +164,7 @@ To learn more about sandboxes, see [Sandboxes](../sandbox/overview).
 
 ## Record the text Claude Code adds
 
-Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. The event comes right after the `TOOL_CALL_RESULT` of the call that caused it.
+Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. The event comes after the `TOOL_CALL_RESULT` of the call that caused it and before the model's next output. The event does not name the call, and events from bridged tools can come between the result and the event.
 
 The value of the event has one field, `content`: the message as Claude Code sent it. It is a string or an array of content blocks.
 

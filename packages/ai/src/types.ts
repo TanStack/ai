@@ -2096,8 +2096,9 @@ export interface SessionIdEvent extends CustomEvent {
 }
 /**
  * A message Claude Code added to the conversation itself, such as the body of
- * a Skill the model loaded. It follows the TOOL_CALL_RESULT of the call that
- * caused it. `content` is the message content as the CLI sent it.
+ * a Skill the model loaded. It comes after the TOOL_CALL_RESULT of the call
+ * that caused it and before the model's next output, and it names no tool
+ * call. `content` is the message content as the CLI sent it.
  */
 export interface ClaudeCodeSyntheticMessageEvent extends CustomEvent {
   name: 'claude-code.synthetic-message'
