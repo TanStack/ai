@@ -69,10 +69,7 @@ function unwrapSingleRefAllOf(
   return { ...rest, ...allOf[0] }
 }
 
-function coerceItems(
-  items: unknown,
-  root: Record<string, any>,
-): unknown {
+function coerceItems(items: unknown, root: Record<string, any>): unknown {
   if (Array.isArray(items)) {
     return items.map((item) =>
       isSchemaObject(item)
