@@ -12,6 +12,7 @@ import {
   inputKey,
   isSameSender,
   SHUTDOWN_REASON,
+  loggedExtras,
 } from './helpers'
 import { SessionState } from './state'
 import type { InferSchemaType, ModelMessage, SchemaInput } from '@tanstack/ai'
@@ -787,6 +788,7 @@ export abstract class SessionRequests<
           user: answers.user ?? user,
           ...(user ? { sender: user } : {}),
           context: answers.context,
+          ...(answers.overrides ? loggedExtras(answers.overrides) : {}),
         }
         if (isEnding) this.queue.unshift(turn)
         else this.enqueueTurn(turn)

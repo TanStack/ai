@@ -71,6 +71,8 @@ export interface InterruptedTurnRecord {
   user?: RecordUser
   /** The `context` of the stopped turn's input. JSON. */
   context?: unknown
+  /** The JSON overrides of the stopped turn, so a resolve keeps them. */
+  overrides?: NamedTurnOverrides
 }
 
 // A type, not an interface: a record type must fit the index of `LogRecord`.
