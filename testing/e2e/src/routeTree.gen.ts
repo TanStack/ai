@@ -81,6 +81,7 @@ import { Route as ApiAnthropicSonnet55WireRouteImport } from './routes/api.anthr
 import { Route as ApiAnthropicStreamFailureUsageRouteImport } from './routes/api.anthropic-stream-failure-usage'
 import { Route as ApiAnthropicThinkingOrderWireRouteImport } from './routes/api.anthropic-thinking-order-wire'
 import { Route as ApiAnthropicTruncatedToolInputWireRouteImport } from './routes/api.anthropic-truncated-tool-input-wire'
+import { Route as ApiAnthropicUnionOutputSchemaWireRouteImport } from './routes/api.anthropic-union-output-schema-wire'
 import { Route as ApiArktypeToolWireRouteImport } from './routes/api.arktype-tool-wire'
 import { Route as ApiAudioRouteImport } from './routes/api.audio'
 import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-openai-wire'
@@ -137,10 +138,13 @@ import { Route as ApiGrokImage2OptionsRouteImport } from './routes/api.grok-imag
 import { Route as ApiGrokProviderToolsWireRouteImport } from './routes/api.grok-provider-tools-wire'
 import { Route as ApiHarnessAgentTreeRouteImport } from './routes/api.harness-agent-tree'
 import { Route as ApiHarnessClientEventsRouteImport } from './routes/api.harness-client-events'
+import { Route as ApiHarnessCloseReleaseRouteImport } from './routes/api.harness-close-release'
 import { Route as ApiHarnessContinueRouteImport } from './routes/api.harness-continue'
+import { Route as ApiHarnessContinueRecoveredRouteImport } from './routes/api.harness-continue-recovered'
 import { Route as ApiHarnessFirstPartyRouteImport } from './routes/api.harness-first-party'
 import { Route as ApiHarnessForwardingRouteImport } from './routes/api.harness-forwarding'
 import { Route as ApiHarnessRetryAfterRouteImport } from './routes/api.harness-retry-after'
+import { Route as ApiHarnessSnapshotBacklogRouteImport } from './routes/api.harness-snapshot-backlog'
 import { Route as ApiHarnessToolResultMetadataRouteImport } from './routes/api.harness-tool-result-metadata'
 import { Route as ApiHarnessTransferRouteImport } from './routes/api.harness-transfer'
 import { Route as ApiHarnessWorkerRouteImport } from './routes/api.harness-worker'
@@ -647,6 +651,12 @@ const ApiAnthropicTruncatedToolInputWireRoute =
     path: '/api/anthropic-truncated-tool-input-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAnthropicUnionOutputSchemaWireRoute =
+  ApiAnthropicUnionOutputSchemaWireRouteImport.update({
+    id: '/api/anthropic-union-output-schema-wire',
+    path: '/api/anthropic-union-output-schema-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiArktypeToolWireRoute = ApiArktypeToolWireRouteImport.update({
   id: '/api/arktype-tool-wire',
   path: '/api/arktype-tool-wire',
@@ -945,11 +955,22 @@ const ApiHarnessClientEventsRoute = ApiHarnessClientEventsRouteImport.update({
   path: '/api/harness-client-events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHarnessCloseReleaseRoute = ApiHarnessCloseReleaseRouteImport.update({
+  id: '/api/harness-close-release',
+  path: '/api/harness-close-release',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHarnessContinueRoute = ApiHarnessContinueRouteImport.update({
   id: '/api/harness-continue',
   path: '/api/harness-continue',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHarnessContinueRecoveredRoute =
+  ApiHarnessContinueRecoveredRouteImport.update({
+    id: '/api/harness-continue-recovered',
+    path: '/api/harness-continue-recovered',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessFirstPartyRoute = ApiHarnessFirstPartyRouteImport.update({
   id: '/api/harness-first-party',
   path: '/api/harness-first-party',
@@ -965,6 +986,12 @@ const ApiHarnessRetryAfterRoute = ApiHarnessRetryAfterRouteImport.update({
   path: '/api/harness-retry-after',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHarnessSnapshotBacklogRoute =
+  ApiHarnessSnapshotBacklogRouteImport.update({
+    id: '/api/harness-snapshot-backlog',
+    path: '/api/harness-snapshot-backlog',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessToolResultMetadataRoute =
   ApiHarnessToolResultMetadataRouteImport.update({
     id: '/api/harness-tool-result-metadata',
@@ -1727,6 +1754,7 @@ export interface FileRoutesByFullPath {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -1783,10 +1811,13 @@ export interface FileRoutesByFullPath {
   '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
+  '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
+  '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -1991,6 +2022,7 @@ export interface FileRoutesByTo {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -2047,10 +2079,13 @@ export interface FileRoutesByTo {
   '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
+  '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
+  '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -2256,6 +2291,7 @@ export interface FileRoutesById {
   '/api/anthropic-stream-failure-usage': typeof ApiAnthropicStreamFailureUsageRoute
   '/api/anthropic-thinking-order-wire': typeof ApiAnthropicThinkingOrderWireRoute
   '/api/anthropic-truncated-tool-input-wire': typeof ApiAnthropicTruncatedToolInputWireRoute
+  '/api/anthropic-union-output-schema-wire': typeof ApiAnthropicUnionOutputSchemaWireRoute
   '/api/arktype-tool-wire': typeof ApiArktypeToolWireRoute
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
@@ -2312,10 +2348,13 @@ export interface FileRoutesById {
   '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
+  '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
   '/api/harness-continue': typeof ApiHarnessContinueRoute
+  '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
+  '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
   '/api/harness-transfer': typeof ApiHarnessTransferRoute
   '/api/harness-worker': typeof ApiHarnessWorkerRoute
@@ -2522,6 +2561,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -2578,10 +2618,13 @@ export interface FileRouteTypes {
     | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
+    | '/api/harness-close-release'
     | '/api/harness-continue'
+    | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -2786,6 +2829,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -2842,10 +2886,13 @@ export interface FileRouteTypes {
     | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
+    | '/api/harness-close-release'
     | '/api/harness-continue'
+    | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -3050,6 +3097,7 @@ export interface FileRouteTypes {
     | '/api/anthropic-stream-failure-usage'
     | '/api/anthropic-thinking-order-wire'
     | '/api/anthropic-truncated-tool-input-wire'
+    | '/api/anthropic-union-output-schema-wire'
     | '/api/arktype-tool-wire'
     | '/api/audio'
     | '/api/azure-openai-wire'
@@ -3106,10 +3154,13 @@ export interface FileRouteTypes {
     | '/api/grok-provider-tools-wire'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
+    | '/api/harness-close-release'
     | '/api/harness-continue'
+    | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
     | '/api/harness-retry-after'
+    | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
     | '/api/harness-transfer'
     | '/api/harness-worker'
@@ -3315,6 +3366,7 @@ export interface RootRouteChildren {
   ApiAnthropicStreamFailureUsageRoute: typeof ApiAnthropicStreamFailureUsageRoute
   ApiAnthropicThinkingOrderWireRoute: typeof ApiAnthropicThinkingOrderWireRoute
   ApiAnthropicTruncatedToolInputWireRoute: typeof ApiAnthropicTruncatedToolInputWireRoute
+  ApiAnthropicUnionOutputSchemaWireRoute: typeof ApiAnthropicUnionOutputSchemaWireRoute
   ApiArktypeToolWireRoute: typeof ApiArktypeToolWireRoute
   ApiAudioRoute: typeof ApiAudioRouteWithChildren
   ApiAzureOpenaiWireRoute: typeof ApiAzureOpenaiWireRoute
@@ -3371,10 +3423,13 @@ export interface RootRouteChildren {
   ApiGrokProviderToolsWireRoute: typeof ApiGrokProviderToolsWireRoute
   ApiHarnessAgentTreeRoute: typeof ApiHarnessAgentTreeRoute
   ApiHarnessClientEventsRoute: typeof ApiHarnessClientEventsRoute
+  ApiHarnessCloseReleaseRoute: typeof ApiHarnessCloseReleaseRoute
   ApiHarnessContinueRoute: typeof ApiHarnessContinueRoute
+  ApiHarnessContinueRecoveredRoute: typeof ApiHarnessContinueRecoveredRoute
   ApiHarnessFirstPartyRoute: typeof ApiHarnessFirstPartyRoute
   ApiHarnessForwardingRoute: typeof ApiHarnessForwardingRoute
   ApiHarnessRetryAfterRoute: typeof ApiHarnessRetryAfterRoute
+  ApiHarnessSnapshotBacklogRoute: typeof ApiHarnessSnapshotBacklogRoute
   ApiHarnessToolResultMetadataRoute: typeof ApiHarnessToolResultMetadataRoute
   ApiHarnessTransferRoute: typeof ApiHarnessTransferRoute
   ApiHarnessWorkerRoute: typeof ApiHarnessWorkerRoute
@@ -4009,6 +4064,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAnthropicTruncatedToolInputWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/anthropic-union-output-schema-wire': {
+      id: '/api/anthropic-union-output-schema-wire'
+      path: '/api/anthropic-union-output-schema-wire'
+      fullPath: '/api/anthropic-union-output-schema-wire'
+      preLoaderRoute: typeof ApiAnthropicUnionOutputSchemaWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/arktype-tool-wire': {
       id: '/api/arktype-tool-wire'
       path: '/api/arktype-tool-wire'
@@ -4401,11 +4463,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHarnessClientEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/harness-close-release': {
+      id: '/api/harness-close-release'
+      path: '/api/harness-close-release'
+      fullPath: '/api/harness-close-release'
+      preLoaderRoute: typeof ApiHarnessCloseReleaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/harness-continue': {
       id: '/api/harness-continue'
       path: '/api/harness-continue'
       fullPath: '/api/harness-continue'
       preLoaderRoute: typeof ApiHarnessContinueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/harness-continue-recovered': {
+      id: '/api/harness-continue-recovered'
+      path: '/api/harness-continue-recovered'
+      fullPath: '/api/harness-continue-recovered'
+      preLoaderRoute: typeof ApiHarnessContinueRecoveredRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-first-party': {
@@ -4427,6 +4503,13 @@ declare module '@tanstack/react-router' {
       path: '/api/harness-retry-after'
       fullPath: '/api/harness-retry-after'
       preLoaderRoute: typeof ApiHarnessRetryAfterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/harness-snapshot-backlog': {
+      id: '/api/harness-snapshot-backlog'
+      path: '/api/harness-snapshot-backlog'
+      fullPath: '/api/harness-snapshot-backlog'
+      preLoaderRoute: typeof ApiHarnessSnapshotBacklogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-tool-result-metadata': {
@@ -5475,6 +5558,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAnthropicThinkingOrderWireRoute: ApiAnthropicThinkingOrderWireRoute,
   ApiAnthropicTruncatedToolInputWireRoute:
     ApiAnthropicTruncatedToolInputWireRoute,
+  ApiAnthropicUnionOutputSchemaWireRoute:
+    ApiAnthropicUnionOutputSchemaWireRoute,
   ApiArktypeToolWireRoute: ApiArktypeToolWireRoute,
   ApiAudioRoute: ApiAudioRouteWithChildren,
   ApiAzureOpenaiWireRoute: ApiAzureOpenaiWireRoute,
@@ -5536,10 +5621,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGrokProviderToolsWireRoute: ApiGrokProviderToolsWireRoute,
   ApiHarnessAgentTreeRoute: ApiHarnessAgentTreeRoute,
   ApiHarnessClientEventsRoute: ApiHarnessClientEventsRoute,
+  ApiHarnessCloseReleaseRoute: ApiHarnessCloseReleaseRoute,
   ApiHarnessContinueRoute: ApiHarnessContinueRoute,
+  ApiHarnessContinueRecoveredRoute: ApiHarnessContinueRecoveredRoute,
   ApiHarnessFirstPartyRoute: ApiHarnessFirstPartyRoute,
   ApiHarnessForwardingRoute: ApiHarnessForwardingRoute,
   ApiHarnessRetryAfterRoute: ApiHarnessRetryAfterRoute,
+  ApiHarnessSnapshotBacklogRoute: ApiHarnessSnapshotBacklogRoute,
   ApiHarnessToolResultMetadataRoute: ApiHarnessToolResultMetadataRoute,
   ApiHarnessTransferRoute: ApiHarnessTransferRoute,
   ApiHarnessWorkerRoute: ApiHarnessWorkerRoute,

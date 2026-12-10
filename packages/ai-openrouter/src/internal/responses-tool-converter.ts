@@ -236,6 +236,7 @@ function diffNullWidening(
   if (!rootMap) return built
   const rootProperties = rootMap.properties
   if (rootProperties && built?.properties) {
+    // Define, not assign: assigning `__proto__` sets the prototype.
     assignOwnProperties(rootProperties, built.properties)
   }
   if (built?.items) rootMap.items = built.items
