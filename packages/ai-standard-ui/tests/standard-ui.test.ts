@@ -208,6 +208,29 @@ describe('@tanstack/ai-standard-ui adapter', () => {
     expect('email' in (create?.dataModel?.form ?? {})).toBe(false)
   })
 
+  it('does not restore keys when an empty data update replaces the model', async () => {
+    const emptyRoot = {
+      messages: [
+        {
+          version: '1.0',
+          updateDataModel: {
+            surfaceId: 'signup',
+            path: '/',
+            value: {},
+          },
+        },
+      ],
+    }
+
+    const { messages } = await runTurns(FORM_CREATE, emptyRoot)
+    const [surface] = genUiSurfaces({
+      adapter: standardUI(),
+      messages,
+    })
+    const document = surface?.document as { data?: unknown } | undefined
+    expect(document?.data).toEqual({})
+  })
+
   it('returns core documents when no client adapter is passed', async () => {
     const { messages } = await runTurns(FORM_CREATE)
     const [surface] = genUiSurfaces({

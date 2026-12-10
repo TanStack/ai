@@ -418,6 +418,87 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     ])
   })
 
+  it('renders a v0.9 Slider that uses maxValue', async () => {
+    const v09Slider = {
+      operations: [
+        {
+          version: 'v0.9',
+          createSurface: {
+            surfaceId: 'slider',
+            catalogId: 'basic',
+            root: 'slider',
+          },
+        },
+        {
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: 'slider',
+            components: [
+              {
+                id: 'slider',
+                component: 'Slider',
+                value: { path: '/volume' },
+                minValue: 0,
+                maxValue: 100,
+              },
+            ],
+          },
+        },
+      ],
+    }
+
+    const { messages, calls, uiAdapter } = await runTurns([v09Slider], {
+      version: 'v0.9',
+    })
+    expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
+    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
+    expect(surface?.components[0]).toMatchObject({
+      id: 'slider',
+      component: 'Slider',
+      maxValue: 100,
+    })
+  })
+
+  it('renders a v0.9 Button with variant secondary', async () => {
+    const v09Button = {
+      operations: [
+        {
+          version: 'v0.9',
+          createSurface: {
+            surfaceId: 'btn',
+            catalogId: 'basic',
+            root: 'btn',
+          },
+        },
+        {
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: 'btn',
+            components: [
+              {
+                id: 'btn',
+                component: 'Button',
+                child: 'label',
+                variant: 'secondary',
+                action: { event: { name: 'go' } },
+              },
+              { id: 'label', component: 'Text', text: 'Go' },
+            ],
+          },
+        },
+      ],
+    }
+
+    const { messages, calls, uiAdapter } = await runTurns([v09Button], {
+      version: 'v0.9',
+    })
+    expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
+    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
+    expect(surface?.components.find((c) => c.id === 'btn')?.variant).toBe(
+      'secondary',
+    )
+  })
+
   it('formats outbound A2UI 1.0 action messages', () => {
     const msg = a2uiActionMessage({
       name: 'book_flight',

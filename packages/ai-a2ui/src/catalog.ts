@@ -211,6 +211,39 @@ export const basicCatalog: A2uiCatalog = {
   },
 }
 
+/** Minimal structural metadata for the A2UI v0.9 Basic Catalog. */
+const basicCatalogV09: A2uiCatalog = {
+  catalogId: 'basic',
+  title: 'A2UI v0.9 Basic Catalog',
+  components: {
+    ...basicCatalog.components,
+    Button: {
+      checkable: true,
+      properties: {
+        child: { childKind: 'one' },
+        variant: { enum: ['default', 'primary', 'borderless', 'secondary'] },
+        action: { isAction: true },
+        weight: {},
+      },
+      required: ['child', 'action'],
+    },
+    Slider: {
+      checkable: true,
+      properties: {
+        label: {},
+        min: { type: 'number' },
+        max: { type: 'number' },
+        minValue: { type: 'number' },
+        maxValue: { type: 'number' },
+        value: {},
+        steps: { type: 'integer' },
+        weight: {},
+      },
+      required: ['value'],
+    },
+  },
+}
+
 const V1_PROTOCOL = `You build and update user interfaces using A2UI 1.0 messages.
 
 ## Output
@@ -253,7 +286,7 @@ export function resolveCatalogs(
   if (options?.catalogs && options.catalogs.length > 0) {
     return options.catalogs
   }
-  return [basicCatalog]
+  return options?.version === 'v0.9' ? [basicCatalogV09] : [basicCatalog]
 }
 
 export function buildA2uiInstructions(options?: A2uiAdapterOptions): string {

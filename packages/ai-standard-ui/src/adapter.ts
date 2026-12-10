@@ -137,6 +137,9 @@ function mergeData(left: unknown, right: unknown): Record<string, unknown> {
   if (!isRecord(right)) {
     return isRecord(left) ? { ...left } : {}
   }
+  if (Object.keys(right).length === 0) {
+    return {}
+  }
   const out: Record<string, unknown> = isRecord(left) ? { ...left } : {}
   for (const [key, value] of Object.entries(right)) {
     if (value === null) {
