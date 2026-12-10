@@ -1063,13 +1063,13 @@
           "label": "Motion Generation",
           "to": "media/motion-generation",
           "addedAt": "2026-11-19",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "3D Model Generation",
           "to": "media/3d-model-generation",
           "addedAt": "2026-11-18",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "3D Model Generation: Advanced",
@@ -1969,12 +1969,14 @@
         {
           "label": "Meshy",
           "to": "adapters/meshy",
-          "addedAt": "2026-11-20"
+          "addedAt": "2026-11-20",
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Meshy: Advanced",
           "to": "adapters/meshy-advanced",
-          "addedAt": "2026-11-20"
+          "addedAt": "2026-11-20",
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Tripo",
