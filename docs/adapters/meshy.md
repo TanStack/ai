@@ -89,7 +89,7 @@ await writeFile('treasure-chest.glb', Buffer.from(await response.arrayBuffer()))
 console.log('Saved treasure-chest.glb')
 ```
 
-Run the script. You now have a textured chest with 5,000 quad faces on disk. Drop the GLB into your engine.
+Run the script. The GLB uses triangles. For quad faces, set target_formats to fbx or obj and download that file.
 
 What to know:
 

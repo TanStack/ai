@@ -514,7 +514,11 @@ describe('meshy3dModel create3dModelJob', () => {
       { size_mm: 80 },
     )
     expect(requests).toEqual(
-      post('/v2/relief', { size_mm: 80, image_url: IMAGE_URL }),
+      post('/v2/relief', {
+        target_formats: ['glb', 'stl'],
+        size_mm: 80,
+        image_url: IMAGE_URL,
+      }),
     )
   })
 

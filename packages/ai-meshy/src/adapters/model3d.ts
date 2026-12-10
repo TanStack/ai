@@ -493,6 +493,7 @@ export class MeshyModel3dAdapter<
           : {}
       const body = {
         ...textureModelDefault(this.model, this.aiModel, modelOptions),
+        ...(this.model === 'relief' ? { target_formats: ['glb', 'stl'] } : {}),
         ...modelOptions,
         ...promptFields,
         ...modelField,
