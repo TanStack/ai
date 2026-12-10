@@ -84,6 +84,10 @@ describe('Gemini chat({ reasoning }) request shape', () => {
       includeThoughts: true,
       thinkingLevel: 'XHIGH',
     })
+    expect(await thinkingConfig('gemini-4-hydrogen', on('xhigh'))).toEqual({
+      includeThoughts: true,
+      thinkingLevel: 'XHIGH',
+    })
     // Carbon has no xhigh: the clamp stops at high.
     expect(
       await thinkingConfig('gemini-4-carbon', {

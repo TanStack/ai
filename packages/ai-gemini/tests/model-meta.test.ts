@@ -72,10 +72,14 @@ describe('Gemini Model Provider Options Type Assertions', () => {
     expect(GEMINI_MODELS).toContain('gemini-4-carbon')
 
     const neon = createGeminiChat('gemini-4-neon', 'test-key')
+    const hydrogen = createGeminiChat('gemini-4-hydrogen', 'test-key')
     const carbon = createGeminiChat('gemini-4-carbon', 'test-key')
     expect(neon.supportsCombinedToolsAndSchema()).toBe(true)
     expect(carbon.supportsCombinedToolsAndSchema()).toBe(true)
     expectTypeOf<AdapterReasoning<typeof neon>['levels']>().toEqualTypeOf<
+      'low' | 'medium' | 'high' | 'xhigh'
+    >()
+    expectTypeOf<AdapterReasoning<typeof hydrogen>['levels']>().toEqualTypeOf<
       'low' | 'medium' | 'high' | 'xhigh'
     >()
     expectTypeOf<AdapterReasoning<typeof carbon>['levels']>().toEqualTypeOf<
