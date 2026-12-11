@@ -2,7 +2,7 @@
 title: "Google Gemini: Advanced"
 id: gemini-advanced
 order: 3
-description: "Advanced Gemini setup in TanStack AI: proxies, the experimental Interactions API, image sizes and edits, video understanding options, two-voice speech, every provider tool, and the API reference."
+description: "Advanced Gemini setup in TanStack AI: proxies, the experimental Interactions API, image sizes and edits, video understanding options, speech style, two-voice speech, every provider tool, and the API reference."
 keywords:
   - tanstack ai
   - gemini
@@ -397,6 +397,28 @@ const result = await generateImage({
 - To edit, pass the last result `id` as `previous_interaction_id`. See [Edit a Gemini native image](#edit-a-gemini-native-image).
 
 See [Image Generation](../media/image-generation) for the full list of native options.
+
+## Speech style
+
+Set `modelOptions.speechMetadata.style` to tell Gemini how to say the text. The adapter sends it as `speechMetadata` on the text part of the request.
+
+```typescript
+import { generateSpeech } from "@tanstack/ai";
+import { geminiSpeech } from "@tanstack/ai-gemini";
+
+const result = await generateSpeech({
+  adapter: geminiSpeech("gemini-3.1-flash-tts-preview"),
+  text: "Wait... did you hear that? Someone is at the door.",
+  modelOptions: {
+    speechMetadata: { style: "whispered, nervous" },
+  },
+  threadId: "thread-1",
+});
+```
+
+- The style applies to all of the text.
+- Keep `text` as the exact words to speak. Put the delivery in `style`.
+- To find which models read `speechMetadata`, see the [speech generation guide](https://ai.google.dev/gemini-api/docs/speech-generation) of Google.
 
 ## Speech with two speakers
 
