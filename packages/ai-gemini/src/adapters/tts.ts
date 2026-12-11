@@ -83,8 +83,9 @@ export interface GeminiTTSProviderOptions {
   systemInstruction?: string
 
   /**
-   * Speech metadata for the input text. `style` describes how to say the
-   * whole text in natural language.
+   * `style` tells the model how to say the whole text, in plain words.
+   * Google documents it for the Gemini 3.8 TTS models. The adapter does
+   * not send it on Vertex AI yet.
    *
    * @example { style: 'whispered, nervous' }
    * @see https://ai.google.dev/gemini-api/docs/speech-generation
@@ -172,6 +173,15 @@ export class GeminiTTSAdapter<
       model,
     })
 
+    if (
+      (turns || modelOptions?.multiSpeakerVoiceConfig) &&
+      PER_TURN_SPEAKER_MODELS.has(model)
+    ) {
+      throw new Error(
+        `Gemini TTS model "${model}" does not support multi-speaker speech in this adapter yet. Pass \`text\` with one voice, or use gemini-3.1-flash-tts-preview for a dialogue.`,
+      )
+    }
+
     const speechConfig: SpeechConfig = {}
     // Gemini has no turn structure on the wire: speakers are named in the
     // prompt and mapped to voices in the config. `turns` carries voice names,
@@ -224,6 +234,7 @@ export class GeminiTTSAdapter<
     if (modelOptions?.languageCode) {
       speechConfig.languageCode = modelOptions.languageCode
     }
+    const style = modelOptions?.speechMetadata?.style
 
     try {
       const response = await this.client.models.generateContent({
@@ -231,14 +242,7 @@ export class GeminiTTSAdapter<
         contents: [
           {
             role: 'user',
-            parts: [
-              {
-                text,
-                ...(modelOptions?.speechMetadata && {
-                  speechMetadata: modelOptions.speechMetadata,
-                }),
-              },
-            ],
+            parts: [{ text, ...(style && { speechMetadata: { style } }) }],
           },
         ],
         config: {
@@ -331,6 +335,13 @@ export class GeminiTTSAdapter<
     }
   }
 }
+
+// Gemini 3.8 TTS wants one part per dialogue turn with `speechMetadata.speaker`.
+// ponytail: these models reject dialogue here until the adapter builds those parts.
+const PER_TURN_SPEAKER_MODELS: ReadonlySet<string> = new Set<GeminiTTSModel>([
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+])
 
 /** Narrow a caller-supplied voice string to a known Gemini voice, or throw. */
 function toGeminiVoice(voice: string): GeminiTTSVoice {

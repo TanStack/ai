@@ -9,15 +9,8 @@ type HttpOptionsWithFetch = NonNullable<GeminiTTSConfig['httpOptions']> & {
   fetch: typeof fetch
 }
 
-/**
- * `modelOptions.speechMetadata` goes out on the Gemini TTS text part. The
- * custom `fetch` records the request body, then sends the request on to the
- * aimock Gemini TTS mount.
- */
-test('gemini -- tts sends speechMetadata.style on the text part', async ({
-  testId,
-  aimockPort,
-}) => {
+/** A gemini-3.8-flash-tts adapter whose `fetch` records each request body. */
+function recordingAdapter(aimockPort: number, testId: string) {
   const bodies: Array<unknown> = []
   const httpOptions: HttpOptionsWithFetch = {
     baseUrl: `http://127.0.0.1:${aimockPort}`,
@@ -28,29 +21,59 @@ test('gemini -- tts sends speechMetadata.style on the text part', async ({
       return fetch(request)
     },
   }
+  const adapter = createGeminiSpeech('gemini-3.8-flash-tts', 'e2e-dummy', {
+    httpOptions,
+  })
+  return { adapter, bodies }
+}
 
-  const result = await generateSpeech({
-    threadId: testId,
-    adapter: createGeminiSpeech('gemini-3.1-flash-tts-preview', 'e2e-dummy', {
-      httpOptions,
-    }),
-    text: 'Did you hear that?',
-    modelOptions: { speechMetadata: { style: 'whispered, nervous' } },
+test.describe('gemini -- tts speech style', () => {
+  test('sends speechMetadata.style on the text part', async ({
+    testId,
+    aimockPort,
+  }) => {
+    const { adapter, bodies } = recordingAdapter(aimockPort, testId)
+
+    const result = await generateSpeech({
+      threadId: testId,
+      adapter,
+      text: 'Did you hear that?',
+      modelOptions: { speechMetadata: { style: 'whispered, nervous' } },
+    })
+
+    expect(result.format).toBe('wav')
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).toMatchObject({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: 'Did you hear that?',
+              speechMetadata: { style: 'whispered, nervous' },
+            },
+          ],
+        },
+      ],
+    })
   })
 
-  expect(result.format).toBe('wav')
-  expect(bodies).toHaveLength(1)
-  expect(bodies[0]).toMatchObject({
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          {
-            text: 'Did you hear that?',
-            speechMetadata: { style: 'whispered, nervous' },
-          },
+  test('rejects a dialogue on gemini-3.8-flash-tts before any request', async ({
+    testId,
+    aimockPort,
+  }) => {
+    const { adapter, bodies } = recordingAdapter(aimockPort, testId)
+
+    await expect(
+      generateSpeech({
+        threadId: testId,
+        adapter,
+        turns: [
+          { text: 'hello', voice: 'Puck' },
+          { text: 'hi', voice: 'Kore' },
         ],
-      },
-    ],
+      }),
+    ).rejects.toThrow('does not support multi-speaker speech')
+    expect(bodies).toHaveLength(0)
   })
 })
