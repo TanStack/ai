@@ -199,8 +199,15 @@ describe('openaiCompatibleTranscription', () => {
 
   it('normalizes verbose JSON without OpenAI model restrictions', async () => {
     const segments = [{ id: 0, start: 0, end: 1.5, text: 'Bonjour' }]
+    const words = [{ word: 'Bonjour', start: 0, end: 1.5 }]
     const { adapter } = setup(
-      Response.json({ text: 'Bonjour', language: 'fr', duration: 0, segments }),
+      Response.json({
+        text: 'Bonjour',
+        language: 'fr',
+        duration: 0,
+        segments,
+        words,
+      }),
     )
     const result = await generateTranscription({
       adapter,
@@ -215,12 +222,13 @@ describe('openaiCompatibleTranscription', () => {
       language: 'fr',
       duration: 0,
       segments,
+      words,
     })
   })
 
-  it('preserves empty segments and accepts a format in modelOptions', async () => {
+  it('preserves empty segments and words and accepts a format in modelOptions', async () => {
     const { adapter, requests } = setup(
-      Response.json({ text: '', segments: [] }),
+      Response.json({ text: '', segments: [], words: [] }),
     )
     const result = await generateTranscription({
       adapter,
@@ -231,6 +239,7 @@ describe('openaiCompatibleTranscription', () => {
     })
     expect(result.text).toBe('')
     expect(result.segments).toEqual([])
+    expect(result.words).toEqual([])
     expect((await requests[0]!.formData()).get('response_format')).toBe(
       'verbose_json',
     )

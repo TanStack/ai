@@ -80,7 +80,7 @@ export class OpenAICompatibleTranscriptionAdapter<
         | string
         | Pick<
             TranscriptionResult,
-            'text' | 'language' | 'duration' | 'segments'
+            'text' | 'language' | 'duration' | 'segments' | 'words'
           > = await this.client.audio.transcriptions.create(
         {
           ...options.modelOptions,
@@ -113,6 +113,7 @@ export class OpenAICompatibleTranscriptionAdapter<
         ...(transcript.segments !== undefined
           ? { segments: transcript.segments }
           : {}),
+        ...(transcript.words !== undefined ? { words: transcript.words } : {}),
       }
     } catch (error: unknown) {
       logger.errors(`${this.name}.transcribe fatal`, {

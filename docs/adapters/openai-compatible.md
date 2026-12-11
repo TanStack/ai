@@ -260,7 +260,7 @@ Replace `custom-transcription-model` with your server's model ID.
 
 Binary bytes and plain base64 use `audio/mpeg`. Data URLs must contain base64-encoded audio.
 
-`result.text` contains the transcript. The result includes `language`, `duration`, and `segments` when the server returns them. Without a response language, the result uses your requested language.
+`result.text` contains the transcript. The result includes `language`, `duration`, `segments`, and `words` when the server returns them. Without a response language, the result uses your requested language.
 
 Choose a `responseFormat` that your server supports. Text formats return their contents in `result.text`. With `stream: true`, the completed transcript arrives in one text delta.
 
