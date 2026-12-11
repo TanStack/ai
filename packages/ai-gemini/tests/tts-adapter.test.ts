@@ -167,7 +167,7 @@ describe('Gemini TTS Adapter', () => {
     expect(args.config.speechConfig.voiceConfig).toBeUndefined()
   })
 
-  it('sets speechMetadata on the text part only when it is given', async () => {
+  it('sends only a non-empty speechMetadata.style on the text part', async () => {
     mockGenerateContent.mockResolvedValue({
       candidates: [
         {
@@ -177,25 +177,37 @@ describe('Gemini TTS Adapter', () => {
         },
       ],
     })
-    const adapter = createGeminiSpeech('gemini-3.1-flash-tts-preview', 'key')
+    const adapter = createGeminiSpeech('gemini-3.8-flash-tts', 'key')
+    const withExtraField = { style: 'whispered, nervous', speaker: 'Joe' }
 
     await generateSpeech({
       threadId: 'thread-1',
       adapter,
-      text: 'Did you hear that?',
-      modelOptions: { speechMetadata: { style: 'whispered, nervous' } },
+      text: 'Hi',
+      modelOptions: { speechMetadata: withExtraField },
     })
-    await generateSpeech({ threadId: 'thread-1', adapter, text: 'Hello' })
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter,
+      text: 'Hi',
+      modelOptions: { speechMetadata: { style: '' } },
+    })
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter,
+      text: 'Hi',
+      modelOptions: { speechMetadata: {} },
+    })
+    await generateSpeech({ threadId: 'thread-1', adapter, text: 'Hi' })
 
-    const [withStyle, withoutStyle] = mockGenerateContent.mock.calls
-    expect(withStyle![0].contents[0].parts).toStrictEqual([
-      {
-        text: 'Did you hear that?',
-        speechMetadata: { style: 'whispered, nervous' },
-      },
-    ])
-    expect(withoutStyle![0].contents[0].parts).toStrictEqual([
-      { text: 'Hello' },
+    const parts = mockGenerateContent.mock.calls.map(
+      ([args]) => args.contents[0].parts,
+    )
+    expect(parts).toStrictEqual([
+      [{ text: 'Hi', speechMetadata: { style: 'whispered, nervous' } }],
+      [{ text: 'Hi' }],
+      [{ text: 'Hi' }],
+      [{ text: 'Hi' }],
     ])
   })
 
@@ -498,6 +510,45 @@ describe('Gemini TTS Adapter', () => {
           ],
         }),
       ).rejects.toThrow(/at most 2 distinct voices per request; received 3/)
+      expect(mockGenerateContent).not.toHaveBeenCalled()
+    })
+
+    it('rejects dialogue on the Gemini 3.8 TTS models before the request', async () => {
+      for (const model of [
+        'gemini-3.8-flash-tts',
+        'gemini-3.8-flash-lite-tts',
+      ] as const) {
+        const adapter = createGeminiSpeech(model, 'key')
+        const message = `Gemini TTS model "${model}" does not support multi-speaker speech`
+
+        await expect(
+          generateSpeech({
+            threadId: 'thread-1',
+            adapter,
+            turns: [
+              { text: 'hello', voice: 'Puck' },
+              { text: 'hi', voice: 'Kore' },
+            ],
+          }),
+        ).rejects.toThrow(message)
+        await expect(
+          generateSpeech({
+            threadId: 'thread-1',
+            adapter,
+            text: 'Joe: hello',
+            modelOptions: {
+              multiSpeakerVoiceConfig: {
+                speakerVoiceConfigs: [
+                  {
+                    speaker: 'Joe',
+                    voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } },
+                  },
+                ],
+              },
+            },
+          }),
+        ).rejects.toThrow(message)
+      }
       expect(mockGenerateContent).not.toHaveBeenCalled()
     })
 

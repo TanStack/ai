@@ -407,7 +407,7 @@ import { generateSpeech } from "@tanstack/ai";
 import { geminiSpeech } from "@tanstack/ai-gemini";
 
 const result = await generateSpeech({
-  adapter: geminiSpeech("gemini-3.1-flash-tts-preview"),
+  adapter: geminiSpeech("gemini-3.8-flash-tts"),
   text: "Wait... did you hear that? Someone is at the door.",
   modelOptions: {
     speechMetadata: { style: "whispered, nervous" },
@@ -418,7 +418,8 @@ const result = await generateSpeech({
 
 - The style applies to all of the text.
 - Keep `text` as the exact words to speak. Put the delivery in `style`.
-- To find which models read `speechMetadata`, see the [speech generation guide](https://ai.google.dev/gemini-api/docs/speech-generation) of Google.
+- The [speech generation guide](https://ai.google.dev/gemini-api/docs/speech-generation) of Google documents `speechMetadata` for `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts`.
+- On Vertex AI (`vertexSpeech`), the adapter does not send `speechMetadata` yet.
 
 ## Speech with two speakers
 
@@ -439,6 +440,7 @@ const result = await generateSpeech({
 ```
 
 - Gemini accepts **two different voices** in one request. The adapter rejects a third before the call.
+- `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` do not take two speakers in this adapter yet. The adapter rejects `turns` and `multiSpeakerVoiceConfig` for them before the call.
 - Each voice must be one of the prebuilt Gemini voices (`GeminiTTSVoices`).
 - Gemini reports no timings, so this adapter rejects `timestamps: true`.
 - Gemini TTS is experimental. Full support can need the Live API.

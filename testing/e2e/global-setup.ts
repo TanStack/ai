@@ -66,6 +66,10 @@ export default async function globalSetup() {
     '/v1beta/models/gemini-3.1-flash-tts-preview:generateContent',
     geminiTTSMount(),
   )
+  mock.mount(
+    '/v1beta/models/gemini-3.8-flash-tts:generateContent',
+    geminiTTSMount(),
+  )
   // aimock's Gemini handler reads `parameters`, so it cannot validate the raw
   // `parametersJsonSchema` field. A model-specific mount keeps this check from
   // intercepting the other Gemini chat tests.
