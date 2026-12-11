@@ -118,14 +118,14 @@ You now have a streaming Gemini chat. [Tools](../tools/tools) and [Structured Ou
 
 ## Images
 
-`geminiImage` takes the Gemini native image models (Nano Banana), such as `gemini-nano-banana-2.1`. Set an aspect ratio and a resolution tier in `size`, for example `"16:9_4K"`. You can edit the last image with a short prompt.
+`geminiImage` takes the Gemini native image models (Nano Banana), such as `gemini-nano-banana-3`. Set an aspect ratio and a resolution tier in `size`, for example `"16:9_4K"`. You can edit the last image with a short prompt.
 
 ```typescript
 import { generateImage } from "@tanstack/ai";
 import { geminiImage } from "@tanstack/ai-gemini";
 
 const result = await generateImage({
-  adapter: geminiImage("gemini-nano-banana-2.1"),
+  adapter: geminiImage("gemini-nano-banana-3"),
   prompt: "A futuristic cityscape at sunset",
   threadId: "thread-1",
   numberOfImages: 1,
@@ -135,7 +135,7 @@ const result = await generateImage({
 console.log(result.images);
 ```
 
-The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). Transparent images, upscales, SVGs, and grounding are on [Gemini Image Features](../media/gemini-image-features). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
 
 ## Video understanding
 
@@ -362,7 +362,7 @@ const stream = chat({
 
 What goes to Gemini:
 
-- Gemini 3 models: `thinkingConfig.thinkingLevel`.
+- Gemini 3 and Gemini 4 models: `thinkingConfig.thinkingLevel`.
 - Gemini 2.5 models: `thinkingConfig.thinkingBudget`. Set it with `budgetTokens`, or the level picks it. `off` sends a budget of `0`.
 - `summary` sets `thinkingConfig.includeThoughts`, so the thinking text streams.
 - `geminiTextInteractions`: `generation_config.thinking_level` and `thinking_summaries`.
@@ -371,7 +371,8 @@ The levels of each model:
 
 | Model | Levels | `budgetTokens` |
 | --- | --- | --- |
-| `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.1-pro-preview` | `low`, `medium`, `high` | no |
+| `gemini-4-neon`, `gemini-4-hydrogen` | `low`, `medium`, `high`, `xhigh` | no |
+| `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.1-pro-preview`, `gemini-3.1-pro-preview-customtools` | `low`, `medium`, `high` | no |
 | `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.1-flash-lite-preview`, `gemini-3-flash-preview` | `minimal` to `high` | no |
 | `gemini-2.5-pro` | `minimal` to `high` | yes |
 | `gemini-2.5-flash`, `gemini-2.5-flash-lite` | `off`, `high` | yes |
@@ -426,8 +427,8 @@ Newest first. The package exports the full lists, for example `GeminiTextModels`
 
 | Activity | Factory | Models |
 | --- | --- | --- |
-| Chat | `geminiText` | `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-3.1-flash-lite-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite` |
-| Images | `geminiImage` | `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image` |
+| Chat | `geminiText` | `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-pro-preview-customtools`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-3.1-flash-lite-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite` |
+| Images | `geminiImage` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image` |
 | Speech | `geminiSpeech` | `gemini-3.1-flash-tts-preview`, `gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts` |
 | Music | `geminiAudio` | `lyria-3-pro-preview`, `lyria-3-clip-preview` |
 | Video | `geminiVideo` | `veo-3.1-generate-preview`, `veo-3.1-fast-generate-preview`, `veo-3.1-lite-generate-preview`, `gemini-omni-1.2-flash`, `gemini-omni-1.1-flash` |

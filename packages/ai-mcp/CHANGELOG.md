@@ -1,5 +1,46 @@
 # @tanstack/ai-mcp
 
+## 1.4.1
+
+### Patch Changes
+
+- [#2334](https://github.com/TanStack/ai/pull/2334) [`599d943`](https://github.com/TanStack/ai/commit/599d9437f950dd60e77341a4f2be4a26b9091f6f) - `tanstack-ai-mcp generate` starts again. The ESM bundle called `require("fs")` through a helper that always throws, so the CLI died before it read a config. A TypeScript `mcp.config.ts` also loads again, because jiti is installed next to the package instead of being bundled away from its own babel file.
+
+- [#2424](https://github.com/TanStack/ai/pull/2424) [`381651f`](https://github.com/TanStack/ai/commit/381651fe618ff077a4396e0f4f05e6366d851a39) - A spec 2025 session of `createMCPServer` now waits for the GET stream of the client before `ctx.context.requestInput` or `ctx.context.sample` sends its request. Before, a tool that asked right after the client connected lost the request, and the tool call did not end.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`4a45515`](https://github.com/TanStack/ai/commit/4a4551556bc901b30778c3137f23d3685e3c3521), [`a665405`](https://github.com/TanStack/ai/commit/a665405ece4cc861a0417f5a5e5ecb284c2dfeff), [`9f1b870`](https://github.com/TanStack/ai/commit/9f1b8701d83e8b533c35faed174d247958313513), [`f3fc1ec`](https://github.com/TanStack/ai/commit/f3fc1ec7a97bdaec75dc9628a56b34775429458c), [`bee60a9`](https://github.com/TanStack/ai/commit/bee60a909f0c0435c3adda2d2c57b8c16e25dd83), [`78d4d0d`](https://github.com/TanStack/ai/commit/78d4d0d7231256a1362e836f726f563a7b90857a), [`8fa52e0`](https://github.com/TanStack/ai/commit/8fa52e08fa097be95e758c42abe24e21bc154ec1), [`f1b2203`](https://github.com/TanStack/ai/commit/f1b2203e2ce3eab2dcea1afee915a5e5e5e7a46a), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`d5cc9d3`](https://github.com/TanStack/ai/commit/d5cc9d308f717379238278da482c1c57fb3b8bf9), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`a652f2b`](https://github.com/TanStack/ai/commit/a652f2b0d9c048ce7d2dd085100092c07fa32c90), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+  - @tanstack/ai-harness@0.8.1
+
+## 1.4.0
+
+### Minor Changes
+
+- [#2375](https://github.com/TanStack/ai/pull/2375) [`6a6e6a1`](https://github.com/TanStack/ai/commit/6a6e6a1c7f42d389b30e2fe083ff39e10146b62e) - A tool can read the `_meta` of the request that called it as `ctx.meta`, with no context generic. A `createMCPServer` tool gets the `_meta` of its `tools/call` request there: over HTTP, over stdio, for an `execution: 'task'` tool, and with `createMCPClient({ server })`, whose `callTool` now takes `{ meta }`. `chat()` does not set it.
+
+### Patch Changes
+
+- Updated dependencies [[`6a6e6a1`](https://github.com/TanStack/ai/commit/6a6e6a1c7f42d389b30e2fe083ff39e10146b62e), [`de74606`](https://github.com/TanStack/ai/commit/de746062e48098402ec0de21ba9e30b69bf7fa60)]:
+  - @tanstack/ai@1.13.0
+  - @tanstack/ai-harness@0.8.0
+
+## 1.3.5
+
+### Patch Changes
+
+- Updated dependencies [[`876776b`](https://github.com/TanStack/ai/commit/876776bc932156e483e1c6eeae0a0191fc96bff5)]:
+  - @tanstack/ai-harness@0.8.0
+
+## 1.3.4
+
+### Patch Changes
+
+- [#2309](https://github.com/TanStack/ai/pull/2309) [`eae0c44`](https://github.com/TanStack/ai/commit/eae0c44012367b4548ec2f88845eb45be457b985) - `createMCPServer` runs a tool's own `inputSchema` before the tool executes, so a transform and a default apply to the input the tool receives, as they already did under `chat()`. The MCP SDK checks the JSON Schema view of the schema, which cannot carry either. An input that the schema refuses now answers as a tool error (`isError`) naming the failed paths, instead of running the tool on the raw arguments.
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`014da3a`](https://github.com/TanStack/ai/commit/014da3a4ca8bfbfaadad8423e2749a9ce5564187), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+  - @tanstack/ai-harness@0.7.0
+
 ## 1.3.3
 
 ### Patch Changes

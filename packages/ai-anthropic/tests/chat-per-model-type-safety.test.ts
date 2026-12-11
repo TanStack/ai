@@ -333,6 +333,15 @@ describe('Anthropic per-model chat reasoning gating', () => {
     })
   })
 
+  it('claude-sonnet-5-5 takes off, as between_tools', () => {
+    chat({
+      threadId: 'thread-1',
+      adapter: anthropicText('claude-sonnet-5-5'),
+      messages: [{ role: 'user', content: 'hi' }],
+      reasoning: 'off',
+    })
+  })
+
   it('claude-fable-5 cannot turn thinking off', () => {
     chat({
       threadId: 'thread-1',

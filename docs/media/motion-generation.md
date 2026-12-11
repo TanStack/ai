@@ -381,6 +381,7 @@ Ask the agent for "an orc attack clip". It calls `generate_motion_clip`, then `c
 | --- | --- | --- | --- |
 | fal Hunyuan Motion | FBX, JSON | Seed control. Cancel for queued jobs. No input for your own character. | `fal3dMotion()`. See [fal.ai](../adapters/fal#motion). |
 | Meshy text-to-motion | FBX (`'prime'`), BVH (`'swift'`) | `duration` is required: 2 to 10 seconds, in steps of 0.5. Cancel only for queued jobs. Puts the clip on a rig that Meshy made. | `meshy3dMotion()`. See [Meshy](../adapters/meshy#make-a-motion-clip). |
+| Meshy video-to-motion | GLB (`'video'`) | The prompt is a video URL, 2 to 60 seconds. No `duration`. Puts the clip on a rig that Meshy made. | `meshy3dMotion('video')`. See [Meshy](../adapters/meshy#copy-the-motion-from-a-video). |
 | Uthana | FBX, GLB | Upload your own character, and Uthana makes the clip on it. 3.0 takes the motion from a generated video. No seed. No cancel. | `uthana3dMotion()`. See [Uthana](../adapters/uthana). |
 
 To use a provider that is not built in, write an adapter.

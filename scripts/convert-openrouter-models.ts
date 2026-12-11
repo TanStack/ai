@@ -14,6 +14,10 @@ import type { OpenRouterModel } from './openrouter.models'
 import type { OpenRouterVideoApiModel } from './openrouter.video-models'
 import { toModelConstName } from './model-sync/ids'
 import {
+  OPENROUTER_PARAM_NAMES,
+  openRouterBaseOptionKeys,
+} from './model-sync/openrouter-options'
+import {
   openAIReasoningShape,
   reasoningShapeName,
   reasoningShapeTable,
@@ -366,24 +370,6 @@ function generateModelMetaString(model: OpenRouterModel): string {
     model.pricing.input_cache_write ?? '0',
   )
 
-  const paramNameMap: Record<string, string> = {
-    max_tokens: 'maxCompletionTokens',
-    frequency_penalty: 'frequencyPenalty',
-    presence_penalty: 'presencePenalty',
-    repetition_penalty: 'repetitionPenalty',
-    logit_bias: 'logitBias',
-    top_logprobs: 'topLogprobs',
-    top_k: 'topK',
-    top_p: 'topP',
-    top_a: 'topA',
-    min_p: 'minP',
-    response_format: 'responseFormat',
-    tool_choice: 'toolChoice',
-    include_reasoning: 'includeReasoning',
-    max_completion_tokens: 'maxCompletionTokens',
-    web_search_options: 'webSearchOptions',
-    parallel_tool_calls: 'parallelToolCalls',
-  }
   // The @openrouter/sdk's ChatRequest$outboundSchema strips any keys it
   // doesn't declare, so these arrive at OpenRouter as empty. We omit them
   // from the public type surface to avoid silently no-op'ing user input.
@@ -417,7 +403,7 @@ function generateModelMetaString(model: OpenRouterModel): string {
     `      supports: [${
       model.supported_parameters
         ?.filter((p) => !excludedParams.has(p))
-        .map((p) => `'${paramNameMap[p] ?? p}'`)
+        .map((p) => `'${OPENROUTER_PARAM_NAMES[p] ?? p}'`)
         .join(', ') || ''
     }],`,
   )
@@ -455,15 +441,9 @@ function generateModelMetaString(model: OpenRouterModel): string {
   }
   lines.push(`  } as const`)
 
-  const supportedParams =
-    model.supported_parameters
-      ?.map((p) => {
-        // `chat({ reasoning })` owns reasoning, so it is not a model option.
-        if (excludedParams.has(p) || p === 'reasoning') return ''
-        const mapped = paramNameMap[p] ?? p
-        return `'${mapped}'`
-      })
-      .filter(Boolean) ?? []
+  const supportedParams = openRouterBaseOptionKeys(
+    model.supported_parameters,
+  ).map((key) => `'${key}'`)
   perModelProviderOptions[`${constName}.id`] =
     supportedParams.length > 0
       ? `OpenRouterCommonOptions & Pick<OpenRouterBaseOptions,${

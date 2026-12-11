@@ -66,6 +66,30 @@ describe('Gemini Model Provider Options Type Assertions', () => {
     >().toEqualTypeOf<'text' | 'image' | 'video' | 'audio' | 'document'>()
   })
 
+  it('registers Gemini 4 chat models with thinking levels', () => {
+    expect(GEMINI_MODELS).toContain('gemini-4-neon')
+    expect(GEMINI_MODELS).toContain('gemini-4-hydrogen')
+    expect(GEMINI_MODELS).toContain('gemini-4-carbon')
+
+    const neon = createGeminiChat('gemini-4-neon', 'test-key')
+    const hydrogen = createGeminiChat('gemini-4-hydrogen', 'test-key')
+    const carbon = createGeminiChat('gemini-4-carbon', 'test-key')
+    expect(neon.supportsCombinedToolsAndSchema()).toBe(true)
+    expect(carbon.supportsCombinedToolsAndSchema()).toBe(true)
+    expectTypeOf<AdapterReasoning<typeof neon>['levels']>().toEqualTypeOf<
+      'low' | 'medium' | 'high' | 'xhigh'
+    >()
+    expectTypeOf<AdapterReasoning<typeof hydrogen>['levels']>().toEqualTypeOf<
+      'low' | 'medium' | 'high' | 'xhigh'
+    >()
+    expectTypeOf<AdapterReasoning<typeof carbon>['levels']>().toEqualTypeOf<
+      'low' | 'medium' | 'high'
+    >()
+    expectTypeOf<
+      GeminiModelInputModalitiesByName['gemini-4-hydrogen'][number]
+    >().toEqualTypeOf<'text' | 'image' | 'video' | 'audio' | 'document'>()
+  })
+
   it('restricts gemini-3.8-flash thinking levels in both adapters', () => {
     const adapter = createGeminiChat('gemini-3.8-flash', 'test-key')
     const interactions = createGeminiTextInteractions(
@@ -78,6 +102,39 @@ describe('Gemini Model Provider Options Type Assertions', () => {
     expectTypeOf<
       AdapterReasoning<typeof interactions>['levels']
     >().toEqualTypeOf<'low' | 'medium' | 'high'>()
+  })
+
+  describe.each([
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-3.1-pro-preview-customtools',
+  ] as const)('%s', (model) => {
+    it('is registered with structured output and combined tools + schema', () => {
+      const adapter = createGeminiChat(model, 'test-key')
+      expect(GEMINI_MODELS).toContain(model)
+      expect(adapter.supportsCombinedToolsAndSchema()).toBe(true)
+      expectTypeOf<
+        GeminiChatModelProviderOptionsByName[typeof model]
+      >().toEqualTypeOf<BaseOptions & GeminiStructuredOutputOptions>()
+      expectTypeOf<
+        GeminiModelInputModalitiesByName[typeof model][number]
+      >().toEqualTypeOf<'text' | 'image' | 'video' | 'audio' | 'document'>()
+    })
+  })
+
+  describe.each([
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-3.1-pro-preview-customtools',
+  ] as const)('%s', (model) => {
+    it('reasons at low, medium and high', () => {
+      const adapter = createGeminiChat(model, 'test-key')
+      expectTypeOf<AdapterReasoning<typeof adapter>['levels']>().toEqualTypeOf<
+        'low' | 'medium' | 'high'
+      >()
+    })
   })
 
   describe('Models WITH thinking support', () => {

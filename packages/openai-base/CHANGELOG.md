@@ -1,5 +1,62 @@
 # @tanstack/openai-base
 
+## 1.3.0
+
+### Minor Changes
+
+- [#2342](https://github.com/TanStack/ai/pull/2342) [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669) - Keep strict mode for tools with a string-keyed `z.record()` field. The adapter sends the record as a list of `{ key, value }` entries in the strict schema, then turns the list back into an object before validation. Handlers and schemas still receive a plain record. Records with constrained keys, and objects that mix fixed properties with extra keys, still use `strict: false`. Structured outputs use the same list. `@tanstack/ai` adds an optional `normalizeStructuredOutput` adapter hook that the engine calls before it validates the result.
+
+### Patch Changes
+
+- [#2338](https://github.com/TanStack/ai/pull/2338) [`29970f7`](https://github.com/TanStack/ai/commit/29970f7f1873053257cb359b11003fcd3543454b) - Let the built-in OpenAI Responses client finish reading the response body after
+  a final event. Cancel the read after a short timeout if the body stays open.
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
+## 1.2.1
+
+### Patch Changes
+
+- [#2404](https://github.com/TanStack/ai/pull/2404) [`d439de3`](https://github.com/TanStack/ai/commit/d439de3a065b71126913752435140995f6ae70b7) - Leave a GPT-5.x `commentary` message out of the structured output. A Responses answer can have a `commentary` message before the `final_answer` message, and the `commentary` text often holds a copy of the JSON. `chat({ outputSchema })`, `structuredOutputStream` and `structuredOutput` joined both texts, and the JSON parse failed. Now they use only the `final_answer` text. Normal chat (no `outputSchema`) keeps both messages.
+
+- Updated dependencies [[`ec38470`](https://github.com/TanStack/ai/commit/ec3847078c70363315f2e0105418ceac39aaef3b)]:
+  - @tanstack/ai@1.13.1
+
+## 1.2.0
+
+### Minor Changes
+
+- [#2254](https://github.com/TanStack/ai/pull/2254) [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc) - Every first-party adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Reactor, and the Gemini and OpenRouter evaluate adapters, have no model options to send, so they do not take it. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. A call key set to `undefined` keeps the default. The middleware, the devtools events or logs, and the adapter all get the merged value.
+
+  ```ts
+  const adapter = openaiImage('gpt-image-2.6-flare', {
+    defaultModelOptions: { quality: 'high', output_format: 'webp' },
+  })
+  ```
+
+  `summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature. A per-call `maxLength` replaces a token limit that only comes from the defaults.
+
+  The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOptions` in the request. Before, they did not send them.
+
+  `ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of every text provider take `defaultModelOptions` too.
+
+  `ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
+
+  `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.
+
+  `ai-ollama`: for a model name that is not in the model list, `modelOptions` no longer accepts `model`. The adapter sets the model.
+
+  Custom adapters: each `Base*Adapter` class in `@tanstack/ai/adapters` takes `defaultModelOptions` in its constructor config and stores it. Pass it to `super()`. Do not declare the field again in the subclass. `DefaultModelOptionsConfig<TProviderOptions>` is the config type to extend.
+
+### Patch Changes
+
+- [#2329](https://github.com/TanStack/ai/pull/2329) [`848ab21`](https://github.com/TanStack/ai/commit/848ab2166dbca4fd1013847d68bd254f7e767d04) - Anthropic tool `input_schema` keeps top-level JSON Schema keywords such as `additionalProperties`. Chat Completions rewrites a Responses-shaped `modelOptions.tool_choice` (`{ type: 'function', name }`) to `{ type: 'function', function: { name } }`.
+
+- [#2352](https://github.com/TanStack/ai/pull/2352) [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87) - Emit at most one `REASONING_ENCRYPTED_VALUE` event per reasoning message in the Responses API adapter, track reasoning items individually instead of via shared scalar state, and route deferred `REASONING_ENCRYPTED_VALUE` events by `entityId` in `chat()`. When a Responses-compatible provider such as Azure OpenAI Responses / Microsoft Foundry omits `encrypted_content` on `response.output_item.done` and attaches it on `response.completed`, the adapter previously emitted an ID-only `REASONING_ENCRYPTED_VALUE` on item completion and a second event with `encrypted_content` on `response.completed` (and also emitted a redundant duplicate even when `output_item.done` already included `encrypted_content`). The adapter now defers ID-only reasoning signatures until terminal finalization (including terminal error paths), pairs completed items back to their corresponding reasoning messages without cross-item ciphertext leakage, and `chat()` attaches late signatures to their matching reasoning step rather than overwriting a later step. `StreamProcessor` also keeps a reasoning step with no text at the position where it started when its signature arrives late.
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+
 ## 1.1.3
 
 ### Patch Changes

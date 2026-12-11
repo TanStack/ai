@@ -1,5 +1,51 @@
 # @tanstack/ai-harness
 
+## 0.8.1
+
+### Patch Changes
+
+- [#2374](https://github.com/TanStack/ai/pull/2374) [`4a45515`](https://github.com/TanStack/ai/commit/4a4551556bc901b30778c3137f23d3685e3c3521) - A chat turn cancelled while a server tool runs, or before the model's first chunk, now ends its run with `RUN_FINISHED` and `outcome: { type: 'cancelled' }`, as the protocol docs describe. A turn that passes its time limit at those points ends with `RUN_ERROR` `code: 'timeout'`. Before, the run stream ended with no terminal event, so a `ChatClient` on `POST run` ended in `error`.
+
+- [#2378](https://github.com/TanStack/ai/pull/2378) [`a665405`](https://github.com/TanStack/ai/commit/a665405ece4cc861a0417f5a5e5ecb284c2dfeff) - `host.close()` now waits for ownership releases that are already running, such as the release a log starts when its idle session closes. Before, it could resolve while that release was still being written, so a process that exited after it left the thread leased until the ownership expired.
+
+- [#2434](https://github.com/TanStack/ai/pull/2434) [`9f1b870`](https://github.com/TanStack/ai/commit/9f1b8701d83e8b533c35faed174d247958313513) - Return HTTP `500` with a generic error body (and a generic `internal` error message on WebSocket frames) for unexpected server faults instead of `400` with internal error details, while keeping `400` for invalid client inputs and malformed JSON.
+
+- [#2385](https://github.com/TanStack/ai/pull/2385) [`f3fc1ec`](https://github.com/TanStack/ai/commit/f3fc1ec7a97bdaec75dc9628a56b34775429458c) - `projectInstructions()` now adds the instruction files of a subfolder to the result of `write_file`, `edit_file`, and `patch`, as it did for `read_file`. A model that creates or changes a file in a folder it never read gets that folder's rules. Each file still reaches the model once per session.
+
+- [#2381](https://github.com/TanStack/ai/pull/2381) [`bee60a9`](https://github.com/TanStack/ai/commit/bee60a909f0c0435c3adda2d2c57b8c16e25dd83) - The note that `durability.continueCutOff` adds when a turn runs again after a crash or a recoverable close now has `metadata: { tanstack: { synthetic: true } }`, like the note of a live `'continue'` retry. Views no longer show it as a message the user sent.
+
+- [#2373](https://github.com/TanStack/ai/pull/2373) [`78d4d0d`](https://github.com/TanStack/ai/commit/78d4d0d7231256a1362e836f726f563a7b90857a) - The records that a host reads after the snapshot when it opens a log now count toward `log.saveSnapshotAfter.bytes`. Before, the count started at zero on each open. A log opened often for short sessions never got a new snapshot, so each open read more and more records.
+
+- [#2382](https://github.com/TanStack/ai/pull/2382) [`8fa52e0`](https://github.com/TanStack/ai/commit/8fa52e08fa097be95e758c42abe24e21bc154ec1) - `title()` no longer replaces a title that the session got while the title call ran, such as a rename by the user. It writes its title only when the session index entry still has none.
+
+- [#2416](https://github.com/TanStack/ai/pull/2416) [`f1b2203`](https://github.com/TanStack/ai/commit/f1b2203e2ce3eab2dcea1afee915a5e5e5e7a46a) - A tool approval after a compaction no longer drops the earlier transcript. The transcript keeps every message. A snapshot id on the compaction summary is not a rewrite of that history.
+
+- [#2420](https://github.com/TanStack/ai/pull/2420) [`d5cc9d3`](https://github.com/TanStack/ai/commit/d5cc9d308f717379238278da482c1c57fb3b8bf9) - `host.events()` no longer reports a thread `running` for good after another host ran an input that this host offered. The status rule now leaves out the operations that only follow the work of another host.
+
+- [#2418](https://github.com/TanStack/ai/pull/2418) [`a652f2b`](https://github.com/TanStack/ai/commit/a652f2b0d9c048ce7d2dd085100092c07fa32c90) - An input id now runs once when two hosts share a log and one of them has not read the records of the other yet. Before, that host stored a second `harness.input` with an id that the log already had, and ran the turn again. The write now checks the id again after it takes the log and reads those records. The send answers as a duplicate, or as a `conflict` for another payload.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+  - @tanstack/ai-persistence@1.2.0
+
+## 0.8.0
+
+### Minor Changes
+
+- [#1898](https://github.com/TanStack/ai/pull/1898) [`876776b`](https://github.com/TanStack/ai/commit/876776bc932156e483e1c6eeae0a0191fc96bff5) - Add `session.seed({ messages })`: it writes messages that exist already into an empty thread, so an app can bring its earlier conversations into the harness and the next turn reads them. A retry with the same messages is accepted and writes nothing. It refuses a thread with other messages (`not_empty`), two messages with the same id (`duplicate_message`, except the parts of one UI message split at its tool results), a tool call with no result (`open_tool_call`), a tool result with no call before it (`unknown_tool_call`), and a session that is not idle (`busy`). On a host with access, it needs the `send` action.
+
+## 0.7.0
+
+### Minor Changes
+
+- [#2259](https://github.com/TanStack/ai/pull/2259) [`014da3a`](https://github.com/TanStack/ai/commit/014da3a4ca8bfbfaadad8423e2749a9ce5564187) - The session view now shows tool result metadata. A `tool-call` part from `createSessionView` has `resultMetadata` when the server tool called `setResultMetadata`, live and after a reload. The value has only the app keys, as `part.resultMetadata` in `useChat`.
+
+### Patch Changes
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+  - @tanstack/ai-persistence@1.2.0
+
 ## 0.6.2
 
 ### Patch Changes

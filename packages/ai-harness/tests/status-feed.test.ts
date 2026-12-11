@@ -233,6 +233,62 @@ describe('host.events on a host that does not own the log', () => {
     await owner.close()
   })
 
+  it('shows idle after the owner ran an input that this host offered, when one late notification brings it all', async () => {
+    const logState = memoryLogState()
+    // The notifications of the offering host wait until `deliver()`.
+    const log = memoryLogStore({ state: logState })
+    const held: Array<() => void> = []
+    let isLate = true
+    const subscribe: (typeof log)['subscribe'] = ({ logId, listener }) =>
+      log.subscribe({
+        logId,
+        listener: () => (isLate ? held.push(listener) : listener()),
+      })
+    const lateLog: typeof log = Object.assign(Object.create(log), { subscribe })
+    const deliver = () => {
+      isLate = false
+      for (const listener of held) listener()
+    }
+    const release = gate()
+    const model = mockAdapter([
+      after(release.opened, 'First.'),
+      () => text('Second.'),
+    ])
+    const harnessOf = (adapter: typeof model.adapter) =>
+      defineHarness({ name: 'test/status-offered', adapter })
+    const owner = createHarnessHost({
+      persistence: { stores: { log: memoryLogStore({ state: logState }) } },
+    })
+    const other = createHarnessHost({
+      persistence: { stores: { log: lateLog } },
+    })
+    const owned = await owner.open(harnessOf(model.adapter), { threadId: 'o' })
+    const first = owned.send('One.')
+    await waitFor(() => expect(model.calls).toHaveLength(1))
+    const offering = await other.open(
+      harnessOf(mockAdapter(() => text('unused')).adapter),
+      { threadId: 'o' },
+    )
+    // The owner holds the log, so the owner runs this input.
+    const second = offering.send('Two.', { inputId: 'second' })
+    release.open()
+    await first
+    await owned.settled({ inputId: 'second' })
+    deliver()
+    await second
+
+    expect(offering.snapshot().activeOperations).toEqual([])
+    const feed = watch((signal) => other.events({ signal }))
+    // A new read starts with the current status of the thread.
+    await waitFor(() => expect(statusesOf(feed.seen, 'o')).toHaveLength(1))
+    expect(statusesOf(feed.seen, 'o')).toEqual(['idle'])
+    await feed.stop()
+    await offering.close()
+    await owned.close()
+    await other.close()
+    await owner.close()
+  })
+
   it('shows idle after it takes the log of a host that stopped in a turn', async () => {
     const logState = memoryLogState()
     const harnessOf = (replies: Parameters<typeof mockAdapter>[0]) =>

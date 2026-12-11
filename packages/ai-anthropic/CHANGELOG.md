@@ -1,5 +1,68 @@
 # @tanstack/ai-anthropic
 
+## 1.4.0
+
+### Minor Changes
+
+- [#2394](https://github.com/TanStack/ai/pull/2394) [`a5b9ac9`](https://github.com/TanStack/ai/commit/a5b9ac95e028738bf761ee9bdac30f6fc6dcecb3) - `chat({ reasoning: 'off' })` on `claude-sonnet-5-5` sends `thinking: { type: 'between_tools' }`, its lowest thinking setting, with no effort and no thinking-binding beta. Claude does not think before it answers, and updates between tool calls can still come back as thinking. Before, `off` was a type error on this model and moved to `low` at run time.
+
+### Patch Changes
+
+- [#2380](https://github.com/TanStack/ai/pull/2380) [`a7485ef`](https://github.com/TanStack/ai/commit/a7485ef9d603bb59da0b07f0dd0927dc6875200f) - An assistant message with tool calls whose `content` is an array of content parts now sends each part, as an assistant message without tool calls already does. Before, it sent one empty text block, which Anthropic rejects with a 400. Empty text parts send no block.
+
+- [#2372](https://github.com/TanStack/ai/pull/2372) [`8c5c55f`](https://github.com/TanStack/ai/commit/8c5c55f4d30c225292320ba5f144b4e631bbca1f) - Send an `outputSchema` with a union of objects in a form Anthropic accepts. A `oneOf` (how Zod writes `z.discriminatedUnion`) now goes out as `anyOf`, and every object gets `additionalProperties: false`, including union branches and `$defs` entries. Before, Anthropic answered such a request with a 400.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
+## 1.3.1
+
+### Patch Changes
+
+- [#2361](https://github.com/TanStack/ai/pull/2361) [`1a6972a`](https://github.com/TanStack/ai/commit/1a6972ac0d6be26cef96107e531f73d3b9890b34) - Fail before the request when the bytes of a text document do not match its charset. Before, the adapter replaced each bad byte with a U+FFFD character and sent the damaged text to Anthropic.
+
+## 1.3.0
+
+### Minor Changes
+
+- [#2254](https://github.com/TanStack/ai/pull/2254) [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc) - Every first-party adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Reactor, and the Gemini and OpenRouter evaluate adapters, have no model options to send, so they do not take it. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. A call key set to `undefined` keeps the default. The middleware, the devtools events or logs, and the adapter all get the merged value.
+
+  ```ts
+  const adapter = openaiImage('gpt-image-2.6-flare', {
+    defaultModelOptions: { quality: 'high', output_format: 'webp' },
+  })
+  ```
+
+  `summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature. A per-call `maxLength` replaces a token limit that only comes from the defaults.
+
+  The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOptions` in the request. Before, they did not send them.
+
+  `ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of every text provider take `defaultModelOptions` too.
+
+  `ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
+
+  `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.
+
+  `ai-ollama`: for a model name that is not in the model list, `modelOptions` no longer accepts `model`. The adapter sets the model.
+
+  Custom adapters: each `Base*Adapter` class in `@tanstack/ai/adapters` takes `defaultModelOptions` in its constructor config and stores it. Pass it to `super()`. Do not declare the field again in the subclass. `DefaultModelOptionsConfig<TProviderOptions>` is the config type to extend.
+
+### Patch Changes
+
+- [#2329](https://github.com/TanStack/ai/pull/2329) [`848ab21`](https://github.com/TanStack/ai/commit/848ab2166dbca4fd1013847d68bd254f7e767d04) - Anthropic tool `input_schema` keeps top-level JSON Schema keywords such as `additionalProperties`. Chat Completions rewrites a Responses-shaped `modelOptions.tool_choice` (`{ type: 'function', name }`) to `{ type: 'function', function: { name } }`.
+
+- [#2325](https://github.com/TanStack/ai/pull/2325) [`82e6d2d`](https://github.com/TanStack/ai/commit/82e6d2d6d2a9043c9629418819532632e529366b) - Send text data documents (`text/*`, JSON, XML and YAML) to Anthropic as plain text sources, decoded with the charset from the MIME type. Other non-PDF data documents now fail with a clear error before the request.
+
+- [#2242](https://github.com/TanStack/ai/pull/2242) [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4) - Fix model option types that did not match what the provider accepts.
+  - `@tanstack/ai`: an adapter can mark `modelOptions` keys that work only with `reasoning: 'off'` (`offOnlyOptions` on its reasoning capability). `chat()`, `ctx.chat()` and `createChatOptions()` then make those keys a type error when `reasoning` is not `'off'` or not set.
+  - `@tanstack/ai-openai`: on reasoning models (o-series, `gpt-5*`, `gpt-6*`, except `*-chat-latest`), `temperature`, `top_p` and `top_logprobs` type-check only with `reasoning: 'off'`. `o3-deep-research` and `o4-mini-deep-research` have no `'off'` level, so these options are always a type error there. The adapter still drops them at runtime for JS callers. Before, the types accepted them and nothing told you that they were dropped.
+  - `@tanstack/ai-openai`: `gpt-6.1-terra` (`off` to `max`) and `gpt-6.1-terra-pro` (`low` to `max`) now have their reasoning levels. Before, every `reasoning` value was a type error, and the adapter sent no reasoning effort.
+  - `@tanstack/ai-openai`: `service_tier` uses the `ServiceTier` type of the OpenAI SDK. It now accepts `'scale'`, `'fast'` and `'ultrafast'`.
+  - `@tanstack/ai-anthropic`: `claude-opus-5` and `claude-opus-5-5` no longer accept `temperature`, `top_p` or `top_k`. Anthropic returns a 400 for them on these models.
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+
 ## 1.2.4
 
 ### Patch Changes
