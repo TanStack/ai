@@ -555,6 +555,78 @@ function findToolCallAndResult(
   return { toolCall, toolResult }
 }
 
+type ClientToolPartSnapshot = {
+  toolCallId: string
+  state: ToolCallPart['state']
+  hasOutput: boolean
+  output: unknown
+}
+
+function collectClientToolSnapshot(
+  messages: ReadonlyArray<UIMessage>,
+  toolCallId: string,
+): ClientToolPartSnapshot | undefined {
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (part.type === 'tool-call' && part.id === toolCallId) {
+        return {
+          toolCallId: part.id,
+          state: part.state,
+          hasOutput: 'output' in part,
+          output: part.output,
+        }
+      }
+      if (part.type === 'subagent') {
+        const nested = collectClientToolSnapshot(
+          part.subagent.messages,
+          toolCallId,
+        )
+        if (nested) return nested
+      }
+    }
+  }
+  return undefined
+}
+
+function revertClientToolParts(
+  messages: Array<UIMessage>,
+  snapshots: ReadonlyArray<ClientToolPartSnapshot>,
+): Array<UIMessage> {
+  if (snapshots.length === 0) return messages
+  const byToolCallId = new Map(snapshots.map((item) => [item.toolCallId, item]))
+  const mapMessages = (list: Array<UIMessage>): Array<UIMessage> =>
+    list.map((message) => {
+      let changed = false
+      const parts = message.parts.map((part) => {
+        if (part.type === 'tool-call') {
+          const snap = byToolCallId.get(part.id)
+          if (!snap) return part
+          changed = true
+          const next: ToolCallPart = { ...part, state: snap.state }
+          if (snap.hasOutput) {
+            next.output = snap.output
+          } else {
+            delete next.output
+          }
+          return next
+        }
+        if (part.type === 'subagent') {
+          const nextChildren = mapMessages(part.subagent.messages)
+          if (nextChildren !== part.subagent.messages) {
+            changed = true
+            return {
+              ...part,
+              subagent: { ...part.subagent, messages: nextChildren },
+            }
+          }
+        }
+        return part
+      })
+      return changed ? { ...message, parts } : message
+    })
+  return mapMessages(messages)
+}
+
 type ApprovalPartSnapshot = {
   toolCallId: string
   state: ToolCallPart['state']
@@ -851,6 +923,10 @@ export class ChatClient<
   // Interrupt ids that the server says it committed in this submission (the
   // `interrupts:committed` CUSTOM event). A committed answer is not reverted.
   private readonly committedInterruptIds = new Set<string>()
+  private readonly pendingClientToolSnapshots = new Map<
+    string,
+    ClientToolPartSnapshot
+  >()
   private readonly joinedRunWaiters = new Map<string, () => void>()
   // When set, the next streamResponse() continues this interrupted run instead
   // of starting a fresh run (consumed once).
@@ -2211,6 +2287,18 @@ export class ChatClient<
       this.processor.getMessages(),
       approvalIdsToUpdate,
     )
+    const resolutionIds = new Set(
+      submission.resolutions.map((resolution) => resolution.interruptId),
+    )
+    const clientToolSnapshots: Array<ClientToolPartSnapshot> = []
+    for (const descriptor of this.interruptManager.getDescriptors()) {
+      if (!resolutionIds.has(descriptor.id) || !descriptor.toolCallId) continue
+      const snap = this.pendingClientToolSnapshots.get(descriptor.toolCallId)
+      if (snap) {
+        clientToolSnapshots.push(snap)
+        this.pendingClientToolSnapshots.delete(descriptor.toolCallId)
+      }
+    }
     // Reflect approval decisions in the local message tree immediately so a
     // follow-up turn does not re-serialize tool-calls still stuck in
     // `approval-requested` (issue #532).
@@ -2256,11 +2344,12 @@ export class ChatClient<
         !resumed ||
         detachGeneration !== this.detachGeneration)
     ) {
-      if (approvalSnapshots.length > 0) {
-        const reverted = revertApprovalParts(
+      if (approvalSnapshots.length > 0 || clientToolSnapshots.length > 0) {
+        let reverted = revertApprovalParts(
           this.processor.getMessages(),
           approvalSnapshots,
         )
+        reverted = revertClientToolParts(reverted, clientToolSnapshots)
         this.processor.setMessages(reverted)
       }
       if (
@@ -3994,6 +4083,19 @@ export class ChatClient<
     )
 
     if (continuationGeneration !== this.continuationGeneration) return
+
+    if (
+      this.interruptManager.hasClientToolInterrupt(result.toolCallId) &&
+      !this.pendingClientToolSnapshots.has(result.toolCallId)
+    ) {
+      const snap = collectClientToolSnapshot(
+        this.processor.getMessages(),
+        result.toolCallId,
+      )
+      if (snap) {
+        this.pendingClientToolSnapshots.set(result.toolCallId, snap)
+      }
+    }
 
     // Always update local message state so the tool-call part is terminal in
     // the UI even when the AG-UI interrupt path owns server continuation.
