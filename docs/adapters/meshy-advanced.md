@@ -1,13 +1,14 @@
 ---
 title: "Meshy: Advanced"
 id: meshy-advanced
-description: "Remesh, convert, resize, and UV unwrap a model with Meshy in TanStack AI. Check printability, repair, color, and split a model for a 3D printer. Read jobs from another request, cancel jobs, and bring your own key."
+description: "Edit the shape of a model with text, and remesh, convert, resize, and UV unwrap a model with Meshy in TanStack AI. Check printability, repair, color, and split a model for a 3D printer. Read jobs from another request, cancel jobs, and bring your own key."
 keywords:
   - tanstack ai
   - meshy
   - 3d printing
   - 3mf
   - remesh
+  - model edit
   - printability
   - generate3dModel
   - get3dModelJobStatus
@@ -51,11 +52,50 @@ The four endpoints that change a model:
 | `remesh` | The topology and the polygon count | `topology`, `target_polycount`, `target_formats` |
 | `convert` | Only the file formats | `target_formats` (required) |
 | `resize` | The real-world size, in meters | `resize_height`, `resize_longest_side`, `auto_size`, `origin_at` |
-| `uv-unwrap` | The UV layout | None |
+| `uv-unwrap` | The UV layout. Inline data must be GLB. | None |
 
 `target_formats` takes `'glb'`, `'obj'`, `'fbx'`, `'stl'`, `'usdz'`, `'3mf'`, and `'blend'`. A `.blend` file is in `files` with no `format`. Ask for `'blend'` together with a mesh format. With `'blend'` alone, `remesh` and `convert` throw before the request, because the result has no mesh file.
 
 These endpoints take no text and no images. TypeScript stops an image part. A text part type-checks, but the adapter throws before it starts the job.
+
+### Edit the shape with text
+
+The model is almost right, but the horns are too short. Regenerating it can change everything else. `model-edit` changes only the shape that you describe:
+
+```ts
+import { generate3dModel } from '@tanstack/ai'
+import { meshy3dModel } from '@tanstack/ai-meshy'
+
+// An untextured Meshy model, for example from `image-to-3d` with
+// `should_texture: false` and `ai_model: 'meshy-7.5'`.
+const meshJobId = 'your-mesh-task-id'
+
+const edited = await generate3dModel({
+  adapter: meshy3dModel('model-edit'),
+  prompt: [
+    {
+      type: 'model3d',
+      source: { type: 'file', value: meshJobId, provider: 'meshy' },
+    },
+    { type: 'text', content: 'Make the horns twice as long' },
+  ],
+  threadId: 'demon',
+  wait: true,
+})
+
+console.log(edited.url) // The GLB with the longer horns
+```
+
+The demon now has longer horns, and the rest of the model stays the same.
+
+What to know:
+
+- The input model must have no texture. To color the result, pass its `jobId` to `retexture`.
+- The text describes a shape change, at most 600 characters. For a color change, use `retexture`.
+- Add 1 to 5 image parts to show the shape that you want.
+- To limit the change to some triangles, set `modelOptions.selection_face_indices`. Each index is a triangle in the index buffer of the GLB.
+- A mesh of your own must be a GLB, as a URL or as inline data.
+- Meshy charges 20 credits. Models from `'meshy-6-lite'`, `'meshy-t2'`, `'meshy-t2.5'`, and `'meshy-t3-preview'` do not work.
 
 ## Prepare a model for a 3D printer
 
@@ -266,7 +306,7 @@ if (status.status === 'completed' && status.result) {
 }
 ```
 
-The endpoint sets the Meshy URL of the task, so use the same endpoint in both requests. For a motion job, call `get3dMotionJobStatus()` with `meshy3dMotion()` in the same way.
+Meshy reads every task at the same URL, so any `meshy3dModel()` adapter can read the job. For a motion job, call `get3dMotionJobStatus()` with `meshy3dMotion()` in the same way.
 
 ## Cancel a job
 
@@ -275,7 +315,7 @@ Meshy cancels only a task that waits in the queue (`'pending'`). Then Meshy give
 ```ts
 import { meshy3dModel } from '@tanstack/ai-meshy'
 
-const adapter = meshy3dModel('image-to-3d', 'meshy-7.1')
+const adapter = meshy3dModel('image-to-3d', 'meshy-7.5')
 
 try {
   await adapter.cancel3dModelJob('your-task-id')
@@ -306,7 +346,7 @@ import { MeshyApiError, meshy3dModel } from '@tanstack/ai-meshy'
 
 try {
   const model = await generate3dModel({
-    adapter: meshy3dModel('text-to-3d-preview', 'meshy-7.1'),
+    adapter: meshy3dModel('text-to-3d', 'meshy-7.5'),
     prompt: 'A wooden barrel, game asset',
     threadId: 'barrel',
     wait: true,
@@ -330,7 +370,7 @@ try {
 | Export | What it does |
 | --- | --- |
 | `meshy3dModel(endpoint, aiModel?, config?)` | Creates a 3D model adapter for `generate3dModel()` |
-| `meshy3dMotion(mode, config?)` | Creates a motion adapter for `generate3dMotion()`. `mode` is `'prime'` or `'swift'`. |
+| `meshy3dMotion(mode, config?)` | Creates a motion adapter for `generate3dMotion()`. `mode` is `'prime'` or `'swift'` for text, or `'video'` for a video. |
 | `analyzeMeshyPrintability(options)` | Checks if a model can be printed, and returns the report |
 | `getMeshyBalance(options?)` | Returns the credit balance |
 | `listMeshyAnimations(options?)` | Lists the actions in the animation library |

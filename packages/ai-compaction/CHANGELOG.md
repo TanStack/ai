@@ -1,5 +1,14 @@
 # @tanstack/ai-compaction
 
+## 1.1.1
+
+### Patch Changes
+
+- [#2421](https://github.com/TanStack/ai/pull/2421) [`fef02f9`](https://github.com/TanStack/ai/commit/fef02f980c67f2cd8b6e32248540fdabbd8057e0) - When the estimate is under `maxTokens`, `composeStrategies` still runs until a strategy changes the list.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
 ## 1.1.0
 
 ### Minor Changes

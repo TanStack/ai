@@ -62,6 +62,14 @@ geminiVideoPart(file, { processing: "agentic" });
 
 Supported models:
 
+Gemini 4:
+
+- `gemini-4-neon`
+- `gemini-4-hydrogen`
+- `gemini-4-carbon`
+
+Gemini 3:
+
 - `gemini-3.8-flash`
 - `gemini-3.7-flash`
 - `gemini-3.6-flash`
@@ -299,7 +307,7 @@ You have an image from a Gemini native model. You want to change that image, wit
 import { generateImage } from "@tanstack/ai";
 import { geminiImage } from "@tanstack/ai-gemini";
 
-const adapter = geminiImage("gemini-3.1-flash-image");
+const adapter = geminiImage("gemini-nano-banana-3");
 
 const first = await generateImage({
   adapter,
@@ -347,9 +355,10 @@ Each model has its own set. TypeScript narrows `size` to the set of the model:
 
 | Model | Aspect ratios | Resolutions |
 |-------|---------------|-------------|
-| `gemini-3.1-flash-image` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1` | `512`, `1K`, `2K`, `4K` |
-| `gemini-3.1-flash-lite-image` | the same 14 as above (see the note) | `1K` only |
+| `gemini-nano-banana-3` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1` | `1K`, `2K`, `4K`, `8K` |
 | `gemini-nano-banana-2.1` | the same 14 as above | `1K`, `2K`, `4K` |
+| `gemini-3.1-flash-image` | the same 14 as above | `512`, `1K`, `2K`, `4K` |
+| `gemini-3.1-flash-lite-image` | the same 14 as above (see the note) | `1K` only |
 | `gemini-3-pro-image` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9` | `1K`, `2K`, `4K` |
 
 - The `K` is case-sensitive. The API rejects `1k`.
@@ -368,20 +377,21 @@ import { generateImage } from "@tanstack/ai";
 import { geminiImage, ThinkingLevel } from "@tanstack/ai-gemini";
 
 const result = await generateImage({
-  adapter: geminiImage("gemini-3.1-flash-image"),
+  adapter: geminiImage("gemini-nano-banana-3"),
   prompt: "A beautiful garden",
   threadId: "thread-1",
   size: "16:9_4K",
   modelOptions: {
-    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
     // imageConfig replaces one field from size. The 16:9 ratio from size stays.
-    // imageConfig accepts only aspectRatio and imageSize.
     imageConfig: { imageSize: "2K" },
   },
 });
 ```
 
-- `thinkingConfig.thinkingLevel` takes `ThinkingLevel.MINIMAL`, `ThinkingLevel.LOW`, `ThinkingLevel.MEDIUM`, or `ThinkingLevel.HIGH`.
+- `thinkingConfig.thinkingLevel` takes `ThinkingLevel.MINIMAL`, `ThinkingLevel.LOW`, `ThinkingLevel.MEDIUM`, or `ThinkingLevel.HIGH`. Nano Banana 3 takes `MINIMAL`, `MEDIUM`, or `HIGH`.
+- On `gemini-nano-banana-3`, `imageConfig` also takes `background`, `mimeType`, and `task`. See [Gemini Image Features](../media/gemini-image-features).
+- `googleSearch` grounds the image in Google Search. See [Ground an image in Google Search](../media/gemini-image-features#ground-an-image-in-google-search).
 - `thinkingConfig.thinkingBudget` throws.
 - If `systemInstruction` contains an image, a file, or a tool call, the call throws.
 - To edit, pass the last result `id` as `previous_interaction_id`. See [Edit a Gemini native image](#edit-a-gemini-native-image).

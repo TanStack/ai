@@ -54,6 +54,8 @@ import type { SubagentScenario } from '@/lib/subagents-test'
  * - `result`: no router. `pricer` calls the bound `ctx.chat` with
  *   `stream: false`, so its `run` resolves to a string. The string streams as
  *   the child's text and goes back to the parent model as the result.
+ * - `string-usage`: `pricer` returns only the `text` of its `ctx.chat` result,
+ *   so the usage of that call reaches the parent with no chat chunks.
  * - `session`: no router. The parent model starts `researcher`, then a
  *   second `researcher` call continues it by its `sessionId`.
  *   `withPersistence` stores the child, so that call loads its transcript.
@@ -162,17 +164,19 @@ function subagentsFor(
       }),
     }
   }
-  if (scenario === 'result') {
+  if (scenario === 'result' || scenario === 'string-usage') {
     const pricer = defineAgent({
       name: 'pricer',
       description: 'Prices one vendor',
       inputSchema: z.object({ task: z.string() }),
-      run: (ctx) =>
-        ctx.chat({
+      run: async (ctx) => {
+        const result = await ctx.chat({
           ...createTextAdapter('openai', undefined, aimockPort, testId),
           messages: [{ role: 'user', content: ctx.input.task }],
           stream: false,
-        }),
+        })
+        return scenario === 'result' ? result : result.text
+      },
     })
     const agents: Array<DefinedAgent> = [pricer]
     return { agents }

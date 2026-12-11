@@ -5,6 +5,7 @@
  * @experimental Meshy support is experimental and may change.
  */
 export type MeshyModel3dEndpoint =
+  | 'text-to-3d'
   | 'text-to-3d-preview'
   | 'text-to-3d-refine'
   | 'image-to-3d'
@@ -20,29 +21,35 @@ export type MeshyModel3dEndpoint =
   | 'print-repair'
   | 'print-split'
   | 'relief'
+  | 'model-edit'
 
 /**
- * The API path of each endpoint, relative to the Meshy base URL. Create is
- * `POST <path>`. Status, result, and cancel use `<path>/<task id>`.
+ * The Meshy API v2 path of each endpoint, relative to the Meshy base URL.
+ * Create is `POST <path>`. Status, result, and cancel use `/v2/tasks/<id>`.
+ *
+ * `text-to-3d-preview` and `text-to-3d-refine` send the legacy `mode` field.
+ * Meshy stops them on March 15, 2027. Use `text-to-3d`.
  *
  * @experimental Meshy support is experimental and may change.
  */
 export const MESHY_ENDPOINT_PATHS: Record<MeshyModel3dEndpoint, string> = {
+  'text-to-3d': '/v2/text-to-3d',
   'text-to-3d-preview': '/v2/text-to-3d',
   'text-to-3d-refine': '/v2/text-to-3d',
-  'image-to-3d': '/v1/image-to-3d',
-  'multi-image-to-3d': '/v1/multi-image-to-3d',
-  retexture: '/v1/retexture',
-  remesh: '/v1/remesh',
-  convert: '/v1/convert',
-  resize: '/v1/resize',
-  'uv-unwrap': '/v1/uv-unwrap',
-  rigging: '/v1/rigging',
-  animation: '/v1/animations',
-  'print-multi-color': '/v1/print/multi-color',
-  'print-repair': '/v1/print/repair',
-  'print-split': '/v1/print/split',
-  relief: '/v1/relief',
+  'image-to-3d': '/v2/image-to-3d',
+  'multi-image-to-3d': '/v2/multi-image-to-3d',
+  retexture: '/v2/retexture',
+  remesh: '/v2/remesh',
+  convert: '/v2/convert',
+  resize: '/v2/resize',
+  'uv-unwrap': '/v2/uv-unwrap',
+  rigging: '/v2/rigging',
+  animation: '/v2/animations',
+  'print-multi-color': '/v2/print/multi-color',
+  'print-repair': '/v2/print/repair',
+  'print-split': '/v2/print/split',
+  relief: '/v2/relief',
+  'model-edit': '/v2/model-edit',
 }
 
 /**
@@ -50,16 +57,22 @@ export const MESHY_ENDPOINT_PATHS: Record<MeshyModel3dEndpoint, string> = {
  *
  * - `text`: the request field for the prompt text, or `null` for no text.
  * - `image`: `'image_url'` or `'texture_image_url'` take one image,
- *   `'image_urls'` takes 1 to 4 images, `'style'` sends 1 image to
- *   `image_style_url` and 2 to 4 images to `multiview_image_urls`. `null` for
- *   no images.
+ *   `'image_urls'` takes 1 to 4 images, `'reference_image_urls'` takes 1 to 5
+ *   images, `'style'` sends 1 image to `texture_image_url` and 2 to 4 images
+ *   to `multiview_image_urls`. `null` for no images.
  * - `mesh`: the field for a Meshy task id (a `file` source), and `fileOnly`
  *   when the endpoint takes no `model_url`. `inlineData` says which mesh
  *   formats a data URI can hold. `null` for no mesh.
  */
 interface MeshyPromptRoute {
-  text: 'prompt' | 'texture_prompt' | 'text_style_prompt' | null
-  image: 'image_url' | 'texture_image_url' | 'image_urls' | 'style' | null
+  text: 'prompt' | 'texture_prompt' | null
+  image:
+    | 'image_url'
+    | 'texture_image_url'
+    | 'image_urls'
+    | 'reference_image_urls'
+    | 'style'
+    | null
   mesh: {
     fileField: MeshyMeshFileField
     fileOnly: boolean
@@ -101,6 +114,7 @@ const ANY_MESH = {
  * from this table, so the types and the runtime check cannot drift.
  */
 export const MESHY_PROMPT_ROUTES = {
+  'text-to-3d': { text: 'prompt', image: 'texture_image_url', mesh: null },
   'text-to-3d-preview': { text: 'prompt', image: null, mesh: null },
   'text-to-3d-refine': {
     text: 'texture_prompt',
@@ -113,11 +127,15 @@ export const MESHY_PROMPT_ROUTES = {
     image: 'image_urls',
     mesh: null,
   },
-  retexture: { text: 'text_style_prompt', image: 'style', mesh: ANY_MESH },
+  retexture: { text: 'texture_prompt', image: 'style', mesh: ANY_MESH },
   remesh: { text: null, image: null, mesh: ANY_MESH },
   convert: { text: null, image: null, mesh: ANY_MESH },
   resize: { text: null, image: null, mesh: ANY_MESH },
-  'uv-unwrap': { text: null, image: null, mesh: ANY_MESH },
+  'uv-unwrap': {
+    text: null,
+    image: null,
+    mesh: { fileField: 'input_task_id', fileOnly: false, inlineData: 'glb' },
+  },
   rigging: { text: null, image: null, mesh: ANY_MESH },
   animation: {
     text: null,
@@ -140,6 +158,11 @@ export const MESHY_PROMPT_ROUTES = {
     mesh: { fileField: 'input_task_id', fileOnly: true, inlineData: 'any' },
   },
   relief: { text: null, image: 'image_url', mesh: null },
+  'model-edit': {
+    text: 'prompt',
+    image: 'reference_image_urls',
+    mesh: { fileField: 'input_task_id', fileOnly: false, inlineData: 'glb' },
+  },
 } as const satisfies Record<MeshyModel3dEndpoint, MeshyPromptRoute>
 
 type MeshyPromptRouteFor<E extends MeshyModel3dEndpoint> =
@@ -159,11 +182,18 @@ export type MeshyModel3dInputModalities<E extends MeshyModel3dEndpoint> =
 
 type MeshyGeometryAiModel =
   | 'latest'
+  | 'meshy-standard-latest'
+  | 'meshy-7.5'
   | 'meshy-7.1'
   | 'meshy-6'
   | 'meshy-6-lite'
-  | 'meshy-t2'
+  | 'meshy-t3-preview'
+  | 'meshy-smart-topology-latest'
   | 'meshy-t2.5'
+  | 'meshy-t2'
+
+/** The texture models of the v2 Retexture and the 3D generation endpoints. */
+type MeshyTextureModel = 'meshy-7' | 'meshy-n1' | 'meshy-6-lite'
 
 type MeshyTextureAiModel =
   | 'latest'
@@ -173,11 +203,18 @@ type MeshyTextureAiModel =
   | 'meshy-n1'
 
 interface MeshyAiModelByEndpoint {
+  'text-to-3d': MeshyGeometryAiModel
   'text-to-3d-preview': MeshyGeometryAiModel
   'text-to-3d-refine': MeshyTextureAiModel
   'image-to-3d': MeshyGeometryAiModel
-  'multi-image-to-3d': 'latest' | 'meshy-7.1' | 'meshy-6' | 'meshy-6-lite'
-  retexture: MeshyTextureAiModel
+  'multi-image-to-3d':
+    | 'latest'
+    | 'meshy-standard-latest'
+    | 'meshy-7.5'
+    | 'meshy-7.1'
+    | 'meshy-6'
+    | 'meshy-6-lite'
+  retexture: MeshyTextureModel
   remesh: never
   convert: never
   resize: never
@@ -188,11 +225,12 @@ interface MeshyAiModelByEndpoint {
   'print-repair': never
   'print-split': never
   relief: never
+  'model-edit': never
 }
 
 /**
  * The Meshy `ai_model` values an endpoint takes. `never` when the endpoint
- * has no `ai_model`.
+ * has no `ai_model`. For `retexture` it is the `texture_model`.
  *
  * @experimental Meshy support is experimental and may change.
  */
@@ -205,9 +243,81 @@ type MeshyTopology = 'quad' | 'triangle'
 type MeshyTextureResolution = '2k' | '4k' | '8k'
 type MeshyDecimationMode = 1 | 2 | 3 | 4
 type MeshyPoseMode = 'a-pose' | 't-pose'
+type MeshyThumbnailResolution = 512 | 1024
 
-/** Options for `text-to-3d-preview`. The prompt text goes to `prompt`. */
-export interface MeshyTextTo3dPreviewOptions {
+/**
+ * The low-poly copy of Meshy 7.5. It needs `meshy-7.5`, `latest`, or no
+ * `ai_model`, and a textured task needs `texture_model: 'meshy-7'`. The copy
+ * is in the result `files` with the role `'low-poly'`.
+ */
+interface MeshyLowPolyOptions {
+  /** Also make a low-poly copy with UVs and a normal map. Costs 10 credits. */
+  add_low_poly?: boolean
+  /** Detail of the low-poly copy. Needs `add_low_poly`. */
+  low_poly_detail?: 'high' | 'low'
+  /** File formats of the low-poly copy. Needs `add_low_poly`. */
+  low_poly_target_formats?: Array<'glb' | 'fbx' | 'usdz'>
+}
+
+/**
+ * Options for `text-to-3d`, one task for the mesh and the texture. The text
+ * goes to `prompt`, and an image to `texture_image_url`.
+ *
+ * `meshy-t3-preview` makes a quad mesh. Send `topology: 'triangle'` for
+ * triangles.
+ */
+export interface MeshyTextTo3dOptions extends MeshyLowPolyOptions {
+  /** Run the texture stage. Defaults to `true`. */
+  should_texture?: boolean
+  /**
+   * The texture model. Defaults to `meshy-6-lite` with that `ai_model`, else
+   * `meshy-7`. `meshy-n1` does not paint a quad mesh.
+   */
+  texture_model?: MeshyTextureModel
+  /** Text that guides the texture. Use this or an image part, not both. */
+  texture_prompt?: string
+  /** Make PBR texture maps. */
+  enable_pbr?: boolean
+  /** Resolution of the base color texture. */
+  texture_resolution?: MeshyTextureResolution
+  /** Remove baked lighting from the textures. */
+  remove_lighting?: boolean
+  /** Geometry detail. `2k` and `4k` need `meshy-7.5`, `meshy-7.1`, or `latest`. */
+  geometry_resolution?: 'standard' | '2k' | '4k'
+  /** Remesh after the draft stage. */
+  should_remesh?: boolean
+  /** Output mesh topology. `meshy-t3-preview` defaults to `quad`. */
+  topology?: MeshyTopology
+  /** Decimation algorithm, 1 to 4. */
+  decimation_mode?: MeshyDecimationMode
+  /**
+   * Target polygon count, 100 to 300000. `meshy-t3-preview` counts quads,
+   * 100 to 15000, or triangles, 100 to 30000.
+   */
+  target_polycount?: number
+  /** Force a rest pose for characters. */
+  pose_mode?: MeshyPoseMode
+  /** Run content moderation. */
+  moderation?: boolean
+  /** File formats to make. */
+  target_formats?: Array<MeshyTargetFormat>
+  /** Make a preview image with a transparent background. */
+  alpha_thumbnail?: boolean
+  /** Size of the preview image in pixels. */
+  thumbnail_resolution?: MeshyThumbnailResolution
+  /** Guess the real-world size. */
+  auto_size?: boolean
+  /** Where to put the model origin. */
+  origin_at?: MeshyOriginAt
+}
+
+/**
+ * Options for `text-to-3d-preview`. The prompt text goes to `prompt`.
+ *
+ * @deprecated Meshy stops the preview and refine mode on March 15, 2027. Use
+ * `text-to-3d` with `should_texture: false`.
+ */
+export interface MeshyTextTo3dPreviewOptions extends MeshyLowPolyOptions {
   /** Task name, up to 100 characters. */
   name?: string
   /** `smart-topology` uses the `meshy-t2` models. */
@@ -241,6 +351,9 @@ export interface MeshyTextTo3dPreviewOptions {
 /**
  * Options for `text-to-3d-refine`. The preview task goes in a `model3d` part,
  * the text to `texture_prompt`, and an image to `texture_image_url`.
+ *
+ * @deprecated Meshy stops the preview and refine mode on March 15, 2027. Use
+ * `text-to-3d`, or `retexture` on a mesh.
  */
 export interface MeshyTextTo3dRefineOptions {
   /** Task name, up to 100 characters. */
@@ -264,10 +377,8 @@ export interface MeshyTextTo3dRefineOptions {
 }
 
 /** Fields that image to 3D and multi-image to 3D share. */
-interface MeshyImageTo3dSharedOptions {
-  /** Task name, up to 100 characters. */
-  name?: string
-  /** Reuse the input images of an earlier task, in place of image parts. */
+interface MeshyImageTo3dSharedOptions extends MeshyLowPolyOptions {
+  /** A Meshy text to image task, in place of image parts. */
   input_task_id?: string
   /** Output mesh topology. */
   topology?: MeshyTopology
@@ -303,8 +414,8 @@ interface MeshyImageTo3dSharedOptions {
   texture_resolution?: MeshyTextureResolution
   /** Render front, right, back, and left preview images. */
   multi_view_thumbnails?: boolean
-  /** Make a preview image with a transparent background. */
-  alpha_thumbnail?: boolean
+  /** Size of the preview image in pixels. */
+  thumbnail_resolution?: MeshyThumbnailResolution
 }
 
 /**
@@ -312,12 +423,18 @@ interface MeshyImageTo3dSharedOptions {
  * `texture_prompt`.
  */
 export interface MeshyImageTo3dOptions extends MeshyImageTo3dSharedOptions {
-  /** `smart-topology` uses the `meshy-t2` models. */
-  model_type?: 'standard' | 'smart-topology'
-  /** Geometry detail. `2k` and `4k` need `meshy-7.1` or `latest`. */
+  /** Geometry detail. `2k` and `4k` need `meshy-7.5`, `meshy-7.1`, or `latest`. */
   geometry_resolution?: 'standard' | '2k' | '4k'
-  /** Texture model in the same task. Defaults to the one for `ai_model`. */
-  texture_model?: 'meshy-6' | 'meshy-6-lite' | 'meshy-7' | 'meshy-n1'
+  /**
+   * The texture model. Defaults to `meshy-6-lite` with that `ai_model`, else
+   * `meshy-7`. `meshy-n1` does not paint a quad mesh.
+   */
+  texture_model?: MeshyTextureModel
+  /**
+   * Let Meshy pick the polygon count. Only with `meshy-t2.5` or
+   * `meshy-t3-preview`, and not with `target_polycount`.
+   */
+  auto_polycount?: boolean
 }
 
 /**
@@ -325,24 +442,26 @@ export interface MeshyImageTo3dOptions extends MeshyImageTo3dSharedOptions {
  * text to `texture_prompt`.
  */
 export interface MeshyMultiImageTo3dOptions extends MeshyImageTo3dSharedOptions {
-  /** Geometry detail. `2k` needs `meshy-7.1` or `latest`. */
-  geometry_resolution?: 'standard' | '2k'
+  /** Geometry detail. `2k` needs `meshy-7.5`, `meshy-7.1`, or `latest`. `4k` needs `meshy-7.5` or `latest`. */
+  geometry_resolution?: 'standard' | '2k' | '4k'
   /** 1 to 4 texture reference views, front view first. */
   texture_image_urls?: Array<string>
-  /** Texture model in the same task. */
+  /** The texture model. Defaults to `meshy-7`. */
   texture_model?: 'meshy-7' | 'meshy-n1'
 }
 
 /**
  * Options for `retexture`. The mesh goes in a `model3d` part. The text goes
- * to `text_style_prompt`, 1 image to `image_style_url`, and 2 to 4 images to
- * `multiview_image_urls`.
+ * to `texture_prompt`, 1 image to `texture_image_url`, and 2 to 4 images to
+ * `multiview_image_urls`. The adapter model is the `texture_model`, and
+ * defaults to `meshy-7`.
  */
 export interface MeshyRetextureOptions {
-  /** Art style. */
-  art_style?: 'realistic' | 'cartoon'
-  /** Keep the UVs of the source mesh. */
-  enable_original_uv?: boolean
+  /**
+   * `auto` keeps usable UVs. `preserve` always keeps them. `regenerate`
+   * always makes new UVs.
+   */
+  uv_mode?: 'auto' | 'preserve' | 'regenerate'
   /** Make PBR texture maps. */
   enable_pbr?: boolean
   /** Remove baked lighting from the textures. */
@@ -351,11 +470,14 @@ export interface MeshyRetextureOptions {
   target_formats?: Array<MeshyTargetFormat>
   /** Resolution of the base color texture. */
   texture_resolution?: MeshyTextureResolution
-  /** Make a preview image with a transparent background. */
-  alpha_thumbnail?: boolean
+  /** Size of the preview image in pixels. */
+  thumbnail_resolution?: MeshyThumbnailResolution
 }
 
-/** Options for `remesh`. The mesh goes in a `model3d` part. */
+/**
+ * Options for `remesh`. The mesh goes in a `model3d` part. To change the
+ * size, run `resize`.
+ */
 export interface MeshyRemeshOptions {
   /** File formats to make. Defaults to `['glb']`. */
   target_formats?: Array<MeshyTargetFormat | 'blend'>
@@ -365,18 +487,8 @@ export interface MeshyRemeshOptions {
   target_polycount?: number
   /** Decimation algorithm, 1 to 4. */
   decimation_mode?: MeshyDecimationMode
-  /** Target height in meters. */
-  resize_height?: number
-  /** Target longest side in meters. */
-  resize_longest_side?: number
-  /** Guess the real-world size. */
-  auto_size?: boolean
-  /** Where to put the model origin. */
-  origin_at?: MeshyOriginAt
-  /** Only export new formats, with no remesh. */
-  convert_format_only?: boolean
-  /** Make a preview image with a transparent background. */
-  alpha_thumbnail?: boolean
+  /** Size of the preview image in pixels. */
+  thumbnail_resolution?: MeshyThumbnailResolution
 }
 
 /** Options for `convert`. The mesh goes in a `model3d` part. */
@@ -397,18 +509,19 @@ export interface MeshyResizeOptions {
   origin_at?: MeshyOriginAt
 }
 
-/** Options for `uv-unwrap`. The mesh goes in a `model3d` part. */
+/**
+ * Options for `uv-unwrap`. The mesh goes in a `model3d` part. Inline data
+ * must be GLB.
+ */
 export type MeshyUvUnwrapOptions = Record<string, never>
 
 /** Options for `rigging`. The mesh goes in a `model3d` part. */
 export interface MeshyRiggingOptions {
-  /** Task name. */
-  name?: string
   /** A humanoid (`biped`) or a four-legged animal (`quadruped`). */
   animation_type?: 'biped' | 'quadruped'
-  /** Height of the model in meters. */
+  /** Height of the model in meters. Leave it out to keep the model size. */
   height_meters?: number
-  /** Skeleton of a biped rig. */
+  /** Skeleton of a biped rig. Defaults to `mixamo`. */
   skeleton_template?:
     | 'meshyrig'
     | 'mixamo'
@@ -424,8 +537,6 @@ export interface MeshyRiggingOptions {
 }
 
 interface MeshyAnimationSharedOptions {
-  /** Task name. */
-  name?: string
   /** Post-processing of the animation file. */
   post_process?: {
     /** The operation to run. */
@@ -457,7 +568,10 @@ export type MeshyAnimationOptions = MeshyAnimationSharedOptions &
     | {
         action_id?: never
         action_ids?: never
-        /** A finished Meshy text to motion task. The rig must be a biped. */
+        /**
+         * A finished Meshy text to motion or video to motion task. The rig
+         * must be a biped.
+         */
         motion_task_id: string
       }
   )
@@ -485,8 +599,8 @@ export interface MeshyPrintMultiColorOptions {
 
 /** Options for `print-repair`. The mesh goes in a `model3d` part. */
 export interface MeshyPrintRepairOptions {
-  /** Make a preview image with a transparent background. */
-  alpha_thumbnail?: boolean
+  /** Size of the preview image in pixels. */
+  thumbnail_resolution?: MeshyThumbnailResolution
   /** Printer type. It sets the minimum wall thickness. */
   printer_type?: 'fdm' | 'sla' | 'full_color'
   /** Planned print height in millimeters. Do not set it with the longest side. */
@@ -550,7 +664,21 @@ export interface MeshyReliefOptions {
   color_mapping?: boolean
 }
 
+/**
+ * Options for `model-edit`. The untextured mesh goes in a `model3d` part
+ * (inline data must be GLB). The text says the shape change and goes to
+ * `prompt`. 1 to 5 image parts go to `reference_image_urls`.
+ */
+export interface MeshyModelEditOptions {
+  /**
+   * Triangles that may change, 1 to 500000 indices into the GLB index buffer.
+   * Leave it out to let any part change.
+   */
+  selection_face_indices?: Array<number>
+}
+
 interface MeshyModel3dProviderOptionsByEndpoint {
+  'text-to-3d': MeshyTextTo3dOptions
   'text-to-3d-preview': MeshyTextTo3dPreviewOptions
   'text-to-3d-refine': MeshyTextTo3dRefineOptions
   'image-to-3d': MeshyImageTo3dOptions
@@ -566,6 +694,7 @@ interface MeshyModel3dProviderOptionsByEndpoint {
   'print-repair': MeshyPrintRepairOptions
   'print-split': MeshyPrintSplitOptions
   relief: MeshyReliefOptions
+  'model-edit': MeshyModelEditOptions
 }
 
 /**

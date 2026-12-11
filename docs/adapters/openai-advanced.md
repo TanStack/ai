@@ -273,7 +273,13 @@ Need a header on each request, or a log of each model call? The chat adapters of
 
 ### Tools that cannot use strict mode
 
-OpenAI holds tool arguments to the schema only when the tool goes out with `strict: true`. Some schemas cannot be strict, for example a schema that uses `$ref`, `z.any()`, or `z.record()`. The adapter sends these tools with `strict: false`, so the tool still works. The model can then return arguments that do not match the schema.
+OpenAI holds tool arguments to the schema only when the tool goes out with `strict: true`. Some schemas cannot be strict, for example a schema that uses `$ref` or `z.any()`. The adapter sends these tools with `strict: false`, so the tool still works. The model can then return arguments that do not match the schema.
+
+A tool input with a string-keyed record whose values are a concrete schema stays strict. The adapter sends `z.record(z.string(), value)` as a list of `{ key, value }` entries, then turns the list back into an object before the handler runs. The handler receives the same map that the schema describes.
+
+These still fall back to `strict: false`: a record whose value schema is `z.any()` or `z.unknown()`, a record with constrained keys or required keys, an object that mixes fixed properties with extra keys, a record at the schema root, and a record inside an `anyOf` variant.
+
+Structured outputs use the same key/value list for a trackable string-keyed record and restore it before the caller's schema validates the reply. This includes the combined tools + output-schema path, where the engine runs the restore. A schema the inverse map cannot track, such as a record inside an `anyOf` variant, keeps its previous behavior.
 
 In development, the adapter logs a warning one time for each of these tools:
 
@@ -371,6 +377,8 @@ See [Let the provider compact](../advanced/compaction#let-the-provider-compact).
 ## Answers on the next request
 
 OpenAI gives each answer item an `id` and a `phase`: `commentary` for text before a tool call, and `final_answer` for the answer. The Responses adapters (`openaiText` and `createOpenaiChat`) keep both in the assistant message, in `metadata.tanstack.responseItems`.
+
+With an `outputSchema`, only the `final_answer` text is the structured output. The adapter leaves out the `commentary` text, and does not save the `commentary` item in `responseItems`.
 
 When the same model gets that message again, for example on the next turn, the adapter sends each item back with its `id` and `phase`. Another model gets the plain text.
 

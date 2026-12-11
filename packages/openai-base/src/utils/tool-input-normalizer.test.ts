@@ -26,6 +26,109 @@ describe('createToolInputNormalizer', () => {
     expect(normalize(tool.name, { value: null })).toEqual({})
   })
 
+  it('turns a strict key/value list back into a record', () => {
+    const tool: Tool = {
+      name: 'store_labels',
+      description: 'Store labels',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          labels: {
+            type: 'object',
+            additionalProperties: { type: 'string' },
+          },
+        },
+        required: ['labels'],
+      },
+    }
+    const normalize = createToolInputNormalizer([tool])
+
+    expect(
+      normalize(tool.name, {
+        labels: [
+          { key: 'env', value: 'prod' },
+          { key: '__proto__', value: 'kept' },
+        ],
+      }),
+    ).toEqual({ labels: { env: 'prod', ['__proto__']: 'kept' } })
+  })
+
+  it('leaves a list with a repeated key for validation to reject', () => {
+    const tool: Tool = {
+      name: 'tag',
+      description: 'tag',
+      inputSchema: z.object({ labels: z.record(z.string(), z.string()) }),
+    }
+    const input = {
+      labels: [
+        { key: 'env', value: 'prod' },
+        { key: 'env', value: 'dev' },
+      ],
+    }
+    expect(createToolInputNormalizer([tool])('tag', input)).toEqual(input)
+  })
+
+  it('round-trips nested records and record value objects', () => {
+    const tool: Tool = {
+      name: 'store_custom_fields',
+      description: 'Store custom fields',
+      inputSchema: z.object({
+        customFields: z.record(
+          z.string(),
+          z.object({
+            label: z.string(),
+            note: z.string().optional(),
+            counts: z.record(z.string(), z.number()),
+          }),
+        ),
+      }),
+    }
+    const normalize = createToolInputNormalizer([tool])
+
+    expect(
+      normalize(tool.name, {
+        customFields: [
+          {
+            key: 'first',
+            value: {
+              label: 'First',
+              note: null,
+              counts: [
+                { key: 'a', value: 1 },
+                { key: 'b', value: 2 },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toEqual({
+      customFields: {
+        first: { label: 'First', counts: { a: 1, b: 2 } },
+      },
+    })
+  })
+
+  it('leaves malformed key/value lists for validation to reject', () => {
+    const tool: Tool = {
+      name: 'store_labels',
+      description: 'Store labels',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          labels: {
+            type: 'object',
+            additionalProperties: { type: 'string' },
+          },
+        },
+        required: ['labels'],
+      },
+    }
+    const normalize = createToolInputNormalizer([tool])
+    const input = { labels: [{ value: 'missing key' }] }
+
+    expect(normalize(tool.name, input)).toEqual(input)
+  })
+
   it('leaves non-strict tool inputs unchanged', () => {
     const tool: Tool = {
       name: 'non_strict',

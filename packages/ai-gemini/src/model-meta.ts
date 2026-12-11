@@ -23,6 +23,10 @@ const EFFORT_LOW_TO_HIGH = {
   levels: { low: 'low', medium: 'medium', high: 'high' },
   budget: false,
 } as const
+const EFFORT_LOW_TO_XHIGH = {
+  levels: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' },
+  budget: false,
+} as const
 const EFFORT_MINIMAL_TO_HIGH = {
   levels: { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' },
   budget: false,
@@ -75,6 +79,42 @@ interface ModelMeta<TProviderOptions = unknown> {
 
 const GEMINI_3_1_PRO = {
   name: 'gemini-3.1-pro-preview',
+  max_input_tokens: 1_048_576,
+  max_output_tokens: 65_536,
+  knowledge_cutoff: '2025-01-01',
+  supports: {
+    input: ['text', 'image', 'audio', 'video', 'document'],
+    output: ['text'],
+    capabilities: [
+      'batch_api',
+      'caching',
+      'function_calling',
+      'structured_output',
+      'thinking',
+    ],
+    tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
+  },
+  pricing: {
+    input: {
+      normal: 2.5,
+    },
+    output: {
+      normal: 15,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_HIGH,
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+>
+
+// The custom tools endpoint of Gemini 3.1 Pro, at the same price.
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-1-pro
+const GEMINI_3_1_PRO_CUSTOMTOOLS = {
+  name: 'gemini-3.1-pro-preview-customtools',
   max_input_tokens: 1_048_576,
   max_output_tokens: 65_536,
   knowledge_cutoff: '2025-01-01',
@@ -175,8 +215,10 @@ const GEMINI_3_PRO_IMAGE = {
 
 /**
  * Gemini 3.1 Flash Image ("Nano Banana 2") — GA. The only native image model
- * that accepts the four extreme banner ratios (1:4, 4:1, 1:8, 8:1) and the
- * 512 (0.5K) resolution tier.
+ * that accepts the 512 (0.5K) resolution tier.
+ *
+ * @deprecated Google names `gemini-nano-banana-3` as the replacement. No
+ * shutdown date is announced. Use {@link GEMINI_NANO_BANANA_3}.
  * @see https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-image
  */
 const GEMINI_3_1_FLASH_IMAGE = {
@@ -248,6 +290,38 @@ const GEMINI_NANO_BANANA_2_1 = {
   max_output_tokens: 65_536,
   supports: {
     input: ['text', 'image'],
+    output: ['text', 'image'],
+    capabilities: ['batch_api', 'thinking'],
+    tools: ['google_search'],
+  },
+  pricing: {
+    input: {
+      normal: 1.5,
+    },
+    output: {
+      normal: 7.5,
+    },
+  },
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions
+>
+
+/**
+ * Nano Banana 3 — GA. 1K / 2K / 4K / 8K output, no 512 tier. Adds
+ * transparent backgrounds, mask edits, upscaling, layered SVG output, video
+ * input, and Google Image Search grounding. Paid tier only. Pricing is per 1M
+ * tokens: image output is $30 / 1M ($0.0336 per 1K image, $0.3402 per 8K).
+ * @see https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3
+ */
+const GEMINI_NANO_BANANA_3 = {
+  name: 'gemini-nano-banana-3',
+  max_input_tokens: 131_072,
+  max_output_tokens: 65_536,
+  supports: {
+    input: ['text', 'image', 'video'],
     output: ['text', 'image'],
     capabilities: ['batch_api', 'thinking'],
     tools: ['google_search'],
@@ -963,6 +1037,139 @@ const GEMINI_3_5_FLASH_LITE = {
     GeminiStructuredOutputOptions
 >
 
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-neon
+const GEMINI_4_NEON = {
+  name: 'gemini-4-neon',
+  max_input_tokens: 1_048_576,
+  max_output_tokens: 943_718,
+  knowledge_cutoff: '2026-03-01',
+  supports: {
+    input: ['text', 'image', 'video', 'audio', 'document'],
+    output: ['text'],
+    capabilities: [
+      'agentic_video',
+      'batch_api',
+      'caching',
+      'function_calling',
+      'structured_output',
+      'thinking',
+    ],
+    tools: [
+      'code_execution',
+      'file_search',
+      'google_search',
+      'google_maps',
+      'url_context',
+      'computer_use',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 3,
+      cached: 0.15,
+    },
+    output: {
+      normal: 15,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_XHIGH,
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+>
+
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-hydrogen
+const GEMINI_4_HYDROGEN = {
+  name: 'gemini-4-hydrogen',
+  max_input_tokens: 1_048_576,
+  max_output_tokens: 943_718,
+  knowledge_cutoff: '2026-03-01',
+  supports: {
+    input: ['text', 'image', 'video', 'audio', 'document'],
+    output: ['text'],
+    capabilities: [
+      'agentic_video',
+      'batch_api',
+      'caching',
+      'function_calling',
+      'structured_output',
+      'thinking',
+    ],
+    tools: [
+      'code_execution',
+      'file_search',
+      'google_search',
+      'google_maps',
+      'url_context',
+      'computer_use',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 1.5,
+      cached: 0.075,
+    },
+    output: {
+      normal: 7.5,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_XHIGH,
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+>
+
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-carbon
+const GEMINI_4_CARBON = {
+  name: 'gemini-4-carbon',
+  max_input_tokens: 1_048_576,
+  max_output_tokens: 943_718,
+  knowledge_cutoff: '2026-03-01',
+  supports: {
+    input: ['text', 'image', 'video', 'audio', 'document'],
+    output: ['text'],
+    capabilities: [
+      'agentic_video',
+      'batch_api',
+      'caching',
+      'function_calling',
+      'structured_output',
+      'thinking',
+    ],
+    tools: [
+      'code_execution',
+      'file_search',
+      'google_search',
+      'google_maps',
+      'url_context',
+      'computer_use',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 4,
+      cached: 0.2,
+    },
+    output: {
+      normal: 20,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_HIGH,
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+>
+
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-argon
 const GEMINI_4_ARGON = {
   name: 'gemini-4-argon',
   max_input_tokens: 1_048_576,
@@ -975,13 +1182,14 @@ const GEMINI_4_ARGON = {
   },
   pricing: {
     input: {
-      normal: 2,
-      cached: 0.1,
+      normal: 4,
+      cached: 0.2,
     },
     output: {
-      normal: 10,
+      normal: 20,
     },
   },
+  reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -991,6 +1199,9 @@ const GEMINI_4_ARGON = {
 >
 
 export const GEMINI_MODELS = [
+  GEMINI_4_NEON.name,
+  GEMINI_4_HYDROGEN.name,
+  GEMINI_4_CARBON.name,
   GEMINI_4_ARGON.name,
   GEMINI_3_8_FLASH.name,
   GEMINI_3_7_FLASH.name,
@@ -998,6 +1209,7 @@ export const GEMINI_MODELS = [
   GEMINI_3_5_FLASH.name,
   GEMINI_3_5_FLASH_LITE.name,
   GEMINI_3_1_PRO.name,
+  GEMINI_3_1_PRO_CUSTOMTOOLS.name,
   GEMINI_3_FLASH.name,
   GEMINI_3_1_FLASH_LITE.name,
   GEMINI_3_1_FLASH_LITE_PREVIEW.name,
@@ -1009,17 +1221,22 @@ export const GEMINI_MODELS = [
 /**
  * Gemini models that support combining `tools` + `responseSchema` in a
  * single streaming `generateContent` call (per issue #605). Per the
- * provider matrix, Gemini 3.x natively interleaves the schema-constrained
+ * provider matrix, Gemini 3.x and Gemini 4 natively interleave the schema-constrained
  * answer with function-calling on one pass; Gemini 2.x is unsupported /
  * brittle and keeps the engine's legacy finalization fallback.
  */
 export const GEMINI_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
+  GEMINI_4_NEON.name,
+  GEMINI_4_HYDROGEN.name,
+  GEMINI_4_CARBON.name,
+  GEMINI_4_ARGON.name,
   GEMINI_3_8_FLASH.name,
   GEMINI_3_7_FLASH.name,
   GEMINI_3_6_FLASH.name,
   GEMINI_3_5_FLASH.name,
   GEMINI_3_5_FLASH_LITE.name,
   GEMINI_3_1_PRO.name,
+  GEMINI_3_1_PRO_CUSTOMTOOLS.name,
   GEMINI_3_FLASH.name,
   GEMINI_3_1_FLASH_LITE.name,
   GEMINI_3_1_FLASH_LITE_PREVIEW.name,
@@ -1033,6 +1250,7 @@ export type GeminiImageModels = (typeof GEMINI_IMAGE_MODELS)[number]
  * Image generation models.
  */
 export const GEMINI_IMAGE_MODELS = [
+  GEMINI_NANO_BANANA_3.name,
   GEMINI_NANO_BANANA_2_1.name,
   GEMINI_3_1_FLASH_IMAGE.name,
   GEMINI_3_1_FLASH_LITE_IMAGE.name,
@@ -1204,7 +1422,27 @@ export type GeminiChatModelProviderOptionsByName = {
     GeminiCommonConfigOptions &
     GeminiCachedContentOptions &
     GeminiStructuredOutputOptions
+  [GEMINI_4_NEON.name]: GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+  [GEMINI_4_HYDROGEN.name]: GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+  [GEMINI_4_CARBON.name]: GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
   [GEMINI_4_ARGON.name]: GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+  [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: GeminiToolConfigOptions &
     GeminiSafetyOptions &
     GeminiCommonConfigOptions &
     GeminiCachedContentOptions &
@@ -1228,7 +1466,11 @@ export type GeminiChatModelToolCapabilitiesByName = {
   [GEMINI_2_5_PRO.name]: typeof GEMINI_2_5_PRO.supports.tools
   [GEMINI_2_5_FLASH.name]: typeof GEMINI_2_5_FLASH.supports.tools
   [GEMINI_2_5_FLASH_LITE.name]: typeof GEMINI_2_5_FLASH_LITE.supports.tools
+  [GEMINI_4_NEON.name]: typeof GEMINI_4_NEON.supports.tools
+  [GEMINI_4_HYDROGEN.name]: typeof GEMINI_4_HYDROGEN.supports.tools
+  [GEMINI_4_CARBON.name]: typeof GEMINI_4_CARBON.supports.tools
   [GEMINI_4_ARGON.name]: typeof GEMINI_4_ARGON.supports.tools
+  [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: typeof GEMINI_3_1_PRO_CUSTOMTOOLS.supports.tools
 }
 
 /**
@@ -1260,7 +1502,11 @@ export type GeminiModelInputModalitiesByName = {
 
   // Models with text, image, audio, video (no document)
   [GEMINI_2_5_FLASH.name]: typeof GEMINI_2_5_FLASH.supports.input
+  [GEMINI_4_NEON.name]: typeof GEMINI_4_NEON.supports.input
+  [GEMINI_4_HYDROGEN.name]: typeof GEMINI_4_HYDROGEN.supports.input
+  [GEMINI_4_CARBON.name]: typeof GEMINI_4_CARBON.supports.input
   [GEMINI_4_ARGON.name]: typeof GEMINI_4_ARGON.supports.input
+  [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: typeof GEMINI_3_1_PRO_CUSTOMTOOLS.supports.input
 }
 
 /**
@@ -1284,7 +1530,11 @@ export const GEMINI_MODEL_INPUT_MODALITIES: Readonly<
   [GEMINI_2_5_PRO.name]: GEMINI_2_5_PRO.supports.input,
   [GEMINI_2_5_FLASH_LITE.name]: GEMINI_2_5_FLASH_LITE.supports.input,
   [GEMINI_2_5_FLASH.name]: GEMINI_2_5_FLASH.supports.input,
+  [GEMINI_4_NEON.name]: GEMINI_4_NEON.supports.input,
+  [GEMINI_4_HYDROGEN.name]: GEMINI_4_HYDROGEN.supports.input,
+  [GEMINI_4_CARBON.name]: GEMINI_4_CARBON.supports.input,
   [GEMINI_4_ARGON.name]: GEMINI_4_ARGON.supports.input,
+  [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: GEMINI_3_1_PRO_CUSTOMTOOLS.supports.input,
 } satisfies GeminiModelInputModalitiesByName
 
 // Reasoning
@@ -1296,12 +1546,17 @@ export const GEMINI_MODEL_INPUT_MODALITIES: Readonly<
 // keep these fields as they are.
 
 const GEMINI_REASONING = {
+  [GEMINI_4_NEON.name]: GEMINI_4_NEON.reasoning,
+  [GEMINI_4_HYDROGEN.name]: GEMINI_4_HYDROGEN.reasoning,
+  [GEMINI_4_CARBON.name]: GEMINI_4_CARBON.reasoning,
+  [GEMINI_4_ARGON.name]: GEMINI_4_ARGON.reasoning,
   [GEMINI_3_8_FLASH.name]: GEMINI_3_8_FLASH.reasoning,
   [GEMINI_3_7_FLASH.name]: GEMINI_3_7_FLASH.reasoning,
   [GEMINI_3_6_FLASH.name]: GEMINI_3_6_FLASH.reasoning,
   [GEMINI_3_5_FLASH.name]: GEMINI_3_5_FLASH.reasoning,
   [GEMINI_3_5_FLASH_LITE.name]: GEMINI_3_5_FLASH_LITE.reasoning,
   [GEMINI_3_1_PRO.name]: GEMINI_3_1_PRO.reasoning,
+  [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: GEMINI_3_1_PRO_CUSTOMTOOLS.reasoning,
   [GEMINI_3_FLASH.name]: GEMINI_3_FLASH.reasoning,
   [GEMINI_3_1_FLASH_LITE.name]: GEMINI_3_1_FLASH_LITE.reasoning,
   [GEMINI_3_1_FLASH_LITE_PREVIEW.name]: GEMINI_3_1_FLASH_LITE_PREVIEW.reasoning,

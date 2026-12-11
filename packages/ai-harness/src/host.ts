@@ -1209,7 +1209,7 @@ export type SessionIndexWriter = ReturnType<typeof sessionIndex>
  * events that another host wrote count too.
  */
 function statusAfter(
-  session: HarnessSession,
+  session: SessionImpl,
   event: StreamChunk,
   seen: { running: Set<string> },
 ) {
@@ -1240,7 +1240,11 @@ function statusAfter(
       const isInterrupted = value.status === 'interrupted'
       const stillWaits = isInterrupted || pendingWaits.length > 0
       if (stillWaits) return 'waiting'
-      const isRunning = activeOperations.length > 0 || seen.running.size > 0
+      // An operation that follows another host is in `seen.running` while
+      // it runs there. Its handle here settles after the log, with no event.
+      const isRunning =
+        seen.running.size > 0 ||
+        activeOperations.some(({ id }) => !session.isFollowing(id))
       return isRunning ? 'running' : 'idle'
     }
     default:
@@ -1718,6 +1722,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
       ...(reduce ? { reduce } : {}),
       keep,
       logger,
+      countBytes: true,
     }).then((state) => {
       const log = new SharedLog({
         store,

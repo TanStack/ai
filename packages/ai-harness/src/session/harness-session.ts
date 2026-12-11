@@ -1495,11 +1495,14 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
               ? { thinking: partial.thinking }
               : {}),
           },
+          // Like the note of a live 'continue' retry, its flag lets a UI
+          // hide it.
           ...notes.map(
             (content): ModelMessage => ({
               id: createMessageId(),
               role: 'user',
               content,
+              metadata: { tanstack: { synthetic: true } },
             }),
           ),
         ])
