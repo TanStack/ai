@@ -80,7 +80,7 @@ chat gpt-6.1-sol              (root, kind: INTERNAL)
 ```
 
 - The **root span** covers the whole `chat()` call.
-- Each **iteration span** is one model call: one turn of the agent loop, or the final structured-output request. The spans are numbered (`#0`, `#1`) in the order of the model calls. Outbound `fetch` requests run with the iteration span active on OTel context.
+- Each **iteration span** is one model call: one turn of the agent loop, or the final structured-output request. The spans are numbered (`#0`, `#1`) in the order of the model calls. Model calls (across adapters and custom `fetch` wrappers) run with the iteration span active on OTel context.
 - Each **tool span** is one tool call. Server tool execution runs with the tool span active on OTel context so nested database, HTTP, or custom spans inside `execute()` parent under `execute_tool`.
 
 When you give a `Meter`, the middleware also records two token and duration histograms. See [Metrics](#metrics).
@@ -89,7 +89,7 @@ By default, only metadata goes onto the spans. Prompts and answers stay off unti
 
 ## Capture prompts and completions
 
-Set `captureContent: true` (or set `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`) to record prompt and answer content. Pass a `redact` function to remove personal data before anything is recorded:
+Set `captureContent: true` to record prompt and answer content. Pass a `redact` function to remove personal data before anything is recorded:
 
 ```ts
 import { otelMiddleware } from '@tanstack/ai/middlewares/otel'

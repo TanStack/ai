@@ -142,6 +142,7 @@ import { LoadChildCapability } from './middleware/load-child'
 import { publishRunDetachedSignal } from '../../delivery-detach'
 import { publishRunDisconnectHandler } from '../../delivery-disconnect'
 import { provideSandboxRuntime } from './middleware/sandbox-runtime'
+import { withExecutionScope } from './middleware/execution-scope'
 import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
@@ -2342,8 +2343,13 @@ class TextEngine<
       ...(this.callWrapFetch ? { wrapFetch: this.callWrapFetch } : {}),
       ...(combinedSchema ? { outputSchema: combinedSchema } : {}),
     }
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
     for await (const adapterChunk of this.retryRateLimited(() =>
-      this.adapter.chatStream(streamOptions),
+      withExecutionScope(modelScope, () =>
+        this.adapter.chatStream(streamOptions),
+      ),
     )) {
       const raw = this.withCallMetadata(adapterChunk, this.currentCallMetadata)
       // An abandoned retry still sends its start and its rate-limit error.
@@ -4601,8 +4607,8 @@ class TextEngine<
           toolName: toolCall.function.name,
           toolCallId: toolCall.id,
         }),
-      wrapToolCall: (toolCall, tool, args, next) =>
-        this.middlewareRunner.runWrapToolCall(
+      bindToolScope: (toolCall, tool, args, fn) =>
+        this.middlewareRunner.runWithToolScope(
           this.middlewareCtx,
           {
             toolCall,
@@ -4611,7 +4617,7 @@ class TextEngine<
             toolName: toolCall.function.name,
             toolCallId: toolCall.id,
           },
-          next,
+          fn,
         ),
       onAfterToolCall: async (info) => {
         this.logger.tools(`phase=after name=${info.toolName}`, {
@@ -5312,15 +5318,20 @@ class TextEngine<
       },
     }
     this.middlewareCtx.callMetadata = this.structuredCallMetadata
-    const providerStream = this.adapter.structuredOutputStream
-      ? this.adapter.structuredOutputStream(structuredCallOptions)
-      : fallbackStructuredOutputStream(
-          this.adapter,
-          structuredCallOptions,
-          (err) => {
-            fallbackAdapterError = err
-          },
-        )
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
+    const providerStream = withExecutionScope(modelScope, () =>
+      this.adapter.structuredOutputStream
+        ? this.adapter.structuredOutputStream(structuredCallOptions)
+        : fallbackStructuredOutputStream(
+            this.adapter,
+            structuredCallOptions,
+            (err) => {
+              fallbackAdapterError = err
+            },
+          ),
+    )
 
     // ============================================================
     // structured-output.start synthesis

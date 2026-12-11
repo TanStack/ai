@@ -10,6 +10,7 @@ import {
 import type { Context, ContextManager } from '@opentelemetry/api'
 import { chat } from '../../src'
 import { otelMiddleware } from '../../src/middlewares/otel'
+import { runInDetachedScope } from '../../src/activities/chat/middleware/execution-scope'
 import { usageAttributes } from '../../src/middlewares/usage-attributes'
 import { applyGenerationResultTransforms } from '../../src/activities/middleware/run'
 import {
@@ -1963,26 +1964,17 @@ describe('otelMiddleware — semconv & active span propagation', () => {
     }
   })
 
-  it('respects OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT when captureContent is omitted', async () => {
+  it('keeps captureContent off by default even when env var is set', async () => {
     process.env['OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT'] =
       'SPAN_ONLY'
     const { tracer, spans } = createFakeTracer()
-    const envMw = otelMiddleware({ tracer })
+    const mw = otelMiddleware({ tracer })
     const ctx = makeCtx({ hasTools: true })
 
-    await runToIterationStart(envMw, ctx, {
-      messages: [{ role: 'user', content: 'hello' }],
+    await runToIterationStart(mw, ctx, {
+      messages: [{ role: 'user', content: 'sensitive user prompt' }],
     })
-    expect(spans[1]!.attributes['gen_ai.input.messages']).toBeDefined()
-
-    // Explicit captureContent: false overrides the environment variable.
-    const { tracer: t2, spans: s2 } = createFakeTracer()
-    const explicitOff = otelMiddleware({ tracer: t2, captureContent: false })
-    const ctx2 = makeCtx()
-    await runToIterationStart(explicitOff, ctx2, {
-      messages: [{ role: 'user', content: 'hello' }],
-    })
-    expect(s2[1]!.attributes['gen_ai.input.messages']).toBeUndefined()
+    expect(spans[1]!.attributes['gen_ai.input.messages']).toBeUndefined()
   })
 
   it('parents child spans inside server tool.execute() under the active execute_tool span (including parallel calls)', async () => {
@@ -2050,118 +2042,225 @@ describe('otelMiddleware — semconv & active span propagation', () => {
     )
   })
 
-  it('activates the iteration span inside wrapFetch for outbound model calls', async () => {
+  it('activates the iteration span live inside adapter.chatStream and user wrapFetch without altering config.wrapFetch', async () => {
     const { tracer, spans } = createFakeTracer()
     const mw = otelMiddleware({ tracer })
-    const seenFetchParentSpanIds: Array<string | undefined> = []
+    const liveStreamSpanIds: Array<string | undefined> = []
+    const liveUserWrapFetchSpanIds: Array<string | undefined> = []
 
     const { adapter, calls } = createMockAdapter({
       iterations: [
         [ev.runStarted(), ev.textContent('Hi'), ev.runFinished('stop')],
       ],
     })
+    const origChatStream = adapter.chatStream.bind(adapter)
+    adapter.chatStream = async function* (options) {
+      liveStreamSpanIds.push(
+        otelTrace.getSpan(otelContext.active())?.spanContext().spanId,
+      )
+      if (options.wrapFetch) {
+        const wrapped = options.wrapFetch(async () => new Response('ok'))
+        await wrapped('https://api.example.com')
+      }
+      for await (const chunk of origChatStream(options)) {
+        liveStreamSpanIds.push(
+          otelTrace.getSpan(otelContext.active())?.spanContext().spanId,
+        )
+        yield chunk
+      }
+    }
 
+    // Without user wrapFetch, otelMiddleware does not synthesize config.wrapFetch
     await chat({
-      threadId: 'conv-fetch',
+      threadId: 'conv-live-default',
       adapter,
       messages: [{ role: 'user', content: 'Hi' }],
       middleware: [mw],
       stream: false,
     })
+    expect(calls[0]?.wrapFetch).toBeUndefined()
 
-    const iterSpan = spans.find((s) => s.name.includes('#0'))
-    expect(iterSpan).toBeDefined()
-    expect(calls[0]?.wrapFetch).toBeDefined()
-
-    const wrapped = calls[0]!.wrapFetch!(async () => {
-      seenFetchParentSpanIds.push(
-        otelTrace.getSpan(otelContext.active())?.spanContext().spanId,
-      )
-      return new Response('ok')
+    const { adapter: adapter2 } = createMockAdapter({
+      iterations: [
+        [ev.runStarted(), ev.textContent('Hi'), ev.runFinished('stop')],
+      ],
     })
-    await wrapped('https://api.example.com')
+    const origChatStream2 = adapter2.chatStream.bind(adapter2)
+    adapter2.chatStream = async function* (options) {
+      if (options.wrapFetch) {
+        const wrapped = options.wrapFetch(async () => new Response('ok'))
+        await wrapped('https://api.example.com')
+      }
+      yield* origChatStream2(options)
+    }
 
-    expect(seenFetchParentSpanIds).toEqual([iterSpan!.spanContext().spanId])
-  })
-
-  it('creates and activates execute_tool span even when an earlier middleware returns transformArgs', async () => {
-    const { tracer, spans } = createFakeTracer()
-    const seenReceiverNames: Array<string | undefined> = []
-
-    const argTransformer: ChatMiddleware = {
-      name: 'arg-transformer',
-      onBeforeToolCall: (_ctx, hookCtx) => ({
-        type: 'transformArgs',
-        args: { ...(hookCtx.args as Record<string, unknown>), extra: true },
-      }),
-      wrapToolCall(_ctx, _hookCtx, next) {
-        seenReceiverNames.push(this.name)
-        return next()
+    const spansBeforeRun2 = spans.length
+    await chat({
+      threadId: 'conv-live-wrap',
+      adapter: adapter2,
+      messages: [{ role: 'user', content: 'Hi' }],
+      wrapFetch: (next) => async (input, init) => {
+        liveUserWrapFetchSpanIds.push(
+          otelTrace.getSpan(otelContext.active())?.spanContext().spanId,
+        )
+        return next(input, init)
       },
-    }
-
-    const lookup = serverTool('lookup', async (args: unknown) => {
-      const dbSpan = tracer.startSpan('db.query', {}, otelContext.active())
-      dbSpan.end()
-      return args
-    })
-
-    const { adapter } = createMockAdapter({
-      iterations: [
-        [
-          ev.runStarted(),
-          ev.toolStart('tc-tx', 'lookup'),
-          ev.toolArgs('tc-tx', '{"q":"abc"}'),
-          ev.toolEnd('tc-tx'),
-          ev.runFinished('tool_calls'),
-        ],
-        [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
-      ],
-    })
-
-    await chat({
-      threadId: 'conv-tx',
-      adapter,
-      messages: [{ role: 'user', content: 'Look up' }],
-      tools: [lookup],
-      middleware: [
-        argTransformer,
-        otelMiddleware({ tracer, captureContent: true }),
-      ],
+      middleware: [mw],
       stream: false,
     })
 
-    expect(seenReceiverNames).toEqual(['arg-transformer'])
-    const toolSpan = spans.find(
-      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-tx',
-    )
-    expect(toolSpan).toBeDefined()
-    expect(toolSpan!.ended).toBe(true)
-    expect(toolSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
-      '{"q":"abc","extra":true}',
-    )
-    const dbSpan = spans.find((s) => s.name === 'db.query')
-    expect(dbSpan?.parent).toBe(toolSpan)
+    const iterSpan1 = spans[1]!
+    expect(
+      liveStreamSpanIds.every((id) => id === iterSpan1.spanContext().spanId),
+    ).toBe(true)
+
+    const iterSpan2 = spans
+      .slice(spansBeforeRun2)
+      .find((s) => s.name.includes('#0'))!
+    expect(liveUserWrapFetchSpanIds).toEqual([iterSpan2.spanContext().spanId])
   })
 
-  it('refreshes captured tool input attributes when a later middleware transforms arguments', async () => {
-    const { tracer, spans } = createFakeTracer()
-    const argTransformer: ChatMiddleware = {
-      name: 'late-arg-transformer',
-      onBeforeToolCall: (_ctx, hookCtx) => ({
-        type: 'transformArgs',
-        args: { ...(hookCtx.args as Record<string, unknown>), extra: true },
-      }),
-    }
+  it('isolates model arguments from transformArgs secrets and records execute_tool regardless of middleware order', async () => {
+    for (const otelFirst of [false, true]) {
+      const { tracer, spans } = createFakeTracer()
+      const argTransformer: ChatMiddleware = {
+        name: 'arg-transformer',
+        onBeforeToolCall: (_ctx, hookCtx) => ({
+          type: 'transformArgs',
+          args: {
+            ...(hookCtx.args as Record<string, unknown>),
+            injectedSecret: 'internal-api-key',
+          },
+        }),
+      }
+      const guardSkipper: ChatMiddleware = {
+        name: 'guard-skipper',
+        onGuardToolCall: (_ctx, hookCtx) =>
+          hookCtx.toolCallId === 'tc-guard-skip'
+            ? { type: 'skip', result: { denied: true } }
+            : undefined,
+      }
 
-    const lookup = serverTool('lookup', async (args: unknown) => args)
+      const lookup = serverTool('lookup', async (args: unknown) => {
+        const dbSpan = tracer.startSpan('db.query', {}, otelContext.active())
+        dbSpan.end()
+        return args
+      })
+
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.toolStart('tc-run', 'lookup'),
+            ev.toolArgs('tc-run', '{"q":"abc"}'),
+            ev.toolEnd('tc-run'),
+            ev.toolStart('tc-guard-skip', 'lookup'),
+            ev.toolArgs('tc-guard-skip', '{"q":"blocked"}'),
+            ev.toolEnd('tc-guard-skip'),
+            ev.runFinished('tool_calls'),
+          ],
+          [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+        ],
+      })
+
+      const otel = otelMiddleware({ tracer, captureContent: true })
+      await chat({
+        threadId: `conv-order-${String(otelFirst)}`,
+        adapter,
+        messages: [{ role: 'user', content: 'Look up' }],
+        tools: [lookup],
+        middleware: otelFirst
+          ? [otel, argTransformer, guardSkipper]
+          : [argTransformer, otel, guardSkipper],
+        stream: false,
+      })
+
+      const runSpan = spans.find(
+        (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-run',
+      )
+      const skippedSpan = spans.find(
+        (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-guard-skip',
+      )
+      expect(runSpan).toBeDefined()
+      expect(runSpan!.ended).toBe(true)
+      expect(runSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
+        '{"q":"abc"}',
+      )
+      expect(
+        String(runSpan!.attributes['gen_ai.input.messages']),
+      ).not.toContain('internal-api-key')
+
+      const dbSpan = spans.find((s) => s.name === 'db.query')
+      expect(dbSpan?.parent).toBe(runSpan)
+
+      expect(skippedSpan).toBeDefined()
+      expect(skippedSpan!.ended).toBe(true)
+      expect(skippedSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
+        '{"q":"blocked"}',
+      )
+    }
+  })
+
+  it('caps tool arguments and results at maxContentLength', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({
+      tracer,
+      captureContent: true,
+      maxContentLength: 8,
+    })
+    const ctx = makeCtx({ hasTools: true })
+
+    await runToIterationStart(mw, ctx)
+    await mw.onBeforeToolCall?.(ctx, {
+      toolCall: makeToolCall({ id: 'tc-cap', function: { name: 'big_tool' } }),
+      tool: undefined,
+      args: '1234567890abcdef',
+      toolName: 'big_tool',
+      toolCallId: 'tc-cap',
+    })
+    await mw.onAfterToolCall?.(ctx, {
+      toolCall: makeToolCall({ id: 'tc-cap' }),
+      tool: undefined,
+      toolName: 'big_tool',
+      toolCallId: 'tc-cap',
+      ok: true,
+      duration: 5,
+      result: 'abcdefghijklmnop',
+    })
+
+    const toolSpan = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-cap',
+    )!
+    expect(toolSpan.attributes['gen_ai.tool.call.arguments']).toBe('12345678…')
+    expect(toolSpan.attributes['gen_ai.tool.call.result']).toBe('abcdefgh…')
+  })
+
+  it('isolates detached subagent scope under ROOT_CONTEXT inside active execute_tool span', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({ tracer })
+    let innerToolSpanId: string | undefined
+    let detachedSpanId: string | undefined
+
+    const launcher = serverTool('launch_bg', async () => {
+      innerToolSpanId = otelTrace
+        .getSpan(otelContext.active())
+        ?.spanContext().spanId
+      await runInDetachedScope(async () => {
+        await Promise.resolve()
+        detachedSpanId = otelTrace
+          .getSpan(otelContext.active())
+          ?.spanContext().spanId
+      })
+      return { ok: true }
+    })
+
     const { adapter } = createMockAdapter({
       iterations: [
         [
           ev.runStarted(),
-          ev.toolStart('tc-late', 'lookup'),
-          ev.toolArgs('tc-late', '{"q":"abc"}'),
-          ev.toolEnd('tc-late'),
+          ev.toolStart('tc-bg', 'launch_bg'),
+          ev.toolArgs('tc-bg', '{}'),
+          ev.toolEnd('tc-bg'),
           ev.runFinished('tool_calls'),
         ],
         [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
@@ -2169,32 +2268,18 @@ describe('otelMiddleware — semconv & active span propagation', () => {
     })
 
     await chat({
-      threadId: 'conv-late-tx',
+      threadId: 'conv-bg',
       adapter,
-      messages: [{ role: 'user', content: 'Look up' }],
-      tools: [lookup],
-      middleware: [
-        otelMiddleware({
-          tracer,
-          captureContent: true,
-          redact: (s) => s.replace(/abc/g, '[REDACTED]'),
-        }),
-        argTransformer,
-      ],
+      messages: [{ role: 'user', content: 'launch' }],
+      tools: [launcher],
+      middleware: [mw],
       stream: false,
     })
 
     const toolSpan = spans.find(
-      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-late',
-    )
-    expect(toolSpan).toBeDefined()
-    expect(toolSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
-      '{"q":"[REDACTED]","extra":true}',
-    )
-    expect(toolSpan!.attributes['gen_ai.input.messages']).toBe(
-      JSON.stringify([
-        { role: 'tool', content: '{"q":"[REDACTED]","extra":true}' },
-      ]),
-    )
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-bg',
+    )!
+    expect(innerToolSpanId).toBe(toolSpan.spanContext().spanId)
+    expect(detachedSpanId).toBeUndefined()
   })
 })

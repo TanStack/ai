@@ -229,13 +229,13 @@ export interface ToolExecutionMiddlewareHooks {
     tool: Tool | undefined,
     args: unknown,
   ) => Promise<GuardToolCallDecision>
-  /** Wraps `tool.execute(...)` execution inside active middleware wrappers. */
-  wrapToolCall?: (
+  /** Binds active execution scope around `tool.execute(...)` without intercepting results. */
+  bindToolScope?: <T>(
     toolCall: ToolCall,
     tool: Tool | undefined,
     args: unknown,
-    next: () => unknown | Promise<unknown>,
-  ) => unknown | Promise<unknown>
+    fn: () => T,
+  ) => T
   onAfterToolCall?: (info: AfterToolCallInfo) => Promise<AfterToolCallDecision>
 }
 
@@ -869,8 +869,8 @@ export async function* executeServerTool<TContext = unknown>(
     }
     const runExecute = () => execute.call(tool, input, context)
     const executionPromise = Promise.resolve(
-      middlewareHooks?.wrapToolCall
-        ? middlewareHooks.wrapToolCall(toolCall, tool, input, runExecute)
+      middlewareHooks?.bindToolScope
+        ? middlewareHooks.bindToolScope(toolCall, tool, input, runExecute)
         : runExecute(),
     )
     let result = yield* executeWithEventPolling(executionPromise, pendingEvents)

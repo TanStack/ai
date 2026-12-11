@@ -1,4 +1,6 @@
 import { aiEventClient } from '@tanstack/ai-event-client'
+import { BIND_EXECUTION_SCOPE } from './execution-scope'
+import type { ExecutionScopeBinders } from './execution-scope'
 import type { AgentLoopState, RunErrorEvent, StreamChunk } from '../../../types'
 import type { InternalLogger } from '../../../logger/internal-logger'
 import type {
@@ -631,21 +633,56 @@ export class MiddlewareRunner<
   }
 
   /**
-   * Wrap server-side tool execution through all middleware `wrapToolCall` hooks
-   * in array order (first middleware is outermost around `execute`).
+   * Compose internal `[BIND_EXECUTION_SCOPE].model` binders across middlewares
+   * in array order, returning a pure scope runner or `undefined` if none exist.
    */
-  runWrapToolCall(
+  modelExecutionScope(
+    ctx: ChatMiddlewareContext<TContext>,
+  ): (<R>(fn: () => R) => R) | undefined {
+    const binders: Array<NonNullable<ExecutionScopeBinders['model']>> = []
+    for (const mw of this.middlewares) {
+      const binder = (
+        mw as Partial<
+          Record<typeof BIND_EXECUTION_SCOPE, ExecutionScopeBinders>
+        >
+      )[BIND_EXECUTION_SCOPE]?.model
+      if (binder) binders.push(binder)
+    }
+    if (binders.length === 0) return undefined
+    const middlewareCtx = ctx as ChatMiddlewareContext
+    return <R>(fn: () => R): R => {
+      let runner = fn
+      for (let i = binders.length - 1; i >= 0; i--) {
+        const binder = binders[i]
+        if (!binder) continue
+        const next = runner
+        runner = () => binder(middlewareCtx, next)
+      }
+      return runner()
+    }
+  }
+
+  /**
+   * Bind server tool execution inside internal `[BIND_EXECUTION_SCOPE].tool`
+   * scopes in array order without intercepting arguments or return values.
+   */
+  runWithToolScope<T>(
     ctx: ChatMiddlewareContext<TContext>,
     hookCtx: ToolCallHookContext,
-    execute: () => unknown | Promise<unknown>,
-  ): unknown | Promise<unknown> {
-    let runner = execute
+    fn: () => T,
+  ): T {
+    const middlewareCtx = ctx as ChatMiddlewareContext
+    let runner = fn
     for (let i = this.middlewares.length - 1; i >= 0; i--) {
       const mw = this.middlewares[i]
-      const wrap = mw?.wrapToolCall
-      if (!wrap) continue
+      const binder = (
+        mw as
+          | Partial<Record<typeof BIND_EXECUTION_SCOPE, ExecutionScopeBinders>>
+          | undefined
+      )?.[BIND_EXECUTION_SCOPE]?.tool
+      if (!binder) continue
       const next = runner
-      runner = () => wrap.call(mw, ctx, hookCtx, next)
+      runner = () => binder(middlewareCtx, hookCtx, next)
     }
     return runner()
   }

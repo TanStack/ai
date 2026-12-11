@@ -25,6 +25,7 @@ import {
   isStandardSchema,
 } from '../tools/schema-converter'
 import { getLoadChild } from '../middleware/load-child'
+import { runInDetachedScope } from '../middleware/execution-scope'
 import type { LoadChild } from '../middleware/load-child'
 import type {
   McpInputRequiredThrow,
@@ -1585,15 +1586,17 @@ export function createSyntheticSubagentTools(
         active += 1
         let started: { subagentRunId: string; done: Promise<unknown> }
         try {
-          started = await start(
-            {
-              agent: agent.name,
-              ...fields,
-              ...(context?.toolCallId !== undefined && {
-                parentToolCallId: context.toolCallId,
-              }),
-            },
-            { wake: true },
+          started = await runInDetachedScope(() =>
+            start(
+              {
+                agent: agent.name,
+                ...fields,
+                ...(context?.toolCallId !== undefined && {
+                  parentToolCallId: context.toolCallId,
+                }),
+              },
+              { wake: true },
+            ),
           )
         } catch (error) {
           active -= 1
@@ -1611,15 +1614,16 @@ export function createSyntheticSubagentTools(
           keepRunId: true,
         } satisfies SubagentToolOutcome
       }
+      // The host can move the child to the background. It keeps running.
       const { sessionId } = call
-      const work =
+      const detach = context?.detach
+      const startChild = () =>
         sessionId === undefined
           ? runChild(child, context)
           : storedChild(sessionId, agent.name).then((continued) =>
               runChild({ ...child, continued }, context),
             )
-      // The host can move the child to the background. It keeps running.
-      const detach = context?.detach
+      const work = detach ? runInDetachedScope(startChild) : startChild()
       if (!detach) return work
       const moved = detach(work).then(
         (text) => ({ subagentRunId: '', text }) satisfies SubagentToolOutcome,
