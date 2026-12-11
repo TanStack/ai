@@ -54,7 +54,7 @@ export async function* withExecutionScope<T>(
       }
       if (step.done) {
         completed = true
-        return step.value
+        return
       }
       yield step.value
     }

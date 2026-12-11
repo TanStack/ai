@@ -2433,6 +2433,39 @@ describe('otelMiddleware — semconv & active span propagation', () => {
     expect(out).toEqual([1, 2])
     expect(returnCalls).toBe(0)
 
+    // Handled rejected completion value (`{ done: true, value: Promise }`) must
+    // be discarded rather than awaited when exhausting the stream.
+    const rejectedCompletion = Promise.reject(new Error('ignored-completion'))
+    rejectedCompletion.catch(() => {})
+    const doneWithPromise: AsyncIterable<number> = {
+      [Symbol.asyncIterator]() {
+        let count = 0
+        return {
+          async next() {
+            count++
+            if (count === 1) return { value: 42, done: false }
+            return {
+              value: rejectedCompletion as unknown as number,
+              done: true,
+            }
+          },
+          async return() {
+            returnCalls++
+            return { value: undefined as unknown as number, done: true }
+          },
+        }
+      },
+    }
+    const doneOut: Array<number> = []
+    for await (const n of withExecutionScope(
+      (fn) => fn(),
+      () => doneWithPromise,
+    )) {
+      doneOut.push(n)
+    }
+    expect(doneOut).toEqual([42])
+    expect(returnCalls).toBe(0)
+
     await expect(
       (async () => {
         for await (const _ of withExecutionScope(
