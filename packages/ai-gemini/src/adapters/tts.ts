@@ -83,6 +83,17 @@ export interface GeminiTTSProviderOptions {
   systemInstruction?: string
 
   /**
+   * Speech metadata for the input text. `style` describes how to say the
+   * whole text in natural language.
+   *
+   * @example { style: 'whispered, nervous' }
+   * @see https://ai.google.dev/gemini-api/docs/speech-generation
+   */
+  speechMetadata?: {
+    style?: string
+  }
+
+  /**
    * Language code hint for the speech synthesis.
    * Gemini 3.1 Flash TTS supports 70+ languages with auto-detection;
    * the 2.5 TTS models support 24 languages.
@@ -220,7 +231,14 @@ export class GeminiTTSAdapter<
         contents: [
           {
             role: 'user',
-            parts: [{ text }],
+            parts: [
+              {
+                text,
+                ...(modelOptions?.speechMetadata && {
+                  speechMetadata: modelOptions.speechMetadata,
+                }),
+              },
+            ],
           },
         ],
         config: {

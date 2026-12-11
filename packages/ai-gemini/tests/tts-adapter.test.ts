@@ -167,6 +167,38 @@ describe('Gemini TTS Adapter', () => {
     expect(args.config.speechConfig.voiceConfig).toBeUndefined()
   })
 
+  it('sets speechMetadata on the text part only when it is given', async () => {
+    mockGenerateContent.mockResolvedValue({
+      candidates: [
+        {
+          content: {
+            parts: [{ inlineData: { mimeType: 'audio/wav', data: 'B' } }],
+          },
+        },
+      ],
+    })
+    const adapter = createGeminiSpeech('gemini-3.1-flash-tts-preview', 'key')
+
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter,
+      text: 'Did you hear that?',
+      modelOptions: { speechMetadata: { style: 'whispered, nervous' } },
+    })
+    await generateSpeech({ threadId: 'thread-1', adapter, text: 'Hello' })
+
+    const [withStyle, withoutStyle] = mockGenerateContent.mock.calls
+    expect(withStyle![0].contents[0].parts).toStrictEqual([
+      {
+        text: 'Did you hear that?',
+        speechMetadata: { style: 'whispered, nervous' },
+      },
+    ])
+    expect(withoutStyle![0].contents[0].parts).toStrictEqual([
+      { text: 'Hello' },
+    ])
+  })
+
   it('honors TTSOptions.voice as a fallback for the prebuilt voice', async () => {
     // Regression: the adapter used to ignore `options.voice` and hard-code
     // 'Kore' even when the caller asked for something else.
