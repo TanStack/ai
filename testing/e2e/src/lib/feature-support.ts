@@ -452,6 +452,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   embedding: new Set([
     'openrouter',
     'openai',
+    'openai-compatible',
     'gemini',
     'ollama',
     'mistral',

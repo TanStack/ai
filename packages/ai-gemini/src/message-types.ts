@@ -94,12 +94,11 @@ export interface GeminiAudioMetadata {
  * How Gemini processes a video for understanding.
  *
  * - `static` (default): single-pass frame sampling via `generateContent`.
- * - `agentic`: multi-pass "agentic" video understanding, GA on the
- *   `agentic_video`-capable flash models (`gemini-3.8-flash`, `gemini-3.7-flash`,
- *   `gemini-3.6-flash`, `gemini-3.5-flash-lite`). The text adapter routes the
- *   request through the Interactions API instead of `generateContent`. With
- *   `agentic`, the sampling rate is expressed in the text prompt (e.g. "watch
- *   it at 0.5 fps"), not via `fps`.
+ * - `agentic`: multi-pass video understanding on a model whose meta lists
+ *   `agentic_video`. The text adapter routes the request through the
+ *   Interactions API instead of `generateContent`. With `agentic`, put the
+ *   sampling rate in the text prompt (for example "watch it at 0.5 fps"),
+ *   not in `fps`.
  */
 export type GeminiVideoProcessing = 'agentic' | 'static'
 

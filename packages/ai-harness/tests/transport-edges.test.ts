@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { defineAgent, toolDefinition } from '@tanstack/ai'
-import { memoryPersistence } from '@tanstack/ai-persistence'
+import { memoryLogStore, memoryPersistence } from '@tanstack/ai-persistence'
+import type { LogStore } from '@tanstack/ai-persistence'
 import { createHarnessHost, defineHarness } from '../src'
 import {
   applyInput,
@@ -935,6 +936,104 @@ describe('presence hooks', () => {
     for await (const _ of events) break
 
     expect(connected).toEqual([])
+    await host.close()
+  })
+})
+
+describe('server faults vs client errors', () => {
+  const internalFault = 'connect ECONNREFUSED 10.0.0.5:5432'
+
+  function brokenHost() {
+    const baseLog = memoryLogStore()
+    const log: LogStore = new Proxy(baseLog, {
+      get(target, key) {
+        if (key === 'read') {
+          return () => Promise.reject(new Error(internalFault))
+        }
+        const value = Reflect.get(target, key)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+    const { metadata } = memoryPersistence().stores
+    const host = createHarnessHost({
+      persistence: { stores: { log, metadata } },
+    })
+    const harness = defineHarness({
+      name: 'test/faults',
+      adapter: mockAdapter([() => text('ok')]).adapter,
+    })
+    return { host, harness }
+  }
+
+  it('answers store faults on POST /control with 500 and a generic message, while keeping 400 for invalid input', async () => {
+    const { host, harness } = brokenHost()
+    const handler = createHarnessHandler({
+      host,
+      harness,
+      openAccess: { user: { id: 'u1' } },
+    })
+
+    const bad = await handler(
+      new Request('http://x/api/harness/control', {
+        method: 'POST',
+        body: JSON.stringify({ threadId: 't-1', input: { op: 'bogus' } }),
+      }),
+    )
+    expect(bad.status).toBe(400)
+    expect(await bad.json()).toEqual({
+      error: 'Invalid input: expected { op } with a known op.',
+    })
+
+    const malformed = await handler(
+      new Request('http://x/api/harness/control', {
+        method: 'POST',
+        body: '{not-json',
+      }),
+    )
+    expect(malformed.status).toBe(400)
+
+    const fault = await handler(
+      new Request('http://x/api/harness/control', {
+        method: 'POST',
+        body: JSON.stringify({
+          threadId: 't-1',
+          input: { op: 'prompt', message: 'Go.' },
+        }),
+      }),
+    )
+    expect(fault.status).toBe(500)
+    const body = await fault.text()
+    expect(body).not.toContain('10.0.0.5')
+    expect(JSON.parse(body)).toEqual({ error: 'Internal server error' })
+    await host.close()
+  })
+
+  it('does not leak internal fault details in handleHarnessSocket internal error frames', async () => {
+    const { host, harness } = brokenHost()
+    const { socket, receive, sent } = fakeSocket()
+    handleHarnessSocket({
+      socket,
+      request: new Request('http://x/api/harness/socket'),
+      host,
+      harness,
+      openAccess: { user: { id: 'u1' } },
+    })
+
+    receive({
+      type: 'harness.subscribe',
+      threadId: 't-1',
+    })
+
+    await waitFor(() =>
+      expect(sent.some((frame) => frame.type === 'harness.error')).toBe(true),
+    )
+    const errorFrame = sent.find((frame) => frame.type === 'harness.error')
+    expect(errorFrame).toMatchObject({
+      type: 'harness.error',
+      code: 'internal',
+      message: 'Internal server error',
+    })
+    expect(JSON.stringify(errorFrame)).not.toContain('10.0.0.5')
     await host.close()
   })
 })
