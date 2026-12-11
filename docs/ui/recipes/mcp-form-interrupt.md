@@ -33,6 +33,7 @@ function readMcpForm(metadata: Readonly<Record<string, unknown>> | undefined) {
   const payload = metadata?.['tanstack:interruptPayload']
   if (!isRecord(payload) || payload.kind !== 'form') return undefined
   if (!isRecord(payload.request)) return undefined
+  if (payload.request.mode === 'url') return undefined
   return payload.request
 }
 
