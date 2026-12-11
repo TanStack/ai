@@ -992,7 +992,7 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-25"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "Transcription: Advanced",
@@ -2022,7 +2022,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "OpenAI-Compatible: Advanced",

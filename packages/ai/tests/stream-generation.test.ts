@@ -554,6 +554,38 @@ describe('generateTranscription({ stream: true })', () => {
     }
   }
 
+  it.each([false, true])(
+    'normalizes a Uint8Array subarray before calling the adapter (stream=%s)',
+    async (stream) => {
+      const transcribe = vi.fn(async (options: { audio: unknown }) => {
+        expect(options.audio).toBeInstanceOf(ArrayBuffer)
+        if (!(options.audio instanceof ArrayBuffer))
+          throw new Error('Expected an ArrayBuffer')
+        expect(new Uint8Array(options.audio)).toEqual(new Uint8Array([1, 2, 3]))
+        return { id: 'txn-bytes', model: 'test-model', text: 'Hello' }
+      })
+      const result = generateTranscription({
+        adapter: createMockTranscriptionAdapter({ transcribe }),
+        audio: new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4),
+        threadId: 'thread-1',
+        middleware: [
+          {
+            onStart(context) {
+              expect(context.artifactInputs).toMatchObject({
+                audio: expect.any(ArrayBuffer),
+              })
+            },
+          },
+        ],
+        stream,
+        debug: false,
+      })
+      if (Symbol.asyncIterator in result) await collectChunks(result)
+      else await result
+      expect(transcribe).toHaveBeenCalledOnce()
+    },
+  )
+
   it('emits standard text deltas and the complete transcription result', async () => {
     let abortSignal: AbortSignal | undefined
     const callerAbort = new AbortController()
