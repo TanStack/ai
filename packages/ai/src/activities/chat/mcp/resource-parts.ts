@@ -81,10 +81,13 @@ export function mcpResourceToContentPart(
   }
 
   if (typeof content.blob === 'string') {
-    const mime =
-      typeof content.mimeType === 'string'
-        ? content.mimeType.split(';')[0].trim().toLowerCase()
-        : ''
+    const mime = (
+      (typeof content.mimeType === 'string'
+        ? content.mimeType.split(';')[0]
+        : undefined) ?? ''
+    )
+      .trim()
+      .toLowerCase()
     if (decodedByteLength(content.blob) > maxBytes) {
       return reject(content.uri, 'over maxBytes', onReject)
     }
