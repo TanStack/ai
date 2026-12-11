@@ -7061,10 +7061,7 @@ async function applyMcpToTextOptions(
 
   try {
     const context = await mcpManager.resolveContext(signal)
-    if (
-      context.promptMessages.length > 0 ||
-      context.contentParts.length > 0
-    ) {
+    if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
       ;(textOptions as { messages?: Array<any> }).messages =
         mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
     }

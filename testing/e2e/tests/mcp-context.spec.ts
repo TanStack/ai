@@ -13,10 +13,9 @@ test.describe('mcp-context — chat({ mcp }) attachResources / prompts / maxTool
   }) => {
     const res = await request.post('/api/mcp-context-test')
     const body = await res.text()
-    expect(
-      res.ok(),
-      `mcp-context-test failed (${res.status()}): ${body}`,
-    ).toBe(true)
+    expect(res.ok(), `mcp-context-test failed (${res.status()}): ${body}`).toBe(
+      true,
+    )
 
     const json = JSON.parse(body) as {
       messageText: string

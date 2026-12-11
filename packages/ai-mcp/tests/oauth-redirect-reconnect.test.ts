@@ -24,9 +24,8 @@ describe('createMCPClientWithOAuthRedirect reconnect', () => {
   })
 
   it('does not replace saved.client with leftover pending PKCE client data', async () => {
-    const { createMCPClientWithOAuthRedirect } = await import(
-      '../src/oauth-redirect'
-    )
+    const { createMCPClientWithOAuthRedirect } =
+      await import('../src/oauth-redirect')
 
     const tokenStore = {
       load: async (): Promise<McpTokenSet | undefined> => ({

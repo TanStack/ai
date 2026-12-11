@@ -48,9 +48,8 @@ describe('createMCPClientWithOAuthRedirect redirect', () => {
   })
 
   it('returns status redirect and persists PKCE pending state', async () => {
-    const { createMCPClientWithOAuthRedirect } = await import(
-      '../src/oauth-redirect'
-    )
+    const { createMCPClientWithOAuthRedirect } =
+      await import('../src/oauth-redirect')
     const tokenStore = memoryStore()
 
     createMCPClient.mockImplementation(
@@ -82,9 +81,8 @@ describe('createMCPClientWithOAuthRedirect redirect', () => {
   })
 
   it('rethrows the connect error when no authorization URL was captured', async () => {
-    const { createMCPClientWithOAuthRedirect } = await import(
-      '../src/oauth-redirect'
-    )
+    const { createMCPClientWithOAuthRedirect } =
+      await import('../src/oauth-redirect')
     const tokenStore = memoryStore()
     const connectError = new Error('MCPConnectionError: offline')
 
