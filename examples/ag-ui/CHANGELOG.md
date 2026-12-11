@@ -1,5 +1,13 @@
 # ag-ui
 
+## 0.0.51
+
+### Patch Changes
+
+- Updated dependencies [[`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e)]:
+  - @tanstack/ai-client@1.6.0
+  - @tanstack/ai-react@1.4.0
+
 ## 0.0.50
 
 ### Patch Changes

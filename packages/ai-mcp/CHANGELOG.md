@@ -1,5 +1,17 @@
 # @tanstack/ai-mcp
 
+## 1.5.0
+
+### Minor Changes
+
+- [#2241](https://github.com/TanStack/ai/pull/2241) [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502) - MCP host completeness: multimodal resource blobs, `attachResources` / `prompts` / `maxTools` on `chat({ mcp })`, OAuth redirect helpers, and UI recipes for MCP interrupts.
+
+### Patch Changes
+
+- Updated dependencies [[`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-harness@0.8.1
+
 ## 1.4.1
 
 ### Patch Changes
