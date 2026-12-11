@@ -27,6 +27,8 @@ const clientOptions = {
 
 ## Full example (React)
 
+`sendMessage` starts the run on this same `useChat` instance so interrupts arrive here.
+
 ```tsx
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
 
@@ -48,13 +50,19 @@ function readMcpUrl(metadata: Readonly<Record<string, unknown>> | undefined) {
 }
 
 export function McpUrlElicitation() {
-  const { interrupts } = useChat({
+  const { interrupts, sendMessage } = useChat({
     threadId: 'thread-1',
     connection: fetchServerSentEvents('/api/chat'),
   })
 
   return (
     <>
+      <button
+        type="button"
+        onClick={() => void sendMessage('Please ask me to open a URL')}
+      >
+        Start
+      </button>
       {interrupts.map((interrupt) => {
         if (!interrupt.id.startsWith('mcp_input_')) return null
         if (interrupt.kind !== 'generic') return null

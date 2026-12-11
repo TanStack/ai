@@ -105,9 +105,11 @@ const client = await finishMCPOAuthRedirect({
   url: 'https://mcp.notion.com/mcp',
   callbackUrl: 'https://app.example.com/oauth/mcp/callback',
   tokenStore,
-  code: searchParams.get('code')!,
+  callbackParams: searchParams,
 })
 ```
+
+Pass `code` alone only when the authorization server omits `iss`.
 
 Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
 
