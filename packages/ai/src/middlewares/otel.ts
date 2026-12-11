@@ -5,10 +5,7 @@ import {
   context as otelContext,
   trace as otelTrace,
 } from '@opentelemetry/api'
-import {
-  BIND_EXECUTION_SCOPE,
-  registerDetachedScopeBinder,
-} from '../activities/chat/middleware/execution-scope'
+import { BIND_EXECUTION_SCOPE } from '../activities/chat/middleware/execution-scope'
 import {
   MAX_TOKENS_KEYS,
   NESTED_MAX_TOKENS_KEY,
@@ -374,8 +371,6 @@ function safeCall<T>(label: string, fn: () => T): T | undefined {
 export function otelMiddleware(
   options: OtelMiddlewareOptions,
 ): GenerationMiddleware & ChatMiddleware {
-  registerDetachedScopeBinder((fn) => otelContext.with(ROOT_CONTEXT, fn))
-
   const {
     tracer,
     meter,
@@ -546,15 +541,32 @@ export function otelMiddleware(
     span.end()
   }
 
+  const normalizeModelToolArgs = (modelArgs: unknown): string => {
+    if (typeof modelArgs === 'string') {
+      const trimmed = modelArgs.trim()
+      if (!trimmed) return '{}'
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(trimmed)
+      } catch {
+        return '[invalid_tool_args]'
+      }
+      return (
+        safeCall('otel.serializeToolArgs', () => JSON.stringify(parsed)) ??
+        '[unserializable_tool_args]'
+      )
+    }
+    return (
+      safeCall('otel.serializeToolArgs', () =>
+        JSON.stringify(modelArgs ?? null),
+      ) ?? '[unserializable_tool_args]'
+    )
+  }
+
   const stampToolInput = (toolSpan: Span, modelArgs: unknown): void => {
     if (!captureContent) return
-    const argsBody =
-      typeof modelArgs === 'string'
-        ? modelArgs
-        : (safeCall('otel.serializeToolArgs', () =>
-            JSON.stringify(modelArgs ?? null),
-          ) ?? '[unserializable_tool_args]')
-    const redactedArgs = redactContent(capText(argsBody))
+    const argsBody = normalizeModelToolArgs(modelArgs)
+    const redactedArgs = capText(redactContent(argsBody))
     toolSpan.setAttribute('gen_ai.tool.call.arguments', redactedArgs)
     const toolInputJson = JSON.stringify([
       { role: 'tool', content: redactedArgs },
@@ -1011,7 +1023,7 @@ export function otelMiddleware(
             hookCtx.tool,
             hookCtx.toolName,
             hookCtx.toolCallId,
-            hookCtx.args,
+            rawModelToolArgs(hookCtx.toolCall),
           )
         })
         return undefined
@@ -1056,7 +1068,7 @@ export function otelMiddleware(
                 : (safeCall('otel.serializeToolResult', () =>
                     JSON.stringify(info.result ?? null),
                   ) ?? '[unserializable_tool_result]')
-            const redactedBody = redactContent(capText(body))
+            const redactedBody = capText(redactContent(body))
             if (info.ok || info.result !== undefined) {
               toolSpan.setAttribute('gen_ai.tool.call.result', redactedBody)
             }
@@ -1355,6 +1367,10 @@ export function otelMiddleware(
       if (!entry) return fn()
       const activeCtx = otelTrace.setSpan(otelContext.active(), entry.span)
       return otelContext.with(activeCtx, fn)
+    },
+    detached(ctx, fn) {
+      if (!stateByCtx.has(ctx)) return fn()
+      return otelContext.with(ROOT_CONTEXT, fn)
     },
   }
 

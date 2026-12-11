@@ -25,7 +25,7 @@ import {
   isStandardSchema,
 } from '../tools/schema-converter'
 import { getLoadChild } from '../middleware/load-child'
-import { runInDetachedScope } from '../middleware/execution-scope'
+import { RUN_DETACHED_SCOPE } from '../middleware/execution-scope'
 import type { LoadChild } from '../middleware/load-child'
 import type {
   McpInputRequiredThrow,
@@ -1564,6 +1564,9 @@ export function createSyntheticSubagentTools(
     inputSchema: agentToolInput(agent, names),
     [SUBAGENT_TOOL]: true,
     execute: async (args: unknown, context?: ToolExecutionContext) => {
+      const detached = (
+        context as { [RUN_DETACHED_SCOPE]?: <T>(fn: () => T) => T } | undefined
+      )?.[RUN_DETACHED_SCOPE]
       const call = readCall(agent, args, names)
       const fields = {
         ...(call.input !== undefined && { input: call.input }),
@@ -1586,7 +1589,7 @@ export function createSyntheticSubagentTools(
         active += 1
         let started: { subagentRunId: string; done: Promise<unknown> }
         try {
-          started = await runInDetachedScope(() =>
+          const launch = () =>
             start(
               {
                 agent: agent.name,
@@ -1596,8 +1599,8 @@ export function createSyntheticSubagentTools(
                 }),
               },
               { wake: true },
-            ),
-          )
+            )
+          started = await (detached ? detached(launch) : launch())
         } catch (error) {
           active -= 1
           budget.release()
@@ -1623,7 +1626,7 @@ export function createSyntheticSubagentTools(
           : storedChild(sessionId, agent.name).then((continued) =>
               runChild({ ...child, continued }, context),
             )
-      const work = detach ? runInDetachedScope(startChild) : startChild()
+      const work = detach && detached ? detached(startChild) : startChild()
       if (!detach) return work
       const moved = detach(work).then(
         (text) => ({ subagentRunId: '', text }) satisfies SubagentToolOutcome,

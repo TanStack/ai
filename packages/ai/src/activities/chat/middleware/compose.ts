@@ -639,13 +639,31 @@ export class MiddlewareRunner<
   modelExecutionScope(
     ctx: ChatMiddlewareContext<TContext>,
   ): (<R>(fn: () => R) => R) | undefined {
-    const binders: Array<NonNullable<ExecutionScopeBinders['model']>> = []
+    return this.composeScopeBinder(ctx, 'model')
+  }
+
+  /**
+   * Compose internal `[BIND_EXECUTION_SCOPE].detached` binders across middlewares
+   * in array order so detached/background child runs only drop parent span context
+   * when an active observability middleware instruments this run.
+   */
+  detachedExecutionScope(
+    ctx: ChatMiddlewareContext<TContext>,
+  ): (<R>(fn: () => R) => R) | undefined {
+    return this.composeScopeBinder(ctx, 'detached')
+  }
+
+  private composeScopeBinder(
+    ctx: ChatMiddlewareContext<TContext>,
+    key: 'model' | 'detached',
+  ): (<R>(fn: () => R) => R) | undefined {
+    const binders: Array<NonNullable<ExecutionScopeBinders[typeof key]>> = []
     for (const mw of this.middlewares) {
       const binder = (
         mw as Partial<
           Record<typeof BIND_EXECUTION_SCOPE, ExecutionScopeBinders>
         >
-      )[BIND_EXECUTION_SCOPE]?.model
+      )[BIND_EXECUTION_SCOPE]?.[key]
       if (binder) binders.push(binder)
     }
     if (binders.length === 0) return undefined

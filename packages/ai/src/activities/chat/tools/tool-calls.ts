@@ -3,6 +3,7 @@ import { normalizeToolResult } from '../../../utilities/tool-result'
 import { tanstackMetadata } from '../../../utilities/merge-metadata'
 import { isProviderExecutedToolCall } from '../../../utilities/provider-executed'
 import { mergeStreams } from '../../../utilities/merge-streams'
+import { RUN_DETACHED_SCOPE } from '../middleware/execution-scope'
 import { validateToolInput } from './input-validation'
 import {
   createResultMetadataCollector,
@@ -236,6 +237,8 @@ export interface ToolExecutionMiddlewareHooks {
     args: unknown,
     fn: () => T,
   ) => T
+  /** Isolates background/detached subagent launches when an instrumented run opts in. */
+  runDetachedScope?: <T>(fn: () => T) => T
   onAfterToolCall?: (info: AfterToolCallInfo) => Promise<AfterToolCallDecision>
 }
 
@@ -865,6 +868,9 @@ export async function* executeServerTool<TContext = unknown>(
     if (subagent) {
       Object.assign(context, {
         [EMIT_STREAM_CHUNK]: (chunk: StreamChunk) => pendingEvents.push(chunk),
+        ...(middlewareHooks?.runDetachedScope && {
+          [RUN_DETACHED_SCOPE]: middlewareHooks.runDetachedScope,
+        }),
       })
     }
     const runExecute = () => execute.call(tool, input, context)
