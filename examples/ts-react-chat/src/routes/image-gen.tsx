@@ -20,7 +20,6 @@ interface ImageGenResult {
 }
 
 const IMAGE_MODELS = [
-  { value: 'openai/gpt-5-image-mini', label: 'OpenAI GPT-5 Image Mini' },
   { value: 'openai/gpt-5-image', label: 'OpenAI GPT-5 Image' },
   {
     value: 'google/gemini-nano-banana-2.1',

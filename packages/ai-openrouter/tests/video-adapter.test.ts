@@ -479,9 +479,9 @@ describe('OpenRouter Video Adapter', () => {
     })
 
     it('snapDuration() picks the nearest of a sparse list', () => {
-      const adapter = createOpenRouterVideo('alibaba/wan-2.6', 'test-key') // [5, 10]
-      expect(adapter.snapDuration(6)).toBe(5)
-      expect(adapter.snapDuration(8)).toBe(10)
+      const adapter = createOpenRouterVideo('minimax/hailuo-2.3', 'test-key') // [6, 10]
+      expect(adapter.snapDuration(7)).toBe(6)
+      expect(adapter.snapDuration(9)).toBe(10)
     })
   })
 })

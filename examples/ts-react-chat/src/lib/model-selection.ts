@@ -209,8 +209,8 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
   },
   {
     provider: 'openrouter',
-    model: 'google/gemini-2.5-pro',
-    label: 'OpenRouter - Google Gemini 2.5 Pro',
+    model: 'google/gemini-4-argon',
+    label: 'OpenRouter - Google Gemini 4 Argon',
   },
   {
     provider: 'openrouter',
