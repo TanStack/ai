@@ -18,7 +18,8 @@ vi.mock('../src/client', () => {
     }
   }
   return {
-    createGoogleGenAI: () => new GoogleGenAI(),
+    createGoogleGenAI: (options: { vertexai?: boolean }) =>
+      Object.assign(new GoogleGenAI(), { vertexai: options.vertexai === true }),
   }
 })
 
@@ -209,6 +210,56 @@ describe('Gemini TTS Adapter', () => {
       [{ text: 'Hi' }],
       [{ text: 'Hi' }],
     ])
+  })
+
+  it('rejects speechMetadata.style on Vertex AI before the request', async () => {
+    const adapter = new GeminiTTSAdapter(
+      { vertexai: true },
+      'gemini-3.8-flash-tts',
+    )
+
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter,
+        text: 'Hi',
+        modelOptions: { speechMetadata: { style: 'calm' } },
+      }),
+    ).rejects.toThrow(
+      'speechMetadata.style is not supported on Vertex AI or Gemini Enterprise yet',
+    )
+    expect(mockGenerateContent).not.toHaveBeenCalled()
+
+    mockGenerateContent.mockResolvedValueOnce({
+      candidates: [
+        {
+          content: {
+            parts: [{ inlineData: { mimeType: 'audio/wav', data: 'B' } }],
+          },
+        },
+      ],
+    })
+    await generateSpeech({ threadId: 'thread-1', adapter, text: 'Hi' })
+    expect(mockGenerateContent).toHaveBeenCalledOnce()
+  })
+
+  it('rejects systemInstruction on the Gemini 3.8 TTS models before the request', async () => {
+    for (const model of [
+      'gemini-3.8-flash-tts',
+      'gemini-3.8-flash-lite-tts',
+    ] as const) {
+      await expect(
+        generateSpeech({
+          threadId: 'thread-1',
+          adapter: createGeminiSpeech(model, 'key'),
+          text: 'Hi',
+          modelOptions: { systemInstruction: 'Speak calmly' },
+        }),
+      ).rejects.toThrow(
+        `Gemini TTS model "${model}" does not support systemInstruction. Put the delivery style in modelOptions.speechMetadata.style.`,
+      )
+    }
+    expect(mockGenerateContent).not.toHaveBeenCalled()
   })
 
   it('honors TTSOptions.voice as a fallback for the prebuilt voice', async () => {
@@ -519,18 +570,16 @@ describe('Gemini TTS Adapter', () => {
         'gemini-3.8-flash-lite-tts',
       ] as const) {
         const adapter = createGeminiSpeech(model, 'key')
-        const message = `Gemini TTS model "${model}" does not support multi-speaker speech`
+        expect(adapter.capabilities).toEqual({})
 
+        // No `maxSpeakers`, so the generateSpeech activity rejects `turns`.
         await expect(
           generateSpeech({
             threadId: 'thread-1',
             adapter,
-            turns: [
-              { text: 'hello', voice: 'Puck' },
-              { text: 'hi', voice: 'Kore' },
-            ],
+            turns: [{ text: 'hello', voice: 'Puck' }],
           }),
-        ).rejects.toThrow(message)
+        ).rejects.toThrow('gemini cannot generate dialogue')
         await expect(
           generateSpeech({
             threadId: 'thread-1',
@@ -547,7 +596,9 @@ describe('Gemini TTS Adapter', () => {
               },
             },
           }),
-        ).rejects.toThrow(message)
+        ).rejects.toThrow(
+          `Gemini TTS model "${model}" does not support multiSpeakerVoiceConfig`,
+        )
       }
       expect(mockGenerateContent).not.toHaveBeenCalled()
     })
