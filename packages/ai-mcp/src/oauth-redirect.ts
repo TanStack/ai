@@ -369,7 +369,9 @@ export function createUserMcpTokenStore(options: {
   }
 }): McpTokenStore {
   const { userId, serverId, backend } = options
-  const { getPending, setPending, deletePending } = backend
+  const getPending = backend.getPending?.bind(backend)
+  const setPending = backend.setPending?.bind(backend)
+  const deletePending = backend.deletePending?.bind(backend)
   return {
     load: () => backend.get(userId, serverId),
     save: (tokens) => backend.set(userId, serverId, tokens),
