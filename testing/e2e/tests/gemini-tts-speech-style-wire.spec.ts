@@ -73,7 +73,8 @@ test.describe('gemini -- tts speech style', () => {
           { text: 'hi', voice: 'Kore' },
         ],
       }),
-    ).rejects.toThrow('does not support multi-speaker speech')
+    ).rejects.toThrow('gemini cannot generate dialogue')
+    expect(adapter.capabilities).toEqual({})
     expect(bodies).toHaveLength(0)
   })
 })

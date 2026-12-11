@@ -1886,7 +1886,7 @@
           "label": "Google Vertex AI",
           "to": "adapters/vertex",
           "addedAt": "2026-08-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "Ollama",
