@@ -2308,6 +2308,10 @@ export class ChatClient<
       const approvalId = resolution.interruptId
       this.processor.addToolApprovalResponse(approvalId, approved)
     }
+    // A rejected resume (for example a BYOK preparation error) must still run
+    // the rollback below, then surface the original error.
+    let resumeRejected = false
+    let resumeError: unknown
     const resumed = await this.resumeInterruptsUnsafeForGeneration(
       [...submission.resolutions],
       {
@@ -2315,7 +2319,13 @@ export class ChatClient<
         runId: submission.interruptedRunId,
       },
       continuationGeneration,
-    ).finally(() => {
+    )
+      .catch((error: unknown) => {
+        resumeRejected = true
+        resumeError = error
+        return false
+      })
+      .finally(() => {
       // Only clear if this resume still owns the client: `stop()` may have
       // invalidated it while the submission was settling.
       if (this.activeInterruptSubmission === submission) {
@@ -2323,6 +2333,7 @@ export class ChatClient<
       }
     })
     if (continuationGeneration !== this.continuationGeneration) {
+      if (resumeRejected) throw resumeError
       return
     }
     const failure = this.takeInterruptSubmissionFailure()
@@ -2358,6 +2369,7 @@ export class ChatClient<
       ) {
         this.persistResumeSnapshot(this.lastResume)
       }
+      if (resumeRejected) throw resumeError
       if (failure !== undefined) {
         throw { errors: failure.errors }
       }
@@ -2366,6 +2378,7 @@ export class ChatClient<
       if (!this.cachesMessages && this.tailing) this.hydrateFromServer()
       throw new Error('Interrupt continuation could not be started.')
     }
+    if (resumeRejected) throw resumeError
     // Belt-and-suspenders: if the continuation stream finished successfully
     // but correlation failed to clear resume state, drop it now so the next
     // user turn is not blocked by a stale interrupt prompt.
@@ -4073,6 +4086,13 @@ export class ChatClient<
         }
       }
     }
+
+    // An answer for this tool is already being submitted (checked after async
+    // validation, when the first answer has reached the manager). Reject the
+    // duplicate before it records a snapshot or mutates messages, otherwise a
+    // failed submission would roll back to the duplicate's optimistic output.
+    // The tool can be answered again once the active submission settles.
+    if (this.interruptManager.isClientToolSubmitting(result.toolCallId)) return
 
     this.events.toolResultAdded(
       result.toolCallId,

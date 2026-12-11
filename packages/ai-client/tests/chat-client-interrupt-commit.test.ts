@@ -190,12 +190,14 @@ describe('a client tool answer that the server did not commit', () => {
 
   function clientToolConnection(mode: 'refuse' | 'throw') {
     let call = 0
+    let initialRunId = ''
     const connection: ResumableConnectConnectionAdapter = {
       async *connect(_messages, _data, _signal, context) {
         call += 1
         const runId = context?.runId ?? `r${call}`
         const threadId = context?.threadId ?? 't1'
         if (call === 1) {
+          initialRunId = runId
           yield { type: EventType.RUN_STARTED, runId, threadId, timestamp: 1 }
           yield {
             type: EventType.TOOL_CALL_START,
@@ -267,7 +269,7 @@ describe('a client tool answer that the server did not commit', () => {
                 {
                   scope: 'item',
                   threadId,
-                  interruptedRunId: 'r1',
+                  interruptedRunId: initialRunId,
                   generation: 0,
                   interruptId: 'client_tool_tc_ask',
                   code: 'invalid-payload',
@@ -322,4 +324,86 @@ describe('a client tool answer that the server did not commit', () => {
       expect(getToolCall().state).toBe(initialState)
     })
   }
+
+  async function startClient() {
+    const client = new ChatClient({
+      connection: clientToolConnection('refuse'),
+      threadId: 't1',
+      tools: [askTool],
+    })
+    await client.sendMessage('Go.')
+    const getToolCall = () => {
+      const part = client
+        .getMessages()
+        .flatMap((m) => m.parts)
+        .find((p) => p.type === 'tool-call' && p.id === 'tc_ask')
+      if (part?.type !== 'tool-call') throw new Error('missing tool-call')
+      return part
+    }
+    return { client, getToolCall }
+  }
+
+  it('reverts the tool-call part when the continuation promise rejects', async () => {
+    const { client, getToolCall } = await startClient()
+    const initialState = getToolCall().state
+    const boom = new Error('BYOK blocked')
+    const resume = vi.fn().mockRejectedValue(boom)
+    vi.spyOn(
+      client as unknown as {
+        resumeInterruptsUnsafeForGeneration: () => Promise<boolean>
+      },
+      'resumeInterruptsUnsafeForGeneration',
+    ).mockImplementation(resume)
+
+    await client
+      .addToolResult({
+        toolCallId: 'tc_ask',
+        tool: 'ask',
+        output: { answer: 'Nowhere' },
+      })
+      .catch(() => {})
+    await vi.waitFor(() => {
+      expect(client.getInterruptState().resuming).toBe(false)
+    })
+
+    expect(resume).toHaveBeenCalled()
+    expect(getToolCall()).not.toHaveProperty('output')
+    expect(getToolCall().state).toBe(initialState)
+  })
+
+  it('ignores a duplicate answer while the first submission is in flight', async () => {
+    const { client, getToolCall } = await startClient()
+    const initialState = getToolCall().state
+    const first = client
+      .addToolResult({
+        toolCallId: 'tc_ask',
+        tool: 'ask',
+        output: { answer: 'A' },
+      })
+      .catch(() => {})
+    const duplicate = client
+      .addToolResult({
+        toolCallId: 'tc_ask',
+        tool: 'ask',
+        output: { answer: 'B' },
+      })
+      .catch(() => {})
+    await Promise.all([first, duplicate])
+    await vi.waitFor(() => {
+      expect(client.getInterruptState().resuming).toBe(false)
+    })
+
+    // The failed submission rolls back to the unanswered state, not to the
+    // duplicate's optimistic output, and the tool can be answered again.
+    expect(getToolCall()).not.toHaveProperty('output')
+    expect(getToolCall().state).toBe(initialState)
+    // The duplicate must not leave a stale snapshot behind for a later answer.
+    expect(
+      (
+        client as unknown as {
+          pendingClientToolSnapshots: Map<string, unknown>
+        }
+      ).pendingClientToolSnapshots.size,
+    ).toBe(0)
+  })
 })
