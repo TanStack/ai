@@ -138,8 +138,9 @@ interface ChatModelCatalogInsertConfig {
 /**
  * Write a new chat model into the catalog tables the adapter types read:
  * the exported id array, provider-options map, input-modalities type map and
- * its runtime map (when the file has one), tool-capabilities map, and
- * (Anthropic) max-output-tokens object.
+ * its runtime map (when the file has one), tool-capabilities map and its
+ * runtime map (when the file has one), and (Anthropic) max-output-tokens
+ * object.
  */
 export function applyChatModelCatalogInserts(
   content: string,
@@ -190,6 +191,14 @@ export function applyChatModelCatalogInserts(
       chatModels.map(
         ({ constName }) =>
           `  [${constName}${config.arrayRef}]: typeof ${constName}.supports.tools`,
+      ),
+    )
+    next = addToSatisfyingMap(
+      next,
+      config.toolCapabilitiesTypeName,
+      chatModels.map(
+        ({ constName }) =>
+          `  [${constName}${config.arrayRef}]: ${constName}.supports.tools,`,
       ),
     )
   }

@@ -99,8 +99,8 @@ export const MODEL_OPTIONS: Array<ModelOption> = [
   },
   {
     provider: 'openrouter',
-    model: 'google/gemini-2.5-flash',
-    label: 'OpenRouter - Gemini 2.5 Flash',
+    model: 'google/gemini-3.8-flash',
+    label: 'OpenRouter - Gemini 3.8 Flash',
   },
   {
     provider: 'openrouter',
