@@ -2,9 +2,9 @@ import { createFileRoute } from '@tanstack/react-router'
 import { chat, EventType } from '@tanstack/ai'
 import { createMCPClient } from '@tanstack/ai-mcp'
 import type {
+  AdapterYieldChunk,
   AnyTextAdapter,
   ChatMiddleware,
-  StreamChunk,
 } from '@tanstack/ai'
 
 /**
@@ -27,7 +27,7 @@ const adapter: AnyTextAdapter = {
     toolCallMetadata: undefined,
     systemPromptMetadata: undefined,
   },
-  async *chatStream(options): AsyncGenerator<StreamChunk> {
+  async *chatStream(options): AsyncGenerator<AdapterYieldChunk> {
     const runId = options.runId ?? 'mcp-context-run'
     const threadId = options.threadId ?? 'mcp-context-thread'
     const messageId = `${runId}-message`

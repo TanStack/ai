@@ -423,7 +423,12 @@ export function mergeMcpContextIntoMessages(
     return next
   }
 
-  const user = next[lastUserIndex]! as ModelMessage & {
+  const userMessage = next[lastUserIndex]
+  if (userMessage === undefined) {
+    next = [...next, { role: 'user', content: context.contentParts }]
+    return next
+  }
+  const user = userMessage as ModelMessage & {
     parts?: Array<ContentPart>
   }
   if (Array.isArray(user.parts)) {
