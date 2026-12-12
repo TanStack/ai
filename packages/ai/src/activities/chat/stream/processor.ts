@@ -3171,7 +3171,8 @@ export class StreamProcessor {
     const delta = chunk.delta || ''
 
     const stepId = state.currentThinkingStepId ?? chunk.messageId
-    if (!state.thinkingSteps.has(stepId)) {
+    const isNewStep = !state.thinkingSteps.has(stepId)
+    if (isNewStep) {
       if (state.currentSegmentText !== state.lastEmittedText) {
         this.emitTextUpdateForMessage(messageId)
       }
@@ -3192,6 +3193,7 @@ export class StreamProcessor {
       state.thinkingStepSignatures.get(stepId),
     )
     if (
+      isNewStep &&
       state.currentSegmentText !== '' &&
       this.messages.find((m) => m.id === messageId)?.parts.at(-1)?.type !==
         'text'

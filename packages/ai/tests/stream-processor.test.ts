@@ -6735,6 +6735,49 @@ describe('StreamProcessor', () => {
         { type: 'text', content: 'First. More. Second.' },
       ])
     })
+
+    it('preserves buffered text when a same-step reasoning update arrives before flush', () => {
+      const processor = new StreamProcessor({
+        chunkStrategy: {
+          shouldEmit: (_chunk, accumulated) => accumulated.includes('\n'),
+        },
+      })
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Plan ',
+        }),
+      )
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('Buffered', 'msg-1'))
+      // Same-step reasoning update while 'Buffered' is still unemitted
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'more',
+        }),
+      )
+      processor.processChunk(ev.textContent(' after\n', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.id === 'msg-1')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'thinking', content: 'Plan more' },
+        { type: 'text', content: 'Buffered after\n' },
+      ])
+      expect(processor.getState().content).toBe('Buffered after\n')
+    })
   })
 
   describe('ACTIVITY_SNAPSHOT and ACTIVITY_DELTA', () => {
