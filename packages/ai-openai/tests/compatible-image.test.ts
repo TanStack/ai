@@ -183,11 +183,12 @@ describe('openaiCompatibleImage', () => {
     })
   })
 
-  it.each(['image', 'audio', 'video'] as const)(
+  it.each(['image', 'audio', 'video', 'model3d'] as const)(
     'rejects %s prompt parts before fetching',
     async (type) => {
       const { adapter, requests } = setup()
       const prompt: MediaPrompt = [
+        { type: 'text', content: 'A guitar' },
         { type, source: { type: 'url', value: 'https://example.com/media' } },
       ]
       await expect(
@@ -197,6 +198,44 @@ describe('openaiCompatibleImage', () => {
       expect(requests).toHaveLength(0)
     },
   )
+
+  it.each([
+    { b64Json: '/9j/4AAQ', contentType: 'image/jpeg' },
+    { b64Json: 'UklGRgAAAABXRUJQ', contentType: 'image/webp' },
+    { b64Json: 'iVBORw0KGgo=', contentType: 'image/png' },
+  ])(
+    'detects $contentType from base64 bytes',
+    async ({ b64Json, contentType }) => {
+      const { adapter } = setup({ data: [{ b64_json: b64Json }] })
+      const result = await generateImage({
+        ...activity,
+        adapter,
+        prompt: 'A guitar',
+      })
+      expect(result.images).toEqual([{ b64Json, contentType }])
+    },
+  )
+
+  it('preserves the provider output format when bytes cannot be identified', async () => {
+    const { adapter } = setup({
+      output_format: 'webp',
+      data: [
+        { b64_json: 'unrecognized-bytes', revised_prompt: 'A revised guitar' },
+      ],
+    })
+    const result = await generateImage({
+      ...activity,
+      adapter,
+      prompt: 'A guitar',
+    })
+    expect(result.images).toEqual([
+      {
+        b64Json: 'unrecognized-bytes',
+        contentType: 'image/webp',
+        revisedPrompt: 'A revised guitar',
+      },
+    ])
+  })
 
   it('rejects empty text before fetching', async () => {
     const { adapter, requests } = setup()

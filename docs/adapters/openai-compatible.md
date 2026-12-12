@@ -250,13 +250,14 @@ for (const image of result.images) {
 
 Replace `custom-image-model` with the model ID from your server. Any string ID works.
 
-- `prompt` accepts a string or text parts. Image, audio, and video prompt parts are unsupported.
+- `prompt` accepts a string or text parts. Image, audio, video, and 3D model prompt parts are unsupported.
 - `numberOfImages` maps to `n`. Omitted fields, including `size` and `quality`, use the server defaults.
 - `modelOptions` passes provider-specific fields through. The adapter controls `model` and `prompt`; explicit activity fields override conflicting provider fields.
 - The configuration accepts `fetch`, `defaultHeaders`, and `defaultModelOptions`, like the embedding adapter.
 - `abortSignal` and `timeout` on `generateImage()` cancel the provider request.
 
 Base64 responses appear as `images[].b64Json`; URL responses appear as `images[].url`.
+Base64 images include `contentType` from the response format or the detected image bytes, when available.
 The result preserves `revised_prompt` as `revisedPrompt` and rejects responses that contain no images.
 
 ## LiteLLM proxy

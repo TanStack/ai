@@ -1,4 +1,4 @@
-import { resolveMediaPrompt } from '@tanstack/ai'
+import { detectImageMimeType, resolveMediaPrompt } from '@tanstack/ai'
 import { BaseImageAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { buildImagesUsage, createOpenAIClient } from '@tanstack/openai-base'
@@ -52,10 +52,11 @@ export class OpenAICompatibleImageAdapter<
     if (
       resolved.images.length > 0 ||
       resolved.audios.length > 0 ||
-      resolved.videos.length > 0
+      resolved.videos.length > 0 ||
+      resolved.models3d.length > 0
     ) {
       throw new Error(
-        `${this.name}.generateImages does not support image, audio, or video prompt parts; use a text-only prompt (model: ${model}).`,
+        `${this.name}.generateImages does not support image, audio, video, or 3D model prompt parts; use a text-only prompt (model: ${model}).`,
       )
     }
     const prompt = resolved.text
@@ -84,8 +85,18 @@ export class OpenAICompatibleImageAdapter<
             item.revised_prompt !== undefined
               ? { revisedPrompt: item.revised_prompt }
               : {}
-          if (item.b64_json)
-            return [{ b64Json: item.b64_json, ...revisedPrompt }]
+          if (item.b64_json) {
+            const contentType = response.output_format
+              ? `image/${response.output_format}`
+              : detectImageMimeType(item.b64_json)
+            return [
+              {
+                b64Json: item.b64_json,
+                ...revisedPrompt,
+                ...(contentType ? { contentType } : {}),
+              },
+            ]
+          }
           if (item.url) return [{ url: item.url, ...revisedPrompt }]
           return []
         },
