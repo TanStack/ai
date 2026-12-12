@@ -18,6 +18,7 @@ import {
   openRouterBaseOptionKeys,
 } from './model-sync/openrouter-options'
 import {
+  openAIReasoningShape,
   reasoningShapeName,
   reasoningShapeTable,
 } from './model-sync/reasoning-shapes'
@@ -25,11 +26,9 @@ import type { ModelReasoning } from '@tanstack/ai'
 import type { ReasoningShape } from './model-sync/reasoning-shapes'
 
 /**
- * Each model's `chat({ reasoning })` data comes from models.dev, which this
- * script does not read. Keep the entries that the current model-meta.ts has,
- * so a sync does not drop them.
+ * Keep existing reasoning data. The catalog describes efforts, but it does not
+ * describe token budgets or all the provider values in the existing shapes.
  */
-// ponytail: preserved, not generated. The models.dev generator comes with the model catalog.
 const existingReasoning: Readonly<Record<string, ModelReasoning>> =
   (
     (await import('../packages/ai-openrouter/src/model-meta')) as {
@@ -177,9 +176,8 @@ function generateReasoningMaps(): string {
 //
 // Each model's \`reasoning\` field holds its data for \`chat({ reasoning })\`:
 // the levels it has, with the provider value for each, and whether it takes
-// a thinking token budget. The data comes from models.dev. The generator
-// that writes it comes with the model catalog later. Until then,
-// scripts/convert-openrouter-models.ts keeps the entries of the current file.
+// a thinking token budget. The converter keeps existing shapes and uses the
+// OpenRouter catalog to fill in missing effort-based shapes.
 
 const OPENROUTER_REASONING = {
 ${entries.join('\n')}
@@ -433,7 +431,9 @@ function generateModelMetaString(model: OpenRouterModel): string {
   lines.push(`      },`)
   lines.push(`      image: ${imagePrice},`)
   lines.push(`    },`)
-  const reasoning = existingReasoning[model.id]
+  const reasoning =
+    existingReasoning[model.id] ??
+    openAIReasoningShape(model.reasoning?.supported_efforts)
   if (reasoning) {
     lines.push(`    reasoning: ${reasoningShapeName(reasoning)},`)
     reasoningModels.add(constName)
