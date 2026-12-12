@@ -118,8 +118,12 @@ export interface SdkResultMessage {
   result?: string
   errors?: Array<string>
   usage?: SdkUsage
+  /** On a resumed session, the total for the whole session. */
   total_cost_usd?: number
+  /** On a resumed session, the totals for the whole session. */
   modelUsage?: Record<string, SdkModelUsage>
+  /** Per-model usage of this run only. Does not include a resumed session's earlier spend. */
+  model_usage_since_last_result?: Record<string, SdkModelUsage>
   structured_output?: unknown
 }
 

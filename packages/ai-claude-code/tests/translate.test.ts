@@ -28,6 +28,7 @@ async function collect(
   messages: Array<AgentSdkMessage>,
   context: ReturnType<typeof makeContext> & {
     expectStructuredOutput?: boolean
+    resumed?: boolean
   } = makeContext(),
 ): Promise<Array<AdapterYieldChunk>> {
   const chunks: Array<AdapterYieldChunk> = []
@@ -497,6 +498,56 @@ describe('translateSdkStream', () => {
         providerUsageDetails: { totalCostUsd: 0.12, modelUsage },
       },
     })
+  })
+
+  it('reports only this run as usage.cost when the run resumes a session', async () => {
+    // Shape of a real resumed `claude -p --resume` result: `total_cost_usd`
+    // and `modelUsage` are session totals, and
+    // `model_usage_since_last_result` covers this run only.
+    const entry = {
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadInputTokens: 0,
+      cacheCreationInputTokens: 0,
+      webSearchRequests: 0,
+      contextWindow: 200000,
+      maxOutputTokens: 32000,
+    }
+    const modelUsage = {
+      'claude-opus-4-8': { ...entry, costUSD: 0.7 },
+      'claude-haiku-5-5': { ...entry, costUSD: 0.05 },
+    }
+    const chunks = await collect([
+      init,
+      assistantText('hi'),
+      {
+        ...resultSuccess,
+        total_cost_usd: 0.75,
+        modelUsage,
+        model_usage_since_last_result: {
+          'claude-opus-4-8': { ...entry, costUSD: 0.4 },
+          'claude-haiku-5-5': { ...entry, costUSD: 0.1 },
+        },
+      },
+    ])
+    expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
+      usage: {
+        cost: 0.5,
+        providerUsageDetails: { totalCostUsd: 0.75, modelUsage },
+      },
+    })
+  })
+
+  it('leaves usage.cost empty on a resumed run when the CLI sends no cost for the run', async () => {
+    const chunks = await collect(
+      [init, assistantText('hi'), { ...resultSuccess, total_cost_usd: 0.75 }],
+      { ...makeContext(), resumed: true },
+    )
+    const finished = chunks.find((c) => c.type === 'RUN_FINISHED')
+    expect(finished).toMatchObject({
+      usage: { providerUsageDetails: { totalCostUsd: 0.75 } },
+    })
+    expect(finished?.usage).not.toHaveProperty('cost')
   })
 
   it('skips subagent messages (parent_tool_use_id set)', async () => {

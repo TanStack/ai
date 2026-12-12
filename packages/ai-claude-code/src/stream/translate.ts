@@ -33,9 +33,16 @@ export const SYNTHETIC_STRUCTURED_OUTPUT_TOOL = 'StructuredOutput'
 
 /** Claude Code-specific usage details attached to RUN_FINISHED usage. */
 export type ClaudeCodeProviderUsageDetails = {
-  /** Total cost of the harness run in USD, as reported by Claude Code. */
+  /**
+   * Total cost in USD, as reported by Claude Code. When the run resumes a
+   * session, this is the total for the whole session. `usage.cost` is the
+   * cost of this run.
+   */
   totalCostUsd?: number
-  /** Per-model usage breakdown, as reported by Claude Code. */
+  /**
+   * Per-model usage breakdown, as reported by Claude Code. When the run
+   * resumes a session, these are the totals for the whole session.
+   */
   modelUsage?: Record<string, SdkModelUsage>
 }
 
@@ -51,6 +58,8 @@ export interface TranslateContext {
   onSdkMessage?: (message: AgentSdkMessage) => void
   /** Emit structured-output events from `result.structured_output`. */
   expectStructuredOutput?: boolean
+  /** The run resumes an earlier session (`--resume`). */
+  resumed?: boolean
 }
 
 /**
@@ -91,6 +100,8 @@ function buildUsage(
   usage: SdkUsage | undefined,
   totalCostUsd: number | undefined,
   modelUsage: Record<string, SdkModelUsage> | undefined,
+  runModelUsage: Record<string, SdkModelUsage> | undefined,
+  resumed: boolean,
 ): TokenUsage<ClaudeCodeProviderUsageDetails> | undefined {
   if (!usage) return undefined
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
@@ -111,8 +122,19 @@ function buildUsage(
   if (Object.keys(promptTokensDetails).length > 0) {
     result.promptTokensDetails = promptTokensDetails
   }
-  if (totalCostUsd !== undefined) {
-    result.cost = totalCostUsd
+  // On a resumed session `total_cost_usd` is the total for the whole
+  // session, so the cost of this run comes from `model_usage_since_last_result`.
+  // Without that field, `total_cost_usd` is the cost of the run only when
+  // the run did not resume a session. On a resumed run there is no cost of
+  // the run to report, so `cost` stays empty.
+  let cost: number | undefined
+  if (runModelUsage) {
+    cost = Object.values(runModelUsage).reduce((sum, m) => sum + m.costUSD, 0)
+  } else if (!resumed) {
+    cost = totalCostUsd
+  }
+  if (cost !== undefined) {
+    result.cost = cost
   }
   if (totalCostUsd !== undefined || modelUsage !== undefined) {
     result.providerUsageDetails = {
@@ -446,6 +468,8 @@ export async function* translateSdkStream(
       message.usage,
       message.total_cost_usd,
       message.modelUsage,
+      message.model_usage_since_last_result,
+      ctx.resumed === true,
     )
     if (ctx.expectStructuredOutput === true) {
       const fromResult = isUsefulStructuredObject(message.structured_output)
