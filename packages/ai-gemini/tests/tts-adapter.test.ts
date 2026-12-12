@@ -7,6 +7,7 @@ import {
   createGeminiSpeech,
   geminiSpeech,
 } from '../src/adapters/tts'
+import { GEMINI_SINGLE_VOICE_TTS_MODELS } from '../src/model-meta'
 
 const mockGenerateContent = vi.fn()
 
@@ -228,6 +229,18 @@ describe('Gemini TTS Adapter', () => {
     ).rejects.toThrow(
       'speechMetadata.style is not supported on Vertex AI or Gemini Enterprise yet',
     )
+    // `style` is rejected here, so the error must not point to it.
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter,
+        text: 'Hi',
+        // @ts-expect-error The type has no `systemInstruction` for these models.
+        modelOptions: { systemInstruction: 'Speak calmly' },
+      }),
+    ).rejects.toThrow(
+      'Vertex AI and Gemini Enterprise have no speech style option for this model yet.',
+    )
     expect(mockGenerateContent).not.toHaveBeenCalled()
 
     mockGenerateContent.mockResolvedValueOnce({
@@ -244,15 +257,13 @@ describe('Gemini TTS Adapter', () => {
   })
 
   it('rejects systemInstruction on the Gemini 3.8 TTS models before the request', async () => {
-    for (const model of [
-      'gemini-3.8-flash-tts',
-      'gemini-3.8-flash-lite-tts',
-    ] as const) {
+    for (const model of GEMINI_SINGLE_VOICE_TTS_MODELS) {
       await expect(
         generateSpeech({
           threadId: 'thread-1',
           adapter: createGeminiSpeech(model, 'key'),
           text: 'Hi',
+          // @ts-expect-error The type has no `systemInstruction` for these models.
           modelOptions: { systemInstruction: 'Speak calmly' },
         }),
       ).rejects.toThrow(
@@ -565,10 +576,7 @@ describe('Gemini TTS Adapter', () => {
     })
 
     it('rejects dialogue on the Gemini 3.8 TTS models before the request', async () => {
-      for (const model of [
-        'gemini-3.8-flash-tts',
-        'gemini-3.8-flash-lite-tts',
-      ] as const) {
+      for (const model of GEMINI_SINGLE_VOICE_TTS_MODELS) {
         const adapter = createGeminiSpeech(model, 'key')
         expect(adapter.capabilities).toEqual({})
 
@@ -586,6 +594,7 @@ describe('Gemini TTS Adapter', () => {
             adapter,
             text: 'Joe: hello',
             modelOptions: {
+              // @ts-expect-error The type has no `multiSpeakerVoiceConfig` for these models.
               multiSpeakerVoiceConfig: {
                 speakerVoiceConfigs: [
                   {

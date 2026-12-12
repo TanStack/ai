@@ -1903,7 +1903,7 @@
           "label": "Google Vertex AI",
           "to": "adapters/vertex",
           "addedAt": "2026-08-19",
-          "updatedAt": "2026-12-11"
+          "updatedAt": "2026-12-13"
         },
         {
           "label": "Ollama",

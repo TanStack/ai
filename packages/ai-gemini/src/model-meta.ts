@@ -604,8 +604,7 @@ const GEMINI_3_1_FLASH_TTS = {
 >
 
 /**
- * Gemini 3.8 Flash TTS. Standard prices through 2026-12-31. From
- * 2027-01-01 Google charges $1.00 input and $18.00 output per 1M tokens.
+ * Gemini 3.8 Flash TTS.
  * @see https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-tts
  */
 const GEMINI_3_8_FLASH_TTS = {
@@ -633,8 +632,7 @@ const GEMINI_3_8_FLASH_TTS = {
 >
 
 /**
- * Gemini 3.8 Flash-Lite TTS. Standard prices through 2026-12-31. From
- * 2027-01-01 Google charges $1.00 input and $12.00 output per 1M tokens.
+ * Gemini 3.8 Flash-Lite TTS.
  * @see https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-lite-tts
  */
 const GEMINI_3_8_FLASH_LITE_TTS = {
@@ -1316,12 +1314,21 @@ export const GEMINI_IMAGE_MODELS = [
 ] as const
 
 /**
+ * TTS models that want one part per dialogue turn and reject
+ * `systemInstruction`.
+ * ponytail: these models take one voice until the adapter builds turn parts.
+ */
+export const GEMINI_SINGLE_VOICE_TTS_MODELS = [
+  GEMINI_3_8_FLASH_TTS.name,
+  GEMINI_3_8_FLASH_LITE_TTS.name,
+] as const
+
+/**
  * Text-to-speech models
  * @experimental Gemini TTS is an experimental feature and may change.
  */
 export const GEMINI_TTS_MODELS = [
-  GEMINI_3_8_FLASH_TTS.name,
-  GEMINI_3_8_FLASH_LITE_TTS.name,
+  ...GEMINI_SINGLE_VOICE_TTS_MODELS,
   GEMINI_3_1_FLASH_TTS.name,
   GEMINI_2_5_FLASH_TTS.name,
   GEMINI_2_5_PRO_TTS.name,
