@@ -6,7 +6,7 @@ import {
 import type { Modality, ReasoningCapability } from '@tanstack/ai'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 import type { ClientOptions } from 'openai'
-import type { OptionsArg } from './adapter'
+import type { OptionsArg, ReplayReasoningOption } from './adapter'
 import type {
   CompatibleModelInput,
   CompatibleReasoning,
@@ -54,7 +54,8 @@ function optionsArg<
   TProviderOptions extends Record<string, any>,
 >(
   options: OpenAIBaseTextAdapterOptions &
-    Pick<ClientOptions, 'fetch'> & {
+    Pick<ClientOptions, 'fetch'> &
+    ReplayReasoningOption & {
       defaultModelOptions?: Record<string, any> | undefined
     },
   reasoning: CompatibleReasoning | undefined,
@@ -86,6 +87,7 @@ export function openaiCompatible<
     models,
     api = 'chat-completions',
     strictFallbackWarning,
+    replayReasoningAs,
     defaultModelOptions,
     ...clientOptions
   } = config
@@ -101,6 +103,7 @@ export function openaiCompatible<
     >(
       {
         strictFallbackWarning,
+        replayReasoningAs,
         fetch: clientOptions.fetch,
         defaultModelOptions,
       },
@@ -147,13 +150,19 @@ export function openaiCompatibleText<
     name = DEFAULT_NAME,
     api = 'chat-completions',
     strictFallbackWarning,
+    replayReasoningAs,
     reasoning,
     defaultModelOptions,
     ...clientOptions
   } = config
   const client = createOpenAIClient(clientOptions)
   const options = optionsArg<ReasoningOf<TReasoning>, Record<string, any>>(
-    { strictFallbackWarning, fetch: clientOptions.fetch, defaultModelOptions },
+    {
+      strictFallbackWarning,
+      replayReasoningAs,
+      fetch: clientOptions.fetch,
+      defaultModelOptions,
+    },
     reasoning,
   )
   if (api === 'responses') {
