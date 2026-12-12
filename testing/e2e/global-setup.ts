@@ -76,6 +76,7 @@ export default async function globalSetup() {
   // `chat({ reasoning })` wire check for Gemini: aimock's journal normalizes
   // the body, so this mount checks `generationConfig.thinkingConfig` itself.
   mock.mount('/reasoning-wire-gemini', geminiReasoningWireMount())
+  mock.mount('/openrouter-reasoning-replay', openRouterReasoningReplayMount())
   // Gemini Veo video generation. aimock does not mock the long-running
   // `:predictLongRunning` + operations-polling pair Veo uses, so mount both
   // here. Non-Veo paths
@@ -576,6 +577,119 @@ function geminiJsonSchemaToolMount(): Mountable {
             totalTokenCount: 2,
           },
         })}\n\n`,
+      )
+      return true
+    },
+  }
+}
+
+// OpenRouter supplies signed, fragmented and malformed reasoning_details as
+// raw SSE. The native fixture builder only emits plain reasoning text.
+function openRouterReasoningReplayMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const match = pathname.match(
+        /^\/(details|text|malformed|fallback)\/v1\/chat\/completions$/,
+      )
+      if (req.method !== 'POST' || !match) return false
+      const scenario = match[1]
+      const body = await readJsonRequestBody(req)
+      const model = body?.model
+      if (typeof model !== 'string' || !Array.isArray(body?.messages)) {
+        res.statusCode = 400
+        res.end('Expected an OpenRouter chat request')
+        return true
+      }
+      const first = !body.messages.some(
+        (message) => asRecord(message)?.role === 'tool',
+      )
+      const choices = first
+        ? [
+            {
+              delta:
+                scenario !== 'text'
+                  ? {
+                      reasoning: 'Look up ',
+                      reasoning_details: [
+                        {
+                          type: 'reasoning.text',
+                          index: 0,
+                          id: 'reason-1',
+                          format: 'anthropic-claude-v1',
+                          text: 'Look up ',
+                        },
+                      ],
+                    }
+                  : { reasoning: 'Look up ' },
+            },
+            {
+              delta:
+                scenario !== 'text'
+                  ? {
+                      reasoning: 'Boston',
+                      reasoning_details: [
+                        {
+                          type: 'reasoning.text',
+                          index: 0,
+                          id: '',
+                          text: 'Boston',
+                          signature: 'opaque-signature',
+                        },
+                        {
+                          type: 'reasoning.encrypted',
+                          index: 1,
+                          data: 'opaque-reasoning',
+                        },
+                        {
+                          type: 'reasoning.summary',
+                          id: 'summary-1',
+                          summary: 'Use ',
+                        },
+                      ],
+                    }
+                  : { reasoning: 'Boston' },
+            },
+            {
+              delta: {
+                ...(scenario !== 'text' && {
+                  reasoning_details: [
+                    {
+                      type: 'reasoning.summary',
+                      id: 'summary-1',
+                      summary: 'the city',
+                    },
+                    ...(scenario === 'malformed'
+                      ? [{ type: 'reasoning.unknown', value: 'unknown-frame' }]
+                      : []),
+                  ],
+                }),
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: 'call_lookup',
+                    type: 'function',
+                    function: {
+                      name: 'lookup',
+                      arguments: '{"city":"Boston"}',
+                    },
+                  },
+                ],
+              },
+              finish_reason: 'tool_calls',
+            },
+          ]
+        : [{ delta: { content: 'Done' }, finish_reason: 'stop' }]
+      const events = choices.map((choice) => ({
+        id: first ? 'gen-1' : 'gen-2',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: first && scenario === 'fallback' ? 'openai/gpt-5.4' : model,
+        choices: [{ index: 0, ...choice }],
+      }))
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.end(
+        events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') +
+          'data: [DONE]\n\n',
       )
       return true
     },

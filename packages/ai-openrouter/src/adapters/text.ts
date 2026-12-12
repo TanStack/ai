@@ -44,6 +44,7 @@ import type {
   ChatRequestEffort,
   ChatStreamChoice,
   ChatStreamChunk,
+  ReasoningDetailUnion,
 } from '@openrouter/sdk/models'
 import type {
   StructuredOutputOptions,
@@ -887,6 +888,11 @@ export class OpenRouterTextAdapter<
       return usage && { ...usage, ...extractUsageCost(lastUsage) }
     }
     let pendingFinishReason: ChatStreamChoice['finishReason'] | undefined
+    const reasoningDetails: Array<ReplayableReasoningDetail> = []
+    const reasoningIndexes = new Map<string, number>()
+    const plainReasoning: Array<string> = []
+    let sawReasoningDetails = false
+    let canReplayReasoningDetails = true
 
     // Track tool calls being streamed (arguments come in chunks).
     const toolCallsInProgress = new Map<
@@ -1020,6 +1026,18 @@ export class OpenRouterTextAdapter<
         const delta = choice.delta
         const deltaContent = delta.content
         const deltaToolCalls = delta.toolCalls
+        if (typeof delta.reasoning === 'string' && delta.reasoning !== '')
+          plainReasoning.push(delta.reasoning)
+        const details = delta.reasoningDetails
+        for (const detail of Array.isArray(details) ? details : []) {
+          sawReasoningDetails = true
+          if (!isReplayableReasoningDetail(detail)) {
+            // A signed sequence must stay intact. A partial replay can be rejected.
+            canReplayReasoningDetails = false
+          } else if (canReplayReasoningDetails) {
+            appendReasoningDetail(reasoningDetails, reasoningIndexes, detail)
+          }
+        }
 
         // Handle content delta
         if (deltaContent) {
@@ -1324,6 +1342,11 @@ export class OpenRouterTextAdapter<
             tanstack: {
               ...(responseId && { responseId }),
               ...(lastModel && { model: lastModel }),
+              ...(canReplayReasoningDetails && reasoningDetails.length > 0
+                ? { openRouterReasoning: { details: reasoningDetails } }
+                : !sawReasoningDetails && plainReasoning.length > 0
+                  ? { openRouterReasoning: { text: plainReasoning.join('') } }
+                  : {}),
             },
           },
           runId: aguiState.runId,
@@ -1383,7 +1406,7 @@ export class OpenRouterTextAdapter<
     // so the remaining sampling/provider options flow through `...restModelOptions`.
     const { variant, ...restModelOptions } = (options.modelOptions ??
       {}) as ExternalTextProviderOptions
-    const variantSuffix = variant ? `:${variant}` : ''
+    const requestModel = variant ? `${options.model}:${variant}` : options.model
     // `chat({ reasoning })`. `ChatRequestEffort` is an open enum, so a newer
     // effort value still goes out.
     const effort = openRouterEffort(
@@ -1453,7 +1476,7 @@ export class OpenRouterTextAdapter<
     for (const m of replay.messages) {
       if (m.role !== 'tool' && toolImages.length > 0)
         messages.push({ role: 'user', content: toolImages.splice(0) })
-      messages.push(this.convertMessage(m))
+      messages.push(this.convertMessage(m, options.model, requestModel))
       if (
         m.role === 'tool' &&
         Array.isArray(m.content) &&
@@ -1501,7 +1524,7 @@ export class OpenRouterTextAdapter<
       ...toolChoiceField,
       ...restModelOptions,
       ...(effort && { reasoning: { effort: effort as ChatRequestEffort } }),
-      model: options.model + variantSuffix,
+      model: requestModel,
       messages,
       ...(tools && tools.length > 0 && { tools }),
       ...(combinedSchema && {
@@ -1539,7 +1562,11 @@ export class OpenRouterTextAdapter<
    * Convert a ModelMessage to OpenRouter's ChatMessages discriminated union
    * (camelCase: `toolCallId`, `toolCalls`).
    */
-  protected convertMessage(message: ModelMessage): ChatMessages {
+  protected convertMessage(
+    message: ModelMessage,
+    model: string = this.model,
+    requestModel: string = model,
+  ): ChatMessages {
     if (message.role === 'tool') {
       // For structured (Array<ContentPart>) tool results, extract the text
       // content rather than JSON-stringifying the parts — sending the raw
@@ -1587,10 +1614,27 @@ export class OpenRouterTextAdapter<
       // literal part shape into the next-turn prompt.
       const textContent = this.extractTextContent(message.content)
       const hasToolCalls = !!toolCalls && toolCalls.length > 0
+      const metadata = tanstackMetadata(message.metadata)
+      const source = metadata?.source
+      const servedModel = metadata?.model ?? source?.model
+      const reasoning =
+        source?.provider === this.provider &&
+        source.api === this.api &&
+        source.model === model &&
+        (servedModel === model || servedModel === requestModel)
+          ? metadata?.openRouterReasoning
+          : undefined
       return {
         role: 'assistant',
         content: hasToolCalls && !textContent ? null : textContent,
         toolCalls,
+        ...(Array.isArray(reasoning?.details) &&
+        reasoning.details.length > 0 &&
+        reasoning.details.every(isReplayableReasoningDetail)
+          ? { reasoningDetails: reasoning.details }
+          : typeof reasoning?.text === 'string' && reasoning.text !== ''
+            ? { reasoning: reasoning.text }
+            : {}),
       }
     }
 
@@ -1751,6 +1795,98 @@ export class OpenRouterTextAdapter<
       .filter((p) => p.type === 'text')
       .map((p) => p.content)
       .join('')
+  }
+}
+
+type ReplayableReasoningDetail = Exclude<
+  ReasoningDetailUnion,
+  { type: 'UNKNOWN' }
+>
+
+function isReplayableReasoningDetail(
+  value: unknown,
+): value is ReplayableReasoningDetail {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return false
+  const detail = value as Record<string, unknown>
+  if (
+    ![detail.id, detail.format].every(
+      (field) => field == null || typeof field === 'string',
+    ) ||
+    (detail.index !== undefined && !Number.isSafeInteger(detail.index))
+  )
+    return false
+  switch (detail.type) {
+    case 'reasoning.text':
+      return [detail.text, detail.signature].every(
+        (field) => field == null || typeof field === 'string',
+      )
+    case 'reasoning.summary':
+      return typeof detail.summary === 'string'
+    case 'reasoning.encrypted':
+      return typeof detail.data === 'string'
+    default:
+      return false
+  }
+}
+
+/** Join fragments of the same block and keep blocks in their first-seen order. */
+function appendReasoningDetail(
+  details: Array<ReplayableReasoningDetail>,
+  indexes: Map<string, number>,
+  incoming: ReplayableReasoningDetail,
+): void {
+  const indexKey =
+    incoming.index === undefined
+      ? undefined
+      : `${incoming.type}:index:${incoming.index}`
+  const idKey = incoming.id ? `${incoming.type}:id:${incoming.id}` : undefined
+  const index =
+    (indexKey === undefined ? undefined : indexes.get(indexKey)) ??
+    (idKey === undefined ? undefined : indexes.get(idKey)) ??
+    details.length
+  if (indexKey !== undefined) indexes.set(indexKey, index)
+  if (idKey !== undefined) indexes.set(idKey, index)
+  const previous = details[index]
+  if (previous === undefined) {
+    details.push(incoming)
+    return
+  }
+
+  if (previous.type === 'reasoning.text' && incoming.type === previous.type) {
+    details[index] = {
+      ...previous,
+      ...incoming,
+      text:
+        incoming.text == null
+          ? previous.text
+          : (previous.text ?? '') + incoming.text,
+      signature: incoming.signature || previous.signature,
+      id: incoming.id || previous.id,
+      format: incoming.format || previous.format,
+    }
+  } else if (
+    previous.type === 'reasoning.summary' &&
+    incoming.type === previous.type
+  ) {
+    details[index] = {
+      ...previous,
+      ...incoming,
+      summary: previous.summary + incoming.summary,
+      id: incoming.id || previous.id,
+      format: incoming.format || previous.format,
+    }
+  } else if (
+    previous.type === 'reasoning.encrypted' &&
+    incoming.type === previous.type
+  ) {
+    details[index] = {
+      ...previous,
+      ...incoming,
+      data: previous.data + incoming.data,
+      id: incoming.id || previous.id,
+      format: incoming.format || previous.format,
+    }
   }
 }
 

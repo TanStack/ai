@@ -1,10 +1,46 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { chat, createChatOptions } from '@tanstack/ai'
+import { chat, createChatOptions, toolDefinition } from '@tanstack/ai'
 import { createOpenRouterText } from '@tanstack/ai-openrouter'
 import { HTTPClient } from '@openrouter/sdk'
+import { z } from 'zod'
 
 const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
+
+const lookup = toolDefinition({
+  name: 'lookup',
+  description: 'Look up a city',
+  inputSchema: z.object({ city: z.string() }),
+}).server(({ city }) => city)
+
+async function captureReasoningReplay(
+  scenario: 'details' | 'text' | 'malformed' | 'fallback',
+) {
+  const model = 'openai/gpt-5.5'
+  const requests: Array<unknown> = []
+  const httpClient = new HTTPClient()
+  httpClient.addHook('beforeRequest', async (request) => {
+    requests.push(await request.clone().json())
+    return request
+  })
+  const errors: Array<string> = []
+  let text = ''
+  for await (const event of chat({
+    ...createChatOptions({
+      adapter: createOpenRouterText(model, DUMMY_KEY, {
+        serverURL: `${LLMOCK_DEFAULT_BASE}/openrouter-reasoning-replay/${scenario}/v1`,
+        httpClient,
+      }),
+    }),
+    threadId: 'openrouter-reasoning-replay',
+    messages: [{ role: 'user', content: 'Look up Boston' }],
+    tools: [lookup],
+  })) {
+    if (event.type === 'RUN_ERROR') errors.push(event.message)
+    if (event.type === 'TEXT_MESSAGE_CONTENT') text += event.delta
+  }
+  return Response.json({ requests, errors, text })
+}
 
 /**
  * Drives the real OpenRouter SDK request path with `chat({ reasoning: 'off' })`
@@ -17,6 +53,14 @@ export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
     handlers: {
       POST: async ({ request }) => {
         const url = new URL(request.url)
+        const replay = url.searchParams.get('replay')
+        if (
+          replay === 'details' ||
+          replay === 'text' ||
+          replay === 'malformed' ||
+          replay === 'fallback'
+        )
+          return captureReasoningReplay(replay)
         const testId = url.searchParams.get('testId') ?? undefined
         const scenario =
           url.searchParams.get('scenario') === 'empty' ? 'empty' : 'disabled'

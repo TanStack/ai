@@ -8,6 +8,62 @@ type JournalEntry = {
 }
 
 test.describe('openrouter — reasoning wire format', () => {
+  for (const replay of ['details', 'text', 'malformed', 'fallback'] as const) {
+    test(`handles ${replay} reasoning on the next tool iteration (#2191)`, async ({
+      request,
+    }) => {
+      const response = await request.post(
+        `/api/openrouter-reasoning-wire?replay=${replay}`,
+      )
+      expect(response.ok()).toBe(true)
+      const { requests, errors, text } = await response.json()
+      expect(errors).toEqual([])
+      expect(text).toBe('Done')
+      expect(requests).toHaveLength(2)
+      expect(requests[1].messages).toEqual([
+        { role: 'user', content: 'Look up Boston' },
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            {
+              id: 'call_lookup',
+              type: 'function',
+              function: { name: 'lookup', arguments: '{"city":"Boston"}' },
+            },
+          ],
+          ...(replay === 'details'
+            ? {
+                reasoning_details: [
+                  {
+                    type: 'reasoning.text',
+                    index: 0,
+                    id: 'reason-1',
+                    format: 'anthropic-claude-v1',
+                    text: 'Look up Boston',
+                    signature: 'opaque-signature',
+                  },
+                  {
+                    type: 'reasoning.encrypted',
+                    index: 1,
+                    data: 'opaque-reasoning',
+                  },
+                  {
+                    type: 'reasoning.summary',
+                    id: 'summary-1',
+                    summary: 'Use the city',
+                  },
+                ],
+              }
+            : replay === 'text'
+              ? { reasoning: 'Look up Boston' }
+              : {}),
+        },
+        { role: 'tool', tool_call_id: 'call_lookup', content: 'Boston' },
+      ])
+    })
+  }
+
   for (const scenario of ['disabled', 'empty'] as const) {
     test(`${scenario} reasoning is normalized on the wire (#1006)`, async ({
       request,
