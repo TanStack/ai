@@ -3434,6 +3434,9 @@ describe('OpenRouter stream termination', () => {
     expect(
       chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
     ).toHaveLength(1)
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_END),
+    ).toHaveLength(1)
     expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)
     expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(true)
   })

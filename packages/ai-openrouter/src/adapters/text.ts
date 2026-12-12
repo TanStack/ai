@@ -1300,15 +1300,6 @@ export class OpenRouterTextAdapter<
         }
 
         if (!sawFinishReason) {
-          if (hasEmittedTextMessageStart) {
-            yield {
-              type: EventType.TEXT_MESSAGE_END,
-              messageId: aguiState.messageId,
-              model: lastModel || options.model,
-              timestamp: Date.now(),
-            }
-            hasEmittedTextMessageStart = false
-          }
           const message = `${this.name}.chatStream ended before the provider sent a finish reason`
           const usage = runUsage()
           yield {
