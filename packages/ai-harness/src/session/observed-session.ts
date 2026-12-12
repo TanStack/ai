@@ -4,7 +4,13 @@ import { agentRunThread } from '../log-records'
 import { createMediaStore } from '../media'
 import { InputRejectedError } from '../types'
 import { untilRevoked } from './handle'
-import { jobsOf, loggedChildWaits, loggedTurn, snapshotFrom } from './helpers'
+import {
+  jobsOf,
+  loggedChildWaits,
+  loggedOperation,
+  loggedTurn,
+  snapshotFrom,
+} from './helpers'
 import type { ModelMessage } from '@tanstack/ai'
 import type {
   BlobRange,
@@ -303,6 +309,7 @@ export function observedSession<THarness extends AnyHarness>(
             stopped: thread.interrupted,
             ...(running?.input.op === 'resolve' ? { interrupts: [] } : {}),
             running: running !== undefined,
+            activeOperations: loggedOperation(running, reader.state),
             // fromEntries defines own keys, so a plugin named `__proto__`
             // stays a key.
             plugins: Object.fromEntries(saved),
