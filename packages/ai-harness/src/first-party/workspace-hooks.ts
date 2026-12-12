@@ -1,8 +1,10 @@
 import { createExtensionPoint } from '../extensions'
 
 /**
- * Hooks for the workspace tools. Each runs inside the tool, while the tool
- * holds the lock on that path. A hook that throws fails the tool call.
+ * Hooks for the workspace tools. Each runs inside the tool. `afterRead` runs
+ * while `read_file` holds the lock on that path; the others run outside the
+ * lock, so another call can change the path first. A hook that throws fails
+ * the tool call.
  */
 export interface WorkspaceHooks {
   /**
@@ -17,6 +19,12 @@ export interface WorkspaceHooks {
    * text to add to the result, or nothing to add nothing.
    */
   afterWrite?: (path: string) => Promise<string | void>
+  /**
+   * Runs after `patch` removed the file at `path`, an absolute path: a
+   * deleted file, or the old path of a moved file. Return text to add to the
+   * result, or nothing to add nothing.
+   */
+  afterRemove?: (path: string) => Promise<string | void>
   /**
    * Runs after `read_file` read the file at `path`, an absolute path. Return
    * text to add to the result, or `undefined` to add nothing.

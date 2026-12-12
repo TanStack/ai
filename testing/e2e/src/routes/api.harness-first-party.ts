@@ -1,7 +1,14 @@
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { createFileRoute } from '@tanstack/react-router'
 import { codeMode } from '@tanstack/ai-code-mode/harness'
@@ -19,7 +26,10 @@ import {
   selectGoal,
   title,
 } from '@tanstack/ai-harness/plugins'
-import { workspaceTools } from '@tanstack/ai-harness/plugins/coding'
+import {
+  WorkspaceHooks,
+  workspaceTools,
+} from '@tanstack/ai-harness/plugins/coding'
 import { agents, projectInstructions } from '@tanstack/ai-harness/plugins/node'
 import { codexPlanLogin } from '@tanstack/ai-codex'
 import { codexByok } from '@tanstack/ai-codex/byok'
@@ -244,6 +254,54 @@ async function instructionsAfterWrite(
       (message) => message.role === 'tool',
     )?.content
     return { text: turn.text, writeResult }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+/**
+ * `workspaceTools()` with the `patch` tool, and a plugin with an
+ * `afterRemove` hook: the model deletes old.txt and moves from.txt to
+ * to.txt. Returns the files that the hook saw, the tool result of the patch,
+ * and the files left.
+ */
+async function patchRemove(host: HarnessHost, model: () => AnyTextAdapter) {
+  const root = await mkdtemp(join(tmpdir(), 'e2e-patch-remove-'))
+  const removed: Array<string> = []
+  try {
+    await writeFile(join(root, 'old.txt'), 'old\n')
+    await writeFile(join(root, 'from.txt'), 'from\n')
+    const session = await host.open(
+      defineHarness({
+        name: 'e2e/harness-patch-remove',
+        adapter: model(),
+        plugins: () => [
+          workspaceTools({ root, editStyle: 'patch' }),
+          definePlugin({
+            name: 'e2e/remove-index',
+            setup: () => ({
+              contribute: [
+                WorkspaceHooks.item({
+                  afterRemove: async (path) => {
+                    removed.push(basename(path))
+                    return `Dropped ${basename(path)} from the index.`
+                  },
+                }),
+              ],
+            }),
+          }),
+        ],
+      }),
+      {
+        threadId: 'e2e-patch-remove',
+      },
+    )
+    const turn = await session.send('[first-party-patch-remove] clean up')
+    const patchResult = (await session.transcript()).find(
+      (message) => message.role === 'tool',
+    )?.content
+    const files = (await readdir(root)).sort()
+    return { text: turn.text, removed, patchResult, files }
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -567,7 +625,7 @@ async function codeModeEdit(host: HarnessHost, model: () => AnyTextAdapter) {
 
 /**
  * First-party harness plugins, one scenario per request:
- * `?scenario=agents|plan-subagent|env|instructions-write|title|title-rename|goal|provider-keys|plan-connect|code-mode|code-mode-edit&testId=...`.
+ * `?scenario=agents|plan-subagent|env|instructions-write|patch-remove|title|title-rename|goal|provider-keys|plan-connect|code-mode|code-mode-edit&testId=...`.
  * The models are OpenAI adapters against aimock.
  */
 export const Route = createFileRoute('/api/harness-first-party')({
@@ -593,6 +651,8 @@ export const Route = createFileRoute('/api/harness-first-party')({
               return Response.json(await environmentPrompt(host, model))
             case 'instructions-write':
               return Response.json(await instructionsAfterWrite(host, model))
+            case 'patch-remove':
+              return Response.json(await patchRemove(host, model))
             case 'title':
               return Response.json(await sessionTitle(host, model, nano()))
             case 'title-rename':

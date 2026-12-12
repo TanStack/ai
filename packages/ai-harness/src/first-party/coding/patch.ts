@@ -1,5 +1,5 @@
 import { toolDefinition } from '@tanstack/ai'
-import { beforeWrite, readText, stringArg } from './backend'
+import { afterRemove, beforeWrite, readText, stringArg } from './backend'
 import { afterWriteSeen, findMatches, toEndingsOf } from './edit'
 import { readForDiff, reportChange } from './file-change'
 import type { ToolEnv } from './backend'
@@ -428,7 +428,12 @@ async function applyAll(
     const from = movedFrom.get(full)
     return [{ path: full, from, before: original.get(from ?? full) }]
   })
-  return { changes, written: written.map(({ full }) => full), reports }
+  return {
+    changes,
+    written: written.map(({ full }) => full),
+    removed,
+    reports,
+  }
 }
 
 /**
@@ -436,7 +441,8 @@ async function applyAll(
  * format (see {@link parsePatch}). The old lines of a chunk are found with
  * {@link findMatches}. All files are checked before the first write, so a
  * patch that does not fit changes nothing. The `afterWrite` hooks run for
- * each written file. The result lists the changed files.
+ * each written file, and the `afterRemove` hooks for each deleted file and
+ * the old path of each moved file. The result lists the changed files.
  *
  * - `*** Add File:` replaces a file that is there, like `write_file`.
  * - `*** Delete File:` needs a file there.
@@ -502,10 +508,21 @@ export function patchTools(env: ToolEnv, versions: FileVersions) {
         const inner = run
         run = () => env.lock(path, inner)
       }
-      const { changes, written, reports } = await run()
-      const notes = await afterWriteSeen(env, versions, written)
-      for (const report of reports) {
-        await reportChange(env, { ...report, toolCallId: context?.toolCallId })
+      const { changes, written, removed, reports } = await run()
+      const notes: Array<string> = []
+      try {
+        notes.push(...(await afterWriteSeen(env, versions, written)))
+        for (const full of removed) {
+          notes.push(...(await afterRemove(env, full)))
+        }
+      } finally {
+        // The files changed, so a hook that throws still reports them.
+        for (const report of reports) {
+          await reportChange(env, {
+            ...report,
+            toolCallId: context?.toolCallId,
+          })
+        }
       }
       return ['Applied the patch:', ...changes, ...notes].join('\n')
     }),
