@@ -36,6 +36,12 @@ const ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS: Record<string, number> = {
 export const ANTHROPIC_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
   FOO.id,
 ])
+
+export const ANTHROPIC_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set(
+  [
+    FOO.id,
+  ],
+)
 `
 
 const ANTHROPIC_CONFIG = {
@@ -109,6 +115,35 @@ export const ANTHROPIC_MODEL_REASONING: Readonly<
     )
 
     expect(result.endsWith(reasoning)).toBe(true)
+  })
+
+  it('adds only a model with no sampling options to the rejecting set', () => {
+    const model = { hasMaxOutputTokens: true }
+    const result = applyChatModelCatalogInserts(
+      STUB,
+      {
+        ...ANTHROPIC_CONFIG,
+        samplingRejectingSetName: 'ANTHROPIC_MODELS_REJECTING_SAMPLING',
+      },
+      [
+        {
+          ...model,
+          constName: 'CLAUDE_MYTHOS_5',
+          providerOptionsEntry: 'AnthropicMaxTokensOptions',
+        },
+        {
+          ...model,
+          constName: 'CLAUDE_OPUS_4_6',
+          providerOptionsEntry: 'AnthropicSamplingOptions',
+        },
+      ],
+    )
+
+    const set = result.slice(
+      result.indexOf('ANTHROPIC_MODELS_REJECTING_SAMPLING'),
+    )
+    expect(set).toContain('  [\n  CLAUDE_MYTHOS_5.id,')
+    expect(set).not.toContain('CLAUDE_OPUS_4_6')
   })
 
   it('leaves a -fast Anthropic model out of the combined set', () => {
