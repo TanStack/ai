@@ -3407,3 +3407,52 @@ describe('OpenRouter finish reasons', () => {
     },
   )
 })
+
+describe('OpenRouter stream termination', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('reports an early SSE EOF after content as a run error', async () => {
+    setupMockSdkClient([
+      {
+        id: 'chatcmpl-cut',
+        model: 'openai/gpt-4o-mini',
+        choices: [{ delta: { content: 'half a sentence' }, finishReason: null }],
+      },
+    ])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-cut',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
+    ).toHaveLength(1)
+    expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)
+    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(true)
+  })
+
+  it('reports an empty stream as a run error instead of no events', async () => {
+    setupMockSdkClient([])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-empty',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.RUN_ERROR,
+    ])
+  })
+})
