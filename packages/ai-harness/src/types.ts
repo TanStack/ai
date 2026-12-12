@@ -856,6 +856,8 @@ export interface PendingQuestion {
   secret?: boolean
   /** A page the user must open before they answer. Show the link. */
   url?: string
+  /** The tool call whose `step.ask` asks the question, when a tool call does. */
+  toolCallId?: string
 }
 
 /** A tool needs a sign-in to `connector` before it can run. */
