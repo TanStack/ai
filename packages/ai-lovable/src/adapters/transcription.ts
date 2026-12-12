@@ -1,7 +1,11 @@
 import { createOpenAIClient } from '@tanstack/openai-base'
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
-import { base64ToArrayBuffer, generateId } from '@tanstack/ai-utils'
+import {
+  audioExtension,
+  base64ToArrayBuffer,
+  generateId,
+} from '@tanstack/ai-utils'
 import {
   getLovableApiKeyFromEnv,
   openaiRequestOptions,
@@ -181,7 +185,8 @@ export class LovableTranscriptionAdapter<
     }
     if (typeof Blob !== 'undefined' && audio instanceof Blob) {
       this.ensureFileSupport()
-      return new File([audio], 'audio.mp3', {
+      const extension = audioExtension(audio.type) ?? 'mp3'
+      return new File([audio], `audio.${extension}`, {
         type: audio.type || 'audio/mpeg',
       })
     }
@@ -199,7 +204,8 @@ export class LovableTranscriptionAdapter<
         const mimeMatch = header?.match(/data:([^;]+)/)
         const mimeType = mimeMatch?.[1] || 'audio/mpeg'
         const bytes = base64ToArrayBuffer(base64Data)
-        const extension = mimeType.split('/')[1] || 'mp3'
+        const extension =
+          audioExtension(mimeType) ?? (mimeType.split('/')[1] || 'mp3')
         return new File([bytes], `audio.${extension}`, { type: mimeType })
       }
 
