@@ -887,6 +887,9 @@ export class OpenRouterTextAdapter<
       return usage && { ...usage, ...extractUsageCost(lastUsage) }
     }
     let pendingFinishReason: ChatStreamChoice['finishReason'] | undefined
+    // A stream that ends without any choice carrying a finish reason is cut,
+    // not complete: an early SSE EOF looks the same as a normal close.
+    let sawFinishReason = false
 
     // Track tool calls being streamed (arguments come in chunks).
     const toolCallsInProgress = new Map<
@@ -1197,8 +1200,34 @@ export class OpenRouterTextAdapter<
 
           // Remember the upstream finishReason; RUN_FINISHED is emitted at
           // end-of-stream so we pick up the trailing usage-only chunk too.
-          pendingFinishReason = choice.finishReason
+          if (choice.finishReason != null) {
+            pendingFinishReason = choice.finishReason
+            sawFinishReason = true
+          }
         }
+      }
+
+      // A stream that produced nothing at all still owes the consumer one
+      // start and one terminal event.
+      if (!aguiState.hasEmittedRunStarted) {
+        aguiState.hasEmittedRunStarted = true
+        yield {
+          type: EventType.RUN_STARTED,
+          runId: aguiState.runId,
+          threadId: aguiState.threadId,
+          model: options.model,
+          timestamp: Date.now(),
+          parentRunId: options.parentRunId,
+        }
+        const message = `${this.name}.chatStream ended before the provider sent any event`
+        yield {
+          type: EventType.RUN_ERROR,
+          model: options.model,
+          timestamp: Date.now(),
+          message,
+          error: { message },
+        }
+        return
       }
 
       // Emit a single terminal RUN_FINISHED after the iterator is exhausted.
@@ -1268,6 +1297,21 @@ export class OpenRouterTextAdapter<
             model: lastModel || options.model,
             timestamp: Date.now(),
           }
+        }
+
+        if (!sawFinishReason) {
+          const message = `${this.name}.chatStream ended before the provider sent a finish reason`
+          const usage = runUsage()
+          yield {
+            type: EventType.RUN_ERROR,
+            ...(usage && { usage }),
+            runId: aguiState.runId,
+            model: lastModel || options.model,
+            timestamp: Date.now(),
+            message,
+            error: { message },
+          }
+          return
         }
 
         // An unknown finishReason must not end the run as a success.
