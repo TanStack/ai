@@ -1159,6 +1159,23 @@ function finalizationErrorFromRunError(
   }
 }
 
+/**
+ * Best-effort JSON Schema conversion for optional metadata/interrupt hints such
+ * as tool `outputSchema`. Tool outputs are validated locally with Standard Schema,
+ * so schemas containing non-JSON-Schema constructs (e.g. `z.custom()`) should
+ * not abort `chat()` before the model is called.
+ */
+function tryConvertSchemaToJsonSchema(
+  schema: SchemaInput | undefined,
+): JSONSchema | undefined {
+  if (!schema) return undefined
+  try {
+    return convertSchemaToJsonSchema(schema)
+  } catch {
+    return undefined
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -2244,9 +2261,7 @@ class TextEngine<
       inputSchema: tool.inputSchema
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
-      outputSchema: tool.outputSchema
-        ? convertSchemaToJsonSchema(tool.outputSchema)
-        : undefined,
+      outputSchema: tryConvertSchemaToJsonSchema(tool.outputSchema),
     }))
 
     this.middlewareCtx.phase = 'modelStream'
@@ -4088,7 +4103,8 @@ class TextEngine<
       const tool = this.tools.find(
         (candidate) => candidate.name === clientTool.toolName,
       )
-      const responseSchema = convertSchemaToJsonSchema(tool?.outputSchema) ?? {}
+      const responseSchema =
+        tryConvertSchemaToJsonSchema(tool?.outputSchema) ?? {}
       interrupts.push({
         id: `client_tool_${clientTool.toolCallId}`,
         reason: 'tanstack:client_tool_execution',
