@@ -714,6 +714,9 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
     const settled = () => {
       window.add(operation.id)
       for (const old of dropOldest(window, limit)) this.forget(old)
+      if (operation.kind === 'command') {
+        queueMicrotask(() => this.checkIdle())
+      }
     }
     void operation.then(settled, settled)
   }
