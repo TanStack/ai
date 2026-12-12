@@ -210,6 +210,7 @@ export default async function globalSetup() {
   // OpenAI's transcription streaming protocol is not synthesized by aimock.
   // Keep this on a dedicated base URL so all other audio requests continue to
   // use aimock's native transcription fixture.
+  mock.mount('/openrouter-stt', openRouterSTTMount())
   mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
@@ -3360,4 +3361,45 @@ function drainBody(req: http.IncomingMessage): Promise<void> {
     req.on('end', () => resolve())
     req.on('error', reject)
   })
+}
+
+/** Validate the OpenRouter JSON wire format through the browser generation flow. */
+function openRouterSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST')
+        return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const body: unknown = JSON.parse(Buffer.concat(chunks).toString())
+      if (
+        typeof body !== 'object' ||
+        body === null ||
+        !('model' in body) ||
+        body.model !== 'openai/whisper-1' ||
+        !('input_audio' in body) ||
+        typeof body.input_audio !== 'object' ||
+        body.input_audio === null ||
+        !('data' in body.input_audio) ||
+        body.input_audio.data !== 'SGVsbG8=' ||
+        !('format' in body.input_audio) ||
+        body.input_audio.format !== 'mp3'
+      ) {
+        return rejectVoiceRequest(
+          res,
+          'Invalid OpenRouter transcription request',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('X-Generation-Id', 'openrouter-stt-e2e')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          usage: { seconds: 2.4, cost: 0.0001 },
+        }),
+      )
+      return true
+    },
+  }
 }
