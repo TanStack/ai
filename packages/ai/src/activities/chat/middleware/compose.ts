@@ -1,4 +1,6 @@
 import { aiEventClient } from '@tanstack/ai-event-client'
+import { BIND_EXECUTION_SCOPE } from './execution-scope'
+import type { ExecutionScopeBinders } from './execution-scope'
 import type { AgentLoopState, RunErrorEvent, StreamChunk } from '../../../types'
 import type { InternalLogger } from '../../../logger/internal-logger'
 import type {
@@ -628,6 +630,79 @@ export class MiddlewareRunner<
       }
     }
     return replacement
+  }
+
+  /**
+   * Compose internal `[BIND_EXECUTION_SCOPE].model` binders across middlewares
+   * in array order, returning a pure scope runner or `undefined` if none exist.
+   */
+  modelExecutionScope(
+    ctx: ChatMiddlewareContext<TContext>,
+  ): (<R>(fn: () => R) => R) | undefined {
+    return this.composeScopeBinder(ctx, 'model')
+  }
+
+  /**
+   * Compose internal `[BIND_EXECUTION_SCOPE].detached` binders across middlewares
+   * in array order so detached/background child runs only drop parent span context
+   * when an active observability middleware instruments this run.
+   */
+  detachedExecutionScope(
+    ctx: ChatMiddlewareContext<TContext>,
+  ): (<R>(fn: () => R) => R) | undefined {
+    return this.composeScopeBinder(ctx, 'detached')
+  }
+
+  private composeScopeBinder(
+    ctx: ChatMiddlewareContext<TContext>,
+    key: 'model' | 'detached',
+  ): (<R>(fn: () => R) => R) | undefined {
+    const binders: Array<NonNullable<ExecutionScopeBinders[typeof key]>> = []
+    for (const mw of this.middlewares) {
+      const binder = (
+        mw as Partial<
+          Record<typeof BIND_EXECUTION_SCOPE, ExecutionScopeBinders>
+        >
+      )[BIND_EXECUTION_SCOPE]?.[key]
+      if (binder) binders.push(binder)
+    }
+    if (binders.length === 0) return undefined
+    const middlewareCtx = ctx as ChatMiddlewareContext
+    return <R>(fn: () => R): R => {
+      let runner = fn
+      for (let i = binders.length - 1; i >= 0; i--) {
+        const binder = binders[i]
+        if (!binder) continue
+        const next = runner
+        runner = () => binder(middlewareCtx, next)
+      }
+      return runner()
+    }
+  }
+
+  /**
+   * Bind server tool execution inside internal `[BIND_EXECUTION_SCOPE].tool`
+   * scopes in array order without intercepting arguments or return values.
+   */
+  runWithToolScope<T>(
+    ctx: ChatMiddlewareContext<TContext>,
+    hookCtx: ToolCallHookContext,
+    fn: () => T,
+  ): T {
+    const middlewareCtx = ctx as ChatMiddlewareContext
+    let runner = fn
+    for (let i = this.middlewares.length - 1; i >= 0; i--) {
+      const mw = this.middlewares[i]
+      const binder = (
+        mw as
+          | Partial<Record<typeof BIND_EXECUTION_SCOPE, ExecutionScopeBinders>>
+          | undefined
+      )?.[BIND_EXECUTION_SCOPE]?.tool
+      if (!binder) continue
+      const next = runner
+      runner = () => binder(middlewareCtx, hookCtx, next)
+    }
+    return runner()
   }
 
   /**
