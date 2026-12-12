@@ -43,7 +43,7 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@renderinc/sdk": "^1.8.0"
+    "@renderinc/sdk": "^1.15.0"
   },
   "peerDependencies": {
     "@tanstack/ai-sandbox": "workspace:^"
