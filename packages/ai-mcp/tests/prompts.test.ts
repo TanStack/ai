@@ -27,14 +27,12 @@ describe('mcpPromptToMessages', () => {
     expect(messages[0]!.content).toBe('looks good')
   })
 
-  it('falls back to JSON.stringify for non-text content', () => {
-    const content = { type: 'image', data: 'base64...' }
-    const prompt = {
-      messages: [{ role: 'user', content }],
-    }
-    const messages = mcpPromptToMessages(prompt)
-
-    expect(messages[0]!.content).toBe(JSON.stringify(content))
+  it('throws when a prompt message is not text', () => {
+    expect(() =>
+      mcpPromptToMessages({
+        messages: [{ role: 'user', content: { type: 'image' } }],
+      }),
+    ).toThrow(/no text/)
   })
 
   it('treats unknown roles as user', () => {
