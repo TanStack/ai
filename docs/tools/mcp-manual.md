@@ -196,7 +196,9 @@ const resources = await mcp.resources()
 // resources: Array<{ uri: string; name: string; ... }>
 
 const readResult = await mcp.readResource(resources[0]!.uri)
-const parts = readResult.contents.map(mcpResourceToContentPart)
+const parts = readResult.contents
+  .map((block) => mcpResourceToContentPart(block))
+  .filter((part) => part !== null)
 
 // Add the resource to a user message
 const stream = chat({
@@ -219,8 +221,15 @@ const stream = chat({
 | MCP content block | `ContentPart` |
 |---|---|
 | Has a `text` field | `{ type: 'text', content: text }` |
-| Has a `blob` field | `{ type: 'text', content: '[binary resource <uri>]' }` |
-| Anything else | `{ type: 'text', content: JSON.stringify(content) }` |
+| Has a `blob` + `image/*` | `{ type: 'image', source: { type: 'data', ... } }` |
+| Has a `blob` + `audio/*` | `{ type: 'audio', source: { type: 'data', ... } }` |
+| Has a `blob` + `text/*` | `{ type: 'text', content: decoded }` |
+| Has a `blob` whose type is `application/pdf` | `{ type: 'document', source: { type: 'data', ... } }` |
+| No `text` field, or a blob with an unknown type | text placeholder, or `onReject: 'omit'` or `'throw'` |
+
+A parameter after `;` is ignored, so `application/pdf;charset=binary` is a PDF.
+
+To attach resources inside `chat({ mcp })` without this manual step, see [Attach MCP resources and prompts](./mcp-context).
 
 ### Resource templates
 
@@ -295,7 +304,7 @@ export const Route = createFileRoute('/api/chat')({
 |---|---|
 | `role === 'assistant'` | `{ role: 'assistant', content: text }` |
 | Any other role | `{ role: 'user', content: text }` |
-| Content that is not text | `content` is the `JSON.stringify` output |
+| Content that is not text | throws `MCP prompt message has no text` |
 
 ## Send request context
 
@@ -317,6 +326,8 @@ console.log(result.content, doc.contents, prompt.messages)
 ```
 
 `meta` goes on that one request only. The client sends no `_meta` with `tools/list`, `resources/list`, or `prompts/list`.
+
+A tool on a `createMCPServer` server reads it as `ctx.meta`. See [Read the request meta in a tool](../mcp/server#read-the-request-meta-in-a-tool).
 
 On a `createMCPClients` pool, `readResource(uri, { serverId, meta })` reads only from the server with that config key. The other servers do not get the `_meta`.
 

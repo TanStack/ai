@@ -1228,6 +1228,18 @@ export abstract class SessionRequests<
   private readonly followers = new Set<OperationImpl<ChatTurnResult>>()
 
   /**
+   * @internal The operation `id` runs no work on this host: it follows the
+   * work of another host, or of an earlier operation. The status rule of the
+   * host leaves it out.
+   */
+  isFollowing(id: string): boolean {
+    return (
+      this.remoteRuns.has(id) ||
+      [...this.followers].some((operation) => operation.id === id)
+    )
+  }
+
+  /**
    * @internal Close the session for every handle: stop every running
    * operation, wait for them, then dispose session plugins. Safe to call
    * twice. The host calls it (`host.close`, the idle close, and

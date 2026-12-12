@@ -143,6 +143,8 @@ A template resource can take `list(ctx)`, which returns `{ resources }` for `res
 A tool reads its hooks on `ctx.context`.
 Give `.server()` the type `MCPToolContext` from `@tanstack/ai-mcp/server`.
 Then `ctx.context.requestInput` and `ctx.context.sample` type-check.
+A tool reads the `_meta` of its `tools/call` request as `ctx.meta` (no context generic needed), on HTTP, on stdio, and with `createMCPClient({ server })`.
+The client sends it with `callTool(name, args, { meta })`.
 On spec 2026, `ctx.context.requestInput` throws, and the handler returns `input_required`.
 The client runs the tool again with the answer.
 Code before `requestInput` runs on each call, so it can run more than once.
@@ -980,7 +982,17 @@ const client = await createMCPClient({
   transport: { type: 'http', url: 'https://mcp.example.com/mcp' },
 })
 const resource = await client.readResource('file:///project/README.md')
-const parts = resource.contents.map(mcpResourceToContentPart)
+const parts = resource.contents.flatMap((block) => {
+  const part = mcpResourceToContentPart(block)
+  if (
+    part.type === 'text' ||
+    part.type === 'image' ||
+    part.type === 'document'
+  ) {
+    return [part]
+  }
+  return []
+})
 
 const stream = chat({
   adapter: openaiText('gpt-5.5'),

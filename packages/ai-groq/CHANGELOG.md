@@ -1,5 +1,15 @@
 # @tanstack/ai-groq
 
+## 1.1.1
+
+### Patch Changes
+
+- [#2342](https://github.com/TanStack/ai/pull/2342) [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669) - Keep strict mode for tools with a string-keyed `z.record()` field. The adapter sends the record as a list of `{ key, value }` entries in the strict schema, then turns the list back into an object before validation. Handlers and schemas still receive a plain record. Records with constrained keys, and objects that mix fixed properties with extra keys, still use `strict: false`. Structured outputs use the same list. `@tanstack/ai` adds an optional `normalizeStructuredOutput` adapter hook that the engine calls before it validates the result.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`29970f7`](https://github.com/TanStack/ai/commit/29970f7f1873053257cb359b11003fcd3543454b), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+  - @tanstack/openai-base@1.3.0
+
 ## 1.1.0
 
 ### Minor Changes

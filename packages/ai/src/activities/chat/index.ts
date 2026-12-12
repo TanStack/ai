@@ -7,6 +7,7 @@
 
 import { devtoolsMiddleware } from '@tanstack/ai-event-client'
 import { undoNullWidening } from '@tanstack/ai-utils'
+import type { NullWideningMap } from '@tanstack/ai-utils'
 import { streamToText } from '../../stream-to-response.js'
 import { normalizeReasoning } from '../../reasoning'
 import { resolveDebugOption } from '../../logger/resolve'
@@ -35,6 +36,13 @@ import {
   digestInterruptJson,
 } from '../../interrupt-serialization'
 import { readErrorUsage, rebuildTokenUsage } from '../../utilities/ag-ui-usage'
+import { errorFromRunDetails } from '../../utilities/errors'
+import {
+  toRetryAfterMs,
+  toRunErrorDetails,
+  toRunErrorPayload,
+  toRunErrorRawEvent,
+} from '../error-payload'
 import { uiMessagesToWire } from '../../utilities/ag-ui-wire'
 import {
   mergeMetadata,
@@ -91,6 +99,7 @@ import {
   ToolCallManager,
   approvalResolution,
   executeToolCalls,
+  toolCallsBeforeSequentialWait,
 } from './tools/tool-calls'
 import {
   convertSchemaForStructuredOutput,
@@ -137,7 +146,7 @@ import { provideSandboxRuntime } from './middleware/sandbox-runtime'
 import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
-import { MCPManager } from './mcp/manager'
+import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -1108,6 +1117,48 @@ function addSandboxDecisions(
   }
 }
 
+/** What `await chat({ outputSchema })` throws, plus the middleware `onError`. */
+interface FinalizationError {
+  message: string
+  code?: string
+  cause?: unknown
+  /** Full model text, when a structured-output parse failed (#1485). */
+  rawText?: string
+  rawEvent?: unknown
+  retryAfterMs?: number
+  errorType?: string
+  requestId?: string
+  status?: number
+}
+
+/**
+ * Copy the retry details off a `RUN_ERROR`. The public chunk keeps them on
+ * `metadata.tanstack`; an adapter chunk still has them at the top level.
+ */
+function finalizationErrorFromRunError(
+  chunk: Extract<StreamChunk, { type: 'RUN_ERROR' }>,
+  message: string,
+): FinalizationError {
+  const meta = tanstackMetadata(chunk)
+  const retryAfterMs = chunk.retryAfterMs ?? meta?.retryAfterMs
+  const errorType = chunk.errorType ?? meta?.errorType
+  const requestId = chunk.requestId ?? meta?.requestId
+  const rawText = chunk.rawText ?? meta?.rawText
+  const status = chunk.status ?? meta?.status
+  return {
+    message,
+    ...(chunk.code !== undefined ? { code: chunk.code } : {}),
+    ...(chunk.rawEvent !== undefined ? { rawEvent: chunk.rawEvent } : {}),
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+    ...(errorType !== undefined ? { errorType } : {}),
+    ...(requestId !== undefined ? { requestId } : {}),
+    ...(rawText !== undefined ? { rawText } : {}),
+    ...(typeof status === 'number' && Number.isFinite(status)
+      ? { status }
+      : {}),
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -1301,13 +1352,7 @@ class TextEngine<
   // but unvalidated payload from the structured-output.complete chunk).
   private validatedStructuredOutput: unknown = undefined
   private hasValidatedStructuredOutput = false
-  private finalizationError: {
-    message: string
-    code?: string
-    cause?: unknown
-    /** Full model text, when a structured-output parse failed (#1485). */
-    rawText?: string
-  } | null = null
+  private finalizationError: FinalizationError | null = null
   private combinedCompleteEmitted = false
   private readonly finalStructuredOutput?: {
     jsonSchema: JSONSchema
@@ -1560,12 +1605,7 @@ class TextEngine<
   }
 
   /** Returns the recorded finalization error, if any. */
-  getFinalizationError(): {
-    message: string
-    code?: string
-    cause?: unknown
-    rawText?: string
-  } | null {
+  getFinalizationError(): FinalizationError | null {
     return this.finalizationError
   }
 
@@ -1606,24 +1646,7 @@ class TextEngine<
     this.terminalHookCalled = true
 
     if (this.finalizationError) {
-      const errForHook = new Error(
-        this.finalizationError.message,
-        this.finalizationError.cause !== undefined
-          ? { cause: this.finalizationError.cause }
-          : undefined,
-      )
-      if (this.finalizationError.code !== undefined) {
-        Object.defineProperty(errForHook, 'code', {
-          value: this.finalizationError.code,
-          enumerable: true,
-        })
-      }
-      if (this.finalizationError.rawText !== undefined) {
-        Object.defineProperty(errForHook, 'rawText', {
-          value: this.finalizationError.rawText,
-          enumerable: true,
-        })
-      }
+      const errForHook = errorFromRunDetails(this.finalizationError)
       yield* this.runWhileYielding(
         this.middlewareRunner.runOnError(this.middlewareCtx, {
           error: errForHook,
@@ -2866,11 +2889,10 @@ class TextEngine<
   ): void {
     this.earlyTermination = true
     if (this.finalizationError === null) {
-      const message = chunk.message || 'Run failed'
-      this.finalizationError = {
-        message,
-        ...(chunk.code !== undefined ? { code: chunk.code } : {}),
-      }
+      this.finalizationError = finalizationErrorFromRunError(
+        chunk,
+        chunk.message || 'Run failed',
+      )
     }
   }
 
@@ -4528,7 +4550,7 @@ class TextEngine<
       this.middlewareCtx.context,
       this.toolAbortSignal,
       this.toolResumeState(),
-      undefined,
+      this.params.toolExecution,
       this.params.repairToolInput,
       this.toolCapabilities(),
       this.toolInputNormalizer(tools),
@@ -4964,7 +4986,31 @@ class TextEngine<
         byId.set(toolCallId, toolCall)
       }
     }
-    return pending
+    const ordered: Array<ToolCall> = []
+    const seen = new Set<string>()
+    for (const message of this.messages) {
+      if (message.role !== 'assistant' || !message.toolCalls) continue
+      for (const toolCall of message.toolCalls) {
+        const found = byId.get(toolCall.id)
+        if (!found || seen.has(toolCall.id)) continue
+        ordered.push(found)
+        seen.add(toolCall.id)
+      }
+    }
+    for (const toolCall of pending) {
+      if (seen.has(toolCall.id)) continue
+      ordered.push(toolCall)
+      seen.add(toolCall.id)
+    }
+    // Sequential mode emitted only the waiting prefix. Reconstruct that set
+    // so later unissued client and approval calls are not in this batch.
+    return toolCallsBeforeSequentialWait(
+      ordered,
+      this.tools,
+      this.params.toolExecution,
+      resume,
+      this.collectClientState().approvals,
+    )
   }
 
   private createSyntheticFinishedEvent(
@@ -5510,8 +5556,7 @@ class TextEngine<
           // can carry the provider's error body as `rawEvent` (#1005).
           const cause = fallbackAdapterError ?? chunk.rawEvent
           this.finalizationError = {
-            message: chunk.message,
-            ...(chunk.code ? { code: chunk.code } : {}),
+            ...finalizationErrorFromRunError(chunk, chunk.message),
             ...(cause !== undefined ? { cause } : {}),
             ...(rawText ? { rawText } : {}),
           }
@@ -5828,6 +5873,7 @@ class TextEngine<
     const clientRequests: Array<ClientToolRequest> = []
     // Prefer resume-aware reconstruction so client-tool outputs already written
     // into history for UI still validate against the resume batch.
+    // Sequential mode keeps this list to the interrupts the last pass emitted.
     const pendingToolCalls = this.getToolCallsForEphemeralResume(config.resume)
     const resumeInterruptIds = new Set(
       config.resume?.map((entry) => entry.interruptId),
@@ -6016,9 +6062,9 @@ class TextEngine<
       if (policy.toolResume === 'stop') {
         this.earlyTermination = true
       } else if (policy.toolResume === 'cancel') {
-        for (const request of pendingToolCalls) {
-          if (this.resumeDeniedToolResults.has(request.id)) continue
-          this.resumeCancelledToolCallIds.add(request.id)
+        for (const toolCall of this.getPendingToolCallsFromMessages()) {
+          if (this.resumeDeniedToolResults.has(toolCall.id)) continue
+          this.resumeCancelledToolCallIds.add(toolCall.id)
         }
       }
     }
@@ -6986,18 +7032,44 @@ function runStreamingText(
 }
 
 /**
- * MCP tools for one run. When the run is stopped during discovery, it returns
- * no tools: the engine then ends the run through its abort path, so middleware
- * gets `onAbort`. Other discovery errors still throw.
+ * MCP tools + optional resources/prompts for one run. When the run is stopped
+ * during discovery, it returns no tools: the engine then ends the run through
+ * its abort path, so middleware gets `onAbort`. Other discovery errors still
+ * throw.
  */
-async function discoverMcpTools(
+async function applyMcpToTextOptions(
   mcpManager: MCPManager,
+  textOptions: {
+    tools?: ReadonlyArray<any>
+    messages?: ReadonlyArray<any>
+  },
   signal: AbortSignal | undefined,
-) {
+): Promise<void> {
+  let mcpTools
   try {
-    return await mcpManager.discover(signal)
+    mcpTools = await mcpManager.discover(signal)
   } catch (error) {
-    if (signal?.aborted) return []
+    if (signal?.aborted) return
+    throw error
+  }
+  if (mcpTools.length > 0) {
+    ;(textOptions as { tools?: Array<any> }).tools = [
+      ...(textOptions.tools ?? []),
+      ...mcpTools,
+    ]
+  }
+
+  try {
+    const context = await mcpManager.resolveContext(signal)
+    if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
+      ;(textOptions as { messages?: Array<any> }).messages =
+        mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
+    }
+  } catch (error) {
+    if (signal?.aborted) return
+    // discover() already disposed on its own failures; resolveContext does not.
+    // Never let dispose mask the resolveContext failure.
+    await mcpManager.dispose().catch(() => {})
     throw error
   }
 }
@@ -7019,13 +7091,11 @@ async function* runChatEngine(
   const logger = resolveDebugOption(debug)
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   const engine = new TextEngine(
     {
@@ -7638,6 +7708,27 @@ function runNonStreamingText(
 }
 
 /**
+ * Compose the engine's null-widening undo with the adapter's own structured
+ * output normalization. The engine owns the schema's null-widening map; the
+ * adapter owns provider-specific wire rewrites (for example records sent as
+ * key/value lists). Running both here covers the standalone finalization path
+ * and the native combined path, where the engine parses the text.
+ */
+function createStructuredOutputNormalizer(
+  adapter: AnyTextAdapter,
+  jsonSchema: JSONSchema,
+  nullWideningMap: NullWideningMap | undefined,
+): (data: unknown) => unknown {
+  const adapterNormalize = adapter.normalizeStructuredOutput
+  return (data) => {
+    const unwidened = undoNullWidening(data, nullWideningMap)
+    return adapterNormalize
+      ? adapterNormalize.call(adapter, unwidened, jsonSchema)
+      : unwidened
+  }
+}
+
+/**
  * Run agentic structured output:
  * 1. Execute the full agentic loop (with tools)
  * 2. Once complete, call adapter.structuredOutput with the conversation context
@@ -7679,11 +7770,15 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   // Un-widening runs in the engine the moment the structured output is
   // captured (`finalStructuredOutput.normalize`), so it applies uniformly to
-  // every adapter and to both stream modes — the engine is the only layer
-  // holding the schema's `nullWideningMap`. Validation then runs on the
-  // already-normalized data, so `validate` is a plain Standard Schema parse.
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  // every adapter and to both stream modes. The adapter then restores any
+  // provider-specific wire rewrites from its own schema conversion. Validation
+  // runs on the already-normalized data, so `validate` is a plain Standard
+  // Schema parse.
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // Validation runs INSIDE the engine (per spec §7.3) so validation failures
   // route through the engine's terminal-hook chooser as `onError`. We pass a
@@ -7704,13 +7799,11 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
     adapter.combinedStructuredOutputSource?.(options.modelOptions) ?? 'text'
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   const engine = new TextEngine(
     {
@@ -7745,25 +7838,7 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   const finalizationError = engine.getFinalizationError()
   if (finalizationError) {
-    const err = new Error(
-      finalizationError.message,
-      finalizationError.cause !== undefined
-        ? { cause: finalizationError.cause }
-        : undefined,
-    )
-    if (finalizationError.code !== undefined) {
-      Object.defineProperty(err, 'code', {
-        value: finalizationError.code,
-        enumerable: true,
-      })
-    }
-    if (finalizationError.rawText !== undefined) {
-      Object.defineProperty(err, 'rawText', {
-        value: finalizationError.rawText,
-        enumerable: true,
-      })
-    }
-    throw err
+    throw errorFromRunDetails(finalizationError)
   }
 
   // If a validator ran, return the validated value (typed by InferSchemaType
@@ -7820,9 +7895,9 @@ function readStructuredOutputCompleteValue(
  *
  * `onAdapterError`, when provided, is invoked with the raw error from
  * `adapter.structuredOutput` before the synthesized RUN_ERROR is yielded.
- * The engine uses this to preserve the original error (stack, cause, custom
- * properties like provider `status`/`code`) as `finalizationError.cause`,
- * because the RUN_ERROR wire shape only carries `message` and `code`.
+ * The engine uses this to preserve the original error (stack and cause) as
+ * `finalizationError.cause`. The synthesized `RUN_ERROR` also carries the
+ * provider code, raw body, `retryAfterMs`, and HTTP `status`.
  */
 async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
@@ -7860,7 +7935,10 @@ async function* fallbackStructuredOutputStream(
     const parseFailed =
       error instanceof SyntaxError ||
       (error instanceof Error && error.cause instanceof SyntaxError)
-    const code = parseFailed ? 'structured-output-parse-failed' : undefined
+    const payload = toRunErrorPayload(error, message)
+    const code = parseFailed ? 'structured-output-parse-failed' : payload.code
+    const rawEvent = toRunErrorRawEvent(error)
+    const retryAfterMs = toRetryAfterMs(error)
     const usage = readErrorUsage(error)
     yield {
       type: EventType.RUN_ERROR,
@@ -7869,9 +7947,12 @@ async function* fallbackStructuredOutputStream(
       model,
       timestamp: Date.now(),
       message,
-      ...(code ? { code } : {}),
+      ...(code !== undefined ? { code } : {}),
+      ...(rawEvent !== undefined ? { rawEvent } : {}),
+      ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      ...toRunErrorDetails(error),
       ...(usage ? { usage } : {}),
-      error: { message, ...(code ? { code } : {}) },
+      error: { message, ...(code !== undefined ? { code } : {}) },
     }
     return
   }
@@ -7954,7 +8035,7 @@ async function* fallbackStructuredOutputStream(
 function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   options: RuntimeTextActivityOptions<AnyTextAdapter, TSchema, true>,
 ): StructuredOutputStream<InferSchemaType<TSchema>> {
-  const { outputSchema } = options
+  const { adapter, outputSchema } = options
 
   if (!outputSchema) {
     throw new Error('outputSchema is required for streaming structured output')
@@ -7970,8 +8051,11 @@ function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   if (!jsonSchema) {
     throw new Error('Failed to convert output schema to JSON Schema')
   }
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // The implementation generator yields the broader internal type
   // (`StreamChunk | StructuredOutputCompleteEvent<T>`) so middleware and
@@ -8073,13 +8157,11 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     : undefined
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
   // callers). TextEngine handles the conversion uniformly.

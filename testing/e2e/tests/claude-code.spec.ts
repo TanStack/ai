@@ -1,10 +1,11 @@
 /**
- * Gated live smoke test for the Claude Code harness adapter.
+ * End-to-end tests for the Claude Code harness adapter.
  *
  * The standard e2e matrix mocks providers with aimock via per-test
  * `X-Test-Id` header isolation. Claude Code spawns its bundled runtime as a
  * subprocess, so that isolation can't be injected — this adapter is excluded
- * from the matrix and covered here instead, gated behind CLAUDE_CODE_E2E.
+ * from the matrix. The argv test uses a fake CLI. Live smoke tests are gated
+ * behind CLAUDE_CODE_E2E.
  *
  * Run with:
  *   CLAUDE_CODE_E2E=1 ANTHROPIC_API_KEY=sk-... \
@@ -13,6 +14,8 @@
  * (A local `claude login` works in place of ANTHROPIC_API_KEY.)
  */
 import { expect, test } from '@playwright/test'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { chat } from '@tanstack/ai'
 import { claudeCodeText } from '@tanstack/ai-claude-code'
 import { defineSandbox, withSandbox } from '@tanstack/ai-sandbox'
@@ -40,6 +43,56 @@ const sandbox = defineSandbox({
   },
   lifecycle: { reuse: 'none', snapshot: 'none', destroyOnComplete: true },
   fileEvents: false,
+})
+
+test('claude-code preserves a spaced executable path and explicit CLI arguments', async ({}, testInfo) => {
+  test.skip(process.platform === 'win32', 'The fake CLI uses a POSIX shebang')
+  const executable = testInfo.outputPath('fake claude')
+  await mkdir(dirname(executable), { recursive: true })
+  await writeFile(
+    executable,
+    [
+      '#!/usr/bin/env node',
+      'process.stdin.resume()',
+      'process.stdin.on("end", () => {',
+      'const args = process.argv.slice(2)',
+      'const text = JSON.stringify(args.slice(0, args.indexOf("-p")))',
+      'console.log(JSON.stringify({ type: "assistant", message: { id: "argv", content: [{ type: "text", text }] }, parent_tool_use_id: null }))',
+      'console.log(JSON.stringify({ type: "result", subtype: "success", result: text, usage: { input_tokens: 1, output_tokens: 1 } }))',
+      '})',
+    ].join('\n') + '\n',
+    { mode: 0o700 },
+  )
+
+  const settings = '{"env":{"CITY":"New York"}}'
+  const config = {
+    claudeExecutable: executable,
+    extraArgs: ['--settings', settings],
+    emitDiff: false,
+    authMode: 'host' as const,
+  }
+  const chunks: Array<StreamChunk> = []
+  for await (const chunk of chat({
+    adapter: claudeCodeText('haiku', config),
+    middleware: [withSandbox(sandbox)],
+    threadId: 'thread-claude-code-argv',
+    messages: [{ role: 'user', content: 'Report the CLI arguments.' }],
+  })) {
+    chunks.push(chunk)
+  }
+
+  expect(chunks.filter((chunk) => chunk.type === 'RUN_ERROR')).toEqual([])
+  const text = chunks
+    .filter((chunk) => chunk.type === 'TEXT_MESSAGE_CONTENT')
+    .map((chunk) => chunk.delta)
+    .join('')
+  expect(JSON.parse(text)).toEqual([
+    '--settings',
+    settings,
+    '--setting-sources',
+    'project',
+  ])
+  expect(chunks.some((chunk) => chunk.type === 'RUN_FINISHED')).toBe(true)
 })
 
 test.describe('claude-code harness (gated live smoke)', () => {

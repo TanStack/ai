@@ -233,6 +233,7 @@ New wire shape:
 {
   "threadId": "thread-...",
   "runId": "run-...",
+  "protocolVersion": "1.0",
   "state": {},
   "messages": [...],
   "tools": [...],

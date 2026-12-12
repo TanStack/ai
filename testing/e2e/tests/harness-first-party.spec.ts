@@ -113,6 +113,17 @@ test.describe('harness first-party plugins', () => {
     )
   })
 
+  test('projectInstructions(): a write in a folder gets its instruction file', async ({
+    request,
+    testId,
+  }) => {
+    const body = await runScenario(request, 'instructions-write', testId)
+    expect(body.text).toBe('Wrote the test.')
+    expect(body.writeResult).toContain(
+      'Instructions from src/AGENTS.md:\nTests in src use vitest.',
+    )
+  })
+
   test('title(): the first turn names the session in the session index', async ({
     request,
     testId,
@@ -121,6 +132,15 @@ test.describe('harness first-party plugins', () => {
       text: 'Here is a plan for Rome.',
       title: 'Trip to Rome',
       failures: [],
+    })
+  })
+
+  test('title(): keeps a title that the user set while the title call ran', async ({
+    request,
+    testId,
+  }) => {
+    expect(await runScenario(request, 'title-rename', testId)).toEqual({
+      title: 'My Rome plan',
     })
   })
 

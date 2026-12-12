@@ -185,6 +185,28 @@ export type OpenAIModelInputModalitiesByName = {
 } satisfies AnthropicModelInputModalitiesByName`)
   })
 
+  it('writes the tool-capabilities row into the runtime map', () => {
+    const stub = `${STUB}
+export const ANTHROPIC_MODEL_TOOLS: Readonly<
+  Record<string, ReadonlyArray<string>>
+> = {
+  [FOO.id]: FOO.supports.tools,
+} satisfies AnthropicChatModelToolCapabilitiesByName
+`
+    const result = applyChatModelCatalogInserts(stub, ANTHROPIC_CONFIG, [
+      {
+        constName: 'CLAUDE_FABLE_5_1',
+        providerOptionsEntry: 'AnthropicSamplingOptions',
+        hasMaxOutputTokens: true,
+      },
+    ])
+
+    expect(result).toContain(`> = {
+  [FOO.id]: FOO.supports.tools,
+  [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.tools,
+} satisfies AnthropicChatModelToolCapabilitiesByName`)
+  })
+
   it('adds a reasoning model to the reasoning map', () => {
     const stub = `export const OPENAI_CHAT_MODELS = [
   FOO.name,

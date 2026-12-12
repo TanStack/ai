@@ -159,3 +159,16 @@ export type {
 
 // Export provider usage types
 export type { OpenRouterProviderUsageDetails } from './usage'
+
+export {
+  OpenRouterEmbeddingAdapter,
+  createOpenRouterEmbedding,
+  openRouterEmbedding,
+} from './adapters/embedding'
+export type { OpenRouterEmbeddingConfig } from './adapters/embedding'
+export { OPENROUTER_EMBEDDING_MODELS } from './embedding/embedding-provider-options'
+export type {
+  KnownOpenRouterEmbeddingModel,
+  OpenRouterEmbeddingModel,
+  OpenRouterEmbeddingProviderOptions,
+} from './embedding/embedding-provider-options'

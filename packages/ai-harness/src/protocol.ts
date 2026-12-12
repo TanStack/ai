@@ -127,6 +127,14 @@ function isMessageContent(value: unknown) {
   )
 }
 
+/** Client input or control frame validation error (HTTP 400 / invalid_frame). */
+export class BadRequestError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BadRequestError'
+  }
+}
+
 /** Check the shape of a client input. Throws with a short reason. */
 export function parseHarnessInput(value: unknown): HarnessInput {
   if (
@@ -134,7 +142,7 @@ export function parseHarnessInput(value: unknown): HarnessInput {
     typeof value.op !== 'string' ||
     !INPUT_OPS.has(value.op)
   ) {
-    throw new Error('Invalid input: expected { op } with a known op.')
+    throw new BadRequestError('Invalid input: expected { op } with a known op.')
   }
   const needsMessage =
     value.op === 'prompt' ||
@@ -142,7 +150,7 @@ export function parseHarnessInput(value: unknown): HarnessInput {
     value.op === 'followUp' ||
     value.op === 'agentMessage'
   if (needsMessage && !isMessageContent(value.message)) {
-    throw new Error(
+    throw new BadRequestError(
       `Invalid input: ${value.op} needs a message: text, or content parts.`,
     )
   }
@@ -151,16 +159,20 @@ export function parseHarnessInput(value: unknown): HarnessInput {
     value.as !== undefined &&
     value.as !== 'operator'
   ) {
-    throw new Error("Invalid input: the as of prompt must be 'operator'.")
+    throw new BadRequestError(
+      "Invalid input: the as of prompt must be 'operator'.",
+    )
   }
   if (value.op === 'resolve' && !Array.isArray(value.resume)) {
-    throw new Error('Invalid input: resolve needs a resume array.')
+    throw new BadRequestError('Invalid input: resolve needs a resume array.')
   }
   if (value.op === 'agent' && typeof value.agent !== 'string') {
-    throw new Error('Invalid input: agent needs an agent name.')
+    throw new BadRequestError('Invalid input: agent needs an agent name.')
   }
   if (value.op === 'agentMessage' && typeof value.operationId !== 'string') {
-    throw new Error('Invalid input: agentMessage needs an operationId.')
+    throw new BadRequestError(
+      'Invalid input: agentMessage needs an operationId.',
+    )
   }
   if (
     value.op === 'agentMessage' &&
@@ -173,16 +185,16 @@ export function parseHarnessInput(value: unknown): HarnessInput {
     )
   }
   if (value.op === 'command' && typeof value.name !== 'string') {
-    throw new Error('Invalid input: command needs a name.')
+    throw new BadRequestError('Invalid input: command needs a name.')
   }
   if (value.op === 'answer' && typeof value.questionId !== 'string') {
-    throw new Error('Invalid input: answer needs a questionId.')
+    throw new BadRequestError('Invalid input: answer needs a questionId.')
   }
   if (value.op === 'config' && typeof value.key !== 'string') {
-    throw new Error('Invalid input: config needs a key.')
+    throw new BadRequestError('Invalid input: config needs a key.')
   }
   if (value.op === 'tool' && typeof value.name !== 'string') {
-    throw new Error('Invalid input: tool needs a name.')
+    throw new BadRequestError('Invalid input: tool needs a name.')
   }
   const isRecords =
     Array.isArray(value.records) &&
@@ -191,43 +203,49 @@ export function parseHarnessInput(value: unknown): HarnessInput {
       (record) => isRecord(record) && typeof record.type === 'string',
     )
   if (value.op === 'append' && !isRecords) {
-    throw new Error(
+    throw new BadRequestError(
       'Invalid input: append needs records, each with a string type.',
     )
   }
   const namesInput = value.op === 'cancelInput' || value.op === 'setDelivery'
   if (namesInput && typeof value.inputId !== 'string') {
-    throw new Error(`Invalid input: ${value.op} needs an inputId.`)
+    throw new BadRequestError(`Invalid input: ${value.op} needs an inputId.`)
   }
   const isDelivery = value.delivery === 'steer' || value.delivery === 'queue'
   if (value.op === 'setDelivery' && !isDelivery) {
-    throw new Error("Invalid input: setDelivery needs 'steer' or 'queue'.")
+    throw new BadRequestError(
+      "Invalid input: setDelivery needs 'steer' or 'queue'.",
+    )
   }
   // The session checks each field, and answers a bad one with a receipt.
   if (value.op === 'configure' && !isRecord(value.settings)) {
-    throw new Error('Invalid input: configure needs a settings object.')
+    throw new BadRequestError(
+      'Invalid input: configure needs a settings object.',
+    )
   }
   if (
     value.op === 'reset' &&
     value.note !== undefined &&
     typeof value.note !== 'string'
   ) {
-    throw new Error('Invalid input: the note of reset must be a string.')
+    throw new BadRequestError(
+      'Invalid input: the note of reset must be a string.',
+    )
   }
   if (value.op === 'revert' && typeof value.messageId !== 'string') {
-    throw new Error('Invalid input: revert needs a messageId.')
+    throw new BadRequestError('Invalid input: revert needs a messageId.')
   }
   if (
     value.op === 'background' &&
     value.toolCallId !== undefined &&
     typeof value.toolCallId !== 'string'
   ) {
-    throw new Error(
+    throw new BadRequestError(
       'Invalid input: the toolCallId of background must be a string.',
     )
   }
   if (value.inputId !== undefined && typeof value.inputId !== 'string') {
-    throw new Error('Invalid input: inputId must be a string.')
+    throw new BadRequestError('Invalid input: inputId must be a string.')
   }
   // A client sends user messages only. An assistant or tool message from a
   // client could fake an answer or a tool result in the model context.
@@ -240,7 +258,7 @@ export function parseHarnessInput(value: unknown): HarnessInput {
     value.ephemeral !== undefined &&
     !(Array.isArray(value.ephemeral) && value.ephemeral.every(isUserMessage))
   ) {
-    throw new Error(
+    throw new BadRequestError(
       'Invalid input: ephemeral must be an array of user messages.',
     )
   }
@@ -256,13 +274,13 @@ export function parseHarnessInput(value: unknown): HarnessInput {
 /** Parse one text frame from a client. Throws with a short reason. */
 export function parseControlFrame(data: string): ControlFrame {
   const value: unknown = JSON.parse(data)
-  if (!isRecord(value)) throw new Error('Invalid frame.')
+  if (!isRecord(value)) throw new BadRequestError('Invalid frame.')
   if (
     value.type === 'harness.subscribe' &&
     typeof value.threadId === 'string'
   ) {
     if (value.v !== undefined && typeof value.v !== 'number') {
-      throw new Error('Invalid frame: v must be a number.')
+      throw new BadRequestError('Invalid frame: v must be a number.')
     }
     return {
       type: 'harness.subscribe',
@@ -284,7 +302,7 @@ export function parseControlFrame(data: string): ControlFrame {
     }
   }
   if (value.type === 'harness.snapshot') return { type: 'harness.snapshot' }
-  throw new Error('Invalid frame: unknown type.')
+  throw new BadRequestError('Invalid frame: unknown type.')
 }
 
 /**

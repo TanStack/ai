@@ -35,6 +35,12 @@ export type {
 
 const DEFAULT_NAME = 'openai-compatible'
 
+export {
+  openaiCompatibleEmbedding,
+  OpenAICompatibleEmbeddingAdapter,
+  type OpenAICompatibleEmbeddingConfig,
+} from './embedding'
+
 /**
  * The options argument of an adapter that a factory makes.
  * ponytail: the cast is safe because the levels and `TReasoning` come from the
