@@ -1003,7 +1003,7 @@
           "label": "Text-to-Speech",
           "to": "media/text-to-speech",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "Transcription",
@@ -1891,19 +1891,19 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "Google Vertex AI",
           "to": "adapters/vertex",
           "addedAt": "2026-08-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "Ollama",

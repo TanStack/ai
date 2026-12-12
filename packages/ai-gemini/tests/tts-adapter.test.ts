@@ -18,7 +18,8 @@ vi.mock('../src/client', () => {
     }
   }
   return {
-    createGoogleGenAI: () => new GoogleGenAI(),
+    createGoogleGenAI: (options: { vertexai?: boolean }) =>
+      Object.assign(new GoogleGenAI(), { vertexai: options.vertexai === true }),
   }
 })
 
@@ -165,6 +166,100 @@ describe('Gemini TTS Adapter', () => {
     ).toHaveLength(2)
     // multi-speaker path must not set single-speaker voiceConfig
     expect(args.config.speechConfig.voiceConfig).toBeUndefined()
+  })
+
+  it('sends only a non-empty speechMetadata.style on the text part', async () => {
+    mockGenerateContent.mockResolvedValue({
+      candidates: [
+        {
+          content: {
+            parts: [{ inlineData: { mimeType: 'audio/wav', data: 'B' } }],
+          },
+        },
+      ],
+    })
+    const adapter = createGeminiSpeech('gemini-3.8-flash-tts', 'key')
+    const withExtraField = { style: 'whispered, nervous', speaker: 'Joe' }
+
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter,
+      text: 'Hi',
+      modelOptions: { speechMetadata: withExtraField },
+    })
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter,
+      text: 'Hi',
+      modelOptions: { speechMetadata: { style: '' } },
+    })
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter,
+      text: 'Hi',
+      modelOptions: { speechMetadata: {} },
+    })
+    await generateSpeech({ threadId: 'thread-1', adapter, text: 'Hi' })
+
+    const parts = mockGenerateContent.mock.calls.map(
+      ([args]) => args.contents[0].parts,
+    )
+    expect(parts).toStrictEqual([
+      [{ text: 'Hi', speechMetadata: { style: 'whispered, nervous' } }],
+      [{ text: 'Hi' }],
+      [{ text: 'Hi' }],
+      [{ text: 'Hi' }],
+    ])
+  })
+
+  it('rejects speechMetadata.style on Vertex AI before the request', async () => {
+    const adapter = new GeminiTTSAdapter(
+      { vertexai: true },
+      'gemini-3.8-flash-tts',
+    )
+
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter,
+        text: 'Hi',
+        modelOptions: { speechMetadata: { style: 'calm' } },
+      }),
+    ).rejects.toThrow(
+      'speechMetadata.style is not supported on Vertex AI or Gemini Enterprise yet',
+    )
+    expect(mockGenerateContent).not.toHaveBeenCalled()
+
+    mockGenerateContent.mockResolvedValueOnce({
+      candidates: [
+        {
+          content: {
+            parts: [{ inlineData: { mimeType: 'audio/wav', data: 'B' } }],
+          },
+        },
+      ],
+    })
+    await generateSpeech({ threadId: 'thread-1', adapter, text: 'Hi' })
+    expect(mockGenerateContent).toHaveBeenCalledOnce()
+  })
+
+  it('rejects systemInstruction on the Gemini 3.8 TTS models before the request', async () => {
+    for (const model of [
+      'gemini-3.8-flash-tts',
+      'gemini-3.8-flash-lite-tts',
+    ] as const) {
+      await expect(
+        generateSpeech({
+          threadId: 'thread-1',
+          adapter: createGeminiSpeech(model, 'key'),
+          text: 'Hi',
+          modelOptions: { systemInstruction: 'Speak calmly' },
+        }),
+      ).rejects.toThrow(
+        `Gemini TTS model "${model}" does not support systemInstruction. Put the delivery style in modelOptions.speechMetadata.style.`,
+      )
+    }
+    expect(mockGenerateContent).not.toHaveBeenCalled()
   })
 
   it('honors TTSOptions.voice as a fallback for the prebuilt voice', async () => {
@@ -466,6 +561,45 @@ describe('Gemini TTS Adapter', () => {
           ],
         }),
       ).rejects.toThrow(/at most 2 distinct voices per request; received 3/)
+      expect(mockGenerateContent).not.toHaveBeenCalled()
+    })
+
+    it('rejects dialogue on the Gemini 3.8 TTS models before the request', async () => {
+      for (const model of [
+        'gemini-3.8-flash-tts',
+        'gemini-3.8-flash-lite-tts',
+      ] as const) {
+        const adapter = createGeminiSpeech(model, 'key')
+        expect(adapter.capabilities).toEqual({})
+
+        // No `maxSpeakers`, so the generateSpeech activity rejects `turns`.
+        await expect(
+          generateSpeech({
+            threadId: 'thread-1',
+            adapter,
+            turns: [{ text: 'hello', voice: 'Puck' }],
+          }),
+        ).rejects.toThrow('gemini cannot generate dialogue')
+        await expect(
+          generateSpeech({
+            threadId: 'thread-1',
+            adapter,
+            text: 'Joe: hello',
+            modelOptions: {
+              multiSpeakerVoiceConfig: {
+                speakerVoiceConfigs: [
+                  {
+                    speaker: 'Joe',
+                    voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } },
+                  },
+                ],
+              },
+            },
+          }),
+        ).rejects.toThrow(
+          `Gemini TTS model "${model}" does not support multiSpeakerVoiceConfig`,
+        )
+      }
       expect(mockGenerateContent).not.toHaveBeenCalled()
     })
 

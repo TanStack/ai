@@ -145,6 +145,7 @@ vertexVideo("veo-3.1-generate-preview", auth);
 ```
 
 - `vertexSpeech` and `vertexAudio` are experimental.
+- Vertex AI serves `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` in the `global`, `us`, and `eu` locations.
 - `vertexText` ignores [`wrapFetch`](../advanced/middleware#change-the-http-requests-of-a-call), because the `@google/genai` SDK does not take a custom fetch.
 
 ## Models and options

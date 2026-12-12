@@ -76,11 +76,25 @@ export interface GeminiTTSProviderOptions {
    * `[whispering]`, `[laughs]`, `[excited]` directly in the input text
    * to control delivery.
    *
+   * The Gemini 3.8 TTS models reject it. Use `speechMetadata.style`.
+   *
    * @example "Speak slowly and calmly, as if telling a bedtime story"
    * @example "Use an upbeat, enthusiastic tone with moderate pace"
    * @example "Speak with a British accent"
    */
   systemInstruction?: string
+
+  /**
+   * `style` tells the model how to say the whole text, in plain words.
+   * Google documents it for the Gemini 3.8 TTS models. On Vertex AI and
+   * Gemini Enterprise the adapter rejects it for now.
+   *
+   * @example { style: 'whispered, nervous' }
+   * @see https://ai.google.dev/gemini-api/docs/speech-generation
+   */
+  speechMetadata?: {
+    style?: string
+  }
 
   /**
    * Language code hint for the speech synthesis.
@@ -132,8 +146,9 @@ export class GeminiTTSAdapter<
 
   /**
    * Gemini multi-speaker TTS tops out at 2 voices, and reports no timings.
+   * The Gemini 3.8 TTS models take one voice in this adapter.
    */
-  override readonly capabilities: TTSCapabilities = { maxSpeakers: 2 }
+  override readonly capabilities: TTSCapabilities
 
   private readonly client: GeminiClient
 
@@ -142,6 +157,9 @@ export class GeminiTTSAdapter<
     model: TModel,
   ) {
     super(model, { ...config, defaultModelOptions })
+    this.capabilities = GEMINI_3_8_TTS_MODELS.has(model)
+      ? {}
+      : { maxSpeakers: 2 }
     this.client = createGeminiClient(config)
   }
 
@@ -160,6 +178,26 @@ export class GeminiTTSAdapter<
       provider: 'gemini',
       model,
     })
+
+    const style = modelOptions?.speechMetadata?.style
+    if (GEMINI_3_8_TTS_MODELS.has(model)) {
+      if (modelOptions?.multiSpeakerVoiceConfig) {
+        throw new Error(
+          `Gemini TTS model "${model}" does not support multiSpeakerVoiceConfig in this adapter yet. Use one voice, or use gemini-3.1-flash-tts-preview for a dialogue.`,
+        )
+      }
+      if (modelOptions?.systemInstruction) {
+        throw new Error(
+          `Gemini TTS model "${model}" does not support systemInstruction. Put the delivery style in modelOptions.speechMetadata.style.`,
+        )
+      }
+    }
+    // The SDK client of Vertex AI and Gemini Enterprise drops `speechMetadata`.
+    if (style && this.client.vertexai) {
+      throw new Error(
+        'speechMetadata.style is not supported on Vertex AI or Gemini Enterprise yet. Use the Gemini API with an API key for a speech style.',
+      )
+    }
 
     const speechConfig: SpeechConfig = {}
     // Gemini has no turn structure on the wire: speakers are named in the
@@ -220,7 +258,7 @@ export class GeminiTTSAdapter<
         contents: [
           {
             role: 'user',
-            parts: [{ text }],
+            parts: [{ text, ...(style && { speechMetadata: { style } }) }],
           },
         ],
         config: {
@@ -313,6 +351,13 @@ export class GeminiTTSAdapter<
     }
   }
 }
+
+// Gemini 3.8 TTS wants one part per dialogue turn and rejects systemInstruction.
+// ponytail: these models take one voice here until the adapter builds turn parts.
+const GEMINI_3_8_TTS_MODELS: ReadonlySet<string> = new Set<GeminiTTSModel>([
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+])
 
 /** Narrow a caller-supplied voice string to a known Gemini voice, or throw. */
 function toGeminiVoice(voice: string): GeminiTTSVoice {
