@@ -55,6 +55,7 @@ import {
 } from './model-sync/provider-supports'
 import type { SyncedProvider } from './model-sync/provider-supports'
 import {
+  anthropicReasoningShape,
   formatReasoningShape,
   openAIReasoningShape,
   reasoningShapeName,
@@ -163,6 +164,7 @@ const PROVIDER_MAP: Record<string, ProviderConfig> = {
     arrayRef: '.id',
     contextField: 'context_window',
     chatArrayName: 'ANTHROPIC_MODELS',
+    reasoningMapName: 'ANTHROPIC_REASONING',
     providerOptionsTypeName: 'AnthropicChatModelProviderOptionsByName',
     inputModalitiesTypeName: 'AnthropicModelInputModalitiesByName',
     toolCapabilitiesTypeName: 'AnthropicChatModelToolCapabilitiesByName',
@@ -269,8 +271,13 @@ function reasoningShapeFor(
   model: OpenRouterModel,
   config: ProviderConfig,
 ): ReasoningShape | undefined {
-  if (config.kind !== 'openai') return undefined
-  return openAIReasoningShape(model.reasoning?.supported_efforts)
+  if (config.kind === 'openai') {
+    return openAIReasoningShape(model.reasoning?.supported_efforts)
+  }
+  if (config.kind === 'anthropic') {
+    return anthropicReasoningShape(model.reasoning)
+  }
+  return undefined
 }
 
 function anthropicOptionsType(model: OpenRouterModel): string {
