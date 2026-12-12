@@ -1156,11 +1156,72 @@ export class OpenRouterResponsesTextAdapter<
         }
 
         // response.failed and response.incomplete are TERMINAL events.
+        // A response cut off by a known limit is a finished-but-capped
+        // answer, not a failure: end it like response.completed does for
+        // finishReason 'length' / 'content_filter', and recover text that
+        // arrived only on this event. Another reason, and response.failed,
+        // stay RUN_ERROR.
         if (
           chunk.type === 'response.failed' ||
           chunk.type === 'response.incomplete'
         ) {
+          const cappedFinishReason =
+            chunk.type === 'response.incomplete'
+              ? chunk.response?.incompleteDetails?.reason ===
+                'max_output_tokens'
+                ? ('length' as const)
+                : chunk.response?.incompleteDetails?.reason === 'content_filter'
+                  ? ('content_filter' as const)
+                  : undefined
+              : undefined
+
           yield* closeReasoning()
+
+          if (cappedFinishReason) {
+            const responseObj = chunk.response ?? {}
+            const outputItems = Array.isArray(responseObj.output)
+              ? responseObj.output
+              : []
+            const outputItemText = outputItems
+              .flatMap((item) =>
+                item.type === 'message' && Array.isArray(item.content)
+                  ? item.content
+                  : [],
+              )
+              .filter((part) => part.type === 'output_text')
+              .map((part) => part.text)
+              .join('')
+            const terminalText =
+              typeof responseObj.outputText === 'string' &&
+              responseObj.outputText.length > 0
+                ? responseObj.outputText
+                : outputItemText
+
+            if (accumulatedContent.length === 0 && terminalText.length > 0) {
+              if (!hasEmittedTextMessageStart) {
+                hasEmittedTextMessageStart = true
+                yield {
+                  type: EventType.TEXT_MESSAGE_START,
+                  messageId: aguiState.messageId,
+                  model: model || options.model,
+                  timestamp: Date.now(),
+                  role: 'assistant',
+                }
+              }
+
+              accumulatedContent = terminalText
+              hasStreamedContentDeltas = true
+              yield {
+                type: EventType.TEXT_MESSAGE_CONTENT,
+                messageId: aguiState.messageId,
+                model: model || options.model,
+                timestamp: Date.now(),
+                delta: terminalText,
+                content: accumulatedContent,
+              }
+            }
+          }
+
           if (hasEmittedTextMessageStart) {
             yield {
               type: EventType.TEXT_MESSAGE_END,
@@ -1170,6 +1231,29 @@ export class OpenRouterResponsesTextAdapter<
             }
             hasEmittedTextMessageStart = false
           }
+
+          if (cappedFinishReason) {
+            const usage = buildResponsesUsage(chunk.response?.usage)
+            yield {
+              type: EventType.RUN_FINISHED,
+              ...(responseId && { responseId }),
+              metadata: {
+                tanstack: {
+                  ...(responseId && { responseId }),
+                  ...(reportedModel && { model: reportedModel }),
+                },
+              },
+              runId: aguiState.runId,
+              threadId: aguiState.threadId,
+              model: model || options.model,
+              timestamp: Date.now(),
+              ...(usage && { usage }),
+              finishReason: cappedFinishReason,
+            }
+            runFinishedEmitted = true
+            return
+          }
+
           const errorMessage =
             chunk.response?.error?.message ||
             chunk.response?.incompleteDetails?.reason ||
