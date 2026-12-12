@@ -57,6 +57,8 @@ function fakePool(servers: Record<string, ServerInfo>): MCPClients {
     clients: {},
     tools: unreached('tools'),
     readResource: unreached('readResource'),
+    resources: unreached('resources'),
+    getPrompt: unreached('getPrompt'),
     getServers: () => servers,
     close: unreached('close'),
     [Symbol.asyncDispose]: unreached('asyncDispose'),

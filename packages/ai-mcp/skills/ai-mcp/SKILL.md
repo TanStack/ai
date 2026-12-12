@@ -982,7 +982,17 @@ const client = await createMCPClient({
   transport: { type: 'http', url: 'https://mcp.example.com/mcp' },
 })
 const resource = await client.readResource('file:///project/README.md')
-const parts = resource.contents.map(mcpResourceToContentPart)
+const parts = resource.contents.flatMap((block) => {
+  const part = mcpResourceToContentPart(block)
+  if (
+    part.type === 'text' ||
+    part.type === 'image' ||
+    part.type === 'document'
+  ) {
+    return [part]
+  }
+  return []
+})
 
 const stream = chat({
   adapter: openaiText('gpt-5.5'),
