@@ -3172,6 +3172,9 @@ export class StreamProcessor {
 
     const stepId = state.currentThinkingStepId ?? chunk.messageId
     if (!state.thinkingSteps.has(stepId)) {
+      if (state.currentSegmentText !== state.lastEmittedText) {
+        this.emitTextUpdateForMessage(messageId)
+      }
       state.thinkingSteps.set(stepId, '')
       state.thinkingStepOrder.push(stepId)
       state.currentThinkingStepId = stepId
@@ -3188,6 +3191,14 @@ export class StreamProcessor {
       nextThinking,
       state.thinkingStepSignatures.get(stepId),
     )
+    if (
+      state.currentSegmentText !== '' &&
+      this.messages.find((m) => m.id === messageId)?.parts.at(-1)?.type !==
+        'text'
+    ) {
+      state.currentSegmentText = ''
+      state.lastEmittedText = ''
+    }
     this.emitMessagesChange()
 
     this.events.onThinkingUpdate?.(messageId, stepId, nextThinking)

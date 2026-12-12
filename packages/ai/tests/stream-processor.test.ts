@@ -6545,6 +6545,196 @@ describe('StreamProcessor', () => {
       // No crash = success
       expect(processor.getMessages()).toBeDefined()
     })
+
+    it('starts a fresh text segment when a new thinking part interleaves with text', () => {
+      const processor = new StreamProcessor()
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Plan A',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('First. ', 'msg-1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-2' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-2',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-2',
+          delta: 'Check B',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-2' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-2' }),
+      )
+      processor.processChunk(ev.textContent('Second.', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.role === 'assistant')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'thinking', content: 'Plan A' },
+        { type: 'text', content: 'First. ' },
+        { type: 'thinking', content: 'Check B' },
+        { type: 'text', content: 'Second.' },
+      ])
+      expect(processor.getState().content).toBe('First. Second.')
+    })
+
+    it('flushes buffered text before appending an interleaved thinking part', () => {
+      const processor = new StreamProcessor({
+        chunkStrategy: {
+          shouldEmit: (_chunk, accumulated) => accumulated.includes('\n'),
+        },
+      })
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('Buffered', 'msg-1'))
+      // Not flushed yet because there is no newline
+      expect(
+        processor.getMessages().find((m) => m.id === 'msg-1')?.parts,
+      ).toEqual([])
+
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Check',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(ev.textContent('After\n', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.role === 'assistant')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'text', content: 'Buffered' },
+        { type: 'thinking', content: 'Check' },
+        { type: 'text', content: 'After\n' },
+      ])
+      expect(processor.getState().content).toBe('BufferedAfter\n')
+    })
+
+    it('does not reset the open text segment on an empty reasoning lifecycle', () => {
+      const processor = new StreamProcessor()
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('First. ', 'msg-1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-empty' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-empty',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-empty' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-empty' }),
+      )
+      processor.processChunk(ev.textContent('Second.', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.role === 'assistant')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'text', content: 'First. Second.' },
+      ])
+    })
+
+    it('preserves trailing text segment when reasoning adopts an earlier hydrated thinking part', () => {
+      const processor = new StreamProcessor({
+        initialMessages: [
+          {
+            id: 'msg-1',
+            role: 'assistant',
+            parts: [
+              { type: 'thinking', content: 'Plan ' },
+              { type: 'text', content: 'First. ' },
+            ],
+            createdAt: new Date(),
+          },
+        ],
+      })
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.textContent('More. ', 'msg-1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Plan A',
+        }),
+      )
+      processor.processChunk(ev.textContent('Second.', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.id === 'msg-1')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'thinking', content: 'Plan A' },
+        { type: 'text', content: 'First. More. Second.' },
+      ])
+    })
   })
 
   describe('ACTIVITY_SNAPSHOT and ACTIVITY_DELTA', () => {
