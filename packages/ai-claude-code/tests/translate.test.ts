@@ -315,6 +315,68 @@ describe('translateSdkStream', () => {
     expect(start).toMatchObject({ toolCallName: 'lookup_user' })
   })
 
+  it('surfaces a Skill body Claude Code adds as a CUSTOM claude-code.synthetic-message event after its tool result', async () => {
+    const body = [
+      {
+        type: 'text',
+        text: 'Base directory for this skill: /repo/.claude/skills/probe\n\nFollow the probe.\n',
+      },
+    ]
+    const chunks = await collect([
+      init,
+      assistantTool('toolu_skill', 'Skill', { skill: 'probe' }),
+      toolResult('toolu_skill', 'Launching skill: probe'),
+      {
+        type: 'user',
+        message: { role: 'user', content: body },
+        parent_tool_use_id: null,
+        isSynthetic: true,
+      },
+      resultSuccess,
+    ])
+
+    const resultIndex = chunks.findIndex((c) => c.type === 'TOOL_CALL_RESULT')
+    const synthetic = chunks.findIndex(
+      (c) => c.type === 'CUSTOM' && c.name === 'claude-code.synthetic-message',
+    )
+    expect(synthetic).toBe(resultIndex + 1)
+    expect(chunks[synthetic]).toMatchObject({
+      value: { content: body },
+    })
+    expect(chunks.filter((c) => c.type === 'TOOL_CALL_RESULT')).toHaveLength(1)
+  })
+
+  it('yields the tool results of a synthetic message before its CUSTOM event', async () => {
+    const content = [
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_read',
+        content: 'file text',
+      },
+      { type: 'text', text: 'A note Claude Code added.' },
+    ]
+    const chunks = await collect([
+      init,
+      assistantTool('toolu_read', 'Read', { file_path: '/repo/a.md' }),
+      {
+        type: 'user',
+        message: { role: 'user', content },
+        parent_tool_use_id: null,
+        isSynthetic: true,
+      },
+      resultSuccess,
+    ])
+
+    const types = chunks
+      .filter((c) => c.type === 'TOOL_CALL_RESULT' || c.type === 'CUSTOM')
+      .map((c) => (c.type === 'CUSTOM' ? c.name : c.type))
+    expect(types).toEqual([
+      'claude-code.session-id',
+      'TOOL_CALL_RESULT',
+      'claude-code.synthetic-message',
+    ])
+  })
+
   it('marks errored tool results with state output-error', async () => {
     const chunks = await collect([
       init,

@@ -4,7 +4,11 @@ import {
   structuredOutputCompleteChunk,
   structuredOutputStartChunk,
 } from '@tanstack/ai/adapter-internals'
-import type { AdapterYieldChunk, TokenUsage } from '@tanstack/ai'
+import type {
+  AdapterYieldChunk,
+  ClaudeCodeSyntheticMessageEvent,
+  TokenUsage,
+} from '@tanstack/ai'
 import type {
   AgentSdkMessage,
   SdkAssistantMessage,
@@ -13,11 +17,20 @@ import type {
   SdkResultMessage,
   SdkToolResultContent,
   SdkUsage,
+  SdkUserContentBlock,
   SdkUserMessage,
 } from './sdk-types'
 
 /** Name of the CUSTOM event carrying the Claude Code session id. */
 export const SESSION_ID_EVENT = 'claude-code.session-id'
+
+/**
+ * Name of the CUSTOM event carrying a message Claude Code added to the
+ * conversation itself (`isSynthetic` in its stream), such as the body of a
+ * Skill the model loaded. The model reads it, so it belongs in any record of
+ * the run.
+ */
+export const SYNTHETIC_MESSAGE_EVENT = 'claude-code.synthetic-message'
 
 /** Server name used for bridged TanStack tools (model sees `mcp__tanstack__<name>`). */
 export const BRIDGED_MCP_SERVER_NAME = 'tanstack'
@@ -409,7 +422,22 @@ export async function* translateSdkStream(
 
   function* handleUser(message: SdkUserMessage): Generator<AdapterYieldChunk> {
     const content = message.message.content
-    if (typeof content === 'string') return
+    if (typeof content !== 'string') yield* handleToolResults(content)
+    if (message.isSynthetic === true) {
+      const value: ClaudeCodeSyntheticMessageEvent['value'] = { content }
+      yield {
+        type: EventType.CUSTOM,
+        model,
+        timestamp: now(),
+        name: SYNTHETIC_MESSAGE_EVENT,
+        value,
+      }
+    }
+  }
+
+  function* handleToolResults(
+    content: Array<SdkUserContentBlock>,
+  ): Generator<AdapterYieldChunk> {
     for (const block of content) {
       if (block.type !== 'tool_result') continue
       const toolResult = block as {

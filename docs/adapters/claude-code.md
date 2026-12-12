@@ -162,6 +162,34 @@ Ask it "Fix the failing test in utils.test.ts". You see the agent's text, plus a
 
 To learn more about sandboxes, see [Sandboxes](../sandbox/overview).
 
+## Record the text Claude Code adds
+
+Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. It comes after the `TOOL_CALL_RESULT` of the Skill call and before the model's next output. The event does not name the call, and events from bridged tools can come between the result and the event.
+
+The value of the event has one field, `content`: the message as Claude Code sent it. It is a string or an array of content blocks.
+
+The event goes to the client with the other custom events, as tool results do. To record it, read it in a middleware:
+
+```ts
+import type { ChatMiddleware } from "@tanstack/ai";
+
+const recordSkillText: ChatMiddleware = {
+  name: "record-skill-text",
+  onChunk: (_ctx, chunk) => {
+    if (
+      chunk.type === "CUSTOM" &&
+      chunk.name === "claude-code.synthetic-message"
+    ) {
+      console.log(chunk.value.content);
+    }
+  },
+};
+```
+
+Add `recordSkillText` to `middleware`, after `withSandbox(sandbox)`. Your log now has the text of each Skill the model loaded.
+
+Do not drop the event in a run with `durability`. A takeover translates the journal again and compares it with the stored log, so a log without the event diverges. See [Replay and divergence](../sandbox/takeover-advanced#replay-and-divergence).
+
 ## Resume a session
 
 Claude Code keeps its working context between turns: the files it read, the commands it ran, and what it found. The adapter sends the session id of each run as a custom event named `claude-code.session-id`. Send it back in `modelOptions.sessionId` to continue the session.

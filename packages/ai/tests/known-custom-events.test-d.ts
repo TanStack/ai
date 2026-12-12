@@ -22,6 +22,11 @@ function isSessionIdEvent(e: KnownCustomEvent): e is SessionIdEvent {
 if (isSessionIdEvent(ev)) {
   expectTypeOf(ev.value).toEqualTypeOf<{ sessionId: string }>()
 }
+if (ev.name === 'claude-code.synthetic-message') {
+  expectTypeOf(ev.value.content).toEqualTypeOf<
+    string | Array<{ type: string; [key: string]: unknown }>
+  >()
+}
 
 async function narrowsOnRealStream(stream: ChatStream) {
   for await (const chunk of stream) {

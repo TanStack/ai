@@ -9,6 +9,7 @@ export { CLAUDE_CODE_MODELS } from './model-meta'
 export type { ClaudeCodeModel, KnownClaudeCodeModel } from './model-meta'
 export {
   SESSION_ID_EVENT,
+  SYNTHETIC_MESSAGE_EVENT,
   BRIDGED_MCP_SERVER_NAME,
   translateSdkStream,
   stripMcpPrefix,
