@@ -190,6 +190,34 @@ describe('Anthropic per-model chat modelOptions gating', () => {
       })
     })
 
+    it('takes reasoning off through max, but no token budget', () => {
+      chat({
+        threadId: 'thread-1',
+        adapter: anthropicText('claude-sonnet-5-5'),
+        messages: [{ role: 'user', content: 'hi' }],
+        reasoning: 'off',
+      })
+      chat({
+        threadId: 'thread-1',
+        adapter: anthropicText('claude-sonnet-5-5'),
+        messages: [{ role: 'user', content: 'hi' }],
+        reasoning: { level: 'off', summary: false },
+      })
+      chat({
+        threadId: 'thread-1',
+        adapter: anthropicText('claude-sonnet-5-5'),
+        messages: [{ role: 'user', content: 'hi' }],
+        reasoning: 'max',
+      })
+      chat({
+        threadId: 'thread-1',
+        adapter: anthropicText('claude-sonnet-5-5'),
+        messages: [{ role: 'user', content: 'hi' }],
+        // @ts-expect-error - budget_tokens thinking returns a 400 on claude-sonnet-5-5
+        reasoning: { level: 'high', budgetTokens: 2048 },
+      })
+    })
+
     it('rejects sampling parameters', () => {
       chat({
         threadId: 'thread-1',

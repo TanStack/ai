@@ -443,8 +443,9 @@ const COMPUTER_USE_BETAS = {
 /**
  * Computes the `betas` array for a Messages request. Unions:
  * - `interleaved-thinking-2025-05-14` when interleaved thinking is enabled,
- * - `thinking-binding-controls-2026-08-01` when thinking is on, so a
- *   rewritten prefix drops signed thinking blocks instead of failing,
+ * - `thinking-binding-controls-2026-08-01` when adaptive or budget thinking
+ *   is on, so a rewritten prefix drops signed thinking blocks instead of
+ *   failing (`between_tools` does not take this beta),
  * - `code-execution-2025-08-25` when a `code_execution` tool is present,
  * - `skills-2025-10-02` when that tool carries skills,
  * - the `computer-use-*` beta of a single `computer` tool version (the

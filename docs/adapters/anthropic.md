@@ -228,12 +228,12 @@ const stream = chat({
 
 What goes to Anthropic:
 
-- `off` sends `thinking: { type: "disabled" }` on the models with `off` in the table below. On a model without `off`, such as `claude-fable-5`, the types reject it. At run time, it moves to the lowest level that the model has.
+- `off` sends `thinking: { type: "disabled" }` for every model in the table except `claude-sonnet-5-5`. On a model without `off`, such as `claude-fable-5`, the types reject it. At run time, the level moves to the lowest level that the model has.
 - On `claude-sonnet-5-5`, `off` sends `thinking: { type: "between_tools" }` and no effort. Claude does not think before it answers. Updates that it writes between tool calls can still come back as thinking. The adapter sends no `display` with it, so `summary` has no effect.
 - Claude 4.6 and later get adaptive thinking and `output_config.effort`. With an `outputSchema`, the adapter adds `output_config.format` next to the effort.
 - Budget models get `thinking: { type: "enabled", budget_tokens }`. The level picks the budget, or you set it with `budgetTokens`. If `max_tokens` is below the budget, the adapter raises it.
-- `summary: false` sends `display: "omitted"`, so the thinking text does not stream.
-- When thinking is on, the adapter sends `thinking.block_binding` set to `drop_block`, plus the `thinking-binding-controls-2026-08-01` beta. If the history before a signed thinking block is different, Anthropic removes that block.
+- `summary: false` sends `display: "omitted"` on adaptive thinking, so the thinking text does not stream.
+- When adaptive thinking or budget thinking is on, the adapter sends `thinking.block_binding` set to `drop_block`, plus the `thinking-binding-controls-2026-08-01` beta. If the history before a signed thinking block is different, Anthropic removes that block.
 
 The levels of each model:
 
@@ -245,6 +245,8 @@ The levels of each model:
 | `claude-opus-4-6`, `claude-sonnet-4-6` | `low`, `medium`, `high`, `max` | yes |
 | `claude-opus-4-5` | `low`, `medium`, `high` | yes |
 | `claude-haiku-4-5`, `claude-sonnet-4-5` | `off` to `high` | yes |
+
+On `claude-sonnet-5-5`, `reasoning: "off"` sends `thinking: { type: "between_tools" }`. The model does no extended thinking before the answer. Notes between tool calls still arrive as `thinking` blocks. The request sets only `type` on that object. It does not send the `thinking-binding-controls-2026-08-01` header. `summary: false` does not change this request.
 
 A budget model with `budgetTokens`:
 

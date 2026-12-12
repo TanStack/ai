@@ -1879,7 +1879,7 @@
           "label": "Anthropic",
           "to": "adapters/anthropic",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Anthropic: Advanced",
