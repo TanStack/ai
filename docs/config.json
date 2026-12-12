@@ -2039,7 +2039,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-12"
         },
         {
           "label": "OpenAI-Compatible: Advanced",

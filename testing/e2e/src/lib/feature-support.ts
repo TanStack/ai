@@ -466,6 +466,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // already mocks for openai. Drop this entry if the first run has no fixture.
   'image-gen': new Set([
     'openai',
+    'openai-compatible',
     'grok',
     'byteplus',
     'vercel-gateway',
