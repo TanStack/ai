@@ -5,6 +5,7 @@ import {
   createOpenaiVideo,
 } from '@tanstack/ai-openai'
 import type { OpenAITranscriptionModel } from '@tanstack/ai-openai'
+import { openaiCompatibleImage } from '@tanstack/ai-openai/compatible'
 import {
   createGeminiAudio,
   createGeminiImage,
@@ -100,6 +101,12 @@ export function createImageAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    'openai-compatible': () =>
+      openaiCompatibleImage('custom-image-model', {
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
     openai: () =>
       createOpenaiImage('gpt-image-1', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),

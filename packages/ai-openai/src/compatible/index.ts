@@ -41,6 +41,12 @@ export {
   type OpenAICompatibleEmbeddingConfig,
 } from './embedding'
 
+export {
+  openaiCompatibleImage,
+  OpenAICompatibleImageAdapter,
+  type OpenAICompatibleImageConfig,
+} from './image'
+
 /**
  * The options argument of an adapter that a factory makes.
  * ponytail: the cast is safe because the levels and `TReasoning` come from the

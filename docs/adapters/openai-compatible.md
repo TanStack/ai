@@ -220,6 +220,45 @@ The adapter sends the entire batch in one request. Split large batches according
 
 When the provider omits token usage, `result.usage` is absent. See [Embeddings](../embeddings) for the result format and middleware.
 
+## Image generation
+
+Call `openaiCompatibleImage` with your server's image model ID, then pass the adapter to `generateImage()`.
+The server must expose `POST {baseURL}/images/generations`. Chat support alone does not provide this endpoint.
+
+Run this on your server, with an image model loaded at the configured endpoint:
+
+```typescript
+import { generateImage } from "@tanstack/ai";
+import { openaiCompatibleImage } from "@tanstack/ai-openai/compatible";
+
+const result = await generateImage({
+  adapter: openaiCompatibleImage("custom-image-model", {
+    baseURL: "http://localhost:8000/v1",
+    apiKey: "local",
+  }),
+  prompt: "A watercolor painting of a guitar",
+  threadId: "guitar-image",
+  numberOfImages: 1,
+  size: "1024x1024",
+  modelOptions: { response_format: "b64_json" },
+});
+
+for (const image of result.images) {
+  console.log(image.b64Json ?? image.url);
+}
+```
+
+Replace `custom-image-model` with the model ID from your server. Any string ID works.
+
+- `prompt` accepts a string or text parts. Image, audio, and video prompt parts are unsupported.
+- `numberOfImages` maps to `n`. Omitted fields, including `size` and `quality`, use the server defaults.
+- `modelOptions` passes provider-specific fields through. The adapter controls `model` and `prompt`; explicit activity fields override conflicting provider fields.
+- The configuration accepts `fetch`, `defaultHeaders`, and `defaultModelOptions`, like the embedding adapter.
+- `abortSignal` and `timeout` on `generateImage()` cancel the provider request.
+
+Base64 responses appear as `images[].b64Json`; URL responses appear as `images[].url`.
+The result preserves `revised_prompt` as `revisedPrompt` and rejects responses that contain no images.
+
 ## LiteLLM proxy
 
 [LiteLLM](https://github.com/BerriAI/litellm) is a self-hosted gateway. It gives one OpenAI Chat Completions endpoint for 100+ providers (OpenAI, Anthropic, Google, Azure, AWS Bedrock, Mistral, Groq, and more). Point `openaiCompatible` at your proxy (default `http://localhost:4000/v1`). Pick a provider with the `provider/model` names of LiteLLM:
