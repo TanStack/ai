@@ -446,6 +446,11 @@ export interface SessionDependencies {
   storeLogId: string
   /** The `promptCache` of `host.open()`. It overrides the harness value. */
   promptCache?: PromptCacheOptions
+  /**
+   * Secret values to scrub from the first moment, besides credentials.
+   * See `secrets` of `host.open`.
+   */
+  secrets?: unknown
   /** Gets each event the session publishes, after the feed has it. */
   onEvent: (event: StreamChunk) => void
   onClose: () => void

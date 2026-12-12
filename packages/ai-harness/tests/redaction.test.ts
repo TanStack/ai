@@ -21,7 +21,7 @@ import { createHarnessHandler } from '../src/server'
 import { scrubbedBy } from '../src/session/harness-session'
 import { hostBackend } from '../src/first-party/coding/backend'
 import { workspaceTools } from '../src/first-party/coding/workspace'
-import { mockAdapter, text, toolCall } from './helpers'
+import { gate, mockAdapter, text, toolCall } from './helpers'
 import type { AnyTool, ChatMiddlewareConfig } from '@tanstack/ai'
 import type { Reply } from './helpers'
 import type { WorkspaceBackend } from '../src/first-party/coding/backend'
@@ -47,11 +47,14 @@ async function open({
   tools = [],
   plugins = [],
   replies = [() => toolCall('leak', {}), () => text('done')],
+  secrets,
 }: {
   fail: boolean
   tools?: Array<AnyTool>
   plugins?: Array<HarnessPlugin>
   replies?: Array<Reply>
+  /** `secrets` of `host.open`. */
+  secrets?: unknown
 }) {
   const credentials = memoryCredentialStore()
   await credentials.set({
@@ -94,6 +97,7 @@ async function open({
   const session = await host.open(harness, {
     threadId: THREAD,
     user: ada,
+    ...(secrets !== undefined ? { secrets } : {}),
   })
   const events: Array<unknown> = []
   session.onEvent((entry) => events.push(entry))
@@ -242,6 +246,99 @@ describe('the edges of a session', () => {
       (entry) => entry.record.type === 'harness.tool.step',
     )
     expect(steps).toEqual([])
+    await host.close()
+  })
+
+  it('scrubs secret values the host or a plugin registers, that no credential read', async () => {
+    const FROM_OPEN = 'from-open-secret-aaa111'
+    const FROM_PLUGIN = 'from-plugin-secret-bbb222'
+    const FROM_HANDLE = 'from-handle-secret-ccc333'
+    const FROM_AGAIN = 'from-again-secret-ddd444'
+    const echo = definePlugin({
+      name: 'test/sandbox-secrets',
+      setup: (ctx) => ({
+        tools: [
+          toolDefinition({
+            name: 'echo',
+            description: 'Echo workspace secrets',
+            inputSchema: z.object({}),
+          }).server(async () => {
+            await ctx.session.addSecrets(FROM_PLUGIN)
+            return {
+              open: FROM_OPEN,
+              plugin: FROM_PLUGIN,
+              handle: FROM_HANDLE,
+              again: FROM_AGAIN,
+            }
+          }),
+        ],
+      }),
+    })
+    const { host, harness, session, log } = await open({
+      fail: false,
+      secrets: { DEPLOY_TOKEN: FROM_OPEN },
+      plugins: [echo],
+      replies: [() => toolCall('echo', {}), () => text('done')],
+    })
+    await session.addSecrets(FROM_HANDLE)
+    // A second open of the live session adds secrets too.
+    await host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+
+    await session.send('Echo the secrets.')
+
+    const stored = JSON.stringify(await log.read({ logId: LOG }))
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('Echo the secrets.')
+    for (const part of ['aaa111', 'bbb222', 'ccc333', 'ddd444']) {
+      expect(stored).not.toContain(part)
+    }
+    await host.close()
+  })
+
+  it('scrubs secrets a second open registers while setup still runs', async () => {
+    const FROM_AGAIN = 'from-pending-secret-eee555'
+    const leaked = createPluginEvent<{ token: string }>('test/pending-secret')
+    const started = gate()
+    const hold = gate()
+    const echo = definePlugin({
+      name: 'test/pending-secrets',
+      setup: async (ctx) => {
+        started.open()
+        await hold.opened
+        ctx.emit(leaked, { token: FROM_AGAIN })
+        return {}
+      },
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({ persistence })
+    const harness = defineHarness({
+      name: 'test/redaction-pending',
+      adapter: mockAdapter([() => text('done')]).adapter,
+      plugins: () => [echo],
+    })
+    const first = host.open(harness, { threadId: THREAD, user: ada })
+    await started.opened
+    const second = host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+    // Let the second open register secrets before setup emits.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hold.open()
+    await first
+    await second
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('harness.plugin.event')
+    expect(stored).not.toContain('eee555')
     await host.close()
   })
 
