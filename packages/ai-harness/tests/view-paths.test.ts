@@ -1515,4 +1515,189 @@ describe('session view dispose', () => {
     )
     expect(inputs).toEqual([])
   })
+
+  it('aborts startup describe and snapshot and skips transcript', async () => {
+    const holdDescribe = gate()
+    const holdSnapshot = gate()
+    let describeSignal: AbortSignal | undefined
+    let snapshotSignal: AbortSignal | undefined
+    let transcriptCalls = 0
+
+    const { view } = startView({
+      describe: async (options) => {
+        describeSignal = options?.signal
+        await holdDescribe.opened
+        return emptyDescription()
+      },
+      snapshot: async (options) => {
+        snapshotSignal = options?.signal
+        await holdSnapshot.opened
+        return sessionSnapshot()
+      },
+      transcript: async () => {
+        transcriptCalls += 1
+        return []
+      },
+    })
+
+    expect(describeSignal?.aborted).toBe(false)
+    expect(snapshotSignal?.aborted).toBe(false)
+    view.dispose()
+    expect(describeSignal?.aborted).toBe(true)
+    expect(snapshotSignal?.aborted).toBe(true)
+
+    holdSnapshot.open()
+    holdDescribe.open()
+    await view.ready
+    expect(transcriptCalls).toBe(0)
+  })
+
+  it('aborts startup transcript', async () => {
+    const started = gate()
+    const hold = gate()
+    let signal: AbortSignal | undefined
+
+    const { view } = startView({
+      transcript: async (options) => {
+        signal = options?.signal
+        started.open()
+        await hold.opened
+        return []
+      },
+    })
+
+    await started.opened
+    expect(signal?.aborted).toBe(false)
+    view.dispose()
+    expect(signal?.aborted).toBe(true)
+    hold.open()
+    await view.ready
+  })
+
+  it.each([
+    {
+      name: 'snapshot' as const,
+      first: custom(HARNESS_EVENTS.operationStarted, {
+        operationId: 'op-1',
+        kind: 'chat',
+      }),
+      second: custom(HARNESS_EVENTS.operationFinished, {
+        operationId: 'op-1',
+        status: 'finished',
+      }),
+    },
+    {
+      name: 'describe' as const,
+      first: custom(HARNESS_EVENTS.configChanged, {}),
+      second: custom(HARNESS_EVENTS.settingsChanged, {}),
+    },
+    {
+      name: 'transcript' as const,
+      first: custom(HARNESS_EVENTS.revert, {}),
+      second: custom(HARNESS_EVENTS.revert, {}),
+    },
+  ])(
+    'aborts coalesced $name refresh and skips queued rerun',
+    async ({ name, first, second }) => {
+      const started = gate()
+      const hold = gate()
+      let calls = 0
+      let signal: AbortSignal | undefined
+      const holdSecond = <T>(value: T) => {
+        return async (options?: { signal?: AbortSignal }) => {
+          calls += 1
+          if (calls === 1) return value
+          signal = options?.signal
+          started.open()
+          await hold.opened
+          return value
+        }
+      }
+
+      const { view, stream } = await openView({
+        ...(name === 'snapshot'
+          ? { snapshot: holdSecond(sessionSnapshot()) }
+          : {}),
+        ...(name === 'describe'
+          ? { describe: holdSecond(emptyDescription()) }
+          : {}),
+        ...(name === 'transcript' ? { transcript: holdSecond([]) } : {}),
+      })
+
+      stream.push(first)
+      await started.opened
+      // Second event queues a coalesced rerun while the first refresh is in flight.
+      stream.push(second)
+      await drain()
+      expect(signal?.aborted).toBe(false)
+
+      view.dispose()
+      expect(signal?.aborted).toBe(true)
+      hold.open()
+      await drain()
+      expect(calls).toBe(2)
+    },
+  )
+
+  it('aborts gap reload snapshot and skips transcript', async () => {
+    const started = gate()
+    const hold = gate()
+    const signals: Array<AbortSignal | undefined> = []
+    let snapshotCalls = 0
+    let transcriptCalls = 0
+
+    const { view, stream } = await openView({
+      snapshot: async (options) => {
+        snapshotCalls += 1
+        if (snapshotCalls === 1) return sessionSnapshot()
+        signals.push(options?.signal)
+        started.open()
+        await hold.opened
+        return sessionSnapshot()
+      },
+      transcript: async () => {
+        transcriptCalls += 1
+        return []
+      },
+    })
+
+    stream.push(custom(HARNESS_EVENTS.gap, { resumeAt: '5' }))
+    await started.opened
+    await drain()
+
+    expect(signals.length).toBeGreaterThan(0)
+    expect(signals.every((signal) => signal?.aborted === false)).toBe(true)
+
+    view.dispose()
+    expect(signals.every((signal) => signal?.aborted === true)).toBe(true)
+    hold.open()
+    await drain()
+    expect(transcriptCalls).toBe(1)
+  })
+
+  it('aborts gap reload transcript', async () => {
+    const started = gate()
+    const hold = gate()
+    let transcriptCalls = 0
+    let signal: AbortSignal | undefined
+
+    const { view, stream } = await openView({
+      transcript: async (options) => {
+        transcriptCalls += 1
+        if (transcriptCalls === 1) return []
+        signal = options?.signal
+        started.open()
+        await hold.opened
+        return []
+      },
+    })
+
+    stream.push(custom(HARNESS_EVENTS.gap, { resumeAt: '5' }))
+    await started.opened
+    expect(signal?.aborted).toBe(false)
+    view.dispose()
+    expect(signal?.aborted).toBe(true)
+    hold.open()
+    await drain()
+  })
 })

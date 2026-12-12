@@ -213,9 +213,15 @@ export interface SessionViewSource {
     signal?: AbortSignal
     onConnection?: (state: 'open' | 'reconnecting') => void
   }) => AsyncIterable<SessionEvent>
-  snapshot: () => SessionSnapshot | Promise<SessionSnapshot>
-  transcript: () => Promise<Array<ModelMessage>>
-  describe: () => SessionDescription | Promise<SessionDescription>
+  snapshot: (options?: {
+    signal?: AbortSignal
+  }) => SessionSnapshot | Promise<SessionSnapshot>
+  transcript: (options?: {
+    signal?: AbortSignal
+  }) => Promise<Array<ModelMessage>>
+  describe: (options?: {
+    signal?: AbortSignal
+  }) => SessionDescription | Promise<SessionDescription>
   /** A URL for a media file. Without it, media parts have no `url`. */
   mediaUrl?: (options: {
     id: string
@@ -925,16 +931,18 @@ export function createSessionView(source: SessionViewSource) {
   }
 
   const refreshSnapshot = coalesce(async () => {
+    if (disposed) return
     try {
-      const snapshot = await source.snapshot()
+      const snapshot = await source.snapshot({ signal: reader.signal })
       if (!disposed) takeSnapshot(snapshot)
     } catch (error) {
       fail(error)
     }
   })
   const refreshDescription = coalesce(async () => {
+    if (disposed) return
     try {
-      const description = await source.describe()
+      const description = await source.describe({ signal: reader.signal })
       if (!disposed) commit(applyDescription(get(), description))
     } catch (error) {
       fail(error)
@@ -971,8 +979,9 @@ export function createSessionView(source: SessionViewSource) {
 
   // A revert changes which saved messages show. The session is idle then.
   const refreshTranscript = coalesce(async () => {
+    if (disposed) return
     try {
-      const transcript = await source.transcript()
+      const transcript = await source.transcript({ signal: reader.signal })
       if (disposed) return
       const messages = messagesFromTranscript(transcript)
       commit({ ...get(), messages })
@@ -995,10 +1004,12 @@ export function createSessionView(source: SessionViewSource) {
    * parts that the transcript has are dropped by id.
    */
   const reload = async () => {
+    if (disposed) return
     try {
       // The snapshot before the transcript, as in `ready`.
-      const snapshot = await source.snapshot()
-      const transcript = await source.transcript()
+      const snapshot = await source.snapshot({ signal: reader.signal })
+      if (disposed) return
+      const transcript = await source.transcript({ signal: reader.signal })
       if (disposed) return
       // The activity events up to the snapshot cursor do not apply again
       // (see `replayed`), so the activities come from the snapshot.
@@ -1195,26 +1206,27 @@ export function createSessionView(source: SessionViewSource) {
   }
 
   const ready = (async () => {
-    const describing = promiseOf(() => source.describe()).catch(
-      (error: unknown) => {
-        fail(error)
-        return undefined
-      },
-    )
+    const describing = promiseOf(() =>
+      source.describe({ signal: reader.signal }),
+    ).catch((error: unknown) => {
+      fail(error)
+      return undefined
+    })
     // The snapshot before the transcript: a turn that ends between the two
     // reads is in the transcript, and `replayed` drops its events.
-    const snapshot = await promiseOf(() => source.snapshot()).catch(
-      (error: unknown) => {
-        fail(error)
-        return undefined
-      },
-    )
-    const transcript = await promiseOf(() => source.transcript()).catch(
-      (error: unknown) => {
-        fail(error)
-        return []
-      },
-    )
+    const snapshot = await promiseOf(() =>
+      source.snapshot({ signal: reader.signal }),
+    ).catch((error: unknown) => {
+      fail(error)
+      return undefined
+    })
+    if (disposed) return
+    const transcript = await promiseOf(() =>
+      source.transcript({ signal: reader.signal }),
+    ).catch((error: unknown) => {
+      fail(error)
+      return []
+    })
     const description = await describing
     if (disposed) return
     // History first, then anything a UI added before ready.
