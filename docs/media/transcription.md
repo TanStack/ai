@@ -192,7 +192,7 @@ console.log(result.text)
 `audio` accepts any of these:
 
 - A `File` or a `Blob`.
-- An `ArrayBuffer`.
+- An `ArrayBuffer` or `Uint8Array` (including Node.js `Buffer`).
 - A base64 string. The OpenAI, Groq, and Cartesia adapters treat plain base64 as `audio/mpeg`.
 - A data URL, such as `data:audio/webm;base64,...`. The type in the URL goes to the provider.
 
@@ -218,9 +218,11 @@ If you omit `language` for Cartesia, the request uses English and translates oth
 
 ## Common options
 
+For a server with an OpenAI-compatible `/audio/transcriptions` endpoint, use [`openaiCompatibleTranscription`](../adapters/openai-compatible#transcription). Pass its `baseURL` and `apiKey` explicitly.
+
 | Option | Type | Description |
 | --- | --- | --- |
-| `audio` | `string \| File \| Blob \| ArrayBuffer` | The audio to transcribe (required) |
+| `audio` | `string \| File \| Blob \| ArrayBuffer \| Uint8Array` | The audio to transcribe (required) |
 | `language` | `string` | The language in ISO-639-1 format, for example `"en"`, `"es"`, or `"ja"`. A correct language makes the result more accurate and faster. |
 | `prompt` | `string` | Words or names the model must expect, for example `"Technical terms: API, SDK, CLI"`. `gpt-4o-transcribe-diarize` and Cartesia do not support `prompt`. |
 | `responseFormat` | `'json' \| 'text' \| 'srt' \| 'verbose_json' \| 'vtt'` | The output format. `verbose_json` adds timestamps and segments. Cartesia accepts only `json` and `verbose_json`. For Cartesia, `verbose_json` returns word timestamps and does not return segments. |

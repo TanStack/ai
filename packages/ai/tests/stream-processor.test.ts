@@ -4,6 +4,7 @@ import {
   StreamProcessor,
   createReplayStream,
 } from '../src/activities/chat/stream/processor'
+import { defaultJSONParser } from '../src/activities/chat/stream/json-parser'
 import { chat } from '../src/activities/chat/index'
 import { EventType } from '../src/types'
 import {
@@ -1154,6 +1155,114 @@ describe('StreamProcessor', () => {
       const state = processor.getState()
       expect(state.content).toBe('')
       expect(state.finishReason).toBe('tool_calls')
+    })
+
+    it('defers default partial tool-argument parsing when parsedArguments is not read (#1963)', () => {
+      const parseSpy = vi.spyOn(defaultJSONParser, 'parse')
+      try {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.toolStart('tc-1', 'writeFile'))
+
+        const expected = { path: 'demo.txt', content: 'a'.repeat(2_000) }
+        const payload = JSON.stringify(expected)
+        for (let i = 0; i < payload.length; i += 10) {
+          processor.processChunk(ev.toolArgs('tc-1', payload.slice(i, i + 10)))
+        }
+
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        processor.processChunk(ev.toolEnd('tc-1', 'writeFile'))
+        processor.processChunk(ev.runFinished('tool_calls'))
+        processor.finalizeStream()
+
+        const tc = processor.getState().toolCalls.get('tc-1')
+        const part = processor
+          .getMessages()
+          .flatMap((m) => m.parts)
+          .find((p): p is ToolCallPart => p.type === 'tool-call')
+
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+        expect(part?.arguments).toBe(payload)
+        expect(part?.input).toEqual(expected)
+        expect(tc?.parsedArguments).toEqual(expected)
+      } finally {
+        parseSpy.mockRestore()
+      }
+    })
+
+    it('parses partial tool arguments on demand, caches across reads and metadata-only deltas, and clears on strict parse failure (#1963)', () => {
+      const parseSpy = vi.spyOn(defaultJSONParser, 'parse')
+      try {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.toolStart('tc-1', 'writeFile'))
+
+        // Held state record remains live across deltas without cloning.
+        const held = processor.getState().toolCalls.get('tc-1')!
+        expect(held.parsedArguments).toBeUndefined()
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        // Metadata-only delta before any argument text does not trigger a parse.
+        processor.processChunk(
+          chunk(EventType.TOOL_CALL_ARGS, {
+            toolCallId: 'tc-1',
+            delta: '',
+            metadata: { sig: 'first' },
+          }),
+        )
+        expect(held.parsedArguments).toBeUndefined()
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        // Streaming delta defers parsing until read.
+        processor.processChunk(
+          ev.toolArgs('tc-1', '{"path":"a.ts","body":"hel'),
+        )
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        // First read parses once; repeated reads and metadata-only deltas reuse cache.
+        expect(held.parsedArguments).toEqual({ path: 'a.ts', body: 'hel' })
+        expect(parseSpy).toHaveBeenCalledTimes(1)
+        expect(
+          processor.getState().toolCalls.get('tc-1')?.parsedArguments,
+        ).toEqual({ path: 'a.ts', body: 'hel' })
+        processor.processChunk(
+          chunk(EventType.TOOL_CALL_ARGS, {
+            toolCallId: 'tc-1',
+            delta: '',
+            metadata: { sig: 'second' },
+          }),
+        )
+        expect(held.parsedArguments).toEqual({ path: 'a.ts', body: 'hel' })
+        expect(parseSpy).toHaveBeenCalledTimes(1)
+
+        // Next non-empty delta invalidates cache and re-parses on next read.
+        processor.processChunk(ev.toolArgs('tc-1', 'lo'))
+        expect(parseSpy).toHaveBeenCalledTimes(1)
+        expect(held.parsedArguments).toEqual({ path: 'a.ts', body: 'hello' })
+        expect(parseSpy).toHaveBeenCalledTimes(2)
+
+        // Completing truncated JSON fails strict JSON.parse and clears parsedArguments.
+        processor.processChunk(ev.toolEnd('tc-1', 'writeFile'))
+        processor.processChunk(ev.runFinished('stop'))
+        processor.finalizeStream()
+
+        const part = processor
+          .getMessages()
+          .flatMap((m) => m.parts)
+          .find((p): p is ToolCallPart => p.type === 'tool-call')
+        expect(part?.arguments).toBe('{"path":"a.ts","body":"hello')
+        expect(part?.input).toBeUndefined()
+        expect(held.parsedArguments).toBeUndefined()
+        expect(
+          processor.getState().toolCalls.get('tc-1')?.parsedArguments,
+        ).toBeUndefined()
+        expect(parseSpy).toHaveBeenCalledTimes(2)
+      } finally {
+        parseSpy.mockRestore()
+      }
     })
 
     it('should handle text then tool call', () => {

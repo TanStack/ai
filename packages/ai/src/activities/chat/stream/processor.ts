@@ -252,6 +252,8 @@ export class StreamProcessor {
   private readonly chunkStrategy: ChunkStrategy
   private readonly events: StreamProcessorEvents
   private readonly jsonParser: { parse: (jsonString: string) => any }
+  private readonly hasCustomJsonParser: boolean
+  private readonly dirtyToolCallArgs = new WeakSet<InternalToolCallState>()
   private recordingEnabled: boolean
 
   // Message state
@@ -326,6 +328,7 @@ export class StreamProcessor {
     this.chunkStrategy = options.chunkStrategy || new ImmediateStrategy()
     this.events = options.events || {}
     this.jsonParser = options.jsonParser || defaultJSONParser
+    this.hasCustomJsonParser = options.jsonParser !== undefined
     this.recordingEnabled = options.recording ?? false
 
     // Initialize with provided messages
@@ -2567,12 +2570,24 @@ export class StreamProcessor {
       // (e.g. Gemini's thoughtSignature).
       const chunkMetadata = chunk.metadata
 
+      const { dirtyToolCallArgs, jsonParser } = this
+      let parsedArguments: unknown = undefined
       const newToolCall: InternalToolCallState = {
         id: chunk.toolCallId,
         name: toolName,
         arguments: '',
         state: initialState,
-        parsedArguments: undefined,
+        get parsedArguments() {
+          if (dirtyToolCallArgs.has(newToolCall)) {
+            parsedArguments = jsonParser.parse(newToolCall.arguments)
+            dirtyToolCallArgs.delete(newToolCall)
+          }
+          return parsedArguments
+        },
+        set parsedArguments(value: unknown) {
+          parsedArguments = value
+          dirtyToolCallArgs.delete(newToolCall)
+        },
         index: state.toolCalls.size,
         ...(chunkMetadata !== undefined && { metadata: chunkMetadata }),
       }
@@ -2609,7 +2624,8 @@ export class StreamProcessor {
    *
    * Appends the delta to the tool call's accumulated arguments string.
    * Transitions state from awaiting-input → input-streaming on first non-empty delta.
-   * Attempts partial JSON parse on each update for UI preview.
+   * Defers partial JSON parsing for the default parser until parsedArguments is read;
+   * custom jsonParsers still parse eagerly on each update.
    *
    * If toolCallId is not found in the Map (no preceding TOOL_CALL_START),
    * this event is silently dropped.
@@ -2652,10 +2668,15 @@ export class StreamProcessor {
       existingToolCall.state = 'input-streaming'
     }
 
-    // Try to parse the updated arguments
-    existingToolCall.parsedArguments = this.jsonParser.parse(
-      existingToolCall.arguments,
-    )
+    // Eagerly parse for custom parsers to preserve callback timing/side effects;
+    // defer the default partial parser until parsedArguments is actually read.
+    if (this.hasCustomJsonParser) {
+      existingToolCall.parsedArguments = this.jsonParser.parse(
+        existingToolCall.arguments,
+      )
+    } else if (chunk.delta) {
+      this.dirtyToolCallArgs.add(existingToolCall)
+    }
 
     // Update UIMessage
     this.messages = updateToolCallPart(this.messages, messageId, {
