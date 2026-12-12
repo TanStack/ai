@@ -348,6 +348,7 @@ export type {
   AfterToolCallInfo,
   IterationInfo,
   ToolPhaseCompleteInfo,
+  SubagentUsageInfo,
   UsageInfo,
   FinishInfo,
   AbortInfo,

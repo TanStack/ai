@@ -306,6 +306,55 @@ When a resume answers an interrupt from an agent tool call, the middleware conte
 
 On a routed turn where a child runs and main does not, the middleware of the parent does not run. Only `withPersistence` records that turn. A turn where main runs, including a handoff, runs the middleware of the parent as usual.
 
+### Count the usage of the children
+
+Add `onSubagentUsage` to the middleware of the parent. It runs one time for each child that an agent tool call started, when that child ends.
+
+```ts
+import { chat, defineAgent } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+import type { ChatMiddleware } from '@tanstack/ai'
+
+const researcher = defineAgent({
+  name: 'researcher',
+  description: 'Looks up facts',
+  run: (ctx) => ctx.chat({ adapter: openaiText('gpt-6.1-sol') }),
+})
+
+let totalTokens = 0
+const countTokens: ChatMiddleware = {
+  name: 'count-tokens',
+  // The model calls of the parent.
+  onUsage: (_ctx, usage) => {
+    totalTokens += usage.totalTokens
+  },
+  // The model calls of each child, and of the children it started.
+  onSubagentUsage: (_ctx, { name, usage }) => {
+    totalTokens += usage.totalTokens
+    console.log(`${name} used ${usage.totalTokens} tokens`)
+  },
+}
+
+const stream = chat({
+  adapter: openaiText('gpt-6.1-sol'),
+  messages: [{ role: 'user', content: 'Find three facts about squids' }],
+  threadId: 'squid-chat',
+  subagents: { agents: [researcher] },
+  middleware: [countTokens],
+})
+```
+
+The two hooks do not overlap:
+
+- `onUsage` gets the usage of each model call of the parent. It does not get the usage of a child.
+- `onSubagentUsage` gets `subagentRunId`, `name`, and the summed `usage` of one child run.
+
+To count the usage from the stream, add the `usage` of every parent `RUN_FINISHED`:
+
+- A run has one `RUN_FINISHED` for each model call. Each one holds the usage of that step only. The last one is not a total.
+- The usage of a child is on the `RUN_FINISHED` of the step that called it.
+- On that chunk, `usage` is an array with one entry for each model call, in the AG-UI format (`inputTokens`, `outputTokens`). On a step without a child, `usage` is one object (`promptTokens`, `completionTokens`).
+
 ## Run a child from code
 
 A server job can run an agent with no parent chat turn. If the job must read a pause or the token counts, pass a sink.
