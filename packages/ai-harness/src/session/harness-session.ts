@@ -749,6 +749,26 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
     }
   }
 
+  /** Merges the stopped turn's overrides under any recovery decision overrides. */
+  protected resolveInterruptedExtras(
+    inputId: string,
+    decided: TurnOverrides | undefined,
+  ) {
+    const base = this.interrupted?.overrides
+      ? loggedExtras(this.interrupted.overrides)
+      : {}
+    const recovered = this.recoveredExtras(inputId, decided)
+    const hasOverrides =
+      base.overrides !== undefined || recovered.overrides !== undefined
+    return {
+      ...base,
+      ...recovered,
+      ...(hasOverrides
+        ? { overrides: { ...base.overrides, ...recovered.overrides } }
+        : {}),
+    }
+  }
+
   /** The recovery decision for `input`: the hook's, or `decision`. */
   protected async recoverDecision(
     writer: LogWriter,
@@ -1161,7 +1181,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }
@@ -1460,7 +1480,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }

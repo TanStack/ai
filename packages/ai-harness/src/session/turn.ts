@@ -43,6 +43,7 @@ import {
   resetCut,
   contextPromptCall,
   ephemeralCall,
+  namedOverrides,
   turnEphemeral,
   acceptedKinds,
   TIMEOUT_REASON,
@@ -1393,6 +1394,7 @@ export abstract class SessionTurn<
               const handoff = handoffs?.take()
               // Pending before a client sees RUN_FINISHED, so a resolve sent
               // at once is accepted.
+              const named = namedOverrides(turn)
               await this.keepInterrupted(operation, {
                 runId: operation.id,
                 interrupts,
@@ -1402,6 +1404,7 @@ export abstract class SessionTurn<
                 ...(turn.context !== undefined
                   ? { context: turn.context }
                   : {}),
+                ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
               })
             }
             if (
@@ -1933,6 +1936,7 @@ export abstract class SessionTurn<
     if (isResumeRefused && turn.answers) {
       await this.keepInterrupted(operation, turn.answers)
     }
+    const named = namedOverrides(turn)
     const observedInterrupts =
       interrupts && interrupts.length > 0
         ? {
@@ -1943,6 +1947,7 @@ export abstract class SessionTurn<
             interrupts,
             ...storedUser(sender),
             ...(turn.context !== undefined ? { context: turn.context } : {}),
+            ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
           }
         : undefined
     // Each resumed item whose tool ran is used up, even when the turn fails

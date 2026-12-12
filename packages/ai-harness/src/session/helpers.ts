@@ -268,7 +268,7 @@ export function turnRecords(inputId: string, extras: TurnExtras) {
  * The JSON parts of `extras`, and the names of the overrides that are not
  * JSON.
  */
-function namedOverrides(extras: TurnExtras) {
+export function namedOverrides(extras: TurnExtras) {
   const { overrides, systemPreamble, ephemeral, outputSchema } = extras
   const liveOnly = [
     ...(overrides?.adapter !== undefined ? ['adapter' as const] : []),
