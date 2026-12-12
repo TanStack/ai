@@ -1,0 +1,10 @@
+{
+  "fixtures": [
+    {
+      "match": { "userMessage": "[openrouter-early-eof] say hello" },
+      "response": { "content": "half a sentence" },
+      "chunkSize": 64,
+      "truncateAfterChunks": 1
+    }
+  ]
+}
