@@ -55,6 +55,7 @@ import {
 } from './model-sync/provider-supports'
 import type { SyncedProvider } from './model-sync/provider-supports'
 import {
+  anthropicReasoningShape,
   formatReasoningShape,
   openAIReasoningShape,
   reasoningShapeName,
@@ -114,6 +115,12 @@ interface ProviderConfig {
    * added to it, with their `reasoning` field.
    */
   reasoningMapName?: string
+  /**
+   * Runtime set of models that reject `temperature`, `top_p` and `top_k`.
+   * The text adapter drops those keys for them. New Anthropic ids that list
+   * no sampling parameter are inserted here.
+   */
+  samplingRejectingSetName?: string
   /** Provider key for conservative supports generation */
   kind: SyncedProvider
   /** Valid input modality types for this provider's ModelMeta interface */
@@ -163,6 +170,8 @@ const PROVIDER_MAP: Record<string, ProviderConfig> = {
     arrayRef: '.id',
     contextField: 'context_window',
     chatArrayName: 'ANTHROPIC_MODELS',
+    reasoningMapName: 'ANTHROPIC_REASONING',
+    samplingRejectingSetName: 'ANTHROPIC_MODELS_REJECTING_SAMPLING',
     providerOptionsTypeName: 'AnthropicChatModelProviderOptionsByName',
     inputModalitiesTypeName: 'AnthropicModelInputModalitiesByName',
     toolCapabilitiesTypeName: 'AnthropicChatModelToolCapabilitiesByName',
@@ -269,8 +278,13 @@ function reasoningShapeFor(
   model: OpenRouterModel,
   config: ProviderConfig,
 ): ReasoningShape | undefined {
-  if (config.kind !== 'openai') return undefined
-  return openAIReasoningShape(model.reasoning?.supported_efforts)
+  if (config.kind === 'openai') {
+    return openAIReasoningShape(model.reasoning?.supported_efforts)
+  }
+  if (config.kind === 'anthropic') {
+    return anthropicReasoningShape(model.reasoning)
+  }
+  return undefined
 }
 
 function anthropicOptionsType(model: OpenRouterModel): string {
@@ -714,6 +728,7 @@ async function main() {
         maxOutputTokensMapName: config.maxOutputTokensMapName,
         combinedToolsAndSchemaSetName: config.combinedToolsAndSchemaSetName,
         reasoningMapName: config.reasoningMapName,
+        samplingRejectingSetName: config.samplingRejectingSetName,
         providerOptionsIsMappedType: config.providerOptionsIsMappedType,
       },
       chatModels.map(({ model, constName, strippedId }) => ({

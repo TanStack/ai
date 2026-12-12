@@ -30,11 +30,13 @@ function addToArray(
   entries: Array<string>,
   arrayRef: string,
 ): string {
-  const decl = `export const ${arrayName} = `
-  const declIndex = content.indexOf(decl)
-  const afterDecl = declIndex === -1 ? -1 : declIndex + decl.length
+  // The name can have a type, as in `export const X: ReadonlySet<string> = `.
+  const decl = new RegExp(`export const ${arrayName}(?:: [^=\\n]+)? = `).exec(
+    content,
+  )
+  const afterDecl = decl ? decl.index + decl[0].length : -1
   const bracket = afterDecl === -1 ? -1 : content.indexOf('[', afterDecl)
-  if (declIndex === -1 || bracket === -1 || bracket - afterDecl > 40) {
+  if (bracket === -1 || bracket - afterDecl > 40) {
     console.warn(`  Warning: Could not find array '${arrayName}' in file`)
     return content
   }
@@ -130,6 +132,8 @@ interface ChatModelCatalogInsertConfig {
   toolCapabilitiesTypeName?: string
   maxOutputTokensMapName?: string
   combinedToolsAndSchemaSetName?: string
+  /** Anthropic: the set of models that take no sampling options. */
+  samplingRejectingSetName?: string
   /** The `const X = { [M.name]: M.reasoning }` map the reasoning types come from. */
   reasoningMapName?: string
   providerOptionsIsMappedType: boolean
@@ -212,6 +216,22 @@ export function applyChatModelCatalogInserts(
         next,
         config.combinedToolsAndSchemaSetName,
         combined.map(({ constName }) => constName),
+        config.arrayRef,
+      )
+    }
+  }
+
+  if (config.samplingRejectingSetName) {
+    // The options entry already says if the model takes sampling options.
+    const rejecting = chatModels.filter(
+      ({ providerOptionsEntry }) =>
+        !providerOptionsEntry.includes('AnthropicSamplingOptions'),
+    )
+    if (rejecting.length > 0) {
+      next = addToArray(
+        next,
+        config.samplingRejectingSetName,
+        rejecting.map(({ constName }) => constName),
         config.arrayRef,
       )
     }
