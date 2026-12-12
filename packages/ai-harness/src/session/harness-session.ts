@@ -23,6 +23,7 @@ import {
   CONTROL_OPS,
   hasFinalAnswer,
   inputMessageId,
+  liveOnlyNote,
   loggedExtras,
   notifyListeners,
   offeredInputRecord,
@@ -733,12 +734,8 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
     decided: TurnOverrides | undefined,
   ) {
     const named = this.writer.state.thread.turnOverrides.get(inputId)
-    if (named?.liveOnly) {
-      this.warnSession(
-        'harness:overrides',
-        `The turn of input ${inputId} runs again without its ${named.liveOnly.join(' and ')}: the log keeps only JSON options. Name the model with overrides.model to keep it.`,
-      )
-    }
+    const note = liveOnlyNote(inputId, named)
+    if (note) this.warnSession('harness:overrides', note)
     const logged = named ? loggedExtras(named) : {}
     const hasOverrides = decided !== undefined || logged.overrides !== undefined
     return {
@@ -754,6 +751,8 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
     inputId: string,
     decided: TurnOverrides | undefined,
   ) {
+    const note = liveOnlyNote(inputId, this.interrupted?.overrides)
+    if (note) this.warnSession('harness:overrides', note)
     const base = this.interrupted?.overrides
       ? loggedExtras(this.interrupted.overrides)
       : {}
