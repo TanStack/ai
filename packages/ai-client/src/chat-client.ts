@@ -3693,6 +3693,18 @@ export class ChatClient<
 
     this.events.reloaded(lastUserMessageIndex)
 
+    // Chunks the superseded stream already queued must not restore the answer
+    // being removed. Track the dropped messages and the run they belong to, the
+    // same way `clear()` suppresses late chunks.
+    const dropped = messages.slice(lastUserMessageIndex + 1)
+    if (dropped.length > 0) {
+      this.clearedStreamTracker.snapshotClear({
+        messages: dropped,
+        activeRunIds: this.activeRunIds,
+        currentRunId: this.currentRunId,
+      })
+    }
+
     // Remove all messages after the last user message
     this.processor.removeMessagesAfter(lastUserMessageIndex)
     this.devtoolsBridge.emitSnapshot()
