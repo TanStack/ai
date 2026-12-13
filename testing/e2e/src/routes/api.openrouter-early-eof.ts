@@ -1,33 +1,25 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { chat } from '@tanstack/ai'
 import { createOpenRouterText } from '@tanstack/ai-openrouter'
-import { HTTPClient } from '@openrouter/sdk'
 
-const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 
-const CUT_FIXTURE = '[openrouter-early-eof] say hello'
+const CUT_BODY =
+  'data: {"id":"chatcmpl-cut","object":"chat.completion.chunk","created":0,"model":"openai/gpt-5","choices":[{"index":0,"delta":{"role":"assistant","content":"half a sentence"},"finish_reason":null}]}\n\n'
 
 export const Route = createFileRoute('/api/openrouter-early-eof')({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        const url = new URL(request.url)
-        const testId = url.searchParams.get('testId') ?? undefined
-
-        const httpClient = new HTTPClient()
-        if (testId) {
-          httpClient.addHook('beforeRequest', (req) => {
-            const next = new Request(req)
-            next.headers.set('X-Test-Id', testId)
-            return next
+      POST: async () => {
+        // Answer with a normal 200 SSE body that closes after one content frame:
+        // no finish_reason, no usage tail and no [DONE], unlike a truncated read.
+        const wrapFetch = () => async () =>
+          new Response(CUT_BODY, {
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
           })
-        }
 
-        const adapter = createOpenRouterText('openai/gpt-5', DUMMY_KEY, {
-          serverURL: `${LLMOCK_DEFAULT_BASE}/v1`,
-          httpClient,
-        })
+        const adapter = createOpenRouterText('openai/gpt-5', DUMMY_KEY)
 
         const types: Array<string> = []
         let error: string | null = null
@@ -35,7 +27,8 @@ export const Route = createFileRoute('/api/openrouter-early-eof')({
           for await (const event of chat({
             threadId: 'openrouter-early-eof',
             adapter,
-            messages: [{ role: 'user', content: CUT_FIXTURE }],
+            messages: [{ role: 'user', content: 'say hello' }],
+            wrapFetch,
           })) {
             types.push(event.type)
           }
