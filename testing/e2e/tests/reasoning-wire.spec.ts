@@ -111,4 +111,12 @@ test.describe('chat({ reasoning }) — wire format', () => {
     const { text } = await run(request, 'gemini', testId)
     expect(text).toBe('Thinking config accepted')
   })
+
+  test('gemini sends a thinking level for gemini-4-argon', async ({
+    request,
+    testId,
+  }) => {
+    const { text } = await run(request, 'gemini-argon', testId)
+    expect(text).toBe('Thinking config accepted')
+  })
 })

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EventType } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
+import { createMistralEmbedding } from '../src/adapters/embedding'
 import { createMistralText } from '../src/adapters/text'
 
 const logger = resolveDebugOption(false)
@@ -106,6 +107,38 @@ describe('Mistral text adapter aborts the provider request', () => {
         request: { signal: new AbortController().signal },
       },
       outputSchema,
+    })
+    await expect(run).rejects.toBeDefined()
+    expect(wire.signals.at(-1)?.aborted).toBe(true)
+  })
+})
+
+describe('Mistral embedding adapter aborts the provider request', () => {
+  it('createEmbeddings', async () => {
+    const wire = hangingFetch()
+    vi.stubGlobal('fetch', wire.fetch)
+    const adapter = createMistralEmbedding('mistral-embed', 'test-key')
+    await expectAbortReachesFetch(wire, (signal) =>
+      adapter.createEmbeddings({
+        model: 'mistral-embed',
+        input: ['hello'],
+        logger,
+        abortSignal: signal,
+      }),
+    )
+  })
+
+  it('createEmbeddings keeps timeoutMs when the caller passes a signal', async () => {
+    const wire = hangingFetch()
+    vi.stubGlobal('fetch', wire.fetch)
+    const adapter = createMistralEmbedding('mistral-embed', 'test-key', {
+      timeoutMs: 50,
+    })
+    const run = adapter.createEmbeddings({
+      model: 'mistral-embed',
+      input: ['hello'],
+      logger,
+      abortSignal: new AbortController().signal,
     })
     await expect(run).rejects.toBeDefined()
     expect(wire.signals.at(-1)?.aborted).toBe(true)

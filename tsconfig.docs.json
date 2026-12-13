@@ -47,6 +47,15 @@
       "@upstash/agentkit-tanstack-ai/memory": [
         "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/memory.d.ts"
       ],
+      "@upstash/agentkit-tanstack-ai/sandbox": [
+        "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/sandbox.d.ts"
+      ],
+      "@upstash/agentkit-tanstack-ai/mcp": [
+        "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/mcp.d.ts"
+      ],
+      "@upstash/agentkit-tanstack-ai/byok": [
+        "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/byok.d.ts"
+      ],
       "@/db": ["./packages/ai-persistence/skills-test/stubs/app-db.ts"],
       "@/db/schema": [
         "./packages/ai-persistence/skills-test/stubs/drizzle-sqlite-schema.ts"

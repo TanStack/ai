@@ -47,6 +47,45 @@ import { createOpenRouterText } from "@tanstack/ai-openrouter";
 const adapter = createOpenRouterText("openai/gpt-6.1-sol", process.env.OPENROUTER_API_KEY!);
 ```
 
+## Text embeddings
+
+Call `embed()` with `openRouterEmbedding()` on your server to generate text vectors:
+
+```typescript
+import { embed } from "@tanstack/ai";
+import { openRouterEmbedding } from "@tanstack/ai-openrouter";
+
+const result = await embed({
+  adapter: openRouterEmbedding("openai/text-embedding-3-small"),
+  input: ["a red guitar", "a blue drum kit"],
+  dimensions: 512,
+  modelOptions: {
+    provider: { order: ["OpenAI"], allowFallbacks: false },
+  },
+});
+
+console.log(result.embeddings[0]?.vector);
+console.log(result.usage?.cost);
+```
+
+The factory reads `OPENROUTER_API_KEY`. To pass a key explicitly, use `createOpenRouterEmbedding(model, apiKey)`:
+
+```typescript
+import { createOpenRouterEmbedding } from "@tanstack/ai-openrouter";
+
+const apiKey = process.env.MY_OPENROUTER_API_KEY;
+if (!apiKey) throw new Error("MY_OPENROUTER_API_KEY is required");
+const adapter = createOpenRouterEmbedding("openai/text-embedding-3-small", apiKey);
+```
+
+- Known model ids autocomplete. Any other embedding model id is accepted.
+- Free models include `nvidia/nemotron-3.5-embed-1b:free`. Availability and rate limits depend on OpenRouter.
+- `dimensions` depends on the model and provider. Provider routing uses the SDK's camelCase fields.
+- `modelOptions.inputType` and `modelOptions.user` are forwarded when set.
+- Inputs are text only. Vectors use float encoding and keep input order. Cost includes zero when returned by OpenRouter.
+
+Check the [OpenRouter embedding catalog](https://openrouter.ai/models?output_modalities=embeddings) for availability. See [Embeddings](../embeddings) for cancellation and the result format.
+
 ## 3. Stream a chat from the server
 
 ```typescript

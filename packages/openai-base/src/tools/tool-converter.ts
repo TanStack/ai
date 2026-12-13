@@ -47,7 +47,7 @@ export function convertToolsToProviderFormat(
       case 'web_search':
         return convertWebSearchToolToAdapterFormat(tool)
       case undefined:
-        return convertFunctionToolToAdapterFormat(tool)
+        return convertFunctionToolToAdapterFormat(tool, { records: true })
     }
   })
 }

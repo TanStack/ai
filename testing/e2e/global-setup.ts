@@ -51,6 +51,10 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  // Transcription uploads: answers with the name and type of the uploaded
+  // file as the transcript text, so a spec can check how an adapter names a
+  // Blob or a data URL on the wire.
+  mock.mount('/transcription-file-name', transcriptionFileNameMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -583,24 +587,33 @@ function geminiJsonSchemaToolMount(): Mountable {
 }
 
 /**
- * Answers a Gemini stream request only when `chat({ reasoning: { level:
- * 'medium' } })` reached the wire as a medium thinking budget.
+ * Answers a Gemini stream request only when the reasoning request reached the
+ * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
+ * a thinking budget of 8192.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
     async handleRequest(
       req: http.IncomingMessage,
       res: http.ServerResponse,
+      pathname: string,
     ): Promise<boolean> {
       if (req.method !== 'POST') return false
       const body = await readJsonRequestBody(req)
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
+      const byLevel = pathname.includes('gemini-4-argon')
+      const expected = byLevel
+        ? 'a MEDIUM thinking level'
+        : 'a thinking budget of 8192'
       if (
         thinking?.includeThoughts !== true ||
-        thinking.thinkingBudget !== 8192 ||
-        thinking.thinkingLevel !== undefined
+        (byLevel
+          ? thinking.thinkingLevel !== 'MEDIUM' ||
+            thinking.thinkingBudget !== undefined
+          : thinking.thinkingBudget !== 8192 ||
+            thinking.thinkingLevel !== undefined)
       ) {
         res.statusCode = 400
         res.setHeader('Content-Type', 'application/json')
@@ -608,7 +621,7 @@ function geminiReasoningWireMount(): Mountable {
           JSON.stringify({
             error: {
               code: 400,
-              message: `Expected a thinking budget of 8192, got ${JSON.stringify(thinking)}.`,
+              message: `Expected ${expected}, got ${JSON.stringify(thinking)}.`,
               status: 'INVALID_ARGUMENT',
             },
           }),
@@ -2132,6 +2145,35 @@ function cartesiaSTTMount(): Mountable {
           duration: 2.4,
         }),
       )
+      return true
+    },
+  }
+}
+
+/** Answer a transcription upload with the name and type of its file. */
+function transcriptionFileNameMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith('/audio/transcriptions')
+      ) {
+        return false
+      }
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      }).formData()
+      const file = form.get('file')
+      res.setHeader('Content-Type', 'application/json')
+      if (!(file instanceof File)) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: 'No file' }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
       return true
     },
   }

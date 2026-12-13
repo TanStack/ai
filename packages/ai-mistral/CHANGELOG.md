@@ -1,5 +1,16 @@
 # @tanstack/ai-mistral
 
+## 1.2.2
+
+### Patch Changes
+
+- [#2324](https://github.com/TanStack/ai/pull/2324) [`2f3e841`](https://github.com/TanStack/ai/commit/2f3e841e7af04fa6a4fc7efa89c2d99819d74a2f) - The Mistral embedding adapter keeps its `timeoutMs` (30 s by default) when the caller passes an `abortSignal`. Before, the signal replaced the timeout, so a request that never answered could hang.
+
+- [#2303](https://github.com/TanStack/ai/pull/2303) [`564ba10`](https://github.com/TanStack/ai/commit/564ba108e52fdef07329fecd908dcce99c8ee95f) - Ignore and log Mistral tool argument deltas that arrive after `TOOL_CALL_END`.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
 ## 1.2.1
 
 ### Patch Changes

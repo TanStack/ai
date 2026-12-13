@@ -47,6 +47,20 @@ const EFFORT_LOW_TO_MAX = {
   },
   budget: false,
 } as const
+// Claude Sonnet 5.5 refuses `thinking: disabled`. Its lowest setting,
+// `between_tools`, skips thinking before the reply. Progress updates between
+// tool calls can still come back as thinking blocks.
+const EFFORT_BETWEEN_TOOLS_LOW_TO_MAX = {
+  levels: {
+    off: 'between_tools',
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    xhigh: 'xhigh',
+    max: 'max',
+  },
+  budget: false,
+} as const
 const EFFORT_NONE_LOW_TO_MAX = {
   levels: {
     off: 'none',
@@ -745,7 +759,7 @@ const CLAUDE_SONNET_5_5 = {
       normal: 10,
     },
   },
-  reasoning: EFFORT_LOW_TO_MAX,
+  reasoning: EFFORT_BETWEEN_TOOLS_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
     AnthropicContainerOptions &
