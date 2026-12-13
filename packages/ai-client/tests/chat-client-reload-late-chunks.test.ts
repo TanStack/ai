@@ -33,11 +33,11 @@ describe('ChatClient reload', () => {
         } else {
           yield {
             type: 'RUN_STARTED',
-            runId: 'run-a2',
+            runId: 'run-a1-replacement',
             threadId: 't1',
             timestamp: Date.now(),
           } as StreamChunk
-          yield* createTextChunks('new', 'a2')
+          yield* createTextChunks('new', 'a1')
         }
       },
     }
