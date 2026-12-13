@@ -261,7 +261,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-09"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Agentic Cycle",
@@ -487,13 +487,13 @@
           "label": "Middleware",
           "to": "advanced/middleware",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Built-in Middleware",
