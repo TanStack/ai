@@ -146,6 +146,10 @@ export default async function globalSetup() {
   // arrives AFTER the finish_reason chunk. This mount hand-crafts that exact
   // wire shape so the companion spec can assert cost reaches RUN_FINISHED.usage.
   mock.mount('/openrouter-cost', openRouterCostMount())
+  mock.mount(
+    '/openrouter-interleaved-reasoning',
+    openRouterInterleavedReasoningMount(),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -2377,6 +2381,68 @@ function openRouterCostMount(): Mountable {
             },
           },
         },
+      ]
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      for (const chunk of chunks) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`)
+      }
+      res.write('data: [DONE]\n\n')
+      res.end()
+      return true
+    },
+  }
+}
+
+/**
+ * Emits an OpenRouter Chat Completions SSE stream with `reasoning_details`
+ * interleaved with visible `content` deltas (#2463).
+ */
+function openRouterInterleavedReasoningMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.startsWith('/v1/chat/completions')
+      ) {
+        return false
+      }
+      await drainBody(req)
+
+      const base = {
+        id: 'chatcmpl-interleaved-reasoning',
+        object: 'chat.completion.chunk',
+        created: 1700000000,
+        model: 'openai/gpt-5.5',
+      }
+      const frame = (
+        delta: Record<string, unknown>,
+        finish_reason: string | null = null,
+      ) => ({
+        ...base,
+        choices: [{ index: 0, delta, finish_reason }],
+      })
+      const chunks = [
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Plan A' },
+          ],
+        }),
+        frame({ content: 'First. ' }),
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 1, text: 'Check B' },
+          ],
+        }),
+        frame({ content: 'Second.' }),
+        frame({}, 'stop'),
       ]
 
       res.statusCode = 200
