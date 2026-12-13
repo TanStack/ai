@@ -941,6 +941,10 @@ export class ChatClient<
   // Tracks whether a queued checkForContinuation was skipped because
   // continuationPending was true (chained approval scenario)
   private continuationSkipped = false
+  // Signature of the completed tool-call round in the last assistant message
+  // that already received a successful continuation, preventing duplicate
+  // resends when a continuation ends with a bare stop and no new message.
+  private continuedToolRoundKey: string | null = null
   private draining = false
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
@@ -3694,6 +3698,7 @@ export class ChatClient<
     this.events.reloaded(lastUserMessageIndex)
 
     // Remove all messages after the last user message
+    this.continuedToolRoundKey = null
     this.processor.removeMessagesAfter(lastUserMessageIndex)
     this.devtoolsBridge.emitSnapshot()
 
@@ -3764,6 +3769,7 @@ export class ChatClient<
     // Suppress persisting the empty snapshot that clearMessages emits, then
     // remove the stored conversation outright.
     this.persistor?.beginClear()
+    this.continuedToolRoundKey = null
     this.processor.clearMessages()
     this.resetHistoryPaging()
     this.supersedeHydration()
@@ -4105,11 +4111,18 @@ export class ChatClient<
     }
 
     if (this.shouldAutoSend()) {
+      const toolRoundKey = this.getAutoSendToolRoundKey()
       this.continuationPending = true
       this.continuationSkipped = false
       let succeeded = false
       try {
         succeeded = await this.streamResponse()
+        if (
+          succeeded &&
+          this.streamContinuationGeneration === this.continuationGeneration
+        ) {
+          this.continuedToolRoundKey = toolRoundKey
+        }
       } finally {
         this.continuationPending = false
       }
@@ -4123,6 +4136,30 @@ export class ChatClient<
         await this.checkForContinuation()
       }
     }
+  }
+
+  private getAutoSendToolRoundKey(): string | null {
+    const messages = this.processor.getMessages()
+    const lastAssistant = messages.findLast(
+      (m: UIMessage) => m.role === 'assistant',
+    )
+    if (!lastAssistant) return null
+    const toolCallParts = lastAssistant.parts.filter(
+      (p: MessagePart) => p.type === 'tool-call',
+    )
+    if (toolCallParts.length === 0) return null
+    const toolResultStateById = new Map<string, string>()
+    for (const part of lastAssistant.parts) {
+      if (part.type === 'tool-result') {
+        toolResultStateById.set(part.toolCallId, part.state)
+      }
+    }
+    return `${lastAssistant.id}|${toolCallParts
+      .map(
+        (part) =>
+          `${part.id}:${part.state}:${String(part.approval?.approved ?? '')}:${toolResultStateById.get(part.id) ?? ''}`,
+      )
+      .join(',')}`
   }
 
   /**
@@ -4143,15 +4180,10 @@ export class ChatClient<
       return false
     }
     if (this.interruptManager.getInterrupts().length > 0) return false
-    const messages = this.processor.getMessages()
-    const lastAssistant = messages.findLast(
-      (m: UIMessage) => m.role === 'assistant',
-    )
-    if (!lastAssistant) return false
-    const hasToolCalls = lastAssistant.parts.some(
-      (p: MessagePart) => p.type === 'tool-call',
-    )
-    if (!hasToolCalls) return false
+    const toolRoundKey = this.getAutoSendToolRoundKey()
+    if (!toolRoundKey || toolRoundKey === this.continuedToolRoundKey) {
+      return false
+    }
     return this.processor.areAllToolsComplete()
   }
 
@@ -4564,6 +4596,7 @@ export class ChatClient<
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
+    this.continuedToolRoundKey = null
     this.processor.setMessages(thawMessages(messages))
     if (hadResume) {
       this.lastResume = null
