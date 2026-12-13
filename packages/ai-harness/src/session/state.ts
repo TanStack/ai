@@ -2231,6 +2231,12 @@ export abstract class SessionState<
         : savedInput && 'context' in savedInput.input
           ? savedInput.input.context
           : undefined
+    const overrides =
+      previous !== undefined && previous.runId === runId && previous.overrides
+        ? previous.overrides
+        : savedInput
+          ? this.writer.state.thread.turnOverrides.get(savedInput.inputId)
+          : undefined
     const next =
       runId && interrupts.length > 0
         ? {
@@ -2255,6 +2261,7 @@ export abstract class SessionState<
                 : undefined) ?? savedInput?.user,
             ),
             ...(context !== undefined ? { context } : {}),
+            ...(overrides !== undefined ? { overrides } : {}),
           }
         : undefined
     this.interrupted = next

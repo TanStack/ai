@@ -268,7 +268,7 @@ export function turnRecords(inputId: string, extras: TurnExtras) {
  * The JSON parts of `extras`, and the names of the overrides that are not
  * JSON.
  */
-function namedOverrides(extras: TurnExtras) {
+export function namedOverrides(extras: TurnExtras) {
   const { overrides, systemPreamble, ephemeral, outputSchema } = extras
   const liveOnly = [
     ...(overrides?.adapter !== undefined ? ['adapter' as const] : []),
@@ -350,6 +350,19 @@ export const isOfferedInputRecord = (
   typeof record.inputId === 'string' &&
   isRecord(record.input) &&
   typeof record.input.op === 'string'
+
+/**
+ * The warning when a turn runs again without the options the log cannot
+ * keep. `undefined` when there are none.
+ */
+export function liveOnlyNote(
+  inputId: string,
+  named: NamedTurnOverrides | undefined,
+) {
+  const liveOnly = named?.liveOnly
+  if (!liveOnly?.length) return
+  return `The turn of input ${inputId} runs again without its ${liveOnly.join(' and ')}: the log keeps only JSON options. Name the model with overrides.model to keep it.`
+}
 
 /** The extras of a turn from its `harness.input.turn` record. */
 export function loggedExtras(named: NamedTurnOverrides) {
