@@ -1622,7 +1622,7 @@
           "label": "Events",
           "to": "sandbox/events",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-10"
         }
       ]
     },
@@ -2068,7 +2068,7 @@
           "label": "Claude Code",
           "to": "adapters/claude-code",
           "addedAt": "2026-06-12",
-          "updatedAt": "2026-12-06"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Codex",
@@ -2326,7 +2326,7 @@
           "label": "Custom Events Reference",
           "to": "protocol/custom-events",
           "addedAt": "2026-07-03",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-10"
         }
       ],
       "tab": "api"
