@@ -18,6 +18,7 @@ import { Route as AiSdkServerRouteImport } from './routes/ai-sdk-server'
 import { Route as ByokRouteImport } from './routes/byok'
 import { Route as CallOwnershipRouteImport } from './routes/call-ownership'
 import { Route as ChatClientDefaultBridgeRouteImport } from './routes/chat-client-default-bridge'
+import { Route as ChatClientReloadLateChunksRouteImport } from './routes/chat-client-reload-late-chunks'
 import { Route as ChatClientStreamProcessingRouteImport } from './routes/chat-client-stream-processing'
 import { Route as ChatClientWatcherStatusRouteImport } from './routes/chat-client-watcher-status'
 import { Route as ClientMountHydrateRouteImport } from './routes/client-mount-hydrate'
@@ -86,6 +87,7 @@ import { Route as ApiArktypeToolWireRouteImport } from './routes/api.arktype-too
 import { Route as ApiAudioRouteImport } from './routes/api.audio'
 import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-openai-wire'
 import { Route as ApiBedrockConverseCacheRouteImport } from './routes/api.bedrock-converse-cache'
+import { Route as ApiBedrockConverseErrorRouteImport } from './routes/api.bedrock-converse-error'
 import { Route as ApiBedrockConverseIncompleteStreamRouteImport } from './routes/api.bedrock-converse-incomplete-stream'
 import { Route as ApiBedrockConverseTruncatedToolCallRouteImport } from './routes/api.bedrock-converse-truncated-tool-call'
 import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-rerank'
@@ -98,6 +100,7 @@ import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiChatCallerAbortRouteImport } from './routes/api.chat-caller-abort'
 import { Route as ApiChatCompletionsIncompleteStreamRouteImport } from './routes/api.chat-completions-incomplete-stream'
 import { Route as ApiChatConsumerStopRouteImport } from './routes/api.chat-consumer-stop'
+import { Route as ApiClientToolAnswerRollbackRouteImport } from './routes/api.client-tool-answer-rollback'
 import { Route as ApiClientToolResumeStoreRouteImport } from './routes/api.client-tool-resume-store'
 import { Route as ApiCloudflareBindingHeadersWireRouteImport } from './routes/api.cloudflare-binding-headers-wire'
 import { Route as ApiCloudflareBindingWireRouteImport } from './routes/api.cloudflare-binding-wire'
@@ -188,6 +191,7 @@ import { Route as ApiMessageHistoryPagingRouteImport } from './routes/api.messag
 import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
+import { Route as ApiMistralIncompleteStreamRouteImport } from './routes/api.mistral-incomplete-stream'
 import { Route as ApiMistralRequestErrorRouteImport } from './routes/api.mistral-request-error'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
 import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
@@ -325,6 +329,12 @@ const ChatClientDefaultBridgeRoute = ChatClientDefaultBridgeRouteImport.update({
   path: '/chat-client-default-bridge',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatClientReloadLateChunksRoute =
+  ChatClientReloadLateChunksRouteImport.update({
+    id: '/chat-client-reload-late-chunks',
+    path: '/chat-client-reload-late-chunks',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ChatClientStreamProcessingRoute =
   ChatClientStreamProcessingRouteImport.update({
     id: '/chat-client-stream-processing',
@@ -681,6 +691,11 @@ const ApiBedrockConverseCacheRoute = ApiBedrockConverseCacheRouteImport.update({
   path: '/api/bedrock-converse-cache',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBedrockConverseErrorRoute = ApiBedrockConverseErrorRouteImport.update({
+  id: '/api/bedrock-converse-error',
+  path: '/api/bedrock-converse-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBedrockConverseIncompleteStreamRoute =
   ApiBedrockConverseIncompleteStreamRouteImport.update({
     id: '/api/bedrock-converse-incomplete-stream',
@@ -746,6 +761,12 @@ const ApiChatConsumerStopRoute = ApiChatConsumerStopRouteImport.update({
   path: '/api/chat-consumer-stop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiClientToolAnswerRollbackRoute =
+  ApiClientToolAnswerRollbackRouteImport.update({
+    id: '/api/client-tool-answer-rollback',
+    path: '/api/client-tool-answer-rollback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiClientToolResumeStoreRoute =
   ApiClientToolResumeStoreRouteImport.update({
     id: '/api/client-tool-resume-store',
@@ -1213,6 +1234,12 @@ const ApiMiddlewareTestRoute = ApiMiddlewareTestRouteImport.update({
   path: '/api/middleware-test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMistralIncompleteStreamRoute =
+  ApiMistralIncompleteStreamRouteImport.update({
+    id: '/api/mistral-incomplete-stream',
+    path: '/api/mistral-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMistralRequestErrorRoute = ApiMistralRequestErrorRouteImport.update({
   id: '/api/mistral-request-error',
   path: '/api/mistral-request-error',
@@ -1717,6 +1744,7 @@ export interface FileRoutesByFullPath {
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
+  '/chat-client-reload-late-chunks': typeof ChatClientReloadLateChunksRoute
   '/chat-client-stream-processing': typeof ChatClientStreamProcessingRoute
   '/chat-client-watcher-status': typeof ChatClientWatcherStatusRoute
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
@@ -1784,6 +1812,7 @@ export interface FileRoutesByFullPath {
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
+  '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
@@ -1796,6 +1825,7 @@ export interface FileRoutesByFullPath {
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
+  '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
@@ -1886,6 +1916,7 @@ export interface FileRoutesByFullPath {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -1989,6 +2020,7 @@ export interface FileRoutesByTo {
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
+  '/chat-client-reload-late-chunks': typeof ChatClientReloadLateChunksRoute
   '/chat-client-stream-processing': typeof ChatClientStreamProcessingRoute
   '/chat-client-watcher-status': typeof ChatClientWatcherStatusRoute
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
@@ -2056,6 +2088,7 @@ export interface FileRoutesByTo {
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
+  '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
@@ -2068,6 +2101,7 @@ export interface FileRoutesByTo {
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
+  '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
@@ -2158,6 +2192,7 @@ export interface FileRoutesByTo {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2262,6 +2297,7 @@ export interface FileRoutesById {
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
+  '/chat-client-reload-late-chunks': typeof ChatClientReloadLateChunksRoute
   '/chat-client-stream-processing': typeof ChatClientStreamProcessingRoute
   '/chat-client-watcher-status': typeof ChatClientWatcherStatusRoute
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
@@ -2329,6 +2365,7 @@ export interface FileRoutesById {
   '/api/audio': typeof ApiAudioRouteWithChildren
   '/api/azure-openai-wire': typeof ApiAzureOpenaiWireRoute
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
+  '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
@@ -2341,6 +2378,7 @@ export interface FileRoutesById {
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
+  '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
@@ -2431,6 +2469,7 @@ export interface FileRoutesById {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2536,6 +2575,7 @@ export interface FileRouteTypes {
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
+    | '/chat-client-reload-late-chunks'
     | '/chat-client-stream-processing'
     | '/chat-client-watcher-status'
     | '/client-mount-hydrate'
@@ -2603,6 +2643,7 @@ export interface FileRouteTypes {
     | '/api/audio'
     | '/api/azure-openai-wire'
     | '/api/bedrock-converse-cache'
+    | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
@@ -2615,6 +2656,7 @@ export interface FileRouteTypes {
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
     | '/api/chat-consumer-stop'
+    | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
@@ -2705,6 +2747,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-incomplete-stream'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -2808,6 +2851,7 @@ export interface FileRouteTypes {
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
+    | '/chat-client-reload-late-chunks'
     | '/chat-client-stream-processing'
     | '/chat-client-watcher-status'
     | '/client-mount-hydrate'
@@ -2875,6 +2919,7 @@ export interface FileRouteTypes {
     | '/api/audio'
     | '/api/azure-openai-wire'
     | '/api/bedrock-converse-cache'
+    | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
@@ -2887,6 +2932,7 @@ export interface FileRouteTypes {
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
     | '/api/chat-consumer-stop'
+    | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
@@ -2977,6 +3023,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-incomplete-stream'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3080,6 +3127,7 @@ export interface FileRouteTypes {
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
+    | '/chat-client-reload-late-chunks'
     | '/chat-client-stream-processing'
     | '/chat-client-watcher-status'
     | '/client-mount-hydrate'
@@ -3147,6 +3195,7 @@ export interface FileRouteTypes {
     | '/api/audio'
     | '/api/azure-openai-wire'
     | '/api/bedrock-converse-cache'
+    | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
@@ -3159,6 +3208,7 @@ export interface FileRouteTypes {
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
     | '/api/chat-consumer-stop'
+    | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
@@ -3249,6 +3299,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-incomplete-stream'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3353,6 +3404,7 @@ export interface RootRouteChildren {
   ByokRoute: typeof ByokRoute
   CallOwnershipRoute: typeof CallOwnershipRoute
   ChatClientDefaultBridgeRoute: typeof ChatClientDefaultBridgeRoute
+  ChatClientReloadLateChunksRoute: typeof ChatClientReloadLateChunksRoute
   ChatClientStreamProcessingRoute: typeof ChatClientStreamProcessingRoute
   ChatClientWatcherStatusRoute: typeof ChatClientWatcherStatusRoute
   ClientMountHydrateRoute: typeof ClientMountHydrateRoute
@@ -3420,6 +3472,7 @@ export interface RootRouteChildren {
   ApiAudioRoute: typeof ApiAudioRouteWithChildren
   ApiAzureOpenaiWireRoute: typeof ApiAzureOpenaiWireRoute
   ApiBedrockConverseCacheRoute: typeof ApiBedrockConverseCacheRoute
+  ApiBedrockConverseErrorRoute: typeof ApiBedrockConverseErrorRoute
   ApiBedrockConverseIncompleteStreamRoute: typeof ApiBedrockConverseIncompleteStreamRoute
   ApiBedrockConverseTruncatedToolCallRoute: typeof ApiBedrockConverseTruncatedToolCallRoute
   ApiBedrockRerankRoute: typeof ApiBedrockRerankRoute
@@ -3432,6 +3485,7 @@ export interface RootRouteChildren {
   ApiChatCallerAbortRoute: typeof ApiChatCallerAbortRoute
   ApiChatCompletionsIncompleteStreamRoute: typeof ApiChatCompletionsIncompleteStreamRoute
   ApiChatConsumerStopRoute: typeof ApiChatConsumerStopRoute
+  ApiClientToolAnswerRollbackRoute: typeof ApiClientToolAnswerRollbackRoute
   ApiClientToolResumeStoreRoute: typeof ApiClientToolResumeStoreRoute
   ApiCloudflareBindingHeadersWireRoute: typeof ApiCloudflareBindingHeadersWireRoute
   ApiCloudflareBindingWireRoute: typeof ApiCloudflareBindingWireRoute
@@ -3522,6 +3576,7 @@ export interface RootRouteChildren {
   ApiMessageIdsRoute: typeof ApiMessageIdsRoute
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
+  ApiMistralIncompleteStreamRoute: typeof ApiMistralIncompleteStreamRoute
   ApiMistralRequestErrorRoute: typeof ApiMistralRequestErrorRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
   ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
@@ -3674,6 +3729,13 @@ declare module '@tanstack/react-router' {
       path: '/chat-client-default-bridge'
       fullPath: '/chat-client-default-bridge'
       preLoaderRoute: typeof ChatClientDefaultBridgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat-client-reload-late-chunks': {
+      id: '/chat-client-reload-late-chunks'
+      path: '/chat-client-reload-late-chunks'
+      fullPath: '/chat-client-reload-late-chunks'
+      preLoaderRoute: typeof ChatClientReloadLateChunksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat-client-stream-processing': {
@@ -4152,6 +4214,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBedrockConverseCacheRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/bedrock-converse-error': {
+      id: '/api/bedrock-converse-error'
+      path: '/api/bedrock-converse-error'
+      fullPath: '/api/bedrock-converse-error'
+      preLoaderRoute: typeof ApiBedrockConverseErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/bedrock-converse-incomplete-stream': {
       id: '/api/bedrock-converse-incomplete-stream'
       path: '/api/bedrock-converse-incomplete-stream'
@@ -4234,6 +4303,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat-consumer-stop'
       fullPath: '/api/chat-consumer-stop'
       preLoaderRoute: typeof ApiChatConsumerStopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/client-tool-answer-rollback': {
+      id: '/api/client-tool-answer-rollback'
+      path: '/api/client-tool-answer-rollback'
+      fullPath: '/api/client-tool-answer-rollback'
+      preLoaderRoute: typeof ApiClientToolAnswerRollbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/client-tool-resume-store': {
@@ -4864,6 +4940,13 @@ declare module '@tanstack/react-router' {
       path: '/api/middleware-test'
       fullPath: '/api/middleware-test'
       preLoaderRoute: typeof ApiMiddlewareTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mistral-incomplete-stream': {
+      id: '/api/mistral-incomplete-stream'
+      path: '/api/mistral-incomplete-stream'
+      fullPath: '/api/mistral-incomplete-stream'
+      preLoaderRoute: typeof ApiMistralIncompleteStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mistral-request-error': {
@@ -5574,6 +5657,7 @@ const rootRouteChildren: RootRouteChildren = {
   ByokRoute: ByokRoute,
   CallOwnershipRoute: CallOwnershipRoute,
   ChatClientDefaultBridgeRoute: ChatClientDefaultBridgeRoute,
+  ChatClientReloadLateChunksRoute: ChatClientReloadLateChunksRoute,
   ChatClientStreamProcessingRoute: ChatClientStreamProcessingRoute,
   ChatClientWatcherStatusRoute: ChatClientWatcherStatusRoute,
   ClientMountHydrateRoute: ClientMountHydrateRoute,
@@ -5645,6 +5729,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAudioRoute: ApiAudioRouteWithChildren,
   ApiAzureOpenaiWireRoute: ApiAzureOpenaiWireRoute,
   ApiBedrockConverseCacheRoute: ApiBedrockConverseCacheRoute,
+  ApiBedrockConverseErrorRoute: ApiBedrockConverseErrorRoute,
   ApiBedrockConverseIncompleteStreamRoute:
     ApiBedrockConverseIncompleteStreamRoute,
   ApiBedrockConverseTruncatedToolCallRoute:
@@ -5661,6 +5746,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatCompletionsIncompleteStreamRoute:
     ApiChatCompletionsIncompleteStreamRoute,
   ApiChatConsumerStopRoute: ApiChatConsumerStopRoute,
+  ApiClientToolAnswerRollbackRoute: ApiClientToolAnswerRollbackRoute,
   ApiClientToolResumeStoreRoute: ApiClientToolResumeStoreRoute,
   ApiCloudflareBindingHeadersWireRoute: ApiCloudflareBindingHeadersWireRoute,
   ApiCloudflareBindingWireRoute: ApiCloudflareBindingWireRoute,
@@ -5752,6 +5838,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMessageIdsRoute: ApiMessageIdsRoute,
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
+  ApiMistralIncompleteStreamRoute: ApiMistralIncompleteStreamRoute,
   ApiMistralRequestErrorRoute: ApiMistralRequestErrorRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
   ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,

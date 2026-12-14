@@ -2404,6 +2404,20 @@ describe('conversationSummarizer', () => {
   const userOf = (request: TextOptions | undefined) =>
     JSON.stringify(request?.messages)
 
+  it('passes debug to the summary model call', async () => {
+    const errorsEnabled = async (debug?: false) => {
+      const { fake, requests } = fakeSummaryModel()
+      await conversationSummarizer({ adapter: fake, debug })(
+        [text('user', 'hi')],
+        { threadId: 'thread-1' },
+      )
+      return requests[0]?.logger.isEnabled('errors')
+    }
+
+    expect(await errorsEnabled()).toBe(true)
+    expect(await errorsEnabled(false)).toBe(false)
+  })
+
   it('asks with the checkpoint sections and reports the usage', async () => {
     const { fake, requests } = fakeSummaryModel()
     const result = await conversationSummarizer({ adapter: fake })(
