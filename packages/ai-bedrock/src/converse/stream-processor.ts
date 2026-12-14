@@ -31,15 +31,22 @@ export function throwIfConverseStreamError(ev: ConverseStreamOutput): void {
 
 /** Map Converse blocks to run, text, reasoning, and tool events.
  * Keep signatures and encrypted bytes separate for each contentBlockIndex.
- * Finish after trailing usage events. The adapter handles thrown errors.
+ * End with RUN_FINISHED after trailing usage events, or with RUN_ERROR
+ * `incomplete-stream` when the stream ends without `messageStop`. An aborted
+ * request gets no terminal event. The adapter handles thrown errors.
  */
 export async function* processConverseStream(
   stream: AsyncIterable<ConverseStreamOutput>,
   newMessageId: () => string,
-  lifecycle: { threadId: string; parentRunId?: string; model?: string },
+  lifecycle: {
+    threadId: string
+    parentRunId?: string
+    model?: string
+    signal?: AbortSignal | null
+  },
 ): AsyncIterable<AdapterYieldChunk> {
   const runId = newMessageId()
-  const { threadId, parentRunId, model } = lifecycle
+  const { threadId, parentRunId, model, signal } = lifecycle
   const messageId = newMessageId()
 
   let hasEmittedRunStarted = false
@@ -78,6 +85,7 @@ export async function* processConverseStream(
   // single terminal RUN_FINISHED, matching openai-base's deferred-finish
   // contract (usage may arrive after the finish signal).
   let usage: TokenUsage | undefined
+  // Set only by `messageStop`, so `undefined` means the stream was cut off.
   let finishReason: NonNullable<AdapterYieldChunk['finishReason']> | undefined
   // The model filled its context window before it finished (stopReason
   // `model_context_window_exceeded`). The answer is cut off, so the run ends
@@ -314,17 +322,22 @@ export async function* processConverseStream(
   // consumers always see a run lifecycle.
   yield* ensureRunStarted()
 
-  // Drain any tool call that opened but never received contentBlockStop.
-  for (const [index, toolCall] of toolCallsByIndex) {
-    if (!toolCall.started) continue
-    yield {
-      type: EventType.TOOL_CALL_END,
-      toolCallId: toolCall.id,
-      args: toolCall.arguments,
-      toolCallName: toolCall.name,
-      timestamp: Date.now(),
+  // Drain any tool call that opened but never received contentBlockStop when
+  // the turn actually reached messageStop. If the stream was cut off before
+  // messageStop, leave unclosed tool calls unfinished so partial JSON is not
+  // emitted as a completed call.
+  if (finishReason !== undefined) {
+    for (const [index, toolCall] of toolCallsByIndex) {
+      if (!toolCall.started) continue
+      yield {
+        type: EventType.TOOL_CALL_END,
+        toolCallId: toolCall.id,
+        args: toolCall.arguments,
+        toolCallName: toolCall.name,
+        timestamp: Date.now(),
+      }
+      toolCallsByIndex.delete(index)
     }
-    toolCallsByIndex.delete(index)
   }
 
   // Close the text message lifecycle if it was opened.
@@ -354,6 +367,25 @@ export async function* processConverseStream(
     return
   }
 
+  if (finishReason === undefined) {
+    // An abort also ends the stream early, but that is not an error.
+    if (signal?.aborted) {
+      return
+    }
+    const message = 'Bedrock Converse stream ended without messageStop'
+    yield {
+      type: EventType.RUN_ERROR,
+      runId,
+      ...(model && { model }),
+      timestamp: Date.now(),
+      message,
+      code: 'incomplete-stream',
+      error: { message, code: 'incomplete-stream' },
+      ...(usage && { usage }),
+    }
+    return
+  }
+
   // Single terminal RUN_FINISHED. Conditional `usage` spread keeps the wire
   // shape spec-compliant (AG-UI's `usage` is optional with no `| undefined`).
   yield {
@@ -361,7 +393,7 @@ export async function* processConverseStream(
     runId,
     threadId,
     timestamp: Date.now(),
-    finishReason: finishReason ?? 'stop',
+    finishReason,
     ...(usage && { usage }),
   }
 }

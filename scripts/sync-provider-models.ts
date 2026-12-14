@@ -48,6 +48,7 @@ import {
 import type { ArrayRef } from './model-sync/native-insert'
 import type { SyncedProvider } from './model-sync/provider-supports'
 import {
+  anthropicReasoningShape,
   formatReasoningShape,
   openAIReasoningShape,
   reasoningShapeName,
@@ -100,6 +101,12 @@ interface ProviderConfig {
    * added to it, with their `reasoning` field.
    */
   reasoningMapName?: string
+  /**
+   * Runtime set of models that reject `temperature`, `top_p` and `top_k`.
+   * The text adapter drops those keys for them. New Anthropic ids that list
+   * no sampling parameter are inserted here.
+   */
+  samplingRejectingSetName?: string
   /** Valid input modality types for this provider's ModelMeta interface */
   validInputModalities: Array<InputModality>
   /** The satisfies type clause (after 'as const satisfies') */
@@ -146,6 +153,8 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     arrayRef: '.id',
     contextField: 'context_window',
     chatArrayName: 'ANTHROPIC_MODELS',
+    reasoningMapName: 'ANTHROPIC_REASONING',
+    samplingRejectingSetName: 'ANTHROPIC_MODELS_REJECTING_SAMPLING',
     providerOptionsTypeName: 'AnthropicChatModelProviderOptionsByName',
     inputModalitiesTypeName: 'AnthropicModelInputModalitiesByName',
     toolCapabilitiesTypeName: 'AnthropicChatModelToolCapabilitiesByName',
@@ -266,8 +275,11 @@ function reasoningShapeFor(
   model: CatalogModel,
   provider: SyncedProvider,
 ): ReasoningShape | undefined {
-  if (provider !== 'openai') return undefined
-  return openAIReasoningShape(model.reasoning?.efforts)
+  if (provider === 'openai') {
+    return openAIReasoningShape(model.reasoning?.efforts)
+  }
+  if (provider === 'anthropic') return anthropicReasoningShape(model.reasoning)
+  return undefined
 }
 
 function providerOptionsEntryFor(

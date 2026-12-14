@@ -15,6 +15,7 @@
     "clean:all": "git clean -fdx --exclude=\"!.env\"",
     "test": "pnpm run test:ci",
     "test:pr": "VITEST_MAX_WORKERS=1 nx affected --targets=test:sherif,test:knip,test:docs,test:kiira,test:maintainer,test:ai-review,test:oxlint,test:lib,test:types,test:smoke,test:build,build && pnpm test:dts",
+    "test:pr:sharded": "VITEST_MAX_WORKERS=1 nx affected --targets=test:sherif,test:knip,test:docs,test:kiira,test:maintainer,test:ai-review,test:oxlint,test:lib,test:types,test:smoke,test:build,build --exclude=@tanstack/ai-harness && nx affected --targets=test:oxlint,test:types,test:build,build --exclude='*,!@tanstack/ai-harness' && pnpm test:dts",
     "test:ci": "VITEST_MAX_WORKERS=1 nx run-many --targets=test:sherif,test:knip,test:docs,test:kiira,test:maintainer,test:ai-review,test:oxlint,test:lib,test:types,test:smoke,test:build,build && pnpm test:dts",
     "test:oxlint": "nx affected --target=test:oxlint --exclude=examples/**,testing/**",
     "test:sherif": "sherif --ignore-dependency typescript --ignore-dependency @fal-ai/client",

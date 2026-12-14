@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
+import { createBytePlusAudio } from '../src/adapters/audio'
 import { createBytePlusImage } from '../src/adapters/image'
 import { createBytePlusText } from '../src/adapters/text'
 import { createBytePlusTranscription } from '../src/adapters/transcription'
@@ -107,6 +108,23 @@ describe('BytePlus adapters abort the provider request', () => {
     )
   })
 
+  it.each([undefined, 60_000])('audio (timeout %s)', async (timeout) => {
+    const wire = hangingFetch()
+    const adapter = createBytePlusAudio(
+      'dola-seed-audio-1-5-261128',
+      'ark-test-key',
+      { fetch: wire.fetch, ...(timeout && { timeout }) },
+    )
+    await expectAbortReachesFetch(wire, (abortSignal) =>
+      adapter.generateAudio({
+        model: 'dola-seed-audio-1-5-261128',
+        prompt: 'a guitar',
+        abortSignal,
+        logger,
+      }),
+    )
+  })
+
   it('transcription', async () => {
     const wire = hangingFetch()
     const adapter = createBytePlusTranscription('seed-asr', 'voice-key', {
@@ -130,6 +148,21 @@ describe('BytePlus adapters abort the provider request', () => {
     await expectAbortReachesFetch(wire, (abortSignal) =>
       adapter.generateSpeech({
         model: 'seed-audio-1.0',
+        text: 'hello',
+        abortSignal,
+        logger,
+      }),
+    )
+  })
+
+  it('speech tts 3.0', async () => {
+    const wire = hangingFetch()
+    const adapter = createBytePlusSpeech('dola-seed-tts-3.0', 'voice-key', {
+      fetch: wire.fetch,
+    })
+    await expectAbortReachesFetch(wire, (abortSignal) =>
+      adapter.generateSpeech({
+        model: 'dola-seed-tts-3.0',
         text: 'hello',
         abortSignal,
         logger,

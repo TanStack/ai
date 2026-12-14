@@ -62,7 +62,7 @@ import type {
   SubagentRunContext,
   SubagentRunInput,
 } from './define-agent'
-import type { ChatMiddleware } from '../middleware/types'
+import type { ChatMiddleware, SubagentUsageInfo } from '../middleware/types'
 import { subagentCards } from './turn'
 import {
   convertMessagesToModelMessages,
@@ -776,7 +776,27 @@ export async function* spawnAgentStream(
 
   // No yield between here and the `try`, so `finally` always disposes it.
   const link = linkAbort(input.abortSignal)
-  const ctx = runContext(agent.name, input, link.controller, binding)
+  // The usage of every `ctx.chat` call, nested children included. It counts
+  // only when `run` returns a plain value: a returned stream has its own.
+  const spent: Array<TokenUsage> = []
+  const ctx = runContext(
+    agent.name,
+    input,
+    link.controller,
+    sink
+      ? {
+          ...binding,
+          // First, so a host `onUsage` that throws cannot skip it.
+          chatMiddleware: [
+            {
+              name: 'subagent-usage',
+              onUsage: (_ctx, usage) => void spent.push(usage),
+            },
+            ...(binding?.chatMiddleware ?? []),
+          ],
+        }
+      : binding,
+  )
   let iterator: AsyncIterator<StreamChunk> | undefined
   let finished: StreamChunk | undefined
   try {
@@ -792,6 +812,12 @@ export async function* spawnAgentStream(
       ? produced
       : chatResultChunks(produced)
     if (!stream) {
+      if (sink) {
+        for (const usage of spent) {
+          sink.usage.push(...toSpecTokenUsage(usage).usage)
+          sink.total = sink.total ? addTokenUsage(sink.total, usage) : usage
+        }
+      }
       if (ctx.abortSignal?.aborted) {
         yield stoppedEvent(id)
         return
@@ -1340,6 +1366,8 @@ export function createSyntheticSubagentTools(
     abortSignal?: AbortSignal
     turn?: SubagentTurn
     sink: SubagentSink
+    /** Gets what each child run spent, for the `onSubagentUsage` hook. */
+    onUsage?: (info: SubagentUsageInfo) => void
     /** The run's `loadChild` service. See subagentCallMessages. */
     childLoader?: () => LoadChild | undefined
     /** A middleware provides `loadChild`, so the tools take `sessionId`. */
@@ -1498,6 +1526,7 @@ export function createSyntheticSubagentTools(
       parent.sink.total = parent.sink.total
         ? addTokenUsage(parent.sink.total, sink.total)
         : sink.total
+      parent.onUsage?.({ subagentRunId, name: child.name, usage: sink.total })
     }
     return {
       subagentRunId,

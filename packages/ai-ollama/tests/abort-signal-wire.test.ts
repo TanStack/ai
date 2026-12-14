@@ -212,3 +212,69 @@ describe('Ollama abort signal with an injected client', () => {
     expect(signals.at(-1)?.aborted).toBe(true)
   })
 })
+
+// `ollama` does not cancel the response body when iteration stops, so a
+// consumer that breaks out early has to end the request through the adapter.
+describe('Ollama stream when the consumer stops early', () => {
+  function streamingFetch(signals: Array<AbortSignal>) {
+    const line = `${JSON.stringify({
+      model,
+      created_at: '2026-12-01T00:00:00Z',
+      message: { role: 'assistant', content: 'Hi' },
+      done: false,
+    })}\n`
+    return vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const signal = init?.signal
+      if (!signal) return Promise.reject(new Error('fetch got no abort signal'))
+      signals.push(signal)
+      // One chunk, then a body that never ends.
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(line))
+          signal.addEventListener('abort', () =>
+            controller.error(signal.reason),
+          )
+        },
+      })
+      return Promise.resolve(new Response(body))
+    })
+  }
+
+  it.each([
+    { client: 'own', withSignal: false },
+    { client: 'own', withSignal: true },
+    { client: 'injected', withSignal: false },
+  ])(
+    'aborts the request ($client client, caller signal: $withSignal)',
+    async ({ client, withSignal }) => {
+      const signals: Array<AbortSignal> = []
+      const fetch = streamingFetch(signals)
+      let adapter: OllamaTextAdapter<string>
+      if (client === 'own') {
+        vi.stubGlobal('fetch', fetch)
+        adapter = createOllamaChat(model, 'http://ollama.test')
+      } else {
+        adapter = new OllamaTextAdapter(
+          new Ollama({ host: 'http://ollama.test', fetch }),
+          model,
+        )
+      }
+      const caller = new AbortController()
+      for await (const chunk of adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages,
+        ...(withSignal && { request: { signal: caller.signal } }),
+      })) {
+        if (chunk.type === 'TEXT_MESSAGE_CONTENT') break
+      }
+
+      expect(signals).toHaveLength(1)
+      expect(signals[0]?.aborted).toBe(true)
+      // Stopping one call must not abort the caller's signal, which chat()
+      // reuses for the next step.
+      expect(caller.signal.aborted).toBe(false)
+    },
+  )
+})

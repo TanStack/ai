@@ -33,5 +33,31 @@ for (const provider of providersFor('video-understanding')) {
       const response = await getLastAssistantMessage(page)
       expect(response).toContain('guitar')
     })
+
+    // The provider can end the interaction as failed with no output. The run
+    // must surface as RUN_ERROR, not a successful empty answer.
+    test('reports a failed interaction as RUN_ERROR', async ({
+      page,
+      testId,
+      aimockPort,
+    }) => {
+      await page.goto(
+        featureUrl(provider, 'video-understanding', testId, aimockPort),
+      )
+
+      const chatResponse = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/chat') && res.request().method() === 'POST',
+      )
+      await sendMessage(
+        page,
+        '[video-understanding-failed] describe this video',
+      )
+      const stream = await (await chatResponse).text()
+
+      expect(stream).toContain('RUN_ERROR')
+      expect(stream).toContain('"code":"failed"')
+      expect(stream).not.toContain('RUN_FINISHED')
+    })
   })
 }

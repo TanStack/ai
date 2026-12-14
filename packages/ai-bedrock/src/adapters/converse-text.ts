@@ -299,6 +299,7 @@ export class BedrockConverseTextAdapter<
           threadId: options.threadId,
           parentRunId: options.parentRunId,
           model: options.model,
+          signal: options.request?.signal,
         },
       )) {
         yield chunk.type === EventType.RUN_STARTED ||
@@ -407,7 +408,8 @@ export class BedrockConverseTextAdapter<
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
     let accumulatedRaw = ''
-    let finishReason: 'stop' | 'length' | 'content_filter' = 'stop'
+    // Set only by `messageStop`, so `undefined` means the stream was cut off.
+    let finishReason: 'stop' | 'length' | 'content_filter' | undefined
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
@@ -520,6 +522,26 @@ export class BedrockConverseTextAdapter<
           model: chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (finishReason === undefined) {
+        // An abort also ends the stream early, but that is not an error.
+        if (chatOptions.request?.signal?.aborted) {
+          return
+        }
+        const message = `${this.name}.structuredOutputStream: Converse stream ended without messageStop`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId,
+          model: chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: 'incomplete-stream',
+          error: { message, code: 'incomplete-stream' },
+          ...(usage && { usage }),
+        }
+        return
       }
 
       // Same truncation check as `structuredOutput()`: report the token limit

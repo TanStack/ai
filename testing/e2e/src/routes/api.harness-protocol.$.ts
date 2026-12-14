@@ -29,6 +29,7 @@ import {
 } from '@/lib/harness-protocol-tools'
 import { createImageAdapter } from '@/lib/media-providers'
 import { createTextAdapter } from '@/lib/providers'
+import type { ModelMessage } from '@tanstack/ai'
 import type {
   FinishContext,
   HarnessRunContext,
@@ -213,11 +214,22 @@ function harnessFor(request: Request) {
         context: toolContext?.context ?? null,
         threadId: toolContext?.threadId ?? null,
       })),
-      // It supports `detach`, so a client can move it to the background.
+      // It supports `detach`, so a client can move it to the background,
+      // and it stops when the turn is cancelled.
       slowBuild.server((_input, toolContext) => {
-        const work = drafterGate(testId).opened.then(() => ({
-          built: '[harness-background-done]',
-        }))
+        const stopped = new Promise<{ built: string }>((resolve) =>
+          toolContext?.abortSignal?.addEventListener(
+            'abort',
+            () => resolve({ built: 'stopped' }),
+            { once: true },
+          ),
+        )
+        const work = Promise.race([
+          drafterGate(testId).opened.then(() => ({
+            built: '[harness-background-done]',
+          })),
+          stopped,
+        ])
         const detach = toolContext?.detach
         return detach ? Promise.race([work, detach(work)]) : work
       }),
@@ -400,6 +412,25 @@ async function forkThread(request: Request) {
 }
 
 /**
+ * Test only: `POST .../seed` with `{ threadId, messages }` seeds a thread
+ * with `session.seed` and answers with the receipt. The handler has no seed
+ * route: an app calls `seed` from its own server code.
+ */
+async function seedThread(request: Request) {
+  const user = getUser({ request })
+  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 })
+  const { harness, host: hostOf } = harnessFor(request)
+  const body: { threadId: string; messages: Array<ModelMessage> } =
+    await request.json()
+  const session = await hostOf.open(harness, { threadId: body.threadId, user })
+  try {
+    return Response.json(await session.seed({ messages: body.messages }))
+  } finally {
+    await session.close()
+  }
+}
+
+/**
  * Test only: `GET .../view-activities?threadId=` opens the thread, makes a
  * new session view of it, and answers with the activities of the view when
  * it is ready. On the `x-harness-idle: close` host, the session closed after
@@ -431,10 +462,12 @@ export const Route = createFileRoute('/api/harness-protocol/$')({
         new URL(request.url).pathname.endsWith('/view-activities')
           ? viewActivities(request)
           : handlerFor(request)(request),
-      POST: ({ request }) =>
-        new URL(request.url).pathname.endsWith('/fork')
-          ? forkThread(request)
-          : handlerFor(request)(request),
+      POST: ({ request }) => {
+        const { pathname } = new URL(request.url)
+        if (pathname.endsWith('/fork')) return forkThread(request)
+        if (pathname.endsWith('/seed')) return seedThread(request)
+        return handlerFor(request)(request)
+      },
     },
   },
 })

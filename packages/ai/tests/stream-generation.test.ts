@@ -554,6 +554,58 @@ describe('generateTranscription({ stream: true })', () => {
     }
   }
 
+  it.each([false, true])(
+    'normalizes a Uint8Array subarray before calling the adapter (stream=%s)',
+    async (stream) => {
+      let artifactInputs: unknown
+      const transcribe = vi.fn(async (_options: { audio: unknown }) => ({
+        id: 'txn-bytes',
+        model: 'test-model',
+        text: 'Hello',
+      }))
+      const result = generateTranscription({
+        adapter: createMockTranscriptionAdapter({ transcribe }),
+        audio: new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4),
+        threadId: 'thread-1',
+        middleware: [
+          {
+            onStart(context) {
+              artifactInputs = context.artifactInputs
+            },
+          },
+        ],
+        stream,
+        debug: false,
+      })
+      if (Symbol.asyncIterator in result) {
+        const chunks = await collectChunks(result)
+        expect(chunks.map((chunk) => chunk.type)).not.toContain('RUN_ERROR')
+        expect(chunks).toContainEqual(
+          expect.objectContaining({
+            type: 'CUSTOM',
+            name: 'generation:result',
+            value: { id: 'txn-bytes', model: 'test-model', text: 'Hello' },
+          }),
+        )
+      } else {
+        await expect(result).resolves.toEqual({
+          id: 'txn-bytes',
+          model: 'test-model',
+          text: 'Hello',
+        })
+      }
+      expect(transcribe).toHaveBeenCalledOnce()
+      expect(artifactInputs).toMatchObject({
+        audio: expect.any(ArrayBuffer),
+      })
+      const adapterAudio = transcribe.mock.calls[0]?.[0].audio
+      expect(adapterAudio).toBeInstanceOf(ArrayBuffer)
+      if (adapterAudio instanceof ArrayBuffer) {
+        expect(new Uint8Array(adapterAudio)).toEqual(new Uint8Array([1, 2, 3]))
+      }
+    },
+  )
+
   it('emits standard text deltas and the complete transcription result', async () => {
     let abortSignal: AbortSignal | undefined
     const callerAbort = new AbortController()

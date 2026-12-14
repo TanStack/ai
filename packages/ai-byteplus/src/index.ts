@@ -8,6 +8,7 @@
 //   - text          → ./adapters/text          (Seed chat models on Ark)
 //   - video         → ./adapters/video         (Seedance task API)
 //   - image         → ./adapters/image         (Seedream)
+//   - audio         → ./adapters/audio         (Seed Audio on Ark)
 //   - speech        → ./adapters/tts           (Seed Speech TTS)
 //   - transcription → ./adapters/transcription (Seed Speech ASR)
 //
@@ -27,6 +28,7 @@ export {
 } from './video/video-provider-options'
 export type {
   BytePlusVideoModelProviderOptionsByName,
+  BytePlusVideoOmniReferenceTaskType,
   BytePlusVideoOutputFormat,
   BytePlusVideoProviderOptions,
   BytePlusVideoServiceTier,
@@ -45,6 +47,25 @@ export type {
   BytePlusVideoTaskUsage,
 } from './video/wire-types'
 export {
+  BytePlusAudioAdapter,
+  byteplusAudio,
+  createBytePlusAudio,
+} from './adapters/audio'
+export type { BytePlusAudioConfig, BytePlusAudioResult } from './adapters/audio'
+export type {
+  BytePlusAudioContentPart,
+  BytePlusAudioDubbingConfig,
+  BytePlusAudioGenerationContent,
+  BytePlusAudioGenerationRequest,
+  BytePlusAudioGenerationResponse,
+  BytePlusAudioInclude,
+  BytePlusAudioOutputConfig,
+  BytePlusAudioOutputFormat,
+  BytePlusAudioProviderOptions,
+  BytePlusAudioSubtitleFile,
+  BytePlusGeneratedAudioTrack,
+} from './audio/audio-generation'
+export {
   BYTEPLUS_DEFAULT_TTS_SPEAKER,
   BYTEPLUS_TTS_MAX_OUTPUT_SECONDS,
   BYTEPLUS_TTS_MAX_REFERENCES,
@@ -53,7 +74,13 @@ export {
   createBytePlusSpeech,
   toSpeechRate,
 } from './adapters/tts'
+export {
+  BYTEPLUS_DEFAULT_TTS_3_VOICE,
+  BYTEPLUS_TTS_3_MODEL,
+} from './audio/tts-3'
 export type {
+  BytePlusTTS3ProviderOptions,
+  BytePlusTTSModelProviderOptionsByName,
   BytePlusTTSProviderOptions,
   BytePlusTTSResult,
   BytePlusTTSVoice,
@@ -77,6 +104,10 @@ export type {
   BytePlusASRResult,
   BytePlusASRUtterance,
   BytePlusASRWord,
+  BytePlusTTS3AudioFormat,
+  BytePlusTTS3Request,
+  BytePlusTTS3StreamEvent,
+  BytePlusTTS3VoiceSettings,
   BytePlusTTSAudioConfig,
   BytePlusTTSAudioFormat,
   BytePlusTTSCreateRequest,
@@ -178,6 +209,7 @@ export type {
 // ============================================================================
 
 export {
+  BYTEPLUS_AUDIO_MODELS,
   BYTEPLUS_CHAT_MODELS,
   BYTEPLUS_IMAGE_MAX_REFERENCE_IMAGES,
   BYTEPLUS_IMAGE_MODELS,
@@ -194,6 +226,7 @@ export {
   supportsStructuredOutput,
 } from './model-meta'
 export type {
+  BytePlusAudioModel,
   BytePlusChatModel,
   BytePlusChatModelProviderOptionsByName,
   BytePlusChatModelStructuredOutputByName,

@@ -55,6 +55,10 @@
     "packages/ai-isolate-quickjs-bun": {
       "entry": ["src/index.ts", "benchmarks/*.ts"]
     },
+    "packages/ai-isolate-process": {
+      "ignoreDependencies": ["@tanstack/ai-isolate-quickjs"],
+      "ignoreBinaries": ["setpriv"]
+    },
     "packages/ai-sandbox": {
       "ignoreDependencies": ["@ngrok/ngrok"]
     },

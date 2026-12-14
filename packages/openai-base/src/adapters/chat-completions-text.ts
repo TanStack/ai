@@ -22,11 +22,16 @@ import { clientFor, extractRequestOptions } from '../utils/request-options'
 import type { Fetch } from '../utils/request-options'
 import {
   makeStructuredOutputCompatibleWithMap,
+  structuredOutputRecordOptions,
   warnStrictFallback,
 } from '../utils/schema-converter'
-import { createToolInputNormalizer } from '../utils/tool-input-normalizer'
+import {
+  createToolInputNormalizer,
+  restoreRecords,
+} from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
 import { buildChatCompletionsUsage } from '../usage'
@@ -34,7 +39,10 @@ import {
   explicitJsonObject,
   withJsonModePrompt,
 } from '../utils/json-object-mode'
-import { toChatCompletionsToolChoice } from '../tools/tool-choice'
+import {
+  chatCompletionsModelToolChoice,
+  toChatCompletionsToolChoice,
+} from '../tools/tool-choice'
 import { convertToolsToChatCompletionsFormat } from './chat-completions-tool-converter'
 import type OpenAI from 'openai'
 import type { OpenAIClientLike } from '../client/index'
@@ -60,6 +68,23 @@ import type {
   TextOptions,
   TokenUsage,
 } from '@tanstack/ai'
+
+/** Rewrites a Responses-shaped `modelOptions.tool_choice` before the spread. */
+function chatCompletionsModelOptions(
+  modelOptions: TextOptions['modelOptions'],
+): TextOptions['modelOptions'] {
+  if (
+    !modelOptions ||
+    typeof modelOptions !== 'object' ||
+    !('tool_choice' in modelOptions)
+  ) {
+    return modelOptions
+  }
+  return {
+    ...modelOptions,
+    tool_choice: chatCompletionsModelToolChoice(modelOptions.tool_choice),
+  }
+}
 
 type ChatStreamState = {
   runId: string
@@ -354,6 +379,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     const responseFormat = this.chatCompletionsResponseFormat(
       jsonMode,
       outputSchema,
+      structuredOutputRecordOptions(outputSchema),
     )
 
     try {
@@ -426,7 +452,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       }
 
       // Final provider-specific shaping pass (default passthrough). Null-widening
-      // from strict mode is undone by the engine, not here.
+      // from strict mode is undone by the engine, not here. Record lists are
+      // restored there too, through `normalizeStructuredOutput`.
       const transformed = this.transformStructuredOutput(parsed)
 
       // Surface usage so non-stream structured paths (and
@@ -474,6 +501,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     const responseFormat = this.chatCompletionsResponseFormat(
       jsonMode,
       outputSchema,
+      structuredOutputRecordOptions(outputSchema),
     )
 
     const aguiState = {
@@ -850,8 +878,13 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): StructuredOutputCompatibility {
-    return makeStructuredOutputCompatibleWithMap(schema, originalRequired)
+    return makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   /** Undo strict-mode nulls before the engine checks recorded arguments. */
@@ -860,8 +893,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
-    return createToolInputNormalizer(tools, (schema, required) =>
-      this.makeStructuredOutputCompatibleWithMap(schema, required),
+    return createToolInputNormalizer(tools, (schema, required, options) =>
+      this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
   }
 
@@ -873,9 +906,47 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected makeStructuredOutputCompatible(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
+    options?: StrictSchemaOptions,
   ): Record<string, any> {
-    return this.makeStructuredOutputCompatibleWithMap(schema, originalRequired)
-      .schema
+    return this.makeStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    ).schema
+  }
+
+  /**
+   * Restore records that the strict response format sent as key/value lists.
+   * Uses the same conversion options as the request, so a schema that stayed
+   * non-strict on the wire is left alone.
+   */
+  protected restoreStructuredRecords(
+    value: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    const options = structuredOutputRecordOptions(schema)
+    if (!options) return value
+    const { nullWideningMap, recordMap } =
+      this.makeStructuredOutputCompatibleWithMap(
+        schema,
+        Array.isArray(schema.required)
+          ? (schema.required as Array<string>)
+          : undefined,
+        options,
+      )
+    return restoreRecords(value, recordMap, nullWideningMap)
+  }
+
+  /**
+   * Undo structured-output wire rewrites before the engine validates the
+   * result. The engine calls this for every structured-output path, so it
+   * is the only place a record list is restored.
+   */
+  normalizeStructuredOutput(
+    data: unknown,
+    schema: Record<string, any>,
+  ): unknown {
+    return this.restoreStructuredRecords(data, schema)
   }
 
   /**
@@ -900,6 +971,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   protected chatCompletionsResponseFormat(
     jsonMode: boolean,
     schema: Record<string, any>,
+    options?: StrictSchemaOptions,
   ):
     | { type: 'json_object' }
     | {
@@ -922,6 +994,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
           Array.isArray(schema.required)
             ? (schema.required as Array<string>)
             : undefined,
+          options,
         ),
         strict: true,
       },
@@ -965,8 +1038,12 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
       options.tools,
-      (schema, required) =>
-        this.makeStructuredOutputCompatibleWithMap(schema, required),
+      (schema, required, recordOptions) =>
+        this.makeStructuredOutputCompatibleWithMap(
+          schema,
+          required,
+          recordOptions,
+        ),
     )
     let accumulatedContent = ''
     let hasEmittedTextMessageStart = false
@@ -1586,7 +1663,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     if (toolImages.length > 0)
       messages.push({ role: 'user', content: toolImages })
 
-    const modelOptions = options.modelOptions
+    const modelOptions = chatCompletionsModelOptions(options.modelOptions)
 
     // Native combined mode (issue #605): when the engine threads
     // `outputSchema` through TextOptions, the adapter declared
@@ -1606,6 +1683,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
           response_format: this.chatCompletionsResponseFormat(
             false,
             combinedSchema,
+            structuredOutputRecordOptions(combinedSchema),
           ),
         }
       : undefined

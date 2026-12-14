@@ -995,6 +995,33 @@ describe('durableStream official HTTP protocol', () => {
     ).toThrow(/a runId is required/)
   })
 
+  it('takes { runId, offset } in place of a Request', async () => {
+    const server = makeProtocolServer()
+    const options = { server: 'https://ds.test', fetch: server.fetchStub }
+    const producer = durableStream({ runId: 'run-init' }, options)
+    expect(producer.resumeFrom()).toBeNull()
+    const [offset] = await producer.append([textChunk('x')])
+    if (!offset) throw new Error('Expected a resume offset')
+
+    // Same stream a Request for that run addresses.
+    const viaRequest = await durableStream(
+      new Request('https://app.test/api/chat?runId=run-init'),
+      options,
+    ).snapshot()
+    expect(viaRequest.map((entry) => entry.chunk)).toEqual([textChunk('x')])
+
+    expect(
+      durableStream({ runId: 'run-init', offset }, options).resumeFrom(),
+    ).toBe(offset)
+    expect(
+      durableStream({ runId: 'run-init', offset: '-1' }, options).resumeFrom(),
+    ).toBe('-1')
+    expect(() =>
+      durableStream({ runId: 'run-init', offset: 'garbage' }, options),
+    ).toThrow(/resume offset/)
+    expect(() => durableStream({ runId: 'bad\nid' }, options)).toThrow(/runId/)
+  })
+
   it('rejects CR/LF injection in run ids, prefixes, cursors, and controls', async () => {
     expect(() =>
       durableStream(

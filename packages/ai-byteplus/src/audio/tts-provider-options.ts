@@ -1,4 +1,6 @@
 import type {
+  BytePlusTTS3AudioFormat,
+  BytePlusTTS3Request,
   BytePlusTTSAudioFormat,
   BytePlusTTSReference,
   BytePlusTTSSampleRate,
@@ -87,6 +89,49 @@ export interface BytePlusTTSProviderOptions {
    * into the audio header. `true` is shorthand for `{ aigc_watermark: true }`.
    */
   watermark?: boolean | BytePlusTTSWatermark
+}
+
+/**
+ * Provider-specific options for Seed TTS 3.0
+ * (`POST /api/v3/text-to-speech/{voice_id}/streaming`).
+ *
+ * These are the wire fields. `format`, `sample_rate` and `bit_rate` are the
+ * members of the wire `output_format` object. Where a cross-provider
+ * `TTSOptions` field covers the same ground (`voice`, `format`, `speed`,
+ * `timestamps`), the option here wins.
+ */
+export interface BytePlusTTS3ProviderOptions extends Pick<
+  BytePlusTTS3Request,
+  | 'ssml'
+  | 'language_code'
+  | 'voice_settings'
+  | 'enable_subtitle'
+  | 'pronunciation_dictionary'
+  | 'session_id'
+  | 'text_normalization'
+  | 'enable_markdown_filter'
+  | 'silence_duration'
+> {
+  /**
+   * Voice id from the TTS 3.0 voice list, or a cloned voice. Overrides
+   * `TTSOptions.voice`. It is sent as a path segment.
+   */
+  voice_id?: string
+  /** Output format. Overrides the mapping applied to `TTSOptions.format`. */
+  format?: BytePlusTTS3AudioFormat
+  /** Output sample rate in Hz. Defaults to 24000. `ogg_opus` is always 48000. */
+  sample_rate?: 8000 | 16000 | 22050 | 24000 | 32000 | 44100 | 48000
+  /** Bitrate in bps for `mp3` and `ogg_opus`. Defaults to 64000. */
+  bit_rate?: 64000 | 160000
+}
+
+/**
+ * Type-only map from TTS model name to its provider options. The two models
+ * are different endpoints with different request bodies.
+ */
+export type BytePlusTTSModelProviderOptionsByName = {
+  'seed-audio-1.0': BytePlusTTSProviderOptions
+  'dola-seed-tts-3.0': BytePlusTTS3ProviderOptions
 }
 
 /**
