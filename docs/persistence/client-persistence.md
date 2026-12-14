@@ -279,9 +279,11 @@ The next `sendMessage` does not send activity rows as model input.
 
 ### Handle restored client tools
 
-A live client tool runs when its call arrives from the stream. Hydration restores its pending execution, but it does not run the browser code again, because that work is not always safe to repeat. The execution stays an internal interrupt, and it is not in `interrupts`.
+If a network error prevents delivery of a client tool result, call `retryInterrupts()`. If the server still reports the same pending batch, the same chat client sends the original result without another tool call.
 
-Use `onInterruptStateChange` to tell restored interrupt state from live updates. By default, a restored batch stays pending. This example cancels every restored batch:
+After a page reload, the client can run a pending tool again. If the tool changes data, use the tool call ID to prevent duplicate changes. Client tool executions stay hidden from `interrupts`.
+
+Use `onInterruptStateChange` to tell restored interrupt state from live updates. This example requests cancellation for each restored batch.
 
 ```tsx
 import { useEffect, useState } from 'react'

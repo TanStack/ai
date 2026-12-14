@@ -236,8 +236,8 @@ does not show a resolved pause again.
 
 ### Restored client tools
 
-Persistence can restore a pending client-tool execution. The client keeps it
-pending and does not run the browser code again. For recovery policies, see
+If the client restores a pending tool call without a saved result, it can
+run the tool again. For recovery policies, see
 [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
 
 Keep Send disabled until the saved chat loads successfully. If the load fails,
