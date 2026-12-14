@@ -1,5 +1,13 @@
 # @tanstack/ai-sandbox
 
+## 1.7.2
+
+### Patch Changes
+
+- Updated dependencies [[`876776b`](https://github.com/TanStack/ai/commit/876776bc932156e483e1c6eeae0a0191fc96bff5)]:
+  - @tanstack/ai-harness@0.8.0
+  - @tanstack/ai-skills@1.0.7
+
 ## 1.7.1
 
 ### Patch Changes

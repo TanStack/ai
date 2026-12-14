@@ -5,6 +5,7 @@ import {
 } from '../utils/schema-converter'
 import type { FunctionTool as FunctionToolConfig } from 'openai/resources/responses/responses'
 import type { JSONSchema, Tool } from '@tanstack/ai'
+import type { StrictSchemaOptions } from '../utils/schema-converter'
 
 export type { FunctionToolConfig }
 
@@ -24,9 +25,14 @@ export type { FunctionToolConfig }
  * subset. For those we fall back to a non-strict tool definition — stripping
  * only the formats OpenAI rejects — so the tool is still usable instead of
  * failing the request with a 400 "Invalid schema" error.
+ *
+ * Pass `{ records: true }` only when the caller restores the tool input with
+ * `createToolInputNormalizer`. Without it a record stays an open object and
+ * the tool is sent non-strict.
  */
 export function convertFunctionToolToAdapterFormat(
   tool: Tool,
+  options?: StrictSchemaOptions,
 ): FunctionToolConfig {
   const inputSchema = (tool.inputSchema ?? {
     type: 'object',
@@ -34,7 +40,7 @@ export function convertFunctionToolToAdapterFormat(
     required: [],
   }) as JSONSchema
 
-  if (!isStrictModeCompatible(inputSchema)) {
+  if (!isStrictModeCompatible(inputSchema, options)) {
     return {
       type: 'function',
       name: tool.name,
@@ -47,6 +53,7 @@ export function convertFunctionToolToAdapterFormat(
   const jsonSchema = makeStructuredOutputCompatible(
     inputSchema,
     inputSchema.required || [],
+    options,
   )
 
   jsonSchema.additionalProperties = false

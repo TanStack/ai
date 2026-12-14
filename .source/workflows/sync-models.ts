@@ -1,13 +1,12 @@
-// Daily sync of model metadata. Ported from .github/workflows/sync-models.yml.
+// Sync of model metadata. Ported from .github/workflows/sync-models.yml.
 // It force-pushes the changes to automated/sync-models, opens a PR for them,
 // and opens (or comments on) a `sync-models` issue when a sync step fails.
-import {
-  defineWorkflow,
-  forge,
-  manual,
-  schedule,
-  setup,
-} from '@tanstack-source/ci'
+//
+// Manual only. The daily sync still runs on GitHub (sync-models.yml), because
+// on Source this job cannot open the PR or the issue yet: main has no branch
+// rule that requires a PR, so the run is not protected. Also, PRs into main
+// merge on GitHub, and this job's push and PR stay on Source.
+import { defineWorkflow, forge, manual, setup } from '@tanstack-source/ci'
 
 const branch = 'automated/sync-models'
 
@@ -33,7 +32,7 @@ const syncs = {
 }
 
 export default defineWorkflow('sync-models', {
-  on: [schedule('0 6 * * *'), manual()],
+  on: [manual()],
 }).job('sync', {
   checkout: { depth: 0 },
   env: { NX_NO_CLOUD: 'true' },

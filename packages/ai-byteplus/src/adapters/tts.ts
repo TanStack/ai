@@ -9,6 +9,11 @@ import {
   readJsonBody,
   withBytePlusVoiceDefaults,
 } from '../utils/client'
+import {
+  BYTEPLUS_TTS_3_MODEL,
+  buildTTS3Request,
+  readTTS3Stream,
+} from '../audio/tts-3'
 import type {
   TTSAlignment,
   TTSCapabilities,
@@ -32,9 +37,15 @@ import type {
   BytePlusTTSSubtitleEntry,
 } from '../audio/wire-types'
 import type {
+  BytePlusTTS3ProviderOptions,
+  BytePlusTTSModelProviderOptionsByName,
   BytePlusTTSProviderOptions,
   BytePlusTTSResult,
 } from '../audio/tts-provider-options'
+
+/** The `modelOptions` type of one TTS model. */
+type TTSModelOptions<TModel extends BytePlusTTSModel> =
+  BytePlusTTSModelProviderOptionsByName[TModel]
 
 /** Path of the synchronous Seed Speech synthesis endpoint. */
 const TTS_CREATE_PATH = '/api/v3/tts/create'
@@ -99,7 +110,15 @@ export const BYTEPLUS_TTS_MAX_REFERENCES = 3
 /**
  * BytePlus Seed Speech text-to-speech adapter.
  *
- * Talks to `POST {baseURL}/api/v3/tts/create` on the Seed Speech voice host.
+ * The model picks the endpoint on the Seed Speech voice host:
+ *
+ * - `dola-seed-tts-3.0` — `POST {baseURL}/api/v3/text-to-speech/{voice_id}/streaming`.
+ *   One voice, 100+ languages, audio tags in the text, word timings. The
+ *   adapter reads the whole JSONL stream and returns one clip. See
+ *   `../audio/tts-3.ts`.
+ * - `seed-audio-1.0` — `POST {baseURL}/api/v3/tts/create`. Multi-role
+ *   dialogue and voice references. The rest of this comment is about it.
+ *
  * Two things differ from the Ark-hosted adapters in this package:
  *
  * - **Separate API key.** Seed Speech authenticates with `X-Api-Key` and its
@@ -118,29 +137,27 @@ export const BYTEPLUS_TTS_MAX_REFERENCES = 3
  *
  * @example
  * ```ts
- * const adapter = byteplusSpeech('seed-audio-1.0')
+ * const adapter = byteplusSpeech('dola-seed-tts-3.0')
  * const result = await generateSpeech({
  *   adapter,
- *   text: 'welcome to the guitar store',
- *   voice: 'en_female_stokie_uranus_bigtts',
+ *   text: '[happy] welcome to the guitar store',
+ *   voice: 'multi_female_stokie_v3_uranus_bigtts',
  *   format: 'mp3',
  * })
  * ```
  */
 export class BytePlusTTSAdapter<
   TModel extends BytePlusTTSModel = BytePlusTTSModel,
-> extends BaseTTSAdapter<TModel, BytePlusTTSProviderOptions> {
+> extends BaseTTSAdapter<TModel, TTSModelOptions<TModel>> {
   readonly name = 'byteplus' as const
 
   /**
    * Seed Audio 1.0 does multi-role dialogue in one pass, addressed through
    * `references` (capped at 3 entries), and returns word/sentence timings
-   * when `audio_config.enable_subtitle` is set.
+   * when `audio_config.enable_subtitle` is set. Seed TTS 3.0 reads one voice
+   * and returns word timings when `enable_subtitle` is set.
    */
-  override readonly capabilities: TTSCapabilities = {
-    maxSpeakers: BYTEPLUS_TTS_MAX_REFERENCES,
-    timestamps: true,
-  }
+  override readonly capabilities: TTSCapabilities
 
   private readonly apiKey: string
   private readonly baseURL: string
@@ -152,9 +169,13 @@ export class BytePlusTTSAdapter<
     {
       defaultModelOptions,
       ...config
-    }: BytePlusAdapterConfig<BytePlusVoiceConfig, BytePlusTTSProviderOptions>,
+    }: BytePlusAdapterConfig<BytePlusVoiceConfig, TTSModelOptions<TModel>>,
   ) {
     super(model, { ...config, defaultModelOptions })
+    this.capabilities =
+      model === BYTEPLUS_TTS_3_MODEL
+        ? { timestamps: true }
+        : { maxSpeakers: BYTEPLUS_TTS_MAX_REFERENCES, timestamps: true }
     const resolved = withBytePlusVoiceDefaults(config)
     this.apiKey = resolved.apiKey
     this.baseURL = resolved.baseURL ?? BYTEPLUS_VOICE_BASE_URL
@@ -163,15 +184,25 @@ export class BytePlusTTSAdapter<
   }
 
   async generateSpeech(
-    options: TTSOptions<BytePlusTTSProviderOptions>,
+    options: TTSOptions<TTSModelOptions<TModel>>,
   ): Promise<BytePlusTTSResult> {
-    const { logger, model, text, voice, format, speed, modelOptions, turns } =
-      options
+    const { logger, model, text, voice, format, speed, turns } = options
 
     logger.request(`activity=generateSpeech provider=byteplus model=${model}`, {
       provider: 'byteplus',
       model,
     })
+
+    // TypeScript cannot tie `model` to `TTSModelOptions<TModel>`. The model
+    // check is the proof, so each branch states its options type once.
+    if (model === BYTEPLUS_TTS_3_MODEL) {
+      return await this.generateTTS3Speech(
+        options as TTSOptions<BytePlusTTS3ProviderOptions>,
+      )
+    }
+    const modelOptions = options.modelOptions as
+      | BytePlusTTSProviderOptions
+      | undefined
 
     const { body, audioFormat, sampleRate } = buildTTSRequestBody({
       model,
@@ -249,6 +280,70 @@ export class BytePlusTTSAdapter<
         ...(data.subtitle !== undefined && { subtitle: data.subtitle }),
         ...toAlignmentFields(data.subtitle),
         ...(data.url !== undefined && { url: data.url }),
+      }
+    } catch (error) {
+      logger.errors('byteplus.generateSpeech fatal', {
+        error: toRunErrorPayload(error, 'byteplus.generateSpeech failed'),
+        source: 'byteplus.generateSpeech',
+      })
+      throw error
+    }
+  }
+
+  /** Seed TTS 3.0: one request, a JSONL stream back. See `../audio/tts-3.ts`. */
+  private async generateTTS3Speech(
+    options: TTSOptions<BytePlusTTS3ProviderOptions>,
+  ): Promise<BytePlusTTSResult> {
+    const { logger, model } = options
+    const { path, body, audioFormat, sampleRate } = buildTTS3Request(options)
+
+    try {
+      const response = await this.fetchImpl(`${this.baseURL}${path}`, {
+        method: 'POST',
+        headers: bytePlusVoiceHeaders(this.apiKey, {
+          ...this.defaultHeaders,
+          'X-Request-Id': newRequestId(),
+        }),
+        body: JSON.stringify(body),
+        ...(options.abortSignal && { signal: options.abortSignal }),
+      })
+
+      if (!response.ok) {
+        throw bytePlusVoiceError(
+          response.status,
+          await readJsonBody(response),
+          'text-to-speech',
+        )
+      }
+
+      const { audio, error, complete, ...timings } = readTTS3Stream(
+        await response.text(),
+        logger,
+      )
+      // A stream can open with 200 and then report a failure as an event.
+      if (error) {
+        throw bytePlusVoiceError(response.status, error, 'text-to-speech')
+      }
+      if (!complete) {
+        throw new Error(
+          `BytePlus Seed Speech text-to-speech stream ended before its final ` +
+            `event, so the audio is not complete (model ${model}).`,
+        )
+      }
+      if (audio.length === 0) {
+        throw new Error(
+          `BytePlus Seed Speech text-to-speech returned a success response ` +
+            `with no audio (model ${model}).`,
+        )
+      }
+
+      return {
+        id: generateId(this.name),
+        model,
+        audio,
+        format: audioFormat,
+        contentType: getContentType(audioFormat, sampleRate),
+        ...timings,
       }
     } catch (error) {
       logger.errors('byteplus.generateSpeech fatal', {
@@ -550,7 +645,7 @@ export function toDurationSeconds(
  *
  * @example
  * ```ts
- * const adapter = createBytePlusSpeech('seed-audio-1.0', process.env.BYTEPLUS_VOICE_API_KEY!)
+ * const adapter = createBytePlusSpeech('dola-seed-tts-3.0', process.env.BYTEPLUS_VOICE_API_KEY!)
  * ```
  */
 export function createBytePlusSpeech<
@@ -559,7 +654,7 @@ export function createBytePlusSpeech<
   model: TModel,
   apiKey: string,
   config?: Omit<
-    BytePlusAdapterConfig<BytePlusVoiceConfig, BytePlusTTSProviderOptions>,
+    BytePlusAdapterConfig<BytePlusVoiceConfig, TTSModelOptions<TModel>>,
     'apiKey'
   >,
 ): BytePlusTTSAdapter<TModel> {
@@ -577,7 +672,7 @@ export function byteplusSpeech<
 >(
   model: TModel,
   config?: Omit<
-    BytePlusAdapterConfig<BytePlusVoiceConfig, BytePlusTTSProviderOptions>,
+    BytePlusAdapterConfig<BytePlusVoiceConfig, TTSModelOptions<TModel>>,
     'apiKey'
   >,
 ): BytePlusTTSAdapter<TModel> {

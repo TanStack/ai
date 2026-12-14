@@ -1,4 +1,5 @@
 import type { StreamChunk } from '../types'
+import { tanstackMetadata } from './merge-metadata'
 
 /**
  * Thrown when a skills request exceeds a provider limit. Lives in core (rather
@@ -73,18 +74,72 @@ export function errorTypeName(err: unknown): string {
 }
 
 /**
+ * Fields a rejected `chat()` copies from a `RUN_ERROR`. `chat()` moves the
+ * extras onto `metadata.tanstack` before the caller sees the chunk, so read
+ * both places.
+ */
+interface RunErrorDetails {
+  message?: string
+  code?: string
+  rawEvent?: unknown
+  retryAfterMs?: number
+  errorType?: string
+  requestId?: string
+  rawText?: string
+  status?: number
+  cause?: unknown
+}
+
+function defined<T>(value: T | undefined): value is T {
+  return value !== undefined
+}
+
+function firstDefined<T>(
+  top: T | undefined,
+  fromMeta: T | undefined,
+): T | undefined {
+  return defined(top) ? top : fromMeta
+}
+
+/**
+ * Build the Error a caller catches. Own enumerable fields so
+ * `JSON.stringify` keeps them, matching `code` and `rawEvent`.
+ */
+export function errorFromRunDetails(details: RunErrorDetails): Error {
+  const error = new Error(
+    details.message || 'An error occurred',
+    details.cause !== undefined ? { cause: details.cause } : undefined,
+  )
+  const fields: Record<string, unknown> = {}
+  if (defined(details.code)) fields.code = details.code
+  if (defined(details.rawEvent)) fields.rawEvent = details.rawEvent
+  if (defined(details.retryAfterMs)) fields.retryAfterMs = details.retryAfterMs
+  if (defined(details.errorType)) fields.errorType = details.errorType
+  if (defined(details.requestId)) fields.requestId = details.requestId
+  if (defined(details.rawText)) fields.rawText = details.rawText
+  if (typeof details.status === 'number' && Number.isFinite(details.status)) {
+    fields.status = details.status
+  }
+  return Object.assign(error, fields)
+}
+
+/**
  * Convert an AG-UI RUN_ERROR event to the Error shape exposed to consumers.
- * Preserves the provider code and sanitized raw event when available.
+ * Keeps the provider code, the raw event, and the retry details (`retryAfterMs`,
+ * `errorType`, `requestId`, `status`) from the chunk or from `metadata.tanstack`.
  */
 export function runErrorEventToError(
   chunk: Extract<StreamChunk, { type: 'RUN_ERROR' }>,
 ): Error {
-  const error = new Error(chunk.message || 'An error occurred')
-  if (chunk.code !== undefined) {
-    Object.assign(error, { code: chunk.code })
-  }
-  if (chunk.rawEvent !== undefined) {
-    Object.assign(error, { rawEvent: chunk.rawEvent })
-  }
-  return error
+  const meta = tanstackMetadata(chunk)
+  return errorFromRunDetails({
+    message: chunk.message,
+    code: chunk.code,
+    rawEvent: chunk.rawEvent,
+    retryAfterMs: firstDefined(chunk.retryAfterMs, meta?.retryAfterMs),
+    errorType: firstDefined(chunk.errorType, meta?.errorType),
+    requestId: firstDefined(chunk.requestId, meta?.requestId),
+    rawText: firstDefined(chunk.rawText, meta?.rawText),
+    status: firstDefined(chunk.status, meta?.status),
+  })
 }

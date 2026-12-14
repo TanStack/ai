@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-skills",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Portable Agent Skills (SKILL.md) as a first-class chat() middleware for TanStack AI.",
   "author": "Tanner Linsley",
   "license": "MIT",

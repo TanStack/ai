@@ -1,5 +1,49 @@
 # @tanstack/ai
 
+## 1.14.0
+
+### Minor Changes
+
+- [#2433](https://github.com/TanStack/ai/pull/2433) [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1) - The Meshy adapter now calls the Meshy API v2. Meshy stops the v1 endpoints that have a v2 version on March 15, 2027. New in `@tanstack/ai-meshy`:
+  - `meshy3dModel('text-to-3d')` makes a textured model from a prompt in one job.
+  - `'meshy-t3-preview'` makes quad meshes on `text-to-3d` and `image-to-3d`.
+  - `'meshy-7.5'` and the `add_low_poly` option. The low-poly copy is in `files` with the new `Model3dFileRole` `'low-poly'` from `@tanstack/ai`.
+  - `meshy3dModel('model-edit')` changes the shape of a mesh from a text prompt.
+  - `meshy3dMotion('video')` makes a motion clip from a video URL.
+
+  Changes for existing code:
+  - `retexture` sends its model as `texture_model`, and defaults to `'meshy-7'`. A single image goes to `texture_image_url` and the text to `texture_prompt`. `art_style` and `enable_original_uv` are removed. Use `uv_mode`.
+  - On a textured `image-to-3d`, `multi-image-to-3d`, or `text-to-3d` job, the adapter sends `texture_model: 'meshy-7'` (`'meshy-6-lite'` with that model). Meshy v2 rejects a textured job with no texture model.
+  - The options that Meshy v2 rejects are removed: `model_type` on `image-to-3d`, `alpha_thumbnail` on `image-to-3d`, `multi-image-to-3d`, `retexture`, `remesh`, and `print-repair`, `name` on `rigging` and `animation`, and the size options on `remesh`. Use `resize` to change the size.
+  - `text-to-3d-preview` and `text-to-3d-refine` still work, but are deprecated. Meshy stops them on March 15, 2027.
+  - Status, result, and cancel read every task at `/v2/tasks/<id>`, so a task from any endpoint reads with any adapter.
+
+### Patch Changes
+
+- [#2301](https://github.com/TanStack/ai/pull/2301) [`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe) - `chat({ stream: false })` and `chat({ outputSchema })` keep `retryAfterMs`, `errorType`, `requestId`, `rawEvent`, and the HTTP `status` on the error they throw.
+
+- [#2422](https://github.com/TanStack/ai/pull/2422) [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09) - `toolExecution: 'sequential'` now waits for a call that pauses before it starts the next call in that turn. A client tool, a subagent that is not finished, or a request for more input holds the later calls until that call finishes.
+
+- [#2423](https://github.com/TanStack/ai/pull/2423) [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260) - Keep a run open when a `MESSAGES_SNAPSHOT` arrives in the middle of it. A subscribed chat client returns to ready after that run pauses, and tool-argument deltas after the snapshot still apply.
+
+- [#2342](https://github.com/TanStack/ai/pull/2342) [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669) - Keep strict mode for tools with a string-keyed `z.record()` field. The adapter sends the record as a list of `{ key, value }` entries in the strict schema, then turns the list back into an object before validation. Handlers and schemas still receive a plain record. Records with constrained keys, and objects that mix fixed properties with extra keys, still use `strict: false`. Structured outputs use the same list. `@tanstack/ai` adds an optional `normalizeStructuredOutput` adapter hook that the engine calls before it validates the result.
+
+## 1.13.1
+
+### Patch Changes
+
+- [#2391](https://github.com/TanStack/ai/pull/2391) [`ec38470`](https://github.com/TanStack/ai/commit/ec3847078c70363315f2e0105418ceac39aaef3b) - Count the token usage of a subagent whose `run` returns a plain value, such as the `text` of a `ctx.chat({ stream: false })` result. The usage of its `ctx.chat` calls, and of the children those calls start, now reaches the parent `RUN_FINISHED`. Before, it was dropped.
+
+## 1.13.0
+
+### Minor Changes
+
+- [#2375](https://github.com/TanStack/ai/pull/2375) [`6a6e6a1`](https://github.com/TanStack/ai/commit/6a6e6a1c7f42d389b30e2fe083ff39e10146b62e) - A tool can read the `_meta` of the request that called it as `ctx.meta`, with no context generic. A `createMCPServer` tool gets the `_meta` of its `tools/call` request there: over HTTP, over stdio, for an `execution: 'task'` tool, and with `createMCPClient({ server })`, whose `callTool` now takes `{ meta }`. `chat()` does not set it.
+
+- [#2389](https://github.com/TanStack/ai/pull/2389) [`de74606`](https://github.com/TanStack/ai/commit/de746062e48098402ec0de21ba9e30b69bf7fa60) - `geminiImage` supports `gemini-nano-banana-3`: sizes up to `8K`, `imageConfig.background`, `imageConfig.mimeType`, `imageConfig.task` (`'upscale'` and `'svg_layering'`), mask edits with `metadata.role: 'mask'`, and video prompt parts. Every Gemini image model takes `modelOptions.googleSearch` for Google Search grounding. `{ imageSearch: true }` adds Image Search, except on `gemini-3-pro-image` and `gemini-3.1-flash-lite-image`, where it does not compile.
+
+  `ImageGenerationResult` has two new optional fields: `text` (the text the model wrote next to the images) and `grounding` (the sources and the search suggestions that Google requires you to show). `GeneratedImage` has a new optional `contentType`. `gemini-3.1-flash-image` is marked deprecated.
+
 ## 1.12.0
 
 ### Minor Changes

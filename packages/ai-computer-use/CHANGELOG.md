@@ -1,5 +1,12 @@
 # @tanstack/ai-computer-use
 
+## 1.1.6
+
+### Patch Changes
+
+- Updated dependencies [[`876776b`](https://github.com/TanStack/ai/commit/876776bc932156e483e1c6eeae0a0191fc96bff5)]:
+  - @tanstack/ai-harness@0.8.0
+
 ## 1.1.5
 
 ### Patch Changes

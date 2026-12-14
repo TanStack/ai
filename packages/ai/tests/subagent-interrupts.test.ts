@@ -10,7 +10,13 @@ import { fromSpecTokenUsage } from '../src/utilities/ag-ui-usage'
 import { tanstackMetadata } from '../src/utilities/merge-metadata'
 import { INTERRUPT_BINDING_METADATA_KEY } from '../src/interrupt-resume'
 import { EventType } from '../src/types'
-import { collectChunks, createMockAdapter, ev, serverTool } from './test-utils'
+import {
+  clientTool,
+  collectChunks,
+  createMockAdapter,
+  ev,
+  serverTool,
+} from './test-utils'
 import type { SubagentRunContext } from '../src/activities/chat/agents/define-agent'
 import type {
   ModelMessage,
@@ -773,6 +779,215 @@ describe('subagent interrupts', () => {
       expect(execute).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('sequential subagent calls', () => {
+  function twoCallParent(name = 'worker') {
+    return createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted('p1'),
+          ev.toolStart('call-a', name),
+          ev.toolArgs('call-a', '{}'),
+          ev.toolEnd('call-a'),
+          ev.toolStart('call-b', name),
+          ev.toolArgs('call-b', '{}'),
+          ev.toolEnd('call-b'),
+          ev.runFinished('tool_calls', 'p1'),
+        ],
+        [
+          ev.runStarted('p2'),
+          ev.textStart('parent-done'),
+          ev.textContent('All done', 'parent-done'),
+          ev.textEnd('parent-done'),
+          ev.runFinished('stop', 'p2'),
+        ],
+      ],
+    }).adapter
+  }
+
+  function startedParents(chunks: Array<StreamChunk>) {
+    return chunks.flatMap((chunk) =>
+      chunk.type === EventType.SUBAGENT_STARTED && chunk.parentToolCallId
+        ? [chunk.parentToolCallId]
+        : [],
+    )
+  }
+
+  function clientInterrupt(chunks: Array<StreamChunk>) {
+    const terminal = chunks.at(-1)
+    if (
+      terminal?.type !== EventType.RUN_FINISHED ||
+      terminal.outcome?.type !== 'interrupt'
+    ) {
+      throw new Error('expected a client-tool interrupt')
+    }
+    const interrupt = terminal.outcome.interrupts.find(
+      (item) => item.reason === 'tanstack:client_tool_execution',
+    )
+    if (!interrupt?.toolCallId) throw new Error('no client-tool interrupt')
+    return interrupt
+  }
+
+  it('finishes the first subagent before it starts the next one', async () => {
+    const order: Array<string> = []
+    const adapters = new Map<
+      string,
+      ReturnType<typeof createMockAdapter>['adapter']
+    >()
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Works',
+      run: (ctx) => {
+        const id = ctx.subagentRunId
+        let adapter = adapters.get(id)
+        if (!adapter) {
+          order.push(`start ${id}`)
+          adapter = createMockAdapter({
+            iterations: [
+              [
+                ev.runStarted(),
+                ev.toolStart(`client-${id}`, 'clientTool'),
+                ev.toolArgs(`client-${id}`, '{}'),
+                ev.runFinished('tool_calls'),
+              ],
+              [
+                ev.runStarted(),
+                ev.toolStart(`other-${id}`, 'otherTool'),
+                ev.toolArgs(`other-${id}`, '{}'),
+                ev.runFinished('tool_calls'),
+              ],
+              [
+                ev.runStarted(),
+                ev.textStart(`done-${id}`),
+                ev.textContent('done', `done-${id}`),
+                ev.textEnd(`done-${id}`),
+                ev.runFinished('stop'),
+              ],
+            ],
+          }).adapter
+          adapters.set(id, adapter)
+        }
+        return chat({
+          adapter,
+          messages: ctx.messages,
+          threadId: ctx.threadId,
+          runId: ctx.runId,
+          parentRunId: ctx.parentRunId,
+          subagentRunId: ctx.subagentRunId,
+          resume: ctx.resume,
+          tools: [
+            clientTool('clientTool'),
+            serverTool('otherTool', () => {
+              order.push(`other ${id}`)
+              return { ok: true }
+            }),
+          ],
+        })
+      },
+    })
+    const subagents = { agents: [worker] }
+    const parent = twoCallParent()
+
+    const first = await collectChunks(
+      chat({
+        adapter: parent,
+        threadId: 't',
+        runId: 'run-1',
+        messages: [user],
+        toolExecution: 'sequential',
+        subagents,
+      }) as AsyncIterable<StreamChunk>,
+    )
+
+    expect(startedParents(first)).toEqual(['call-a'])
+    expect(order.filter((entry) => entry.startsWith('start '))).toHaveLength(1)
+    expect(order.some((entry) => entry.startsWith('other '))).toBe(false)
+    const firstInterrupt = clientInterrupt(first)
+    const firstId = order[0]?.slice('start '.length)
+
+    const processor = new StreamProcessor({ initialMessages: [user] })
+    replay(processor, first)
+    const second = await collectChunks(
+      chat({
+        adapter: parent,
+        threadId: 't',
+        runId: 'run-2',
+        parentRunId: 'run-1',
+        messages: requestMessages(processor.getMessages()),
+        resume: [
+          {
+            interruptId: firstInterrupt.id,
+            status: 'resolved',
+            payload: { ok: true },
+          },
+        ],
+        toolExecution: 'sequential',
+        subagents,
+      }) as AsyncIterable<StreamChunk>,
+    )
+
+    const otherA = order.findIndex((entry) => entry.startsWith('other '))
+    const startB = order.findIndex(
+      (entry, index) => index > 0 && entry.startsWith('start '),
+    )
+    expect(otherA).toBeGreaterThan(0)
+    expect(startB).toBeGreaterThan(otherA)
+    expect(order[otherA]).toBe(`other ${firstId}`)
+    expect(startedParents(second)).toEqual(['call-a', 'call-b'])
+    const secondInterrupt = clientInterrupt(second)
+    expect(secondInterrupt.toolCallId).not.toBe(firstInterrupt.toolCallId)
+
+    replay(processor, second)
+    const third = await collectChunks(
+      chat({
+        adapter: parent,
+        threadId: 't',
+        runId: 'run-3',
+        parentRunId: 'run-2',
+        messages: requestMessages(processor.getMessages()),
+        resume: [
+          {
+            interruptId: secondInterrupt.id,
+            status: 'resolved',
+            payload: { ok: true },
+          },
+        ],
+        toolExecution: 'sequential',
+        subagents,
+      }) as AsyncIterable<StreamChunk>,
+    )
+
+    expect(order.filter((entry) => entry.startsWith('other '))).toHaveLength(2)
+    expect(startedParents(third)).toEqual(['call-b'])
+    expect(third.at(-1)).toMatchObject({ type: EventType.RUN_FINISHED })
+    expect(third.at(-1)).not.toHaveProperty('outcome.type', 'interrupt')
+  })
+
+  it('does not start the next subagent while the first waits for approval', async () => {
+    const { agent, execute, contexts } = cleanerAgent()
+    const chunks = await collectChunks(
+      chat({
+        adapter: twoCallParent('cleaner'),
+        threadId: 't',
+        runId: 'run-1',
+        messages: [user],
+        toolExecution: 'sequential',
+        subagents: { agents: [agent] },
+      }) as AsyncIterable<StreamChunk>,
+    )
+
+    expect(contexts).toHaveLength(1)
+    expect(startedParents(chunks)).toEqual(['call-a'])
+    expect(execute).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).toMatchObject({
+      type: EventType.RUN_FINISHED,
+      outcome: {
+        type: 'interrupt',
+        interrupts: [expect.objectContaining({ id: 'approval_call_c' })],
+      },
+    })
+  })
 })
 
 describe('subagent cards', () => {

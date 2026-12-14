@@ -1,5 +1,12 @@
 # @tanstack/ai-code-mode
 
+## 1.2.2
+
+### Patch Changes
+
+- Updated dependencies [[`876776b`](https://github.com/TanStack/ai/commit/876776bc932156e483e1c6eeae0a0191fc96bff5)]:
+  - @tanstack/ai-harness@0.8.0
+
 ## 1.2.1
 
 ### Patch Changes

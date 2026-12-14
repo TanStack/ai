@@ -72,13 +72,20 @@ const MESHY_BASE_URL = 'https://api.meshy.ai/openapi'
 
 /**
  * The Meshy request body. Each step runs one Meshy endpoint:
- * - `image-to-3d` (wait): `imageUrl` is the image prompt part.
+ * - `image-to-3d` (wait): `imageUrl` is the image prompt part. It asks for
+ *   the Meshy 7.5 low-poly copy.
+ * - `text-to-3d` (wait): `prompt` is the text. It runs Meshy T3 Preview with
+ *   a quad mesh.
+ * - `model-edit` (wait): `jobId` is the Meshy task of the mesh, and `prompt`
+ *   is the shape change.
  * - `rigging` (wait): `jobId` is the Meshy task of the mesh.
  * - `animation` (stream): `jobId` is the Meshy rigging task, and `actionIds`
  *   are the Meshy library animations.
  */
 type MeshyModel3dRequest =
   | { provider: 'meshy'; step: 'image-to-3d'; imageUrl: string }
+  | { provider: 'meshy'; step: 'text-to-3d'; prompt: string }
+  | { provider: 'meshy'; step: 'model-edit'; jobId: string; prompt: string }
   | { provider: 'meshy'; step: 'rigging'; jobId: string }
   | {
       provider: 'meshy'
@@ -99,37 +106,60 @@ interface ProviderRequest {
 /** The fake providers. Each name prefixes its requests key and event name. */
 type FakeProvider = 'meshy' | 'tripo'
 
+const MESHY_ASSETS = 'https://assets.meshy.ai/e2e'
+
 /**
- * The task of each Meshy endpoint: the task id that a `POST` creates, and the
- * fields that a `SUCCEEDED` task has.
+ * The task of each Meshy v2 create endpoint: the task id that a `POST`
+ * creates, and the `output` of the task when it is `SUCCEEDED`.
  */
 const MESHY_TASKS = {
-  '/v1/image-to-3d': {
+  '/v2/image-to-3d': {
     id: 'meshy-mesh-task',
-    succeeded: {
+    output: {
       model_urls: {
-        glb: 'https://assets.meshy.ai/e2e/mesh.glb',
-        fbx: 'https://assets.meshy.ai/e2e/mesh.fbx',
+        glb: `${MESHY_ASSETS}/mesh.glb`,
+        fbx: `${MESHY_ASSETS}/mesh.fbx`,
       },
-      thumbnail_url: 'https://assets.meshy.ai/e2e/mesh.png',
+      texture_urls: [],
+      thumbnail_url: `${MESHY_ASSETS}/mesh.png`,
+      low_poly: {
+        id: 'meshy-low-poly-task',
+        status: 'SUCCEEDED',
+        model_urls: { glb: `${MESHY_ASSETS}/low.glb` },
+        thumbnail_url: null,
+        task_error: null,
+      },
     },
   },
-  '/v1/rigging': {
+  '/v2/text-to-3d': {
+    id: 'meshy-quad-task',
+    output: {
+      model_urls: { glb: `${MESHY_ASSETS}/quad.glb` },
+      texture_urls: [],
+      thumbnail_url: null,
+    },
+  },
+  '/v2/model-edit': {
+    id: 'meshy-edit-task',
+    output: {
+      model_urls: { glb: `${MESHY_ASSETS}/edit.glb` },
+      thumbnail_url: `${MESHY_ASSETS}/edit.png`,
+    },
+  },
+  '/v2/rigging': {
     id: 'meshy-rig-task',
-    succeeded: {
-      result: {
-        rigged_character_glb_url: 'https://assets.meshy.ai/e2e/rig.glb',
-        rigged_character_fbx_url: 'https://assets.meshy.ai/e2e/rig.fbx',
-      },
+    output: {
+      rigged_character_glb_url: `${MESHY_ASSETS}/rig.glb`,
+      rigged_character_fbx_url: `${MESHY_ASSETS}/rig.fbx`,
+      basic_animations: null,
     },
   },
-  '/v1/animations': {
+  '/v2/animations': {
     id: 'meshy-anim-task',
-    succeeded: {
-      result: {
-        animation_glb_url: 'https://assets.meshy.ai/e2e/anim.glb',
-        animation_fbx_url: 'https://assets.meshy.ai/e2e/anim.fbx',
-      },
+    output: {
+      animation_glb_url: `${MESHY_ASSETS}/anim.glb`,
+      animation_fbx_url: `${MESHY_ASSETS}/anim.fbx`,
+      processed_usdz_url: null,
     },
   },
 }
@@ -140,6 +170,13 @@ function isMeshyTaskPath(path: string): path is MeshyTaskPath {
   return Object.hasOwn(MESHY_TASKS, path)
 }
 
+/** The task that `GET /v2/tasks/<id>` reads, or `undefined`. */
+function meshyTaskAt(path: string) {
+  return Object.values(MESHY_TASKS).find(
+    (task) => path === `/v2/tasks/${task.id}`,
+  )
+}
+
 function meshyNotFound(method: string, path: string) {
   return Response.json(
     { message: `no fake Meshy route for ${method} ${path}` },
@@ -148,10 +185,10 @@ function meshyNotFound(method: string, path: string) {
 }
 
 /**
- * A fake Meshy API behind the `fetch` of the Meshy client. A `POST` to a task
- * endpoint creates its task. The first `GET` of the task answers
- * `IN_PROGRESS`, and every later `GET` answers `SUCCEEDED`. It records each
- * request, so the spec can check the bodies.
+ * A fake Meshy API v2 behind the `fetch` of the Meshy client. A `POST` to a
+ * task endpoint creates its task and answers with it. `GET /v2/tasks/<id>`
+ * answers `IN_PROGRESS` the first time, and `SUCCEEDED` every later time. It
+ * records each request, so the spec can check the bodies.
  */
 function fakeMeshy() {
   const requests: Array<ProviderRequest> = []
@@ -168,26 +205,31 @@ function fakeMeshy() {
 
     if (request.method === 'POST') {
       if (!isMeshyTaskPath(path)) return meshyNotFound(request.method, path)
-      return Response.json({ result: MESHY_TASKS[path].id }, { status: 202 })
+      const { id } = MESHY_TASKS[path]
+      return Response.json(
+        { id, status: 'PENDING', progress: 0, output: null },
+        { status: 202 },
+      )
     }
 
-    const endpoint = path.slice(0, path.lastIndexOf('/'))
-    if (request.method !== 'GET' || !isMeshyTaskPath(endpoint)) {
-      return meshyNotFound(request.method, path)
-    }
-    const task = MESHY_TASKS[endpoint]
-    if (path !== `${endpoint}/${task.id}`) {
+    const task = meshyTaskAt(path)
+    if (request.method !== 'GET' || !task) {
       return meshyNotFound(request.method, path)
     }
     reads += 1
     if (reads === 1) {
-      return Response.json({ id: task.id, status: 'IN_PROGRESS', progress: 50 })
+      return Response.json({
+        id: task.id,
+        status: 'IN_PROGRESS',
+        progress: 50,
+        output: null,
+      })
     }
     return Response.json({
       id: task.id,
       status: 'SUCCEEDED',
       progress: 100,
-      ...task.succeeded,
+      output: task.output,
     })
   }
   return { fetch, requests }
@@ -256,6 +298,36 @@ function handleMeshy(body: MeshyModel3dRequest) {
           adapter: meshy3dModel('image-to-3d', config),
           prompt: [
             { type: 'image', source: { type: 'url', value: body.imageUrl } },
+          ],
+          modelOptions: { add_low_poly: true },
+          wait: true,
+        }),
+        meshy.requests,
+      )
+    case 'text-to-3d':
+      return waitResponse(
+        'meshy',
+        generate3dModel({
+          ...shared,
+          adapter: meshy3dModel('text-to-3d', 'meshy-t3-preview', config),
+          prompt: body.prompt,
+          modelOptions: { should_texture: false, target_polycount: 5000 },
+          wait: true,
+        }),
+        meshy.requests,
+      )
+    case 'model-edit':
+      return waitResponse(
+        'meshy',
+        generate3dModel({
+          ...shared,
+          adapter: meshy3dModel('model-edit', config),
+          prompt: [
+            {
+              type: 'model3d',
+              source: { type: 'file', value: body.jobId, provider: 'meshy' },
+            },
+            { type: 'text', content: body.prompt },
           ],
           wait: true,
         }),
