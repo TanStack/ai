@@ -82,7 +82,7 @@ describe('ChatClient reload', () => {
     expect(assistantText(client)).toBe('new')
   })
 
-  it('ignores late chunks of a run that stop() ended before the reload', async () => {
+  it('ignores late chunks of a run that stop() ended before the reload, when the new run reuses the message id', async () => {
     let calls = 0
     const old = gate()
 
@@ -97,7 +97,7 @@ describe('ChatClient reload', () => {
           return
         }
         yield runStarted('run-new')
-        yield* createTextChunks('new', 'new-msg')
+        yield* createTextChunks('new', 'old-msg')
       },
     }
 
