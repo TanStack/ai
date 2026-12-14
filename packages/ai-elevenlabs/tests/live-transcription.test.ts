@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
 import { fakeWebSocket } from '@tanstack/ai/testing'
 import { elevenlabsLiveTranscription } from '../src'
@@ -113,6 +113,40 @@ describe('elevenlabsLiveTranscription', () => {
         Buffer.alloc(1000, 0x22),
       ]).toString('base64'),
     })
+  })
+
+  it('sends held audio 250 ms after the first small chunk', async () => {
+    const ws = fakeWebSocket()
+    const fetchToken = (async () =>
+      new Response(JSON.stringify({ token: 'sutkn_1' }))) as typeof fetch
+    const opening = transcriptionSession({
+      adapter: elevenlabsLiveTranscription('scribe_v2_realtime', {
+        apiKey: 'xi',
+        fetch: fetchToken,
+        WebSocket: ws.WebSocket,
+      }),
+      audio: { encoding: 'mulaw', sampleRate: 8000 },
+    })
+    await new Promise((r) => setTimeout(r, 0))
+    const socket = ws.sockets[0]!
+    socket.open()
+    const session = await opening
+    vi.useFakeTimers()
+    try {
+      // The source pauses after 20 ms of audio.
+      session.send(new Uint8Array(160).fill(0xff))
+      vi.advanceTimersByTime(249)
+      expect(socket.json()).toHaveLength(0)
+      vi.advanceTimersByTime(1)
+      expect(socket.json()).toEqual([
+        expect.objectContaining({
+          audio_base_64: Buffer.alloc(160, 0xff).toString('base64'),
+          commit: false,
+        }),
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('waits on close when a VAD commit for an earlier segment comes first', async () => {

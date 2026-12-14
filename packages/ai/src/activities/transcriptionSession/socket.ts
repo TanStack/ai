@@ -50,6 +50,13 @@ export interface LiveSocket {
   /** Close the socket now. */
   close: () => void
   /**
+   * Close the socket after `ms`, unless `keepOpen()` or another
+   * `closeAfter()` comes first. For providers that send no last-text signal.
+   */
+  closeAfter: (ms: number) => void
+  /** Cancel a pending `closeAfter()`, for example when more text arrives. */
+  keepOpen: () => void
+  /**
    * Report a provider error. Before the socket is ready it rejects `connect`
    * and closes the socket. After that it emits an `error` event.
    */
@@ -101,10 +108,12 @@ export function openLiveSocket(
   // Ends the session once, from the close event or from the fallback below.
   let settled = false
   let forced: ReturnType<typeof setTimeout> | undefined
+  let grace: ReturnType<typeof setTimeout> | undefined
   const settle = () => {
     if (settled) return
     settled = true
     clearTimeout(forced)
+    clearTimeout(grace)
     abortSignal?.removeEventListener('abort', onAbort)
     resolveClosed()
     end()
@@ -143,6 +152,11 @@ export function openLiveSocket(
         settle()
       }, options.connect.closeHandshakeMs)
     },
+    closeAfter: (ms) => {
+      clearTimeout(grace)
+      grace = setTimeout(() => live.close(), ms)
+    },
+    keepOpen: () => clearTimeout(grace),
     fail: (error) => {
       if (ready) {
         emit({ type: 'error', error })

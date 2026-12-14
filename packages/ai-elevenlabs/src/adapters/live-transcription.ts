@@ -1,9 +1,6 @@
 import { bytesToBase64, openLiveSocket } from '@tanstack/ai/adapter-internals'
 import { getElevenLabsApiKeyFromEnv } from '../utils/client'
-import type {
-  LiveSocket,
-  WebSocketConstructor,
-} from '@tanstack/ai/adapter-internals'
+import type { WebSocketConstructor } from '@tanstack/ai/adapter-internals'
 import type { LiveTranscriptionAdapter } from '@tanstack/ai'
 
 /** ElevenLabs Scribe models for realtime speech-to-text. */
@@ -128,11 +125,6 @@ export function elevenlabsLiveTranscription<
       // sent its own. So while closing, close `closeGraceMs` after a commit,
       // unless new partial text shows that another segment is still coming.
       const vad = query.get('commit_strategy') === 'vad'
-      let grace: ReturnType<typeof setTimeout> | undefined
-      const closeSoon = (socket: LiveSocket) => {
-        clearTimeout(grace)
-        grace = setTimeout(() => socket.close(), options.closeGraceMs)
-      }
       const live = await openLiveSocket({
         url: `${base.replace(/^http/, 'ws')}/v1/speech-to-text/realtime?${query}`,
         WebSocket: config.WebSocket,
@@ -144,7 +136,7 @@ export function elevenlabsLiveTranscription<
             const text = m.text?.trim() ?? ''
             if (text && text !== lastInterim) {
               lastInterim = text
-              clearTimeout(grace)
+              socket.keepOpen()
               options.emit({ type: 'interim', text })
             }
           } else if (m.message_type === 'committed_transcript') {
@@ -153,7 +145,7 @@ export function elevenlabsLiveTranscription<
             if (text) options.emit({ type: 'final', text })
             options.emit({ type: 'turn-end' })
             if (socket.closing) {
-              if (vad) closeSoon(socket)
+              if (vad) socket.closeAfter(options.closeGraceMs)
               else socket.close()
             }
           } else if (m.error) {
@@ -170,7 +162,9 @@ export function elevenlabsLiveTranscription<
       })
       // Scribe closes the socket with `queue_overflow` when chunks arrive too
       // often, and callers send whatever their source gives them: 5 ms from an
-      // AudioWorklet, 20 ms from Twilio. Gather up to 250 ms per message.
+      // AudioWorklet, 20 ms from Twilio. Gather up to 250 ms per message, and
+      // send what is held after 250 ms, so a pause in the source does not hold
+      // back the end of a phrase.
       const batchBytes = (sampleRate / 4) * (encoding === 'mulaw' ? 1 : 2)
       let pending: Array<Uint8Array> = []
       let pendingBytes = 0
@@ -185,16 +179,23 @@ export function elevenlabsLiveTranscription<
         pendingBytes = 0
         return out
       }
+      let flush: ReturnType<typeof setTimeout> | undefined
+      const sendBatch = () => {
+        clearTimeout(flush)
+        flush = undefined
+        live.sendJson(chunk(drain(), false))
+      }
       return {
         send: (audio) => {
           // Copy: the caller can reuse its buffer before the batch goes out.
           pending.push(new Uint8Array(audio))
           pendingBytes += audio.length
-          if (pendingBytes >= batchBytes) live.sendJson(chunk(drain(), false))
+          if (pendingBytes >= batchBytes) sendBatch()
+          else flush ??= setTimeout(sendBatch, 250)
         },
         close: async () => {
+          clearTimeout(flush)
           await live.finish(chunk(drain(), true))
-          clearTimeout(grace)
         },
       }
     },
