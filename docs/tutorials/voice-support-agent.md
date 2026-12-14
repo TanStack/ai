@@ -225,7 +225,7 @@ For your own product, swap the two `fetch` calls for your help centre or a vecto
 
 ## 5. Run the call
 
-Create `src/server/characters.ts` first. A character is a persona for the chat model and a voice for the speech model. The persona is one more system prompt. The voice, speed, and `instructions` go to `generateSpeech()`. OpenAI takes `instructions` on `gpt-4o-mini-tts`, and Gemini takes the same text as `systemInstruction`. Grok TTS has no style or speed field, so with Grok the character is in the words only. ElevenLabs takes `speed` and a voice id from its premade library, so pick a voice that already sounds like the character. `greeting` and `filler` are fixed lines. They go straight to `generateSpeech()` with no model round trip.
+Create `src/server/characters.ts` first. A character is a persona for the chat model and a voice for the speech model. The persona is one more system prompt. The voice, speed, and `instructions` go to `generateSpeech()`. OpenAI takes `instructions` on `gpt-4o-mini-tts`, and Gemini takes the same text as `speechMetadata.style`. Grok TTS has no style or speed field, so with Grok the character is in the words only. ElevenLabs takes `speed` and a voice id from its premade library, so pick a voice that already sounds like the character. `greeting` and `filler` are fixed lines. They go straight to `generateSpeech()` with no model round trip.
 
 Write a persona as a habit with a frequency. "Thank the caller every time" is a rule, and the model follows it every time, which sounds like a loop. "Show it a different way each turn" gives the same character without the echo.
 
@@ -591,7 +591,7 @@ export const SPEAK = {
   gemini: {
     byok: geminiByok,
     make: (apiKey) => async (text, character, threadId, abortSignal) => {
-      // Gemini has no speed field. The instruction carries pace instead.
+      // Gemini has no speed field. The style carries pace instead.
       const pace =
         character.speed > 1.1
           ? 'Talk fast.'
@@ -603,7 +603,7 @@ export const SPEAK = {
         text,
         voice: character.voice.gemini,
         modelOptions: {
-          systemInstruction: `${character.instructions} ${pace}`.trim(),
+          speechMetadata: { style: `${character.instructions} ${pace}`.trim() },
         },
         threadId,
         abortSignal,

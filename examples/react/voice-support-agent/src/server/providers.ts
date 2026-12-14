@@ -175,7 +175,7 @@ export const SPEAK = {
   gemini: {
     byok: geminiByok,
     make: (apiKey) => async (text, character, threadId, abortSignal) => {
-      // Gemini has no speed field. The instruction carries pace instead.
+      // Gemini has no speed field. The style carries pace instead.
       const pace =
         character.speed > 1.1
           ? 'Talk fast.'
@@ -187,7 +187,7 @@ export const SPEAK = {
         text,
         voice: character.voice.gemini,
         modelOptions: {
-          systemInstruction: `${character.instructions} ${pace}`.trim(),
+          speechMetadata: { style: `${character.instructions} ${pace}`.trim() },
         },
         threadId,
         abortSignal,

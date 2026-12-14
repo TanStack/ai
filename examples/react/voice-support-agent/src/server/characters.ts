@@ -5,7 +5,7 @@ import type { OpenAITTSVoice } from '@tanstack/ai-openai'
 /**
  * A character is a persona for the chat model plus a voice for the TTS model.
  * `persona` is one more system prompt. `instructions` steers delivery:
- * OpenAI takes it on gpt-4o-mini-tts, Gemini as `systemInstruction`. Grok
+ * OpenAI takes it on gpt-4o-mini-tts, Gemini as `speechMetadata.style`. Grok
  * and ElevenLabs have no style field, so there the character lives in the
  * words alone. ElevenLabs voices are ids from the premade library.
  * `greeting` and `filler` are fixed lines, spoken without a model round trip.
