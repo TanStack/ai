@@ -461,6 +461,24 @@ const notify = toolDefinition({
 const tools = clientTools(notify);
 ```
 
+### Use output types that JSON Schema can describe
+
+Use only types that convert to JSON Schema in the `outputSchema` of a client tool. The server sends this schema to the browser as JSON Schema when it pauses the run. If the schema does not convert, `chat()` throws before the model call:
+
+```text
+Failed to convert outputSchema for tool "pick_record" to JSON Schema: Custom types cannot be represented in JSON Schema
+```
+
+Replace the type with one that converts:
+
+| Type that does not convert | Use |
+| --- | --- |
+| ``z.custom<`rec_${string}`>(...)`` | `z.templateLiteral(["rec_", z.string()])` |
+| `z.date()` | `z.iso.datetime()` |
+| `z.bigint()` | `z.string()` |
+
+A server tool does not have this limit. See [Return a type that JSON Schema cannot describe](./server-tools#return-a-type-that-json-schema-cannot-describe).
+
 ### Tips for good client tools
 
 - **Keep them small.** They run in the browser, so heavy work and large dependencies make your bundle bigger.
