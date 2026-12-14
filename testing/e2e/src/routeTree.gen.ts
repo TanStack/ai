@@ -109,6 +109,7 @@ import { Route as ApiCompactionWireRouteImport } from './routes/api.compaction-w
 import { Route as ApiContextOverflowRouteImport } from './routes/api.context-overflow'
 import { Route as ApiCopilotWireRouteImport } from './routes/api.copilot-wire'
 import { Route as ApiCrossModelReplayWireRouteImport } from './routes/api.cross-model-replay-wire'
+import { Route as ApiCustomOutputSchemaToolRouteImport } from './routes/api.custom-output-schema-tool'
 import { Route as ApiDevtoolsMemoryRouteImport } from './routes/api.devtools-memory'
 import { Route as ApiDurableDeliveryRouteImport } from './routes/api.durable-delivery'
 import { Route as ApiDurableDeliveryCancelRouteImport } from './routes/api.durable-delivery-cancel'
@@ -804,6 +805,12 @@ const ApiCrossModelReplayWireRoute = ApiCrossModelReplayWireRouteImport.update({
   path: '/api/cross-model-replay-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCustomOutputSchemaToolRoute =
+  ApiCustomOutputSchemaToolRouteImport.update({
+    id: '/api/custom-output-schema-tool',
+    path: '/api/custom-output-schema-tool',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiDevtoolsMemoryRoute = ApiDevtoolsMemoryRouteImport.update({
   id: '/api/devtools-memory',
   path: '/api/devtools-memory',
@@ -1801,6 +1808,7 @@ export interface FileRoutesByFullPath {
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
+  '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2072,6 +2080,7 @@ export interface FileRoutesByTo {
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
+  '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2344,6 +2353,7 @@ export interface FileRoutesById {
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
+  '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2617,6 +2627,7 @@ export interface FileRouteTypes {
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
+    | '/api/custom-output-schema-tool'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -2888,6 +2899,7 @@ export interface FileRouteTypes {
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
+    | '/api/custom-output-schema-tool'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3159,6 +3171,7 @@ export interface FileRouteTypes {
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
+    | '/api/custom-output-schema-tool'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3431,6 +3444,7 @@ export interface RootRouteChildren {
   ApiContextOverflowRoute: typeof ApiContextOverflowRoute
   ApiCopilotWireRoute: typeof ApiCopilotWireRoute
   ApiCrossModelReplayWireRoute: typeof ApiCrossModelReplayWireRoute
+  ApiCustomOutputSchemaToolRoute: typeof ApiCustomOutputSchemaToolRoute
   ApiDevtoolsMemoryRoute: typeof ApiDevtoolsMemoryRoute
   ApiDurableDeliveryRoute: typeof ApiDurableDeliveryRoute
   ApiDurableDeliveryCancelRoute: typeof ApiDurableDeliveryCancelRoute
@@ -4298,6 +4312,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cross-model-replay-wire'
       fullPath: '/api/cross-model-replay-wire'
       preLoaderRoute: typeof ApiCrossModelReplayWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/custom-output-schema-tool': {
+      id: '/api/custom-output-schema-tool'
+      path: '/api/custom-output-schema-tool'
+      fullPath: '/api/custom-output-schema-tool'
+      preLoaderRoute: typeof ApiCustomOutputSchemaToolRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/devtools-memory': {
@@ -5652,6 +5673,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiContextOverflowRoute: ApiContextOverflowRoute,
   ApiCopilotWireRoute: ApiCopilotWireRoute,
   ApiCrossModelReplayWireRoute: ApiCrossModelReplayWireRoute,
+  ApiCustomOutputSchemaToolRoute: ApiCustomOutputSchemaToolRoute,
   ApiDevtoolsMemoryRoute: ApiDevtoolsMemoryRoute,
   ApiDurableDeliveryRoute: ApiDurableDeliveryRoute,
   ApiDurableDeliveryCancelRoute: ApiDurableDeliveryCancelRoute,
