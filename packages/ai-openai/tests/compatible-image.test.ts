@@ -221,23 +221,20 @@ describe('openaiCompatibleImage', () => {
     ['jpg', 'image/jpeg'],
     ['jpeg', 'image/jpeg'],
     ['gif', 'image/gif'],
-  ])(
-    'maps output_format %s to %s',
-    async (outputFormat, contentType) => {
-      const { adapter } = setup({
-        output_format: outputFormat,
-        data: [{ b64_json: 'unrecognized-bytes' }],
-      })
-      const result = await generateImage({
-        ...activity,
-        adapter,
-        prompt: 'A guitar',
-      })
-      expect(result.images).toEqual([
-        { b64Json: 'unrecognized-bytes', contentType },
-      ])
-    },
-  )
+  ])('maps output_format %s to %s', async (outputFormat, contentType) => {
+    const { adapter } = setup({
+      output_format: outputFormat,
+      data: [{ b64_json: 'unrecognized-bytes' }],
+    })
+    const result = await generateImage({
+      ...activity,
+      adapter,
+      prompt: 'A guitar',
+    })
+    expect(result.images).toEqual([
+      { b64Json: 'unrecognized-bytes', contentType },
+    ])
+  })
 
   it('sniffs bytes when output_format is not a known token', async () => {
     const { adapter } = setup({
