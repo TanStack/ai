@@ -1031,14 +1031,21 @@ export class OpenRouterTextAdapter<
         const deltaToolCalls = delta.toolCalls
         if (typeof delta.reasoning === 'string' && delta.reasoning !== '')
           plainReasoning.push(delta.reasoning)
-        const details = delta.reasoningDetails
+        const details: unknown = delta.reasoningDetails
+        if (details != null && !Array.isArray(details)) {
+          sawReasoningDetails = true
+          canReplayReasoningDetails = false
+        }
         for (const detail of Array.isArray(details) ? details : []) {
           sawReasoningDetails = true
           if (!isReplayableReasoningDetail(detail)) {
             // A signed sequence must stay intact. A partial replay can be rejected.
             canReplayReasoningDetails = false
-          } else if (canReplayReasoningDetails) {
-            appendReasoningDetail(reasoningDetails, reasoningIndexes, detail)
+          } else if (
+            canReplayReasoningDetails &&
+            !appendReasoningDetail(reasoningDetails, reasoningIndexes, detail)
+          ) {
+            canReplayReasoningDetails = false
           }
         }
 
@@ -1670,14 +1677,17 @@ export class OpenRouterTextAdapter<
         (servedModel === model || servedModel === requestModel)
           ? metadata?.openRouterReasoning
           : undefined
+      const details = reasoning?.details
+      const hasStructuredDetails =
+        details != null && (!Array.isArray(details) || details.length > 0)
       return {
         role: 'assistant',
         content: hasToolCalls && !textContent ? null : textContent,
         toolCalls,
-        ...(Array.isArray(reasoning?.details) &&
-        reasoning.details.length > 0 &&
-        reasoning.details.every(isReplayableReasoningDetail)
-          ? { reasoningDetails: reasoning.details }
+        ...(hasStructuredDetails
+          ? Array.isArray(details) && details.every(isReplayableReasoningDetail)
+            ? { reasoningDetails: details }
+            : {}
           : typeof reasoning?.text === 'string' && reasoning.text !== ''
             ? { reasoning: reasoning.text }
             : {}),
@@ -1881,35 +1891,52 @@ function appendReasoningDetail(
   details: Array<ReplayableReasoningDetail>,
   indexes: Map<string, number>,
   incoming: ReplayableReasoningDetail,
-): void {
+): boolean {
   const indexKey =
     incoming.index === undefined
       ? undefined
       : `${incoming.type}:index:${incoming.index}`
   const idKey = incoming.id ? `${incoming.type}:id:${incoming.id}` : undefined
-  const index =
-    (indexKey === undefined ? undefined : indexes.get(indexKey)) ??
-    (idKey === undefined ? undefined : indexes.get(idKey)) ??
-    details.length
-  if (indexKey !== undefined) indexes.set(indexKey, index)
-  if (idKey !== undefined) indexes.set(idKey, index)
+  const byIndex = indexKey === undefined ? undefined : indexes.get(indexKey)
+  const byId = idKey === undefined ? undefined : indexes.get(idKey)
+  if (byIndex !== undefined && byId !== undefined && byIndex !== byId) {
+    return false
+  }
+  const index = byIndex ?? byId ?? details.length
   const previous = details[index]
   if (previous === undefined) {
+    if (indexKey !== undefined) indexes.set(indexKey, index)
+    if (idKey !== undefined) indexes.set(idKey, index)
     details.push(incoming)
-    return
+    return true
   }
+  if (
+    previous.type !== incoming.type ||
+    (previous.index !== undefined &&
+      incoming.index !== undefined &&
+      previous.index !== incoming.index) ||
+    (previous.id && incoming.id && previous.id !== incoming.id)
+  ) {
+    return false
+  }
+  if (indexKey !== undefined) indexes.set(indexKey, index)
+  if (idKey !== undefined) indexes.set(idKey, index)
+  const mergedIndex = incoming.index ?? previous.index
+  const mergedId = incoming.id || previous.id
+  const mergedFormat = incoming.format || previous.format
 
   if (previous.type === 'reasoning.text' && incoming.type === previous.type) {
     details[index] = {
       ...previous,
       ...incoming,
+      ...(mergedIndex !== undefined ? { index: mergedIndex } : {}),
       text:
         incoming.text == null
           ? previous.text
           : (previous.text ?? '') + incoming.text,
       signature: incoming.signature || previous.signature,
-      id: incoming.id || previous.id,
-      format: incoming.format || previous.format,
+      id: mergedId,
+      format: mergedFormat,
     }
   } else if (
     previous.type === 'reasoning.summary' &&
@@ -1918,9 +1945,10 @@ function appendReasoningDetail(
     details[index] = {
       ...previous,
       ...incoming,
+      ...(mergedIndex !== undefined ? { index: mergedIndex } : {}),
       summary: previous.summary + incoming.summary,
-      id: incoming.id || previous.id,
-      format: incoming.format || previous.format,
+      id: mergedId,
+      format: mergedFormat,
     }
   } else if (
     previous.type === 'reasoning.encrypted' &&
@@ -1929,11 +1957,13 @@ function appendReasoningDetail(
     details[index] = {
       ...previous,
       ...incoming,
+      ...(mergedIndex !== undefined ? { index: mergedIndex } : {}),
       data: previous.data + incoming.data,
-      id: incoming.id || previous.id,
-      format: incoming.format || previous.format,
+      id: mergedId,
+      format: mergedFormat,
     }
   }
+  return true
 }
 
 /**
