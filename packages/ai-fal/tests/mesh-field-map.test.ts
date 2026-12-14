@@ -17,7 +17,7 @@ describe('generated mesh-field-overrides artifact', () => {
       .digest('hex')
     expect(
       hash,
-      'mesh-field-overrides.ts is stale for the installed @fal-ai/client. Run: pnpm generate:fal-image-fields',
+      'mesh-field-overrides.ts is stale for the installed @fal-ai/client. Run: pnpm tsx scripts/generate-fal-image-field-map.ts',
     ).toBe(FAL_MESH_ENDPOINTS_DTS_SHA256)
   })
 

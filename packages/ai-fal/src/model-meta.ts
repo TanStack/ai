@@ -4,6 +4,7 @@
  * map of endpoint id to `{ input, output }`.
  */
 import type { MediaPromptModality } from '@tanstack/ai'
+import type { EndpointTypeMap as FalSdkEndpointTypeMap } from '@fal-ai/client/endpoints'
 import type { FalAudioEndpoints } from './generated/audio/types'
 import type { FalChatEndpoints } from './generated/chat/types'
 import type { FalImageEndpoints } from './generated/image/types'
@@ -348,9 +349,14 @@ export type Fal3dTextFieldName = 'prompt' | 'text_style_prompt'
 
 /**
  * Input fields that take the image parts of a 3D prompt: the fields of the
- * generated image field map, and `image_style_url` for Meshy retexture.
+ * generated image field map, `image_style_url` for Meshy retexture, and
+ * `input_image_url` for Hunyuan image-to-3D. The image-activity map does
+ * not list that Hunyuan field.
  */
-export type Fal3dImageFieldName = FalImageFieldName | 'image_style_url'
+export type Fal3dImageFieldName =
+  | FalImageFieldName
+  | 'image_style_url'
+  | 'input_image_url'
 
 /** Input fields that the 3D adapter fills from the prompt. */
 type Fal3dPromptFieldName =
@@ -361,8 +367,9 @@ type Fal3dPromptFieldName =
 /**
  * Provider options for 3D model generation: the endpoint input without the
  * fields that the adapter fills from the prompt (the text field, the image
- * fields, and the mesh field). Endpoints that the installed SDK does not know
- * take any options.
+ * fields, and the mesh field). These endpoints are not in the generated
+ * activity maps, so the types come from `@fal-ai/client`. An endpoint the
+ * SDK does not know takes any options.
  *
  * @example
  * type Options = Fal3dModelProviderOptions<'fal-ai/hunyuan3d-v3/image-to-3d'>
@@ -371,23 +378,24 @@ type Fal3dPromptFieldName =
  * @experimental 3D model generation is experimental and may change.
  */
 export type Fal3dModelProviderOptions<TModel extends string> =
-  TModel extends keyof EndpointTypeMap
-    ? Omit<FalModelInput<TModel>, Fal3dPromptFieldName>
+  TModel extends keyof FalSdkEndpointTypeMap
+    ? Omit<FalSdkEndpointTypeMap[TModel]['input'], Fal3dPromptFieldName>
     : Record<string, unknown>
 
 /**
  * Prompt input modalities for a fal 3D endpoint. An endpoint takes image
  * parts when its input has one of the {@link Fal3dImageFieldName} fields. It
  * takes a `model3d` part when the generated mesh field map lists it.
- * Endpoints that the installed SDK does not know are unconstrained.
+ * These endpoints are typed from `@fal-ai/client`. An endpoint the SDK
+ * does not know is unconstrained.
  *
  * @experimental 3D model generation is experimental and may change.
  */
 export type Fal3dPromptModalitiesFor<TModel extends string> =
-  TModel extends keyof EndpointTypeMap
+  TModel extends keyof FalSdkEndpointTypeMap
     ? ReadonlyArray<
         | (Extract<
-            keyof FalModelInput<TModel>,
+            keyof FalSdkEndpointTypeMap[TModel]['input'],
             Fal3dImageFieldName
           > extends never
             ? never

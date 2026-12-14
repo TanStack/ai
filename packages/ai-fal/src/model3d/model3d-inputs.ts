@@ -20,6 +20,13 @@ import type {
 } from '../model-meta'
 
 /**
+ * Image fields the shared image mapper can fill on a 3D endpoint.
+ * `input_image_url` is Hunyuan's image-to-3D field. The image-activity
+ * map does not list it. `image_style_url` is handled on its own below.
+ */
+type Fal3dRoutedImageField = FalImageFieldName | 'input_image_url'
+
+/**
  * How a known 3D endpoint takes the text and image parts of a prompt.
  *
  * - `text`: the input field for the prompt text, or `null` when the endpoint
@@ -34,15 +41,15 @@ type Fal3dPromptFields<TInput> = {
   text: Extract<keyof TInput, Fal3dTextFieldName> extends never
     ? null
     : Extract<keyof TInput, Fal3dTextFieldName>
-  image: Extract<keyof TInput, FalImageFieldName> extends never
+  image: Extract<keyof TInput, Fal3dRoutedImageField> extends never
     ? Extract<keyof TInput, 'image_style_url'> extends never
       ? null
       : 'image_style_url'
-    : ReadonlyArray<Extract<keyof TInput, FalImageFieldName>>
+    : ReadonlyArray<Extract<keyof TInput, Fal3dRoutedImageField>>
 }
 
 type Fal3dImageRouting =
-  | ReadonlyArray<FalImageFieldName>
+  | ReadonlyArray<Fal3dRoutedImageField>
   | 'image_style_url'
   | null
 
@@ -166,7 +173,20 @@ function mapImagesToFalFields(
     }
     return { image_style_url: contentSourceToFalUrl(image.source) }
   }
-  const fields = mapImageInputsToFalFields(model, images)
+  // The image-activity map has no 3D endpoints. Hunyuan takes one
+  // `input_image_url`. Rodin takes `input_image_urls`.
+  const [onlyField] = imageRouting
+  const override =
+    imageRouting.length === 1 && onlyField === 'input_image_url'
+      ? { single: 'input_image_url' }
+      : imageRouting.length === 1 && onlyField === 'input_image_urls'
+        ? {
+            single: 'input_image_urls',
+            multi: 'input_image_urls',
+            reference: 'input_image_urls',
+          }
+        : undefined
+  const fields = mapImageInputsToFalFields(model, images, override)
   rejectUnknownImageFields(model, fields, imageRouting)
   return fields
 }

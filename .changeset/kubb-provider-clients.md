@@ -1,4 +1,5 @@
 ---
+'@tanstack/ai': patch
 '@tanstack/ai-utils': minor
 '@tanstack/openai-base': minor
 '@tanstack/ai-anthropic': patch
@@ -17,13 +18,17 @@
 '@tanstack/ai-bedrock': patch
 '@tanstack/ai-openai': patch
 '@tanstack/ai-grok': patch
+'@tanstack/ai-groq': patch
+'@tanstack/ai-lovable': patch
+'@tanstack/ai-neon': patch
+'@tanstack/ai-vercel-gateway': patch
 ---
 
 The provider clients now build their requests with a client that Kubb generates from the modelschemas OpenAPI document of each provider. Adapter options, results, errors, retries, and headers do not change. Calls that the documents do not describe (file uploads, job status, model lists) still use the hand-written code. `@tanstack/ai-utils` has a new `@tanstack/ai-utils/kubb` entry point with the shared runtime of the generated clients and `sendWith()`, which sends a generated request through a provider's own fetch code.
 
 `createElevenLabsClient()` takes an optional `fetch`, like the ElevenLabs SDK option of the same name.
 
-Each request body is now type-checked against the generated OpenAPI types.
+Each request body is now type-checked against the generated OpenAPI types. Groq, Lovable, Neon, and the Vercel AI Gateway type-check those bodies the same way.
 
 Breaking for `@tanstack/openai-base`: `OpenAIClientLike` takes the generated request body types, so an `OpenAI` or `AzureOpenAI` SDK instance no longer type-checks as the adapter client. Build the client with `createOpenAIClient({ apiKey, baseURL })` instead. `@tanstack/openai-base` also exports the generated body types for speech, transcription, embeddings, image generation, image edit and video.
 
@@ -34,3 +39,5 @@ Cohere (embed), Ollama (chat and embed), World Labs, Ollaya, TypeSafe and Reacto
 Breaking for `@tanstack/ai-fal`: the per-model types (`FalModelInput`, `FalModelOutput`, image sizes and video durations) come from the fal schemas on modelschemas instead of `@fal-ai/client`. Field types follow the live schemas, so some fields change (for example a duration that the API takes as a number). `*_url` and `*_urls` fields still accept a `Blob` for the client to upload.
 
 The Sora and Grok Imagine video duration tables are generated from the modelschemas video documents, as fal's are. The values do not change. `GROK_VIDEO_DURATIONS` now also lists `grok-imagine-video-1.5-lite` and leaves out `step`, which defaults to 1.
+
+The media-generation skill tells you to regenerate fal image fields with `pnpm generate:provider-clients`. It says fal video `duration` comes from the activity schemas.
