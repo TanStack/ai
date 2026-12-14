@@ -31,6 +31,7 @@ import {
 } from './byok/resolve'
 import { createNoOpChatDevtoolsBridge } from './devtools-noop'
 import {
+  anySignal,
   fetcherToConnectionAdapter,
   getChunkRunId,
   normalizeConnectionAdapter,
@@ -906,6 +907,7 @@ export class ChatClient<
     onSkip?: () => void
   }> = []
   // Track pending client tool executions to await them before stream finalization
+  private readonly interruptToolControllers = new Map<string, AbortController>()
   private readonly pendingToolExecutions: Map<string, Promise<void>> = new Map()
   private handingOverPendingToolCalls = false
   // Handed-over calls that need approval. After the chunk, they become local
@@ -2114,7 +2116,12 @@ export class ChatClient<
   }
 
   cancelInterrupts(): void {
+    const running = [...this.interruptToolControllers].filter(([id]) =>
+      this.interruptManager.hasClientToolInterrupt(id),
+    )
     this.interruptManager.cancel()
+    // Release the wait after cancellation is staged, even if a tool ignores abort.
+    for (const [, controller] of running) controller.abort()
   }
 
   retryInterrupts(): void {
@@ -3341,6 +3348,7 @@ export class ChatClient<
     const signal = this.abortController.signal
     // Reset pending tool executions for the new stream
     this.pendingToolExecutions.clear()
+    this.interruptToolControllers.clear()
     let streamCompletedSuccessfully = false
     let activeDevtoolsRunId: string | null = null
     let runTerminalEventEmitted = false
@@ -3748,6 +3756,11 @@ export class ChatClient<
   clear(): void {
     // Invalidate deferred continuations queued before this clear.
     this.continuationGeneration++
+    for (const controller of this.interruptToolControllers.values()) {
+      controller.abort()
+    }
+    this.interruptToolControllers.clear()
+    this.pendingToolExecutions.clear()
     const hadLocalStream = this.abortController !== null
     this.clearedStreamTracker.snapshotClear({
       messages: this.processor.getMessages(),
@@ -3902,6 +3915,12 @@ export class ChatClient<
     // back against the originating run, not whatever run is
     // current when the result emits.
     const runEventContext = this.devtoolsBridge.getCurrentRunEventContext()
+    const controller = new AbortController()
+    const signal = anySignal(
+      controller.signal,
+      this.clientToolAbortController.signal,
+    )
+    this.interruptToolControllers.set(args.toolCallId, controller)
     // Create and track the execution promise
     const executionPromise = (async () => {
       try {
@@ -3911,10 +3930,11 @@ export class ChatClient<
           toolCallId: args.toolCallId,
           threadId: this.threadId,
           context: context as TContext,
-          abortSignal: this.clientToolAbortController.signal,
+          abortSignal: signal,
           emitCustomEvent: () => {},
           setResultMetadata: rejectClientResultMetadata,
         })
+        if (controller.signal.aborted) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -3925,12 +3945,14 @@ export class ChatClient<
           clientTool,
           continuationGeneration,
           runEventContext,
+          controller.signal,
         )
       } catch (error: any) {
         // A sync throw (for example setResultMetadata) runs before
         // observeInterruptState hydrates a client_tool interrupt. Yield so
         // the chunk handler can register it first.
         await Promise.resolve()
+        if (controller.signal.aborted) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -3943,14 +3965,22 @@ export class ChatClient<
           continuationGeneration,
           runEventContext,
         )
-      } finally {
-        // Remove from pending when complete
-        this.pendingToolExecutions.delete(args.toolCallId)
       }
     })()
 
-    // Track the pending execution
-    this.pendingToolExecutions.set(args.toolCallId, executionPromise)
+    // stop() signals the tool, but it can keep running. Track it across
+    // reattachment so hydration cannot start the same call twice.
+    const wait = untilAborted(executionPromise, controller.signal)
+      .catch((error) => {
+        if (!controller.signal.aborted) throw error
+      })
+      .finally(() => {
+        if (this.interruptToolControllers.get(args.toolCallId) === controller) {
+          this.interruptToolControllers.delete(args.toolCallId)
+          this.pendingToolExecutions.delete(args.toolCallId)
+        }
+      })
+    this.pendingToolExecutions.set(args.toolCallId, wait)
   }
 
   private async addToolResultForClientTool(
@@ -3958,6 +3988,7 @@ export class ChatClient<
     clientTool: AnyClientTool | undefined,
     continuationGeneration: number,
     context?: ChatClientRunEventContext,
+    interruptSignal?: AbortSignal,
   ): Promise<void> {
     if (result.state !== 'output-error') {
       try {
@@ -3985,6 +4016,8 @@ export class ChatClient<
       }
     }
 
+    // Cancellation can arrive while the output schema validates.
+    if (interruptSignal?.aborted) return
     this.events.toolResultAdded(
       result.toolCallId,
       result.tool,

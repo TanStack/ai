@@ -352,7 +352,7 @@ function eitherSignal(
  */
 const requestSignals = new WeakMap<AbortSignal, AbortSignal>()
 
-function anySignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+export function anySignal(a: AbortSignal, b: AbortSignal): AbortSignal {
   // `AbortSignal.any` links weakly, so a long-lived `options.signal` keeps
   // nothing from a finished request.
   if (typeof AbortSignal.any === 'function') return AbortSignal.any([a, b])

@@ -680,7 +680,7 @@
           "label": "Multiple Interrupts",
           "to": "interrupts/multiple",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-01"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Generic Interrupts",
