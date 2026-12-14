@@ -3438,7 +3438,38 @@ describe('OpenRouter stream termination', () => {
       chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_END),
     ).toHaveLength(1)
     expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)
-    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(true)
+    expect(chunks.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: 'incomplete-stream',
+    })
+  })
+
+  it('keeps a usage-only tail with no finish reason as RUN_FINISHED', async () => {
+    setupMockSdkClient([
+      {
+        id: 'chatcmpl-usage',
+        model: 'openai/gpt-4o-mini',
+        choices: [{ delta: { content: 'hello' }, finishReason: null }],
+      },
+      {
+        id: 'chatcmpl-usage',
+        model: 'openai/gpt-4o-mini',
+        choices: [],
+        usage: { promptTokens: 3, completionTokens: 1, totalTokens: 4 },
+      },
+    ])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-usage',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(false)
+    expect(chunks.at(-1)?.type).toBe(EventType.RUN_FINISHED)
   })
 
   it('reports an empty stream as a run error instead of no events', async () => {
@@ -3457,5 +3488,16 @@ describe('OpenRouter stream termination', () => {
       EventType.RUN_STARTED,
       EventType.RUN_ERROR,
     ])
+    const error = chunks[1]
+    expect(error).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: 'incomplete-stream',
+    })
+    if (error?.type !== EventType.RUN_ERROR) {
+      throw new Error('missing RUN_ERROR')
+    }
+    expect(error.runId ?? error.metadata?.tanstack?.runId).toEqual(
+      expect.any(String),
+    )
   })
 })

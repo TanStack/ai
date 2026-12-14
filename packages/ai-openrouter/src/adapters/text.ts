@@ -887,9 +887,9 @@ export class OpenRouterTextAdapter<
       return usage && { ...usage, ...extractUsageCost(lastUsage) }
     }
     let pendingFinishReason: ChatStreamChoice['finishReason'] | undefined
-    // A stream that ends without any choice carrying a finish reason is cut,
-    // not complete: an early SSE EOF looks the same as a normal close.
-    let sawFinishReason = false
+    // Set from the last chunk only. A usage-only tail completes the body.
+    // An early EOF has no finish reason and no usage-only tail.
+    let endsWithUsageOnlyChunk = false
 
     // Track tool calls being streamed (arguments come in chunks).
     const toolCallsInProgress = new Map<
@@ -916,6 +916,7 @@ export class OpenRouterTextAdapter<
 
     try {
       for await (const chunk of stream) {
+        endsWithUsageOnlyChunk = !chunk.choices?.length && chunk.usage != null
         if (chunk.id) responseId = chunk.id
         const choiceForLog = chunk.choices[0]
         options.logger.provider(
@@ -1202,7 +1203,6 @@ export class OpenRouterTextAdapter<
           // end-of-stream so we pick up the trailing usage-only chunk too.
           if (choice.finishReason != null) {
             pendingFinishReason = choice.finishReason
-            sawFinishReason = true
           }
         }
       }
@@ -1222,10 +1222,12 @@ export class OpenRouterTextAdapter<
         const message = `${this.name}.chatStream ended before the provider sent any event`
         yield {
           type: EventType.RUN_ERROR,
+          runId: aguiState.runId,
           model: options.model,
           timestamp: Date.now(),
           message,
-          error: { message },
+          code: 'incomplete-stream',
+          error: { message, code: 'incomplete-stream' },
         }
         return
       }
@@ -1299,7 +1301,7 @@ export class OpenRouterTextAdapter<
           }
         }
 
-        if (!sawFinishReason) {
+        if (!pendingFinishReason && !endsWithUsageOnlyChunk) {
           const message = `${this.name}.chatStream ended before the provider sent a finish reason`
           const usage = runUsage()
           yield {
@@ -1309,7 +1311,8 @@ export class OpenRouterTextAdapter<
             model: lastModel || options.model,
             timestamp: Date.now(),
             message,
-            error: { message },
+            code: 'incomplete-stream',
+            error: { message, code: 'incomplete-stream' },
           }
           return
         }
