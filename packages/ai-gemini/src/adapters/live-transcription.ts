@@ -5,6 +5,7 @@ import type {
   WebSocketConstructor,
 } from '@tanstack/ai/adapter-internals'
 import type { LiveTranscriptionAdapter } from '@tanstack/ai'
+import type { LiveServerMessage } from '@google/genai'
 
 /** Gemini Live models for transcription-only sessions. */
 export const GEMINI_LIVE_TRANSCRIPTION_MODELS = [
@@ -18,10 +19,10 @@ export interface GeminiLiveTranscriptionProviderOptions {
   /** Terms the model should recognize (up to 1000). */
   customVocabulary?: Array<string>
   /**
-   * `VERBATIM` (default) keeps disfluencies. `SMART` is not supported yet:
-   * `transcriptionSession()` rejects it, because its finals repeat earlier text.
+   * `VERBATIM` (default) keeps disfluencies. `SMART` is not offered: its
+   * finals repeat earlier text, and a `final` event must be one segment.
    */
-  mode?: 'VERBATIM' | 'SMART'
+  mode?: 'VERBATIM'
   /** Automatic voice activity detection settings. */
   automaticActivityDetection?: {
     startOfSpeechSensitivity?:
@@ -40,14 +41,6 @@ export interface GeminiLiveTranscriptionConfig {
   baseURL?: string
   /** Defaults to the global `WebSocket`. */
   WebSocket?: WebSocketConstructor
-}
-
-interface LiveServerMessage {
-  setupComplete?: object
-  serverContent?: {
-    interimInputTranscription?: { text?: string }
-    inputTranscription?: { text?: string }
-  }
 }
 
 const DEFAULT_URL =
@@ -82,13 +75,6 @@ export function geminiLiveTranscription<
     '~types': {} as never,
     connect: async (options) => {
       const opts = options.modelOptions ?? {}
-      // SMART finals hold the whole text so far, not one segment. A `final`
-      // event must be one segment, so SMART cannot be used here yet.
-      if (opts.mode === 'SMART') {
-        throw new Error(
-          "Gemini live transcription does not support mode 'SMART' yet: its finals repeat earlier text. Use 'VERBATIM'.",
-        )
-      }
       const apiKey = config.apiKey ?? getGeminiApiKeyFromEnv()
       const mimeType = `audio/pcm;rate=${options.audio.sampleRate}`
       // With no audio sent, close does not wait.
@@ -99,7 +85,7 @@ export function geminiLiveTranscription<
       let grace: ReturnType<typeof setTimeout> | undefined
       const closeSoon = (socket: LiveSocket) => {
         clearTimeout(grace)
-        grace = setTimeout(() => socket.close(), options.closeGraceMs ?? 1000)
+        grace = setTimeout(() => socket.close(), options.closeGraceMs)
       }
 
       const live = await openLiveSocket({

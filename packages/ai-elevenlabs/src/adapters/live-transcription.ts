@@ -131,7 +131,7 @@ export function elevenlabsLiveTranscription<
       let grace: ReturnType<typeof setTimeout> | undefined
       const closeSoon = (socket: LiveSocket) => {
         clearTimeout(grace)
-        grace = setTimeout(() => socket.close(), options.closeGraceMs ?? 1000)
+        grace = setTimeout(() => socket.close(), options.closeGraceMs)
       }
       const live = await openLiveSocket({
         url: `${base.replace(/^http/, 'ws')}/v1/speech-to-text/realtime?${query}`,

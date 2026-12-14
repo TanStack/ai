@@ -131,6 +131,7 @@ export function openLiveSocket(
     },
     close: () => {
       closing = true
+      if (settled) return
       if (ws.readyState < 2) ws.close(1000)
       // A peer that never answers the close frame never fires `close`. End
       // the session anyway, so `close()` and the event loop do not hang.
@@ -140,7 +141,7 @@ export function openLiveSocket(
         if (!ready)
           rejectConnect(new Error('The connection closed before it was ready.'))
         settle()
-      }, options.connect.closeHandshakeMs ?? 1000)
+      }, options.connect.closeHandshakeMs)
     },
     fail: (error) => {
       if (ready) {

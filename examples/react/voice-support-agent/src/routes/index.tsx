@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ChevronDown, Phone, PhoneOff } from 'lucide-react'
 import { ByokKeyDialog } from '../components/ByokKeyDialog.tsx'
 import { byok, getEnvKeyStatus } from '../lib/byok.ts'
-import { DEFAULT_CHOICE, HOPS } from '../lib/hops.ts'
+import { DEFAULT_CHOICE, HOPS, HOP_ORDER } from '../lib/hops.ts'
 import { CHARACTERS, isCharacterName } from '../server/characters.ts'
 import type { Choice, Hop } from '../lib/hops.ts'
 import type { ProviderId } from '@tanstack/ai/byok'
@@ -284,7 +284,7 @@ function CallPage() {
               if (isCharacterName(next)) setCharacter(next)
             }}
           />
-          {(Object.keys(HOPS) as Array<Hop>).map((hop) => (
+          {HOP_ORDER.map((hop) => (
             <Select
               key={hop}
               label={HOP_LABEL[hop]}
