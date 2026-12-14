@@ -12,6 +12,8 @@ import {
   inputKey,
   isSameSender,
   SHUTDOWN_REASON,
+  liveOnlyNote,
+  loggedExtras,
 } from './helpers'
 import { SessionState } from './state'
 import type { InferSchemaType, ModelMessage, SchemaInput } from '@tanstack/ai'
@@ -787,7 +789,10 @@ export abstract class SessionRequests<
           user: answers.user ?? user,
           ...(user ? { sender: user } : {}),
           context: answers.context,
+          ...(answers.overrides ? loggedExtras(answers.overrides) : {}),
         }
+        const note = liveOnlyNote(inputId, answers.overrides)
+        if (note) this.warnSession('harness:overrides', note)
         if (isEnding) this.queue.unshift(turn)
         else this.enqueueTurn(turn)
         return this.keep({

@@ -2,7 +2,7 @@
 title: "Google Gemini: Advanced"
 id: gemini-advanced
 order: 3
-description: "Advanced Gemini setup in TanStack AI: proxies, the experimental Interactions API, image sizes and edits, video understanding options, two-voice speech, every provider tool, and the API reference."
+description: "Advanced Gemini setup in TanStack AI: proxies, the experimental Interactions API, image sizes and edits, video understanding options, speech style, two-voice speech, every provider tool, and the API reference."
 keywords:
   - tanstack ai
   - gemini
@@ -398,6 +398,30 @@ const result = await generateImage({
 
 See [Image Generation](../media/image-generation) for the full list of native options.
 
+## Speech style
+
+Set `modelOptions.speechMetadata.style` to tell Gemini how to say the text. The adapter sends it as `speechMetadata` on the text part of the request.
+
+```typescript
+import { generateSpeech } from "@tanstack/ai";
+import { geminiSpeech } from "@tanstack/ai-gemini";
+
+const result = await generateSpeech({
+  adapter: geminiSpeech("gemini-3.8-flash-tts"),
+  text: "Wait... did you hear that? Someone is at the door.",
+  modelOptions: {
+    speechMetadata: { style: "whispered, nervous" },
+  },
+  threadId: "thread-1",
+});
+```
+
+- The style applies to all of the text.
+- Keep `text` as the exact words to speak. Put the delivery in `style`.
+- The [speech generation guide](https://ai.google.dev/gemini-api/docs/speech-generation) of Google documents `speechMetadata` for `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts`.
+- The Gemini 3.8 TTS models reject `systemInstruction`. Use `style` instead. The adapter throws an error before the call.
+- On Vertex AI and Gemini Enterprise (for example `vertexSpeech`), the adapter does not support `speechMetadata.style` yet. It throws an error before the call.
+
 ## Speech with two speakers
 
 Gemini names the speakers in the prompt and maps each name to a voice. Pass `turns`, and the adapter does both for you. It uses the voice name as the speaker label:
@@ -417,6 +441,7 @@ const result = await generateSpeech({
 ```
 
 - Gemini accepts **two different voices** in one request. The adapter rejects a third before the call.
+- `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` take one voice in this adapter for now. Their `adapter.capabilities` have no `maxSpeakers`, so `generateSpeech` rejects `turns`. The adapter rejects `multiSpeakerVoiceConfig` before the call.
 - Each voice must be one of the prebuilt Gemini voices (`GeminiTTSVoices`).
 - Gemini reports no timings, so this adapter rejects `timestamps: true`.
 - Gemini TTS is experimental. Full support can need the Live API.

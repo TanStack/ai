@@ -4,7 +4,13 @@ import { agentRunThread } from '../log-records'
 import { createMediaStore } from '../media'
 import { InputRejectedError } from '../types'
 import { untilRevoked } from './handle'
-import { jobsOf, loggedChildWaits, loggedTurn, snapshotFrom } from './helpers'
+import {
+  jobsOf,
+  loggedChildWaits,
+  loggedOperation,
+  loggedTurn,
+  snapshotFrom,
+} from './helpers'
 import type { ModelMessage } from '@tanstack/ai'
 import type {
   BlobRange,
@@ -75,8 +81,9 @@ export interface ObservedSession<THarness extends AnyHarness = AnyHarness> {
    *   host that owns the thread, `requires_action` while the last turn
    *   waits for interrupts, else `idle`. The waits that a running `resolve`
    *   answered are not in `pendingWaits`.
-   * - There are no active operations, queued turns, or waiting inputs. The
-   *   waits of `harnessAgent` children come from the log.
+   * - `activeOperations` lists the running turn from the log, when that
+   *   turn has an operation id. There are no queued turns or waiting
+   *   inputs. The waits of `harnessAgent` children come from the log.
    * - `plugins` has only the plugin state that the log keeps. The state of
    *   a plugin that never saved one is left out, because its first value
    *   comes from the plugin setup.
@@ -303,6 +310,7 @@ export function observedSession<THarness extends AnyHarness>(
             stopped: thread.interrupted,
             ...(running?.input.op === 'resolve' ? { interrupts: [] } : {}),
             running: running !== undefined,
+            activeOperations: loggedOperation(running, reader.state),
             // fromEntries defines own keys, so a plugin named `__proto__`
             // stays a key.
             plugins: Object.fromEntries(saved),
