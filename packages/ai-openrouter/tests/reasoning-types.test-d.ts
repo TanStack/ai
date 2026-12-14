@@ -13,7 +13,7 @@ chat({
 
 chat({
   threadId: 'thread-1',
-  adapter: createOpenRouterText('google/gemini-2.5-pro', 'k'),
+  adapter: createOpenRouterText('google/gemini-2.5-pro-preview', 'k'),
   messages,
   // @ts-expect-error the chat request schema has no token budget field
   reasoning: { level: 'high', budgetTokens: 4000 },
@@ -21,16 +21,16 @@ chat({
 
 chat({
   threadId: 'thread-1',
-  adapter: createOpenRouterText('google/gemini-2.5-pro', 'k'),
+  adapter: createOpenRouterText('google/gemini-2.5-pro-preview', 'k'),
   messages,
-  // @ts-expect-error gemini-2.5-pro has no max level
+  // @ts-expect-error gemini-2.5-pro-preview has no max level
   reasoning: 'max',
 })
 
 // The Responses API takes the budget.
 chat({
   threadId: 'thread-1',
-  adapter: createOpenRouterResponsesText('google/gemini-2.5-pro', 'k'),
+  adapter: createOpenRouterResponsesText('google/gemini-2.5-pro-preview', 'k'),
   messages,
   reasoning: { level: 'high', budgetTokens: 4000 },
 })
