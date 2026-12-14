@@ -851,7 +851,9 @@ describe('Gemini Image Adapter', () => {
         prompt: 'A red circle',
       })
 
-      expect(result.images).toEqual([{ url: 'https://example.com/out.png' }])
+      expect(result.images).toEqual([
+        { url: 'https://example.com/out.png', contentType: 'image/png' },
+      ])
     })
 
     it('throws when the interaction does not complete', async () => {
@@ -944,6 +946,251 @@ describe('Gemini Image Adapter', () => {
           usage: { promptTokens: 12, completionTokens: 34, totalTokens: 46 },
         })
       }
+    })
+  })
+  describe('Nano Banana 3 (gemini-nano-banana-3)', () => {
+    function nb3Adapter(response: unknown = interactionWithImages('out')) {
+      const mockCreate = vi.fn().mockResolvedValueOnce(response)
+      const adapter = createGeminiImage('gemini-nano-banana-3', 'test-api-key')
+      stubCreate(adapter, mockCreate)
+      return { adapter, mockCreate }
+    }
+
+    it('sends 8K, background, mime type, and image search on the wire', async () => {
+      const { adapter, mockCreate } = nb3Adapter()
+
+      await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: 'A brass compass icon',
+        size: '8:1_8K',
+        modelOptions: {
+          imageConfig: { background: 'transparent', mimeType: 'image/png' },
+          googleSearch: { imageSearch: true },
+        },
+      })
+
+      const request = mockCreate.mock.calls[0]?.[0]
+      expect(request.response_format).toEqual({
+        type: 'image',
+        aspect_ratio: '8:1',
+        image_size: '8K',
+        background: 'transparent',
+        mime_type: 'image/png',
+      })
+      expect(request.tools).toEqual([
+        { type: 'google_search', search_types: ['web_search', 'image_search'] },
+      ])
+    })
+
+    it('sends web search only for googleSearch: true', async () => {
+      const { adapter, mockCreate } = nb3Adapter()
+
+      await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: 'Weather chart for Paris',
+        modelOptions: { googleSearch: true },
+      })
+
+      expect(mockCreate.mock.calls[0]?.[0].tools).toEqual([
+        { type: 'google_search' },
+      ])
+    })
+
+    it('upscales with an image-only input and no count instruction', async () => {
+      const { adapter, mockCreate } = nb3Adapter()
+
+      await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: [
+          {
+            type: 'image',
+            source: { type: 'data', value: 'aW1n', mimeType: 'image/jpeg' },
+          },
+        ],
+        numberOfImages: 2,
+        modelOptions: { imageConfig: { task: 'upscale', imageSize: '4K' } },
+      })
+
+      const request = mockCreate.mock.calls[0]?.[0]
+      expect(request.input).toEqual([
+        { type: 'image', data: 'aW1n', mime_type: 'image/jpeg' },
+      ])
+      expect(request.generation_config).toEqual({
+        image_config: { task: 'upscale' },
+      })
+      expect(request.response_format).toEqual({
+        type: 'image',
+        image_size: '4K',
+      })
+    })
+
+    it('marks the mask and the single other image as the base image', async () => {
+      const { adapter, mockCreate } = nb3Adapter()
+
+      await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: [
+          {
+            type: 'image',
+            source: { type: 'data', value: 'YmFzZQ==', mimeType: 'image/png' },
+          },
+          {
+            type: 'image',
+            source: { type: 'data', value: 'bWFzaw==', mimeType: 'image/png' },
+            metadata: { role: 'mask' },
+          },
+          { type: 'text', content: 'Replace the mug' },
+        ],
+      })
+
+      expect(mockCreate.mock.calls[0]?.[0].input).toEqual([
+        {
+          type: 'image',
+          data: 'YmFzZQ==',
+          mime_type: 'image/png',
+          annotations: [
+            { type: 'image_metadata', reference_type: 'base_image' },
+          ],
+        },
+        {
+          type: 'image',
+          data: 'bWFzaw==',
+          mime_type: 'image/png',
+          annotations: [{ type: 'image_metadata', reference_type: 'mask' }],
+        },
+        { type: 'text', text: 'Replace the mug' },
+      ])
+    })
+
+    it('leaves the base unmarked when a mask has several other images', async () => {
+      const { adapter, mockCreate } = nb3Adapter()
+
+      await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: [
+          {
+            type: 'image',
+            source: { type: 'data', value: 'YQ==', mimeType: 'image/png' },
+          },
+          {
+            type: 'image',
+            source: { type: 'data', value: 'Yg==', mimeType: 'image/png' },
+          },
+          {
+            type: 'image',
+            source: { type: 'data', value: 'bQ==', mimeType: 'image/png' },
+            metadata: { role: 'mask' },
+          },
+          { type: 'text', content: 'Edit' },
+        ],
+      })
+
+      const input = mockCreate.mock.calls[0]?.[0].input
+      expect(input[0].annotations).toBeUndefined()
+      expect(input[1].annotations).toBeUndefined()
+      expect(input[2].annotations).toEqual([
+        { type: 'image_metadata', reference_type: 'mask' },
+      ])
+    })
+
+    it('sends video parts as video blocks', async () => {
+      const { adapter, mockCreate } = nb3Adapter()
+
+      await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: [
+          {
+            type: 'video',
+            source: {
+              type: 'url',
+              value: 'https://www.youtube.com/watch?v=abc',
+            },
+          },
+          { type: 'text', content: 'A poster for this video' },
+        ],
+      })
+
+      expect(mockCreate.mock.calls[0]?.[0].input).toEqual([
+        {
+          type: 'video',
+          uri: 'https://www.youtube.com/watch?v=abc',
+          mime_type: 'video/mp4',
+        },
+        { type: 'text', text: 'A poster for this video' },
+      ])
+    })
+
+    it('returns SVG content types, model text, and grounding', async () => {
+      const { adapter } = nb3Adapter({
+        id: 'int_svg',
+        status: 'completed',
+        steps: [
+          { type: 'google_search_call', id: 'c1', arguments: {} },
+          {
+            type: 'google_search_result',
+            call_id: 'c1',
+            result: [{ search_suggestions: '<div>chips</div>' }],
+          },
+          {
+            type: 'model_output',
+            content: [
+              {
+                type: 'text',
+                text: 'Here is your poster.',
+                annotations: [
+                  {
+                    type: 'url_citation',
+                    url: 'https://example.com/jazz',
+                    title: 'Jazz',
+                  },
+                ],
+              },
+              {
+                type: 'image',
+                data: 'PHN2Zz4=',
+                mime_type: 'image/svg+xml',
+                annotations: [
+                  {
+                    type: 'url_citation',
+                    url: 'https://example.com/sax',
+                    image_url: 'https://example.com/sax.jpg',
+                  },
+                ],
+              },
+              { type: 'image', data: 'cG5n', mime_type: 'image/png' },
+            ],
+          },
+        ],
+      })
+
+      const result = await generateImage({
+        threadId: 'thread-1',
+        adapter,
+        prompt: 'A jazz poster',
+        modelOptions: { imageConfig: { task: 'svg_layering' } },
+      })
+
+      expect(result.images).toEqual([
+        { b64Json: 'PHN2Zz4=', contentType: 'image/svg+xml' },
+        { b64Json: 'cG5n', contentType: 'image/png' },
+      ])
+      expect(result.text).toBe('Here is your poster.')
+      expect(result.grounding).toEqual({
+        sources: [
+          { url: 'https://example.com/jazz', title: 'Jazz' },
+          {
+            url: 'https://example.com/sax',
+            imageUrl: 'https://example.com/sax.jpg',
+          },
+        ],
+        searchSuggestions: '<div>chips</div>',
+      })
     })
   })
 })

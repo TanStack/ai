@@ -128,7 +128,7 @@ Read the numbers in the PR comment that the `Coverage` job posts. It shows a per
 
 On TanStack Source, the same check runs as the `coverage` workflow. Its table is on the Coverage card of the PR page, not in a comment.
 
-Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. On TanStack Source, the `warm` job of the `coverage` workflow fills the forge task cache in the same way. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. Keep the `--` args in `coverage.yml`, `pr.yml`, and `.source/workflows/coverage.ts` identical: Nx hashes them, so any difference causes a cache miss.
+Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. On TanStack Source, the `warm` job of the `coverage` workflow fills the forge task cache in the same way. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. Keep the `--` args of the head run, the base run, and the `warm` job in `.source/workflows/coverage.ts` identical: Nx hashes them, so any difference causes a cache miss.
 
 ### If the job says coverage fell under 60%
 
@@ -239,7 +239,7 @@ The defensive `ignore` list in `.changeset/config.json` blocks accidental public
 
 1. Push your branch and open a PR against `main`.
 2. Fill the PR template. Tick **docs** and **changeset** honestly, or say why you skipped them.
-3. CI runs: `pnpm test:pr` (sherif workspace check, knip dead-code, docs link verification, oxlint, unit tests, typecheck, the React Native smoke when `ai-react` or its dependencies change, build artifacts, build), the `Coverage` regression gate, and the full E2E suite.
+3. CI runs: `pnpm test:pr` (sherif workspace check, knip dead-code, docs link verification, oxlint, unit tests, typecheck, the React Native smoke when `ai-react` or its dependencies change, build artifacts, build), the `Coverage` regression gate, and the full E2E suite. On TanStack Source the `pr` workflow runs `pnpm test:pr:sharded` plus the `ai-harness` unit tests in 3 shards.
 4. Address review comments.
 5. A maintainer merges. Releases are cut via Changesets. Your changeset entry lands in the next release.
 

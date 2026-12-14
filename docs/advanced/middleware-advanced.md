@@ -868,7 +868,7 @@ The `info` fields for `onFinish` (`FinishInfo`):
 | `content` | `string` | The text of the agent loop. Includes native-combined structured JSON. Excludes separate-finalization JSON. |
 | `usage` | `TokenUsage \| undefined` | **Optional.** The last `RUN_FINISHED.usage` of the agent loop. **Does not include the tokens of the separate structured-output call.** Always guard with `if (info.usage)` or `info.usage?.`. |
 
-To count the usage of the whole run, add up the values from `onUsage`. Do not use `info.usage` for that.
+To count the usage of the whole run, add up the values from `onUsage`. Do not use `info.usage` for that. When the run has subagents, add the values from `onSubagentUsage` too. See [Count the usage of the children](../chat/subagents-advanced#count-the-usage-of-the-children).
 
 #### Terminal hooks and structured output
 

@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-worldlabs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "World Labs adapter for TanStack AI world generation (Marble).",
   "author": "Tanner Linsley",
   "license": "MIT",

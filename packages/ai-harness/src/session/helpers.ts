@@ -9,6 +9,7 @@ import {
   stableJson,
   wrapGenericInterruptContinuation,
 } from '@tanstack/ai'
+import { runStartOf } from '../log'
 import { isRecord, jsonCopy } from '../utils'
 import { interruptExpiry, signInOf, snapshotWaits } from '../waits'
 import type {
@@ -29,7 +30,7 @@ import type {
 import type { LogRecord, MessageStore } from '@tanstack/ai-persistence'
 import type { Redactor } from '../auth'
 import type { EventFeed, EventListener, ListenedFeed } from '../feed'
-import type { InputState, LogReader } from '../log'
+import type { InputState, LogReader, LogState } from '../log'
 import type {
   AgentResultRecord,
   NamedTurnOverrides,
@@ -101,6 +102,7 @@ export function snapshotFrom({
   plugins,
   usage,
   cursor,
+  activeOperations = [],
   childWaits = [],
   running = false,
   live,
@@ -117,6 +119,8 @@ export function snapshotFrom({
   plugins: SessionSnapshot['plugins']
   usage: SessionSnapshot['usage']
   cursor: SessionSnapshot['cursor']
+  /** Operations running in the log when `live` is absent. */
+  activeOperations?: SessionSnapshot['activeOperations']
   /** The waits of the `harnessAgent` children that the log has. See {@link loggedChildWaits}. */
   childWaits?: SessionSnapshot['pendingWaits']
   /** A turn runs, as the log says. With `live`, `live.isRunning` says it. */
@@ -140,7 +144,7 @@ export function snapshotFrom({
       : stopped
         ? 'requires_action'
         : 'idle',
-    activeOperations: live?.activeOperations ?? [],
+    activeOperations: live?.activeOperations ?? activeOperations,
     queuedTurns: live?.queuedTurns ?? 0,
     waitingInputs: live?.waitingInputs ?? [],
     pendingWaits: [
@@ -198,6 +202,23 @@ export function loggedTurn(
     }
   }
   return undefined
+}
+/**
+ * @internal The active operation entry for a turn running on another host,
+ * so a view opened mid-turn starts replaying from that turn's start cursor.
+ */
+export function loggedOperation(
+  turn: InputState | undefined,
+  state: LogState | undefined,
+): SessionSnapshot['activeOperations'] {
+  if (!turn?.operationId || !state) return []
+  return [
+    {
+      id: turn.operationId,
+      kind: turn.input.op === 'reset' ? 'command' : 'chat',
+      startedCursor: runStartOf(state, turn.operationId) ?? String(turn.seq),
+    },
+  ]
 }
 
 /**
@@ -268,7 +289,7 @@ export function turnRecords(inputId: string, extras: TurnExtras) {
  * The JSON parts of `extras`, and the names of the overrides that are not
  * JSON.
  */
-function namedOverrides(extras: TurnExtras) {
+export function namedOverrides(extras: TurnExtras) {
   const { overrides, systemPreamble, ephemeral, outputSchema } = extras
   const liveOnly = [
     ...(overrides?.adapter !== undefined ? ['adapter' as const] : []),
@@ -350,6 +371,19 @@ export const isOfferedInputRecord = (
   typeof record.inputId === 'string' &&
   isRecord(record.input) &&
   typeof record.input.op === 'string'
+
+/**
+ * The warning when a turn runs again without the options the log cannot
+ * keep. `undefined` when there are none.
+ */
+export function liveOnlyNote(
+  inputId: string,
+  named: NamedTurnOverrides | undefined,
+) {
+  const liveOnly = named?.liveOnly
+  if (!liveOnly?.length) return
+  return `The turn of input ${inputId} runs again without its ${liveOnly.join(' and ')}: the log keeps only JSON options. Name the model with overrides.model to keep it.`
+}
 
 /** The extras of a turn from its `harness.input.turn` record. */
 export function loggedExtras(named: NamedTurnOverrides) {

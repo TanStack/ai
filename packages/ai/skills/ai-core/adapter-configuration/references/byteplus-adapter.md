@@ -13,6 +13,7 @@
 | `byteplusText`          | Text/Chat     | ModelArk chat completions  |
 | `byteplusVideo`         | Video         | Seedance async task API    |
 | `byteplusImage`         | Image         | Seedream image generation  |
+| `byteplusAudio`         | Audio         | Seed Audio 1.5 generation  |
 | `byteplusSpeech`        | TTS           | Seed Speech text-to-speech |
 | `byteplusTranscription` | Transcription | Seed Speech ASR            |
 
@@ -26,6 +27,7 @@ import {
   byteplusText,
   byteplusVideo,
   byteplusImage,
+  byteplusAudio,
 } from '@tanstack/ai-byteplus'
 import { byteplusSpeech, byteplusTranscription } from '@tanstack/ai-byteplus'
 ```
@@ -51,12 +53,15 @@ import { byteplusSpeech, byteplusTranscription } from '@tanstack/ai-byteplus'
 `glm-4-7-251222`, `deepseek-v4-flash-260425`).
 
 Media models: `BYTEPLUS_VIDEO_MODELS` (Seedance —
+`dreamina-seedance-2-5-flash-261115`, `dreamina-seedance-2-5-260628`,
 `dreamina-seedance-2-0-260128` / `-fast-260128` / `-mini-260615`,
 `seedance-1-5-pro-251215`, `seedance-1-0-pro-250528`,
 `seedance-1-0-pro-fast-251015`), `BYTEPLUS_IMAGE_MODELS` (Seedream —
 `dola-seedream-5-0-pro-260628`, `seedream-5-0-260128`,
 `seedream-5-0-lite-260128`, `seedream-4-5-251128`, `seedream-4-0-250828`),
-`BYTEPLUS_TTS_MODELS` (`seed-audio-1.0`) and
+`BYTEPLUS_AUDIO_MODELS` (`dola-seed-audio-1-5-261128`, on the Ark key),
+`BYTEPLUS_TTS_MODELS` (`dola-seed-tts-3.0`, `seed-audio-1.0`: two endpoints
+with different voice ids and `modelOptions`) and
 `BYTEPLUS_TRANSCRIPTION_MODELS` (`seed-asr`).
 
 ## Provider-Specific modelOptions
