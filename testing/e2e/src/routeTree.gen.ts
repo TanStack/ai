@@ -188,6 +188,7 @@ import { Route as ApiMessageHistoryPagingRouteImport } from './routes/api.messag
 import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
+import { Route as ApiMistralIncompleteStreamRouteImport } from './routes/api.mistral-incomplete-stream'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
 import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
 import { Route as ApiMistralTruncatedToolCallRouteImport } from './routes/api.mistral-truncated-tool-call'
@@ -1212,6 +1213,12 @@ const ApiMiddlewareTestRoute = ApiMiddlewareTestRouteImport.update({
   path: '/api/middleware-test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMistralIncompleteStreamRoute =
+  ApiMistralIncompleteStreamRouteImport.update({
+    id: '/api/mistral-incomplete-stream',
+    path: '/api/mistral-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMistralStrictToolNullWireRoute =
   ApiMistralStrictToolNullWireRouteImport.update({
     id: '/api/mistral-strict-tool-null-wire',
@@ -1880,6 +1887,7 @@ export interface FileRoutesByFullPath {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
@@ -2151,6 +2159,7 @@ export interface FileRoutesByTo {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
@@ -2423,6 +2432,7 @@ export interface FileRoutesById {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
@@ -2696,6 +2706,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-incomplete-stream'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
@@ -2967,6 +2978,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-incomplete-stream'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
@@ -3238,6 +3250,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-incomplete-stream'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
     | '/api/mistral-truncated-tool-call'
@@ -3510,6 +3523,7 @@ export interface RootRouteChildren {
   ApiMessageIdsRoute: typeof ApiMessageIdsRoute
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
+  ApiMistralIncompleteStreamRoute: typeof ApiMistralIncompleteStreamRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
   ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
   ApiMistralTruncatedToolCallRoute: typeof ApiMistralTruncatedToolCallRoute
@@ -4853,6 +4867,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMiddlewareTestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mistral-incomplete-stream': {
+      id: '/api/mistral-incomplete-stream'
+      path: '/api/mistral-incomplete-stream'
+      fullPath: '/api/mistral-incomplete-stream'
+      preLoaderRoute: typeof ApiMistralIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mistral-strict-tool-null-wire': {
       id: '/api/mistral-strict-tool-null-wire'
       path: '/api/mistral-strict-tool-null-wire'
@@ -5732,6 +5753,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMessageIdsRoute: ApiMessageIdsRoute,
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
+  ApiMistralIncompleteStreamRoute: ApiMistralIncompleteStreamRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
   ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,
   ApiMistralTruncatedToolCallRoute: ApiMistralTruncatedToolCallRoute,
