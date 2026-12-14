@@ -56,7 +56,53 @@ describe('tool outputSchema without JSON Schema representation', () => {
       stream: false,
     })
 
+    const toolResult = result.chunks.find(
+      (chunk) => chunk.type === 'TOOL_CALL_RESULT',
+    )
+    expect(toolResult).toEqual(
+      expect.objectContaining({
+        type: 'TOOL_CALL_RESULT',
+        content: expect.stringContaining('"id":"rec_123"'),
+      }),
+    )
     expect(result.text).toBe('Found it.')
+  })
+
+  it('records output-error when z.custom() outputSchema rejects the tool result', async () => {
+    const lookupTool = toolDefinition({
+      name: 'lookup',
+      description: 'Looks up a record.',
+      inputSchema: z.object({ id: z.string() }),
+      outputSchema: z.object({
+        id: z.custom<`rec_${string}`>(
+          (value) => typeof value === 'string' && value.startsWith('rec_'),
+        ),
+      }),
+    }).server(() => ({ id: 'bad' as `rec_${string}` }))
+
+    const fake = fakeText()
+    fake.setResponses([
+      { toolCalls: [{ name: 'lookup', input: { id: '123' } }] },
+      { text: 'Found it.' },
+    ])
+
+    const result = await chat({
+      adapter: fake,
+      threadId: 'test-thread',
+      messages: [{ role: 'user', content: 'Look up 123' }],
+      tools: [lookupTool],
+      stream: false,
+    })
+
+    const toolResult = result.chunks.find(
+      (chunk) => chunk.type === 'TOOL_CALL_RESULT',
+    )
+    expect(toolResult).toEqual(
+      expect.objectContaining({
+        type: 'TOOL_CALL_RESULT',
+        metadata: { tanstack: { state: 'output-error' } },
+      }),
+    )
   })
 
   it('still rejects when a tool inputSchema cannot be represented in JSON Schema', async () => {
