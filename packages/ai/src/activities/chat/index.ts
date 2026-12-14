@@ -6732,11 +6732,13 @@ class TextEngine<
           }
         }
       } catch (error) {
+        // oxlint-disable-next-line eslint/no-unsafe-finally -- a usage hook error must reach the caller, also when the consumer stopped the stream. Only `finally` can do that. The tool error wins when there are two.
         if (toolError === undefined) throw error
       }
     }
-    if (toolError !== undefined) throw toolError
-    return doneValue!
+    // No value means the tool call threw, also when it threw `undefined`.
+    if (toolError !== undefined || !doneValue) throw toolError
+    return doneValue
   }
 
   private createCustomEventChunk(
