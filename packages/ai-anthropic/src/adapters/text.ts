@@ -15,6 +15,7 @@ import {
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
+import { base64ToUint8Array } from '@tanstack/ai-utils'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getAnthropicProviderToolKind } from '../tools/anthropic-provider-tool'
 import {
@@ -378,15 +379,22 @@ const SUBSCHEMA_KEYWORDS = new Set([
 /**
  * Moves the JSON Schema keywords that Anthropic rejects into `description`,
  * like the SDK's `transformJSONSchema`. The SDK helper is not used because it
- * also moves `enum`, `const` and `default`, which Anthropic supports. The
- * response is still validated against the original schema.
+ * also moves `enum`, `const` and `default`, which Anthropic supports. Like the
+ * SDK, it sends `oneOf` as `anyOf` and closes every object with
+ * `additionalProperties: false`, which Anthropic requires, including objects
+ * that `makeStructuredOutputCompatible` does not reach, such as union
+ * branches. Core validates the response against the original schema only
+ * when that schema is a Standard Schema: a raw JSON Schema `oneOf` is sent
+ * and accepted as `anyOf`.
  */
 function toAnthropicOutputSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(toAnthropicOutputSchema)
   if (!schema || typeof schema !== 'object') return schema
   const result: Record<string, unknown> = {}
   const moved: Array<string> = []
-  for (const [key, value] of Object.entries(schema)) {
+  const sendsOneOfAsAnyOf = 'oneOf' in schema && !('anyOf' in schema)
+  for (const [schemaKey, value] of Object.entries(schema)) {
+    const key = sendsOneOfAsAnyOf && schemaKey === 'oneOf' ? 'anyOf' : schemaKey
     if (
       UNSUPPORTED_SCHEMA_KEYWORDS.has(key) ||
       (key === 'minItems' && typeof value === 'number' && value > 1) ||
@@ -409,6 +417,13 @@ function toAnthropicOutputSchema(schema: unknown): unknown {
         ? toAnthropicOutputSchema(value)
         : value
     }
+  }
+  const isObject =
+    result.type === 'object' ||
+    (Array.isArray(result.type) && result.type.includes('object')) ||
+    (!!result.properties && typeof result.properties === 'object')
+  if (isObject && !('additionalProperties' in result)) {
+    result.additionalProperties = false
   }
   if (moved.length > 0) {
     const description =
@@ -445,7 +460,7 @@ export function computeAnthropicBetas(
   modelOptions:
     | {
         thinking?: {
-          type?: 'enabled' | 'disabled' | 'adaptive'
+          type?: 'enabled' | 'disabled' | 'adaptive' | 'between_tools'
           budget_tokens?: number
         }
         context_management?: unknown | null
@@ -1495,7 +1510,10 @@ export class AnthropicTextAdapter<
       const content: Array<BetaContentBlockParam> = [
         ...(channels.systemPrompts
           ? change.systemPrompts.map(
-              (p): TextBlockParam => ({ type: 'text', text: p.content }),
+              (p): TextBlockParam => ({
+                type: 'text',
+                text: p.content,
+              }),
             )
           : []),
         ...(toolMode
@@ -1743,12 +1761,17 @@ export class AnthropicTextAdapter<
 
         this.appendThinkingBlocks(contentBlocks, message.thinking)
 
-        if (message.content) {
-          const content =
-            typeof message.content === 'string' ? message.content : ''
+        // Anthropic rejects an empty text block, so an empty text part sends
+        // none.
+        if (Array.isArray(message.content)) {
+          for (const part of message.content) {
+            if (part.type === 'text' && part.content === '') continue
+            contentBlocks.push(this.convertContentPartToAnthropic(part))
+          }
+        } else if (message.content) {
           const textBlock: TextBlockParam = {
             type: 'text',
-            text: content,
+            text: message.content,
           }
           contentBlocks.push(textBlock)
         }
@@ -2816,16 +2839,13 @@ function charsetOf(params: Array<string>): string {
 function decodeBase64Text(base64: string, charset: string): string {
   let decoder: TextDecoder
   try {
-    decoder = new TextDecoder(charset)
+    // fatal: bytes that do not match the charset throw. They do not reach
+    // the model as U+FFFD characters.
+    decoder = new TextDecoder(charset, { fatal: true })
   } catch {
     throw new Error(
       `Anthropic adapter cannot decode document charset "${charset}".`,
     )
   }
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i)
-  }
-  return decoder.decode(bytes)
+  return decoder.decode(base64ToUint8Array(base64))
 }

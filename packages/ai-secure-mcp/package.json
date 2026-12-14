@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-secure-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Security envelope for self-hosting a TanStack AI MCP server: hashed-token auth, scopes, deny-by-default egress, rate limits, redacted audit, a tripwire notifier, and two-phase approval.",
   "author": "Tanner Linsley",
   "license": "MIT",

@@ -553,6 +553,8 @@ export function updateThinkingPart(
   stepId: string,
   content: string,
   signature?: string,
+  /** Where a new part goes. Without it, a new part goes at the end. */
+  insertAt?: number,
 ): Array<UIMessage> {
   return messages.map((msg) => {
     if (msg.id !== messageId) {
@@ -598,6 +600,8 @@ export function updateThinkingPart(
     if (thinkingPartIndex >= 0) {
       // Update existing thinking part for this step
       parts[thinkingPartIndex] = thinkingPart
+    } else if (insertAt !== undefined && insertAt < parts.length) {
+      parts.splice(Math.max(0, insertAt), 0, thinkingPart)
     } else {
       // Add new thinking part at the end (preserve natural streaming order)
       parts.push(thinkingPart)

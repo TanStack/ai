@@ -37,8 +37,24 @@ function canRun(): boolean {
   } catch {
     return false
   }
-  return ['setpriv', 'choom', 'prlimit', 'nice'].every(
-    (tool) => spawnSync(tool, ['--version']).status === 0,
+  if (
+    !['setpriv', 'choom', 'prlimit', 'nice'].every(
+      (tool) => spawnSync(tool, ['--version']).status === 0,
+    )
+  ) {
+    return false
+  }
+  // The capabilities are not enough: a container whose user namespace does not map the uid range refuses
+  // setresuid with EINVAL. Switch to the first and the last uid of the range once.
+  return [UID_BASE, UID_BASE + UID_COUNT - 1].every(
+    (uid) =>
+      spawnSync('setpriv', [
+        `--reuid=${uid}`,
+        `--regid=${uid}`,
+        '--clear-groups',
+        '--',
+        'true',
+      ]).status === 0,
   )
 }
 

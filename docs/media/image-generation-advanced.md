@@ -39,7 +39,8 @@ The size is `"<aspectRatio>_<resolution>"`. TypeScript narrows the accepted size
 
 | Model | Aspect ratios | Resolutions |
 | --- | --- | --- |
-| `gemini-nano-banana-2.1` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1` | `1K`, `2K`, `4K` |
+| `gemini-nano-banana-3` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, `1:4`, `4:1`, `1:8`, `8:1` | `1K`, `2K`, `4K`, `8K` |
+| `gemini-nano-banana-2.1` | the same 14 ratios | `1K`, `2K`, `4K` |
 | `gemini-3.1-flash-image` | the same 14 ratios | `512`, `1K`, `2K`, `4K` |
 | `gemini-3.1-flash-lite-image` | the same 14 ratios (see the note below) | `1K` |
 | `gemini-3-pro-image` | `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9` | `1K`, `2K`, `4K` |
@@ -47,6 +48,7 @@ The size is `"<aspectRatio>_<resolution>"`. TypeScript narrows the accepted size
 ```typescript ignore
 size: '16:9_4K' // widescreen at 4K
 size: '1:1_2K' // square at 2K
+size: '8:1_8K' // wide banner at 8K, gemini-nano-banana-3 only
 size: '1:8_512' // tall banner at the 512 tier, gemini-3.1-flash-image only
 ```
 
@@ -91,25 +93,27 @@ import { generateImage } from '@tanstack/ai'
 import { geminiImage, ThinkingLevel } from '@tanstack/ai-gemini'
 
 const result = await generateImage({
-  adapter: geminiImage('gemini-nano-banana-2.1'),
+  adapter: geminiImage('gemini-nano-banana-3'),
   prompt: 'A beautiful garden',
   threadId: 'thread-1',
   size: '16:9_4K',
   modelOptions: {
     seed: 42,
-    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
     systemInstruction: 'Always render in watercolor.',
     // imageConfig replaces one field from size. The 16:9 ratio from size stays.
-    // imageConfig accepts only aspectRatio and imageSize.
-    imageConfig: { imageSize: '2K' },
+    imageConfig: { imageSize: '2K', background: 'opaque' },
+    googleSearch: true,
   },
 })
 ```
 
 What to know:
 
-- `thinkingConfig.thinkingLevel` takes `ThinkingLevel.MINIMAL`, `ThinkingLevel.LOW`, `ThinkingLevel.MEDIUM`, or `ThinkingLevel.HIGH`.
+- `thinkingConfig.thinkingLevel` takes `ThinkingLevel.MINIMAL`, `ThinkingLevel.LOW`, `ThinkingLevel.MEDIUM`, or `ThinkingLevel.HIGH`. Nano Banana 3 takes `MINIMAL`, `MEDIUM`, or `HIGH`.
 - `thinkingConfig.thinkingBudget` throws.
+- `imageConfig.background`, `imageConfig.mimeType`, and `imageConfig.task` work on `gemini-nano-banana-3` only. See [Gemini Image Features](./gemini-image-features).
+- `googleSearch` grounds the image in Google Search. You must show `result.grounding.searchSuggestions`. See [Ground an image in Google Search](./gemini-image-features#ground-an-image-in-google-search).
 - If `systemInstruction` contains an image, a file, or a tool call, the call throws.
 - `previous_interaction_id` edits the last image. See [Edit a Gemini native image](./image-generation#edit-a-gemini-native-image).
 - The adapter always requests an image.
@@ -125,7 +129,7 @@ import {
 } from '@tanstack/ai-gemini'
 
 const result = await generateImage({
-  adapter: geminiImage('gemini-nano-banana-2.1'),
+  adapter: geminiImage('gemini-nano-banana-3'),
   prompt: 'A beautiful garden',
   threadId: 'thread-1',
   modelOptions: {
@@ -197,7 +201,7 @@ When the inputs have different jobs (a mask, a reference, a start frame), set `m
 | --- | --- |
 | `'reference'` | fal `reference_image_urls`. Gemini multimodal part. Position when the provider has no reference field. |
 | `'character'` | Same as `'reference'`. Veo `referenceImages` slot (planned, no Veo adapter yet). |
-| `'mask'` | OpenAI `mask` (gpt-image models). fal `mask_url`. |
+| `'mask'` | OpenAI `mask` (gpt-image models). fal `mask_url`. Gemini Nano Banana 3 mask annotation. |
 | `'control'` | fal `control_image_url` (ControlNet, depth, or pose conditioning) |
 | `'start_frame'` | fal `start_image_url`. Veo `image` (planned). Used by `generateVideo`. |
 | `'end_frame'` | fal `end_image_url`. Veo `lastFrame` (planned). Used by `generateVideo`. |
@@ -231,7 +235,7 @@ import { generateImage } from '@tanstack/ai'
 import { geminiImage } from '@tanstack/ai-gemini'
 
 await generateImage({
-  adapter: geminiImage('gemini-nano-banana-2.1'),
+  adapter: geminiImage('gemini-nano-banana-3'),
   prompt: [
     {
       type: 'text',
@@ -259,7 +263,7 @@ import { geminiImage } from '@tanstack/ai-gemini'
 import { badExampleUrl, goodExampleUrl } from './urls'
 
 await generateImage({
-  adapter: geminiImage('gemini-nano-banana-2.1'),
+  adapter: geminiImage('gemini-nano-banana-3'),
   prompt: [
     { type: 'text', content: 'Not like this' },
     { type: 'image', source: { type: 'url', value: badExampleUrl } },
@@ -275,7 +279,7 @@ await generateImage({
 | Provider | Behavior |
 | --- | --- |
 | **OpenAI** | gpt-image models use `images.edit()`, with up to 16 source images and an optional mask. |
-| **Gemini** | Native models send each prompt part as an Interactions content block, in the same order. Up to 14 input images. The SDK does not enforce that limit. To edit the last image, see [Edit a Gemini native image](./image-generation#edit-a-gemini-native-image). |
+| **Gemini** | Native models send each prompt part as an Interactions content block, in the same order. Up to 14 input images. `gemini-nano-banana-3` also takes video parts. The SDK does not enforce that limit. To edit the last image, see [Edit a Gemini native image](./image-generation#edit-a-gemini-native-image). |
 | **fal.ai** | Field names come from a map built from the endpoint types of the fal SDK (for example, nano-banana edit gets `image_urls`, and Fooocus masks get `mask_image_url`). For unknown endpoints: 1 input goes to `image_url`, more go to `image_urls`, `'mask'` goes to `mask_url`, `'control'` goes to `control_image_url`, and `'reference'` or `'character'` go to `reference_image_urls`. Use `modelOptions` for fields that only one endpoint has. |
 | **Grok** | grok-imagine models use the xAI `/v1/images/edits` endpoint, with up to 3 source images in request order. The prompt is sent as written. `'mask'` and `'control'` throw (the Imagine API has no match). |
 | **OpenRouter** | Prompt parts map 1:1 to multimodal `image_url` and `text` parts, in the same order, and go to the image model. `modelOptions.strength` (0.0 to 1.0) sets the image-to-image influence on models that document it (for example Recraft). One image per request: `numberOfImages` more than 1 throws. |
@@ -291,6 +295,12 @@ interface ImageGenerationResult {
   id: string // unique id for this generation
   model: string // the model used
   images: GeneratedImage[] // the generated images
+  text?: string // text the model wrote next to the images (Gemini)
+  grounding?: {
+    // the search results the model used (Gemini googleSearch)
+    sources: { url: string; title?: string; imageUrl?: string }[]
+    searchSuggestions?: string // HTML that Google requires you to show
+  }
   // Same TokenUsage shape as chat. Token-billed models also add a breakdown
   // per modality on `promptTokensDetails` (for example text and image input
   // tokens for gpt-image-1). fal sets `usage.billed` instead.
@@ -301,6 +311,7 @@ interface GeneratedImage {
   b64Json?: string // base64 image data
   url?: string // URL of the image
   revisedPrompt?: string // revised prompt (OpenAI only)
+  contentType?: string // for example 'image/png' or 'image/svg+xml' (Gemini)
 }
 ```
 
@@ -348,8 +359,9 @@ if (result.usage?.billed) {
 
 | Model | Description |
 | --- | --- |
+| `gemini-nano-banana-3` | Nano Banana 3. Up to 8K, transparent images, upscales, SVG, mask edits, and video input. Paid tier only. |
 | `gemini-nano-banana-2.1` | Nano Banana 2.1. 1K, 2K, and 4K, no 512 tier. |
-| `gemini-3.1-flash-image` | Nano Banana 2. Fast native image generation. |
+| `gemini-3.1-flash-image` | Nano Banana 2. Deprecated: Google names `gemini-nano-banana-3` as the replacement. |
 | `gemini-3.1-flash-lite-image` | Nano Banana 2 Lite. Very low latency and low cost. |
 | `gemini-3-pro-image` | Nano Banana Pro. Higher quality. |
 
@@ -394,7 +406,7 @@ import { createGeminiImage } from '@tanstack/ai-gemini'
 const openaiAdapter = createOpenaiImage('gpt-image-2.5-flare', 'your-openai-api-key')
 
 const geminiAdapter = createGeminiImage(
-  'gemini-nano-banana-2.1',
+  'gemini-nano-banana-3',
   'your-google-api-key',
 )
 ```

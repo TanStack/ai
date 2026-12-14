@@ -321,6 +321,266 @@ describe('chat turns', () => {
     await host.close()
   })
 
+  it('ends a turn cancelled while a server tool runs with a cancelled run', async () => {
+    const { host } = setup()
+    const running = gate()
+    const slow = toolDefinition({
+      name: 'slow',
+      description: 'Takes a while',
+      inputSchema: z.object({}),
+    }).server(
+      (_input, context) =>
+        new Promise((resolve) => {
+          running.open()
+          context?.abortSignal?.addEventListener(
+            'abort',
+            () => resolve('stopped'),
+            { once: true },
+          )
+        }),
+    )
+    const { adapter } = mockAdapter([
+      () => toolCall('slow', {}),
+      () => text('done'),
+    ])
+    const session = await host.open(
+      defineHarness({ name: 'test/cancel-tool', adapter, tools: [slow] }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('go')
+    await running.opened
+    await turn.cancel()
+    await expect(turn).rejects.toThrow('Cancelled')
+
+    const events = (await collect(turn.events({ from: '0' }))).map(
+      ({ event }) => event,
+    )
+    const runEnds = events.filter(
+      (event) =>
+        event.type === EventType.RUN_FINISHED ||
+        event.type === EventType.RUN_ERROR,
+    )
+    expect(runEnds.at(-1)).toMatchObject({
+      type: EventType.RUN_FINISHED,
+      runId: turn.id,
+      outcome: { type: 'cancelled' },
+    })
+    expect(
+      events
+        .slice(-3)
+        .map((event) =>
+          event.type === EventType.CUSTOM ? event.name : event.type,
+        ),
+    ).toEqual([
+      EventType.RUN_FINISHED,
+      HARNESS_EVENTS.inputSettled,
+      HARNESS_EVENTS.operationFinished,
+    ])
+    await host.close()
+  })
+
+  it("ends a turn cancelled before the model's first chunk with a cancelled run", async () => {
+    const { host } = setup()
+    const called = gate()
+    const { adapter } = mockAdapter([
+      (options: any) =>
+        (async function* (): AsyncGenerator<StreamChunk> {
+          called.open()
+          const signal: AbortSignal = options.abortController.signal
+          await new Promise((resolve) =>
+            signal.addEventListener('abort', resolve, { once: true }),
+          )
+        })(),
+    ])
+    const session = await host.open(
+      defineHarness({ name: 'test/cancel-first-chunk', adapter }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('go')
+    await called.opened
+    await turn.cancel()
+    await expect(turn).rejects.toThrow('Cancelled')
+
+    const events = (await collect(turn.events({ from: '0' }))).map(
+      ({ event }) => event,
+    )
+    expect(
+      events
+        .slice(-3)
+        .map((event) =>
+          event.type === EventType.CUSTOM ? event.name : event.type,
+        ),
+    ).toEqual([
+      EventType.RUN_FINISHED,
+      HARNESS_EVENTS.inputSettled,
+      HARNESS_EVENTS.operationFinished,
+    ])
+    expect(events.at(-3)).toMatchObject({
+      runId: turn.id,
+      outcome: { type: 'cancelled' },
+    })
+    await host.close()
+  })
+
+  it('sends no second run end for a turn cancelled after its answer ended', async () => {
+    const { host } = setup()
+    const answered = gate()
+    const { adapter } = mockAdapter([() => text('done')])
+    const session = await host.open(
+      defineHarness({
+        name: 'test/cancel-after-answer',
+        adapter,
+        turn: {
+          beforeFinish: ({ signal }) =>
+            new Promise((resolve) => {
+              answered.open()
+              signal.addEventListener('abort', () => resolve(undefined), {
+                once: true,
+              })
+            }),
+        },
+      }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('go')
+    await answered.opened
+    await turn.cancel()
+    await expect(turn).rejects.toThrow('Cancelled')
+
+    const events = (await collect(turn.events({ from: '0' }))).map(
+      ({ event }) => event,
+    )
+    const runEnds = events.filter(
+      (event) =>
+        event.type === EventType.RUN_FINISHED ||
+        event.type === EventType.RUN_ERROR,
+    )
+    expect(runEnds).toEqual([
+      expect.objectContaining({
+        type: EventType.RUN_FINISHED,
+        metadata: expect.objectContaining({
+          tanstack: expect.objectContaining({ finishReason: 'stop' }),
+        }),
+      }),
+    ])
+    await host.close()
+  })
+
+  it('sends no second run end for a turn cancelled after it stopped for an approval', async () => {
+    const { host } = setup()
+    const disposing = gate()
+    const disposed = gate()
+    const remove = toolDefinition({
+      name: 'remove',
+      description: 'Remove a file',
+      needsApproval: true,
+      inputSchema: z.object({ path: z.string() }),
+    }).server(async () => ({ ok: true }))
+    // A turn plugin whose dispose waits, so the turn is still running after
+    // its run ended on the approval.
+    const slowDispose = definePlugin({
+      name: 'test/slow-dispose',
+      lifetime: 'turn',
+      setup: async (ctx) => {
+        await ctx.resources.acquire(
+          () => 'held',
+          async () => {
+            disposing.open()
+            await disposed.opened
+          },
+        )
+      },
+    })
+    const { adapter } = mockAdapter([
+      () => toolCall('remove', { path: 'a.txt' }, 'call_1'),
+    ])
+    const session = await host.open(
+      defineHarness({
+        name: 'test/cancel-after-interrupt',
+        adapter,
+        tools: [remove],
+        plugins: () => [slowDispose],
+      }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('remove a.txt')
+    await disposing.opened
+    await expect(turn.cancel()).resolves.toMatchObject({ status: 'accepted' })
+    disposed.open()
+    await turn.then(
+      () => {},
+      () => {},
+    )
+
+    const events = (await collect(turn.events({ from: '0' }))).map(
+      ({ event }) => event,
+    )
+    const runEnds = events.filter(
+      (event) =>
+        event.type === EventType.RUN_FINISHED ||
+        event.type === EventType.RUN_ERROR,
+    )
+    expect(runEnds).toEqual([
+      expect.objectContaining({
+        type: EventType.RUN_FINISHED,
+        outcome: expect.objectContaining({ type: 'interrupt' }),
+      }),
+    ])
+    await host.close()
+  })
+
+  it('fails a turn past its time limit while a server tool runs with a timeout', async () => {
+    const { host } = setup()
+    const slow = toolDefinition({
+      name: 'slow',
+      description: 'Takes a while',
+      inputSchema: z.object({}),
+    }).server(
+      (_input, context) =>
+        new Promise((resolve) => {
+          context?.abortSignal?.addEventListener(
+            'abort',
+            () => resolve('stopped'),
+            { once: true },
+          )
+        }),
+    )
+    const { adapter } = mockAdapter([
+      () => toolCall('slow', {}),
+      () => text('done'),
+    ])
+    const session = await host.open(
+      defineHarness({
+        name: 'test/timeout-tool',
+        adapter,
+        tools: [slow],
+        durability: { timeoutMs: 30 },
+      }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('go')
+    await expect(turn).rejects.toThrow('The input passed its time limit.')
+
+    const events = (await collect(turn.events({ from: '0' }))).map(
+      ({ event }) => event,
+    )
+    const runEnds = events.filter(
+      (event) =>
+        event.type === EventType.RUN_FINISHED ||
+        event.type === EventType.RUN_ERROR,
+    )
+    expect(runEnds.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: 'timeout',
+    })
+    await host.close()
+  })
+
   it('stops for an approval and continues after resolve', async () => {
     const { host } = setup()
     const execute = vi.fn(async () => ({ ok: true }))

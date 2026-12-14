@@ -1,5 +1,67 @@
 # @tanstack/ai-openrouter
 
+## 1.3.0
+
+### Minor Changes
+
+- [#2359](https://github.com/TanStack/ai/pull/2359) [`fe08bc6`](https://github.com/TanStack/ai/commit/fe08bc6b761b89f3f1e7c6a391ed6e5e34a7c11b) - Add OpenRouter text embeddings with provider routing, custom dimensions, cancellation, and usage cost metadata.
+
+### Patch Changes
+
+- [#2436](https://github.com/TanStack/ai/pull/2436) [`a5525ff`](https://github.com/TanStack/ai/commit/a5525ff84d429f35bb04282ac4e3a7b0da1c90cd) - Strict Responses tools strip the null that the model sends for an optional root property named `__proto__` again.
+
+- [#2307](https://github.com/TanStack/ai/pull/2307) [`cf1ee9d`](https://github.com/TanStack/ai/commit/cf1ee9d2efd67233daa39a32b7a559447e6b10f2) - Strict structured output and Responses function tools convert object schemas inside `$defs` and `definitions`. Optional fields there become required and nullable, and an optional `$ref` (including zod's `allOf: [{ $ref }]` form) gets a null alternative so a recursive schema can end. Tool arguments drop only those synthesized nulls.
+
+- [#2192](https://github.com/TanStack/ai/pull/2192) [`8b295ed`](https://github.com/TanStack/ai/commit/8b295edeac2b9245fb1f234895ec7ca5938a4af7) - `timeoutMs` now applies when the caller also passes an abort signal. Before, the signal turned the timeout off. The timeout also ends a streamed response that is still open. A timeout or a caller abort now stops the retries at once, with or without a caller signal. Before, a timeout was retried.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
+## 1.2.0
+
+### Minor Changes
+
+- [#2254](https://github.com/TanStack/ai/pull/2254) [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc) - Text adapters can carry `defaultModelOptions`. `chat()` merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. The engine, the middleware, and the adapter all get the merged value.
+
+  `createOpenRouterText()`, `openRouterText()`, `createOpenRouterResponsesText()`, and `openRouterResponsesText()` take a `defaultModelOptions` option, for example to set provider routing for every call:
+
+  ```ts
+  const adapter = openRouterText('openai/gpt-6.1-sol', {
+    defaultModelOptions: {
+      provider: { sort: 'latency', preferredMaxLatency: { p90: 2.5 } },
+    },
+  })
+  ```
+
+- [#2254](https://github.com/TanStack/ai/pull/2254) [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc) - Every first-party adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Reactor, and the Gemini and OpenRouter evaluate adapters, have no model options to send, so they do not take it. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. A call key set to `undefined` keeps the default. The middleware, the devtools events or logs, and the adapter all get the merged value.
+
+  ```ts
+  const adapter = openaiImage('gpt-image-2.6-flare', {
+    defaultModelOptions: { quality: 'high', output_format: 'webp' },
+  })
+  ```
+
+  `summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature. A per-call `maxLength` replaces a token limit that only comes from the defaults.
+
+  The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOptions` in the request. Before, they did not send them.
+
+  `ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of every text provider take `defaultModelOptions` too.
+
+  `ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
+
+  `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.
+
+  `ai-ollama`: for a model name that is not in the model list, `modelOptions` no longer accepts `model`. The adapter sets the model.
+
+  Custom adapters: each `Base*Adapter` class in `@tanstack/ai/adapters` takes `defaultModelOptions` in its constructor config and stores it. Pass it to `super()`. Do not declare the field again in the subclass. `DefaultModelOptionsConfig<TProviderOptions>` is the config type to extend.
+
+### Patch Changes
+
+- [#2304](https://github.com/TanStack/ai/pull/2304) [`945a3af`](https://github.com/TanStack/ai/commit/945a3afe64f64e855207500c3627725b8ea522dc) - Ignore and log Responses argument deltas that arrive after a tool call's `TOOL_CALL_END`.
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+
 ## 1.1.3
 
 ### Patch Changes

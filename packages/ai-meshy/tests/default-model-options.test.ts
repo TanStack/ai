@@ -12,7 +12,7 @@ function fakeMeshy() {
     const request = new Request(input, init)
     const text = await request.text()
     requests.push({ url: request.url, body: text ? JSON.parse(text) : null })
-    return Response.json({ result: 'task-1' }, { status: 202 })
+    return Response.json({ id: 'task-1', status: 'PENDING' }, { status: 202 })
   }
   return { fetch, requests }
 }

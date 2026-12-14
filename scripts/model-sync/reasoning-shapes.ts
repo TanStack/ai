@@ -98,3 +98,19 @@ export function openAIReasoningShape(
   }
   return { levels, budget: false }
 }
+
+/**
+ * The shape of an Anthropic model, from OpenRouter's `reasoning`. Only a
+ * model that always reasons gets one: its efforts are its levels. For other
+ * models OpenRouter lists `none` even when the model has no off level, and
+ * it does not say if the model takes a token budget, so they give `undefined`
+ * and need a human.
+ */
+export function anthropicReasoningShape(
+  reasoning:
+    | { mandatory?: boolean; supported_efforts?: ReadonlyArray<string> }
+    | undefined,
+): ReasoningShape | undefined {
+  if (!reasoning?.mandatory) return undefined
+  return openAIReasoningShape(reasoning.supported_efforts)
+}

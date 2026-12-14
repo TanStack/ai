@@ -19,15 +19,17 @@ import type {
   GeminiImageModelInputModalitiesByName,
   GeminiImageModelProviderOptionsByName,
   GeminiImageModelSizeByName,
-  GeminiNativeImageProviderOptions,
+  GeminiImageProviderOptions,
 } from '../image/image-provider-options'
 import type {
   GeneratedImage,
   ImageGenerationOptions,
   ImageGenerationResult,
+  ImageGenerationSource,
   ImagePart,
   MediaInputMetadata,
   ResolvedMediaPrompt,
+  VideoPart,
 } from '@tanstack/ai'
 import { ThinkingLevel } from '../client/enums'
 import type {
@@ -50,7 +52,7 @@ export interface GeminiImageConfig extends GeminiClientConfig {
    * the call's `modelOptions`. A key the call sets replaces the default key
    * in full.
    */
-  defaultModelOptions?: GeminiNativeImageProviderOptions
+  defaultModelOptions?: GeminiImageProviderOptions
 }
 
 /** Model type for Gemini Image */
@@ -66,13 +68,16 @@ export type GeminiImageModel = GeminiImageModels
  * Features:
  * - Aspect ratio-based image sizing
  * - Safety filtering
- * - Extended resolution tiers (Nano Banana 2)
+ * - Extended resolution tiers (Nano Banana 2, 8K on Nano Banana 3)
+ * - Nano Banana 3: transparent backgrounds, mask edits, upscaling, layered
+ *   SVG output, video input
+ * - Google Search grounding
  */
 export class GeminiImageAdapter<
   TModel extends GeminiImageModel,
 > extends BaseImageAdapter<
   TModel,
-  GeminiNativeImageProviderOptions,
+  GeminiImageProviderOptions,
   GeminiImageModelProviderOptionsByName,
   GeminiImageModelSizeByName,
   GeminiImageModelInputModalitiesByName
@@ -84,7 +89,7 @@ export class GeminiImageAdapter<
 
   // Type-only property - never assigned at runtime
   declare '~types': {
-    providerOptions: GeminiNativeImageProviderOptions
+    providerOptions: GeminiImageProviderOptions
     modelProviderOptionsByName: GeminiImageModelProviderOptionsByName
     modelSizeByName: GeminiImageModelSizeByName
     modelInputModalitiesByName: GeminiImageModelInputModalitiesByName
@@ -101,7 +106,7 @@ export class GeminiImageAdapter<
   }
 
   async generateImages(
-    options: ImageGenerationOptions<GeminiNativeImageProviderOptions>,
+    options: ImageGenerationOptions<GeminiImageProviderOptions>,
   ): Promise<ImageGenerationResult> {
     const { model, logger } = options
 
@@ -116,13 +121,13 @@ export class GeminiImageAdapter<
     try {
       const resolved = resolveMediaPrompt(options.prompt)
 
-      // Image-only prompts are allowed (the image inputs carry the intent);
-      // a prompt with neither text nor images is always an error.
-      if (resolved.images.length === 0) {
+      // Media-only prompts are allowed (the inputs carry the intent);
+      // a prompt with neither text nor media is always an error.
+      if (resolved.images.length === 0 && resolved.videos.length === 0) {
         validatePrompt({ prompt: resolved.text, model })
       }
 
-      if (resolved.videos.length > 0) {
+      if (resolved.videos.length > 0 && model !== 'gemini-nano-banana-3') {
         throw new Error(
           `${this.name}.generateImages does not support video prompt parts (model: ${model}).`,
         )
@@ -144,7 +149,7 @@ export class GeminiImageAdapter<
   }
 
   private async generateWithGeminiApi(
-    options: ImageGenerationOptions<GeminiNativeImageProviderOptions>,
+    options: ImageGenerationOptions<GeminiImageProviderOptions>,
     resolved: ResolvedMediaPrompt,
   ): Promise<ImageGenerationResult> {
     const { model, size, numberOfImages, modelOptions } = options
@@ -165,22 +170,38 @@ export class GeminiImageAdapter<
       )
     }
 
+    const task = modelOptions?.imageConfig?.task
     const generationConfig: Interactions.GenerationConfig = {
       ...(modelOptions?.seed !== undefined && { seed: modelOptions.seed }),
       ...interactionThinking(thinking),
     }
+    // `image_config.task` is not on the SDK 2.10 type yet.
+    if (task !== undefined) {
+      Object.assign(generationConfig, { image_config: { task } })
+    }
+    const background = modelOptions?.imageConfig?.background
+    const mimeType = modelOptions?.imageConfig?.mimeType
 
     // safety_settings is not on the SDK param type. Assign it after the
     // object is built so the JSON body still carries it.
     const request = {
       model,
-      input: this.buildInteractionInput(resolved, numberOfImages),
+      // An upscale rejects any text, and a task returns a fixed output set.
+      input: this.buildInteractionInput(
+        resolved,
+        task === undefined ? numberOfImages : undefined,
+      ),
       stream: false as const,
       response_format: {
         type: 'image' as const,
         ...(aspectRatio !== undefined && { aspect_ratio: aspectRatio }),
         ...(imageSize !== undefined && { image_size: imageSize }),
+        ...(background !== undefined && { background }),
+        ...(mimeType !== undefined && { mime_type: mimeType }),
       },
+      ...(modelOptions?.googleSearch && {
+        tools: [interactionGoogleSearch(modelOptions.googleSearch)],
+      }),
       ...(modelOptions?.systemInstruction !== undefined && {
         system_instruction: systemInstructionText(
           modelOptions.systemInstruction,
@@ -230,18 +251,45 @@ export class GeminiImageAdapter<
         ? `Generate ${numberOfImages} distinct images.`
         : undefined
 
-    if (resolved.images.length === 0) {
+    if (resolved.images.length === 0 && resolved.videos.length === 0) {
       return countInstruction
         ? `${resolved.text} ${countInstruction}`
         : resolved.text
     }
+
+    // A mask edit marks the mask and, when there is exactly one other image,
+    // that image as the base. With more images the model picks the base.
+    const hasMask = resolved.images.some(
+      (part) => part.metadata?.role === 'mask',
+    )
+    const base =
+      hasMask && resolved.images.length === 2
+        ? resolved.images.find((part) => part.metadata?.role !== 'mask')
+        : undefined
 
     const blocks: Array<Interactions.Content> = resolved.parts.map((part) => {
       if (part.type === 'text') {
         return { type: 'text', text: part.content }
       }
       if (part.type === 'image') {
-        return this.imagePartToInteraction(part)
+        const block = this.imagePartToInteraction(part)
+        const referenceType =
+          part.metadata?.role === 'mask'
+            ? 'mask'
+            : part === base
+              ? 'base_image'
+              : undefined
+        // `annotations` is not on the SDK 2.10 type yet.
+        return referenceType
+          ? Object.assign(block, {
+              annotations: [
+                { type: 'image_metadata', reference_type: referenceType },
+              ],
+            })
+          : block
+      }
+      if (part.type === 'video') {
+        return this.videoPartToInteraction(part)
       }
       throw new Error(
         `gemini: unsupported prompt part type "${part.type}" in image generation.`,
@@ -275,6 +323,27 @@ export class GeminiImageAdapter<
     }
   }
 
+  private videoPartToInteraction(
+    part: VideoPart<MediaInputMetadata>,
+  ): Interactions.VideoContent {
+    if (part.source.type === 'data') {
+      return {
+        type: 'video',
+        data: part.source.value,
+        mime_type: part.source.mimeType || 'video/mp4',
+      }
+    }
+    // URL (including YouTube) and Files API sources pass through as `uri`.
+    const uri = isFileSource(part.source)
+      ? fileReferenceFor(part.source, this.name)
+      : part.source.value
+    return {
+      type: 'video',
+      uri,
+      mime_type: part.source.mimeType ?? 'video/mp4',
+    }
+  }
+
   private transformInteractionResponse(
     model: string,
     interaction: Interactions.Interaction,
@@ -299,9 +368,18 @@ export class GeminiImageAdapter<
 
     const images: Array<GeneratedImage> = []
     const textParts: Array<string> = []
+    const sources = new Map<string, ImageGenerationSource>()
+    const suggestions: Array<string> = []
     for (const step of interaction.steps ?? []) {
+      if (step.type === 'google_search_result') {
+        for (const item of step.result) {
+          if (item.search_suggestions) suggestions.push(item.search_suggestions)
+        }
+        continue
+      }
       if (step.type !== 'model_output') continue
       for (const block of step.content ?? []) {
+        collectCitations(block, sources)
         if (block.type === 'image') {
           const image = generatedImageFromBlock(block)
           if (image) images.push(image)
@@ -329,10 +407,20 @@ export class GeminiImageAdapter<
       )
     }
 
+    const text = textParts.join('').trim()
     return {
       id: interaction.id ?? generateId(this.name),
       model,
       images,
+      ...(text.length > 0 && { text }),
+      ...((sources.size > 0 || suggestions.length > 0) && {
+        grounding: {
+          sources: [...sources.values()],
+          ...(suggestions.length > 0 && {
+            searchSuggestions: suggestions.join(''),
+          }),
+        },
+      }),
       ...(usage ? { usage } : {}),
     }
   }
@@ -414,8 +502,14 @@ function interactionThinking(
 
 function interactionImageSize(
   value: string | undefined,
-): '512' | '1K' | '2K' | '4K' | undefined {
-  if (value === '512' || value === '1K' || value === '2K' || value === '4K') {
+): '512' | '1K' | '2K' | '4K' | '8K' | undefined {
+  if (
+    value === '512' ||
+    value === '1K' ||
+    value === '2K' ||
+    value === '4K' ||
+    value === '8K'
+  ) {
     return value
   }
   return undefined
@@ -503,12 +597,53 @@ function partUnionText(part: Part | string): string {
 function generatedImageFromBlock(block: {
   data?: string
   uri?: string
+  mime_type?: string
 }): GeneratedImage | undefined {
+  const contentType = block.mime_type ? { contentType: block.mime_type } : {}
   if (typeof block.data === 'string' && block.data.length > 0) {
-    return { b64Json: block.data }
+    return { b64Json: block.data, ...contentType }
   }
   if (typeof block.uri === 'string' && block.uri.length > 0) {
-    return { url: block.uri }
+    return { url: block.uri, ...contentType }
   }
   return undefined
+}
+
+function interactionGoogleSearch(search: true | { imageSearch?: boolean }): {
+  type: 'google_search'
+  search_types?: Array<'web_search' | 'image_search'>
+} {
+  return search === true || !search.imageSearch
+    ? { type: 'google_search' }
+    : { type: 'google_search', search_types: ['web_search', 'image_search'] }
+}
+
+/** Reads `url_citation` annotations off a text or image output block. */
+function collectCitations(
+  block: unknown,
+  sources: Map<string, ImageGenerationSource>,
+): void {
+  const annotations =
+    typeof block === 'object' && block !== null && 'annotations' in block
+      ? block.annotations
+      : undefined
+  if (!Array.isArray(annotations)) return
+  for (const annotation of annotations) {
+    if (
+      typeof annotation !== 'object' ||
+      annotation === null ||
+      annotation.type !== 'url_citation' ||
+      typeof annotation.url !== 'string' ||
+      sources.has(annotation.url)
+    ) {
+      continue
+    }
+    sources.set(annotation.url, {
+      url: annotation.url,
+      ...(typeof annotation.title === 'string' && { title: annotation.title }),
+      ...(typeof annotation.image_url === 'string' && {
+        imageUrl: annotation.image_url,
+      }),
+    })
+  }
 }

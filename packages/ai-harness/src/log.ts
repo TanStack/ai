@@ -198,7 +198,8 @@ export function revertOf(value: unknown): RevertState | undefined {
 
 /**
  * The messages that the transcript shows: while `revert` stands, the
- * messages after its message are hidden.
+ * messages after its message are hidden. Of messages that share its id, it
+ * is the last one.
  */
 export function visibleMessages(
   messages: ReadonlyArray<ModelMessage>,
@@ -207,7 +208,7 @@ export function visibleMessages(
   const at =
     revert === undefined
       ? -1
-      : messages.findIndex((message) => message.id === revert.messageId)
+      : messages.findLastIndex((message) => message.id === revert.messageId)
   return at < 0 ? [...messages] : messages.slice(0, at + 1)
 }
 
@@ -253,6 +254,18 @@ export class LogVersionError extends Error {
     this.name = 'LogVersionError'
     this.logId = logId
     this.recordType = recordType
+  }
+}
+
+/**
+ * A write with a `harness.input` whose id the log already has: another host
+ * stored it, and this host read it only when the write took the log. Nothing
+ * was written.
+ */
+export class InputStoredError extends Error {
+  constructor(inputId: string) {
+    super(`The log already has the input ${JSON.stringify(inputId)}.`)
+    this.name = 'InputStoredError'
   }
 }
 
@@ -521,12 +534,43 @@ export function commonPrefix(
   return index
 }
 
-/** The transcript record that turns `current` into `next`, or none. */
+/**
+ * `next` without an `id` that only `next` has. A snapshot assigns ids to
+ * messages that had none. That is not a change to the message.
+ */
+function withoutAddedId(message: ModelMessage, next: ModelMessage | undefined) {
+  if (next === undefined || message.id !== undefined || next.id === undefined) {
+    return next
+  }
+  const { id: _id, ...rest } = next
+  return rest
+}
+
+/**
+ * The transcript record that turns `current` into `next`, or none.
+ * Messages before `modelStart` (a compaction summary) that only gained an
+ * `id` stay in the kept prefix. A `keep` of 0 would replace the transcript
+ * with the model context and drop the history the summary stands for.
+ */
 function transcriptRecord(
   current: ReadonlyArray<ModelMessage>,
   next: ReadonlyArray<ModelMessage>,
+  modelStart = 0,
 ): Array<HarnessRecord> {
-  const keep = commonPrefix(current, next)
+  let keep = commonPrefix(current, next)
+  if (
+    keep < modelStart &&
+    next.length >= modelStart &&
+    current
+      .slice(0, modelStart)
+      .every((message, index) =>
+        isSameMessage(message, withoutAddedId(message, next[index])),
+      )
+  ) {
+    keep =
+      modelStart +
+      commonPrefix(current.slice(modelStart), next.slice(modelStart))
+  }
   const isSame = keep === current.length && keep === next.length
   if (isSame) return []
   return [
@@ -1065,6 +1109,8 @@ export interface SharedLogState<TState = unknown> {
   reduced: TState | undefined
   /** The position of the snapshot that the fold started from. */
   snapshotSeq?: number
+  /** The JSON length of the records that the load folded after the snapshot. */
+  bytesSinceSnapshot?: number
   /** The first `harness.*` record type of the log that this version does not know. */
   newerRecord?: string
 }
@@ -1463,8 +1509,11 @@ export async function loadLogState<TState = unknown>(options: {
   keep?: KeptRecords
   /** Gets the warning of a `project` or `reduce` that throws. Default: the console. */
   logger?: Logger
+  /** Count `bytesSinceSnapshot`, for the owner of the log. Default false. */
+  countBytes?: boolean
 }) {
   const { store, logId, rootThread, project, reduce, keep, logger } = options
+  const { countBytes = false } = options
   // A snapshot that does not load only makes the fold longer.
   const snapshot = await store.getSnapshot({ logId }).catch(() => null)
   const state =
@@ -1477,9 +1526,13 @@ export async function loadLogState<TState = unknown>(options: {
     ...(keep ? { keep } : {}),
     ...(logger ? { logger } : {}),
   }
-  await readAll(store, logId, state, (entry) =>
-    foldLogEntry(state, entry, fold),
-  )
+  let bytesSinceSnapshot = 0
+  await readAll(store, logId, state, (entry) => {
+    foldLogEntry(state, entry, fold)
+    // The owner counts them toward the snapshot limit, like the records it applies.
+    if (countBytes) bytesSinceSnapshot += JSON.stringify(entry.record).length
+  })
+  if (countBytes) state.bytesSinceSnapshot = bytesSinceSnapshot
   return state
 }
 
@@ -1966,6 +2019,7 @@ export class SharedLog<TState = unknown> {
     this.snapshotAfterMs = options.snapshot?.ms ?? SNAPSHOT_AFTER_MS
     this.logRecords = options.logRecords ?? 'all'
     this.snapshotSeq = options.state.snapshotSeq ?? 0
+    this.bytesSinceSnapshot = options.state.bytesSinceSnapshot ?? 0
     this.coalesceMs = options.coalesceMs
     this.eventBytes = options.eventBytes
     this.onIdle = options.onIdle ?? (() => {})
@@ -2387,6 +2441,7 @@ export class SharedLog<TState = unknown> {
             : transcriptRecord(
                 sessionOf(this.state, thread).messages,
                 options.messages,
+                sessionOf(this.state, thread).modelStart,
               )
           ).map((record) => this.stamp(record, thread)),
           ...staged,
@@ -2568,6 +2623,21 @@ export class SharedLog<TState = unknown> {
       throw error
     }
     const epoch = await this.own()
+    // `own()` read the records of the last owner. The session checked the id
+    // of its input before them, so it is checked again here, in the same
+    // queued write: no other host writes in between.
+    for (const record of batch) {
+      const isStored =
+        isHarnessRecord(record) &&
+        record.type === 'harness.input' &&
+        sessionOf(this.state, threadOf(record, this.rootThread)).inputs.has(
+          record.inputId,
+        )
+      if (!isStored) continue
+      // This host took the log for a write that it does not do.
+      void this.releaseWhenIdle()
+      throw new InputStoredError(record.inputId)
+    }
     const seq = this.state.seq + 1
     this.writing = true
     this.callsInWrite = 0

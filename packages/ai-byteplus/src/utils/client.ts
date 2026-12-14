@@ -335,7 +335,8 @@ export function bytePlusArkError(
  * Formats a Seed Speech error response into an `Error`.
  *
  * Seed Speech does not use the Ark envelope — it returns a flat numeric code:
- * `{"code": 45000010, "message": "Invalid X-Api-Key"}`.
+ * `{"code": 45000010, "message": "Invalid X-Api-Key"}`. Seed TTS 3.0 nests the
+ * same two fields under `error`, with a string code.
  */
 export function bytePlusVoiceError(
   status: number,
@@ -345,8 +346,13 @@ export function bytePlusVoiceError(
   const prefix = context
     ? `BytePlus Seed Speech ${context}`
     : 'BytePlus Seed Speech request'
-  const code = readStringField(body, 'code')
-  const message = readStringField(body, 'message')
+  const nested =
+    typeof body === 'object' && body !== null && 'error' in body
+      ? Reflect.get(body, 'error')
+      : undefined
+  const source = typeof nested === 'object' && nested !== null ? nested : body
+  const code = readStringField(source, 'code')
+  const message = readStringField(source, 'message')
   const detail = message ?? describeBody(body)
   return new Error(
     `${prefix} failed (${status}${code ? ` ${code}` : ''})${

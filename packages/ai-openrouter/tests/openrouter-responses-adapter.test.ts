@@ -100,7 +100,7 @@ describe('OpenRouter responses adapter — request shape', () => {
   it('sends reasoning effort, a summary, and the token budget', async () => {
     setupMockSdkClient([])
     const adapter = createOpenRouterResponsesText(
-      'google/gemini-2.5-pro',
+      'google/gemini-2.5-pro-preview',
       'test-key',
     )
 

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { convertSchemaToJsonSchema } from '@tanstack/ai'
 import { undoNullWidening } from '@tanstack/ai-utils'
 import {
   isStrictModeCompatible,
@@ -434,6 +436,243 @@ describe('makeStructuredOutputCompatible', () => {
   })
 })
 
+describe('strict records', () => {
+  it('sends a record as a key/value list and closes the item object', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        labels: {
+          type: 'object',
+          additionalProperties: { type: 'string' },
+        },
+      },
+      required: ['labels'],
+    }
+
+    const { schema: result, recordMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      schema.required,
+      { records: true },
+    )
+
+    expect(result.additionalProperties).toBe(false)
+    expect(result.properties.labels).toEqual({
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          value: { type: 'string' },
+        },
+        required: ['key', 'value'],
+        additionalProperties: false,
+      },
+    })
+    expect(recordMap).toEqual({
+      properties: { labels: { record: true } },
+    })
+  })
+
+  it('records null widening inside a record value object', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        entries: {
+          type: 'object',
+          additionalProperties: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              note: { type: 'string' },
+            },
+            required: ['label'],
+          },
+        },
+      },
+      required: ['entries'],
+    }
+
+    const {
+      schema: result,
+      nullWideningMap,
+      recordMap,
+    } = makeStructuredOutputCompatibleWithMap(schema, schema.required, {
+      records: true,
+    })
+
+    const value = result.properties.entries.items.properties.value
+    expect(value.required).toEqual(['label', 'note'])
+    expect(value.properties.note.type).toEqual(['string', 'null'])
+    expect(value.additionalProperties).toBe(false)
+    expect(nullWideningMap).toEqual({
+      properties: {
+        entries: {
+          items: {
+            properties: {
+              value: { properties: { note: { widened: true } } },
+            },
+          },
+        },
+      },
+    })
+    expect(recordMap).toEqual({
+      properties: { entries: { record: true } },
+    })
+  })
+
+  it('nests key/value lists for a record of records', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        matrix: {
+          type: 'object',
+          additionalProperties: {
+            type: 'object',
+            additionalProperties: { type: 'number' },
+          },
+        },
+      },
+      required: ['matrix'],
+    }
+
+    const { schema: result, recordMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      schema.required,
+      { records: true },
+    )
+
+    const outerValue = result.properties.matrix.items.properties.value
+    expect(outerValue.type).toBe('array')
+    expect(outerValue.items.properties.value.type).toBe('number')
+    expect(recordMap).toEqual({
+      properties: {
+        matrix: { record: true, values: { record: true } },
+      },
+    })
+  })
+
+  it('converts a z.record(z.string(), z.object(...)) field', () => {
+    const schema = z.object({
+      customFields: z.record(
+        z.string(),
+        z.object({
+          label: z.string(),
+          note: z.string().optional(),
+        }),
+      ),
+    })
+    const jsonSchema = convertSchemaToJsonSchema(schema)!
+    const { schema: result, recordMap } = makeStructuredOutputCompatibleWithMap(
+      jsonSchema,
+      jsonSchema.required || [],
+      { records: true },
+    )
+
+    expect(result.additionalProperties).toBe(false)
+    expect(result.properties.customFields.type).toBe('array')
+    const value = result.properties.customFields.items.properties.value
+    expect(value.properties.label).toEqual({ type: 'string' })
+    expect(value.properties.note.type).toEqual(['string', 'null'])
+    expect(value.required).toEqual(['label', 'note'])
+    expect(value.additionalProperties).toBe(false)
+    expect(recordMap).toEqual({
+      properties: { customFields: { record: true } },
+    })
+  })
+
+  it('leaves a record of unknown values non-strict', () => {
+    expect(
+      isStrictModeCompatible(
+        {
+          type: 'object',
+          properties: {
+            customFields: {
+              type: 'object',
+              additionalProperties: {},
+            },
+          },
+          required: ['customFields'],
+        },
+        { records: true },
+      ),
+    ).toBe(false)
+  })
+
+  it.each([
+    [
+      'a record root',
+      { type: 'object', additionalProperties: { type: 'string' } },
+    ],
+    [
+      'a record with required keys',
+      {
+        type: 'object',
+        additionalProperties: { type: 'string' },
+        required: ['env'],
+      },
+    ],
+    [
+      'an object/array union',
+      {
+        type: ['object', 'array'],
+        items: { type: 'string' },
+        additionalProperties: { type: 'number' },
+      },
+    ],
+  ])('keeps %s non-strict', (_label, schema) => {
+    expect(isStrictModeCompatible(schema, { records: true })).toBe(false)
+  })
+
+  it('converts a record under a nullable object wrapper', () => {
+    const schema = {
+      type: ['object', 'null'],
+      properties: {
+        labels: { type: 'object', additionalProperties: { type: 'string' } },
+      },
+      required: ['labels'],
+      additionalProperties: false,
+    }
+
+    const { schema: strict } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      ['labels'],
+      { records: true },
+    )
+
+    expect(strict.properties.labels.type).toBe('array')
+  })
+
+  it('converts a record in nullable array items', () => {
+    const schema = {
+      type: ['array', 'null'],
+      items: { type: 'object', additionalProperties: { type: 'string' } },
+    }
+
+    const { schema: strict } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      undefined,
+      { records: true },
+    )
+
+    expect(strict.items.type).toBe('array')
+  })
+
+  it('leaves a record root unconverted', () => {
+    const schema = { type: 'object', additionalProperties: { type: 'string' } }
+
+    const { schema: strict, recordMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      undefined,
+      {
+        records: true,
+      },
+    )
+
+    expect(strict).toEqual(schema)
+    expect(recordMap).toBeUndefined()
+  })
+})
+
 describe('definition pools', () => {
   it.each(['$defs', 'definitions'])(
     'applies strict conversion to schemas inside %s',
@@ -734,8 +973,8 @@ describe('isStrictModeCompatible', () => {
     ).toBe(true)
   })
 
-  it.each([true, {}, { type: 'string' }])(
-    'returns false for a free-form map with additionalProperties: %j',
+  it.each([true, {}])(
+    'returns false for an untyped free-form map with additionalProperties: %j',
     (additionalProperties) => {
       expect(
         isStrictModeCompatible({
@@ -745,6 +984,60 @@ describe('isStrictModeCompatible', () => {
       ).toBe(false)
     },
   )
+
+  it('returns true for a record with a typed value when records are enabled', () => {
+    expect(
+      isStrictModeCompatible(
+        {
+          type: 'object',
+          properties: {
+            labels: {
+              type: 'object',
+              additionalProperties: { type: 'string' },
+            },
+          },
+          required: ['labels'],
+        },
+        { records: true },
+      ),
+    ).toBe(true)
+  })
+
+  it('keeps a record non-strict when records are not enabled', () => {
+    expect(
+      isStrictModeCompatible({
+        type: 'object',
+        properties: {
+          labels: {
+            type: 'object',
+            additionalProperties: { type: 'string' },
+          },
+        },
+        required: ['labels'],
+      }),
+    ).toBe(false)
+  })
+
+  it('does not convert a record when records are not enabled', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        labels: { type: 'object', additionalProperties: { type: 'string' } },
+      },
+      required: ['labels'],
+    }
+
+    const { schema: out, recordMap } = makeStructuredOutputCompatibleWithMap(
+      schema,
+      ['labels'],
+    )
+
+    expect(out.properties.labels).toEqual({
+      type: 'object',
+      additionalProperties: { type: 'string' },
+    })
+    expect(recordMap).toBeUndefined()
+  })
 
   it('returns false for a nested hybrid object with dynamic keys', () => {
     expect(

@@ -571,8 +571,8 @@ export type BytePlusVideoRatio =
  * Resolution tiers are model-specific (see
  * {@link BytePlusVideoModelResolutionByName}). Two findings that still
  * contradict older BytePlus prose: there is **no 2K tier on any Seedance
- * model**, and `4k` exists only on `dreamina-seedance-2-0-260128`. Seedance
- * 2.5 accepts 480p/720p/1080p (ModelArk + fal spec, 2026-08-19).
+ * model**, and `4k` exists only on the two flagships,
+ * `dreamina-seedance-2-5-260628` and `dreamina-seedance-2-0-260128`.
  *
  * The API matches this field case-insensitively (`4K`, `4k` and `1080P` are
  * all accepted), so this package standardizes on the lowercase spelling.
@@ -593,6 +593,17 @@ export type BytePlusVideoSize<
 // are docs-derived from the ModelArk create-task page. Model ids and the
 // resolution / duration tables for 2.0 were also live-probed on 2026-07-31;
 // 2.5 lands from the public docs once the model was fully opened (2026-08-07).
+// 2.5 flash is docs-derived too (ModelArk model list and create-task page,
+// 2026-12-08): `GET /models` lists it, but the probing account has not
+// activated it, so every request answers 404 `ModelNotOpen`.
+const DREAMINA_SEEDANCE_2_5_FLASH = {
+  name: 'dreamina-seedance-2-5-flash-261115',
+  supports: {
+    input: ['text', 'image', 'video', 'audio'],
+    output: ['video', 'audio'],
+  },
+} as const satisfies ModelMeta
+
 const DREAMINA_SEEDANCE_2_5 = {
   name: 'dreamina-seedance-2-5-260628',
   supports: {
@@ -653,6 +664,7 @@ const SEEDANCE_1_0_PRO_FAST = {
  * All supported Seedance video model identifiers.
  */
 export const BYTEPLUS_VIDEO_MODELS = [
+  DREAMINA_SEEDANCE_2_5_FLASH.name,
   DREAMINA_SEEDANCE_2_5.name,
   DREAMINA_SEEDANCE_2_0.name,
   DREAMINA_SEEDANCE_2_0_FAST.name,
@@ -669,11 +681,12 @@ export type BytePlusVideoModel = (typeof BYTEPLUS_VIDEO_MODELS)[number]
 
 /**
  * Type-only map from video model name to the non-text prompt modalities it
- * accepts. Seedance 2.5 and the 2.0 family take multimodal references
+ * accepts. The Seedance 2.5 and 2.0 families take multimodal references
  * (start/end frames, reference images, reference video and audio); the 1.x
  * models take start/end frames only.
  */
 export type BytePlusVideoModelInputModalitiesByName = {
+  [DREAMINA_SEEDANCE_2_5_FLASH.name]: readonly ['image', 'video', 'audio']
   [DREAMINA_SEEDANCE_2_5.name]: readonly ['image', 'video', 'audio']
   [DREAMINA_SEEDANCE_2_0.name]: readonly ['image', 'video', 'audio']
   [DREAMINA_SEEDANCE_2_0_FAST.name]: readonly ['image', 'video', 'audio']
@@ -686,13 +699,14 @@ export type BytePlusVideoModelInputModalitiesByName = {
 /**
  * Type-only map from video model name to the resolutions it accepts.
  *
- * 2.0 / 1.x cells were probe-verified on 2026-07-31; 2.5 comes from the
- * public ModelArk create-task docs, refreshed 2026-08-19 when native 1080p
- * shipped. Note `seedance-1-0-pro-fast-251015` does accept `1080p`, despite
- * older BytePlus prose listing it as 480p/720p.
+ * 2.0 / 1.x cells were probe-verified on 2026-07-31. The 2.5 cells come from
+ * the public ModelArk create-task docs (2026-12-08); `4k` on 2.5 was also
+ * probe-verified that day. Note `seedance-1-0-pro-fast-251015` does accept
+ * `1080p`, despite older BytePlus prose listing it as 480p/720p.
  */
 export type BytePlusVideoModelResolutionByName = {
-  [DREAMINA_SEEDANCE_2_5.name]: '480p' | '720p' | '1080p'
+  [DREAMINA_SEEDANCE_2_5_FLASH.name]: '480p' | '720p'
+  [DREAMINA_SEEDANCE_2_5.name]: '480p' | '720p' | '1080p' | '4k'
   [DREAMINA_SEEDANCE_2_0.name]: '480p' | '720p' | '1080p' | '4k'
   [DREAMINA_SEEDANCE_2_0_FAST.name]: '480p' | '720p'
   [DREAMINA_SEEDANCE_2_0_MINI.name]: '480p' | '720p'
@@ -794,6 +808,13 @@ export const BYTEPLUS_VIDEO_DURATIONS: {
     BytePlusVideoModelDurationByName[TModel]
   >
 } = {
+  'dreamina-seedance-2-5-flash-261115': {
+    kind: 'range',
+    min: 4,
+    max: 30,
+    step: 1,
+    unit: 'seconds',
+  },
   'dreamina-seedance-2-5-260628': {
     kind: 'range',
     min: 4,
@@ -974,6 +995,33 @@ export const BYTEPLUS_IMAGE_MAX_REFERENCE_IMAGES: {
 }
 
 // ============================================================================
+// Audio generation models (Ark host, `POST /contents/generations`)
+// ============================================================================
+
+// Docs-derived (ModelArk model list and audio generation API, 2026-12-08).
+// `GET /models` lists the id, but the probing account has not activated it.
+const DOLA_SEED_AUDIO_1_5 = {
+  name: 'dola-seed-audio-1-5-261128',
+  supports: {
+    input: ['text', 'image', 'video', 'audio'],
+    output: ['audio', 'video'],
+  },
+} as const satisfies ModelMeta
+
+/**
+ * All supported audio generation model identifiers.
+ *
+ * Note: `seed-audio-1.0` is not here. It is a Seed Speech model on the voice
+ * host, with its own key: see {@link BYTEPLUS_TTS_MODELS}.
+ */
+export const BYTEPLUS_AUDIO_MODELS = [DOLA_SEED_AUDIO_1_5.name] as const
+
+/**
+ * Union of all supported audio generation model names.
+ */
+export type BytePlusAudioModel = (typeof BYTEPLUS_AUDIO_MODELS)[number]
+
+// ============================================================================
 // Seed Speech models (voice host — separate product and API key)
 // ============================================================================
 
@@ -981,6 +1029,16 @@ const SEED_AUDIO_1_0 = {
   name: 'seed-audio-1.0',
   supports: {
     input: ['text', 'audio'],
+    output: ['audio'],
+  },
+} as const satisfies ModelMeta
+
+// Seed TTS 3.0 is a different endpoint from Seed Audio 1.0:
+// `POST /api/v3/text-to-speech/{voice_id}/streaming`, with the id as `model_id`.
+const DOLA_SEED_TTS_3_0 = {
+  name: 'dola-seed-tts-3.0',
+  supports: {
+    input: ['text'],
     output: ['audio'],
   },
 } as const satisfies ModelMeta
@@ -1004,7 +1062,10 @@ const SEED_ASR = {
  * Note: TTS runs on `voice.ap-southeast-1.bytepluses.com` with an
  * `X-Api-Key` header and a *different* API key from Ark.
  */
-export const BYTEPLUS_TTS_MODELS = [SEED_AUDIO_1_0.name] as const
+export const BYTEPLUS_TTS_MODELS = [
+  DOLA_SEED_TTS_3_0.name,
+  SEED_AUDIO_1_0.name,
+] as const
 
 /**
  * All supported Seed Speech transcription model identifiers.

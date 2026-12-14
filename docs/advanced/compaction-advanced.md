@@ -96,12 +96,9 @@ These rules apply when you pass `native` (see [Let the provider compact](./compa
 
 ## Give the retry something to cut
 
-After a context overflow, the retry compacts even under `maxTokens`. But a strategy can still find nothing to cut:
+After a context overflow, the retry compacts even when the estimate is under `maxTokens`. `evictOldest` keeps `maxTokens / 2` by default, so it does not cut a long recent tail.
 
-- `composeStrategies` stops when the estimate is under `maxTokens`.
-- `evictOldest` keeps `maxTokens / 2` by default.
-
-Set a small `keepRecentTokens`, so that the retry always drops something:
+Set a small `keepRecentTokens`. Then the retry drops the old messages:
 
 ```typescript
 import { evictOldest, withCompaction } from "@tanstack/ai-compaction";
