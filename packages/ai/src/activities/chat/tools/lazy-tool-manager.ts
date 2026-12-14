@@ -15,6 +15,17 @@ import type { AnyTool, LazyToolsConfig, Tool } from '../../../types'
  */
 export const DISCOVERY_TOOL_NAME = '__lazy__tool__discovery__'
 
+type LazyHistoryMessage = {
+  role: string
+  content?: any
+  toolCalls?: Array<{
+    id: string
+    type: string
+    function: { name: string; arguments: string }
+  }>
+  toolCallId?: string
+}
+
 /**
  * Manages lazy tool discovery for the chat agent loop.
  *
@@ -34,16 +45,7 @@ export class LazyToolManager {
 
   constructor(
     tools: ReadonlyArray<Tool>,
-    messages: ReadonlyArray<{
-      role: string
-      content?: any
-      toolCalls?: Array<{
-        id: string
-        type: string
-        function: { name: string; arguments: string }
-      }>
-      toolCallId?: string
-    }>,
+    messages: ReadonlyArray<LazyHistoryMessage>,
     lazyToolsConfig: LazyToolsConfig = {},
   ) {
     this.lazyToolsConfig = lazyToolsConfig
@@ -162,22 +164,52 @@ export class LazyToolManager {
   }
 
   /**
+   * Re-scans message history (for example, after `init` `onConfig` middleware
+   * loads persisted messages) and merges newly discovered lazy tools into
+   * `currentTools` without clobbering middleware-added, transformed, or
+   * removed tools.
+   *
+   * If middleware removed the discovery tool from `currentTools`, no lazy
+   * tools are injected. Returns `null` when `currentTools` does not change.
+   */
+  rescanMessages(
+    messages: ReadonlyArray<LazyHistoryMessage>,
+    currentTools: ReadonlyArray<AnyTool>,
+  ): Array<AnyTool> | null {
+    if (this.lazyToolMap.size === 0) return null
+    if (!currentTools.some((t) => t.name === DISCOVERY_TOOL_NAME)) return null
+
+    const newlyDiscovered = this.scanMessageHistory(messages)
+    if (newlyDiscovered.length === 0) return null
+
+    const allDiscovered = this.discoveredTools.size >= this.lazyToolMap.size
+    const nextTools: Array<AnyTool> = allDiscovered
+      ? currentTools.filter((t) => t.name !== DISCOVERY_TOOL_NAME)
+      : [...currentTools]
+
+    const existingNames = new Set(nextTools.map((t) => t.name))
+    for (const name of newlyDiscovered) {
+      if (existingNames.has(name)) continue
+      const tool = this.lazyToolMap.get(name)
+      if (tool) {
+        nextTools.push(tool)
+        existingNames.add(name)
+      }
+    }
+
+    return nextTools
+  }
+
+  /**
    * Scans message history to find previously discovered lazy tools.
    * Looks for assistant messages with discovery tool calls and their
    * corresponding tool result messages.
+   * Returns the names of lazy tools newly added to `discoveredTools`.
    */
   private scanMessageHistory(
-    messages: ReadonlyArray<{
-      role: string
-      content?: any
-      toolCalls?: Array<{
-        id: string
-        type: string
-        function: { name: string; arguments: string }
-      }>
-      toolCallId?: string
-    }>,
-  ): void {
+    messages: ReadonlyArray<LazyHistoryMessage>,
+  ): Array<string> {
+    const newlyDiscovered: Array<string> = []
     // Collect tool call IDs for discovery tool invocations
     const discoveryCallIds = new Set<string>()
 
@@ -191,7 +223,7 @@ export class LazyToolManager {
       }
     }
 
-    if (discoveryCallIds.size === 0) return
+    if (discoveryCallIds.size === 0) return newlyDiscovered
 
     // Find corresponding tool result messages
     for (const msg of messages) {
@@ -211,9 +243,11 @@ export class LazyToolManager {
               if (
                 tool &&
                 typeof tool.name === 'string' &&
-                this.lazyToolMap.has(tool.name)
+                this.lazyToolMap.has(tool.name) &&
+                !this.discoveredTools.has(tool.name)
               ) {
                 this.discoveredTools.add(tool.name)
+                newlyDiscovered.push(tool.name)
               }
             }
           }
@@ -222,6 +256,8 @@ export class LazyToolManager {
         }
       }
     }
+
+    return newlyDiscovered
   }
 
   /**

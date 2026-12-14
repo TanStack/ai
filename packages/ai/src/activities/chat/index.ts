@@ -1758,6 +1758,19 @@ class TextEngine<
         this.middlewareRunner.runOnConfig(this.middlewareCtx, initialConfig),
       )
       this.applyMiddlewareConfig(transformedConfig)
+      const rescannedTools = this.lazyToolManager.rescanMessages(
+        this.messages,
+        this.tools,
+      )
+      if (rescannedTools) {
+        this.tools = rescannedTools
+        this.toolCallManager = new ToolCallManager<
+          ReadonlyArray<AnyTool>,
+          TContext
+        >(this.tools)
+        this.middlewareCtx.hasTools = this.tools.length > 0
+        this.middlewareCtx.toolNames = this.tools.map((t) => t.name)
+      }
       const durableResume = (
         transformedConfig as {
           [DURABLE_RESUME]?: (
