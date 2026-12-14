@@ -3,6 +3,10 @@ import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import type { AdapterYieldChunk, TextOptions, Tool } from '@tanstack/ai'
 import type { MistralTextProviderOptions } from '../src/adapters/text'
 
+/** A stream that ends with a finish_reason, for tests that only check the request. */
+const FINISHED_SSE =
+  'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+
 const { mockComplete } = vi.hoisted(() => ({
   mockComplete: vi.fn<(...args: Array<unknown>) => unknown>(),
 }))
@@ -1060,9 +1064,10 @@ describe('Mistral AG-UI event emission', () => {
     expect(runErrors).toHaveLength(1)
   })
 
-  it('flushes TEXT_MESSAGE_END and RUN_FINISHED when stream ends without finish_reason', async () => {
+  it('ends with TEXT_MESSAGE_END and RUN_ERROR incomplete-stream when the stream ends without finish_reason', async () => {
     // Stream emits content, then [DONE] without ever sending a finish_reason
-    // chunk. Consumers must still receive matched lifecycle events.
+    // chunk. The answer is cut off, so the run must not finish as a success,
+    // and consumers must still receive matched lifecycle events.
     const sseBody = `data: ${JSON.stringify(
       toApiChunk({
         id: 'cmpl-cut',
@@ -1091,22 +1096,83 @@ describe('Mistral AG-UI event emission', () => {
     const adapter = createMistralText('mistral-large-latest', 'test-api-key')
     const chunks: Array<AdapterYieldChunk> = []
 
-    for await (const chunk of adapter.chatStream(
-      chatOpts({
-        model: 'mistral-large-latest',
-        messages: [{ role: 'user', content: 'Go' }],
-      }),
-    )) {
-      chunks.push(chunk)
-    }
+    await expect(async () => {
+      for await (const chunk of adapter.chatStream(
+        chatOpts({
+          model: 'mistral-large-latest',
+          messages: [{ role: 'user', content: 'Go' }],
+        }),
+      )) {
+        chunks.push(chunk)
+      }
+    }).rejects.toThrow('Mistral stream ended before a finish reason')
 
     const types: Array<string> = chunks.map((c) => c.type)
     expect(types).toContain('TEXT_MESSAGE_START')
     expect(types).toContain('TEXT_MESSAGE_END')
-    expect(types).toContain('RUN_FINISHED')
+    expect(types).not.toContain('RUN_FINISHED')
     expect(types.indexOf('TEXT_MESSAGE_END')).toBeLessThan(
-      types.indexOf('RUN_FINISHED'),
+      types.indexOf('RUN_ERROR'),
     )
+    expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toEqual([
+      expect.objectContaining({
+        code: 'incomplete-stream',
+        message: 'Mistral stream ended before a finish reason',
+      }),
+    ])
+  })
+
+  it('does not report an aborted request as incomplete-stream', async () => {
+    const sseBody = `data: ${JSON.stringify(
+      toApiChunk({
+        id: 'cmpl-abort',
+        model: 'mistral-large-latest',
+        choices: [
+          { index: 0, delta: { content: 'partial' }, finishReason: null },
+        ],
+      }),
+    )}\n\ndata: [DONE]\n\n`
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(sseBody))
+            controller.close()
+          },
+        }),
+      }),
+    )
+    mockComplete.mockReset()
+
+    const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+    const abortController = new AbortController()
+    const chunks: Array<AdapterYieldChunk> = []
+
+    try {
+      for await (const chunk of adapter.chatStream(
+        chatOpts({
+          model: 'mistral-large-latest',
+          messages: [{ role: 'user', content: 'Go' }],
+          request: { signal: abortController.signal },
+        }),
+      )) {
+        chunks.push(chunk)
+        if (chunk.type === 'TEXT_MESSAGE_CONTENT') abortController.abort()
+      }
+    } catch {
+      // chatStream rethrows after RUN_ERROR. Abort is not incomplete-stream.
+    }
+
+    expect(
+      chunks.some(
+        (chunk) =>
+          chunk.type === 'RUN_ERROR' && chunk.code === 'incomplete-stream',
+      ),
+    ).toBe(false)
   })
 
   it.each([
@@ -1638,7 +1704,7 @@ describe('Mistral AG-UI event emission', () => {
           status: 200,
           body: new ReadableStream({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
               controller.close()
             },
           }),
@@ -1674,7 +1740,7 @@ describe('Mistral AG-UI event emission', () => {
           status: 200,
           body: new ReadableStream({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
               controller.close()
             },
           }),
@@ -1758,7 +1824,7 @@ describe('Mistral AG-UI event emission', () => {
           status: 200,
           body: new ReadableStream({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
               controller.close()
             },
           }),
@@ -1823,7 +1889,7 @@ describe('Mistral AG-UI event emission', () => {
           status: 200,
           body: new ReadableStream({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
               controller.close()
             },
           }),
@@ -2208,10 +2274,12 @@ describe('Mistral usage on every terminal event', () => {
     expect(chunks.map((c) => c.type)).toContain('TEXT_MESSAGE_END')
   })
 
-  it('keeps the usage when the stream ends without a finish_reason', async () => {
+  it('keeps the usage on the RUN_ERROR when the stream ends without a finish_reason', async () => {
     setupMockStream([{ ...textChunk, usage }])
     const chunks = await collect()
-    expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
+    expect(chunks.some((c) => c.type === 'RUN_FINISHED')).toBe(false)
+    expect(chunks.find((c) => c.type === 'RUN_ERROR')).toMatchObject({
+      code: 'incomplete-stream',
       usage,
     })
   })
