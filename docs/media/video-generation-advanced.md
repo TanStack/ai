@@ -261,7 +261,7 @@ Adapters that declare durations for each model narrow `duration` at compile time
 - `availableDurations()` returns the set, for example `{ kind: 'discrete', values: [4, 6, 8] }` or `{ kind: 'range', min: 3, max: 10, unit: 'seconds' }`.
 - `snapDuration(value)` returns the closest valid value.
 
-An adapter with no duration map keeps `duration?: number`. Its `availableDurations()` returns `{ kind: 'none' }`, and its `snapDuration()` returns `undefined`. fal is different: its `duration` is typed from the `EndpointTypeMap` of `@fal-ai/client`, even when the runtime map has no entry.
+An adapter with no duration map keeps `duration?: number`. Its `availableDurations()` returns `{ kind: 'none' }`, and its `snapDuration()` returns `undefined`. fal types `duration` from the fal activity schemas (`EndpointTypeMap`), also when the runtime map has no entry.
 
 ## Provider options
 
@@ -652,7 +652,7 @@ Two OpenRouter behaviors:
 
 ### fal.ai
 
-`duration` is typed for each endpoint from `@fal-ai/client`. Popular models also have `availableDurations()` and `snapDuration()`:
+`duration` is typed for each endpoint from the fal activity schemas (`EndpointTypeMap`). Popular models also have `availableDurations()` and `snapDuration()`:
 
 | Model | Durations |
 | --- | --- |
