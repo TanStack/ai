@@ -16,6 +16,7 @@ import type {
   SdkPartialAssistantMessage,
   SdkResultMessage,
   SdkToolResultContent,
+  SdkUsage,
   SdkUserContentBlock,
   SdkUserMessage,
 } from './sdk-types'
@@ -109,15 +110,12 @@ function stringifyToolResultContent(
 }
 
 function buildUsage(
-  message: SdkResultMessage,
+  usage: SdkUsage | undefined,
+  totalCostUsd: number | undefined,
+  modelUsage: Record<string, SdkModelUsage> | undefined,
+  runModelUsage: Record<string, SdkModelUsage> | undefined,
   resumed: boolean,
 ): TokenUsage<ClaudeCodeProviderUsageDetails> | undefined {
-  const {
-    usage,
-    total_cost_usd: totalCostUsd,
-    modelUsage,
-    model_usage_since_last_result: runModelUsage,
-  } = message
   if (!usage) return undefined
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
   const cacheRead = usage.cache_read_input_tokens ?? 0
@@ -491,7 +489,13 @@ export async function* translateSdkStream(
     yield* closePartialToolUses()
     yield* synthesizeUnresolvedResults()
 
-    const usage = buildUsage(message, ctx.resumed === true)
+    const usage = buildUsage(
+      message.usage,
+      message.total_cost_usd,
+      message.modelUsage,
+      message.model_usage_since_last_result,
+      ctx.resumed === true,
+    )
     if (ctx.expectStructuredOutput === true) {
       const fromResult = isUsefulStructuredObject(message.structured_output)
         ? message.structured_output
