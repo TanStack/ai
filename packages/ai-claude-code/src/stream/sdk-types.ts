@@ -53,6 +53,8 @@ export interface SdkUserMessage {
     content: string | Array<SdkUserContentBlock>
   }
   parent_tool_use_id: string | null
+  /** Set on a message Claude Code added itself, such as a loaded Skill's body. */
+  isSynthetic?: boolean
 }
 
 /** Raw Anthropic streaming events forwarded when `includePartialMessages` is set. */
