@@ -6727,9 +6727,7 @@ describe('StreamProcessor', () => {
       processor.processChunk(ev.textEnd('msg-1'))
       processor.processChunk(ev.runFinished())
 
-      const assistantMsg = processor
-        .getMessages()
-        .find((m) => m.id === 'msg-1')
+      const assistantMsg = processor.getMessages().find((m) => m.id === 'msg-1')
       expect(assistantMsg?.parts).toEqual([
         { type: 'thinking', content: 'Plan A' },
         { type: 'text', content: 'First. More. Second.' },
@@ -6769,9 +6767,7 @@ describe('StreamProcessor', () => {
       processor.processChunk(ev.textEnd('msg-1'))
       processor.processChunk(ev.runFinished())
 
-      const assistantMsg = processor
-        .getMessages()
-        .find((m) => m.id === 'msg-1')
+      const assistantMsg = processor.getMessages().find((m) => m.id === 'msg-1')
       expect(assistantMsg?.parts).toEqual([
         { type: 'thinking', content: 'Plan more' },
         { type: 'text', content: 'Buffered after\n' },
