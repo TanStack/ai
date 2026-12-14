@@ -941,10 +941,6 @@ export class ChatClient<
   // Tracks whether a queued checkForContinuation was skipped because
   // continuationPending was true (chained approval scenario)
   private continuationSkipped = false
-  // Key of the completed tool round that already triggered one continuation.
-  // A bare RUN_FINISHED follow-up leaves that round last, so each additional
-  // client tool result in the round must not resubmit it.
-  private lastContinuedToolRoundKey: string | null = null
   private draining = false
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
@@ -3697,18 +3693,14 @@ export class ChatClient<
 
     this.events.reloaded(lastUserMessageIndex)
 
-    // Chunks the superseded stream already queued must not restore the answer
-    // being removed. Track the dropped messages and the run they belong to, the
-    // same way `clear()` suppresses late chunks.
-    if (this.activeRunIds.size > 0 || this.currentRunId) {
-      // Suppress by run id, not by message id: a replacement run is allowed to
-      // reuse the removed answer's id.
-      this.clearedStreamTracker.snapshotClear({
-        messages: [],
-        activeRunIds: this.activeRunIds,
-        currentRunId: this.currentRunId,
-      })
-    }
+    // Chunks the superseded run already queued must not restore the answer
+    // being removed, the same way `clear()` suppresses late chunks. Suppress by
+    // run id, not by message id: a replacement run may reuse the removed id.
+    this.clearedStreamTracker.snapshotClear({
+      messages: [],
+      activeRunIds: this.activeRunIds,
+      currentRunId: this.currentRunId,
+    })
 
     // Remove all messages after the last user message
     this.processor.removeMessagesAfter(lastUserMessageIndex)
@@ -3765,7 +3757,6 @@ export class ChatClient<
   clear(): void {
     // Invalidate deferred continuations queued before this clear.
     this.continuationGeneration++
-    this.lastContinuedToolRoundKey = null
     const hadLocalStream = this.abortController !== null
     this.clearedStreamTracker.snapshotClear({
       messages: this.processor.getMessages(),
@@ -4123,22 +4114,6 @@ export class ChatClient<
     }
 
     if (this.shouldAutoSend()) {
-      const lastAssistant = this.processor
-        .getMessages()
-        .findLast((m: UIMessage) => m.role === 'assistant')
-      const toolRoundKey = [
-        lastAssistant?.id ?? '',
-        ...(lastAssistant?.parts ?? [])
-          .filter((part): part is ToolCallPart => part.type === 'tool-call')
-          .map((part) => part.id)
-          .sort(),
-      ].join(':')
-      // Client tools that finish in the same round each run this check. Once
-      // the round has been continued, the follow-up may end with a bare
-      // RUN_FINISHED and leave the same round in place; do not resubmit its
-      // tool results again (#2464).
-      if (toolRoundKey === this.lastContinuedToolRoundKey) return
-      this.lastContinuedToolRoundKey = toolRoundKey
       this.continuationPending = true
       this.continuationSkipped = false
       let succeeded = false
