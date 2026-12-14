@@ -489,6 +489,7 @@ export class InterruptManager<
   private state: ChatInterruptState<TTools, TInterrupts> = Object.freeze({
     interrupts: this.snapshot,
     interruptErrors: this.rootErrors,
+    hasPendingInterrupts: false,
     resuming: false,
   })
   private activeTransaction: TransactionToken | undefined
@@ -673,6 +674,7 @@ export class InterruptManager<
     this.state = Object.freeze({
       interrupts: this.snapshot,
       interruptErrors: this.rootErrors,
+      hasPendingInterrupts: false,
       resuming: false,
     })
     this.options.onChange?.(options?.source ?? 'live')
@@ -1222,6 +1224,7 @@ export class InterruptManager<
       this.state = Object.freeze({
         interrupts: this.snapshot,
         interruptErrors: this.rootErrors,
+        hasPendingInterrupts: false,
         resuming: this.resuming,
       })
       this.options.onChange?.(source)
@@ -1231,6 +1234,7 @@ export class InterruptManager<
     this.state = Object.freeze({
       interrupts: this.snapshot,
       interruptErrors: this.rootErrors,
+      hasPendingInterrupts: this.hasResumableInterrupts(),
       resuming: this.resuming,
     })
     this.options.onChange?.(source)

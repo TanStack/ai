@@ -240,6 +240,10 @@ Persistence can restore a pending client-tool execution. The client keeps it
 pending and does not run the browser code again. For recovery policies, see
 [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
 
+A restored client tool can block `sendMessage()` even when `isLoading` is false
+and `interrupts` is empty. Use `!isLoading && !hasPendingInterrupts` to decide
+when to enable Send.
+
 ### First-party generic interrupts
 
 A generic interrupt that TanStack AI owns starts with `defineInterrupt()`:
