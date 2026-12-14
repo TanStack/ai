@@ -3601,3 +3601,97 @@ describe('OpenRouter finish reasons', () => {
     },
   )
 })
+
+describe('OpenRouter stream termination', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('reports an early SSE EOF after content as a run error', async () => {
+    setupMockSdkClient([
+      {
+        id: 'chatcmpl-cut',
+        model: 'openai/gpt-4o-mini',
+        choices: [{ delta: { content: 'half a sentence' }, finishReason: null }],
+      },
+    ])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-cut',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
+    ).toHaveLength(1)
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_END),
+    ).toHaveLength(1)
+    expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)
+    expect(chunks.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: 'incomplete-stream',
+    })
+  })
+
+  it('keeps a usage-only tail with no finish reason as RUN_FINISHED', async () => {
+    setupMockSdkClient([
+      {
+        id: 'chatcmpl-usage',
+        model: 'openai/gpt-4o-mini',
+        choices: [{ delta: { content: 'hello' }, finishReason: null }],
+      },
+      {
+        id: 'chatcmpl-usage',
+        model: 'openai/gpt-4o-mini',
+        choices: [],
+        usage: { promptTokens: 3, completionTokens: 1, totalTokens: 4 },
+      },
+    ])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-usage',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(false)
+    expect(chunks.at(-1)?.type).toBe(EventType.RUN_FINISHED)
+  })
+
+  it('reports an empty stream as a run error instead of no events', async () => {
+    setupMockSdkClient([])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-empty',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.RUN_ERROR,
+    ])
+    const error = chunks[1]
+    expect(error).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: 'incomplete-stream',
+    })
+    if (error?.type !== EventType.RUN_ERROR) {
+      throw new Error('missing RUN_ERROR')
+    }
+    expect(error.runId ?? error.metadata?.tanstack?.runId).toEqual(
+      expect.any(String),
+    )
+  })
+})

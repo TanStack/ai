@@ -143,11 +143,11 @@ import { createTypesafeDecider } from "@tanstack/ai-typesafe";
 
 const adapter = createTypesafeDecider("drex-latest", process.env.NACE_API_KEY!, {
   baseURL: "https://console.nace.ai",
-  defaultHeaders: { "X-Nace-Legend": "object" },
+  defaultHeaders: { "X-Nace-Legend": "object", "X-Nace-Client": "tanstack-ai-nace/1" },
 });
 ```
 
-Drex returns a score answer's `legend` as an array unless you send `X-Nace-Legend: object`. The header makes it the object that the score answer's type declares.
+Drex returns a score answer's `legend` as an array unless you send `X-Nace-Legend: object`. The header makes it the object that the score answer's type declares. `X-Nace-Client` tells Drex the request comes from TanStack AI. It is optional and changes no answer.
 
 ### Handle a failed request
 
