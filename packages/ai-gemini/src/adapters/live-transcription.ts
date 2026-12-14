@@ -1,9 +1,6 @@
 import { bytesToBase64, openLiveSocket } from '@tanstack/ai/adapter-internals'
 import { getGeminiApiKeyFromEnv } from '../utils/client'
-import type {
-  LiveSocket,
-  WebSocketConstructor,
-} from '@tanstack/ai/adapter-internals'
+import type { WebSocketConstructor } from '@tanstack/ai/adapter-internals'
 import type { LiveTranscriptionAdapter } from '@tanstack/ai'
 import type { LiveServerMessage } from '@google/genai'
 
@@ -82,12 +79,6 @@ export function geminiLiveTranscription<
       // While closing: close `closeGraceMs` after the last final, unless more
       // interim text arrives first. Gemini sends no segment ids, so a final
       // cannot tell if it was the last one.
-      let grace: ReturnType<typeof setTimeout> | undefined
-      const closeSoon = (socket: LiveSocket) => {
-        clearTimeout(grace)
-        grace = setTimeout(() => socket.close(), options.closeGraceMs)
-      }
-
       const live = await openLiveSocket({
         url: `${config.baseURL ?? DEFAULT_URL}?key=${encodeURIComponent(apiKey)}`,
         WebSocket: config.WebSocket,
@@ -116,7 +107,7 @@ export function geminiLiveTranscription<
           const content = (message as LiveServerMessage).serverContent
           const interim = content?.interimInputTranscription?.text?.trim()
           if (interim) {
-            clearTimeout(grace)
+            socket.keepOpen()
             options.emit({ type: 'interim', text: interim })
           }
           const final = content?.inputTranscription
@@ -125,7 +116,7 @@ export function geminiLiveTranscription<
             if (text) options.emit({ type: 'final', text })
             // Each final covers one speech segment, ended by a pause.
             options.emit({ type: 'turn-end' })
-            if (socket.closing) closeSoon(socket)
+            if (socket.closing) socket.closeAfter(options.closeGraceMs)
           }
         },
       })
@@ -143,9 +134,8 @@ export function geminiLiveTranscription<
             sentAudio ? 5000 : 0,
           )
           // The last final can be in already. Then no final comes.
-          if (sentAudio) closeSoon(live)
+          if (sentAudio) live.closeAfter(options.closeGraceMs)
           await done
-          clearTimeout(grace)
         },
       }
     },
