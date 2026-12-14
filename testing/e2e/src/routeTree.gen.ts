@@ -18,6 +18,7 @@ import { Route as AiSdkServerRouteImport } from './routes/ai-sdk-server'
 import { Route as ByokRouteImport } from './routes/byok'
 import { Route as CallOwnershipRouteImport } from './routes/call-ownership'
 import { Route as ChatClientDefaultBridgeRouteImport } from './routes/chat-client-default-bridge'
+import { Route as ChatClientReloadLateChunksRouteImport } from './routes/chat-client-reload-late-chunks'
 import { Route as ChatClientStreamProcessingRouteImport } from './routes/chat-client-stream-processing'
 import { Route as ChatClientWatcherStatusRouteImport } from './routes/chat-client-watcher-status'
 import { Route as ClientMountHydrateRouteImport } from './routes/client-mount-hydrate'
@@ -327,6 +328,12 @@ const ChatClientDefaultBridgeRoute = ChatClientDefaultBridgeRouteImport.update({
   path: '/chat-client-default-bridge',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatClientReloadLateChunksRoute =
+  ChatClientReloadLateChunksRouteImport.update({
+    id: '/chat-client-reload-late-chunks',
+    path: '/chat-client-reload-late-chunks',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ChatClientStreamProcessingRoute =
   ChatClientStreamProcessingRouteImport.update({
     id: '/chat-client-stream-processing',
@@ -1731,6 +1738,7 @@ export interface FileRoutesByFullPath {
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
+  '/chat-client-reload-late-chunks': typeof ChatClientReloadLateChunksRoute
   '/chat-client-stream-processing': typeof ChatClientStreamProcessingRoute
   '/chat-client-watcher-status': typeof ChatClientWatcherStatusRoute
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
@@ -2005,6 +2013,7 @@ export interface FileRoutesByTo {
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
+  '/chat-client-reload-late-chunks': typeof ChatClientReloadLateChunksRoute
   '/chat-client-stream-processing': typeof ChatClientStreamProcessingRoute
   '/chat-client-watcher-status': typeof ChatClientWatcherStatusRoute
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
@@ -2280,6 +2289,7 @@ export interface FileRoutesById {
   '/byok': typeof ByokRoute
   '/call-ownership': typeof CallOwnershipRoute
   '/chat-client-default-bridge': typeof ChatClientDefaultBridgeRoute
+  '/chat-client-reload-late-chunks': typeof ChatClientReloadLateChunksRoute
   '/chat-client-stream-processing': typeof ChatClientStreamProcessingRoute
   '/chat-client-watcher-status': typeof ChatClientWatcherStatusRoute
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
@@ -2556,6 +2566,7 @@ export interface FileRouteTypes {
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
+    | '/chat-client-reload-late-chunks'
     | '/chat-client-stream-processing'
     | '/chat-client-watcher-status'
     | '/client-mount-hydrate'
@@ -2830,6 +2841,7 @@ export interface FileRouteTypes {
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
+    | '/chat-client-reload-late-chunks'
     | '/chat-client-stream-processing'
     | '/chat-client-watcher-status'
     | '/client-mount-hydrate'
@@ -3104,6 +3116,7 @@ export interface FileRouteTypes {
     | '/byok'
     | '/call-ownership'
     | '/chat-client-default-bridge'
+    | '/chat-client-reload-late-chunks'
     | '/chat-client-stream-processing'
     | '/chat-client-watcher-status'
     | '/client-mount-hydrate'
@@ -3379,6 +3392,7 @@ export interface RootRouteChildren {
   ByokRoute: typeof ByokRoute
   CallOwnershipRoute: typeof CallOwnershipRoute
   ChatClientDefaultBridgeRoute: typeof ChatClientDefaultBridgeRoute
+  ChatClientReloadLateChunksRoute: typeof ChatClientReloadLateChunksRoute
   ChatClientStreamProcessingRoute: typeof ChatClientStreamProcessingRoute
   ChatClientWatcherStatusRoute: typeof ChatClientWatcherStatusRoute
   ClientMountHydrateRoute: typeof ClientMountHydrateRoute
@@ -3702,6 +3716,13 @@ declare module '@tanstack/react-router' {
       path: '/chat-client-default-bridge'
       fullPath: '/chat-client-default-bridge'
       preLoaderRoute: typeof ChatClientDefaultBridgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat-client-reload-late-chunks': {
+      id: '/chat-client-reload-late-chunks'
+      path: '/chat-client-reload-late-chunks'
+      fullPath: '/chat-client-reload-late-chunks'
+      preLoaderRoute: typeof ChatClientReloadLateChunksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat-client-stream-processing': {
@@ -5616,6 +5637,7 @@ const rootRouteChildren: RootRouteChildren = {
   ByokRoute: ByokRoute,
   CallOwnershipRoute: CallOwnershipRoute,
   ChatClientDefaultBridgeRoute: ChatClientDefaultBridgeRoute,
+  ChatClientReloadLateChunksRoute: ChatClientReloadLateChunksRoute,
   ChatClientStreamProcessingRoute: ChatClientStreamProcessingRoute,
   ChatClientWatcherStatusRoute: ChatClientWatcherStatusRoute,
   ClientMountHydrateRoute: ClientMountHydrateRoute,

@@ -3759,6 +3759,16 @@ export class ChatClient<
 
     this.events.reloaded(lastUserMessageIndex)
 
+    // Chunks the superseded run already queued must not restore the answer
+    // being removed, the same way `clear()` suppresses late chunks. Suppress by
+    // run id, not by message id: a replacement run may reuse the removed id.
+    // After `stop()`, the stopped run id is only in `cancelledRunId`.
+    this.clearedStreamTracker.snapshotClear({
+      messages: [],
+      activeRunIds: this.activeRunIds,
+      currentRunId: this.currentRunId ?? this.cancelledRunId,
+    })
+
     // Remove all messages after the last user message
     this.processor.removeMessagesAfter(lastUserMessageIndex)
     this.devtoolsBridge.emitSnapshot()
