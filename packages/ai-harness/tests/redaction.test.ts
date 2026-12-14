@@ -338,7 +338,9 @@ describe('the edges of a session', () => {
 
   it('scrubs secrets a second open registers while setup still runs', async () => {
     const FROM_AGAIN = 'from-pending-secret-eee555'
-    const pendingEvent = createPluginEvent<{ token: string }>('test/pending-secret')
+    const pendingEvent = createPluginEvent<{ token: string }>(
+      'test/pending-secret',
+    )
     const started = gate()
     const hold = gate()
     const echo = definePlugin({
