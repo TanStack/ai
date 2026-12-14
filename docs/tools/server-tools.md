@@ -216,7 +216,7 @@ const getUserData = toolDefinition({
 
 ## Return a type that JSON Schema cannot describe
 
-Use any Zod type in the `outputSchema` of a server tool, such as `z.date()`, `z.bigint()`, `z.map()` or `z.custom()`. `chat()` checks the result against the schema, as it does for every server tool:
+Use a Zod type such as `z.date()` or `z.custom()` in the `outputSchema` of a server tool. `chat()` checks the result against the schema, as it does for every server tool:
 
 ```typescript
 import { toolDefinition } from "@tanstack/ai";
@@ -240,6 +240,12 @@ const getOrder = getOrderDef.server(async ({ orderId }) => {
 ```
 
 These types have no JSON Schema form. For such a tool, `chat()` sends the tool to the adapter without an output schema.
+
+`chat()` sends the result to the model with `JSON.stringify`, so return a value that converts to JSON:
+
+- **`Date`**: becomes an ISO string.
+- **`Map`**: loses its entries. Return an object or an array of pairs.
+- **`bigint`**: makes the tool call fail. Return a string.
 
 Two schemas must convert to JSON Schema. If one of them does not, `chat()` throws an error that names the tool:
 
