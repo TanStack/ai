@@ -1,3 +1,4 @@
+import { createOpenRouterTranscription } from '@tanstack/ai-openrouter'
 import {
   createOpenaiImage,
   createOpenaiSpeech,
@@ -217,6 +218,18 @@ export function createTranscriptionAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    openrouter: () =>
+      createOpenRouterTranscription('openai/whisper-1', DUMMY_KEY, {
+        serverURL: `${llmockBase(aimockPort)}/openrouter-stt/v1`,
+        httpClient: {
+          request: (request) => {
+            const forwarded = new Request(request)
+            for (const [name, value] of Object.entries(headers ?? {}))
+              forwarded.headers.set(name, value)
+            return fetch(forwarded)
+          },
+        },
+      }),
     'openai-compatible': () =>
       openaiCompatibleTranscription('custom-transcription-model', {
         apiKey: DUMMY_KEY,
