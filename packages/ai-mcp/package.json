@@ -83,11 +83,11 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "^2.0.0",
-    "@modelcontextprotocol/server": "^2.0.0",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@tanstack/ai": "workspace:^",
-    "jiti": "^2.4.2",
-    "jose": "^6.2.12"
+    "jiti": "^2.7.0",
+    "jose": "^6.3.1"
   },
   "peerDependencies": {
     "@tanstack/ai-harness": "workspace:^"
@@ -100,10 +100,10 @@
   "devDependencies": {
     "@tanstack/ai-harness": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "json-schema-to-typescript": "^16.0.0",
-    "tsup": "^8.5.1",
-    "vite": "^8.4.0",
-    "zod": "^4.2.0"
+    "tsup": "^9.0.0",
+    "vite": "^8.4.2",
+    "zod": "^4.6.7"
   }
 }

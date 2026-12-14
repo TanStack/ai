@@ -41,7 +41,7 @@ export async function uploadBlob(
   }
   const sizeBytes = String(file.size)
   const start = await api.request({
-    path: 'upload/v1beta/files',
+    path: `upload/${api.httpOptions.apiVersion || 'v1'}/files`,
     method: 'POST',
     abortSignal: config?.abortSignal,
     body: JSON.stringify({
@@ -87,7 +87,6 @@ export async function uploadBlob(
           headers: {
             'X-Goog-Upload-Command': isLast ? 'upload, finalize' : 'upload',
             'X-Goog-Upload-Offset': String(offset),
-            'Content-Length': String(chunkSize),
           },
         },
       })

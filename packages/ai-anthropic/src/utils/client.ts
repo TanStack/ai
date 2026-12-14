@@ -4,8 +4,8 @@ import type { ClientOptions } from '@anthropic-ai/sdk'
 
 /**
  * How the adapter sends the credential.
- * - `'api-key'`: the `x-api-key` header.
- * - `'bearer'`: `Authorization: Bearer`, and no `x-api-key`.
+ * - `'api-key'`: `Authorization: Bearer`.
+ * - `'bearer'`: the same header, and a caller `x-api-key` is removed.
  * - `'oauth'`: the same as `'bearer'`, plus the Claude Code identity that a
  *   Claude OAuth token needs.
  */

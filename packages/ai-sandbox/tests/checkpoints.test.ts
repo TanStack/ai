@@ -83,7 +83,7 @@ function memoryHandle(initial: Record<string, FakeFile> = {}) {
   const exec: SandboxHandle['process']['exec'] = async (command, options) => {
     calls.push(`exec ${command}`)
     for (const part of command.split(' && ')) {
-      const [name, mode, , ...paths] = part.split(' ')
+      const [name, mode, ...paths] = part.split(' ')
       if (name !== 'chmod' || mode === undefined)
         return { stdout: '', stderr: `unknown ${part}`, exitCode: 1 }
       for (const path of paths)

@@ -72,6 +72,7 @@ import type {
   ResponseOutputMessage,
   ResponseOutputText,
   ResponseStreamEvent,
+  ReplayTool,
   Tool as ResponsesTool,
 } from 'openai/resources/responses/responses'
 import type {
@@ -474,6 +475,11 @@ interface StreamedFunctionCallMetadata {
 interface LegacyReasoningDeltaEvent {
   type: 'response.reasoning.delta'
   delta?: unknown
+}
+
+/** `additional_tools` rejects clock and video_read, which `Tool` includes. */
+function isReplayTool(tool: ResponsesTool): tool is ReplayTool {
+  return tool.type !== 'clock' && tool.type !== 'video_read'
 }
 
 /**
@@ -3329,11 +3335,14 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     for (const [before, change] of split.at) {
       const changeItems: ResponseInput = []
       if (toolChannel && change.tools.length > 0) {
-        changeItems.push({
-          type: 'additional_tools',
-          role: 'developer',
-          tools: this.convertTools(change.tools),
-        })
+        const tools = this.convertTools(change.tools).filter(isReplayTool)
+        if (tools.length > 0) {
+          changeItems.push({
+            type: 'additional_tools',
+            role: 'developer',
+            tools,
+          })
+        }
       }
       if (channels.systemPrompts && change.systemPrompts.length > 0) {
         changeItems.push({

@@ -51,13 +51,13 @@
     "tool-calling"
   ],
   "devDependencies": {
-    "@aws-crypto/sha256-js": "^5.2.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.1057.0",
-    "@aws-sdk/credential-providers": "^3.1057.0",
-    "@smithy/signature-v4": "^5.4.5",
-    "@smithy/types": "^4.14.2",
-    "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0"
+    "@aws-crypto/sha256-js": "^6.0.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1189.0",
+    "@aws-sdk/credential-providers": "^3.1189.0",
+    "@smithy/signature-v4": "^5.7.6",
+    "@smithy/types": "^4.21.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "vite": "^8.4.2"
   },
   "peerDependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1057.0",
@@ -78,6 +78,6 @@
   },
   "dependencies": {
     "@tanstack/openai-base": "workspace:^",
-    "openai": "^7.30.0"
+    "openai": "^7.74.0"
   }
 }

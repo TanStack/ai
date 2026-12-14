@@ -445,32 +445,38 @@ describe('models.embedContent', () => {
   })
 })
 
-describe('models.generateVideos + operations.getVideosOperation', () => {
-  it('sends the same requests and returns the same operations', async () => {
-    const generate = (client: GeminiClient) =>
-      client.models.generateVideos({
-        model: 'veo-3.1-generate-preview',
-        prompt: 'A cat',
-        image: { imageBytes: 'AAAA', mimeType: 'image/png' },
-        config: {
-          numberOfVideos: 1,
-          durationSeconds: 8,
-          aspectRatio: '16:9',
-          resolution: '720p',
-          negativePrompt: 'dogs',
-          lastFrame: { imageBytes: 'BBBB', mimeType: 'image/png' },
-          referenceImages: [
-            {
-              image: { imageBytes: 'CCCC', mimeType: 'image/jpeg' },
-              referenceType: VideoGenerationReferenceType.ASSET,
-            },
-          ],
-        },
-      })
-    await compare(generate, [
-      json({ name: 'models/veo-3.1-generate-preview/operations/op1' }),
-    ])
+const VIDEOS_API_KEY_ERROR =
+  'This method is only supported by the Gemini Enterprise Agent Platform (previously known as Vertex AI).'
 
+describe('models.generateVideos + operations.getVideosOperation', () => {
+  it('rejects generateVideos on the Gemini Developer API', async () => {
+    const error = await compareError(
+      (client) =>
+        client.models.generateVideos({
+          model: 'veo-3.1-generate-preview',
+          prompt: 'A cat',
+          image: { imageBytes: 'AAAA', mimeType: 'image/png' },
+          config: {
+            numberOfVideos: 1,
+            durationSeconds: 8,
+            aspectRatio: '16:9',
+            resolution: '720p',
+            negativePrompt: 'dogs',
+            lastFrame: { imageBytes: 'BBBB', mimeType: 'image/png' },
+            referenceImages: [
+              {
+                image: { imageBytes: 'CCCC', mimeType: 'image/jpeg' },
+                referenceType: VideoGenerationReferenceType.ASSET,
+              },
+            ],
+          },
+        }),
+      [],
+    )
+    expect(error?.message).toBe(VIDEOS_API_KEY_ERROR)
+  })
+
+  it('gets a video operation with the same request and result', async () => {
     const operation = Object.assign(new GenerateVideosOperation(), {
       name: 'models/veo-3.1-generate-preview/operations/op1',
     })
@@ -501,7 +507,7 @@ describe('models.generateVideos + operations.getVideosOperation', () => {
   })
 
   it('throws the same error for a field only Vertex AI supports', async () => {
-    await compareError(
+    const error = await compareError(
       (client) =>
         client.models.generateVideos({
           model: 'veo-3.1-generate-preview',
@@ -510,6 +516,7 @@ describe('models.generateVideos + operations.getVideosOperation', () => {
         }),
       [],
     )
+    expect(error?.message).toBe(VIDEOS_API_KEY_ERROR)
   })
 })
 

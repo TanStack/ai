@@ -862,6 +862,13 @@ function hasProtoKey(value: unknown): boolean {
  * to the `__proto__` setter and the key is lost. This puts each such
  * document back in the serialized body. `JSON.stringify` keeps own keys.
  */
+/** SDK 3.1189 sends the Converse body as bytes. Older builds sent a string. */
+function jsonBodyText(body: unknown): string | undefined {
+  if (typeof body === 'string') return body
+  if (body instanceof Uint8Array) return new TextDecoder().decode(body)
+  return undefined
+}
+
 function restoreDocuments(request: unknown, input: ConverseDocuments): void {
   const documents = [
     ...(input.messages ?? []).flatMap((message) =>
@@ -874,19 +881,18 @@ function restoreDocuments(request: unknown, input: ConverseDocuments): void {
   // Skip the parse and re-serialize of the body, which can be large (for
   // example with image bytes), unless a document has the key.
   if (!documents.some(hasProtoKey)) return
-  if (
-    typeof request !== 'object' ||
-    request === null ||
-    !('body' in request) ||
-    typeof request.body !== 'string'
-  ) {
+  const text =
+    typeof request === 'object' && request !== null && 'body' in request
+      ? jsonBodyText(request.body)
+      : undefined
+  if (text === undefined || typeof request !== 'object' || request === null) {
     throw new Error(
-      'Bedrock Converse: cannot keep a `__proto__` key because the request body is not a JSON string',
+      'Bedrock Converse: cannot keep a `__proto__` key because the request body is not JSON',
     )
   }
   // The SDK serialized this body from `input` one step earlier, so the two
   // line up by position.
-  const body: ConverseDocuments = JSON.parse(request.body)
+  const body: ConverseDocuments = JSON.parse(text)
   body.messages?.forEach((message, i) =>
     message.content?.forEach((block, j) => {
       const source = input.messages?.[i]?.content?.[j]?.toolUse?.input
@@ -898,7 +904,14 @@ function restoreDocuments(request: unknown, input: ConverseDocuments): void {
     if (tool.toolSpec?.inputSchema && hasProtoKey(source))
       tool.toolSpec.inputSchema.json = source
   })
-  request.body = JSON.stringify(body)
+  const json = JSON.stringify(body)
+  if (!('body' in request)) {
+    throw new Error(
+      'Bedrock Converse: cannot keep a `__proto__` key because the request body is not JSON',
+    )
+  }
+  request.body =
+    typeof request.body === 'string' ? json : new TextEncoder().encode(json)
 }
 
 /**

@@ -92,6 +92,7 @@ export declare namespace ThinkingLevel {
   type LOW = SdkThinkingLevel.LOW
   type MEDIUM = SdkThinkingLevel.MEDIUM
   type HIGH = SdkThinkingLevel.HIGH
+  type XHIGH = SdkThinkingLevel.XHIGH
 }
 export const ThinkingLevel = /* @__PURE__ */ sdkEnum<typeof SdkThinkingLevel>([
   'THINKING_LEVEL_UNSPECIFIED',
@@ -99,6 +100,7 @@ export const ThinkingLevel = /* @__PURE__ */ sdkEnum<typeof SdkThinkingLevel>([
   'LOW',
   'MEDIUM',
   'HIGH',
+  'XHIGH',
 ])
 
 export type FinishReason = SdkFinishReason
@@ -120,6 +122,13 @@ export const FinishReason = /* @__PURE__ */ sdkEnum<typeof SdkFinishReason>([
   'NO_IMAGE',
   'IMAGE_RECITATION',
   'IMAGE_OTHER',
+  'TOO_MANY_TOOL_CALLS',
+  'MISSING_THOUGHT_SIGNATURE',
+  'MALFORMED_RESPONSE',
+  'ESCALATION',
+  'PUP_LIMITED_DISABLED',
+  'CONTINUATION',
+  'MODEL_ARMOR',
 ])
 
 export type FunctionCallingConfigMode = SdkFunctionCallingConfigMode

@@ -6,18 +6,16 @@
  * fs and git use the native Daytona SDK. Workspace secrets are mounted as
  * Daytona organization Secrets at create (opaque `dtn_secret_*` placeholders
  * in the sandbox env). Blocking exec sends leftover per-call env through
- * `executeCommand`'s env argument so those values never enter the stored
+ * `process.run`'s `env` option so those values never enter the stored
  * command string. Spawn sources a workdir env file for the same reason.
  *
- * NOTE: Daytona's `executeCommand` returns a single combined `result` string
- * (stdout+stderr interleaved) plus an `exitCode`; there is no separate stderr
- * channel for blocking exec, so {@link ExecResult.stderr} is always empty for
- * this provider. Background processes (spawn) DO surface stdout/stderr
- * separately via Daytona sessions.
+ * NOTE: `process.run` returns `output` (stdout and stderr in log order).
+ * Blocking exec reports that string as stdout and leaves
+ * {@link ExecResult.stderr} empty, so the combined stream is not counted
+ * twice. Background processes (spawn) DO surface stdout and stderr separately.
  */
-import { randomUUID } from 'node:crypto'
 import { UnsupportedCapabilityError } from '@tanstack/ai-sandbox'
-import type { Sandbox } from '@daytona/sdk'
+import type { Sandbox } from '@daytona/sdk/v2'
 import type {
   ExecResult,
   ProcessOptions,
@@ -47,16 +45,15 @@ export const DAYTONA_CAPS: SandboxCapabilities = {
   // command". Nothing here establishes that, and three things argue against it:
   //
   //  1. What `kill()` actually does is `controller.abort()` — a CLIENT-side stop of
-  //     the poll loop. That is the same shape as the docker defect, where
+  //     the wait. That is the same shape as the docker defect, where
   //     `stream.destroy()` detached the client while the container-side process
   //     kept running (measured: `sleep` survived `kill()`).
-  //  2. `kill()` does not await any termination. The `deleteSession` call lives in
-  //     the pump's `finally`, reached only after the status poll notices the abort
-  //     (up to one 400ms sleep plus an in-flight status round trip later). It is
-  //     also `.catch(() => {})`-swallowed, so a failed delete is indistinguishable
-  //     from a successful one.
-  //  3. `deleteSession`'s own SDK doc describes it as "Clean up a completed
-  //     session"; terminating a RUNNING async command is not a documented effect.
+  //  2. `kill()` does not await any termination. `session.delete()` lives in
+  //     the pump's `finally`, reached only after `wait` notices the abort.
+  //     It is also `.catch(() => {})`-swallowed, so a failed delete is
+  //     indistinguishable from a successful one.
+  //  3. `session.delete()` ends the shell after the wait notices the abort.
+  //     `kill()` does not call it, and does not await it.
   //
   // Even if the session teardown does signal, the session command is a shell
   // (`cd <cwd> && <command>`) and `journalFollowCommand` is a three-statement
@@ -198,29 +195,27 @@ export class DaytonaHandle implements SandboxHandle {
     this.fs = {
       read: async (p, o) => {
         o?.signal?.throwIfAborted()
-        const buf = await this.sandbox.fs.downloadFile(this.abs(p))
-        return buf.toString('utf8')
+        return this.sandbox.fs.readText(this.abs(p))
       },
       readBytes: async (p, o) => {
         o?.signal?.throwIfAborted()
-        const buf = await this.sandbox.fs.downloadFile(this.abs(p))
-        return new Uint8Array(buf)
+        return this.sandbox.fs.readBytes(this.abs(p))
       },
       write: async (p, data, o) => {
         o?.signal?.throwIfAborted()
         const abs = this.abs(p)
         const parent = abs.replace(/\/[^/]*$/, '') || '/'
-        await this.sandbox.fs.createFolder(parent, '755')
+        await this.sandbox.fs.mkdir(parent, { mode: '755' })
         const buf =
           typeof data === 'string'
             ? Buffer.from(data, 'utf8')
             : Buffer.from(data)
-        await this.sandbox.fs.uploadFile(buf, abs)
+        await this.sandbox.fs.writeBytes(abs, buf)
       },
       list: async (p, o) => {
         o?.signal?.throwIfAborted()
-        const entries = await this.sandbox.fs.listFiles(this.abs(p))
-        return entries.map((entry) => ({
+        const entries = await this.sandbox.fs.list(this.abs(p))
+        return entries.items.map((entry) => ({
           name: entry.name,
           path: `${p.replace(/\/$/, '')}/${entry.name}`,
           type: entry.isDir ? ('dir' as const) : ('file' as const),
@@ -232,20 +227,20 @@ export class DaytonaHandle implements SandboxHandle {
       },
       mkdir: async (p, o) => {
         o?.signal?.throwIfAborted()
-        await this.sandbox.fs.createFolder(this.abs(p), '755')
+        await this.sandbox.fs.mkdir(this.abs(p), { mode: '755' })
       },
       remove: async (p, o) => {
         o?.signal?.throwIfAborted()
-        await this.sandbox.fs.deleteFile(this.abs(p), true)
+        await this.sandbox.fs.remove(this.abs(p), { recursive: true })
       },
       rename: async (from, to, o) => {
         o?.signal?.throwIfAborted()
-        await this.sandbox.fs.moveFiles(this.abs(from), this.abs(to))
+        await this.sandbox.fs.move(this.abs(from), this.abs(to))
       },
       exists: async (p, o) => {
         o?.signal?.throwIfAborted()
         try {
-          await this.sandbox.fs.getFileDetails(this.abs(p))
+          await this.sandbox.fs.stat(this.abs(p))
           return true
         } catch {
           return false
@@ -302,8 +297,8 @@ export class DaytonaHandle implements SandboxHandle {
     const body = Object.entries(env)
       .map(([key, value]) => `${key}=${q(value)}`)
       .join('\n')
-    await this.sandbox.fs.createFolder(this.workdir, '755')
-    await this.sandbox.fs.uploadFile(Buffer.from(`${body}\n`, 'utf8'), path)
+    await this.sandbox.fs.mkdir(this.workdir, { mode: '755' })
+    await this.sandbox.fs.writeBytes(path, Buffer.from(`${body}\n`, 'utf8'))
     return path
   }
 
@@ -314,16 +309,14 @@ export class DaytonaHandle implements SandboxHandle {
         const path = this.abs(dir ?? this.workdir)
         const parent = path.replace(/\/[^/]*$/, '') || '/'
         if (this.sandbox.fs) {
-          await this.sandbox.fs.createFolder(parent, '755')
+          await this.sandbox.fs.mkdir(parent, { mode: '755' })
         }
-        await this.sandbox.git.clone(
-          url,
+        await this.sandbox.git.clone(url, {
           path,
-          ref,
-          undefined,
-          auth?.username,
-          auth?.token,
-        )
+          ...(ref !== undefined ? { branch: ref } : {}),
+          ...(auth?.username !== undefined ? { username: auth.username } : {}),
+          ...(auth?.token !== undefined ? { password: auth.token } : {}),
+        })
       },
       status: async (dir) => {
         const status = await this.sandbox.git.status(repoPath(dir))
@@ -333,12 +326,10 @@ export class DaytonaHandle implements SandboxHandle {
         await this.sandbox.git.add(repoPath(dir), paths)
       },
       commit: async (message, dir) => {
-        await this.sandbox.git.commit(
-          repoPath(dir),
-          message,
-          'tanstack-ai',
-          'sandbox@tanstack.ai',
-        )
+        await this.sandbox.git.commit(repoPath(dir), message, {
+          author: 'tanstack-ai',
+          email: 'sandbox@tanstack.ai',
+        })
       },
       push: async (dir) => {
         await this.sandbox.git.push(repoPath(dir))
@@ -359,17 +350,16 @@ export class DaytonaHandle implements SandboxHandle {
   ): Promise<ExecResult> {
     const cwd = opts?.cwd ? this.abs(opts.cwd) : this.workdir
     const env = this.mergedEnv(opts?.env)
-    const response = await this.sandbox.process.executeCommand(
-      command,
+    const response = await this.sandbox.process.run(command, {
       cwd,
-      Object.keys(env).length > 0 ? env : undefined,
-    )
+      ...(Object.keys(env).length > 0 ? { env } : {}),
+    })
     return {
-      // Daytona returns a single combined output string; there is no separate
-      // stderr channel for blocking exec.
-      stdout: response.result,
+      // `output` is stdout and stderr in log order. stderr stays empty so
+      // that combined text is not also returned on the stderr channel.
+      stdout: response.output,
       stderr: '',
-      exitCode: response.exitCode,
+      exitCode: response.exitCode ?? 1,
     }
   }
 
@@ -377,9 +367,6 @@ export class DaytonaHandle implements SandboxHandle {
     command: string,
     opts?: ProcessOptions,
   ): Promise<SpawnHandle> {
-    const sessionId = `tanstack-ai-spawn-${randomUUID()}`
-    await this.sandbox.process.createSession(sessionId)
-
     const cwd = opts?.cwd ? this.abs(opts.cwd) : this.workdir
     const env = this.mergedEnv(opts?.env)
     const envFile =
@@ -389,59 +376,53 @@ export class DaytonaHandle implements SandboxHandle {
     const wrapped = envFile
       ? `set -a; . ${q(envFile)}; set +a; cd ${q(cwd)} && ${command}`
       : `cd ${q(cwd)} && ${command}`
-    const started = await this.sandbox.process.executeSessionCommand(
-      sessionId,
-      { command: wrapped, runAsync: true },
-    )
-    const cmdId = started.cmdId
-    if (!cmdId) {
-      await this.sandbox.process.deleteSession(sessionId).catch(() => {})
-      throw new Error('daytona: session command did not return a cmdId')
-    }
+    const session = await this.sandbox.process.createSession()
+    const started = await session.start(wrapped, { stdin: 'open' })
 
     const stdoutQ = new AsyncChunkQueue()
     const stderrQ = new AsyncChunkQueue()
     let exitCode = 0
 
-    // `kill()` and the caller's signal both feed this controller; its
-    // `signal.aborted` flag stops the wait. The remote command is not killed.
+    // `kill()` and the caller's signal both feed this controller. Aborting
+    // `wait` stops the client. It does not signal the remote command.
     const controller = new AbortController()
     const onAbort = (): void => controller.abort()
     opts?.signal?.addEventListener('abort', onAbort, { once: true })
 
-    // Stream logs over the WebSocket form. Still poll command status so
-    // `kill()` can stop the client wait without waiting for the stream.
-    // Keep the promise so we can drain trailing chunks and so a dropped
-    // socket cannot become an unhandled rejection.
-    const logStream = this.sandbox.process
-      .getSessionCommandLogs(
-        sessionId,
-        cmdId,
-        (chunk) => stdoutQ.push(chunk),
-        (chunk) => stderrQ.push(chunk),
-      )
-      .catch(() => undefined)
+    // Follow logs while `wait` runs, so `kill()` can stop the client wait
+    // without waiting for the stream. Keep the promise so we can drain
+    // trailing chunks and so a dropped socket cannot become an unhandled
+    // rejection.
+    const logStream = (async (): Promise<void> => {
+      try {
+        for await (const event of started.streamLogs()) {
+          if (event.type !== 'log') continue
+          if (event.frame.channel === 'stderr') stderrQ.push(event.frame.data)
+          else if (
+            event.frame.channel === 'stdout' ||
+            event.frame.channel === 'pty'
+          ) {
+            stdoutQ.push(event.frame.data)
+          }
+        }
+      } catch {
+        // A dropped socket must not fail the spawn. `wait` still settles.
+      }
+    })()
 
     const pump = (async (): Promise<void> => {
       try {
-        while (!controller.signal.aborted) {
-          const cmd = await this.sandbox.process.getSessionCommand(
-            sessionId,
-            cmdId,
-          )
-          if (cmd.exitCode !== undefined) {
-            exitCode = cmd.exitCode
-            break
-          }
-          await sleep(400)
-        }
+        const result = await started.wait({ signal: controller.signal })
+        if (result.exitCode !== undefined) exitCode = result.exitCode
+      } catch (error) {
+        if (!controller.signal.aborted) throw error
       } finally {
         opts?.signal?.removeEventListener('abort', onAbort)
         // Let the log stream finish so trailing output is not dropped.
         await Promise.race([logStream, sleep(1000)])
         stdoutQ.end()
         stderrQ.end()
-        await this.sandbox.process.deleteSession(sessionId).catch(() => {})
+        await session.delete().catch(() => {})
       }
     })()
     // A caller that never calls `wait()` (a background Xvfb, say) must not
@@ -454,8 +435,7 @@ export class DaytonaHandle implements SandboxHandle {
       stdout: stdoutQ,
       stderr: stderrQ,
       stdin: {
-        write: (data) =>
-          this.sandbox.process.sendSessionCommandInput(sessionId, cmdId, data),
+        write: (data) => started.writeStdin(data),
         end: () => Promise.resolve(),
       },
       wait: async () => {
@@ -470,37 +450,27 @@ export class DaytonaHandle implements SandboxHandle {
   }
 
   private async connectPort(port: number): Promise<SandboxChannel> {
-    const link = await this.sandbox.getPreviewLink(port)
-    if (!link.token) {
+    const link = await this.sandbox.ports.previewLink(port)
+    if (link.token === '') {
       return { url: link.url }
     }
 
-    // Standard preview URLs need `x-daytona-preview-token` on every request —
-    // browsers cannot send that when the user clicks a link. Mint a signed URL
+    // Standard preview URLs need `x-daytona-preview-token` on every request.
+    // Browsers cannot send that when the user clicks a link. Mint a signed URL
     // (token embedded in the hostname) so preview links open without custom headers.
     // Signed and standard tokens are not interchangeable; do not attach the
     // standard token as headers when returning a signed URL.
-    const signed = await this.sandbox.getSignedPreviewUrl(port, 3600)
+    const signed = await this.sandbox.ports.signedPreviewLink(port, {
+      expiresInSeconds: 3600,
+    })
     return { url: signed.url, token: signed.token }
   }
 
   async snapshot(label?: string): Promise<SnapshotRef> {
-    // Daytona container snapshots are cold: the sandbox must be stopped.
-    // Hyphen-only names match Daytona's snapshot identifier rules.
+    // `createSnapshot` captures a running Linux sandbox. Hyphen-only names
+    // match Daytona's snapshot identifier rules.
     const name = `tanstack-ai-sandbox-snapshot-${this.id.slice(0, 12)}-${label ?? 'snap'}`
-    await this.sandbox.stop()
-    try {
-      await this.sandbox._experimental_createSnapshot(name)
-    } catch (error) {
-      try {
-        await this.sandbox.start()
-      } catch {
-        // Keep the snapshot error. A failed start must not hide it.
-      }
-      throw error
-    }
-    // `ensure()` still needs a live handle after a successful snapshot.
-    await this.sandbox.start()
+    await this.sandbox.createSnapshot(name)
     return { id: name, ...(label !== undefined ? { label } : {}) }
   }
 

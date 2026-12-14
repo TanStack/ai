@@ -33,5 +33,6 @@ export {
 export {
   createAzureOpenAIClient,
   createOpenAIClient,
+  type ClientOptions,
   type OpenAIClientLike,
 } from './client/index'

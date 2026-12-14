@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
-import { Daytona, DaytonaConflictError } from '@daytona/sdk'
+import { Daytona, type DaytonaV2Client } from '@daytona/sdk'
+import { ConflictError, DISABLED } from '@daytona/sdk/v2'
 import { DAYTONA_CAPS, DaytonaHandle } from './handle'
 import type {
-  CreateSandboxFromSnapshotParams,
-  DaytonaConfig,
-} from '@daytona/sdk'
+  CreateSandboxFromSnapshotOptions,
+  CreateSandboxOptions,
+  LifecyclePolicyOptions,
+  Sandbox,
+  SandboxSecretAttachment,
+} from '@daytona/sdk/v2'
 import type {
   SandboxCapabilities,
   SandboxCreateInput,
@@ -21,14 +25,20 @@ export interface DaytonaSandboxConfig {
    * SDK) when omitted.
    */
   apiKey?: string
-  /** Daytona API URL override (defaults to the SDK default / `DAYTONA_API_URL`). */
+  /**
+   * Daytona API URL override. SDK 2 reads `DAYTONA_V2_API_URL` (there is no
+   * `apiUrl` field). Set only for the client constructor, then restored.
+   */
   apiUrl?: string
-  /** Target region for created sandboxes (e.g. `eu`, `us`). */
+  /** Region for created sandboxes (e.g. `eu`, `us`). Sent as `region` on create. */
   target?: string
-  /** Snapshot/image to create the sandbox from (forwarded to `daytona.create`). */
+  /** Snapshot to create the sandbox from (`daytona.createFromSnapshot`). */
   snapshot?: string
-  /** Language preset for created sandboxes. Defaults to `typescript`. */
-  language?: CreateSandboxFromSnapshotParams['language']
+  /**
+   * Code-toolbox language label for created sandboxes. Defaults to
+   * `typescript`. One of `python`, `typescript`, `javascript`.
+   */
+  language?: string
   /**
    * Working directory inside the sandbox. The `/workspace` virtual root maps
    * here. Defaults to `/home/daytona/workspace`.
@@ -63,20 +73,60 @@ function daytonaOrgSecretName(envKey: string, value: string): string {
   return `tanstack_${body}_${hash}`
 }
 
+/** SDK 2 defines this on `Sandbox`, but `@daytona/sdk/v2` does not re-export it. */
+const CODE_TOOLBOX_LANGUAGE_LABEL = 'code-toolbox-language'
+
+const TOOLBOX_LANGUAGES = ['python', 'typescript', 'javascript'] as const
+
+type ToolboxLanguage = (typeof TOOLBOX_LANGUAGES)[number]
+
+function toolboxLanguage(language: string | undefined): ToolboxLanguage {
+  const value = language ?? 'typescript'
+  if (
+    value === 'python' ||
+    value === 'typescript' ||
+    value === 'javascript'
+  ) {
+    return value
+  }
+  throw new Error(
+    `Invalid ${CODE_TOOLBOX_LANGUAGE_LABEL}: ${value}. Supported languages: ${TOOLBOX_LANGUAGES.join(', ')}`,
+  )
+}
+
 function isConflictError(error: unknown): boolean {
-  return error instanceof DaytonaConflictError
+  return error instanceof ConflictError
+}
+
+/**
+ * SDK 2 has no client `apiUrl`. It reads `DAYTONA_V2_API_URL` while the
+ * client is constructed.
+ */
+function createDaytonaClient(config: DaytonaSandboxConfig): DaytonaV2Client {
+  const previous = process.env.DAYTONA_V2_API_URL
+  if (config.apiUrl !== undefined) {
+    process.env.DAYTONA_V2_API_URL = config.apiUrl
+  }
+  try {
+    const root = new Daytona(
+      config.apiKey !== undefined ? { apiKey: config.apiKey } : {},
+    )
+    // `.v2` builds the client, which reads `DAYTONA_V2_API_URL` at that moment.
+    return root.v2
+  } finally {
+    if (config.apiUrl !== undefined) {
+      if (previous === undefined) delete process.env.DAYTONA_V2_API_URL
+      else process.env.DAYTONA_V2_API_URL = previous
+    }
+  }
 }
 
 class DaytonaProvider implements SandboxProvider {
   readonly name = 'daytona'
-  private readonly daytona: Daytona
+  private readonly daytona: DaytonaV2Client
 
   constructor(private readonly config: DaytonaSandboxConfig) {
-    const daytonaConfig: DaytonaConfig = {}
-    if (config.apiKey !== undefined) daytonaConfig.apiKey = config.apiKey
-    if (config.apiUrl !== undefined) daytonaConfig.apiUrl = config.apiUrl
-    if (config.target !== undefined) daytonaConfig.target = config.target
-    this.daytona = new Daytona(daytonaConfig)
+    this.daytona = createDaytonaClient(config)
   }
 
   capabilities(): SandboxCapabilities {
@@ -89,13 +139,13 @@ class DaytonaProvider implements SandboxProvider {
 
   /**
    * A fresh Daytona sandbox has no workdir yet. Create it with the sandbox's
-   * DEFAULT cwd (the home dir) — `executeCommand` with a not-yet-existing
-   * `cwd` fails inside the toolbox ("fork/exec …: no such file or directory"),
-   * so we must NOT route this through the handle (which runs every command in
+   * DEFAULT cwd (the home dir). `process.run` with a not-yet-existing `cwd`
+   * fails inside the toolbox ("fork/exec …: no such file or directory"), so
+   * we must NOT route this through the handle (which runs every command in
    * `workdir`). After this, every cwd-bound command works.
    */
   private async wrapCreated(
-    sandbox: Awaited<ReturnType<Daytona['create']>>,
+    sandbox: Sandbox,
     applyEnvSet: boolean,
     signal: AbortSignal | undefined,
   ): Promise<SandboxHandle> {
@@ -107,33 +157,88 @@ class DaytonaProvider implements SandboxProvider {
       signal.throwIfAborted()
     }
     await deleteIfAborted()
-    await sandbox.process.executeCommand(`mkdir -p ${shQuote(this.workdir)}`)
+    await sandbox.process.run(`mkdir -p ${shQuote(this.workdir)}`)
     // The abort can also come while the workdir is made.
     await deleteIfAborted()
     return new DaytonaHandle({ sandbox, workdir: this.workdir, applyEnvSet })
   }
 
-  private createParams(input: {
-    snapshot?: string
+  /**
+   * Minutes of idle time before stop. `0` clears the idle pair. Ephemeral
+   * sandboxes delete on that idle interval instead of stopping (SDK 2 has no
+   * delete-on-stop flag). Omitted interval with `ephemeral` uses Daytona's
+   * old 15 minute default.
+   */
+  private lifecyclePolicy(): LifecyclePolicyOptions | undefined {
+    const { autoStopInterval, ephemeral } = this.config
+    if (autoStopInterval === undefined && ephemeral !== true) return undefined
+    if (autoStopInterval === 0) return { idleExpirySeconds: DISABLED }
+    const minutes = autoStopInterval ?? 15
+    return {
+      idleExpirySeconds: minutes * 60,
+      onIdleTimeout: ephemeral === true ? 'delete' : 'stop',
+    }
+  }
+
+  private secretAttachments(
+    secrets: Record<string, string> | undefined,
+  ): readonly SandboxSecretAttachment[] | undefined {
+    if (secrets === undefined) return undefined
+    return Object.entries(secrets).map(([env, name]) => ({ name, env }))
+  }
+
+  private createOptions(input: {
     id?: string
     policy?: SandboxCreateInput['policy']
     secrets?: Record<string, string>
-  }): CreateSandboxFromSnapshotParams {
+  }): CreateSandboxOptions {
+    const lifecyclePolicy = this.lifecyclePolicy()
+    const secrets = this.secretAttachments(input.secrets)
     return {
-      language: this.config.language ?? 'typescript',
-      ...(input.snapshot !== undefined ? { snapshot: input.snapshot } : {}),
+      labels: {
+        [CODE_TOOLBOX_LANGUAGE_LABEL]: toolboxLanguage(this.config.language),
+      },
       ...(input.id !== undefined ? { name: input.id } : {}),
-      ...(this.config.autoStopInterval !== undefined
-        ? { autoStopInterval: this.config.autoStopInterval }
+      ...(this.config.target !== undefined
+        ? { region: this.config.target }
         : {}),
-      ...(this.config.ephemeral !== undefined
-        ? { ephemeral: this.config.ephemeral }
-        : {}),
+      ...(lifecyclePolicy !== undefined ? { lifecyclePolicy } : {}),
       ...(input.policy?.capabilities?.network === 'deny'
-        ? { networkBlockAll: true }
+        ? { networkPolicy: { blockAll: true } }
         : {}),
-      ...(input.secrets !== undefined ? { secrets: input.secrets } : {}),
+      ...(secrets !== undefined ? { secrets } : {}),
     }
+  }
+
+  /**
+   * `createFromSnapshot` does not take secrets or a network policy. Attach
+   * them after the sandbox exists. `create` takes both on the request.
+   */
+  private async openSandbox(
+    snapshot: string | undefined,
+    options: CreateSandboxOptions,
+  ): Promise<Sandbox> {
+    if (snapshot === undefined) return this.daytona.create(options)
+    const base: CreateSandboxFromSnapshotOptions = {
+      ...(options.name !== undefined ? { name: options.name } : {}),
+      ...(options.labels !== undefined ? { labels: options.labels } : {}),
+      ...(options.lifecyclePolicy != null
+        ? { lifecyclePolicy: options.lifecyclePolicy }
+        : {}),
+      ...(options.region !== undefined ? { region: options.region } : {}),
+    }
+    const sandbox = await this.daytona.createFromSnapshot(snapshot, base)
+    if (options.networkPolicy != null) {
+      const current = await sandbox.getNetworkPolicy()
+      await sandbox.updateNetworkPolicy(options.networkPolicy, {
+        ifMatch: current.etag,
+      })
+    }
+    if (options.secrets !== undefined) {
+      const current = await sandbox.getSecrets()
+      await sandbox.replaceSecrets(options.secrets, { ifMatch: current.etag })
+    }
+    return sandbox
   }
 
   /**
@@ -150,9 +255,8 @@ class DaytonaProvider implements SandboxProvider {
       if (value === '') continue
       const name = daytonaOrgSecretName(key, value)
       try {
-        await this.daytona.secret.create({
-          name,
-          value,
+        await this.daytona.secrets.set(name, value, {
+          allowedDomains: ['*'],
           description: 'TanStack AI workspace secret',
         })
       } catch (error) {
@@ -165,9 +269,9 @@ class DaytonaProvider implements SandboxProvider {
 
   async create(input: SandboxCreateInput): Promise<SandboxHandle> {
     const secrets = await this.ensureOrgSecrets(input.env)
-    const sandbox = await this.daytona.create(
-      this.createParams({
-        snapshot: this.config.snapshot,
+    const sandbox = await this.openSandbox(
+      this.config.snapshot,
+      this.createOptions({
         id: input.id,
         policy: input.policy,
         ...(secrets !== undefined ? { secrets } : {}),
@@ -180,9 +284,9 @@ class DaytonaProvider implements SandboxProvider {
 
   async restoreSnapshot(input: SandboxRestoreInput): Promise<SandboxHandle> {
     const secrets = await this.ensureOrgSecrets(input.env)
-    const sandbox = await this.daytona.create(
-      this.createParams({
-        snapshot: input.snapshotId,
+    const sandbox = await this.openSandbox(
+      input.snapshotId,
+      this.createOptions({
         policy: input.policy,
         ...(secrets !== undefined ? { secrets } : {}),
       }),
@@ -195,7 +299,7 @@ class DaytonaProvider implements SandboxProvider {
       const sandbox = await this.daytona.get(input.id)
       // Idle sandboxes auto-stop. get() still returns them, but exec fails
       // until they are started again.
-      if (sandbox.state === 'stopped' || sandbox.state === 'archived') {
+      if (sandbox.state === 'stopped' || sandbox.state === 'paused') {
         await sandbox.start()
       }
       // Secrets mounted at create stay in the sandbox env as placeholders.

@@ -158,7 +158,7 @@ const chatResponse = {
     prompt_tokens: 100,
     total_tokens: 105,
     prompt_audio_seconds: 3,
-    prompt_tokens_details: { cached_tokens: 40 },
+    prompt_tokens_details: { cached_tokens: 40, audio_tokens: 0 },
     num_cached_tokens: 40,
   },
   choices: [

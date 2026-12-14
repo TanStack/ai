@@ -44,6 +44,7 @@ import type { SDKOptions } from '@openrouter/sdk'
 import type { ResponsesFunctionTool } from '../internal/responses-tool-converter'
 import type {
   ContentPartAddedEventPart,
+  EasyInputMessageContentUnion1,
   FunctionCallOutputItemOutputUnion1,
   InputsUnion,
   OpenResponsesResult,
@@ -85,8 +86,8 @@ import type {
  *  the convertMessagesToInput logic narrow to the per-item discriminated
  *  union so a TS rename surfaces here. */
 type InputsItem = Extract<InputsUnion, ReadonlyArray<unknown>>[number]
-/** ResponsesRequest input content part shape (per-content-part discriminated union). */
-type ResponsesInputContent = unknown
+/** EasyInputMessage content part (`input_text` / image / file / audio / video). */
+type ResponsesInputContent = EasyInputMessageContentUnion1
 
 interface StreamedFunctionCallMetadata {
   callId: string

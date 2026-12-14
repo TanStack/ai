@@ -475,10 +475,10 @@ function generateContentConfigToWire(
   rejectVertexOnly(config, [
     'routingConfig',
     'modelSelectionConfig',
-    'labels',
     'audioTimestamp',
     'modelArmorConfig',
   ])
+  if (config.labels != null) body.labels = config.labels
   if (config.systemInstruction != null) {
     body.systemInstruction = contentToWire(tContent(config.systemInstruction))
   }
@@ -551,6 +551,7 @@ export type WireContentResponse = Omit<GeminiContentResponse, 'candidates'> & {
 function candidateFromWire(candidate: WireCandidate) {
   const to: Candidate = pick(candidate, [
     'content',
+    'finishMessage',
     'tokenCount',
     'finishReason',
     'groundingMetadata',
@@ -559,6 +560,7 @@ function candidateFromWire(candidate: WireCandidate) {
     'logprobsResult',
     'safetyRatings',
     'urlContextMetadata',
+    'continuationToken',
   ])
   const citations = candidate.citationMetadata
   if (citations != null) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { createElement } from 'remix/ui'
-import { render } from 'remix/ui/test'
+import { createElement } from 'remix/component'
+import { render } from 'remix/component/test'
 import { createChat } from '../src/create-chat.ts'
 import { createChatHook } from '../src/chat-ui/create-chat-hook.ts'
 import { createChatUI } from '../src/chat-ui/create-ui.tsx'
@@ -12,7 +12,7 @@ import type {
 } from '../src/chat-ui/create-ui.tsx'
 import type { ActivityProps } from '../src/ui.ts'
 import type { ActivityTypeDefinition } from '@tanstack/ai/client'
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import type { UIMessage } from '../src/types.ts'
 
 const weatherMessage: UIMessage = {

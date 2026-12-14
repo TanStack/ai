@@ -268,17 +268,10 @@ function createFetchClient(options: GoogleGenAIOptions, apiKey: string) {
         if (body.metadata != null) result.metadata = body.metadata
         return result
       },
-      async generateVideos(params) {
-        const { generateVideosToWire, videosOperationFromWire } =
-          await import('./videos')
-        const response = await send(
-          'POST',
-          `${tModel(params.model)}:predictLongRunning`,
-          generateVideosToWire(params),
-          params.config,
+      async generateVideos() {
+        throw new Error(
+          'This method is only supported by the Gemini Enterprise Agent Platform (previously known as Vertex AI).',
         )
-        const body: WireVideosOperation = await response.json()
-        return videosOperationFromWire(body)
       },
     },
     operations: {

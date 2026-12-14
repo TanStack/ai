@@ -1,4 +1,4 @@
-import type { ndJsonStream } from '@agentclientprotocol/sdk'
+import type { ndJsonStream } from '@agentclientprotocol/sdk/unstable'
 import type { SpawnHandle } from '@tanstack/ai-sandbox'
 
 /** How JSON-RPC messages are framed on the wire. */
@@ -18,7 +18,7 @@ export interface AcpByteTransport {
   kill: () => Promise<void>
 }
 
-/** Parsed JSON-RPC object streams passed to {@link ClientSideConnection}. */
+/** Parsed JSON-RPC object streams passed to `client().connect`. */
 export type AcpJsonRpcStream = ReturnType<typeof ndJsonStream>
 
 export type AcpSessionTransport =

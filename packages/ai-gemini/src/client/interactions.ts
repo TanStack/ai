@@ -46,8 +46,6 @@ export type InteractionResult<P> = 'stream' extends keyof P
       : AsyncIterable<InteractionSSEEvent> | GeminiInteraction
   : GeminiInteraction
 
-// The `Api-Revision` header the SDK sends.
-const API_REVISION = '2026-05-20'
 // ponytail: the SDK has no client timeout here; this is the largest delay
 // `setTimeout` accepts.
 const NO_TIMEOUT = 2 ** 31 - 1
@@ -110,6 +108,20 @@ export class InteractionsApiError extends Error {
         : (ERROR_NAMES[status] ??
           (status >= 500 ? 'InternalServerError' : 'APIError'))
   }
+}
+
+// One hop: the server's `continuation_ids`, then this interaction's id.
+function continuationIds(interaction: Record<string, unknown>) {
+  const ids: Array<string> = []
+  if (Array.isArray(interaction.continuation_ids)) {
+    for (const id of interaction.continuation_ids) {
+      if (typeof id === 'string' && id !== '') ids.push(id)
+    }
+  }
+  if (typeof interaction.id === 'string' && interaction.id !== '') {
+    ids.push(interaction.id)
+  }
+  return [...new Set(ids)]
 }
 
 // Port of `normalizeInteractionShape` + `addOutputProperties`.
@@ -199,10 +211,9 @@ export function createInteractions(client: {
   const http = createHttpClient({
     baseURL: (httpOptions.baseUrl ?? '').replace(/\/+$/, ''),
     fetch: httpOptions.fetch,
-    // The SDK sends its own default headers here, not `httpOptions.headers`.
     headers: {
       'Content-Type': 'application/json',
-      'Api-Revision': API_REVISION,
+      ...httpOptions.headers,
       'x-goog-api-key': apiKey,
     },
     // The SDK default: 4 retries, exponential backoff from 0.5 s to 8 s.
@@ -256,8 +267,23 @@ export function createInteractions(client: {
         },
         body.stream === true,
       )
-      // ponytail: `send` returns the shape that `stream` selects.
-      return result as InteractionResult<P>
+      // The SDK's default automatic continuation records every hop id, including
+      // a single completed hop. Background and agent creates do not.
+      const field = (key: string) => Reflect.get(params, key)
+      if (
+        field('stream') === true ||
+        field('background') === true ||
+        field('agent') != null ||
+        field('agent_config') != null ||
+        field('automatic_continuation') === false ||
+        !isPlainObject(result)
+      ) {
+        return result as InteractionResult<P>
+      }
+      return {
+        ...result,
+        continuation_ids: continuationIds(result),
+      } as InteractionResult<P>
     },
 
     /** Gets an interaction by id. */

@@ -49,7 +49,7 @@ const daytona = daytonaSandbox({
 Hand the provider to a sandboxed run the same way as any other; see the [sandbox docs](https://tanstack.com/ai/latest/docs/sandbox/overview) for the surrounding wiring.
 
 - **Auth / env:** needs `DAYTONA_API_KEY`. Harness credentials go in workspace secrets; Daytona stores each value as an organization Secret and substitutes it on outbound HTTPS requests, so the real value never appears in the create record, the dashboard, or a command string.
-- **Snapshot / resume:** point-in-time snapshots after setup, and resume starts a `stopped` or `archived` sandbox before returning the handle.
+- **Snapshot / resume:** point-in-time snapshots after setup, and resume starts a `stopped` or `paused` sandbox before returning the handle.
 - **Bridge:** it is a remote VM, so bridged tools need the tunnel in local dev.
 
 ## Documentation

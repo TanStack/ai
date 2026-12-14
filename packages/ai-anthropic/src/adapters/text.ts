@@ -87,6 +87,8 @@ import type {
   BetaMessageParam,
   BetaPlainTextSource,
   BetaRequestDocumentBlock,
+  BetaRequestToolAdditionBlock,
+  BetaRequestToolRemovalBlock,
   BetaTextBlockParam,
   BetaTool,
   BetaURLImageSource,
@@ -126,6 +128,12 @@ import type {
 } from '../utils/client'
 import type { ComputerUseSingleToolConfig } from '../tools/computer-use-tool'
 import type { AnthropicClient } from '../client/index'
+
+/** Blocks a `role: "system"` message may carry. */
+type BetaSystemContentBlock =
+  | BetaTextBlockParam
+  | BetaRequestToolAdditionBlock
+  | BetaRequestToolRemovalBlock
 
 /**
  * The block type carried by an Anthropic provider-executed (server) tool's
@@ -1507,20 +1515,23 @@ export class AnthropicTextAdapter<
       )
     const systemMessages = new Map<number, BetaMessageParam>()
     for (const [before, change] of split.at) {
-      const content: Array<BetaContentBlockParam> = [
+      // System messages only accept text and tool-change blocks.
+      const content: Array<BetaSystemContentBlock> = [
         ...(channels.systemPrompts
           ? change.systemPrompts.map(
-              (p): TextBlockParam => ({
+              (p): BetaSystemContentBlock => ({
                 type: 'text',
                 text: p.content,
               }),
             )
           : []),
         ...(toolMode
-          ? change.tools.map((tool) => ({
-              type: 'tool_addition' as const,
-              tool: { type: 'tool_reference' as const, name: tool.name },
-            }))
+          ? change.tools.map(
+              (tool): BetaSystemContentBlock => ({
+                type: 'tool_addition',
+                tool: { type: 'tool_reference', name: tool.name },
+              }),
+            )
           : []),
       ]
       if (content.length === 0) continue
