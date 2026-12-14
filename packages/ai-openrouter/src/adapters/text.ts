@@ -907,7 +907,6 @@ export class OpenRouterTextAdapter<
 
     // Reasoning lifecycle (driven by inline reasoning extraction below).
     let reasoningMessageId: string | undefined
-    let hasClosedReasoning = false
     // Track whether ANY tool call lifecycle was actually completed across the
     // entire stream. Lets us downgrade a `tool_calls` finishReason to `stop`
     // when the upstream signalled tool calls but never produced a complete
@@ -1043,8 +1042,7 @@ export class OpenRouterTextAdapter<
         if (deltaContent) {
           // Close reasoning before text starts so consumers see a clean
           // REASONING_END before any TEXT_MESSAGE_START.
-          if (reasoningMessageId && !hasClosedReasoning) {
-            hasClosedReasoning = true
+          if (reasoningMessageId) {
             yield {
               type: EventType.REASONING_MESSAGE_END,
               messageId: reasoningMessageId,
@@ -1057,6 +1055,7 @@ export class OpenRouterTextAdapter<
               model: chunk.model || options.model,
               timestamp: Date.now(),
             }
+            reasoningMessageId = undefined
           }
 
           // Emit TEXT_MESSAGE_START on first text content
@@ -1272,8 +1271,7 @@ export class OpenRouterTextAdapter<
 
         // Close any reasoning lifecycle that text never closed (no text
         // content arrived, or the stream cut off before text started).
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
+        if (reasoningMessageId) {
           yield {
             type: EventType.REASONING_MESSAGE_END,
             messageId: reasoningMessageId,
@@ -1286,6 +1284,7 @@ export class OpenRouterTextAdapter<
             model: lastModel || options.model,
             timestamp: Date.now(),
           }
+          reasoningMessageId = undefined
         }
 
         // An unknown finishReason must not end the run as a success.

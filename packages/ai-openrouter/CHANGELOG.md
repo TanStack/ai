@@ -1,5 +1,22 @@
 # @tanstack/ai-openrouter
 
+## 1.3.0
+
+### Minor Changes
+
+- [#2359](https://github.com/TanStack/ai/pull/2359) [`fe08bc6`](https://github.com/TanStack/ai/commit/fe08bc6b761b89f3f1e7c6a391ed6e5e34a7c11b) - Add OpenRouter text embeddings with provider routing, custom dimensions, cancellation, and usage cost metadata.
+
+### Patch Changes
+
+- [#2436](https://github.com/TanStack/ai/pull/2436) [`a5525ff`](https://github.com/TanStack/ai/commit/a5525ff84d429f35bb04282ac4e3a7b0da1c90cd) - Strict Responses tools strip the null that the model sends for an optional root property named `__proto__` again.
+
+- [#2307](https://github.com/TanStack/ai/pull/2307) [`cf1ee9d`](https://github.com/TanStack/ai/commit/cf1ee9d2efd67233daa39a32b7a559447e6b10f2) - Strict structured output and Responses function tools convert object schemas inside `$defs` and `definitions`. Optional fields there become required and nullable, and an optional `$ref` (including zod's `allOf: [{ $ref }]` form) gets a null alternative so a recursive schema can end. Tool arguments drop only those synthesized nulls.
+
+- [#2192](https://github.com/TanStack/ai/pull/2192) [`8b295ed`](https://github.com/TanStack/ai/commit/8b295edeac2b9245fb1f234895ec7ca5938a4af7) - `timeoutMs` now applies when the caller also passes an abort signal. Before, the signal turned the timeout off. The timeout also ends a streamed response that is still open. A timeout or a caller abort now stops the retries at once, with or without a caller signal. Before, a timeout was retried.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
 ## 1.2.0
 
 ### Minor Changes

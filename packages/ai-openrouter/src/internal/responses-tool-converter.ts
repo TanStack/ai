@@ -88,6 +88,24 @@ function pointerToken(name: string): string {
   return name.replace(/~/g, '~0').replace(/\//g, '~1')
 }
 
+/**
+ * Copy own keys onto `target`, including a key named `__proto__`.
+ * `Object.assign` would set the prototype instead of defining that key.
+ */
+function assignOwnProperties(
+  target: Record<string, NullWideningMap>,
+  source: Record<string, NullWideningMap>,
+): void {
+  for (const [key, value] of Object.entries(source)) {
+    Object.defineProperty(target, key, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value,
+    })
+  }
+}
+
 type DefinitionMaps = Map<string, NullWideningMap>
 
 /**
@@ -128,7 +146,9 @@ function definitionMaps(
   for (const slot of slots) {
     const filled = diffNullWidening(slot.originalDef, slot.wireDef, maps)
     if (!filled) continue
-    if (filled.properties) Object.assign(slot.properties, filled.properties)
+    if (filled.properties) {
+      assignOwnProperties(slot.properties, filled.properties)
+    }
     if (filled.items) slot.map.items = filled.items
     if (filled.widened) slot.map.widened = true
   }
@@ -217,10 +237,7 @@ function diffNullWidening(
   const rootProperties = rootMap.properties
   if (rootProperties && built?.properties) {
     // Define, not assign: assigning `__proto__` sets the prototype.
-    Object.defineProperties(
-      rootProperties,
-      Object.getOwnPropertyDescriptors(built.properties),
-    )
+    assignOwnProperties(rootProperties, built.properties)
   }
   if (built?.items) rootMap.items = built.items
   if (built?.widened) rootMap.widened = true

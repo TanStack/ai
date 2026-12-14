@@ -186,6 +186,86 @@ const ollama = openaiCompatible({
 
 Ollama also has a dedicated adapter, [`@tanstack/ai-ollama`](./ollama), for its native API. If you want the OpenAI-compatible surface of Ollama, use `openaiCompatible`.
 
+## Text embeddings
+
+Call `openaiCompatibleEmbedding` with the embedding model ID from your server. It sends text to `POST {baseURL}/embeddings`.
+
+For example, load an embedding model in LM Studio, then run this on your server:
+
+```typescript
+import { embed } from "@tanstack/ai";
+import { openaiCompatibleEmbedding } from "@tanstack/ai-openai/compatible";
+
+const result = await embed({
+  adapter: openaiCompatibleEmbedding("custom-embedding-model", {
+    name: "lmstudio",
+    baseURL: "http://localhost:1234/v1",
+    apiKey: "local",
+  }),
+  input: ["Hello world", "TanStack AI"],
+});
+
+console.log(result.embeddings);
+```
+
+Replace `custom-embedding-model` with the ID of your loaded model. Each input produces one vector, in input order.
+
+- `input` accepts one string or an array of strings. Text parts also work.
+- `dimensions` requests a vector size from models that support it.
+- `modelOptions` passes provider-specific fields to the endpoint. The adapter controls `model`, `input`, and `encoding_format`.
+- The adapter configuration accepts `defaultHeaders`, `fetch`, and `defaultModelOptions`, like the text adapter.
+- `abortSignal` and `timeout` on `embed()` cancel the provider request.
+
+The adapter sends the entire batch in one request. Split large batches according to the limits of your provider.
+
+When the provider omits token usage, `result.usage` is absent. See [Embeddings](../embeddings) for the result format and middleware.
+
+## Transcription
+
+Call `generateTranscription()` with `openaiCompatibleTranscription` to send audio to `POST {baseURL}/audio/transcriptions`. The model ID can be any string that your server accepts.
+
+Run this on your server with an audio file:
+
+```typescript
+import { readFile } from "node:fs/promises";
+import { generateTranscription } from "@tanstack/ai";
+import { openaiCompatibleTranscription } from "@tanstack/ai-openai/compatible";
+
+const result = await generateTranscription({
+  adapter: openaiCompatibleTranscription("custom-transcription-model", {
+    name: "local-asr",
+    baseURL: "http://localhost:8000/v1",
+    apiKey: "local",
+  }),
+  audio: new File([await readFile("./recording.wav")], "recording.wav", {
+    type: "audio/wav",
+  }),
+  language: "en",
+  prompt: "Names: TanStack",
+  responseFormat: "verbose_json",
+  threadId: "recording-1",
+});
+
+console.log(result.text);
+console.log(result.segments);
+```
+
+Replace `custom-transcription-model` with your server's model ID.
+
+- `audio` accepts `ArrayBuffer`, `Uint8Array`, `Blob`, `File`, or a base64 string. Node.js `Buffer` also works.
+- A `File` keeps its name and MIME type. A `Blob` keeps its MIME type and gets a matching filename.
+- A base64 data URL supplies the MIME type. For a WAV recording, use a `File` with `type: "audio/wav"` or a data URL.
+- `modelOptions` forwards provider fields. Top-level options take precedence. The adapter controls `model` and `file` and omits the provider `stream` field.
+- Configuration accepts `defaultHeaders`, `fetch`, and `defaultModelOptions`. `abortSignal` and `timeout` on `generateTranscription()` cancel the request.
+
+Binary bytes and plain base64 use `audio/mpeg`. Data URLs must contain base64-encoded audio.
+
+`result.text` contains the transcript. The result includes `language`, `duration`, `segments`, and `words` when the server returns them. Without a response language, the result uses your requested language.
+
+Choose a `responseFormat` that your server supports. Text formats return their contents in `result.text`. With `stream: true`, the completed transcript arrives in one text delta.
+
+For a browser upload and the result fields, see [Transcription](../media/transcription).
+
 ## LiteLLM proxy
 
 [LiteLLM](https://github.com/BerriAI/litellm) is a self-hosted gateway. It gives one OpenAI Chat Completions endpoint for 100+ providers (OpenAI, Anthropic, Google, Azure, AWS Bedrock, Mistral, Groq, and more). Point `openaiCompatible` at your proxy (default `http://localhost:4000/v1`). Pick a provider with the `provider/model` names of LiteLLM:

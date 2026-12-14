@@ -161,9 +161,9 @@ export const loggedTools = workspaceTools({ root, backend: logged })
 
 Only `hostBackend` itself uses the `@vscode/ripgrep` binary. A wrapped backend uses `rg` on the `PATH`.
 
-## Run code after a read or a write
+## Run code after a read, a write, or a removal
 
-Another plugin can add code that runs after the tools read or write a file. Add a `WorkspaceHooks` item:
+Another plugin can add code that runs after the tools read, write, or remove a file. Add a `WorkspaceHooks` item:
 
 ```ts group=harness-coding-tools-backends
 import { definePlugin } from '@tanstack/ai-harness'
@@ -181,6 +181,9 @@ export const generatedFiles = definePlugin({
         afterWrite: async (path) => {
           console.log(`changed ${path}`)
         },
+        afterRemove: async (path) => {
+          console.log(`removed ${path}`)
+        },
       }),
     ],
   }),
@@ -189,7 +192,9 @@ export const generatedFiles = definePlugin({
 
 - `afterRead` gets the absolute path. The text that it gives is added after the lines that `read_file` shows.
 - `afterWrite` runs after `write_file`, `edit_file`, and `patch`.
-- A hook runs while the tool holds the lock on that path. A hook that throws fails the tool call.
+- `afterRemove` runs after `patch` deletes a file, and for the old path of a file that `patch` moves. The text that it gives is added to the result of `patch`.
+- `afterRead` runs while `read_file` holds the lock on that path. `beforeWrite`, `afterWrite`, and `afterRemove` run outside the lock, so another call can change the path before the hook runs.
+- A hook that throws fails the tool call: the model gets the error, not the list of changed files. `patch` still sends a `FileChanged` event for each file that differs from before the call.
 
 Add the plugin next to the tools: `plugins: () => [workspaceTools({ root }), generatedFiles]`.
 

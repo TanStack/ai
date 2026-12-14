@@ -146,7 +146,7 @@ import { provideSandboxRuntime } from './middleware/sandbox-runtime'
 import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
-import { MCPManager } from './mcp/manager'
+import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -221,6 +221,7 @@ import type {
   InterruptResolutionCollection,
   SandboxFileHookEvent,
   StructuredOutputMiddlewareConfig,
+  SubagentUsageInfo,
 } from './middleware/types'
 import { provideGenericInterruptDefinitionRegistry } from './middleware/generic-interrupts'
 import type { CheckCoverage } from './middleware/builder'
@@ -293,6 +294,8 @@ const MAX_MODEL_ERROR_RETRIES = 2
 
 /** Resume entries a subagent tool call owns. The parent run skips them. */
 const CHILD_RESUME_IDS = Symbol('tanstack.ai.childResumeIds')
+/** What the child runs of the last tool phase spent. The engine empties it. */
+const CHILD_USAGE = Symbol('tanstack.ai.childUsage')
 
 /**
  * A durable resume check that `withPersistence` leaves on the init config.
@@ -6681,11 +6684,57 @@ class TextEngine<
     void
   > {
     let pending = generator.next()
-    while (true) {
-      const next = yield* this.runWhileYielding(pending)
-      if (next.done) return next.value
-      yield* this.pipeThroughMiddleware(next.value)
-      pending = generator.next()
+    let toolFailed = false
+    try {
+      while (true) {
+        const next = yield* this.runWhileYielding(pending)
+        if (next.done) return next.value
+        yield* this.pipeThroughMiddleware(next.value)
+        pending = generator.next()
+      }
+    } catch (error) {
+      toolFailed = true
+      throw error
+    } finally {
+      if (toolFailed) {
+        try {
+          yield* this.drainSubagentUsage()
+        } catch {
+          // Keep the tool error as the thrown failure.
+        }
+      } else {
+        yield* this.drainSubagentUsage()
+      }
+    }
+  }
+
+  private async *drainSubagentUsage(): AsyncGenerator<StreamChunk, void, void> {
+    const childUsage = (
+      this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
+    )[CHILD_USAGE]
+    while (childUsage && childUsage.length > 0) {
+      const info = childUsage.shift()
+      if (!info) break
+      if (this.consumerStopped) {
+        await this.middlewareRunner.runOnSubagentUsage(this.middlewareCtx, info)
+      } else {
+        try {
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnSubagentUsage(this.middlewareCtx, info),
+          )
+        } finally {
+          if (this.consumerStopped) {
+            while (childUsage.length > 0) {
+              const rest = childUsage.shift()
+              if (!rest) break
+              await this.middlewareRunner.runOnSubagentUsage(
+                this.middlewareCtx,
+                rest,
+              )
+            }
+          }
+        }
+      }
     }
   }
 
@@ -7034,18 +7083,44 @@ function runStreamingText(
 }
 
 /**
- * MCP tools for one run. When the run is stopped during discovery, it returns
- * no tools: the engine then ends the run through its abort path, so middleware
- * gets `onAbort`. Other discovery errors still throw.
+ * MCP tools + optional resources/prompts for one run. When the run is stopped
+ * during discovery, it returns no tools: the engine then ends the run through
+ * its abort path, so middleware gets `onAbort`. Other discovery errors still
+ * throw.
  */
-async function discoverMcpTools(
+async function applyMcpToTextOptions(
   mcpManager: MCPManager,
+  textOptions: {
+    tools?: ReadonlyArray<any>
+    messages?: ReadonlyArray<any>
+  },
   signal: AbortSignal | undefined,
-) {
+): Promise<void> {
+  let mcpTools
   try {
-    return await mcpManager.discover(signal)
+    mcpTools = await mcpManager.discover(signal)
   } catch (error) {
-    if (signal?.aborted) return []
+    if (signal?.aborted) return
+    throw error
+  }
+  if (mcpTools.length > 0) {
+    ;(textOptions as { tools?: Array<any> }).tools = [
+      ...(textOptions.tools ?? []),
+      ...mcpTools,
+    ]
+  }
+
+  try {
+    const context = await mcpManager.resolveContext(signal)
+    if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
+      ;(textOptions as { messages?: Array<any> }).messages =
+        mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
+    }
+  } catch (error) {
+    if (signal?.aborted) return
+    // discover() already disposed on its own failures; resolveContext does not.
+    // Never let dispose mask the resolveContext failure.
+    await mcpManager.dispose().catch(() => {})
     throw error
   }
 }
@@ -7067,13 +7142,11 @@ async function* runChatEngine(
   const logger = resolveDebugOption(debug)
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   const engine = new TextEngine(
     {
@@ -7145,6 +7218,7 @@ async function* streamTextChunks(
       }
     }
     const sink = createSubagentSink()
+    const childUsage: Array<SubagentUsageInfo> = []
     const calls = subagentCallMessages(
       new Set(bag.agents.map((agent: DefinedAgent) => agent.name)),
     )
@@ -7166,6 +7240,7 @@ async function* streamTextChunks(
       }),
       ...(turn && { turn }),
       sink,
+      onUsage: (info) => void childUsage.push(info),
     })
     yield* streamWithChildUsage(
       runChatEngine(
@@ -7173,6 +7248,8 @@ async function* streamTextChunks(
           ...options,
           threadId,
           runId,
+          // A spread, as for CHILD_RESUME_IDS: the key is not a public option.
+          ...{ [CHILD_USAGE]: childUsage },
           ...(turn && {
             [CHILD_RESUME_IDS]: new Set(
               turn.children.flatMap((child) =>
@@ -7777,13 +7854,11 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
     adapter.combinedStructuredOutputSource?.(options.modelOptions) ?? 'text'
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   const engine = new TextEngine(
     {
@@ -8137,13 +8212,11 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     : undefined
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
   // callers). TextEngine handles the conversion uniformly.

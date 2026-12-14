@@ -1,5 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { chat, createChatOptions, toolDefinition } from '@tanstack/ai'
+import {
+  StreamProcessor,
+  chat,
+  createChatOptions,
+  toolDefinition,
+} from '@tanstack/ai'
 import { createOpenRouterText } from '@tanstack/ai-openrouter'
 import { HTTPClient } from '@openrouter/sdk'
 import { z } from 'zod'
@@ -62,8 +67,60 @@ export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
         )
           return captureReasoningReplay(replay)
         const testId = url.searchParams.get('testId') ?? undefined
-        const scenario =
-          url.searchParams.get('scenario') === 'empty' ? 'empty' : 'disabled'
+        const rawScenario = url.searchParams.get('scenario')
+
+        if (rawScenario === 'interleaved') {
+          const adapter = createOpenRouterText('openai/gpt-5.5', DUMMY_KEY, {
+            serverURL: `${LLMOCK_DEFAULT_BASE}/openrouter-interleaved-reasoning/v1`,
+          })
+
+          const events: Array<{
+            type: string
+            messageId?: string
+            delta?: string
+            content?: string
+          }> = []
+          const processor = new StreamProcessor()
+
+          try {
+            for await (const chunk of chat({
+              threadId: 'openrouter-reasoning-interleaved',
+              ...createChatOptions({ adapter }),
+              messages: [{ role: 'user', content: 'Interleaved reasoning' }],
+            })) {
+              processor.processChunk(chunk)
+              events.push({
+                type: chunk.type,
+                ...('messageId' in chunk && typeof chunk.messageId === 'string'
+                  ? { messageId: chunk.messageId }
+                  : {}),
+                ...('delta' in chunk && typeof chunk.delta === 'string'
+                  ? { delta: chunk.delta }
+                  : {}),
+                ...('content' in chunk && typeof chunk.content === 'string'
+                  ? { content: chunk.content }
+                  : {}),
+              })
+            }
+          } catch (error) {
+            return Response.json({
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            })
+          }
+
+          const assistant = processor
+            .getMessages()
+            .find((m) => m.role === 'assistant')
+          return Response.json({
+            ok: true,
+            events,
+            parts: assistant?.parts ?? [],
+            content: processor.getState().content,
+          })
+        }
+
+        const scenario = rawScenario === 'empty' ? 'empty' : 'disabled'
 
         const httpClient = new HTTPClient()
         if (testId) {

@@ -112,10 +112,30 @@ function lazySdk(options: GoogleGenAIOptions) {
     ))
 }
 
+/**
+ * The request options for an SDK `interactions` call. The SDK uses
+ * `httpOptions.timeout` only when the request has no signal. So with a caller
+ * signal, add the timeout to the signal here.
+ */
+function withHttpTimeout(
+  requestOptions: InteractionRequestOptions | undefined,
+  timeoutMs: number | undefined,
+): InteractionRequestOptions | undefined {
+  const signal = requestOptions?.signal
+  if (!signal || timeoutMs === undefined || timeoutMs <= 0) {
+    return requestOptions
+  }
+  return {
+    ...requestOptions,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+  }
+}
+
 // Every call goes to the real SDK. Used for Vertex AI, Gemini Enterprise,
 // and Google auth without an API key.
 function createSdkClient(options: GoogleGenAIOptions, vertexai: boolean) {
   const load = lazySdk(options)
+  const timeoutMs = options.httpOptions?.timeout
   const client: GeminiClient = {
     vertexai,
     models: {
@@ -150,12 +170,19 @@ function createSdkClient(options: GoogleGenAIOptions, vertexai: boolean) {
     interactions: {
       create: async (params, requestOptions) => {
         const sdk = await load()
-        const result = await sdk.interactions.create(params, requestOptions)
+        const result = await sdk.interactions.create(
+          params,
+          withHttpTimeout(requestOptions, timeoutMs),
+        )
         // ponytail: the SDK overloads pick the result by `stream` too.
         return result as InteractionResult<typeof params>
       },
       get: async (id, params, requestOptions) =>
-        (await load()).interactions.get(id, params, requestOptions),
+        (await load()).interactions.get(
+          id,
+          params,
+          withHttpTimeout(requestOptions, timeoutMs),
+        ),
     },
     authTokens: {
       create: async (params) => (await load()).authTokens.create(params),
