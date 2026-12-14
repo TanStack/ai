@@ -240,9 +240,9 @@ Persistence can restore a pending client-tool execution. The client keeps it
 pending and does not run the browser code again. For recovery policies, see
 [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
 
-A restored client tool can block `sendMessage()` even when `isLoading` is false
-and `interrupts` is empty. Use `!isLoading && !hasPendingInterrupts` to decide
-when to enable Send.
+Wait for the saved chat to load before you enable Send. A restored client tool
+can block `sendMessage()` even when `isLoading` is false and `interrupts` is empty.
+Enable Send only when `!isHydrating && !isLoading && !hasPendingInterrupts`.
 
 ### First-party generic interrupts
 
