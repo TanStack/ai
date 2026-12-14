@@ -24,6 +24,8 @@ export type CatalogModel = Pick<
   | 'capabilities'
   | 'reasoning'
   | 'serverTools'
+  | 'aliasOf'
+  | 'firstParty'
 >
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,6 +70,8 @@ const FIELD_CHECKS: Record<keyof CatalogModel, Check> = {
   ),
   reasoning: nullOr(isRecord),
   serverTools: nullOr(isStringList),
+  aliasOf: nullOr(isString),
+  firstParty: nullOr((value) => typeof value === 'boolean'),
 }
 
 function invalidField(row: unknown): string | null {
@@ -127,10 +131,13 @@ export interface NativeInsertRules {
 
 /**
  * Why this native row should not be inserted. `null` means keep going.
+ * `aliasTargets` holds every id that another row of the provider names in
+ * `aliasOf`.
  */
 export function skipNativeModelReason(
   model: CatalogModel,
   rules: NativeInsertRules,
+  aliasTargets: ReadonlySet<string> = new Set(),
 ): string | null {
   if (model.deprecatedAt != null) return 'deprecated'
   if (model.activity !== 'chat') return `activity ${model.activity}`
@@ -141,7 +148,17 @@ export function skipNativeModelReason(
   if (rules.skipPatterns.some((pattern) => model.rawId.startsWith(pattern))) {
     return 'skip pattern'
   }
-  // ponytail: a regex, because @modelschemas/client does not type `aliasOf` yet.
+  // Mistral hosts other makers' models. `ai-mistral` lists Mistral's own.
+  if (rules.provider === 'mistral' && model.firstParty === false) {
+    return 'hosted third-party model'
+  }
+  // OpenAI points an undated id at its dated snapshot (`gpt-5.5` at
+  // `gpt-5.5-2026-04-23`). The undated id is the public one.
+  if (rules.provider === 'openai' && aliasTargets.has(model.rawId)) {
+    return 'dated snapshot'
+  }
+  // ponytail: a regex, because the Anthropic catalog has no alias rows. A
+  // dated row lists its undated id in `aliases`, and no row states `aliasOf`.
   if (rules.provider === 'anthropic' && /-\d{8}$/.test(model.rawId)) {
     return 'dated snapshot'
   }
@@ -172,9 +189,10 @@ export function selectNativeInserts(
   isSynced: (rawId: string) => boolean,
 ): NativeInsertSelection {
   const selection: NativeInsertSelection = { inserts: [], skipped: {} }
+  const aliasTargets = new Set(rows.flatMap((row) => row.aliasOf ?? []))
   for (const row of rows) {
     const reason =
-      skipNativeModelReason(row, rules) ??
+      skipNativeModelReason(row, rules, aliasTargets) ??
       (isSynced(row.rawId) ? 'already synced' : null)
     if (reason) {
       selection.skipped[reason] = (selection.skipped[reason] ?? 0) + 1

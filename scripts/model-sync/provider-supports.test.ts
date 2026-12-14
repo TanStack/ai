@@ -18,6 +18,8 @@ function model(overrides: Partial<CatalogModel> = {}): CatalogModel {
     capabilities: null,
     reasoning: null,
     serverTools: null,
+    aliasOf: null,
+    firstParty: true,
     ...overrides,
   }
 }

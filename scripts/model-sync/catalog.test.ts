@@ -22,6 +22,8 @@ function native(overrides: Partial<CatalogModel> = {}): CatalogModel {
     capabilities: { tools: true },
     reasoning: null,
     serverTools: null,
+    aliasOf: null,
+    firstParty: true,
     ...overrides,
   }
 }
@@ -107,6 +109,11 @@ describe('skipNativeModelReason', () => {
     ],
     ['skip pattern', { rawId: 'gpt-4o-mini' }, { skipPatterns: ['gpt-4o'] }],
     [
+      'hosted third-party model',
+      { firstParty: false },
+      { provider: 'mistral' },
+    ],
+    [
       'dated snapshot',
       { rawId: 'claude-opus-4-5-20251101' },
       { provider: 'anthropic' },
@@ -130,6 +137,20 @@ describe('skipNativeModelReason', () => {
 })
 
 describe('selectNativeInserts', () => {
+  it('skips the OpenAI snapshot an undated id resolves to', () => {
+    const rows = [
+      native({ rawId: 'gpt-9', aliasOf: 'gpt-9-2026-01-01' }),
+      native({ rawId: 'gpt-9-2026-01-01' }),
+    ]
+    const select = (provider: NativeInsertRules['provider']) =>
+      selectNativeInserts(rows, rules({ provider }), () => false).inserts.map(
+        (model) => model.rawId,
+      )
+    expect(select('openai')).toEqual(['gpt-9'])
+    // Gemini points `-latest` at the real id, so the target stays.
+    expect(select('gemini')).toEqual(['gpt-9', 'gpt-9-2026-01-01'])
+  })
+
   it('inserts new rows and counts every skip by reason', () => {
     const selection = selectNativeInserts(
       [

@@ -22,6 +22,8 @@ const row = (rawId: string) => ({
   capabilities: null,
   reasoning: null,
   serverTools: null,
+  aliasOf: null,
+  firstParty: true,
 })
 
 const json = (body: unknown, status = 200) =>

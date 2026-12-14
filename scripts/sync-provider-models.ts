@@ -224,16 +224,7 @@ const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     referenceSatisfies: 'ModelMeta<MistralTextProviderOptions>',
     referenceProviderOptionsEntry: 'MistralTextProviderOptions',
     providerOptionsIsMappedType: false,
-    skipPatterns: [
-      'voxtral-',
-      'mistral-vibe',
-      'mistral-code-',
-      // ponytail: prefixes for hosted third-party models, because
-      // @modelschemas/client does not type `maker` yet.
-      'deepseek-',
-      'glm-',
-      'zai-',
-    ],
+    skipPatterns: ['voxtral-', 'mistral-vibe', 'mistral-code-'],
     outputTokenField: 'max_completion_tokens',
   },
   byteplus: {

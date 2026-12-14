@@ -17,6 +17,9 @@ minimumReleaseAgeExclude:
   - '@reactor-team/js-sdk'
   # fal WMA client for H3 Max Director in the media example.
   - '@fal-ai/client'
+  # Model catalog client for the sync scripts; 0.2.8 is the first release
+  # that types `aliasOf` and `maker`.
+  - '@modelschemas/client@0.2.8'
   # Build-time devDep; 0.6.0 is the release carrying the dts-5/Vite-8 fix
   # (TanStack/config#403) this toolchain migration depends on.
   - '@tanstack/vite-config@0.6.0'
