@@ -18,6 +18,11 @@ export function createSyncClient(options?: {
   fetch?: typeof globalThis.fetch
 }): ReturnType<typeof createModelschemasClient> {
   const apiKey = options?.apiKey ?? process.env.MODELSCHEMAS_API_KEY
+  if (!options?.fetch) {
+    console.log(
+      `modelschemas: ${apiKey ? 'MODELSCHEMAS_API_KEY set' : 'no MODELSCHEMAS_API_KEY, unauthenticated'}`,
+    )
+  }
   return createModelschemasClient({
     baseUrl: 'https://modelschemas.com',
     ...(apiKey ? { apiKey } : {}),

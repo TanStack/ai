@@ -31,7 +31,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { alreadySynced, selectNativeInserts } from './model-sync/catalog'
 import type { CatalogModel } from './model-sync/catalog'
 import { toModelConstName } from './model-sync/ids'
@@ -120,7 +120,7 @@ interface ProviderConfig {
   outputTokenField: 'max_output_tokens' | 'max_completion_tokens'
 }
 
-const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
+export const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
   openai: {
     packageName: '@tanstack/ai-openai',
     metaFile: resolve(ROOT, 'packages/ai-openai/src/model-meta.ts'),
@@ -264,10 +264,13 @@ const MODALITY_MAP: Record<string, InputModality> = {
   document: 'document',
 }
 
+/** Throws on a name it does not know, so a new modality needs a human. */
 function mapInputModalities(modalities: Array<string>): Array<InputModality> {
-  return modalities
-    .map((m) => MODALITY_MAP[m.toLowerCase()])
-    .filter((m): m is InputModality => m !== undefined)
+  return modalities.map((m) => {
+    const mapped = MODALITY_MAP[m.toLowerCase()]
+    if (!mapped) throw new Error(`Unknown input modality '${m}'`)
+    return mapped
+  })
 }
 
 /** The `reasoning` field of a new model, for providers with a reasoning map. */
@@ -554,7 +557,13 @@ function buildChangesetContent(packages: Set<string>): string {
   return `---\n${packageLines}\n---\n\nUpdate model metadata from modelschemas\n`
 }
 
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+// Run only as a script, so a test can import `PROVIDER_MAP`.
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  main().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}
