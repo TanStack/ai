@@ -350,13 +350,11 @@ export const Route = createFileRoute('/api/join-run-client-tool')({
           ? runningByThread.get(threadId)
           : undefined
         if (runningRunId) releaseResultByRun.get(runningRunId)?.()
-        const body = runningRunId
-          ? {
-              messages: [],
-              activeRun: { runId: runningRunId },
-              interrupts: parentInterruptByThread.get(threadId) ?? null,
-            }
-          : { messages: [], activeRun: null, interrupts: null }
+        const body = {
+          messages: [],
+          activeRun: runningRunId ? { runId: runningRunId } : null,
+          interrupts: parentInterruptByThread.get(threadId) ?? null,
+        }
         return new Response(JSON.stringify(body), {
           headers: {
             'content-type': 'application/json',

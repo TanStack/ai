@@ -3612,7 +3612,9 @@ describe('OpenRouter stream termination', () => {
       {
         id: 'chatcmpl-cut',
         model: 'openai/gpt-4o-mini',
-        choices: [{ delta: { content: 'half a sentence' }, finishReason: null }],
+        choices: [
+          { delta: { content: 'half a sentence' }, finishReason: null },
+        ],
       },
     ])
 

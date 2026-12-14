@@ -966,6 +966,12 @@ export class ChatClient<
   // Tracks whether a queued checkForContinuation was skipped because
   // continuationPending was true (chained approval scenario)
   private continuationSkipped = false
+  // Number of client tool results applied to the transcript, and the number
+  // the last continuation request carried. One continuation sends the results
+  // of one round, so a second check with the same number would resend the same
+  // messages (#2464).
+  private toolResultRevision = 0
+  private continuedToolResultRevision = -1
   private draining = false
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
@@ -4064,6 +4070,7 @@ export class ChatClient<
         ? result.errorText || 'Tool execution failed'
         : undefined,
     )
+    this.toolResultRevision++
     this.devtoolsBridge.emitSnapshot()
 
     const resolvedViaInterrupt =
@@ -4165,6 +4172,13 @@ export class ChatClient<
     }
 
     if (this.shouldAutoSend()) {
+      // One continuation carries the tool results of one round. A run that
+      // ends with a bare `RUN_FINISHED {finishReason: 'stop'}` adds no
+      // assistant message, so the last assistant message stays the completed
+      // tool-call turn and `shouldAutoSend` stays true. Without this guard the
+      // next queued check resends the same messages (#2464).
+      if (this.toolResultRevision === this.continuedToolResultRevision) return
+      const continuedRevision = this.toolResultRevision
       this.continuationPending = true
       this.continuationSkipped = false
       let succeeded = false
@@ -4173,6 +4187,9 @@ export class ChatClient<
       } finally {
         this.continuationPending = false
       }
+      // Only a delivered continuation counts as done, so a failed request can
+      // still be retried by the next queued check.
+      if (succeeded) this.continuedToolResultRevision = continuedRevision
       // If a queued check was skipped while continuationPending was true
       // (e.g. a chained approval responded to during the stream), re-evaluate
       // now that the flag is cleared. Only replay after a successful stream —
