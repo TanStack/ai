@@ -195,6 +195,7 @@ export default async function globalSetup() {
     '/bedrock-converse-incomplete-stream',
     bedrockConverseIncompleteStreamMount(),
   )
+  mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
@@ -3242,6 +3243,32 @@ const converseFrame = (eventType: string, payload: unknown): Buffer =>
       body: utf8.encode(JSON.stringify(payload)),
     }),
   )
+
+/**
+ * Answers `POST /model/{modelId}/converse-stream` with the HTTP 400 that
+ * Bedrock sends for a `ValidationException`: the exception type and the
+ * request id are response headers, and the body has only a message. The SDK
+ * does not retry a validation error.
+ */
+function bedrockConverseErrorMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST' || !pathname.endsWith('/converse-stream')) {
+        return false
+      }
+      res.statusCode = 400
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('x-amzn-ErrorType', 'ValidationException')
+      res.setHeader('x-amzn-RequestId', 'req-e2e-bedrock-1')
+      res.end(
+        JSON.stringify({
+          message: 'The provided model identifier is invalid.',
+        }),
+      )
+      return true
+    },
+  }
+}
 
 /**
  * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
