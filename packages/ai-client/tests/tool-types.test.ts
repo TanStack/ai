@@ -4,6 +4,11 @@ import type { UIMessage, ToolCallPart, InferChatMessages } from '../src/types'
 import { clientTools, createChatClientOptions } from '../src/types'
 import { ChatClient } from '../src/chat-client'
 import { toolDefinition } from '@tanstack/ai/client'
+import {
+  getProviderExecutedMetadata,
+  type ProviderExecutedToolSource,
+  type ToolCallPart as CoreToolCallPart,
+} from '@tanstack/ai'
 
 // Define some test tools
 const guitarTool = toolDefinition({
@@ -568,5 +573,47 @@ describe('Tool Type Narrowing', () => {
       // @ts-expect-error - if context is provided, it must match the typed tools
       context: { localUserId: 'local-1' },
     })
+  })
+
+  it('includes metadata on untyped, typed, and named tool-call parts and is assignable to core ToolCallPart', () => {
+    const serverSearchTool = toolDefinition({
+      name: 'google_search',
+      description: 'Search the web',
+      inputSchema: z.object({ queries: z.array(z.string()) }),
+    })
+
+    type UntypedPart = ToolCallPart
+    type ClientTypedPart = ToolCallPart<readonly [typeof guitarToolClient]>
+    type NamedServerPart = ToolCallPart<readonly [typeof serverSearchTool]>
+
+    expectTypeOf<UntypedPart>().toExtend<CoreToolCallPart>()
+    expectTypeOf<ClientTypedPart>().toExtend<CoreToolCallPart>()
+    expectTypeOf<NamedServerPart>().toExtend<CoreToolCallPart>()
+
+    const untypedPart: UntypedPart = {
+      type: 'tool-call',
+      id: 'call_1',
+      name: 'google_search',
+      arguments: '{}',
+      state: 'input-complete',
+      metadata: {
+        providerExecuted: true,
+        sources: [{ url: 'https://example.com', title: 'Example' }],
+      },
+    }
+
+    expectTypeOf(untypedPart.metadata).toEqualTypeOf<unknown>()
+    expectTypeOf(
+      getProviderExecutedMetadata(untypedPart)?.sources,
+    ).toEqualTypeOf<Array<ProviderExecutedToolSource> | undefined>()
+    expectTypeOf(
+      getProviderExecutedMetadata({} as ClientTypedPart)?.sources,
+    ).toEqualTypeOf<Array<ProviderExecutedToolSource> | undefined>()
+    expectTypeOf(
+      getProviderExecutedMetadata({} as NamedServerPart)?.sources,
+    ).toEqualTypeOf<Array<ProviderExecutedToolSource> | undefined>()
+    expectTypeOf<
+      ToolCallPart<readonly [{ name: 'lookup' }]>['metadata']
+    >().toEqualTypeOf<unknown>()
   })
 })

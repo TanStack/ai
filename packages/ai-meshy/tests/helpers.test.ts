@@ -50,6 +50,14 @@ const report: MeshyPrintabilityReport = {
   evaluated_at: 1700000001000,
 }
 
+// Meshy v2 answers a create with the new task.
+const pending = { id: 'pa-1', status: 'PENDING' }
+const succeeded = {
+  id: 'pa-1',
+  status: 'SUCCEEDED',
+  output: { printability: report },
+}
+
 function analyze(
   fetch: FakeFetch,
   overrides?: Partial<AnalyzeMeshyPrintabilityOptions>,
@@ -81,7 +89,7 @@ describe('getMeshyBalance', () => {
       permanentCredits: 200,
       monthlyResetsAt: new Date('2026-01-01T00:00:00.000Z'),
     })
-    expect(requestUrl(fetch, 0).pathname).toBe('/openapi/v1/balance')
+    expect(requestUrl(fetch, 0).pathname).toBe('/openapi/v2/balance')
   })
 
   it('getMeshyBalance leaves monthlyResetsAt out when Meshy sends null', async () => {
@@ -137,7 +145,7 @@ describe('listMeshyAnimations', () => {
       },
     ])
     const url = requestUrl(fetch, 0)
-    expect(url.pathname).toBe('/openapi/v1/animations/library')
+    expect(url.pathname).toBe('/openapi/v2/animations/library')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       search: 'run',
       category: 'WalkAndRun',
@@ -150,9 +158,9 @@ describe('listMeshyAnimations', () => {
 describe('analyzeMeshyPrintability', () => {
   it('analyzeMeshyPrintability polls until SUCCEEDED and returns the report', async () => {
     const fetch = fakeFetch(
-      { result: 'pa-1' },
+      pending,
       { id: 'pa-1', status: 'IN_PROGRESS', progress: 50 },
-      { id: 'pa-1', status: 'SUCCEEDED', progress: 100, printability: report },
+      succeeded,
     )
 
     const result = await analyze(fetch, { intendedPrintHeightMm: 120 })
@@ -164,18 +172,23 @@ describe('analyzeMeshyPrintability', () => {
       printer_type: 'fdm',
       intended_print_height_mm: 120,
     })
-    expect(requestUrl(fetch, 2).pathname).toBe('/openapi/v1/print/analyze/pa-1')
+    expect(requestUrl(fetch, 0).pathname).toBe('/openapi/v2/print/analyze')
+    expect(requestUrl(fetch, 2).pathname).toBe('/openapi/v2/tasks/pa-1')
+  })
+
+  it('analyzeMeshyPrintability returns at once when the create answer is done', async () => {
+    const fetch = fakeFetch(succeeded)
+
+    expect(await analyze(fetch)).toEqual(report)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('analyzeMeshyPrintability throws on FAILED', async () => {
-    const fetch = fakeFetch(
-      { result: 'pa-1' },
-      {
-        id: 'pa-1',
-        status: 'FAILED',
-        task_error: { message: 'Mesh is broken' },
-      },
-    )
+    const fetch = fakeFetch(pending, {
+      id: 'pa-1',
+      status: 'FAILED',
+      task_error: { message: 'Mesh is broken' },
+    })
 
     await expect(analyze(fetch)).rejects.toThrow(
       'Meshy printability analysis failed: Mesh is broken',
@@ -183,10 +196,7 @@ describe('analyzeMeshyPrintability', () => {
   })
 
   it('analyzeMeshyPrintability stops on abort', async () => {
-    const fetch = fakeFetch(
-      { result: 'pa-1' },
-      { id: 'pa-1', status: 'IN_PROGRESS' },
-    )
+    const fetch = fakeFetch(pending)
     const controller = new AbortController()
     const reason = new Error('stopped')
 
@@ -194,11 +204,11 @@ describe('analyzeMeshyPrintability', () => {
       pollInterval: 60_000,
       abortSignal: controller.signal,
     }).catch((error: unknown) => error)
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
     controller.abort(reason)
 
     expect(await outcome).toBe(reason)
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('analyzeMeshyPrintability throws the abort reason before the POST', async () => {
@@ -217,7 +227,7 @@ describe('analyzeMeshyPrintability', () => {
     // The POST answers. The GET waits until the signal aborts, then rejects
     // the way a real fetch does.
     const fetch = vi.fn<typeof globalThis.fetch>(async (_input, init) => {
-      if (init?.method === 'POST') return jsonResponse({ result: 'pa-1' })
+      if (init?.method === 'POST') return jsonResponse(pending)
       return new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () =>
           reject(new DOMException('aborted', 'AbortError')),
@@ -237,10 +247,7 @@ describe('analyzeMeshyPrintability', () => {
   })
 
   it('analyzeMeshyPrintability sends a file source as input_task_id', async () => {
-    const fetch = fakeFetch(
-      { result: 'pa-1' },
-      { id: 'pa-1', status: 'SUCCEEDED', printability: report },
-    )
+    const fetch = fakeFetch(succeeded)
 
     await analyze(fetch, {
       model: { type: 'file', value: 'task-9', provider: 'meshy' },
@@ -254,10 +261,7 @@ describe('analyzeMeshyPrintability', () => {
   })
 
   it('analyzeMeshyPrintability sends a GLB data source as a model/gltf-binary data URI', async () => {
-    const fetch = fakeFetch(
-      { result: 'pa-1' },
-      { id: 'pa-1', status: 'SUCCEEDED', printability: report },
-    )
+    const fetch = fakeFetch(succeeded)
 
     await analyze(fetch, {
       model: { type: 'data', value: 'Z2xURg==', mimeType: 'model/gltf-binary' },
@@ -270,10 +274,7 @@ describe('analyzeMeshyPrintability', () => {
   })
 
   it('analyzeMeshyPrintability sends no printer_type when it is not set', async () => {
-    const fetch = fakeFetch(
-      { result: 'pa-1' },
-      { id: 'pa-1', status: 'SUCCEEDED', printability: report },
-    )
+    const fetch = fakeFetch(succeeded)
 
     await analyze(fetch, { printerType: undefined })
 

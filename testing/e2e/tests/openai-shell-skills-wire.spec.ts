@@ -88,7 +88,7 @@ test.describe('openai — shell tool skills wire format', () => {
       parameters: {
         properties: {
           labels: {
-            additionalProperties: { type: 'string' },
+            additionalProperties: true,
           },
         },
       },

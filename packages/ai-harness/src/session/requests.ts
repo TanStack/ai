@@ -12,6 +12,8 @@ import {
   inputKey,
   isSameSender,
   SHUTDOWN_REASON,
+  liveOnlyNote,
+  loggedExtras,
 } from './helpers'
 import { SessionState } from './state'
 import type { InferSchemaType, ModelMessage, SchemaInput } from '@tanstack/ai'
@@ -787,7 +789,10 @@ export abstract class SessionRequests<
           user: answers.user ?? user,
           ...(user ? { sender: user } : {}),
           context: answers.context,
+          ...(answers.overrides ? loggedExtras(answers.overrides) : {}),
         }
+        const note = liveOnlyNote(inputId, answers.overrides)
+        if (note) this.warnSession('harness:overrides', note)
         if (isEnding) this.queue.unshift(turn)
         else this.enqueueTurn(turn)
         return this.keep({
@@ -1227,6 +1232,18 @@ export abstract class SessionRequests<
 
   /** Operations that follow an input another host runs, or that ran before. */
   private readonly followers = new Set<OperationImpl<ChatTurnResult>>()
+
+  /**
+   * @internal The operation `id` runs no work on this host: it follows the
+   * work of another host, or of an earlier operation. The status rule of the
+   * host leaves it out.
+   */
+  isFollowing(id: string): boolean {
+    return (
+      this.remoteRuns.has(id) ||
+      [...this.followers].some((operation) => operation.id === id)
+    )
+  }
 
   /**
    * @internal Close the session for every handle: stop every running
