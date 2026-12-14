@@ -217,6 +217,7 @@ import { Route as ApiOpenrouterJsonObjectWireRouteImport } from './routes/api.op
 import { Route as ApiOpenrouterLengthToolCutWireRouteImport } from './routes/api.openrouter-length-tool-cut-wire'
 import { Route as ApiOpenrouterReasoningWireRouteImport } from './routes/api.openrouter-reasoning-wire'
 import { Route as ApiOpenrouterResponsesErrorTypeWireRouteImport } from './routes/api.openrouter-responses-error-type-wire'
+import { Route as ApiOpenrouterResponsesIncompleteRouteImport } from './routes/api.openrouter-responses-incomplete'
 import { Route as ApiOpenrouterResponsesLateArgsDeltaWireRouteImport } from './routes/api.openrouter-responses-late-args-delta-wire'
 import { Route as ApiOpenrouterResponsesStreamFieldsRouteImport } from './routes/api.openrouter-responses-stream-fields'
 import { Route as ApiOpenrouterRetryCodesRouteImport } from './routes/api.openrouter-retry-codes'
@@ -1374,6 +1375,12 @@ const ApiOpenrouterResponsesErrorTypeWireRoute =
     path: '/api/openrouter-responses-error-type-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenrouterResponsesIncompleteRoute =
+  ApiOpenrouterResponsesIncompleteRouteImport.update({
+    id: '/api/openrouter-responses-incomplete',
+    path: '/api/openrouter-responses-incomplete',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenrouterResponsesLateArgsDeltaWireRoute =
   ApiOpenrouterResponsesLateArgsDeltaWireRouteImport.update({
     id: '/api/openrouter-responses-late-args-delta-wire',
@@ -1909,6 +1916,7 @@ export interface FileRoutesByFullPath {
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
   '/api/openrouter-responses-error-type-wire': typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  '/api/openrouter-responses-incomplete': typeof ApiOpenrouterResponsesIncompleteRoute
   '/api/openrouter-responses-late-args-delta-wire': typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   '/api/openrouter-responses-stream-fields': typeof ApiOpenrouterResponsesStreamFieldsRoute
   '/api/openrouter-retry-codes': typeof ApiOpenrouterRetryCodesRoute
@@ -2180,6 +2188,7 @@ export interface FileRoutesByTo {
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
   '/api/openrouter-responses-error-type-wire': typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  '/api/openrouter-responses-incomplete': typeof ApiOpenrouterResponsesIncompleteRoute
   '/api/openrouter-responses-late-args-delta-wire': typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   '/api/openrouter-responses-stream-fields': typeof ApiOpenrouterResponsesStreamFieldsRoute
   '/api/openrouter-retry-codes': typeof ApiOpenrouterRetryCodesRoute
@@ -2452,6 +2461,7 @@ export interface FileRoutesById {
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
   '/api/openrouter-responses-error-type-wire': typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  '/api/openrouter-responses-incomplete': typeof ApiOpenrouterResponsesIncompleteRoute
   '/api/openrouter-responses-late-args-delta-wire': typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   '/api/openrouter-responses-stream-fields': typeof ApiOpenrouterResponsesStreamFieldsRoute
   '/api/openrouter-retry-codes': typeof ApiOpenrouterRetryCodesRoute
@@ -2725,6 +2735,7 @@ export interface FileRouteTypes {
     | '/api/openrouter-length-tool-cut-wire'
     | '/api/openrouter-reasoning-wire'
     | '/api/openrouter-responses-error-type-wire'
+    | '/api/openrouter-responses-incomplete'
     | '/api/openrouter-responses-late-args-delta-wire'
     | '/api/openrouter-responses-stream-fields'
     | '/api/openrouter-retry-codes'
@@ -2996,6 +3007,7 @@ export interface FileRouteTypes {
     | '/api/openrouter-length-tool-cut-wire'
     | '/api/openrouter-reasoning-wire'
     | '/api/openrouter-responses-error-type-wire'
+    | '/api/openrouter-responses-incomplete'
     | '/api/openrouter-responses-late-args-delta-wire'
     | '/api/openrouter-responses-stream-fields'
     | '/api/openrouter-retry-codes'
@@ -3267,6 +3279,7 @@ export interface FileRouteTypes {
     | '/api/openrouter-length-tool-cut-wire'
     | '/api/openrouter-reasoning-wire'
     | '/api/openrouter-responses-error-type-wire'
+    | '/api/openrouter-responses-incomplete'
     | '/api/openrouter-responses-late-args-delta-wire'
     | '/api/openrouter-responses-stream-fields'
     | '/api/openrouter-retry-codes'
@@ -3539,6 +3552,7 @@ export interface RootRouteChildren {
   ApiOpenrouterLengthToolCutWireRoute: typeof ApiOpenrouterLengthToolCutWireRoute
   ApiOpenrouterReasoningWireRoute: typeof ApiOpenrouterReasoningWireRoute
   ApiOpenrouterResponsesErrorTypeWireRoute: typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  ApiOpenrouterResponsesIncompleteRoute: typeof ApiOpenrouterResponsesIncompleteRoute
   ApiOpenrouterResponsesLateArgsDeltaWireRoute: typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   ApiOpenrouterResponsesStreamFieldsRoute: typeof ApiOpenrouterResponsesStreamFieldsRoute
   ApiOpenrouterRetryCodesRoute: typeof ApiOpenrouterRetryCodesRoute
@@ -5056,6 +5070,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenrouterResponsesErrorTypeWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openrouter-responses-incomplete': {
+      id: '/api/openrouter-responses-incomplete'
+      path: '/api/openrouter-responses-incomplete'
+      fullPath: '/api/openrouter-responses-incomplete'
+      preLoaderRoute: typeof ApiOpenrouterResponsesIncompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openrouter-responses-late-args-delta-wire': {
       id: '/api/openrouter-responses-late-args-delta-wire'
       path: '/api/openrouter-responses-late-args-delta-wire'
@@ -5764,6 +5785,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenrouterReasoningWireRoute: ApiOpenrouterReasoningWireRoute,
   ApiOpenrouterResponsesErrorTypeWireRoute:
     ApiOpenrouterResponsesErrorTypeWireRoute,
+  ApiOpenrouterResponsesIncompleteRoute: ApiOpenrouterResponsesIncompleteRoute,
   ApiOpenrouterResponsesLateArgsDeltaWireRoute:
     ApiOpenrouterResponsesLateArgsDeltaWireRoute,
   ApiOpenrouterResponsesStreamFieldsRoute:
