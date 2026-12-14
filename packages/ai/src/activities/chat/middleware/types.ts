@@ -640,6 +640,17 @@ export interface UsageInfo extends TokenUsage {}
 // ===========================
 
 /**
+ * Information passed to onSubagentUsage: what one child run spent.
+ */
+export interface SubagentUsageInfo {
+  subagentRunId: string
+  /** The name of the agent that ran. */
+  name: string
+  /** The summed usage of the child's model calls, nested children included. */
+  usage: TokenUsage
+}
+
+/**
  * Information passed to onFinish.
  */
 export interface FinishInfo {
@@ -1003,6 +1014,16 @@ export interface ChatMiddleware<
   onUsage?: (
     ctx: ChatMiddlewareContext<TContext>,
     usage: UsageInfo,
+  ) => void | Promise<void>
+
+  /**
+   * Called once for each child run that a subagent tool call started, when the
+   * child ends and reports usage. `onUsage` does not see this usage: it
+   * reports the model calls of this run only.
+   */
+  onSubagentUsage?: (
+    ctx: ChatMiddlewareContext<TContext>,
+    info: SubagentUsageInfo,
   ) => void | Promise<void>
 
   /**

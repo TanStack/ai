@@ -23,7 +23,6 @@ import {
   generateId,
   getGeminiApiKeyFromEnv,
   isGeminiContextOverflow,
-  withHttpTimeout,
 } from '../utils'
 import {
   GEMINI_COMBINED_TOOLS_AND_SCHEMA_MODELS,
@@ -498,7 +497,6 @@ export class GeminiTextAdapter<
   override readonly inputModalities = GEMINI_MODEL_INPUT_MODALITIES[this.model]
 
   private readonly client: GeminiClient
-  private readonly timeoutMs: number | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiTextConfig<TModel>,
@@ -523,7 +521,6 @@ export class GeminiTextAdapter<
         ? 'google-vertex'
         : 'google-generative-ai'
     this.client = createGeminiClient(config)
-    this.timeoutMs = config.httpOptions?.timeout
   }
 
   async *chatStream(
@@ -644,7 +641,7 @@ export class GeminiTextAdapter<
           }),
           input: input as never,
         },
-        { signal: withHttpTimeout(options.request?.signal, this.timeoutMs) },
+        { signal: options.request?.signal },
       )
 
       const usage = buildGeminiInteractionsUsage(interaction.usage)

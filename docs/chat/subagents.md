@@ -127,7 +127,7 @@ Send "Find three facts about squids". The parent model calls the `researcher` to
 - The events of the child stream while the tool runs. Each event carries `subagentRunId`, between `SUBAGENT_STARTED` and `SUBAGENT_FINISHED` (or `SUBAGENT_ERROR`).
 - The client puts that work in a `type: 'subagent'` part. The UI does not show it as a normal tool card.
 - The text of the child becomes the tool result, and the parent model continues from there.
-- The parent `RUN_FINISHED.usage` includes the token usage of every child.
+- The token usage of each child is on the parent `RUN_FINISHED` of the step that called it. To count it in middleware, see [Count the usage of the children](./subagents-advanced#count-the-usage-of-the-children).
 
 A child can use tools, MCP, interrupts, and its own nested `subagents`. It can also return a plain value or make an image. See [Return a value, or call any activity](./subagents-advanced#return-a-value-or-call-any-activity).
 

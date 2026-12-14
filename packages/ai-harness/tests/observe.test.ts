@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { EventType, toolDefinition } from '@tanstack/ai'
+import type { StreamChunk } from '@tanstack/ai'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import {
   AccessDeniedError,
@@ -10,8 +11,10 @@ import {
   definePlugin,
   membersOnly,
 } from '../src'
+import { createHarnessClient } from '../src/client'
 import { createHarnessHandler, handleHarnessSocket } from '../src/server'
 import { hostCountsOf } from '../src/host'
+import { createSessionView } from '../src/view'
 import { fakeSocket, mockAdapter, readSse, text, toolCall } from './helpers'
 import type { HarnessHostOptions, HarnessUser, SessionEvent } from '../src'
 
@@ -353,6 +356,169 @@ describe('host.observe snapshot of a running turn', () => {
     await sent
     expect((await observed()).status).toBe('idle')
     await close()
+  })
+
+  function pausingReply(messageId: string, first: string, rest: string) {
+    let firstPartWritten = () => {}
+    const paused = new Promise<void>((resolve) => {
+      firstPartWritten = resolve
+    })
+    let finishStream = () => {}
+    const resumed = new Promise<void>((resolve) => {
+      finishStream = resolve
+    })
+    const reply = async function* (): AsyncGenerator<StreamChunk> {
+      yield {
+        type: EventType.RUN_STARTED,
+        runId: `r-${messageId}`,
+        threadId: THREAD,
+        timestamp: 1,
+      }
+      yield {
+        type: EventType.TEXT_MESSAGE_START,
+        messageId,
+        role: 'assistant' as const,
+        timestamp: 2,
+      }
+      yield {
+        type: EventType.TEXT_MESSAGE_CONTENT,
+        messageId,
+        delta: first,
+        timestamp: 3,
+      }
+      firstPartWritten()
+      await resumed
+      yield {
+        type: EventType.TEXT_MESSAGE_CONTENT,
+        messageId,
+        delta: rest,
+        timestamp: 4,
+      }
+      yield {
+        type: EventType.TEXT_MESSAGE_END,
+        messageId,
+        timestamp: 5,
+      }
+      yield {
+        type: EventType.RUN_FINISHED,
+        runId: `r-${messageId}`,
+        threadId: THREAD,
+        finishReason: 'stop',
+        timestamp: 6,
+      }
+    }
+    return { reply, paused, finishStream }
+  }
+  function assistantTextOf(view: ReturnType<typeof createSessionView>) {
+    return view.store
+      .get()
+      .messages.filter((m) => m.role === 'assistant')
+      .flatMap((m) => m.parts)
+      .filter((p) => p.type === 'text')
+      .map((p) => p.text)
+      .join('')
+  }
+  it('replays chunks streamed before a view opened mid-turn on host.observe', async () => {
+    const { reply, paused, finishStream } = pausingReply(
+      'm1',
+      'Hello ',
+      'world.',
+    )
+    const persistence = memoryPersistence()
+    const harness = defineHarness({
+      name: 'test/mid-turn-observe-view',
+      adapter: mockAdapter([reply]).adapter,
+    })
+    const hostOf = (hostId: string) =>
+      createHarnessHost({
+        persistence,
+        log: { bufferStreamWriteMs: 0 },
+        ownership: { hostId },
+      })
+    const owner = hostOf('owner')
+    const other = hostOf('other')
+    const ownerSession = await owner.open(harness, { threadId: THREAD })
+    const sending = ownerSession.send('Greet me')
+    await paused
+    await waitFor(async () => {
+      const obs = await other.observe(harness, { threadId: THREAD })
+      const snap = await obs.snapshot()
+      expect(snap.status).toBe('running')
+      expect(snap.activeOperations.length).toBeGreaterThan(0)
+    })
+    const handler = createHarnessHandler({
+      host: other,
+      harness,
+      openAccess: { user: { id: 'u' } },
+      media: { secret: 'test-secret-key-at-least-32-bytes' },
+    })
+    const client = createHarnessClient({
+      url: BASE,
+      threadId: THREAD,
+      fetch: (input, init) => handler(new Request(input, init)),
+    })
+    const view = createSessionView(client)
+    await view.ready
+    await waitFor(() => expect(assistantTextOf(view)).toBe('Hello '))
+    finishStream()
+    await sending
+    await waitFor(() => expect(view.store.get().status).toBe('idle'))
+    expect(assistantTextOf(view)).toBe('Hello world.')
+    view.dispose()
+    await owner.close()
+    await other.close()
+  })
+  it('replays chunks streamed before a view opened mid-turn on a host that lost ownership', async () => {
+    const { reply, paused, finishStream } = pausingReply(
+      'm2',
+      'Hello ',
+      'world.',
+    )
+    const deploy = toolDefinition({
+      name: 'deploy',
+      description: 'Deploy',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(async () => 'deployed')
+    const persistence = memoryPersistence()
+    const harness = defineHarness({
+      name: 'test/mid-turn-lost-owner-view',
+      adapter: mockAdapter([() => toolCall('deploy', {}, 'c1'), reply]).adapter,
+      tools: [deploy],
+    })
+    const hostOf = (hostId: string) =>
+      createHarnessHost({
+        persistence,
+        log: { bufferStreamWriteMs: 0 },
+        ownership: { hostId },
+      })
+    const hostA = hostOf('host-a')
+    const hostB = hostOf('host-b')
+    const sessionA = await hostA.open(harness, { threadId: THREAD })
+    await sessionA.send('Deploy.')
+    const [wait] = sessionA.snapshot().pendingWaits
+    const sessionB = await hostB.open(harness, { threadId: THREAD })
+    const resolving = sessionB.resolve({
+      resume: [
+        { interruptId: wait!.waitId, status: 'resolved', payload: true },
+      ],
+    })
+    await paused
+    await waitFor(() => {
+      const snap = sessionA.snapshot()
+      expect(snap.status).toBe('running')
+      expect(snap.activeOperations.length).toBeGreaterThan(0)
+    })
+    const view = createSessionView(sessionA)
+    await view.ready
+    await waitFor(() => expect(assistantTextOf(view)).toBe('Hello '))
+    finishStream()
+    await resolving
+    await waitFor(() => expect(view.store.get().status).toBe('idle'))
+    expect(assistantTextOf(view)).toBe('Hello world.')
+    view.dispose()
+    await hostA.close()
+    await hostB.close()
   })
 
   it('stays idle on another host while a command runs', async () => {
