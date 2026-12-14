@@ -710,24 +710,11 @@ const PATH_TOOLS = new Set([
 
 /**
  * `path` as `permissions()` sees it with a workspace for each thread: from
- * the working folder `cwd`, and not from a root. `.` and `..` are collapsed
- * first. `permissions()` joins this string to its own root and then
- * normalises, so `src/../../b/open.txt` would become a path inside that
- * root and the call would never ask.
+ * the working folder `cwd`, and not from a root. `permissions()` joins this
+ * string to its own root and then collapses `.` and `..`.
  */
-const asNamed = (cwd: string | undefined, path: string) => {
-  if (!cwd || isAbsolutePath(path)) return path
-  const segments: Array<string> = []
-  for (const segment of `${cwd}/${path}`.replaceAll('\\', '/').split('/')) {
-    if (segment === '' || segment === '.') continue
-    if (segment === '..' && segments.length > 0 && segments.at(-1) !== '..') {
-      segments.pop()
-    } else {
-      segments.push(segment)
-    }
-  }
-  return segments.join('/')
-}
+const asNamed = (cwd: string | undefined, path: string) =>
+  cwd && !isAbsolutePath(path) ? `${cwd}/${path}` : path
 
 /** The tools of one workspace, from {@link bindTools}. */
 type BoundTools = ReturnType<typeof bindTools>

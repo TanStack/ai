@@ -1380,7 +1380,7 @@
           "label": "Run the coding tools for many threads",
           "to": "harness/coding-workspaces",
           "addedAt": "2026-10-18",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Undo a turn",

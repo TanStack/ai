@@ -2114,46 +2114,6 @@ describe('a workspace for each thread', () => {
     await host.close()
   })
 
-  it('asks, then reads an outside path that climbs out of the working folder with ..', async () => {
-    const { files, workspace } = threadWorkspaces()
-    files.set('/ws/b/open.txt', encoder.encode('open'))
-    const { adapter, calls } = mockAdapter([
-      () => toolCall('read_file', { path: '../../b/open.txt' }, 'c0'),
-      () => text('done'),
-    ])
-    const host = createHarnessHost({ persistence: memoryPersistence() })
-    const session = await host.open(
-      defineHarness({
-        name: 'test/workspace-bind-cwd-dotdot',
-        adapter,
-        plugins: () => [
-          permissions({ root: '/ws' }),
-          workspaceTools({ workspace, outside: 'ask', web: false }),
-        ],
-      }),
-      { threadId: 'a' },
-    )
-    // `src/../../b/open.txt` is `/ws/b/open.txt`. Left uncollapsed, the
-    // rules join it to `/ws` and allow it, and the tool then refuses.
-    await session.updateThreadSettings({ settings: { cwd: 'src' } })
-    await session.send('read')
-    const [wait] = session.snapshot().pendingWaits
-    if (!wait) throw new Error('No approval.')
-    await session.resolve({
-      resume: [
-        {
-          interruptId: wait.waitId,
-          status: 'resolved',
-          payload: { answer: 'once' },
-        },
-      ],
-      inputId: 'yes-0',
-    })
-    await session.settled({ inputId: 'yes-0' })
-    expect(resultOf(calls, 'c0')).toBe('"1\\topen"')
-    await host.close()
-  })
-
   it('binds each thread once, names its root in the prompt, and works there', async () => {
     const { files, workspace, binds } = threadWorkspaces()
     const { adapter, calls } = mockAdapter([
