@@ -6684,58 +6684,63 @@ class TextEngine<
     void
   > {
     let pending = generator.next()
-    let toolFailed = false
+    let toolError: unknown
+    let doneValue: ExecuteToolCallsResult | undefined
     try {
       while (true) {
         const next = yield* this.runWhileYielding(pending)
-        if (next.done) return next.value
+        if (next.done) {
+          doneValue = next.value
+          break
+        }
         yield* this.pipeThroughMiddleware(next.value)
         pending = generator.next()
       }
     } catch (error) {
-      toolFailed = true
-      throw error
+      toolError = error
     } finally {
-      if (toolFailed) {
-        try {
-          yield* this.drainSubagentUsage()
-        } catch {
-          // Keep the tool error as the thrown failure.
-        }
-      } else {
-        yield* this.drainSubagentUsage()
-      }
-    }
-  }
-
-  private async *drainSubagentUsage(): AsyncGenerator<StreamChunk, void, void> {
-    const childUsage = (
-      this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
-    )[CHILD_USAGE]
-    while (childUsage && childUsage.length > 0) {
-      const info = childUsage.shift()
-      if (!info) break
-      if (this.consumerStopped) {
-        await this.middlewareRunner.runOnSubagentUsage(this.middlewareCtx, info)
-      } else {
-        try {
-          yield* this.runWhileYielding(
-            this.middlewareRunner.runOnSubagentUsage(this.middlewareCtx, info),
-          )
-        } finally {
+      const childUsage = (
+        this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
+      )[CHILD_USAGE]
+      try {
+        while (childUsage && childUsage.length > 0) {
+          const info = childUsage.shift()
+          if (!info) break
           if (this.consumerStopped) {
-            while (childUsage.length > 0) {
-              const rest = childUsage.shift()
-              if (!rest) break
-              await this.middlewareRunner.runOnSubagentUsage(
-                this.middlewareCtx,
-                rest,
+            await this.middlewareRunner.runOnSubagentUsage(
+              this.middlewareCtx,
+              info,
+            )
+          } else {
+            try {
+              yield* this.runWhileYielding(
+                this.middlewareRunner.runOnSubagentUsage(
+                  this.middlewareCtx,
+                  info,
+                ),
               )
+            } finally {
+              if (this.consumerStopped) {
+                while (childUsage.length > 0) {
+                  const rest = childUsage.shift()
+                  if (!rest) break
+                  await this.middlewareRunner.runOnSubagentUsage(
+                    this.middlewareCtx,
+                    rest,
+                  )
+                }
+              }
             }
           }
         }
+      } catch (error) {
+        // oxlint-disable-next-line eslint/no-unsafe-finally -- a usage hook error must reach the caller, also when the consumer stopped the stream. Only `finally` can do that. The tool error wins when there are two.
+        if (toolError === undefined) throw error
       }
     }
+    // No value means the tool call threw, also when it threw `undefined`.
+    if (toolError !== undefined || !doneValue) throw toolError
+    return doneValue
   }
 
   private createCustomEventChunk(

@@ -1,5 +1,5 @@
 ---
-"@tanstack/ai-harness": patch
+'@tanstack/ai-harness': patch
 ---
 
 Include the running turn from the log in `activeOperations` when a snapshot is read on a host that does not own
