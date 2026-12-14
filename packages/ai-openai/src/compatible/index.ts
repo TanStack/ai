@@ -42,6 +42,12 @@ export {
 } from './embedding'
 
 export {
+  openaiCompatibleImage,
+  OpenAICompatibleImageAdapter,
+  type OpenAICompatibleImageConfig,
+} from './image'
+
+export {
   openaiCompatibleTranscription,
   OpenAICompatibleTranscriptionAdapter,
   type OpenAICompatibleTranscriptionConfig,

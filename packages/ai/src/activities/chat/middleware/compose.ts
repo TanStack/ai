@@ -20,6 +20,7 @@ import type {
   StructuredOutputMiddlewareConfig,
   ToolCallHookContext,
   ToolPhaseCompleteInfo,
+  SubagentUsageInfo,
   UsageInfo,
 } from './types'
 import type {
@@ -628,6 +629,33 @@ export class MiddlewareRunner<
       }
     }
     return replacement
+  }
+
+  /**
+   * Run onSubagentUsage on all middleware in order.
+   */
+  async runOnSubagentUsage(
+    ctx: ChatMiddlewareContext<TContext>,
+    info: SubagentUsageInfo,
+  ): Promise<void> {
+    for (const mw of this.middlewares) {
+      if (!mw.onSubagentUsage) continue
+      const start = Date.now()
+      await mw.onSubagentUsage(ctx, info)
+      if (shouldSkipInstrumentation(mw)) continue
+      this.logger.middleware(
+        `hook=onSubagentUsage middleware=${mw.name ?? 'unnamed'}`,
+        { middleware: mw.name ?? 'unnamed', hook: 'onSubagentUsage' },
+      )
+      aiEventClient.emit('middleware:hook:executed', {
+        ...instrumentCtx(ctx),
+        middlewareName: mw.name || 'unnamed',
+        hookName: 'onSubagentUsage',
+        iteration: ctx.iteration,
+        duration: Date.now() - start,
+        hasTransform: false,
+      })
+    }
   }
 
   /**

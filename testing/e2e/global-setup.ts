@@ -146,6 +146,10 @@ export default async function globalSetup() {
   // arrives AFTER the finish_reason chunk. This mount hand-crafts that exact
   // wire shape so the companion spec can assert cost reaches RUN_FINISHED.usage.
   mock.mount('/openrouter-cost', openRouterCostMount())
+  mock.mount(
+    '/openrouter-interleaved-reasoning',
+    openRouterInterleavedReasoningMount(),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -214,6 +218,7 @@ export default async function globalSetup() {
   // OpenAI's transcription streaming protocol is not synthesized by aimock.
   // Keep this on a dedicated base URL so all other audio requests continue to
   // use aimock's native transcription fixture.
+  mock.mount('/openrouter-stt', openRouterSTTMount())
   mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
@@ -2394,6 +2399,68 @@ function openRouterCostMount(): Mountable {
 }
 
 /**
+ * Emits an OpenRouter Chat Completions SSE stream with `reasoning_details`
+ * interleaved with visible `content` deltas (#2463).
+ */
+function openRouterInterleavedReasoningMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.startsWith('/v1/chat/completions')
+      ) {
+        return false
+      }
+      await drainBody(req)
+
+      const base = {
+        id: 'chatcmpl-interleaved-reasoning',
+        object: 'chat.completion.chunk',
+        created: 1700000000,
+        model: 'openai/gpt-5.5',
+      }
+      const frame = (
+        delta: Record<string, unknown>,
+        finish_reason: string | null = null,
+      ) => ({
+        ...base,
+        choices: [{ index: 0, delta, finish_reason }],
+      })
+      const chunks = [
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Plan A' },
+          ],
+        }),
+        frame({ content: 'First. ' }),
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 1, text: 'Check B' },
+          ],
+        }),
+        frame({ content: 'Second.' }),
+        frame({}, 'stop'),
+      ]
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      for (const chunk of chunks) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`)
+      }
+      res.write('data: [DONE]\n\n')
+      res.end()
+      return true
+    },
+  }
+}
+
+/**
  * Emits an OpenAI-compatible chat-completion SSE stream that ends with a
  * usage-only chunk carrying `prompt_tokens_details` / `completion_tokens_details`.
  * The shared `@tanstack/openai-base` extractor normalizes these into the
@@ -3393,4 +3460,45 @@ function drainBody(req: http.IncomingMessage): Promise<void> {
     req.on('end', () => resolve())
     req.on('error', reject)
   })
+}
+
+/** Validate the OpenRouter JSON wire format through the browser generation flow. */
+function openRouterSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST')
+        return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const body: unknown = JSON.parse(Buffer.concat(chunks).toString())
+      if (
+        typeof body !== 'object' ||
+        body === null ||
+        !('model' in body) ||
+        body.model !== 'openai/whisper-1' ||
+        !('input_audio' in body) ||
+        typeof body.input_audio !== 'object' ||
+        body.input_audio === null ||
+        !('data' in body.input_audio) ||
+        body.input_audio.data !== 'SGVsbG8=' ||
+        !('format' in body.input_audio) ||
+        body.input_audio.format !== 'mp3'
+      ) {
+        return rejectVoiceRequest(
+          res,
+          'Invalid OpenRouter transcription request',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('X-Generation-Id', 'openrouter-stt-e2e')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          usage: { seconds: 2.4, cost: 0.0001 },
+        }),
+      )
+      return true
+    },
+  }
 }
