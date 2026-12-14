@@ -1463,6 +1463,125 @@ function isAccountOutput(value: unknown): value is { accountId: string } {
 }
 
 describe('ChatClient native interrupts', () => {
+  function pendingLookup(
+    outputSchemaHash = hashSchemaInput(lookupDefinition.outputSchema),
+  ) {
+    return descriptor({
+      v: INTERRUPT_BINDING_VERSION,
+      kind: 'client-tool-execution',
+      interruptId: 'client-1',
+      interruptedRunId: 'run-1',
+      generation: 1,
+      toolName: 'lookup',
+      toolCallId: 'call-1',
+      outputSchemaHash,
+      responseSchemaHash: outputSchemaHash,
+    })
+  }
+
+  it('discards the failed result when the server changes the pending descriptor', async () => {
+    const { manager, submit } = createManager()
+    const pending = pendingLookup()
+    const batch = {
+      threadId: 'thread-1',
+      interruptedRunId: 'run-1',
+      generation: 1,
+      interrupts: [pending],
+    }
+    manager.hydrate(batch)
+    submit.mockRejectedValueOnce(new Error('lost resume'))
+    manager.resolveClientToolOutput('call-1', { accountId: 'original' })
+    await vi.waitFor(() =>
+      expect(manager.getInterruptErrors()[0]?.code).toBe('transport'),
+    )
+    manager.hydrate(
+      {
+        ...batch,
+        interrupts: [{ ...pending, message: 'Updated request' }],
+      },
+      'hydrate',
+    )
+    expect(manager.isClientToolPending('call-1')).toBe(true)
+    manager.retry()
+    expect(submit).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['matching', hashSchemaInput(lookupDefinition.outputSchema)],
+    ['different', hashSchemaInput(z.object({ accountId: z.string().min(1) }))],
+  ] as const)(
+    'retries the same client tool result with %s server and client schemas',
+    async (_label, outputSchemaHash) => {
+      const execute = vi.fn(() => ({ accountId: 'original' }))
+      const pending = pendingLookup(outputSchemaHash)
+      const hydrate = vi.fn(async () => ({
+        messages: [
+          {
+            id: 'm1',
+            role: 'assistant',
+            parts: [
+              {
+                type: 'tool-call',
+                id: 'call-1',
+                name: 'lookup',
+                arguments: '{}',
+                state: 'input-complete',
+              },
+            ],
+          },
+        ] satisfies Array<UIMessage>,
+        activeRun: null,
+        interrupts: { runId: 'run-1', pending: [structuredClone(pending)] },
+      }))
+      const contexts: Array<RunAgentInputContext | undefined> = []
+      const client = new ChatClient({
+        threadId: 'thread-1',
+        tools: [lookupDefinition.client(execute)],
+        persistence: true,
+        connection: {
+          hydrate,
+          async *connect(_messages, _data, _signal, context) {
+            contexts.push(context)
+            if (contexts.length === 1) throw new Error('lost resume')
+            const runId = context?.runId ?? 'run-2'
+            const threadId = 'thread-1'
+            yield { type: EventType.RUN_STARTED, runId, threadId, timestamp: 1 }
+            yield {
+              type: EventType.RUN_FINISHED,
+              runId,
+              threadId,
+              timestamp: 2,
+              outcome: { type: 'success' },
+            }
+          },
+          async *joinRun() {},
+        },
+      })
+      try {
+        client.attach()
+        await vi.waitFor(() => {
+          expect(hydrate).toHaveBeenCalledTimes(2)
+          expect(client.getIsHydrating()).toBe(false)
+          expect(client.getInterruptState().resuming).toBe(false)
+        })
+        expect(execute).toHaveBeenCalledTimes(1)
+        expect(client.getInterruptState().interruptErrors[0]?.code).toBe(
+          'transport',
+        )
+        client.retryInterrupts()
+        await vi.waitFor(() => expect(client.getResumeState()).toBeNull())
+        expect(contexts).toHaveLength(2)
+        expect(contexts[1]?.resume).toEqual(contexts[0]?.resume)
+        expect(contexts[1]?.resume?.[0]?.payload).toEqual({
+          accountId: 'original',
+        })
+        expect(execute).toHaveBeenCalledTimes(1)
+      } finally {
+        client.dispose()
+      }
+    },
+  )
+
   it('publishes the shared immutable interrupt state callback', () => {
     const onInterruptStateChange = vi.fn()
     const interrupt = genericDescriptor('generic-1')
