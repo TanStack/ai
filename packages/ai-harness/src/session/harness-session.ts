@@ -23,6 +23,7 @@ import {
   CONTROL_OPS,
   hasFinalAnswer,
   inputMessageId,
+  liveOnlyNote,
   loggedExtras,
   notifyListeners,
   offeredInputRecord,
@@ -733,18 +734,36 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
     decided: TurnOverrides | undefined,
   ) {
     const named = this.writer.state.thread.turnOverrides.get(inputId)
-    if (named?.liveOnly) {
-      this.warnSession(
-        'harness:overrides',
-        `The turn of input ${inputId} runs again without its ${named.liveOnly.join(' and ')}: the log keeps only JSON options. Name the model with overrides.model to keep it.`,
-      )
-    }
+    const note = liveOnlyNote(inputId, named)
+    if (note) this.warnSession('harness:overrides', note)
     const logged = named ? loggedExtras(named) : {}
     const hasOverrides = decided !== undefined || logged.overrides !== undefined
     return {
       ...logged,
       ...(hasOverrides
         ? { overrides: { ...logged.overrides, ...decided } }
+        : {}),
+    }
+  }
+
+  /** Merges the stopped turn's overrides under any recovery decision overrides. */
+  protected resolveInterruptedExtras(
+    inputId: string,
+    decided: TurnOverrides | undefined,
+  ) {
+    const note = liveOnlyNote(inputId, this.interrupted?.overrides)
+    if (note) this.warnSession('harness:overrides', note)
+    const base = this.interrupted?.overrides
+      ? loggedExtras(this.interrupted.overrides)
+      : {}
+    const recovered = this.recoveredExtras(inputId, decided)
+    const hasOverrides =
+      base.overrides !== undefined || recovered.overrides !== undefined
+    return {
+      ...base,
+      ...recovered,
+      ...(hasOverrides
+        ? { overrides: { ...base.overrides, ...recovered.overrides } }
         : {}),
     }
   }
@@ -1251,7 +1270,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }
@@ -1555,7 +1574,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }
@@ -1590,11 +1609,14 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
               ? { thinking: partial.thinking }
               : {}),
           },
+          // Like the note of a live 'continue' retry, its flag lets a UI
+          // hide it.
           ...notes.map(
             (content): ModelMessage => ({
               id: createMessageId(),
               role: 'user',
               content,
+              metadata: { tanstack: { synthetic: true } },
             }),
           ),
         ])

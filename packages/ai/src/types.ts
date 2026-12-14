@@ -1530,6 +1530,8 @@ export interface TextOptions<
   /**
    * How the server tools of one model turn run. `'parallel'` (the default)
    * starts them together, and `'sequential'` runs them one at a time.
+   * With `'sequential'`, a call that waits holds the later calls of that
+   * turn until it finishes.
    */
   toolExecution?: 'parallel' | 'sequential'
   /**
@@ -2094,6 +2096,18 @@ export interface SessionIdEvent extends CustomEvent {
   name: `${string}.session-id`
   value: { sessionId: string }
 }
+/**
+ * A message Claude Code added to the conversation itself (`isSynthetic` in its
+ * stream), such as the body of a Skill the model loaded, which comes after the
+ * Skill call's TOOL_CALL_RESULT. It names no tool call. `content` is the
+ * message content as the CLI sent it.
+ */
+export interface ClaudeCodeSyntheticMessageEvent extends CustomEvent {
+  name: 'claude-code.synthetic-message'
+  value: {
+    content: string | Array<{ type: string; [key: string]: unknown }>
+  }
+}
 
 // ── Code-mode events ────────────────────────────────────────────────────────
 export interface CodeModeExecutionStartedEvent extends CustomEvent {
@@ -2155,6 +2169,7 @@ export type KnownCustomEvent =
   | SandboxResumedEvent
   | FileChangedEvent
   | SessionIdEvent
+  | ClaudeCodeSyntheticMessageEvent
   | CodeModeExecutionStartedEvent
   | CodeModeConsoleEvent
   | CodeModeExternalCallEvent
@@ -2960,6 +2975,7 @@ export type Model3dFormat =
  * - `'animation'`: an animated version of the mesh.
  * - `'texture'`: a texture image for the mesh.
  * - `'part'`: one part of a mesh that the provider split into parts.
+ * - `'low-poly'`: a low-poly copy of the mesh, made in the same job.
  *
  * @experimental 3D model generation is experimental and may change.
  */
@@ -2970,6 +2986,7 @@ export type Model3dFileRole =
   | 'animation'
   | 'texture'
   | 'part'
+  | 'low-poly'
 
 /**
  * Metadata for a {@link Model3dPart} in a media prompt.

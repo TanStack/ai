@@ -450,7 +450,9 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // different path (`:predict` / `:batchEmbedContents` under
   // /v1/projects/…), so it cannot reuse the Gemini /v1beta mount.
   embedding: new Set([
+    'openrouter',
     'openai',
+    'openai-compatible',
     'gemini',
     'ollama',
     'mistral',
@@ -464,6 +466,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // already mocks for openai. Drop this entry if the first run has no fixture.
   'image-gen': new Set([
     'openai',
+    'openai-compatible',
     'grok',
     'byteplus',
     'vercel-gateway',
@@ -505,7 +508,9 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // `elevenlabsVoiceMount` in global-setup.ts.
   'voice-design': new Set(['elevenlabs']),
   transcription: new Set([
+    'openrouter',
     'openai',
+    'openai-compatible',
     'grok',
     'groq',
     'elevenlabs',

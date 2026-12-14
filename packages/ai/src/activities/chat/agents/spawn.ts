@@ -62,7 +62,7 @@ import type {
   SubagentRunContext,
   SubagentRunInput,
 } from './define-agent'
-import type { ChatMiddleware } from '../middleware/types'
+import type { ChatMiddleware, SubagentUsageInfo } from '../middleware/types'
 import { subagentCards } from './turn'
 import {
   convertMessagesToModelMessages,
@@ -1366,6 +1366,8 @@ export function createSyntheticSubagentTools(
     abortSignal?: AbortSignal
     turn?: SubagentTurn
     sink: SubagentSink
+    /** Gets what each child run spent, for the `onSubagentUsage` hook. */
+    onUsage?: (info: SubagentUsageInfo) => void
     /** The run's `loadChild` service. See subagentCallMessages. */
     childLoader?: () => LoadChild | undefined
     /** A middleware provides `loadChild`, so the tools take `sessionId`. */
@@ -1524,6 +1526,7 @@ export function createSyntheticSubagentTools(
       parent.sink.total = parent.sink.total
         ? addTokenUsage(parent.sink.total, sink.total)
         : sink.total
+      parent.onUsage?.({ subagentRunId, name: child.name, usage: sink.total })
     }
     return {
       subagentRunId,

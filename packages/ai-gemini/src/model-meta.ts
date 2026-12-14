@@ -23,6 +23,10 @@ const EFFORT_LOW_TO_HIGH = {
   levels: { low: 'low', medium: 'medium', high: 'high' },
   budget: false,
 } as const
+const EFFORT_LOW_TO_XHIGH = {
+  levels: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' },
+  budget: false,
+} as const
 const EFFORT_MINIMAL_TO_HIGH = {
   levels: { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' },
   budget: false,
@@ -600,6 +604,62 @@ const GEMINI_3_1_FLASH_TTS = {
 >
 
 /**
+ * Gemini 3.8 Flash TTS.
+ * @see https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-tts
+ */
+const GEMINI_3_8_FLASH_TTS = {
+  name: 'gemini-3.8-flash-tts',
+  max_input_tokens: 8_192,
+  max_output_tokens: 16_384,
+  supports: {
+    input: ['text'],
+    output: ['audio'],
+    capabilities: ['audio_generation', 'batch_api'],
+  },
+  pricing: {
+    input: {
+      normal: 0.5,
+    },
+    output: {
+      normal: 9,
+    },
+  },
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions
+>
+
+/**
+ * Gemini 3.8 Flash-Lite TTS.
+ * @see https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-lite-tts
+ */
+const GEMINI_3_8_FLASH_LITE_TTS = {
+  name: 'gemini-3.8-flash-lite-tts',
+  max_input_tokens: 8_192,
+  max_output_tokens: 16_384,
+  supports: {
+    input: ['text'],
+    output: ['audio'],
+    capabilities: ['audio_generation', 'batch_api'],
+  },
+  pricing: {
+    input: {
+      normal: 0.5,
+    },
+    output: {
+      normal: 6,
+    },
+  },
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions
+>
+
+/**
  * Lyria 3 Pro Preview — Google's flagship music generation model.
  * Generates full-length songs with multiple verses, choruses, and bridges.
  * Outputs MP3 or WAV at 48 kHz stereo.
@@ -1033,45 +1093,23 @@ const GEMINI_3_5_FLASH_LITE = {
     GeminiStructuredOutputOptions
 >
 
-// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-argon
-const GEMINI_4_ARGON = {
-  name: 'gemini-4-argon',
-  max_input_tokens: 1_048_576,
-  max_output_tokens: 943_718,
-  supports: {
-    input: ['audio', 'document', 'image', 'text', 'video'],
-    output: ['text'],
-    capabilities: ['function_calling', 'structured_output', 'thinking'],
-    tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
-  },
-  pricing: {
-    input: {
-      normal: 4,
-      cached: 0.2,
-    },
-    output: {
-      normal: 20,
-    },
-  },
-  reasoning: EFFORT_LOW_TO_HIGH,
-} as const satisfies ModelMeta<
-  GeminiToolConfigOptions &
-    GeminiSafetyOptions &
-    GeminiCommonConfigOptions &
-    GeminiCachedContentOptions &
-    GeminiStructuredOutputOptions
->
-
-// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-carbon
-const GEMINI_4_CARBON = {
-  name: 'gemini-4-carbon',
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-neon
+const GEMINI_4_NEON = {
+  name: 'gemini-4-neon',
   max_input_tokens: 1_048_576,
   max_output_tokens: 943_718,
   knowledge_cutoff: '2026-03-01',
   supports: {
-    input: ['audio', 'document', 'image', 'text', 'video'],
+    input: ['text', 'image', 'video', 'audio', 'document'],
     output: ['text'],
-    capabilities: ['function_calling', 'structured_output', 'thinking'],
+    capabilities: [
+      'agentic_video',
+      'batch_api',
+      'caching',
+      'function_calling',
+      'structured_output',
+      'thinking',
+    ],
     tools: [
       'code_execution',
       'file_search',
@@ -1083,14 +1121,14 @@ const GEMINI_4_CARBON = {
   },
   pricing: {
     input: {
-      normal: 4,
-      cached: 0.2,
+      normal: 3,
+      cached: 0.15,
     },
     output: {
-      normal: 20,
+      normal: 15,
     },
   },
-  reasoning: EFFORT_LOW_TO_HIGH,
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -1100,17 +1138,22 @@ const GEMINI_4_CARBON = {
 >
 
 // https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-hydrogen
-// Google also lists an `xhigh` thinking level. `@google/genai` has no XHIGH
-// ThinkingLevel yet, so it is left out.
 const GEMINI_4_HYDROGEN = {
   name: 'gemini-4-hydrogen',
   max_input_tokens: 1_048_576,
   max_output_tokens: 943_718,
   knowledge_cutoff: '2026-03-01',
   supports: {
-    input: ['audio', 'document', 'image', 'text', 'video'],
+    input: ['text', 'image', 'video', 'audio', 'document'],
     output: ['text'],
-    capabilities: ['function_calling', 'structured_output', 'thinking'],
+    capabilities: [
+      'agentic_video',
+      'batch_api',
+      'caching',
+      'function_calling',
+      'structured_output',
+      'thinking',
+    ],
     tools: [
       'code_execution',
       'file_search',
@@ -1129,7 +1172,7 @@ const GEMINI_4_HYDROGEN = {
       normal: 7.5,
     },
   },
-  reasoning: EFFORT_LOW_TO_HIGH,
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -1138,18 +1181,23 @@ const GEMINI_4_HYDROGEN = {
     GeminiStructuredOutputOptions
 >
 
-// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-neon
-// Google also lists an `xhigh` thinking level. `@google/genai` has no XHIGH
-// ThinkingLevel yet, so it is left out.
-const GEMINI_4_NEON = {
-  name: 'gemini-4-neon',
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-carbon
+const GEMINI_4_CARBON = {
+  name: 'gemini-4-carbon',
   max_input_tokens: 1_048_576,
   max_output_tokens: 943_718,
   knowledge_cutoff: '2026-03-01',
   supports: {
-    input: ['audio', 'document', 'image', 'text', 'video'],
+    input: ['text', 'image', 'video', 'audio', 'document'],
     output: ['text'],
-    capabilities: ['function_calling', 'structured_output', 'thinking'],
+    capabilities: [
+      'agentic_video',
+      'batch_api',
+      'caching',
+      'function_calling',
+      'structured_output',
+      'thinking',
+    ],
     tools: [
       'code_execution',
       'file_search',
@@ -1161,11 +1209,40 @@ const GEMINI_4_NEON = {
   },
   pricing: {
     input: {
-      normal: 3,
-      cached: 0.15,
+      normal: 4,
+      cached: 0.2,
     },
     output: {
-      normal: 15,
+      normal: 20,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_HIGH,
+} as const satisfies ModelMeta<
+  GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+>
+
+// https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-argon
+const GEMINI_4_ARGON = {
+  name: 'gemini-4-argon',
+  max_input_tokens: 1_048_576,
+  max_output_tokens: 943_718,
+  supports: {
+    input: ['audio', 'document', 'image', 'text', 'video'],
+    output: ['text'],
+    capabilities: ['function_calling', 'structured_output', 'thinking'],
+    tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
+  },
+  pricing: {
+    input: {
+      normal: 4,
+      cached: 0.2,
+    },
+    output: {
+      normal: 20,
     },
   },
   reasoning: EFFORT_LOW_TO_HIGH,
@@ -1237,10 +1314,21 @@ export const GEMINI_IMAGE_MODELS = [
 ] as const
 
 /**
+ * TTS models that want one part per dialogue turn and reject
+ * `systemInstruction`.
+ * ponytail: these models take one voice until the adapter builds turn parts.
+ */
+export const GEMINI_SINGLE_VOICE_TTS_MODELS = [
+  GEMINI_3_8_FLASH_TTS.name,
+  GEMINI_3_8_FLASH_LITE_TTS.name,
+] as const
+
+/**
  * Text-to-speech models
  * @experimental Gemini TTS is an experimental feature and may change.
  */
 export const GEMINI_TTS_MODELS = [
+  ...GEMINI_SINGLE_VOICE_TTS_MODELS,
   GEMINI_3_1_FLASH_TTS.name,
   GEMINI_2_5_FLASH_TTS.name,
   GEMINI_2_5_PRO_TTS.name,
@@ -1401,12 +1489,7 @@ export type GeminiChatModelProviderOptionsByName = {
     GeminiCommonConfigOptions &
     GeminiCachedContentOptions &
     GeminiStructuredOutputOptions
-  [GEMINI_4_ARGON.name]: GeminiToolConfigOptions &
-    GeminiSafetyOptions &
-    GeminiCommonConfigOptions &
-    GeminiCachedContentOptions &
-    GeminiStructuredOutputOptions
-  [GEMINI_4_CARBON.name]: GeminiToolConfigOptions &
+  [GEMINI_4_NEON.name]: GeminiToolConfigOptions &
     GeminiSafetyOptions &
     GeminiCommonConfigOptions &
     GeminiCachedContentOptions &
@@ -1416,7 +1499,12 @@ export type GeminiChatModelProviderOptionsByName = {
     GeminiCommonConfigOptions &
     GeminiCachedContentOptions &
     GeminiStructuredOutputOptions
-  [GEMINI_4_NEON.name]: GeminiToolConfigOptions &
+  [GEMINI_4_CARBON.name]: GeminiToolConfigOptions &
+    GeminiSafetyOptions &
+    GeminiCommonConfigOptions &
+    GeminiCachedContentOptions &
+    GeminiStructuredOutputOptions
+  [GEMINI_4_ARGON.name]: GeminiToolConfigOptions &
     GeminiSafetyOptions &
     GeminiCommonConfigOptions &
     GeminiCachedContentOptions &
@@ -1445,10 +1533,10 @@ export type GeminiChatModelToolCapabilitiesByName = {
   [GEMINI_2_5_PRO.name]: typeof GEMINI_2_5_PRO.supports.tools
   [GEMINI_2_5_FLASH.name]: typeof GEMINI_2_5_FLASH.supports.tools
   [GEMINI_2_5_FLASH_LITE.name]: typeof GEMINI_2_5_FLASH_LITE.supports.tools
-  [GEMINI_4_ARGON.name]: typeof GEMINI_4_ARGON.supports.tools
-  [GEMINI_4_CARBON.name]: typeof GEMINI_4_CARBON.supports.tools
-  [GEMINI_4_HYDROGEN.name]: typeof GEMINI_4_HYDROGEN.supports.tools
   [GEMINI_4_NEON.name]: typeof GEMINI_4_NEON.supports.tools
+  [GEMINI_4_HYDROGEN.name]: typeof GEMINI_4_HYDROGEN.supports.tools
+  [GEMINI_4_CARBON.name]: typeof GEMINI_4_CARBON.supports.tools
+  [GEMINI_4_ARGON.name]: typeof GEMINI_4_ARGON.supports.tools
   [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: typeof GEMINI_3_1_PRO_CUSTOMTOOLS.supports.tools
 }
 
@@ -1481,10 +1569,10 @@ export type GeminiModelInputModalitiesByName = {
 
   // Models with text, image, audio, video (no document)
   [GEMINI_2_5_FLASH.name]: typeof GEMINI_2_5_FLASH.supports.input
-  [GEMINI_4_ARGON.name]: typeof GEMINI_4_ARGON.supports.input
-  [GEMINI_4_CARBON.name]: typeof GEMINI_4_CARBON.supports.input
-  [GEMINI_4_HYDROGEN.name]: typeof GEMINI_4_HYDROGEN.supports.input
   [GEMINI_4_NEON.name]: typeof GEMINI_4_NEON.supports.input
+  [GEMINI_4_HYDROGEN.name]: typeof GEMINI_4_HYDROGEN.supports.input
+  [GEMINI_4_CARBON.name]: typeof GEMINI_4_CARBON.supports.input
+  [GEMINI_4_ARGON.name]: typeof GEMINI_4_ARGON.supports.input
   [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: typeof GEMINI_3_1_PRO_CUSTOMTOOLS.supports.input
 }
 
@@ -1509,10 +1597,10 @@ export const GEMINI_MODEL_INPUT_MODALITIES: Readonly<
   [GEMINI_2_5_PRO.name]: GEMINI_2_5_PRO.supports.input,
   [GEMINI_2_5_FLASH_LITE.name]: GEMINI_2_5_FLASH_LITE.supports.input,
   [GEMINI_2_5_FLASH.name]: GEMINI_2_5_FLASH.supports.input,
-  [GEMINI_4_ARGON.name]: GEMINI_4_ARGON.supports.input,
-  [GEMINI_4_CARBON.name]: GEMINI_4_CARBON.supports.input,
-  [GEMINI_4_HYDROGEN.name]: GEMINI_4_HYDROGEN.supports.input,
   [GEMINI_4_NEON.name]: GEMINI_4_NEON.supports.input,
+  [GEMINI_4_HYDROGEN.name]: GEMINI_4_HYDROGEN.supports.input,
+  [GEMINI_4_CARBON.name]: GEMINI_4_CARBON.supports.input,
+  [GEMINI_4_ARGON.name]: GEMINI_4_ARGON.supports.input,
   [GEMINI_3_1_PRO_CUSTOMTOOLS.name]: GEMINI_3_1_PRO_CUSTOMTOOLS.supports.input,
 } satisfies GeminiModelInputModalitiesByName
 

@@ -7,11 +7,7 @@ import {
 import { BaseVideoAdapter } from '@tanstack/ai/adapters'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { VideoGenerationReferenceType } from '../client/enums'
-import {
-  createGeminiClient,
-  getGeminiApiKeyFromEnv,
-  withHttpTimeout,
-} from '../utils'
+import { createGeminiClient, getGeminiApiKeyFromEnv } from '../utils'
 import {
   getGeminiVideoDurationOptions,
   isInteractionsVideoModel,
@@ -288,7 +284,6 @@ export class GeminiVideoAdapter<
 
   protected client: GeminiClient
   private readonly allowUrlFetch: boolean
-  private readonly timeoutMs: number | undefined
 
   constructor(
     { defaultModelOptions, ...config }: GeminiVideoConfig<TModel>,
@@ -297,7 +292,6 @@ export class GeminiVideoAdapter<
     super({ defaultModelOptions }, model)
     this.client = createGeminiClient(config)
     this.allowUrlFetch = config.allowUrlFetch ?? false
-    this.timeoutMs = config.httpOptions?.timeout
   }
 
   async createVideoJob(
@@ -455,9 +449,10 @@ export class GeminiVideoAdapter<
         background: true,
         ...responseFormat,
       }
-      const signal = withHttpTimeout(options.abortSignal, this.timeoutMs)
-      const interaction = signal
-        ? await this.client.interactions.create(request, { signal })
+      const interaction = options.abortSignal
+        ? await this.client.interactions.create(request, {
+            signal: options.abortSignal,
+          })
         : await this.client.interactions.create(request)
 
       if (!interaction.id) {

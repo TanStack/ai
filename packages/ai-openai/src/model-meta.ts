@@ -2748,7 +2748,259 @@ const GPT_6_1_TERRA_PRO = {
     OpenAIMetadataOptions
 >
 
+const GPT_5_6_CYBER = {
+  name: 'gpt-5.6-cyber',
+  context_window: 400_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 12.5,
+      cached: 1.25,
+    },
+    output: {
+      normal: 75,
+    },
+  },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_ASTRA = {
+  name: 'gpt-6.2-astra',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 8,
+      cached: 0.4,
+    },
+    output: {
+      normal: 40,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_ASTRA_PRO = {
+  name: 'gpt-6.2-astra-pro',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 8,
+      cached: 0.4,
+    },
+    output: {
+      normal: 40,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_SOL = {
+  name: 'gpt-6.2-sol',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 2,
+      cached: 0.1,
+    },
+    output: {
+      normal: 10,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_SOL_PRO = {
+  name: 'gpt-6.2-sol-pro',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 2,
+      cached: 0.1,
+    },
+    output: {
+      normal: 10,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_3_ASTRA = {
+  name: 'gpt-6.3-astra',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text', 'audio'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  pricing: {
+    input: {
+      normal: 8,
+      cached: 0.4,
+    },
+    output: {
+      normal: 40,
+    },
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
 export const OPENAI_CHAT_MODELS = [
+  GPT_5_6_CYBER.name,
+  GPT_6_2_ASTRA.name,
+  GPT_6_2_ASTRA_PRO.name,
+  GPT_6_2_SOL.name,
+  GPT_6_2_SOL_PRO.name,
+  GPT_6_3_ASTRA.name,
   GPT_6_1_TERRA.name,
   GPT_6_1_TERRA_PRO.name,
   GPT_6_1_SOL.name,
@@ -3209,6 +3461,36 @@ export type OpenAIChatModelProviderOptionsByName = {
     OpenAIToolsOptions &
     OpenAIStreamingOptions &
     OpenAIMetadataOptions
+  [GPT_5_6_CYBER.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_ASTRA.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_ASTRA_PRO.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_SOL.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_SOL_PRO.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_3_ASTRA.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
 }
 
 /**
@@ -3269,6 +3551,12 @@ export type OpenAIChatModelToolCapabilitiesByName = {
   [GPT_6_1_SOL_PRO.name]: typeof GPT_6_1_SOL_PRO.supports.tools
   [GPT_6_1_TERRA.name]: typeof GPT_6_1_TERRA.supports.tools
   [GPT_6_1_TERRA_PRO.name]: typeof GPT_6_1_TERRA_PRO.supports.tools
+  [GPT_5_6_CYBER.name]: typeof GPT_5_6_CYBER.supports.tools
+  [GPT_6_2_ASTRA.name]: typeof GPT_6_2_ASTRA.supports.tools
+  [GPT_6_2_ASTRA_PRO.name]: typeof GPT_6_2_ASTRA_PRO.supports.tools
+  [GPT_6_2_SOL.name]: typeof GPT_6_2_SOL.supports.tools
+  [GPT_6_2_SOL_PRO.name]: typeof GPT_6_2_SOL_PRO.supports.tools
+  [GPT_6_3_ASTRA.name]: typeof GPT_6_3_ASTRA.supports.tools
 }
 
 /**
@@ -3341,6 +3629,12 @@ export type OpenAIModelInputModalitiesByName = {
   [GPT_6_1_SOL_PRO.name]: typeof GPT_6_1_SOL_PRO.supports.input
   [GPT_6_1_TERRA.name]: typeof GPT_6_1_TERRA.supports.input
   [GPT_6_1_TERRA_PRO.name]: typeof GPT_6_1_TERRA_PRO.supports.input
+  [GPT_5_6_CYBER.name]: typeof GPT_5_6_CYBER.supports.input
+  [GPT_6_2_ASTRA.name]: typeof GPT_6_2_ASTRA.supports.input
+  [GPT_6_2_ASTRA_PRO.name]: typeof GPT_6_2_ASTRA_PRO.supports.input
+  [GPT_6_2_SOL.name]: typeof GPT_6_2_SOL.supports.input
+  [GPT_6_2_SOL_PRO.name]: typeof GPT_6_2_SOL_PRO.supports.input
+  [GPT_6_3_ASTRA.name]: typeof GPT_6_3_ASTRA.supports.input
 }
 
 /**
@@ -3406,6 +3700,12 @@ export const OPENAI_MODEL_INPUT_MODALITIES: Readonly<
   [GPT_6_1_SOL_PRO.name]: GPT_6_1_SOL_PRO.supports.input,
   [GPT_6_1_TERRA.name]: GPT_6_1_TERRA.supports.input,
   [GPT_6_1_TERRA_PRO.name]: GPT_6_1_TERRA_PRO.supports.input,
+  [GPT_5_6_CYBER.name]: GPT_5_6_CYBER.supports.input,
+  [GPT_6_2_ASTRA.name]: GPT_6_2_ASTRA.supports.input,
+  [GPT_6_2_ASTRA_PRO.name]: GPT_6_2_ASTRA_PRO.supports.input,
+  [GPT_6_2_SOL.name]: GPT_6_2_SOL.supports.input,
+  [GPT_6_2_SOL_PRO.name]: GPT_6_2_SOL_PRO.supports.input,
+  [GPT_6_3_ASTRA.name]: GPT_6_3_ASTRA.supports.input,
 } satisfies OpenAIModelInputModalitiesByName
 
 // Reasoning
@@ -3456,6 +3756,12 @@ const OPENAI_REASONING = {
   [GPT_6_1_SOL_PRO.name]: GPT_6_1_SOL_PRO.reasoning,
   [GPT_6_1_TERRA.name]: GPT_6_1_TERRA.reasoning,
   [GPT_6_1_TERRA_PRO.name]: GPT_6_1_TERRA_PRO.reasoning,
+  [GPT_5_6_CYBER.name]: GPT_5_6_CYBER.reasoning,
+  [GPT_6_2_ASTRA.name]: GPT_6_2_ASTRA.reasoning,
+  [GPT_6_2_ASTRA_PRO.name]: GPT_6_2_ASTRA_PRO.reasoning,
+  [GPT_6_2_SOL.name]: GPT_6_2_SOL.reasoning,
+  [GPT_6_2_SOL_PRO.name]: GPT_6_2_SOL_PRO.reasoning,
+  [GPT_6_3_ASTRA.name]: GPT_6_3_ASTRA.reasoning,
 }
 
 /**
