@@ -150,6 +150,8 @@ export async function transcriptionSession<
   // After close() starts, audio would go out after the provider's last
   // commit or end message, so it is dropped.
   let closing = false
+  // One `wake` slot: a second reader would wait forever.
+  let reading = false
   return {
     send: (chunk) => {
       if (done || closing) return
@@ -166,7 +168,15 @@ export async function transcriptionSession<
       closing = true
       return connection.close()
     },
-    [Symbol.asyncIterator]: events,
+    [Symbol.asyncIterator]: () => {
+      if (reading) {
+        throw new Error(
+          'A transcription session has one reader. Iterate it in one place only.',
+        )
+      }
+      reading = true
+      return events()
+    },
   }
 }
 

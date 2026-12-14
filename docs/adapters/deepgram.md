@@ -70,7 +70,9 @@ Call `session.send()` with each audio chunk, and `session.close()` at the end. [
 Pick the model family for the job:
 
 - `nova-3`, `nova-3-general`, `nova-3-medical`, `nova-2`, `nova-2-phonecall`: fast streaming text. A `turn-end` comes when the speaker pauses.
-- `flux-general-en`, `flux-general-multi`: built-in turn detection for voice agents. They take audio at 8, 16, 24, 44.1, and 48 kHz.
+- `flux-general-en`, `flux-general-multi`: built-in turn detection for voice agents. They take mono audio at 8, 16, 24, 44.1, and 48 kHz. The model sets the language, so a `language` option throws.
+
+Nova models take more than one channel. While no audio flows, the Nova adapter sends a `KeepAlive` every 5 s, so a muted caller does not close the socket.
 
 ## Options
 

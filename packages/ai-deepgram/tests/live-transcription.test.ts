@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
 import { fakeWebSocket } from '@tanstack/ai/testing'
 import { deepgramLiveTranscription } from '../src'
@@ -12,7 +12,7 @@ async function open(model: 'nova-3' | 'flux-general-en') {
       WebSocket: ws.WebSocket,
     }),
     audio: { encoding: 'mulaw', sampleRate: 8000 },
-    language: 'en',
+    ...(model === 'nova-3' && { language: 'en' }),
     modelOptions: { keyterms: ['TanStack'] },
   })
   const socket = ws.sockets[0]!
@@ -94,5 +94,36 @@ describe('deepgramLiveTranscription', () => {
     expect(
       events.slice(4).map((e) => e.type === 'error' && e.error.message),
     ).toEqual(['bad audio', 'Connection closed with code 1011: internal.'])
+  })
+
+  it('rejects a language on Flux', async () => {
+    const ws = fakeWebSocket()
+    await expect(
+      transcriptionSession({
+        adapter: deepgramLiveTranscription('flux-general-en', {
+          apiKey: 'dg-key',
+          WebSocket: ws.WebSocket,
+        }),
+        audio: { encoding: 'mulaw', sampleRate: 8000 },
+        language: 'en',
+      }),
+    ).rejects.toThrow('Deepgram Flux does not take a language')
+    expect(ws.sockets).toHaveLength(0)
+  })
+
+  it('sends a KeepAlive on Nova while no audio flows', async () => {
+    vi.useFakeTimers()
+    try {
+      const { socket, session } = await open('nova-3')
+      vi.advanceTimersByTime(5000)
+      expect(socket.json()).toEqual([{ type: 'KeepAlive' }])
+      session.send(new Uint8Array([1]))
+      vi.advanceTimersByTime(5000) // audio flowed: no KeepAlive
+      expect(socket.json()).toHaveLength(1)
+      vi.advanceTimersByTime(5000)
+      expect(socket.json()).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

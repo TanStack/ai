@@ -42,7 +42,7 @@ const ENCODINGS = {
 /**
  * Mistral Voxtral realtime adapter for `transcriptionSession()`.
  * Takes linear16 PCM at 8 to 48 kHz, and G.711 μ-law and A-law at 8 kHz.
- * Voxtral sends no turn-end events.
+ * Voxtral sends no turn-end events, and detects the language itself.
  *
  * @example
  * ```ts
@@ -72,6 +72,11 @@ export function mistralLiveTranscription<
     ],
     '~types': {} as never,
     connect: async (options) => {
+      if (options.language) {
+        throw new Error(
+          'Mistral live transcription does not take a language: Voxtral detects it. Remove `language`.',
+        )
+      }
       const base = config.baseURL ?? 'https://api.mistral.ai'
       const apiKey = config.apiKey ?? getMistralApiKeyFromEnv()
       // A WebSocket cannot send headers, so mint a short-lived client token.

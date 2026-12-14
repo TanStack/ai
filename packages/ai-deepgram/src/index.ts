@@ -99,10 +99,11 @@ export function deepgramLiveTranscription<
     kind: 'liveTranscription',
     name: 'deepgram',
     model,
+    // Nova transcribes each channel. Flux takes mono.
     audioInputs: [
-      { encoding: 'linear16', sampleRates: rates },
-      { encoding: 'mulaw', sampleRates: rates },
-      { encoding: 'alaw', sampleRates: rates },
+      { encoding: 'linear16', sampleRates: rates, multichannel: !flux },
+      { encoding: 'mulaw', sampleRates: rates, multichannel: !flux },
+      { encoding: 'alaw', sampleRates: rates, multichannel: !flux },
     ],
     '~types': {} as never,
     connect: async (options) => {
@@ -114,6 +115,11 @@ export function deepgramLiveTranscription<
         sample_rate: String(sampleRate),
       })
       if (flux) {
+        if (options.language) {
+          throw new Error(
+            'Deepgram Flux does not take a language: the model sets it (flux-general-en or flux-general-multi). Remove `language`.',
+          )
+        }
         if (opts.eotThreshold !== undefined)
           query.set('eot_threshold', String(opts.eotThreshold))
         if (opts.eotTimeoutMs !== undefined)
@@ -134,6 +140,11 @@ export function deepgramLiveTranscription<
 
       // Nova sends both `speech_final` and `UtteranceEnd`; emit one turn-end.
       let speaking = false
+      // Nova closes the socket after about 10 s with no audio, for example
+      // while the app mutes the caller. A KeepAlive every 5 s holds it open.
+      let audioSent = false
+      let keepAlive: ReturnType<typeof setInterval> | undefined
+      let ended = false
       const live = await openLiveSocket({
         ...(config.openSocket
           ? { socket: await config.openSocket(query) }
@@ -145,7 +156,14 @@ export function deepgramLiveTranscription<
               ],
               WebSocket: config.WebSocket,
             }),
-        connect: options,
+        connect: {
+          ...options,
+          end: () => {
+            ended = true
+            clearInterval(keepAlive)
+            options.end()
+          },
+        },
         onMessage: (message, socket) => {
           const m = message as DeepgramMessage
           if (m.type === 'Results') {
@@ -179,8 +197,18 @@ export function deepgramLiveTranscription<
         },
       })
 
+      if (!flux && !ended) {
+        keepAlive = setInterval(() => {
+          if (!audioSent) live.sendJson({ type: 'KeepAlive' })
+          audioSent = false
+        }, 5000)
+      }
+
       return {
-        send: (audio) => live.sendBinary(audio),
+        send: (audio) => {
+          audioSent = true
+          live.sendBinary(audio)
+        },
         // Deepgram flushes, sends its last results, then closes the socket.
         close: () => live.finish({ type: 'CloseStream' }),
       }

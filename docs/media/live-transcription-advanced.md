@@ -25,7 +25,7 @@ This page builds on [Live Transcription](./live-transcription).
 - `alaw`: G.711 A-law. Most carriers outside North America send this.
 - `linear16`: 16-bit signed little-endian PCM, at any sample rate.
 
-Set `sampleRate` (8000 for a phone call), and `channels` when the audio is not mono. The session does not downmix. ElevenLabs and Gemini take mono only, so downmix before you send:
+Set `sampleRate` (8000 for a phone call), and `channels` when the audio is not mono. The session does not downmix. Only Deepgram Nova and Grok take more than one channel. With any other adapter, `transcriptionSession()` throws for stereo, so downmix before you send:
 
 ```typescript
 import { transcriptionSession } from '@tanstack/ai'
@@ -100,7 +100,7 @@ const session = await transcriptionSession({
 `turn-end` support differs by provider:
 
 - Deepgram, Cloudflare, ElevenLabs, xAI, and Gemini send `turn-end` when the speaker pauses.
-- Mistral Voxtral sends no `turn-end`.
+- Mistral Voxtral sends no `turn-end`. It detects the language itself, so a `language` option throws.
 - OpenAI sends it with `gpt-transcribe` and the `gpt-4o-*` models, which detect voice activity.
 - OpenAI `gpt-live-transcribe` streams text with no `turn-end` while audio flows. It sends one `final` and one `turn-end` when the session closes.
 

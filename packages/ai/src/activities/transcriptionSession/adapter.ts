@@ -20,6 +20,8 @@ export interface LiveAudioInput {
   encoding: LiveAudioEncoding
   /** Sample rates the provider accepts. Omit when any rate works. */
   sampleRates?: ReadonlyArray<number>
+  /** The provider takes more than one channel. Omit for mono only. */
+  multichannel?: boolean
 }
 
 /** An event from a live transcription session. */
