@@ -5,7 +5,10 @@ import {
   createOpenaiVideo,
 } from '@tanstack/ai-openai'
 import type { OpenAITranscriptionModel } from '@tanstack/ai-openai'
-import { openaiCompatibleImage } from '@tanstack/ai-openai/compatible'
+import {
+  openaiCompatibleImage,
+  openaiCompatibleTranscription,
+} from '@tanstack/ai-openai/compatible'
 import {
   createGeminiAudio,
   createGeminiImage,
@@ -214,6 +217,12 @@ export function createTranscriptionAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    'openai-compatible': () =>
+      openaiCompatibleTranscription('custom-transcription-model', {
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
     openai: () => {
       const model = getOpenaiTranscriptionModel(options)
       return createOpenaiTranscription(model, DUMMY_KEY, {

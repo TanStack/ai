@@ -509,6 +509,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   'voice-design': new Set(['elevenlabs']),
   transcription: new Set([
     'openai',
+    'openai-compatible',
     'grok',
     'groq',
     'elevenlabs',

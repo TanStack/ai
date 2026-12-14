@@ -47,6 +47,12 @@ export {
   type OpenAICompatibleImageConfig,
 } from './image'
 
+export {
+  openaiCompatibleTranscription,
+  OpenAICompatibleTranscriptionAdapter,
+  type OpenAICompatibleTranscriptionConfig,
+} from './transcription'
+
 /**
  * The options argument of an adapter that a factory makes.
  * ponytail: the cast is safe because the levels and `TReasoning` come from the

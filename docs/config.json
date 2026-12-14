@@ -261,7 +261,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-09"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Agentic Cycle",
@@ -487,13 +487,13 @@
           "label": "Middleware",
           "to": "advanced/middleware",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Built-in Middleware",
@@ -1009,7 +1009,7 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-25"
+          "updatedAt": "2026-12-11"
         },
         {
           "label": "Transcription: Advanced",
@@ -1374,7 +1374,7 @@
           "label": "Sandbox and extend the coding tools",
           "to": "harness/coding-tools-backends",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Run the coding tools for many threads",
@@ -1622,7 +1622,7 @@
           "label": "Events",
           "to": "sandbox/events",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-10"
         }
       ]
     },
@@ -2039,7 +2039,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-12"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "OpenAI-Compatible: Advanced",
@@ -2068,7 +2068,7 @@
           "label": "Claude Code",
           "to": "adapters/claude-code",
           "addedAt": "2026-06-12",
-          "updatedAt": "2026-12-06"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Codex",
@@ -2326,7 +2326,7 @@
           "label": "Custom Events Reference",
           "to": "protocol/custom-events",
           "addedAt": "2026-07-03",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-10"
         }
       ],
       "tab": "api"

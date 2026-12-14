@@ -51,6 +51,10 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  // Transcription uploads: answers with the name and type of the uploaded
+  // file as the transcript text, so a spec can check how an adapter names a
+  // Blob or a data URL on the wire.
+  mock.mount('/transcription-file-name', transcriptionFileNameMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -142,6 +146,10 @@ export default async function globalSetup() {
   // arrives AFTER the finish_reason chunk. This mount hand-crafts that exact
   // wire shape so the companion spec can assert cost reaches RUN_FINISHED.usage.
   mock.mount('/openrouter-cost', openRouterCostMount())
+  mock.mount(
+    '/openrouter-interleaved-reasoning',
+    openRouterInterleavedReasoningMount(),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -2146,6 +2154,35 @@ function cartesiaSTTMount(): Mountable {
   }
 }
 
+/** Answer a transcription upload with the name and type of its file. */
+function transcriptionFileNameMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith('/audio/transcriptions')
+      ) {
+        return false
+      }
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      }).formData()
+      const file = form.get('file')
+      res.setHeader('Content-Type', 'application/json')
+      if (!(file instanceof File)) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: 'No file' }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
+      return true
+    },
+  }
+}
+
 /**
  * Mounts Claude-shaped responses for server-tool regression coverage. The
  * streaming response reproduces issue #604, while the request validator
@@ -2344,6 +2381,68 @@ function openRouterCostMount(): Mountable {
             },
           },
         },
+      ]
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      for (const chunk of chunks) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`)
+      }
+      res.write('data: [DONE]\n\n')
+      res.end()
+      return true
+    },
+  }
+}
+
+/**
+ * Emits an OpenRouter Chat Completions SSE stream with `reasoning_details`
+ * interleaved with visible `content` deltas (#2463).
+ */
+function openRouterInterleavedReasoningMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.startsWith('/v1/chat/completions')
+      ) {
+        return false
+      }
+      await drainBody(req)
+
+      const base = {
+        id: 'chatcmpl-interleaved-reasoning',
+        object: 'chat.completion.chunk',
+        created: 1700000000,
+        model: 'openai/gpt-5.5',
+      }
+      const frame = (
+        delta: Record<string, unknown>,
+        finish_reason: string | null = null,
+      ) => ({
+        ...base,
+        choices: [{ index: 0, delta, finish_reason }],
+      })
+      const chunks = [
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Plan A' },
+          ],
+        }),
+        frame({ content: 'First. ' }),
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 1, text: 'Check B' },
+          ],
+        }),
+        frame({ content: 'Second.' }),
+        frame({}, 'stop'),
       ]
 
       res.statusCode = 200

@@ -10,6 +10,15 @@ import type {
 import type { OpenAIClientLike } from '@tanstack/openai-base'
 import type { ClientOptions } from 'openai'
 
+const OUTPUT_FORMAT_CONTENT_TYPE: Record<string, string> = {
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  svg: 'image/svg+xml',
+}
+
 /** Configuration for a text-to-image model on an OpenAI-compatible server. */
 export interface OpenAICompatibleImageConfig extends Omit<
   ClientOptions,
@@ -87,7 +96,9 @@ export class OpenAICompatibleImageAdapter<
               : {}
           if (item.b64_json) {
             const contentType = response.output_format
-              ? `image/${response.output_format}`
+              ? (OUTPUT_FORMAT_CONTENT_TYPE[
+                  response.output_format.toLowerCase()
+                ] ?? detectImageMimeType(item.b64_json))
               : detectImageMimeType(item.b64_json)
             return [
               {
