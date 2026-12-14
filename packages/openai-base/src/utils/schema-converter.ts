@@ -627,7 +627,7 @@ function unionDiscriminator(variants: Array<unknown>): string | undefined {
   const objects = variants.filter(
     (variant): variant is Record<string, any> =>
       isSchemaObject(variant) &&
-      hasType(variant, 'object') &&
+      variant.type === 'object' &&
       isSchemaObject(variant.properties),
   )
   const [first] = objects
@@ -648,17 +648,21 @@ function unionDiscriminator(variants: Array<unknown>): string | undefined {
 /**
  * A discriminated union's variants never overlap, so its `oneOf` means the
  * same as `anyOf`, which strict mode accepts. Other `oneOf`s are left as they
- * are and keep the tool non-strict.
+ * are and keep the tool non-strict. The root keeps its `oneOf`: strict mode
+ * needs an object root, so a union root still falls back.
  */
-function discriminatedOneOfToAnyOf(node: unknown): any {
-  if (Array.isArray(node)) return node.map(discriminatedOneOfToAnyOf)
+function discriminatedOneOfToAnyOf(node: unknown, isRoot = true): any {
+  if (Array.isArray(node)) {
+    return node.map((item) => discriminatedOneOfToAnyOf(item, false))
+  }
   if (node === null || typeof node !== 'object') return node
   const entries = Object.entries(node).map(([key, value]) => [
     key,
-    discriminatedOneOfToAnyOf(value),
+    discriminatedOneOfToAnyOf(value, false),
   ])
   const schema = Object.fromEntries(entries) as Record<string, any>
   if (
+    !isRoot &&
     Array.isArray(schema.oneOf) &&
     !('anyOf' in schema) &&
     unionDiscriminator(schema.oneOf) !== undefined

@@ -394,4 +394,36 @@ describe('discriminated unions', () => {
     }
     expect(convertFunctionToolToResponsesFormat(oneOfTool).strict).toBe(false)
   })
+
+  const variant = (tag: string, type: string | Array<string> = 'object') => ({
+    type,
+    properties: { type: { const: tag } },
+    required: ['type'],
+  })
+
+  it('keeps a discriminated union at the root non-strict', () => {
+    const rootTool: Tool = {
+      name: 'root_union',
+      description: 'Union root',
+      inputSchema: { oneOf: [variant('A'), variant('B')] },
+    }
+    expect(convertFunctionToolToResponsesFormat(rootTool).strict).toBe(false)
+  })
+
+  it('keeps a oneOf with a nullable variant non-strict', () => {
+    const nullableTool: Tool = {
+      name: 'nullable_variant',
+      description: 'Nullable variant',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          value: { oneOf: [variant('A', ['object', 'null']), variant('B')] },
+        },
+        required: ['value'],
+      },
+    }
+    expect(convertFunctionToolToResponsesFormat(nullableTool).strict).toBe(
+      false,
+    )
+  })
 })

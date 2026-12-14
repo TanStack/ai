@@ -95,17 +95,17 @@ function walk(value: unknown, map: NullWideningMap | undefined): unknown {
       : value.map((item) => walk(item, items))
   }
 
-  const { variants } = map
+  const { variants, properties } = map
+  let current = value as Record<string, unknown>
   if (variants) {
-    const tag = (value as Record<string, unknown>)[variants.discriminator]
+    const tag = current[variants.discriminator]
     const match = variants.maps.find(([literal]) => literal === tag)
-    return match ? walk(value, match[1]) : value
+    if (match) current = walk(current, match[1]) as Record<string, unknown>
   }
 
-  const { properties } = map
-  if (!properties) return value
+  if (!properties) return current
   const result: Array<[string, unknown]> = []
-  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+  for (const [key, child] of Object.entries(current)) {
     const next = walk(child, properties[key])
     // A synthesized null collapsed to undefined → omit the key so the field
     // reads as absent (`key in result === false`), matching how `.optional()`

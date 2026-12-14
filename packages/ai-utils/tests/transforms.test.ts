@@ -169,6 +169,15 @@ describe('undoNullWidening with variants', () => {
     })
   })
 
+  it('applies the variant map and the node properties together', () => {
+    expect(
+      undoNullWidening(
+        { type: 'TEXT', value: null, note: null },
+        { ...map, properties: { note: { widened: true } } },
+      ),
+    ).toEqual({ type: 'TEXT' })
+  })
+
   it('keeps nulls of a variant with no widening', () => {
     expect(undoNullWidening({ type: 'DATE', value: null }, map)).toEqual({
       type: 'DATE',
