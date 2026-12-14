@@ -19,6 +19,8 @@ import {
   hashToolCallId,
   orderedAssistantBlocks,
   resolveReasoning,
+  toRunErrorDetails,
+  toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import type {
@@ -413,6 +415,7 @@ export class MistralTextAdapter<
       }
     } catch (error: unknown) {
       const err = error as Error & { code?: string }
+      const rawEvent = toRunErrorRawEvent(error)
 
       if (!aguiState.hasEmittedRunStarted) {
         aguiState.hasEmittedRunStarted = true
@@ -450,6 +453,9 @@ export class MistralTextAdapter<
         timestamp,
         message: err.message || 'Unknown error',
         code: err.code,
+        // The parsed error body of a failed request, when it is JSON.
+        ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
         error: {
           message: err.message || 'Unknown error',
           code: err.code,
@@ -1092,7 +1098,18 @@ export class MistralTextAdapter<
 
     if (!response.ok) {
       const errorText = await response.text()
-      throw new Error(`Mistral API error ${response.status}: ${errorText}`)
+      let body: unknown
+      try {
+        body = JSON.parse(errorText)
+      } catch {
+        body = undefined
+      }
+      // Keep the status and the JSON error body on the error, where SDK
+      // errors keep them, so the RUN_ERROR can report them.
+      throw Object.assign(
+        new Error(`Mistral API error ${response.status}: ${errorText}`),
+        { status: response.status, error: body },
+      )
     }
 
     if (!response.body) {
