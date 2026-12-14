@@ -260,15 +260,15 @@ export async function* translateThreadEvents(
             role: 'assistant',
           }
         }
+        assistantText += event.data
         yield {
           type: EventType.TEXT_MESSAGE_CONTENT,
           messageId: assistantMessageId,
           delta: event.data,
-          content: event.data,
+          content: assistantText,
           model,
           timestamp: now(),
         }
-        assistantText += event.data
         break
       }
       case 'end': {
