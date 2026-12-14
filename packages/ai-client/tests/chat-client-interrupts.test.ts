@@ -1,4 +1,5 @@
-﻿import { describe, expect, it, vi } from 'vitest'
+﻿import { getEventListeners } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
 import { chat, createInterruptBinding, defineInterrupt } from '@tanstack/ai'
 import {
   EventType,
@@ -1727,6 +1728,34 @@ describe('ChatClient native interrupts', () => {
       releaseFirstRun,
     }
   }
+
+  it.each(['resolve', 'reject', 'cancel'])(
+    'releases the fallback abort listener on %s',
+    async (outcome) => {
+      vi.stubGlobal('AbortSignal', { any: undefined })
+      try {
+        const {
+          client,
+          send,
+          signal,
+          resolveTool,
+          rejectToolExecution,
+          releaseFirstRun,
+        } = await startPendingLookup()
+        const shared = client['clientToolAbortController'].signal
+        expect(getEventListeners(shared, 'abort')).toHaveLength(1)
+        releaseFirstRun()
+        if (outcome === 'cancel') client.cancelInterrupts()
+        else if (outcome === 'reject') rejectToolExecution(new Error('failed'))
+        else resolveTool({ accountId: 'account-1' })
+        await send
+        expect(signal?.aborted).toBe(outcome === 'cancel')
+        expect(getEventListeners(shared, 'abort')).toHaveLength(0)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+  )
 
   it.each(['resolve', 'reject'])(
     'cancels a pending client tool and ignores a late %s',

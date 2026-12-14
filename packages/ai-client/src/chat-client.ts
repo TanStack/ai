@@ -3916,7 +3916,7 @@ export class ChatClient<
     // current when the result emits.
     const runEventContext = this.devtoolsBridge.getCurrentRunEventContext()
     const controller = new AbortController()
-    const signal = anySignal(
+    const { signal, dispose } = anySignal(
       controller.signal,
       this.clientToolAbortController.signal,
     )
@@ -3975,6 +3975,7 @@ export class ChatClient<
         if (!controller.signal.aborted) throw error
       })
       .finally(() => {
+        dispose?.()
         if (this.interruptToolControllers.get(args.toolCallId) === controller) {
           this.interruptToolControllers.delete(args.toolCallId)
           this.pendingToolExecutions.delete(args.toolCallId)
