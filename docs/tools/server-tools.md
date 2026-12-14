@@ -247,7 +247,7 @@ These types have no JSON Schema form. For such a tool, `chat()` sends the tool t
 - **`Map`**: loses its entries. Return an object or an array of pairs.
 - **`bigint`**: makes the tool call fail. Return a string.
 
-Two schemas must convert to JSON Schema. If one of them does not, `chat()` throws an error that names the tool:
+Two schemas must convert to JSON Schema. If one of them does not, `chat()` throws before the model call:
 
 - **`inputSchema`**: the provider reads it as JSON Schema.
 - **The `outputSchema` of a client tool**: see [Use output types that JSON Schema can describe](./client-tools#use-output-types-that-json-schema-can-describe).

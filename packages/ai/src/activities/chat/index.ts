@@ -1163,35 +1163,17 @@ function finalizationErrorFromRunError(
 }
 
 /**
- * Best-effort JSON Schema conversion for optional metadata/interrupt hints such
- * as tool `outputSchema`. Tool outputs are validated locally with Standard Schema,
- * so schemas containing non-JSON-Schema constructs (e.g. `z.custom()`) should
- * not abort `chat()` before the model is called.
+ * Converts a server tool `outputSchema` to JSON Schema, or returns `undefined`
+ * when it has no JSON Schema form (for example `z.custom()`). `chat()` checks
+ * the tool result with the Standard Schema, so this must not stop the run.
  */
 function tryConvertSchemaToJsonSchema(
-  schema: SchemaInput | undefined,
+  schema: SchemaInput,
 ): JSONSchema | undefined {
-  if (!schema) return undefined
   try {
     return convertSchemaToJsonSchema(schema)
   } catch {
     return undefined
-  }
-}
-
-function convertToolSchemaToJsonSchema(
-  schema: SchemaInput,
-  toolName: string,
-  field: 'inputSchema' | 'outputSchema',
-): JSONSchema | undefined {
-  try {
-    return convertSchemaToJsonSchema(schema)
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    throw new Error(
-      `Failed to convert ${field} for tool "${toolName}" to JSON Schema: ${reason}`,
-      { cause: error },
-    )
   }
 }
 
@@ -2278,20 +2260,12 @@ class TextEngine<
     const toolsWithJsonSchemas = tools.map((tool) => ({
       ...tool,
       inputSchema: tool.inputSchema
-        ? convertToolSchemaToJsonSchema(
-            tool.inputSchema,
-            tool.name,
-            'inputSchema',
-          )
+        ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
       outputSchema: tool.outputSchema
         ? tool.execute
           ? tryConvertSchemaToJsonSchema(tool.outputSchema)
-          : convertToolSchemaToJsonSchema(
-              tool.outputSchema,
-              tool.name,
-              'outputSchema',
-            )
+          : convertSchemaToJsonSchema(tool.outputSchema)
         : undefined,
     }))
 
@@ -4134,14 +4108,7 @@ class TextEngine<
       const tool = this.tools.find(
         (candidate) => candidate.name === clientTool.toolName,
       )
-      const responseSchema =
-        (tool?.outputSchema
-          ? convertToolSchemaToJsonSchema(
-              tool.outputSchema,
-              clientTool.toolName,
-              'outputSchema',
-            )
-          : undefined) ?? {}
+      const responseSchema = convertSchemaToJsonSchema(tool?.outputSchema) ?? {}
       interrupts.push({
         id: `client_tool_${clientTool.toolCallId}`,
         reason: 'tanstack:client_tool_execution',

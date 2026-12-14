@@ -463,11 +463,7 @@ const tools = clientTools(notify);
 
 ### Use output types that JSON Schema can describe
 
-Use only types that convert to JSON Schema in the `outputSchema` of a client tool. The server sends this schema to the browser as JSON Schema when it pauses the run. If the schema does not convert, `chat()` throws before the model call:
-
-```text
-Failed to convert outputSchema for tool "pick_record" to JSON Schema: Custom types cannot be represented in JSON Schema
-```
+Use only types that convert to JSON Schema in the `outputSchema` of a client tool. The server sends this schema to the browser as JSON Schema when it pauses the run. If the schema does not convert, `chat()` throws before the model call.
 
 Replace the type with one that converts:
 

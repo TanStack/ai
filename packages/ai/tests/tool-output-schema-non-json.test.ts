@@ -125,12 +125,10 @@ describe('tool outputSchema without JSON Schema representation', () => {
         tools: [badInputTool],
         stream: false,
       }),
-    ).rejects.toThrow(
-      /Failed to convert inputSchema for tool "bad_input" to JSON Schema:.*Custom types cannot be represented in JSON Schema/,
-    )
+    ).rejects.toThrow('Custom types cannot be represented in JSON Schema')
   })
 
-  it('rejects with a named error when a client tool outputSchema cannot be represented in JSON Schema', async () => {
+  it('still rejects when a client tool outputSchema cannot be represented in JSON Schema', async () => {
     const clientTool = toolDefinition({
       name: 'pick_record',
       description: 'Picks a record on the client.',
@@ -153,8 +151,6 @@ describe('tool outputSchema without JSON Schema representation', () => {
         tools: [clientTool],
         stream: false,
       }),
-    ).rejects.toThrow(
-      /Failed to convert outputSchema for tool "pick_record" to JSON Schema:.*Custom types cannot be represented in JSON Schema/,
-    )
+    ).rejects.toThrow('Custom types cannot be represented in JSON Schema')
   })
 })

@@ -2,4 +2,4 @@
 '@tanstack/ai': patch
 ---
 
-Allow tool `outputSchema` definitions that cannot be represented as JSON Schema (such as `z.custom()`) without aborting `chat()` before the model is called.
+`chat()` no longer throws before the model call when a server tool has an `outputSchema` that JSON Schema cannot describe, such as `z.custom()`. `chat()` still checks the tool result against the schema. A client tool `outputSchema` must still convert to JSON Schema.
