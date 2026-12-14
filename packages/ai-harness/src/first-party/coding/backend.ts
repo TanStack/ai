@@ -806,3 +806,16 @@ export async function afterWrite(env: ToolEnv, path: string) {
   }
   return notes
 }
+
+/**
+ * Run the `afterRemove` hooks for `path`, one after another. Resolves to the
+ * texts that the hooks return, for the tool result.
+ */
+export async function afterRemove(env: ToolEnv, path: string) {
+  const notes: Array<string> = []
+  for (const hook of env.hooks()) {
+    const note = await hook.afterRemove?.(path)
+    if (note) notes.push(note)
+  }
+  return notes
+}

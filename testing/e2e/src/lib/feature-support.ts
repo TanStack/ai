@@ -509,6 +509,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   transcription: new Set([
     'openrouter',
     'openai',
+    'openai-compatible',
     'grok',
     'groq',
     'elevenlabs',

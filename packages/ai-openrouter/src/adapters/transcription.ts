@@ -35,7 +35,9 @@ async function inputAudio(
   explicitFormat: OpenRouterTranscriptionAudioFormat | undefined,
 ) {
   if (typeof audio === 'string' && /^https?:\/\//i.test(audio)) {
-    return { url: audio }
+    return explicitFormat
+      ? { url: audio, format: explicitFormat }
+      : { url: audio }
   }
   let format: string | undefined = explicitFormat
   let data: string
@@ -60,7 +62,9 @@ async function inputAudio(
     }
   } else {
     if (audio instanceof Blob) {
-      format ??= audio.type.split(';')[0]?.split('/')[1]?.toLowerCase()
+      const subtype = audio.type.split(';')[0]?.split('/')[1]?.toLowerCase()
+      format ??=
+        subtype && Object.hasOwn(FORMATS, subtype) ? subtype : undefined
       if (!format && typeof File !== 'undefined' && audio instanceof File) {
         format = audio.name.split('.').pop()?.toLowerCase()
       }
@@ -89,6 +93,7 @@ interface TranscriptionResponse {
     end: number
     text: string
     speaker?: number | string
+    speaker_label?: string
   }>
   words?: TranscriptionResult['words']
   usage?: {
@@ -142,6 +147,11 @@ export class OpenRouterTranscriptionAdapter<
         )
       }
       const { audioFormat, ...modelOptions } = options.modelOptions ?? {}
+      if (modelOptions.diarize === true && responseFormat !== 'verbose_json') {
+        throw new Error(
+          'OpenRouter diarize requires responseFormat verbose_json',
+        )
+      }
       const input = await inputAudio(audio, audioFormat)
       abortSignal?.throwIfAborted()
       logger.request(
@@ -181,13 +191,18 @@ export class OpenRouterTranscriptionAdapter<
         ...(data.language !== undefined && { language: data.language }),
         ...(data.duration !== undefined && { duration: data.duration }),
         ...(data.segments && {
-          segments: data.segments.map((s, index) => ({
-            id: s.id ?? index,
-            start: s.start,
-            end: s.end,
-            text: s.text,
-            ...(s.speaker !== undefined && { speaker: String(s.speaker) }),
-          })),
+          segments: data.segments.map((s, index) => {
+            const speaker =
+              s.speaker_label ??
+              (s.speaker !== undefined ? String(s.speaker) : undefined)
+            return {
+              id: s.id ?? index,
+              start: s.start,
+              end: s.end,
+              text: s.text,
+              ...(speaker !== undefined && { speaker }),
+            }
+          }),
         }),
         ...(data.words && { words: data.words }),
         ...(usage && {

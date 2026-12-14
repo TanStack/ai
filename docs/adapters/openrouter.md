@@ -518,10 +518,10 @@ console.log(result.text, result.usage?.cost)
 `createOpenRouterTranscription(model, apiKey, config?)` accepts an explicit key. Both factories accept the usual OpenRouter configuration, including `serverURL` and `httpClient`.
 
 - Audio can be a `File`, `Blob`, `ArrayBuffer`, base64 string, data URL, or HTTP(S) URL.
-- Set `modelOptions.audioFormat` for raw base64 or an `ArrayBuffer`. Files and blobs use their MIME type or filename extension.
-- Response formats are `json` (default) and `verbose_json`. Timestamp support depends on the selected model.
-- Pass routing preferences and provider options through `modelOptions.provider`. OpenRouter downloads remote URLs on supported models.
-- Results include timestamps and segment speaker identifiers when available. Usage includes tokens, billed seconds, and cost when the provider reports them.
+- Set `modelOptions.audioFormat` for raw base64 or an `ArrayBuffer`. A file uses its MIME type when that type is a known audio format. Otherwise a `File` uses the filename extension.
+- `json` is the default response format. `verbose_json` adds timestamps on models that accept it. `openai/gpt-4o-transcribe` and `openai/gpt-4o-mini-transcribe` accept only `json`. If you set `modelOptions.diarize` to `true`, set `responseFormat` to `verbose_json`.
+- Pass routing preferences through `modelOptions.provider`. For an HTTP(S) URL, the upstream provider downloads the audio. If the URL path has no file extension, set `audioFormat`.
+- When the provider sends timestamps or a segment speaker, the result includes them. When the provider sends billed seconds or cost, usage includes those values. When the provider does not send token counts, those counts are 0.
 
 `OPENROUTER_TRANSCRIPTION_MODELS` lists known models for autocomplete. You can also pass any STT model id available to your account.
 

@@ -273,6 +273,7 @@ import { Route as ApiHarnessProtocolSplatRouteImport } from './routes/api.harnes
 import { Route as ApiHarnessSecretAnswerSplatRouteImport } from './routes/api.harness-secret-answer.$'
 import { Route as ApiHarnessWaitsSplatRouteImport } from './routes/api.harness-waits.$'
 import { Route as ApiImageStreamRouteImport } from './routes/api.image.stream'
+import { Route as ApiTranscriptionFileNameWireSplatRouteImport } from './routes/api.transcription-file-name-wire.$'
 import { Route as ApiTranscriptionStreamRouteImport } from './routes/api.transcription.stream'
 import { Route as ApiTtsStreamRouteImport } from './routes/api.tts.stream'
 import { Route as ApiVideoStreamRouteImport } from './routes/api.video.stream'
@@ -1672,6 +1673,12 @@ const ApiImageStreamRoute = ApiImageStreamRouteImport.update({
   path: '/stream',
   getParentRoute: () => ApiImageRoute,
 } as any)
+const ApiTranscriptionFileNameWireSplatRoute =
+  ApiTranscriptionFileNameWireSplatRouteImport.update({
+    id: '/api/transcription-file-name-wire/$',
+    path: '/api/transcription-file-name-wire/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiTranscriptionStreamRoute = ApiTranscriptionStreamRouteImport.update({
   id: '/stream',
   path: '/stream',
@@ -1953,6 +1960,7 @@ export interface FileRoutesByFullPath {
   '/api/harness-secret-answer/$': typeof ApiHarnessSecretAnswerSplatRoute
   '/api/harness-waits/$': typeof ApiHarnessWaitsSplatRoute
   '/api/image/stream': typeof ApiImageStreamRoute
+  '/api/transcription-file-name-wire/$': typeof ApiTranscriptionFileNameWireSplatRoute
   '/api/transcription/stream': typeof ApiTranscriptionStreamRoute
   '/api/tts/stream': typeof ApiTtsStreamRoute
   '/api/video/stream': typeof ApiVideoStreamRoute
@@ -2222,6 +2230,7 @@ export interface FileRoutesByTo {
   '/api/harness-secret-answer/$': typeof ApiHarnessSecretAnswerSplatRoute
   '/api/harness-waits/$': typeof ApiHarnessWaitsSplatRoute
   '/api/image/stream': typeof ApiImageStreamRoute
+  '/api/transcription-file-name-wire/$': typeof ApiTranscriptionFileNameWireSplatRoute
   '/api/transcription/stream': typeof ApiTranscriptionStreamRoute
   '/api/tts/stream': typeof ApiTtsStreamRoute
   '/api/video/stream': typeof ApiVideoStreamRoute
@@ -2492,6 +2501,7 @@ export interface FileRoutesById {
   '/api/harness-secret-answer/$': typeof ApiHarnessSecretAnswerSplatRoute
   '/api/harness-waits/$': typeof ApiHarnessWaitsSplatRoute
   '/api/image/stream': typeof ApiImageStreamRoute
+  '/api/transcription-file-name-wire/$': typeof ApiTranscriptionFileNameWireSplatRoute
   '/api/transcription/stream': typeof ApiTranscriptionStreamRoute
   '/api/tts/stream': typeof ApiTtsStreamRoute
   '/api/video/stream': typeof ApiVideoStreamRoute
@@ -2763,6 +2773,7 @@ export interface FileRouteTypes {
     | '/api/harness-secret-answer/$'
     | '/api/harness-waits/$'
     | '/api/image/stream'
+    | '/api/transcription-file-name-wire/$'
     | '/api/transcription/stream'
     | '/api/tts/stream'
     | '/api/video/stream'
@@ -3032,6 +3043,7 @@ export interface FileRouteTypes {
     | '/api/harness-secret-answer/$'
     | '/api/harness-waits/$'
     | '/api/image/stream'
+    | '/api/transcription-file-name-wire/$'
     | '/api/transcription/stream'
     | '/api/tts/stream'
     | '/api/video/stream'
@@ -3301,6 +3313,7 @@ export interface FileRouteTypes {
     | '/api/harness-secret-answer/$'
     | '/api/harness-waits/$'
     | '/api/image/stream'
+    | '/api/transcription-file-name-wire/$'
     | '/api/transcription/stream'
     | '/api/tts/stream'
     | '/api/video/stream'
@@ -3569,6 +3582,7 @@ export interface RootRouteChildren {
   ApiHarnessProtocolSplatRoute: typeof ApiHarnessProtocolSplatRoute
   ApiHarnessSecretAnswerSplatRoute: typeof ApiHarnessSecretAnswerSplatRoute
   ApiHarnessWaitsSplatRoute: typeof ApiHarnessWaitsSplatRoute
+  ApiTranscriptionFileNameWireSplatRoute: typeof ApiTranscriptionFileNameWireSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -5421,6 +5435,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImageStreamRouteImport
       parentRoute: typeof ApiImageRoute
     }
+    '/api/transcription-file-name-wire/$': {
+      id: '/api/transcription-file-name-wire/$'
+      path: '/api/transcription-file-name-wire/$'
+      fullPath: '/api/transcription-file-name-wire/$'
+      preLoaderRoute: typeof ApiTranscriptionFileNameWireSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/transcription/stream': {
       id: '/api/transcription/stream'
       path: '/stream'
@@ -5782,6 +5803,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHarnessProtocolSplatRoute: ApiHarnessProtocolSplatRoute,
   ApiHarnessSecretAnswerSplatRoute: ApiHarnessSecretAnswerSplatRoute,
   ApiHarnessWaitsSplatRoute: ApiHarnessWaitsSplatRoute,
+  ApiTranscriptionFileNameWireSplatRoute:
+    ApiTranscriptionFileNameWireSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -238,12 +238,54 @@ describe('OpenRouter transcription', () => {
     })
   })
 
+  it('sends audioFormat on a remote URL', async () => {
+    const { adapter, request } = setup()
+    await generateTranscription({
+      adapter,
+      threadId: 'test',
+      audio: 'https://cdn.test/clip',
+      modelOptions: { audioFormat: 'wav' },
+    })
+    expect(await request.mock.calls[0]![0].json()).toMatchObject({
+      input_audio: { url: 'https://cdn.test/clip', format: 'wav' },
+    })
+  })
+
+  it('reads the format from a file when audioFormat is absent', async () => {
+    const { adapter, request } = setup()
+    await generateTranscription({
+      adapter,
+      threadId: 'test',
+      audio: new File([new Uint8Array([1, 2, 3])], 'clip.mp3', {
+        type: 'application/octet-stream',
+      }),
+    })
+    expect(await request.mock.calls[0]![0].json()).toMatchObject({
+      input_audio: { format: 'mp3' },
+    })
+  })
+
+  it('rejects diarize unless the response format is verbose_json', async () => {
+    const { adapter, request } = setup()
+    await expect(
+      generateTranscription({
+        adapter,
+        threadId: 'test',
+        audio: 'data:audio/wav;base64,AQID',
+        modelOptions: { diarize: true },
+      }),
+    ).rejects.toThrow('verbose_json')
+    expect(request).not.toHaveBeenCalled()
+  })
+
   it('normalizes segments, words, billing, tokens, cost, and generation id', async () => {
     const { adapter } = setup({
       text: 'Hello',
       language: 'en',
       duration: 1,
-      segments: [{ start: 0, end: 1, text: 'Hello', speaker: 0 }],
+      segments: [
+        { start: 0, end: 1, text: 'Hello', speaker: 0, speaker_label: 'agent' },
+      ],
       words: [{ word: 'Hello', start: 0, end: 1 }],
       usage: {
         seconds: 1,
@@ -264,7 +306,7 @@ describe('OpenRouter transcription', () => {
       text: 'Hello',
       language: 'en',
       duration: 1,
-      segments: [{ id: 0, start: 0, end: 1, text: 'Hello', speaker: '0' }],
+      segments: [{ id: 0, start: 0, end: 1, text: 'Hello', speaker: 'agent' }],
       words: [{ word: 'Hello', start: 0, end: 1 }],
       usage: {
         promptTokens: 2,
