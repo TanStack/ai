@@ -928,9 +928,13 @@ export function voiceServer(): Plugin {
       server.httpServer.on('upgrade', (request, socket, head) => {
         const url = new URL(request.url ?? '/', 'http://localhost')
         if (url.pathname !== '/voice' && url.pathname !== '/twilio') return
-        // A request through a tunnel has the tunnel's host name.
+        // A request through a tunnel has the tunnel's host name, and the
+        // tunnel adds X-Forwarded-For, which a client cannot remove. So a
+        // client cannot get past a tunnel with a forged Host header.
         const host = request.headers.host ?? ''
-        const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
+        const local =
+          /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) &&
+          !request.headers['x-forwarded-for']
         // A browser always sends Origin, and a page cannot change it. So a
         // site you visit cannot open /voice and use your env keys.
         const sameOrigin =
