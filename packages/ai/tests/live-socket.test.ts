@@ -10,7 +10,11 @@ function connect(extra: Partial<Parameters<typeof openLiveSocket>[0]> = {}) {
   const opening = openLiveSocket({
     url: 'wss://example.test/listen',
     WebSocket: ws.WebSocket,
-    connect: { emit: (e) => events.push(e), end: () => ended++ },
+    connect: {
+      emit: (e) => events.push(e),
+      end: () => ended++,
+      closeHandshakeMs: 1000,
+    },
     onMessage: () => {},
     ...extra,
   })
@@ -28,7 +32,12 @@ describe('openLiveSocket', () => {
       openLiveSocket({
         url: 'wss://example.test',
         WebSocket: ws.WebSocket,
-        connect: { emit: () => {}, end: () => {}, abortSignal: abort.signal },
+        connect: {
+          emit: () => {},
+          end: () => {},
+          abortSignal: abort.signal,
+          closeHandshakeMs: 1000,
+        },
         onMessage: () => {},
       }),
     ).rejects.toThrow('deadline')
@@ -44,7 +53,12 @@ describe('openLiveSocket', () => {
     await expect(
       openLiveSocket({
         socket,
-        connect: { emit: () => {}, end: () => {}, abortSignal: abort.signal },
+        connect: {
+          emit: () => {},
+          end: () => {},
+          abortSignal: abort.signal,
+          closeHandshakeMs: 1000,
+        },
         onMessage: () => {},
       }),
     ).rejects.toThrow('deadline')

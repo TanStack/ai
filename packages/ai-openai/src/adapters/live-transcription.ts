@@ -6,6 +6,7 @@ import type {
 } from '@tanstack/ai/adapter-internals'
 import type { LiveTranscriptionAdapter } from '@tanstack/ai'
 import type { OpenAITurnDetection } from '../realtime/types'
+import type { RealtimeServerEvent } from 'openai/resources/realtime/realtime'
 
 /** OpenAI models for realtime transcription sessions. */
 export const OPENAI_LIVE_TRANSCRIPTION_MODELS = [
@@ -58,14 +59,6 @@ function toWireTurnDetection(td: OpenAITurnDetection) {
     prefix_padding_ms: td.prefixPaddingMs,
     silence_duration_ms: td.silenceDurationMs,
   }
-}
-
-interface OpenAIRealtimeEvent {
-  type?: string
-  item_id?: string
-  delta?: string
-  transcript?: string
-  error?: { code?: string; message?: string }
 }
 
 /**
@@ -126,7 +119,7 @@ export function openaiLiveTranscription<
         protocols: ['realtime', `openai-insecure-api-key.${apiKey}`],
         WebSocket: config.WebSocket,
         connect: options,
-        readyWhen: (m) => (m as OpenAIRealtimeEvent).type === 'session.updated',
+        readyWhen: (m) => (m as RealtimeServerEvent).type === 'session.updated',
         onOpen: (socket) =>
           socket.sendJson({
             type: 'session.update',
@@ -159,44 +152,41 @@ export function openaiLiveTranscription<
             },
           }),
         onMessage: (message, socket) => {
-          const m = message as OpenAIRealtimeEvent
-          switch (m.type ?? '') {
-            case 'input_audio_buffer.committed':
-              uncommitted = false
-              interim.set(m.item_id ?? '', interim.get(m.item_id ?? '') ?? '')
-              break
-            case 'conversation.item.input_audio_transcription.delta': {
-              const text =
-                (interim.get(m.item_id ?? '') ?? '') + (m.delta ?? '')
-              interim.set(m.item_id ?? '', text)
-              if (text.trim())
-                options.emit({ type: 'interim', text: text.trim() })
-              break
-            }
-            case 'conversation.item.input_audio_transcription.completed': {
-              interim.delete(m.item_id ?? '')
-              const text = m.transcript?.trim()
-              if (text) options.emit({ type: 'final', text })
-              if (!noVad || socket.closing) options.emit({ type: 'turn-end' })
+          // Other events carry no transcript.
+          const m = message as RealtimeServerEvent
+          if (m.type === 'input_audio_buffer.committed') {
+            uncommitted = false
+            interim.set(m.item_id, interim.get(m.item_id) ?? '')
+          } else if (
+            m.type === 'conversation.item.input_audio_transcription.delta'
+          ) {
+            const text = (interim.get(m.item_id) ?? '') + (m.delta ?? '')
+            interim.set(m.item_id, text)
+            if (text.trim())
+              options.emit({ type: 'interim', text: text.trim() })
+          } else if (
+            m.type === 'conversation.item.input_audio_transcription.completed'
+          ) {
+            interim.delete(m.item_id)
+            const text = m.transcript.trim()
+            if (text) options.emit({ type: 'final', text })
+            if (!noVad || socket.closing) options.emit({ type: 'turn-end' })
+            closeWhenDone(socket)
+          } else if (
+            m.type === 'conversation.item.input_audio_transcription.failed' ||
+            m.type === 'error'
+          ) {
+            // Committing an empty buffer when closing is not an error.
+            // Items that VAD committed before can still be in progress.
+            if (
+              socket.closing &&
+              m.error.code === 'input_audio_buffer_commit_empty'
+            ) {
+              flushed = true
               closeWhenDone(socket)
-              break
+            } else {
+              socket.fail(new Error(m.error.message ?? 'OpenAI realtime error'))
             }
-            case 'conversation.item.input_audio_transcription.failed':
-            case 'error':
-              // Committing an empty buffer when closing is not an error.
-              // Items that VAD committed before can still be in progress.
-              if (
-                socket.closing &&
-                m.error?.code === 'input_audio_buffer_commit_empty'
-              ) {
-                flushed = true
-                closeWhenDone(socket)
-              } else {
-                socket.fail(
-                  new Error(m.error?.message ?? 'OpenAI realtime error'),
-                )
-              }
-              break
           }
         },
       })

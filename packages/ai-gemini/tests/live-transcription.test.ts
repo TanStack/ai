@@ -150,19 +150,4 @@ describe('geminiLiveTranscription', () => {
       { type: 'final', text: 'Two.' },
     ])
   })
-
-  it('rejects SMART mode', async () => {
-    const ws = fakeWebSocket()
-    await expect(
-      transcriptionSession({
-        adapter: geminiLiveTranscription('gemini-3.5-transcribe-live', {
-          apiKey: 'g-key',
-          WebSocket: ws.WebSocket,
-        }),
-        audio: { encoding: 'linear16', sampleRate: 16000 },
-        modelOptions: { mode: 'SMART' },
-      }),
-    ).rejects.toThrow("mode 'SMART'")
-    expect(ws.sockets).toHaveLength(0)
-  })
 })

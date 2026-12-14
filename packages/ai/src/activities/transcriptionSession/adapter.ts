@@ -49,9 +49,9 @@ export interface LiveTranscriptionConnectOptions<
   end: () => void
   abortSignal?: AbortSignal
   /** How long `close()` waits for more text after a `final`, in ms. */
-  closeGraceMs?: number
+  closeGraceMs: number
   /** How long the socket waits for the provider to answer the close, in ms. */
-  closeHandshakeMs?: number
+  closeHandshakeMs: number
 }
 
 /** An open provider connection. */

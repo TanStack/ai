@@ -24,6 +24,8 @@ export const HOPS = {
 } as const
 
 export type Hop = keyof typeof HOPS
+/** The hops in call order, for the settings form. */
+export const HOP_ORDER: Array<Hop> = ['listen', 'think', 'speak']
 export type Choice = { [K in Hop]: keyof (typeof HOPS)[K] }
 
 export const DEFAULT_CHOICE: Choice = {
