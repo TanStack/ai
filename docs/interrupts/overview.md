@@ -240,12 +240,9 @@ If the client restores a pending tool call without a saved result, it can
 run the tool again. For recovery policies, see
 [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
 
-Keep Send disabled until the saved chat loads successfully. If the load fails,
-see [Loading state](../persistence/client-persistence#loading-state).
-
-After the chat loads, check `hasPendingInterrupts` before you enable Send.
-A restored client tool can block `sendMessage()` even when `isLoading` is false
-and `interrupts` is empty.
+Check `hasPendingInterrupts` to see whether an interrupt blocks `sendMessage()`.
+A restored client tool can set this flag to `true` even when `isLoading` is
+`false` and `interrupts` is empty.
 
 ### First-party generic interrupts
 
