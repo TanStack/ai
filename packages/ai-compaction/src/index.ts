@@ -899,10 +899,6 @@ export function withCompaction(
   // True when an earlier middleware made the list of the last model call
   // provider-only. Then no record is written, also not after the turn.
   const providerOnly = new WeakMap<ChatMiddlewareContext, boolean>()
-  // The list the last model call of a run was compacted from, when it keeps
-  // a checkpoint: the providerMessages of an earlier middleware, else the
-  // messages. The checkpoint and the saved usage fit this list.
-  const views = new WeakMap<ChatMiddlewareContext, Array<ModelMessage>>()
   /** The threads whose next model call compacts. */
   const forced = new Set<string>()
   /** The iteration whose model call already retried after an overflow. */
@@ -1166,8 +1162,6 @@ export function withCompaction(
           ? getLogRecords(ctx, { optional: true })
           : undefined
       const metadata = logRecords ? undefined : store
-      if (metadata) views.set(ctx, inputMessages)
-      else views.delete(ctx)
       const checkpointKey = checkpointStrategyKey ?? 'memory'
       let workingMessages = inputMessages
       let reusedCheckpoint = false
@@ -1201,7 +1195,7 @@ export function withCompaction(
         countUsage && store
           ? await countFromUsage(
               await store.get(USAGE_NAMESPACE, ctx.threadId),
-              inputMessages,
+              messages,
               estimate,
               reusedCheckpoint,
             )
@@ -1530,7 +1524,7 @@ export function withCompaction(
     onUsage: countUsage
       ? async (ctx, usage) => {
           const saved = await toUsageCount(
-            views.get(ctx) ?? ctx.messages,
+            ctx.messages,
             usage,
             compactedViews.get(ctx) ?? false,
           )
