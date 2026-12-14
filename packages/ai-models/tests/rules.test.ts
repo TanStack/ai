@@ -194,6 +194,11 @@ describe('models and inputs', () => {
       'image',
       'document',
     ])
+    expect(inputModalities(['image', 'video'])).toEqual([
+      'text',
+      'image',
+      'video',
+    ])
     expect(inputModalities(['weird'])).toEqual(['text'])
     expect(inputModalities([])).toEqual(['text'])
   })

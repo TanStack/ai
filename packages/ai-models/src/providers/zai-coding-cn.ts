@@ -50,7 +50,7 @@ export const models: ReadonlyArray<ModelRecord> = [
     name: 'glm-5.3-flash',
     api: 'openai-completions',
     baseUrl: 'https://open.bigmodel.cn/api/coding/paas/v4',
-    input: ['image'],
+    input: ['text', 'image'],
     reasoning: {
       levels: {
         minimal: 'minimal',

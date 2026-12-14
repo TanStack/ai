@@ -25,9 +25,9 @@ A model catalog you can read at runtime: each model's context window, price, rea
 ```ts
 import { getModel, modelCost, clampReasoningLevel } from '@tanstack/ai-models'
 
-const model = getModel('deepseek', 'deepseek-v4-flash')
+const model = getModel('deepseek', 'deepseek-flash')
 if (model) {
-  model.contextWindow // 1000000
+  model.contextWindow // 1048576
   modelCost(model, { input: 12_000, output: 800 }).total // USD, unless model.cost.currency says otherwise
   clampReasoningLevel(model, 'medium') // 'high': the nearest level the model has
 }

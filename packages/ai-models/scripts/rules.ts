@@ -152,8 +152,8 @@ export function inputModalities(
   const mapped = (input ?? ['text']).map((kind) =>
     kind === 'pdf' || kind === 'file' ? 'document' : kind,
   )
-  const known = INPUTS.filter((kind) => mapped.includes(kind))
-  return known.length > 0 ? known : ['text']
+  // A chat model always takes text, even when the source lists only extras.
+  return INPUTS.filter((kind) => kind === 'text' || mapped.includes(kind))
 }
 
 /**
@@ -232,9 +232,8 @@ const RATE_VARS = {
   cacheWrite: 'cache_write_tokens',
 } as const
 
-/** USD per 1M tokens, rounded so float noise does not reach the files. */
-const perMillion = (perToken: number) =>
-  Number((perToken * 1e6).toPrecision(10))
+/** Price per 1M tokens, rounded so float noise does not reach the files. */
+const perMillion = (perToken: number) => Number((perToken * 1e6).toPrecision(8))
 
 /**
  * The prices of a row per 1M tokens, read by running its price expression:

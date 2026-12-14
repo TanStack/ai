@@ -339,7 +339,7 @@ export const models: ReadonlyArray<ModelRecord> = [
           inputTokensAbove: 272000,
           input: 5,
           output: 22.5,
-          cacheRead: 0.5000000001,
+          cacheRead: 0.5,
           cacheWrite: 0,
         },
       ],

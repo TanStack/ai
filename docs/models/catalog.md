@@ -35,7 +35,7 @@ import { getModel, getModels, getProviders } from "@tanstack/ai-models";
 
 const providers = getProviders(); // every provider: id, name, baseUrl, env
 const deepseekModels = getModels("deepseek"); // every DeepSeek model
-const model = getModel("deepseek", "deepseek-v4-flash");
+const model = getModel("deepseek", "deepseek-flash");
 
 console.log(model?.contextWindow, model?.maxTokens, model?.input);
 ```
@@ -51,9 +51,9 @@ The `google-vertex` provider has the Gemini models only. For Claude on Vertex, u
 ```typescript
 import { getModel, supportedReasoningLevels } from "@tanstack/ai-models";
 
-const model = getModel("deepseek", "deepseek-v4-flash");
+const model = getModel("deepseek", "deepseek-flash");
 const levels = model ? supportedReasoningLevels(model) : [];
-// ["off", "low", "high", "max"]
+// ["low", "high", "max"]
 ```
 
 `clampReasoningLevel(model, level)` gives the nearest level the model has, for a level it does not have. Pass the level to [`chat({ reasoning })`](../chat/reasoning).
@@ -72,7 +72,7 @@ Prices are per million tokens, in USD. A record with `cost.currency` (for exampl
 ```typescript
 import { getModel, modelCost } from "@tanstack/ai-models";
 
-const model = getModel("openai", "gpt-5.6");
+const model = getModel("openai", "gpt-5.6-sol");
 if (model) {
   const cost = modelCost(model, { input: 12_000, output: 800 });
   console.log(cost.total.toFixed(4));

@@ -18,7 +18,7 @@ export const models: ReadonlyArray<ModelRecord> = [
     name: 'k3',
     api: 'anthropic-messages',
     baseUrl: 'https://api.kimi.com/coding',
-    input: ['image', 'video'],
+    input: ['text', 'image', 'video'],
     reasoning: {
       levels: { low: 'low', high: 'high', max: 'max' },
       budget: false,
@@ -34,7 +34,7 @@ export const models: ReadonlyArray<ModelRecord> = [
     name: 'k3-256k',
     api: 'anthropic-messages',
     baseUrl: 'https://api.kimi.com/coding',
-    input: ['image'],
+    input: ['text', 'image'],
     reasoning: {
       levels: { low: 'low', high: 'high', max: 'max' },
       budget: false,
@@ -50,7 +50,7 @@ export const models: ReadonlyArray<ModelRecord> = [
     name: 'kimi-for-coding',
     api: 'anthropic-messages',
     baseUrl: 'https://api.kimi.com/coding',
-    input: ['image', 'video'],
+    input: ['text', 'image', 'video'],
     reasoning: {
       levels: { low: 'low', high: 'high', max: 'max' },
       budget: false,
@@ -66,7 +66,7 @@ export const models: ReadonlyArray<ModelRecord> = [
     name: 'kimi-for-coding-highspeed',
     api: 'anthropic-messages',
     baseUrl: 'https://api.kimi.com/coding',
-    input: ['image', 'video'],
+    input: ['text', 'image', 'video'],
     reasoning: {
       levels: {
         off: 'off',

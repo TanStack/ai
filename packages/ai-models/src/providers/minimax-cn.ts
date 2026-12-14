@@ -228,7 +228,7 @@ export const models: ReadonlyArray<ModelRecord> = [
           inputTokensAbove: 512000,
           input: 4.2,
           output: 16.8,
-          cacheRead: 0.8399999998,
+          cacheRead: 0.84,
           cacheWrite: 0,
         },
       ],
