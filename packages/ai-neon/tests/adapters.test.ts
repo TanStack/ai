@@ -212,7 +212,12 @@ it('preserves prompt order and returns final Gemini images with text and usage',
             },
           },
         ],
-        usage: { prompt_tokens: 4, completion_tokens: 10, total_tokens: 14 },
+        usage: {
+          prompt_tokens: 4,
+          completion_tokens: 10,
+          total_tokens: 14,
+          reasoning_tokens: 8,
+        },
       })
     },
   })
@@ -232,11 +237,15 @@ it('preserves prompt order and returns final Gemini images with text and usage',
   ])
   expect(result.text).toBe('Sketch')
   expect(result.usage?.totalTokens).toBe(14)
+  expect(result.usage?.completionTokensDetails?.reasoningTokens).toBe(8)
 })
 
 it('rejects unsupported counts and text-only responses', async () => {
   const fetch = vi.fn(async () =>
-    Response.json({ choices: [{ message: { content: 'No image' } }] }),
+    Response.json({
+      choices: [{ message: { content: 'No image' } }],
+      usage: { prompt_tokens: 4, completion_tokens: 10, total_tokens: 14 },
+    }),
   )
   const adapter = createNeonImage('gemini-3-1-flash-image', 'nt-test', {
     baseURL: HOST,
@@ -247,5 +256,13 @@ it('rejects unsupported counts and text-only responses', async () => {
     generateImage({ ...options, numberOfImages: 2 }),
   ).rejects.toThrow('one 1K image')
   expect(fetch).not.toHaveBeenCalled()
-  await expect(generateImage(options)).rejects.toThrow('no image')
+  const error = await generateImage(options).catch((e: unknown) => e)
+  expect(error).toMatchObject({
+    message: expect.stringContaining('no image'),
+    usage: {
+      promptTokens: 4,
+      completionTokens: 10,
+      totalTokens: 14,
+    },
+  })
 })

@@ -103,11 +103,34 @@ export class NeonImageAdapter<
         { model, messages: [{ role: 'user', content }] },
         { signal: abortSignal },
       )
-      return {
-        id: response.id || this.generateId(),
-        model,
-        ...readImages(response.choices[0]?.message.content),
-        usage: buildChatCompletionsUsage(response.usage),
+      const reported = response.usage as
+        | (NonNullable<typeof response.usage> & {
+            reasoning_tokens?: number
+          })
+        | undefined
+      const usage = buildChatCompletionsUsage(
+        reported && typeof reported.reasoning_tokens === 'number'
+          ? {
+              ...reported,
+              completion_tokens_details: {
+                ...reported.completion_tokens_details,
+                reasoning_tokens:
+                  reported.completion_tokens_details?.reasoning_tokens ??
+                  reported.reasoning_tokens,
+              },
+            }
+          : reported,
+      )
+      try {
+        return {
+          id: response.id || this.generateId(),
+          model,
+          ...readImages(response.choices[0]?.message.content),
+          usage,
+        }
+      } catch (error) {
+        if (usage) Object.assign(error as object, { usage })
+        throw error
       }
     } catch (error) {
       logger.errors('neon.generateImages fatal', {
