@@ -1122,6 +1122,59 @@ describe('Mistral AG-UI event emission', () => {
     ])
   })
 
+  it('does not report an aborted request as incomplete-stream', async () => {
+    const sseBody = `data: ${JSON.stringify(
+      toApiChunk({
+        id: 'cmpl-abort',
+        model: 'mistral-large-latest',
+        choices: [
+          { index: 0, delta: { content: 'partial' }, finishReason: null },
+        ],
+      }),
+    )}\n\ndata: [DONE]\n\n`
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(sseBody))
+            controller.close()
+          },
+        }),
+      }),
+    )
+    mockComplete.mockReset()
+
+    const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+    const abortController = new AbortController()
+    const chunks: Array<AdapterYieldChunk> = []
+
+    try {
+      for await (const chunk of adapter.chatStream(
+        chatOpts({
+          model: 'mistral-large-latest',
+          messages: [{ role: 'user', content: 'Go' }],
+          request: { signal: abortController.signal },
+        }),
+      )) {
+        chunks.push(chunk)
+        if (chunk.type === 'TEXT_MESSAGE_CONTENT') abortController.abort()
+      }
+    } catch {
+      // chatStream rethrows after RUN_ERROR. Abort is not incomplete-stream.
+    }
+
+    expect(
+      chunks.some(
+        (chunk) =>
+          chunk.type === 'RUN_ERROR' && chunk.code === 'incomplete-stream',
+      ),
+    ).toBe(false)
+  })
+
   it.each([
     ['tool_calls', '{"location":"Berlin"}', 'tool_calls'],
     ['stop', '{"location":"Berlin"}', 'tool_calls'],

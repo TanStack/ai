@@ -935,7 +935,7 @@ export class MistralTextAdapter<
       // The body ended before a finish_reason (an abrupt `[DONE]` or a clean
       // end of stream), so the answer is cut off. The catch below closes the
       // open lifecycles and chatStream reports it.
-      if (!hasEmittedRunFinished) {
+      if (!hasEmittedRunFinished && !options.request?.signal?.aborted) {
         throw Object.assign(
           new Error('Mistral stream ended before a finish reason'),
           { code: 'incomplete-stream' },
