@@ -557,7 +557,7 @@ If you want the factory to draw the cards, use `createChatHook` from `@tanstack/
 - Render `<Messages />`. The subagent card is a part of the assistant message. `<Subagents />` draws that same card for the live list. Pick one place for the card.
 
 > [!WARNING]
-> If a started child has a name with no `subagentsComponents` entry, rendering that card throws.
+> A card with a name that has no `subagentsComponents` entry renders nothing and warns once in development. The rest of the thread still renders. A saved thread keeps the old name after you rename or remove an agent. To show those cards, keep a component for the old name.
 
 ```tsx
 import { defineAgent } from '@tanstack/ai'
