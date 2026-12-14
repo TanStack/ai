@@ -24,6 +24,15 @@ export function pickAudioFormat(
   input: LiveAudioFormat,
   accepted: ReadonlyArray<LiveAudioInput>,
 ): LiveAudioFormat {
+  // The session does not downmix, so stereo needs a multichannel input.
+  if ((input.channels ?? 1) > 1) {
+    accepted = accepted.filter((a) => a.multichannel)
+    if (accepted.length === 0) {
+      throw new Error(
+        `The adapter takes mono audio only, and the input has ${input.channels} channels. Downmix to one channel before you send.`,
+      )
+    }
+  }
   const takesRate = (a: LiveAudioInput, rate: number) =>
     !a.sampleRates || a.sampleRates.includes(rate)
   if (

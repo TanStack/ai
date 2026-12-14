@@ -66,9 +66,9 @@ export function grokLiveTranscription<
     name: 'grok',
     model,
     audioInputs: [
-      { encoding: 'linear16', sampleRates: RATES },
-      { encoding: 'mulaw', sampleRates: [8000] },
-      { encoding: 'alaw', sampleRates: [8000] },
+      { encoding: 'linear16', sampleRates: RATES, multichannel: true },
+      { encoding: 'mulaw', sampleRates: [8000], multichannel: true },
+      { encoding: 'alaw', sampleRates: [8000], multichannel: true },
     ],
     '~types': {} as never,
     connect: async (options) => {

@@ -80,4 +80,27 @@ describe('mistralLiveTranscription', () => {
       { type: 'final', text: 'Thanks' },
     ])
   })
+
+  it('rejects a language before it mints a token', async () => {
+    let minted = false
+    const fetchToken = (async () => {
+      minted = true
+      return new Response('{}')
+    }) as typeof fetch
+    await expect(
+      transcriptionSession({
+        adapter: mistralLiveTranscription(
+          'voxtral-mini-transcribe-realtime-2602',
+          {
+            apiKey: 'mk',
+            fetch: fetchToken,
+            WebSocket: fakeWebSocket().WebSocket,
+          },
+        ),
+        audio: { encoding: 'mulaw', sampleRate: 8000 },
+        language: 'en',
+      }),
+    ).rejects.toThrow('does not take a language')
+    expect(minted).toBe(false)
+  })
 })

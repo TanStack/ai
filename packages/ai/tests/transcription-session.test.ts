@@ -103,6 +103,15 @@ describe('pickAudioFormat', () => {
   it('throws when the provider takes no linear16', () => {
     expect(() => pickAudioFormat(mulaw, [{ encoding: 'alaw' }])).toThrow()
   })
+  it('throws for stereo unless an input is multichannel', () => {
+    const stereo: LiveAudioFormat = { ...mulaw, channels: 2 }
+    expect(() => pickAudioFormat(stereo, [{ encoding: 'mulaw' }])).toThrow(
+      'mono audio only',
+    )
+    expect(
+      pickAudioFormat(stereo, [{ encoding: 'mulaw', multichannel: true }]),
+    ).toBe(stereo)
+  })
 })
 
 describe('transcriptionSession', () => {
@@ -146,6 +155,16 @@ describe('transcriptionSession', () => {
     // close() ran, so a later send is dropped.
     session.send(new Uint8Array([1]))
     expect(fake.sent).toEqual([])
+  })
+
+  it('rejects a second reader instead of hanging it', async () => {
+    const fake = fakeAdapter([{ encoding: 'mulaw' }])
+    const session = await transcriptionSession({
+      adapter: fake.adapter,
+      audio: { encoding: 'mulaw', sampleRate: 8000 },
+    })
+    session[Symbol.asyncIterator]()
+    expect(() => session[Symbol.asyncIterator]()).toThrow('one reader')
   })
 
   it('passes the close timings to the adapter, with 1000 ms defaults', async () => {
