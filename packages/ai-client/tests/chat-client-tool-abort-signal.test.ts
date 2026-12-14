@@ -61,6 +61,18 @@ describe('client tool abortSignal', () => {
     client.stop()
   })
 
+  it('aborts each running client tool on clear()', async () => {
+    const { client, signals } = setup()
+    for (let i = 0; i < 3; i++) {
+      const send = client.sendMessage('go')
+      await vi.waitFor(() => expect(signals).toHaveLength(i + 1))
+      expect(signals[i]?.aborted).toBe(false)
+      client.clear()
+      await send
+      expect(signals[i]?.aborted).toBe(true)
+    }
+  })
+
   it('aborts the signal of a running client tool on dispose()', async () => {
     const { client, signals } = setup()
     void client.sendMessage('go')
