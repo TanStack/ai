@@ -265,6 +265,34 @@ describe('OpenRouter transcription', () => {
     })
   })
 
+  it('reads the format from a blob MIME type when audioFormat is absent', async () => {
+    const { adapter, request } = setup()
+    await generateTranscription({
+      adapter,
+      threadId: 'test',
+      audio: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }),
+    })
+    expect(await request.mock.calls[0]![0].json()).toMatchObject({
+      input_audio: { format: 'wav' },
+    })
+  })
+
+  it('accepts a large valid base64 payload', async () => {
+    const { adapter, request } = setup()
+    const audio = 'A'.repeat(8_000_000)
+    await generateTranscription({
+      adapter,
+      threadId: 'test',
+      audio,
+      modelOptions: { audioFormat: 'wav' },
+    })
+    const sent = (await request.mock.calls[0]![0].json()) as {
+      input_audio: { data: string; format: string }
+    }
+    expect(sent.input_audio.format).toBe('wav')
+    expect(sent.input_audio.data).toHaveLength(8_000_000)
+  })
+
   it('rejects diarize unless the response format is verbose_json', async () => {
     const { adapter, request } = setup()
     await expect(

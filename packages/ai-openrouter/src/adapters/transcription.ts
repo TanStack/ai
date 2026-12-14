@@ -1,4 +1,5 @@
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
+import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { createCaller } from '../client/http'
 import { getOpenRouterApiKeyFromEnv } from '../utils/client'
@@ -54,9 +55,8 @@ async function inputAudio(
     data = match?.[2] ?? audio
     if (
       !data ||
-      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
-        data,
-      )
+      data.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]*={0,2}$/.test(data)
     ) {
       throw new Error('OpenRouter transcription requires valid base64 audio')
     }
@@ -221,7 +221,7 @@ export class OpenRouterTranscriptionAdapter<
       }
     } catch (error) {
       logger.errors(`${this.name}.transcribe fatal`, {
-        error,
+        error: toRunErrorPayload(error, `${this.name}.transcribe failed`),
         source: `${this.name}.transcribe`,
       })
       throw error
