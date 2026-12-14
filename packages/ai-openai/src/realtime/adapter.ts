@@ -41,6 +41,7 @@ export function openaiRealtime(
   options: OpenAIRealtimeOptions = {},
 ): RealtimeAdapter {
   const connectionMode = options.connectionMode ?? 'webrtc'
+  const muteMicWhileSpeaking = options.muteMicWhileSpeaking ?? false
   const logger = resolveDebugOption(options.debug)
 
   return {
@@ -58,7 +59,12 @@ export function openaiRealtime(
       })
 
       if (connectionMode === 'webrtc') {
-        return createWebRTCConnection(token, logger, connectOptions)
+        return createWebRTCConnection(
+          token,
+          logger,
+          connectOptions,
+          muteMicWhileSpeaking,
+        )
       }
       const error = new Error('WebSocket connection mode not yet implemented')
       logger.errors('openai.realtime fatal', {
@@ -114,6 +120,7 @@ async function createWebRTCConnection(
   token: RealtimeToken,
   logger: InternalLogger,
   connectOptions?: RealtimeConnectOptions,
+  muteMicWhileSpeaking?: boolean,
 ): Promise<RealtimeConnection> {
   const eventHandlers = new Map<RealtimeEvent, Set<RealtimeEventHandler<any>>>()
 
@@ -141,7 +148,9 @@ async function createWebRTCConnection(
     source: 'openai.realtime',
     exchangeSdp: (offerSdp, signal) =>
       exchangeRealtimeSdp(offerSdp, token, logger, signal),
-    onServerEvent: handleServerEvent,
+    onServerEvent: (event) => {
+      handleServerEvent(event, muteMicWhileSpeaking)
+    },
     onOpen: () => emit('status_change', { status: 'connected' }),
     onError: (error) => emit('error', { error }),
     abortSignal: connectOptions?.abortSignal,
@@ -150,9 +159,20 @@ async function createWebRTCConnection(
   const { sendEvent } = transport
 
   // Handle server events
-  function handleServerEvent(event: Record<string, unknown>) {
+  function handleServerEvent(
+    event: Record<string, unknown>,
+    muteMicWhileSpeaking = false,
+  ) {
     const type = event.type as string
-
+    if (muteMicWhileSpeaking) {
+      if (type === 'output_audio_buffer.started') {
+        transport.stopAudioCapture()
+      } else if (type === 'output_audio_buffer.stopped') {
+        void transport.startAudioCapture().catch((error) => {
+          emit('error', { error })
+        })
+      }
+    }
     switch (type) {
       case 'session.created':
       case 'session.updated':

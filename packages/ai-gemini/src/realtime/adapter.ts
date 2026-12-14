@@ -57,7 +57,12 @@ export function geminiRealtime(
       token: RealtimeToken,
       clientTools?: ReadonlyArray<AnyClientTool>,
     ): Promise<RealtimeConnection> {
-      return createWebSocketConnection(token, options.model, clientTools)
+      return createWebSocketConnection(
+        token,
+        options.model,
+        clientTools,
+        options.muteMicWhileSpeaking ?? false,
+      )
     },
   }
 }
@@ -69,6 +74,7 @@ async function createWebSocketConnection(
   token: RealtimeToken,
   model: GeminiRealtimeModel = 'gemini-3.8-live',
   tools?: ReadonlyArray<AnyClientTool>,
+  muteMicWhileSpeaking = false,
 ): Promise<RealtimeConnection> {
   const { emit, on: realtimeEventEmitterOn } = createRealtimeEventEmitter()
 
@@ -120,6 +126,7 @@ async function createWebSocketConnection(
           audioData: pcm,
         })
         if (currentMode !== 'speaking') {
+          if (muteMicWhileSpeaking) audioStreamer.stopAudioCapture()
           currentMode = 'speaking'
           emit('mode_change', { mode: 'speaking' })
         }
@@ -186,6 +193,7 @@ async function createWebSocketConnection(
           parts: [],
         }
         currentMode = 'listening'
+        if (muteMicWhileSpeaking) audioStreamer.startAudioCapture()
         emit('mode_change', { mode: 'listening' })
         break
       case 'setup_complete':
