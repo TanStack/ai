@@ -3642,6 +3642,9 @@ importers:
       '@tanstack/ai-anthropic':
         specifier: workspace:^
         version: link:../ai-anthropic
+      '@tanstack/ai-typesafe':
+        specifier: workspace:^
+        version: link:../ai-typesafe
       '@tanstack/ai-utils':
         specifier: workspace:^
         version: link:../ai-utils
