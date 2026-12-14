@@ -12,12 +12,18 @@ export const Route = createFileRoute('/chat-client-reload-late-chunks')({
 const threadId = 'reload-late-chunks'
 
 // The first run streams `old`, then waits for the page to release one more
-// delta. That delta arrives after `reload()` removed the old answer.
+// delta. That delta arrives after `reload()` removed the old answer. The new
+// run reuses the old message id. It streams `new`, then waits for the page to
+// release the rest, so the old delta can arrive between two new chunks.
 function createGatedConnection(onOldRunDrained: () => void) {
   let calls = 0
   let releaseOld!: () => void
   const oldRunGate = new Promise<void>((resolve) => {
     releaseOld = resolve
+  })
+  let releaseRest!: () => void
+  const restGate = new Promise<void>((resolve) => {
+    releaseRest = resolve
   })
   const connection: ConnectConnectionAdapter = {
     async *connect() {
@@ -63,19 +69,26 @@ function createGatedConnection(onOldRunDrained: () => void) {
       } satisfies StreamChunk
       yield {
         type: EventType.TEXT_MESSAGE_START,
-        messageId: 'new-answer',
+        messageId: 'old-answer',
         role: 'assistant',
         timestamp,
       } satisfies StreamChunk
       yield {
         type: EventType.TEXT_MESSAGE_CONTENT,
-        messageId: 'new-answer',
+        messageId: 'old-answer',
         delta: 'new',
+        timestamp,
+      } satisfies StreamChunk
+      await restGate
+      yield {
+        type: EventType.TEXT_MESSAGE_CONTENT,
+        messageId: 'old-answer',
+        delta: '-more',
         timestamp,
       } satisfies StreamChunk
       yield {
         type: EventType.TEXT_MESSAGE_END,
-        messageId: 'new-answer',
+        messageId: 'old-answer',
         timestamp,
       } satisfies StreamChunk
       yield {
@@ -87,17 +100,20 @@ function createGatedConnection(onOldRunDrained: () => void) {
       } satisfies StreamChunk
     },
   }
-  return { connection, releaseOld }
+  return { connection, releaseOld, releaseRest }
 }
 
 function ChatClientReloadLateChunksPage() {
   const [oldRunDrained, setOldRunDrained] = useState(false)
-  const { connection, releaseOld } = useMemo(
+  const { connection, releaseOld, releaseRest } = useMemo(
     () => createGatedConnection(() => setOldRunDrained(true)),
     [],
   )
   const [hydrated, setHydrated] = useState(false)
-  const { messages, sendMessage, reload } = useChat({ threadId, connection })
+  const { messages, sendMessage, reload, stop } = useChat({
+    threadId,
+    connection,
+  })
 
   useEffect(() => {
     setHydrated(true)
@@ -112,11 +128,17 @@ function ChatClientReloadLateChunksPage() {
       >
         Send
       </button>
+      <button type="button" onClick={stop}>
+        Stop
+      </button>
       <button type="button" onClick={() => void reload()}>
         Reload
       </button>
       <button type="button" onClick={releaseOld}>
         Release old chunk
+      </button>
+      <button type="button" onClick={releaseRest}>
+        Release rest of new answer
       </button>
       <output data-testid="old-run-drained">{String(oldRunDrained)}</output>
       <ul data-testid="transcript">
