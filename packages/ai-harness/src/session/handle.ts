@@ -624,6 +624,8 @@ export function sessionHandle<THarness extends AnyHarness>({
         acting('configure', (target) => target.reloadPlugins()),
       addSecrets: (values: unknown) =>
         acting('configure', (target) => target.addSecrets(values)),
+      removeSecrets: (values: unknown) =>
+        acting('configure', (target) => target.removeSecrets(values)),
       // A schedule needs the action of the input it runs later. An answer or
       // a cancel is checked with its run from the log, which must exist now.
       schedule: (options: Parameters<Session<THarness>['schedule']>[0]) =>

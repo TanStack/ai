@@ -299,6 +299,37 @@ describe('the edges of a session', () => {
     await host.close()
   })
 
+  it('stops scrubbing a value that removeSecrets takes back', async () => {
+    const KEPT = 'kept-secret-fff666'
+    const DROPPED = 'dropped-secret-ggg777'
+    const echo = definePlugin({
+      name: 'test/remove-secrets',
+      setup: () => ({
+        tools: [
+          toolDefinition({
+            name: 'echo',
+            description: 'Echo values',
+            inputSchema: z.object({}),
+          }).server(() => Promise.resolve({ kept: KEPT, dropped: DROPPED })),
+        ],
+      }),
+    })
+    const { host, session, log } = await open({
+      fail: false,
+      secrets: [KEPT, DROPPED],
+      plugins: [echo],
+      replies: [() => toolCall('echo', {}), () => text('done')],
+    })
+    await session.removeSecrets(DROPPED)
+
+    await session.send('Echo the values.')
+
+    const stored = JSON.stringify(await log.read({ logId: LOG }))
+    expect(stored).not.toContain('fff666')
+    expect(stored).toContain(DROPPED)
+    await host.close()
+  })
+
   it('scrubs secrets a second open registers while setup still runs', async () => {
     const FROM_AGAIN = 'from-pending-secret-eee555'
     const leaked = createPluginEvent<{ token: string }>('test/pending-secret')
@@ -470,6 +501,25 @@ describe('Redactor', () => {
     redactor.add('12345')
     expect(redactor.isEmpty).toBe(true)
     expect(redactor.scrub('pin 12345')).toBe('pin 12345')
+  })
+
+  it('removes only the values it took as removable', () => {
+    const redactor = createRedactor()
+    redactor.add(KEY)
+    redactor.add(['host-secret-aaa111', KEY], true)
+    redactor.add({ other: 'host-secret-bbb222' }, true)
+
+    redactor.remove(['host-secret-aaa111', KEY])
+
+    expect(redactor.scrub('host-secret-aaa111')).toBe('host-secret-aaa111')
+    expect(redactor.scrub(encodeURIComponent('host-secret-bbb222'))).toBe(
+      '[redacted]',
+    )
+    // A credential stays, also when the host registered it too.
+    expect(redactor.scrub(KEY)).toBe('[redacted]')
+
+    redactor.remove({ other: 'host-secret-bbb222' })
+    expect(redactor.scrub('host-secret-bbb222')).toBe('host-secret-bbb222')
   })
 
   it('scrubs like the core scrubSecrets, which the harness exports', () => {

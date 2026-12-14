@@ -1227,6 +1227,7 @@ export abstract class SessionRequests<
       threadSettings: () => this.threadSettings(),
       putMedia: (upload) => this.putMedia(upload),
       addSecrets: (values) => this.addSecrets(values),
+      removeSecrets: (values) => this.removeSecrets(values),
     }
   }
 

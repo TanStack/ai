@@ -203,6 +203,11 @@ export interface PluginSessionApi<TMetadata = Record<string, unknown>> {
    * Call it before a tool result, a note, or an event can hold the value.
    */
   addSecrets: (values: unknown) => Promise<void>
+  /**
+   * Stop scrubbing values that `addSecrets` registered, as
+   * `session.removeSecrets` does. A credential stays scrubbed.
+   */
+  removeSecrets: (values: unknown) => Promise<void>
 }
 
 /** What a command handler receives besides its input. */

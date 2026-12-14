@@ -568,7 +568,7 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   protected readonly logger: Logger
 
   constructor(deps: SessionDependencies) {
-    if (deps.secrets !== undefined) this.redactor.add(deps.secrets)
+    this.redactor.add(deps.secrets, true)
     this.harness = deps.harness as THarness
     this.threadId = deps.threadId
     this.tenantId = deps.tenantId
@@ -772,7 +772,23 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
    * ```
    */
   addSecrets(values: unknown): Promise<void> {
-    this.redactor.add(values)
+    this.redactor.add(values, true)
+    return Promise.resolve()
+  }
+
+  /**
+   * Stop scrubbing `values` that `addSecrets` or the `secrets` of
+   * `host.open` registered. Takes the same shapes as `addSecrets`. A
+   * credential, a provider key, or a secret answer stays scrubbed, also when
+   * you registered the same value. Text already written stays as it is.
+   *
+   * @example
+   * ```ts
+   * await session.removeSecrets({ DEPLOY_TOKEN: deployToken })
+   * ```
+   */
+  removeSecrets(values: unknown): Promise<void> {
+    this.redactor.remove(values)
     return Promise.resolve()
   }
 

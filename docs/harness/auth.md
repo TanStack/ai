@@ -269,6 +269,16 @@ A string shorter than 6 characters stays as it is.
 
 The log, the events, and the model context then show `[redacted]` for each value.
 
+### Stop scrubbing a value
+
+When a value is no longer a secret, call `session.removeSecrets` with it. It takes the same shapes as `addSecrets`. A plugin calls `ctx.session.removeSecrets`.
+
+```ts group=harness-auth
+await session.removeSecrets('another-secret-value')
+```
+
+`removeSecrets` removes only the values that you registered. A credential, a provider key, or a secret answer stays scrubbed, also if you registered the same value. Text that the session already wrote keeps `[redacted]`.
+
 ## Write your own sign-in command
 
 `oauthConnector` covers most services. For a sign-in of your own, use the helpers from `@tanstack/ai-harness/oauth`. Pass the `signal` of the command, so a cancel stops the sign-in at once:

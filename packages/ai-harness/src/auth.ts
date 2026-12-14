@@ -334,6 +334,13 @@ export function providerKeysFor(
  */
 export type Redactor = ReturnType<typeof createRedactor>
 
+/** The raw, JSON-escaped, and URL-encoded forms of `value`. */
+const formsOf = (value: string) => [
+  value,
+  JSON.stringify(value).slice(1, -1),
+  encodeURIComponent(value),
+]
+
 /**
  * @internal A {@link Redactor} with no secret yet.
  *
@@ -343,28 +350,44 @@ export type Redactor = ReturnType<typeof createRedactor>
 export function createRedactor() {
   const values: Array<string> = []
   /** Each form that `scrubSecrets` replaces: raw, JSON-escaped, URL-encoded. */
-  const forms: Array<string> = []
+  let forms: Array<string> = []
+  /** The values that `remove` keeps: a credential or a secret answer. */
+  const pinned = new Set<string>()
+
+  /** Each string of `value`: itself, or each string in an array or object. */
+  const stringsOf = (value: unknown): Array<string> =>
+    typeof value === 'object' && value !== null
+      ? Object.values(value).flatMap(stringsOf)
+      : typeof value === 'string' && value.length >= 6
+        ? [value]
+        : []
 
   /**
    * Scrub `value` from now on: a string, or each string in an array or a
    * plain object (a secret answer with fields). A string shorter than 6
-   * characters is left.
+   * characters is left. Only a `removable` value can leave by `remove`.
    */
-  const add = (value: unknown): void => {
-    if (typeof value === 'object' && value !== null) {
-      for (const item of Object.values(value)) add(item)
-      return
+  const add = (value: unknown, removable = false): void => {
+    for (const item of stringsOf(value)) {
+      if (!removable) pinned.add(item)
+      if (values.includes(item)) continue
+      values.push(item)
+      for (const form of formsOf(item)) {
+        if (!forms.includes(form)) forms.push(form)
+      }
     }
-    if (typeof value !== 'string' || value.length < 6) return
-    if (values.includes(value)) return
-    values.push(value)
-    for (const form of [
-      value,
-      JSON.stringify(value).slice(1, -1),
-      encodeURIComponent(value),
-    ]) {
-      if (!forms.includes(form)) forms.push(form)
-    }
+  }
+
+  /**
+   * Stop scrubbing each string of `value` that `add` took as `removable`. A
+   * value that was also added without `removable` stays.
+   */
+  const remove = (value: unknown): void => {
+    const gone = new Set(stringsOf(value).filter((item) => !pinned.has(item)))
+    if (gone.size === 0) return
+    const kept = values.filter((item) => !gone.has(item))
+    values.splice(0, values.length, ...kept)
+    forms = [...new Set(kept.flatMap(formsOf))]
   }
 
   /** `text` without the secrets. The same string when it has none. */
@@ -425,6 +448,7 @@ export function createRedactor() {
       return forms.length === 0
     },
     add,
+    remove,
     scrub,
     /**
      * `value` with each string in it scrubbed, in arrays, plain objects,
