@@ -12,6 +12,7 @@ const operationsSchema = z.object({
       z.object({ op: z.literal('remove'), id: z.number() }),
     ]),
   ),
+  priority: z.enum(['low', 'high']).optional(),
 })
 
 const ANSWER = JSON.stringify({
@@ -19,6 +20,7 @@ const ANSWER = JSON.stringify({
     { op: 'add', text: 'buy milk' },
     { op: 'remove', id: 2 },
   ],
+  priority: null,
 })
 
 /** Claude 4.5+ combined-mode turn: the whole final text is the schema JSON. */
@@ -75,9 +77,10 @@ function makeStructuredAnthropicStream(
 
 /**
  * A structured turn whose `outputSchema` holds a discriminated union of
- * objects, captured on the wire. Anthropic rejects `oneOf` and any object
- * without `additionalProperties: false`, so the companion spec reads the
- * schema the request carried.
+ * objects and an optional enum, captured on the wire. Anthropic rejects
+ * `oneOf`, any object without `additionalProperties: false`, and a nullable
+ * enum that does not list null, so the companion spec reads the schema the
+ * request carried.
  *
  * The capturing `fetch` answers with a synthetic Claude stream, so this needs
  * no fixture and never touches aimock's shared journal.
