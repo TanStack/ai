@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { createClient } from '@tanstack/ai-utils/kubb'
+import type { ResolvedRequest, TransportResult } from '@tanstack/ai-utils/kubb'
 import { createElevenLabsClient } from '../src/client'
+import { elevenlabsPostV1MusicDetailedStream } from '../src/generated/client/sdk'
 
 // These calls go through the generated ElevenLabs operations.
 function recordingFetch(response: () => Response) {
@@ -56,6 +59,51 @@ describe('generated ElevenLabs client', () => {
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
       text: 'Hello',
       model_id: 'eleven_v3',
+    })
+  })
+
+  it('parses one SSE event from the detailed music stream', async () => {
+    const requests: Array<ResolvedRequest> = []
+    const sse = 'event: audio_chunk\ndata: {"audio_base64":"YQ=="}\n\n'
+    const client = createClient({
+      baseURL: 'https://api.elevenlabs.io',
+      auth: 'k',
+      transport: async (request): Promise<TransportResult> => {
+        requests.push(request)
+        const response = new Response(sse, {
+          headers: { 'content-type': 'text/event-stream' },
+        })
+        return {
+          data: response.body,
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+          contentType: 'text/event-stream',
+          request: new Request(request.url, { method: request.method }),
+          response,
+        }
+      },
+    })
+
+    const events: Array<unknown> = []
+    for await (const event of await elevenlabsPostV1MusicDetailedStream({
+      client,
+      body: { prompt: 'a calm piece' },
+    })) {
+      events.push(event)
+    }
+
+    expect(events).toEqual([
+      { data: { audio_base64: 'YQ==' }, event: 'audio_chunk' },
+    ])
+    const [request] = requests
+    expect(request?.method).toBe('POST')
+    expect(request?.url).toBe(
+      'https://api.elevenlabs.io/v1/music/detailed/stream',
+    )
+    expect(request?.headers['xi-api-key']).toBe('k')
+    expect(JSON.parse(String(request?.body))).toEqual({
+      prompt: 'a calm piece',
     })
   })
 })
