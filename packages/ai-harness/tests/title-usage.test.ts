@@ -87,6 +87,70 @@ describe('title()', () => {
     await host.close()
   })
 
+  it('keeps a title that the session got while the title call ran', async () => {
+    // The title call waits until the test lets it answer.
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let titleCallStarted = () => {}
+    const started = new Promise<void>((resolve) => {
+      titleCallStarted = resolve
+    })
+    const titler = mockAdapter(async function* () {
+      titleCallStarted()
+      await answered
+      yield* text('Trip to Rome')
+    })
+
+    // The first read of the index entry after the title call answered is
+    // the plugin's write.
+    const persistence = memoryPersistence()
+    const { sessions } = persistence.stores
+    let isAnswered = false
+    let titleWriteStarted = () => {}
+    const writing = new Promise<void>((resolve) => {
+      titleWriteStarted = resolve
+    })
+    const getVersioned = sessions.getVersioned.bind(sessions)
+    sessions.getVersioned = (key) => {
+      if (isAnswered) titleWriteStarted()
+      return getVersioned(key)
+    }
+
+    const harness = defineHarness({
+      name: 'test/title-rename',
+      adapter: mockAdapter(() => text('answer')).adapter,
+      plugins: () => [title({ adapter: titler.adapter })],
+    })
+    const host = createHarnessHost({ persistence })
+    const session = await host.open(harness, { threadId: 't' })
+
+    await session.send('Plan a trip to Rome for me')
+    await started
+    // The user names the session while the title model still answers.
+    await host.sessions.update({
+      harness,
+      threadId: 't',
+      update: { title: 'My Rome plan' },
+    })
+    isAnswered = true
+    answer()
+    await writing
+    // Writes to one entry run one at a time, so this one ends after the
+    // plugin's write.
+    await host.sessions.update({
+      harness,
+      threadId: 't',
+      update: () => undefined,
+    })
+
+    expect((await host.sessions.get({ threadId: 't' }))?.title).toBe(
+      'My Rome plan',
+    )
+    await host.close()
+  })
+
   it('keeps the turn when the title call fails', async () => {
     const failures: Array<{ message: string }> = []
     const listener = definePlugin({

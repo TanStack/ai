@@ -75,6 +75,28 @@ describe('Gemini chat({ reasoning }) request shape', () => {
     ).toEqual({ includeThoughts: false, thinkingLevel: 'LOW' })
   })
 
+  it('Gemini 4: thinkingLevel, including xhigh on Neon', async () => {
+    expect(await thinkingConfig('gemini-4-carbon', on('high'))).toEqual({
+      includeThoughts: true,
+      thinkingLevel: 'HIGH',
+    })
+    expect(await thinkingConfig('gemini-4-neon', on('xhigh'))).toEqual({
+      includeThoughts: true,
+      thinkingLevel: 'XHIGH',
+    })
+    expect(await thinkingConfig('gemini-4-hydrogen', on('xhigh'))).toEqual({
+      includeThoughts: true,
+      thinkingLevel: 'XHIGH',
+    })
+    // Carbon has no xhigh: the clamp stops at high.
+    expect(
+      await thinkingConfig('gemini-4-carbon', {
+        level: 'xhigh',
+        summary: false,
+      }),
+    ).toEqual({ includeThoughts: false, thinkingLevel: 'HIGH' })
+  })
+
   it('Gemini 2.5: thinkingBudget from pi table, or budgetTokens', async () => {
     expect(await thinkingConfig('gemini-2.5-pro', on('high'))).toEqual({
       includeThoughts: true,
@@ -96,6 +118,19 @@ describe('Gemini chat({ reasoning }) request shape', () => {
   it('off: a zero budget', async () => {
     expect(await thinkingConfig('gemini-2.5-flash', on('off'))).toEqual({
       thinkingBudget: 0,
+    })
+  })
+
+  it.each([
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-3.1-pro-preview-customtools',
+  ] as const)('sends thinkingLevel for %s', async (model) => {
+    expect(await thinkingConfig(model, on('high'))).toEqual({
+      includeThoughts: true,
+      thinkingLevel: 'HIGH',
     })
   })
 

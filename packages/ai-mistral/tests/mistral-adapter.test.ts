@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
+import type { AdapterYieldChunk, TextOptions, Tool } from '@tanstack/ai'
+import type { MistralTextProviderOptions } from '../src/adapters/text'
 
 const { mockComplete } = vi.hoisted(() => ({
   mockComplete: vi.fn<(...args: Array<unknown>) => unknown>(),
@@ -11,9 +14,6 @@ vi.mock('../src/client', () => ({
     },
   }),
 }))
-
-import type { AdapterYieldChunk, TextOptions, Tool } from '@tanstack/ai'
-import type { MistralTextProviderOptions } from '../src/adapters/text'
 
 const {
   CONTEXT_OVERFLOW_CODE,
@@ -1505,6 +1505,84 @@ describe('Mistral AG-UI event emission', () => {
     })
   })
 
+  it('ignores arguments received after TOOL_CALL_END', async () => {
+    const model = 'mistral-large-latest'
+    const id = 'cmpl-late-args'
+    const toolCallId = 'tc_late'
+    const args = '{"location":"Berlin"}'
+    const lateDelta = '}'
+    setupMockStream([
+      {
+        id,
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: {
+              toolCalls: [
+                {
+                  index: 0,
+                  id: toolCallId,
+                  function: { name: weatherTool.name, arguments: args },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id,
+        model,
+        choices: [{ index: 0, delta: {}, finishReason: 'tool_calls' }],
+      },
+      {
+        id,
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: {
+              toolCalls: [{ index: 0, function: { arguments: lateDelta } }],
+            },
+          },
+        ],
+      },
+    ])
+
+    const error = vi.fn()
+    const adapter = createMistralText(model, 'test-api-key')
+    const toolEvents: Array<AdapterYieldChunk> = []
+    for await (const chunk of adapter.chatStream(
+      chatOpts({
+        model,
+        messages: [{ role: 'user', content: 'Weather in Berlin?' }],
+        tools: [weatherTool],
+        logger: resolveDebugOption({
+          logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error },
+        }),
+      }),
+    )) {
+      if ('toolCallId' in chunk && chunk.toolCallId === toolCallId) {
+        toolEvents.push(chunk)
+      }
+    }
+
+    expect(toolEvents.map((chunk) => chunk.type)).toEqual([
+      'TOOL_CALL_START',
+      'TOOL_CALL_ARGS',
+      'TOOL_CALL_END',
+    ])
+    expect(toolEvents[2]).toMatchObject({ args })
+    const lateArgumentsLog = error.mock.calls.find(([message]) =>
+      String(message).includes('late arguments delta after TOOL_CALL_END'),
+    )
+    expect(lateArgumentsLog?.[1]).toStrictEqual({
+      source: 'mistral.processMistralStreamChunks',
+      toolCallId,
+      index: 0,
+    })
+  })
+
   it('sends malformed raw arguments on TOOL_CALL_END without an input', async () => {
     setupMockStream([
       {
@@ -1730,6 +1808,44 @@ describe('Mistral AG-UI event emission', () => {
       { type: 'text', text: 'The screenshot' },
       { type: 'image_url', image_url: 'https://example.com/s.png' },
     ])
+  })
+
+  it('sends the content of object-form system prompts', async () => {
+    let capturedBody:
+      | { messages: Array<{ role: string; content: unknown }> }
+      | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: { body?: string }) => {
+        capturedBody = init?.body ? JSON.parse(init.body) : undefined
+        return {
+          ok: true,
+          status: 200,
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.close()
+            },
+          }),
+        }
+      }),
+    )
+    mockComplete.mockReset()
+
+    const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+    for await (const _chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'Hi' }],
+      systemPrompts: ['Be concise.', { content: 'Answer in French.' }],
+    })) {
+      // drain
+    }
+
+    expect(capturedBody?.messages[0]).toEqual({
+      role: 'system',
+      content: 'Be concise.\nAnswer in French.',
+    })
   })
 })
 

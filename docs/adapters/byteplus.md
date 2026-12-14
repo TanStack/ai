@@ -2,7 +2,7 @@
 title: BytePlus
 id: byteplus-adapter
 order: 8
-description: "Use BytePlus ModelArk in TanStack AI with @tanstack/ai-byteplus: Seed chat models with reasoning, Seedance video, Seedream images, and Seed Speech text-to-speech and transcription."
+description: "Use BytePlus ModelArk in TanStack AI with @tanstack/ai-byteplus: Seed chat models with reasoning, Seedance video, Seedream images, Seed Audio generation, and Seed Speech text-to-speech and transcription."
 keywords:
   - tanstack ai
   - byteplus
@@ -15,12 +15,13 @@ keywords:
   - bytedance
   - video generation
   - image generation
+  - audio generation
   - text to speech
   - transcription
   - adapter
 ---
 
-`@tanstack/ai-byteplus` calls Seed chat models with reasoning, plus Seedance video, Seedream images, and Seed Speech.
+`@tanstack/ai-byteplus` calls Seed chat models with reasoning, plus Seedance video, Seedream images, Seed Audio, and Seed Speech.
 
 ## 1. Install
 
@@ -42,14 +43,14 @@ octane: @tanstack/ai-byteplus
 BytePlus sells these models as two products, and each product has its own key. Put both keys in the environment of your server:
 
 ```bash
-# ModelArk: chat, Seedance video, Seedream images
+# ModelArk: chat, Seedance video, Seedream images, Seed Audio
 ARK_API_KEY=...
 
 # Seed Speech: text-to-speech and transcription
 BYTEPLUS_VOICE_API_KEY=...
 ```
 
-- `byteplusText`, `byteplusVideo`, and `byteplusImage` read `ARK_API_KEY`. If it is not set, they read `BYTEPLUS_API_KEY`.
+- `byteplusText`, `byteplusVideo`, `byteplusImage`, and `byteplusAudio` read `ARK_API_KEY`. If it is not set, they read `BYTEPLUS_API_KEY`.
 - `byteplusSpeech` and `byteplusTranscription` read `BYTEPLUS_VOICE_API_KEY`. An Ark key fails here with `45000010 Invalid X-Api-Key`.
 
 To pass the key in code, use the `create*` factory of the same adapter:
@@ -183,6 +184,32 @@ console.log(result.images[0]?.url);
 
 To edit an existing image, see [Seedream reference images](./byteplus-advanced#seedream-reference-images).
 
+## Audio generation (Seed Audio 1.5)
+
+`generateAudio()` with `byteplusAudio` makes one clip from a prompt: speech, ambience, sound effects, and music together. It uses `ARK_API_KEY`:
+
+```typescript
+import { generateAudio } from "@tanstack/ai";
+import { byteplusAudio } from "@tanstack/ai-byteplus";
+
+const result = await generateAudio({
+  adapter: byteplusAudio("dola-seed-audio-1-5-261128"),
+  prompt:
+    "A calm female voice says: welcome to the guitar store. About 5 seconds. Soft rain behind her.",
+  threadId: "thread-1",
+  modelOptions: { output_format: "mp3" },
+});
+
+console.log(result.audio.url);
+```
+
+- The call is synchronous. The result is a URL that expires after 24 hours.
+- The API has no duration field, so `duration` is ignored. Put the length in the prompt.
+- Formats: `wav` (the default), `mp3`, `pcm`, and `ogg_opus`.
+- The model can need activation in the Ark Console first. Until then, a call fails with `404 ModelNotOpen`.
+
+For reference audio, track separation, and video dubbing, see [Seed Audio 1.5](./byteplus-advanced#seed-audio-15).
+
 ## Text-to-speech (Seed Speech)
 
 This adapter uses `BYTEPLUS_VOICE_API_KEY`:
@@ -192,21 +219,23 @@ import { generateSpeech } from "@tanstack/ai";
 import { byteplusSpeech } from "@tanstack/ai-byteplus";
 
 const result = await generateSpeech({
-  adapter: byteplusSpeech("seed-audio-1.0"),
+  adapter: byteplusSpeech("dola-seed-tts-3.0"),
   text: "welcome to the guitar store",
   threadId: "thread-1",
-  voice: "en_female_stokie_uranus_bigtts",
+  voice: "multi_female_stokie_v3_uranus_bigtts",
   format: "mp3",
 });
 
 console.log(result.contentType, result.audio.length);
 ```
 
-- Formats: `wav`, `mp3`, `pcm`, and `ogg_opus`.
-- One request makes 120 seconds of audio at most.
-- `timestamps: true` gives you word timings, and `turns` makes a dialogue with up to three voices.
+- Formats: `mp3`, `pcm`, and `ogg_opus`.
+- One request takes 10000 characters of text at most.
+- `timestamps: true` gives you word timings.
 
-The voice ids, voice cloning, timings, dialogue, and watermarks are in [Seed Speech](./byteplus-advanced#seed-speech). The client half is the standard [`useGenerateSpeech` hook](../media/text-to-speech#quick-setup).
+For `wav` output, voice cloning, or a dialogue with up to three voices, use `seed-audio-1.0`. The two models take different voice ids and different `modelOptions`.
+
+The voice ids, the options of each model, timings, dialogue, and watermarks are in [Seed Speech](./byteplus-advanced#seed-speech). The client half is the standard [`useGenerateSpeech` hook](../media/text-to-speech#quick-setup).
 
 ## Transcription (Seed Speech ASR)
 
@@ -290,17 +319,18 @@ Ten of the 18 chat models support `chat({ outputSchema })`. Use `dola-seed-2-1-t
 
 ### Models
 
-Newest first. The package exports the full lists: `BYTEPLUS_CHAT_MODELS`, `BYTEPLUS_VIDEO_MODELS`, `BYTEPLUS_IMAGE_MODELS`, `BYTEPLUS_TTS_MODELS`, and `BYTEPLUS_TRANSCRIPTION_MODELS`.
+Newest first. The package exports the full lists: `BYTEPLUS_CHAT_MODELS`, `BYTEPLUS_VIDEO_MODELS`, `BYTEPLUS_IMAGE_MODELS`, `BYTEPLUS_AUDIO_MODELS`, `BYTEPLUS_TTS_MODELS`, and `BYTEPLUS_TRANSCRIPTION_MODELS`.
 
 | Activity | Factory | Models |
 | --- | --- | --- |
 | Chat | `byteplusText` | `dola-seed-2-1-turbo-260628`, `seed-2-0-lite-260428`, `seed-2-0-mini-260428`, `seed-2-0-pro-260328`, `seed-2-0-lite-260228`, `seed-2-0-mini-260215`, `seed-2-0-code-preview-260328`, `seed-1-8-251228`, `seed-1-6-250915`, `seed-1-6-250615`, `seed-1-6-flash-250715`, `seed-1-6-flash-250615`, `glm-5-2-260617`, `glm-4-7-251222`, `deepseek-v4-pro-260425`, `deepseek-v4-flash-260425`, `deepseek-v3-2-251201`, `gpt-oss-120b-250805` |
-| Video | `byteplusVideo` | `dreamina-seedance-2-5-260628`, `dreamina-seedance-2-0-260128`, `dreamina-seedance-2-0-fast-260128`, `dreamina-seedance-2-0-mini-260615`, `seedance-1-5-pro-251215`, `seedance-1-0-pro-250528`, `seedance-1-0-pro-fast-251015` |
+| Video | `byteplusVideo` | `dreamina-seedance-2-5-flash-261115`, `dreamina-seedance-2-5-260628`, `dreamina-seedance-2-0-260128`, `dreamina-seedance-2-0-fast-260128`, `dreamina-seedance-2-0-mini-260615`, `seedance-1-5-pro-251215`, `seedance-1-0-pro-250528`, `seedance-1-0-pro-fast-251015` |
 | Images | `byteplusImage` | `dola-seedream-5-0-pro-260628`, `seedream-5-0-260128`, `seedream-5-0-lite-260128`, `seedream-4-5-251128`, `seedream-4-0-250828` |
-| Speech | `byteplusSpeech` | `seed-audio-1.0` |
+| Audio | `byteplusAudio` | `dola-seed-audio-1-5-261128` |
+| Speech | `byteplusSpeech` | `dola-seed-tts-3.0`, `seed-audio-1.0` |
 | Transcription | `byteplusTranscription` | `seed-asr` |
 
-BytePlus retires model ids often, and its published lists contain ids that do not work. This package lists only dated ids that answered a live request.
+BytePlus retires model ids often, and its published lists contain ids that do not work. This package lists only ids that the BytePlus API lists, or that the API reference of the model documents.
 
 `adapter.inputModalities` lists the input kinds of the selected model. See [Check what a model accepts](../advanced/extend-adapter#check-what-a-model-accepts).
 
@@ -311,5 +341,5 @@ These topics are on [BytePlus: Advanced](./byteplus-advanced):
 - Regions, and the two BYOK providers.
 - Reasoning, `encrypted_content`, and structured output.
 - Seedance from the client, the options of each model, and Seedance 2.5.
-- Seedream reference images, Seed Speech details, and transcription options.
+- Seedream reference images, Seed Audio 1.5 tasks, Seed Speech details, and transcription options.
 - The API reference.

@@ -9,6 +9,7 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 export const NEON_CHAT_MODELS = [
   'claude-fable-5',
   'claude-fable-5-1',
+  'claude-fable-5-2',
   'claude-haiku-4-5',
   'claude-haiku-5-5',
   'claude-opus-4-1',
@@ -22,7 +23,7 @@ export const NEON_CHAT_MODELS = [
   'claude-sonnet-4-6',
   'claude-sonnet-5',
   'claude-sonnet-5-5',
-  'deepseek-v4-1-flash',
+  'gemini-3-1-flash-image',
   'gemini-3-1-flash-lite',
   'gemini-3-1-pro',
   'gemini-3-5-flash',
@@ -31,7 +32,12 @@ export const NEON_CHAT_MODELS = [
   'gemini-3-7-flash',
   'gemini-3-8-flash',
   'gemini-3-flash',
+  'gemini-3-pro-image',
   'gemini-4-argon',
+  'gemini-4-carbon',
+  'gemini-4-hydrogen',
+  'gemini-4-neon',
+  'gemini-nano-banana-2-1',
   'gemma-3-12b',
   'glm-5-2',
   'glm-5-3',
@@ -51,6 +57,7 @@ export const NEON_CHAT_MODELS = [
   'gpt-5-mini',
   'gpt-5-nano',
   'gpt-6-1-sol',
+  'gpt-6-1-terra',
   'gpt-6-astra',
   'gpt-6-luna',
   'gpt-6-sol',
@@ -58,8 +65,8 @@ export const NEON_CHAT_MODELS = [
   'gpt-oss-20b',
   'grok-4-6',
   'grok-4-7',
-  'inkling',
   'kimi-k3',
+  'kimi-k3-1-pro',
   'llama-4-maverick',
   'meta-llama-3-1-8b-instruct',
   'meta-llama-3-3-70b-instruct',
@@ -73,6 +80,7 @@ export type NeonChatModel = (typeof NEON_CHAT_MODELS)[number]
 export const NEON_ANTHROPIC_MODELS = [
   'claude-fable-5',
   'claude-fable-5-1',
+  'claude-fable-5-2',
   'claude-haiku-4-5',
   'claude-haiku-5-5',
   'claude-opus-4-5',
@@ -106,6 +114,7 @@ export const NEON_RESPONSES_MODELS = [
   'gpt-5-mini',
   'gpt-5-nano',
   'gpt-6-1-sol',
+  'gpt-6-1-terra',
   'gpt-6-astra',
   'gpt-6-luna',
   'gpt-6-sol',
@@ -135,6 +144,7 @@ export type NeonEmbeddingModel = (typeof NEON_EMBEDDING_MODELS)[number]
 export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
   'claude-fable-5',
   'claude-fable-5-1',
+  'claude-fable-5-2',
   'claude-haiku-5-5',
   'claude-opus-4-7',
   'claude-opus-4-8',
@@ -146,6 +156,10 @@ export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
   'gemini-3-7-flash',
   'gemini-3-8-flash',
   'gemini-4-argon',
+  'gemini-4-carbon',
+  'gemini-4-hydrogen',
+  'gemini-4-neon',
+  'gemini-nano-banana-2-1',
   'gpt-5',
   'gpt-5-5',
   'gpt-5-5-pro',
@@ -155,6 +169,7 @@ export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
   'gpt-5-mini',
   'gpt-5-nano',
   'gpt-6-1-sol',
+  'gpt-6-1-terra',
   'gpt-6-astra',
   'gpt-6-luna',
   'gpt-6-sol',
@@ -166,6 +181,7 @@ export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
  */
 export const NEON_MODELS_REJECTING_STREAM_OPTIONS: ReadonlySet<string> =
   new Set([
+    'gemini-3-1-flash-image',
     'gemini-3-1-flash-lite',
     'gemini-3-1-pro',
     'gemini-3-5-flash',
@@ -174,13 +190,18 @@ export const NEON_MODELS_REJECTING_STREAM_OPTIONS: ReadonlySet<string> =
     'gemini-3-7-flash',
     'gemini-3-8-flash',
     'gemini-3-flash',
+    'gemini-3-pro-image',
     'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-4-neon',
+    'gemini-nano-banana-2-1',
   ] as const)
 
 /** The input modalities of each chat model. */
 export const NEON_MODEL_INPUT_MODALITIES = {
   'claude-fable-5': ['text', 'image', 'document'],
   'claude-fable-5-1': ['text', 'image', 'document'],
+  'claude-fable-5-2': ['text', 'image', 'document'],
   'claude-haiku-4-5': ['text', 'image', 'document'],
   'claude-haiku-5-5': ['text', 'image', 'document'],
   'claude-opus-4-1': ['text', 'image', 'document'],
@@ -194,7 +215,7 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'claude-sonnet-4-6': ['text', 'image', 'document'],
   'claude-sonnet-5': ['text', 'image', 'document'],
   'claude-sonnet-5-5': ['text', 'image', 'document'],
-  'deepseek-v4-1-flash': ['text', 'image'],
+  'gemini-3-1-flash-image': ['text', 'image', 'document'],
   'gemini-3-1-flash-lite': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-1-pro': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-5-flash': ['text', 'image', 'document', 'audio', 'video'],
@@ -203,7 +224,12 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'gemini-3-7-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-8-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-flash': ['text', 'image', 'document', 'audio', 'video'],
+  'gemini-3-pro-image': ['text', 'image', 'document'],
   'gemini-4-argon': ['text', 'image', 'document', 'audio', 'video'],
+  'gemini-4-carbon': ['text', 'image', 'document', 'audio', 'video'],
+  'gemini-4-hydrogen': ['text'],
+  'gemini-4-neon': ['text', 'image', 'document', 'audio', 'video'],
+  'gemini-nano-banana-2-1': ['text', 'image'],
   'gemma-3-12b': ['text', 'image'],
   'glm-5-2': ['text'],
   'glm-5-3': ['text'],
@@ -223,6 +249,7 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'gpt-5-mini': ['text', 'image'],
   'gpt-5-nano': ['text', 'image'],
   'gpt-6-1-sol': ['text', 'image', 'document'],
+  'gpt-6-1-terra': ['text', 'image', 'document'],
   'gpt-6-astra': ['text', 'image', 'document'],
   'gpt-6-luna': ['text', 'image', 'document'],
   'gpt-6-sol': ['text', 'image', 'document'],
@@ -230,8 +257,8 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'gpt-oss-20b': ['text'],
   'grok-4-6': ['text', 'image'],
   'grok-4-7': ['text'],
-  inkling: ['text', 'image', 'audio'],
   'kimi-k3': ['text', 'image', 'video'],
+  'kimi-k3-1-pro': ['text', 'image'],
   'llama-4-maverick': ['text', 'image'],
   'meta-llama-3-1-8b-instruct': ['text'],
   'meta-llama-3-3-70b-instruct': ['text'],
@@ -252,6 +279,10 @@ const EFFORT_LOW_HIGH_MAX = {
 } as const
 const EFFORT_LOW_TO_HIGH = {
   levels: { low: 'low', medium: 'medium', high: 'high' },
+  budget: false,
+} as const
+const EFFORT_LOW_TO_HIGH_MAX = {
+  levels: { low: 'low', medium: 'medium', high: 'high', max: 'max' },
   budget: false,
 } as const
 const EFFORT_LOW_TO_MAX = {
@@ -314,6 +345,7 @@ const EFFORT_NONE_MINIMAL_TO_HIGH_MAX = {
 } as const
 
 const NEON_REASONING = {
+  'gemini-3-1-flash-image': EFFORT_LOW_TO_HIGH_MAX,
   'gemini-3-1-flash-lite': EFFORT_LOW_TO_HIGH,
   'gemini-3-1-pro': EFFORT_LOW_TO_HIGH,
   'gemini-3-5-flash': EFFORT_MINIMAL_TO_HIGH,
@@ -322,7 +354,9 @@ const NEON_REASONING = {
   'gemini-3-7-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-8-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-flash': EFFORT_LOW_TO_HIGH,
+  'gemini-3-pro-image': EFFORT_LOW_TO_MAX,
   'gemini-4-argon': EFFORT_LOW_TO_HIGH,
+  'gemini-4-carbon': EFFORT_LOW_TO_HIGH,
   'glm-5-2': EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
   'glm-5-3': EFFORT_LOW_HIGH_MAX,
   'glm-5-3-flash': EFFORT_LOW_HIGH_MAX,
@@ -341,6 +375,7 @@ const NEON_REASONING = {
   'gpt-5-mini': EFFORT_MINIMAL_TO_HIGH,
   'gpt-5-nano': EFFORT_MINIMAL_TO_HIGH,
   'gpt-6-1-sol': EFFORT_LOW_TO_MAX,
+  'gpt-6-1-terra': EFFORT_NONE_LOW_TO_XHIGH,
   'gpt-6-astra': EFFORT_LOW_TO_MAX,
   'gpt-6-luna': EFFORT_LOW_TO_MAX,
   'gpt-6-sol': EFFORT_LOW_TO_MAX,
@@ -348,8 +383,8 @@ const NEON_REASONING = {
   'gpt-oss-20b': EFFORT_LOW_TO_HIGH,
   'grok-4-6': EFFORT_LOW_TO_XHIGH,
   'grok-4-7': EFFORT_LOW_TO_XHIGH,
-  inkling: EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
   'kimi-k3': EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
+  'kimi-k3-1-pro': EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
   'qwen35-122b-a10b': EFFORT_NONE_LOW_TO_HIGH,
 } satisfies Partial<Record<NeonChatModel, ModelReasoning>>
 
