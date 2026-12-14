@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { convertSchemaToJsonSchema } from '@tanstack/ai'
 import { OpenAIBaseChatCompletionsTextAdapter } from '../adapters/chat-completions-text'
 import { OpenAIBaseResponsesTextAdapter } from '../adapters/responses-text'
+import { convertFunctionToolToChatCompletionsFormat } from '../adapters/chat-completions-tool-converter'
+import { convertFunctionToolToResponsesFormat } from '../adapters/responses-tool-converter'
 import { createToolInputNormalizer } from './tool-input-normalizer'
 import type { Tool } from '@tanstack/ai'
 
@@ -182,7 +185,7 @@ describe('createToolInputNormalizer', () => {
               {
                 type: 'object',
                 properties: {
-                  kind: { const: 'optional' },
+                  kind: { type: 'string' },
                   note: { type: 'string' },
                 },
                 required: ['kind'],
@@ -305,5 +308,90 @@ describe('adapter normalizeToolInput', () => {
         note: null,
       })
     }
+  })
+})
+
+describe('discriminated unions', () => {
+  const filterTool: Tool = {
+    name: 'search',
+    description: 'Search with one filter',
+    inputSchema: z.object({
+      filter: z
+        .discriminatedUnion('type', [
+          z.object({
+            type: z.literal('TEXT'),
+            operator: z.enum(['CONTAINS', 'EQUAL']).optional(),
+            value: z.string().optional(),
+          }),
+          z.object({
+            type: z.literal('DATE'),
+            value: z
+              .tuple([z.string().nullable(), z.string().nullable()])
+              .nullable(),
+          }),
+        ])
+        .optional(),
+    }),
+  }
+
+  it('sends a discriminated union as a strict anyOf', () => {
+    const jsonTool = {
+      ...filterTool,
+      inputSchema: convertSchemaToJsonSchema(filterTool.inputSchema),
+    }
+    for (const out of [
+      convertFunctionToolToChatCompletionsFormat(jsonTool),
+      convertFunctionToolToResponsesFormat(jsonTool),
+    ]) {
+      const parameters =
+        'function' in out ? out.function.parameters : out.parameters
+      const strict = 'function' in out ? out.function.strict : out.strict
+      expect(strict).toBe(true)
+      expect(JSON.stringify(parameters)).not.toContain('oneOf')
+      expect(parameters).toMatchObject({
+        properties: { filter: { anyOf: expect.any(Array) } },
+      })
+    }
+  })
+
+  it('drops synthetic nulls by variant and keeps genuine ones', () => {
+    const normalize = createToolInputNormalizer([filterTool])
+    expect(
+      normalize(filterTool.name, {
+        filter: { type: 'TEXT', operator: null, value: null },
+      }),
+    ).toEqual({ filter: { type: 'TEXT' } })
+    expect(
+      normalize(filterTool.name, { filter: { type: 'DATE', value: null } }),
+    ).toEqual({ filter: { type: 'DATE', value: null } })
+    expect(normalize(filterTool.name, { filter: null })).toEqual({})
+  })
+
+  it('keeps a oneOf without a discriminator non-strict', () => {
+    const oneOfTool: Tool = {
+      name: 'pick',
+      description: 'Pick a shape',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          value: {
+            oneOf: [
+              {
+                type: 'object',
+                properties: { a: { type: 'string' } },
+                required: ['a'],
+              },
+              {
+                type: 'object',
+                properties: { b: { type: 'string' } },
+                required: ['b'],
+              },
+            ],
+          },
+        },
+        required: ['value'],
+      },
+    }
+    expect(convertFunctionToolToResponsesFormat(oneOfTool).strict).toBe(false)
   })
 })

@@ -63,11 +63,17 @@ export function transformNullsToUndefined<T>(obj: T): T {
  * - `properties` / `items`: descend into a nested object / array to reach
  *   widened positions deeper in the tree. Only objects and arrays the widener
  *   actually recursed into appear here.
+ * - `variants`: a discriminated union. The object's `discriminator` value
+ *   picks the map of the variant it belongs to.
  */
 export type NullWideningMap = {
   widened?: boolean
   properties?: Record<string, NullWideningMap>
   items?: NullWideningMap | Array<NullWideningMap>
+  variants?: {
+    discriminator: string
+    maps: Array<[string | number | boolean, NullWideningMap]>
+  }
 }
 
 function walk(value: unknown, map: NullWideningMap | undefined): unknown {
@@ -87,6 +93,13 @@ function walk(value: unknown, map: NullWideningMap | undefined): unknown {
     return Array.isArray(items)
       ? value.map((item, index) => walk(item, items[index]))
       : value.map((item) => walk(item, items))
+  }
+
+  const { variants } = map
+  if (variants) {
+    const tag = (value as Record<string, unknown>)[variants.discriminator]
+    const match = variants.maps.find(([literal]) => literal === tag)
+    return match ? walk(value, match[1]) : value
   }
 
   const { properties } = map

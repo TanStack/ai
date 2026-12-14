@@ -155,6 +155,28 @@ describe('undoNullWidening', () => {
   })
 })
 
+describe('undoNullWidening with variants', () => {
+  const map: NullWideningMap = {
+    variants: {
+      discriminator: 'type',
+      maps: [['TEXT', { properties: { value: { widened: true } } }]],
+    },
+  }
+
+  it('uses the map of the variant the discriminator names', () => {
+    expect(undoNullWidening({ type: 'TEXT', value: null }, map)).toEqual({
+      type: 'TEXT',
+    })
+  })
+
+  it('keeps nulls of a variant with no widening', () => {
+    expect(undoNullWidening({ type: 'DATE', value: null }, map)).toEqual({
+      type: 'DATE',
+      value: null,
+    })
+  })
+})
+
 describe('own keys named __proto__', () => {
   it('keeps them in transformNullsToUndefined', () => {
     const result = transformNullsToUndefined(
