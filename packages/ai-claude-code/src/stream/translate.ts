@@ -16,7 +16,6 @@ import type {
   SdkPartialAssistantMessage,
   SdkResultMessage,
   SdkToolResultContent,
-  SdkUsage,
   SdkUserContentBlock,
   SdkUserMessage,
 } from './sdk-types'
@@ -110,12 +109,15 @@ function stringifyToolResultContent(
 }
 
 function buildUsage(
-  usage: SdkUsage | undefined,
-  totalCostUsd: number | undefined,
-  modelUsage: Record<string, SdkModelUsage> | undefined,
-  runModelUsage: Record<string, SdkModelUsage> | undefined,
+  message: SdkResultMessage,
   resumed: boolean,
 ): TokenUsage<ClaudeCodeProviderUsageDetails> | undefined {
+  const {
+    usage,
+    total_cost_usd: totalCostUsd,
+    modelUsage,
+    model_usage_since_last_result: runModelUsage,
+  } = message
   if (!usage) return undefined
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
   const cacheRead = usage.cache_read_input_tokens ?? 0
@@ -135,11 +137,8 @@ function buildUsage(
   if (Object.keys(promptTokensDetails).length > 0) {
     result.promptTokensDetails = promptTokensDetails
   }
-  // On a resumed session `total_cost_usd` is the total for the whole
-  // session, so the cost of this run comes from `model_usage_since_last_result`.
-  // Without that field, `total_cost_usd` is the cost of the run only when
-  // the run did not resume a session. On a resumed run there is no cost of
-  // the run to report, so `cost` stays empty.
+  // On a resumed session `total_cost_usd` is the session total. Without
+  // `model_usage_since_last_result`, a resumed run has no run cost to report.
   let cost: number | undefined
   if (runModelUsage) {
     cost = Object.values(runModelUsage).reduce((sum, m) => sum + m.costUSD, 0)
@@ -492,13 +491,7 @@ export async function* translateSdkStream(
     yield* closePartialToolUses()
     yield* synthesizeUnresolvedResults()
 
-    const usage = buildUsage(
-      message.usage,
-      message.total_cost_usd,
-      message.modelUsage,
-      message.model_usage_since_last_result,
-      ctx.resumed === true,
-    )
+    const usage = buildUsage(message, ctx.resumed === true)
     if (ctx.expectStructuredOutput === true) {
       const fromResult = isUsefulStructuredObject(message.structured_output)
         ? message.structured_output

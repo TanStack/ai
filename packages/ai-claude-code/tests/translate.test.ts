@@ -579,19 +579,22 @@ describe('translateSdkStream', () => {
       'claude-opus-4-8': { ...entry, costUSD: 0.7 },
       'claude-haiku-5-5': { ...entry, costUSD: 0.05 },
     }
-    const chunks = await collect([
-      init,
-      assistantText('hi'),
-      {
-        ...resultSuccess,
-        total_cost_usd: 0.75,
-        modelUsage,
-        model_usage_since_last_result: {
-          'claude-opus-4-8': { ...entry, costUSD: 0.4 },
-          'claude-haiku-5-5': { ...entry, costUSD: 0.1 },
+    const chunks = await collect(
+      [
+        init,
+        assistantText('hi'),
+        {
+          ...resultSuccess,
+          total_cost_usd: 0.75,
+          modelUsage,
+          model_usage_since_last_result: {
+            'claude-opus-4-8': { ...entry, costUSD: 0.4 },
+            'claude-haiku-5-5': { ...entry, costUSD: 0.1 },
+          },
         },
-      },
-    ])
+      ],
+      { ...makeContext(), resumed: true },
+    )
     expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
       usage: {
         cost: 0.5,
