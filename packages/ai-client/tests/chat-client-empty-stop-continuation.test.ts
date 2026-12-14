@@ -239,4 +239,83 @@ describe('empty stop continuation after parallel client tools (issue #2464)', ()
     expect(executed).toEqual(['a', 'b', 'a', 'b'])
     expect(client.getStatus()).toBe('ready')
   })
+
+  it('does not suppress continuation when setMessagesManually replaces the transcript mid-continuation', async () => {
+    let calls = 0
+    const payloads: Array<string> = []
+    let replaced = false
+
+    const round1 = createToolCallChunks([
+      { id: 'tc-a', name: 'manual_echo', arguments: '{"value":"a"}' },
+      { id: 'tc-b', name: 'manual_echo', arguments: '{"value":"b"}' },
+    ])
+
+    const adapter: ConnectConnectionAdapter = {
+      async *connect(messages, _data, abortSignal) {
+        calls += 1
+        payloads.push(JSON.stringify(messages))
+        const chunks =
+          calls === 1 ? round1 : createEmptyStopChunks(`run-${calls}`)
+        for (const chunk of chunks) {
+          if (abortSignal?.aborted) return
+          yield chunk
+        }
+      },
+    }
+
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      connection: adapter,
+      onResponse: () => {
+        if (calls === 1 && !replaced) {
+          replaced = true
+          // Replace the transcript during the continuation's onResponse hook
+          // with edited user content while preserving the same assistant/tool IDs.
+          const current = client.getMessages()
+          const edited = current.map((msg) => {
+            if (msg.role === 'user') {
+              return {
+                ...msg,
+                parts: [{ type: 'text' as const, content: 'Edited prompt' }],
+              }
+            }
+            return {
+              ...msg,
+              parts: msg.parts.filter(
+                (p) => !(p.type === 'tool-result' && p.toolCallId === 'tc-b'),
+              ),
+            }
+          })
+          client.setMessagesManually(edited)
+        }
+      },
+    })
+
+    await client.sendMessage('Original prompt')
+    expect(calls).toBe(1)
+
+    await client.addToolResult({
+      toolCallId: 'tc-a',
+      tool: 'manual_echo',
+      output: { echoed: 'a' },
+    })
+    await client.addToolResult({
+      toolCallId: 'tc-b',
+      tool: 'manual_echo',
+      output: { echoed: 'b' },
+    })
+    expect(calls).toBe(2)
+
+    // Now supply tc-b's result for the manually replaced transcript B;
+    // the stale continuation from transcript A must not suppress it.
+    await client.addToolResult({
+      toolCallId: 'tc-b',
+      tool: 'manual_echo',
+      output: { echoed: 'b' },
+    })
+
+    expect(calls).toBe(3)
+    expect(payloads[2]).toContain('Edited prompt')
+    expect(client.getStatus()).toBe('ready')
+  })
 })

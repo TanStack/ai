@@ -945,6 +945,10 @@ export class ChatClient<
   // that already received a successful continuation, preventing duplicate
   // resends when a continuation ends with a bare stop and no new message.
   private continuedToolRoundKey: string | null = null
+  // Monotonic revision bumped whenever the transcript is reset or replaced
+  // (reload, clear, setMessagesManually), preventing an in-flight continuation
+  // from recording continuedToolRoundKey against a newer transcript.
+  private transcriptRevision = 0
   private draining = false
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
@@ -3698,6 +3702,7 @@ export class ChatClient<
     this.events.reloaded(lastUserMessageIndex)
 
     // Remove all messages after the last user message
+    this.transcriptRevision++
     this.continuedToolRoundKey = null
     this.processor.removeMessagesAfter(lastUserMessageIndex)
     this.devtoolsBridge.emitSnapshot()
@@ -3769,6 +3774,7 @@ export class ChatClient<
     // Suppress persisting the empty snapshot that clearMessages emits, then
     // remove the stored conversation outright.
     this.persistor?.beginClear()
+    this.transcriptRevision++
     this.continuedToolRoundKey = null
     this.processor.clearMessages()
     this.resetHistoryPaging()
@@ -4112,6 +4118,7 @@ export class ChatClient<
 
     if (this.shouldAutoSend()) {
       const toolRoundKey = this.getAutoSendToolRoundKey()
+      const startTranscriptRevision = this.transcriptRevision
       this.continuationPending = true
       this.continuationSkipped = false
       let succeeded = false
@@ -4119,7 +4126,8 @@ export class ChatClient<
         succeeded = await this.streamResponse()
         if (
           succeeded &&
-          this.streamContinuationGeneration === this.continuationGeneration
+          this.streamContinuationGeneration === this.continuationGeneration &&
+          this.transcriptRevision === startTranscriptRevision
         ) {
           this.continuedToolRoundKey = toolRoundKey
         }
@@ -4596,6 +4604,7 @@ export class ChatClient<
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
+    this.transcriptRevision++
     this.continuedToolRoundKey = null
     this.processor.setMessages(thawMessages(messages))
     if (hadResume) {
