@@ -2,4 +2,4 @@
 '@tanstack/ai-client': patch
 ---
 
-Snapshot and revert client-tool `tool-call` parts (removing the optimistic `output` and restoring `state`) when an interrupt continuation fails without committing the answer.
+When the answer to a client-tool interrupt does not go through (the server refuses it, or the request fails), the client now removes that answer from the messages. The `tool-call` part goes back to `input-complete` with no `output`, and its `tool-result` part is removed. A later successful `retryInterrupts()` puts the answer back.

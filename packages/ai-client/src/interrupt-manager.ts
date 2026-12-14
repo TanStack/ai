@@ -651,12 +651,6 @@ export class InterruptManager<
     return this.findClientToolItem(toolCallId) !== undefined
   }
 
-  /** True while this client tool's answer is part of an in-flight submission. */
-  isClientToolSubmitting(toolCallId: string): boolean {
-    const item = this.findClientToolItem(toolCallId)
-    return item !== undefined && item.status === 'submitting'
-  }
-
   isClientToolPending(toolCallId: string): boolean {
     const item = this.findClientToolItem(toolCallId)
     return item !== undefined && item.status === 'pending'

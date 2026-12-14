@@ -182,13 +182,18 @@ describe('a client tool answer that the server did not commit', () => {
     inputSchema: z.object({ question: z.string() }),
     outputSchema: z.object({ answer: z.string() }),
   }).client()
-  const askResponseSchema = convertSchemaToJsonSchema(askTool.outputSchema) ?? {}
+  const askResponseSchema =
+    convertSchemaToJsonSchema(askTool.outputSchema) ?? {}
   const askOutputSchemaHash = hashSchemaInput(askTool.outputSchema)
   const askResponseSchemaHash = digestInterruptJson(
     canonicalInterruptJson(askResponseSchema),
   )
 
-  function clientToolConnection(mode: 'refuse' | 'throw') {
+  type Attempt = 'refuse' | 'throw' | 'ok'
+
+  // The first call ends with a client-tool interrupt. Each later call (one per
+  // submission attempt) follows `attempts` in order.
+  function clientToolConnection(attempts: Array<Attempt>) {
     let call = 0
     let initialRunId = ''
     const connection: ResumableConnectConnectionAdapter = {
@@ -253,10 +258,26 @@ describe('a client tool answer that the server did not commit', () => {
           }
           return
         }
-        if (mode === 'throw') {
+        const attempt = attempts[call - 2]
+        if (attempt === 'throw') {
           throw new TypeError('fetch failed')
         }
         yield { type: EventType.RUN_STARTED, runId, threadId, timestamp: 10 }
+        if (attempt === 'ok') {
+          yield {
+            type: EventType.CUSTOM,
+            name: 'interrupts:committed',
+            value: { interruptIds: ['client_tool_tc_ask'] },
+            timestamp: 11,
+          } as StreamChunk
+          yield {
+            type: EventType.RUN_FINISHED,
+            runId,
+            threadId,
+            timestamp: 12,
+          } as StreamChunk
+          return
+        }
         yield {
           type: EventType.RUN_ERROR,
           runId,
@@ -287,74 +308,31 @@ describe('a client tool answer that the server did not commit', () => {
     return connection
   }
 
-  for (const mode of ['refuse', 'throw'] as const) {
-    it(`reverts the tool-call part output and state when the continuation fails (${mode})`, async () => {
-      const client = new ChatClient({
-        connection: clientToolConnection(mode),
-        threadId: 't1',
-        tools: [askTool],
-      })
-
-      await client.sendMessage('Go.')
-      const getToolCall = () => {
-        const part = client
-          .getMessages()
-          .flatMap((m) => m.parts)
-          .find((p) => p.type === 'tool-call' && p.id === 'tc_ask')
-        if (part?.type !== 'tool-call') throw new Error('missing tool-call')
-        return part
-      }
-
-      expect(getToolCall()).not.toHaveProperty('output')
-      const initialState = getToolCall().state
-
-      await client
-        .addToolResult({
-          toolCallId: 'tc_ask',
-          tool: 'ask',
-          output: { answer: 'Nowhere' },
-        })
-        .catch(() => {})
-
-      await vi.waitFor(() => {
-        expect(client.getInterruptState().resuming).toBe(false)
-        expect(client.getIsLoading()).toBe(false)
-      })
-      expect(getToolCall()).not.toHaveProperty('output')
-      expect(getToolCall().state).toBe(initialState)
-    })
-  }
-
-  async function startClient() {
+  async function answerAndSettle(attempts: Array<Attempt>) {
     const client = new ChatClient({
-      connection: clientToolConnection('refuse'),
+      connection: clientToolConnection(attempts),
       threadId: 't1',
       tools: [askTool],
     })
     await client.sendMessage('Go.')
+    const parts = () => client.getMessages().flatMap((m) => m.parts)
     const getToolCall = () => {
-      const part = client
-        .getMessages()
-        .flatMap((m) => m.parts)
-        .find((p) => p.type === 'tool-call' && p.id === 'tc_ask')
+      const part = parts().find(
+        (p) => p.type === 'tool-call' && p.id === 'tc_ask',
+      )
       if (part?.type !== 'tool-call') throw new Error('missing tool-call')
       return part
     }
-    return { client, getToolCall }
-  }
+    const getToolResult = () =>
+      parts().find((p) => p.type === 'tool-result' && p.toolCallId === 'tc_ask')
+    const settle = () =>
+      vi.waitFor(() => {
+        expect(client.getInterruptState().resuming).toBe(false)
+        expect(client.getIsLoading()).toBe(false)
+      })
 
-  it('reverts the tool-call part when the continuation promise rejects', async () => {
-    const { client, getToolCall } = await startClient()
+    expect(getToolCall()).not.toHaveProperty('output')
     const initialState = getToolCall().state
-    const boom = new Error('BYOK blocked')
-    const resume = vi.fn().mockRejectedValue(boom)
-    vi.spyOn(
-      client as unknown as {
-        resumeInterruptsUnsafeForGeneration: () => Promise<boolean>
-      },
-      'resumeInterruptsUnsafeForGeneration',
-    ).mockImplementation(resume)
-
     await client
       .addToolResult({
         toolCallId: 'tc_ask',
@@ -362,48 +340,41 @@ describe('a client tool answer that the server did not commit', () => {
         output: { answer: 'Nowhere' },
       })
       .catch(() => {})
-    await vi.waitFor(() => {
-      expect(client.getInterruptState().resuming).toBe(false)
+    await settle()
+    return { client, getToolCall, getToolResult, initialState, settle }
+  }
+
+  for (const attempt of ['refuse', 'throw'] as const) {
+    it(`removes the answer from the tool-call when the continuation fails (${attempt})`, async () => {
+      const { client, getToolCall, getToolResult, initialState } =
+        await answerAndSettle([attempt])
+
+      // The interrupt is open again, so the user can answer once more.
+      expect(client.getInterruptDescriptors().map((d) => d.id)).toEqual([
+        'client_tool_tc_ask',
+      ])
+      expect(getToolCall()).not.toHaveProperty('output')
+      expect(getToolCall().state).toBe(initialState)
+      expect(getToolResult()).toBeUndefined()
     })
+  }
 
-    expect(resume).toHaveBeenCalled()
+  it('puts the answer back when a retry after a failure succeeds', async () => {
+    const { client, getToolCall, getToolResult, settle } =
+      await answerAndSettle(['throw', 'ok'])
     expect(getToolCall()).not.toHaveProperty('output')
-    expect(getToolCall().state).toBe(initialState)
-  })
 
-  it('ignores a duplicate answer while the first submission is in flight', async () => {
-    const { client, getToolCall } = await startClient()
-    const initialState = getToolCall().state
-    const first = client
-      .addToolResult({
-        toolCallId: 'tc_ask',
-        tool: 'ask',
-        output: { answer: 'A' },
-      })
-      .catch(() => {})
-    const duplicate = client
-      .addToolResult({
-        toolCallId: 'tc_ask',
-        tool: 'ask',
-        output: { answer: 'B' },
-      })
-      .catch(() => {})
-    await Promise.all([first, duplicate])
-    await vi.waitFor(() => {
-      expect(client.getInterruptState().resuming).toBe(false)
+    client.retryInterrupts()
+    await settle()
+
+    expect(client.getInterruptDescriptors()).toHaveLength(0)
+    expect(getToolCall()).toMatchObject({
+      state: 'complete',
+      output: { answer: 'Nowhere' },
     })
-
-    // The failed submission rolls back to the unanswered state, not to the
-    // duplicate's optimistic output, and the tool can be answered again.
-    expect(getToolCall()).not.toHaveProperty('output')
-    expect(getToolCall().state).toBe(initialState)
-    // The duplicate must not leave a stale snapshot behind for a later answer.
-    expect(
-      (
-        client as unknown as {
-          pendingClientToolSnapshots: Map<string, unknown>
-        }
-      ).pendingClientToolSnapshots.size,
-    ).toBe(0)
+    expect(getToolResult()).toMatchObject({
+      content: JSON.stringify({ answer: 'Nowhere' }),
+      state: 'complete',
+    })
   })
 })
