@@ -598,6 +598,26 @@ export class InterruptManager<
     hydration: InterruptManagerHydration,
     source: InterruptManagerChangeSource = 'live',
   ): void {
+    // A recovery GET can race the submission's catch handler. If the exact
+    // client-tool batch still waits, retain its answers and the retry action.
+    const previous = this.hydration
+    if (
+      source === 'hydrate' &&
+      previous &&
+      (this.retrySubmission || this.activeSubmissionOperation) &&
+      // A schema mismatch can turn the runtime item into a generic interrupt.
+      previous.interrupts.some(
+        (descriptor) =>
+          getDescriptorBinding(descriptor)?.kind === 'client-tool-execution',
+      ) &&
+      previous.threadId === hydration.threadId &&
+      previous.interruptedRunId === hydration.interruptedRunId &&
+      previous.generation === hydration.generation &&
+      canonicalInterruptJson(previous.interrupts) ===
+        canonicalInterruptJson(hydration.interrupts)
+    ) {
+      return
+    }
     this.activeSubmissionOperation = undefined
     this.hydration = {
       threadId: hydration.threadId,

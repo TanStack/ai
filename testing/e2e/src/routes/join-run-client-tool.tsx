@@ -44,7 +44,14 @@ export const Route = createFileRoute('/join-run-client-tool')({
 
 function JoinRunClientToolPage() {
   const { threadId } = Route.useSearch()
-  const { messages, sendMessage, isLoading } = useChat({
+  const {
+    messages,
+    sendMessage,
+    isLoading,
+    retryInterrupts,
+    interruptErrors,
+    isHydrating,
+  } = useChat({
     threadId,
     connection,
     persistence: true,
@@ -102,6 +109,10 @@ function JoinRunClientToolPage() {
       </div>
       <div data-testid="client-tool-ran">{toolRan ? 'true' : 'false'}</div>
 
+      {!isHydrating &&
+      interruptErrors.some((error) => error.code === 'transport') ? (
+        <button onClick={() => retryInterrupts()}>Retry</button>
+      ) : null}
       <div data-testid="message-list">
         {messages.map((message) => (
           <div

@@ -523,7 +523,7 @@
           "label": "Compaction: Advanced",
           "to": "advanced/compaction-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "Context Optimization",
@@ -900,7 +900,7 @@
           "label": "Client Persistence",
           "to": "persistence/client-persistence",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Generation Persistence",
