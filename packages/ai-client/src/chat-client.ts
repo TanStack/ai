@@ -591,6 +591,31 @@ function collectApprovalSnapshots(
   return snapshots
 }
 
+// Take client-tool answers off the tree: the tool-call part goes back to
+// `input-complete` with no output, and its tool-result part goes away.
+function removeToolAnswers(
+  messages: Array<UIMessage>,
+  toolCallIds: ReadonlySet<string>,
+): Array<UIMessage> {
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.flatMap((part): Array<MessagePart> => {
+      if (part.type === 'tool-result' && toolCallIds.has(part.toolCallId)) {
+        return []
+      }
+      if (part.type === 'tool-call' && toolCallIds.has(part.id)) {
+        const { output: _output, ...rest } = part
+        return [{ ...rest, state: 'input-complete' }]
+      }
+      if (part.type === 'subagent') {
+        const children = removeToolAnswers(part.subagent.messages, toolCallIds)
+        return [{ ...part, subagent: { ...part.subagent, messages: children } }]
+      }
+      return [part]
+    }),
+  }))
+}
+
 function revertApprovalParts(
   messages: Array<UIMessage>,
   snapshots: ReadonlyArray<ApprovalPartSnapshot>,
@@ -2226,6 +2251,36 @@ export class ChatClient<
       const approvalId = resolution.interruptId
       this.processor.addToolApprovalResponse(approvalId, approved)
     }
+    // Write the client-tool answers of this batch. A failed attempt takes them
+    // off the tree below, so a retry must put them back.
+    const answeredToolCallIds = new Set<string>()
+    for (const descriptor of this.interruptManager.getDescriptors()) {
+      const resolution = submission.resolutions.find(
+        (item) => item.interruptId === descriptor.id,
+      )
+      if (
+        descriptor.reason !== 'tanstack:client_tool_execution' ||
+        !descriptor.toolCallId ||
+        resolution?.status !== 'resolved'
+      ) {
+        continue
+      }
+      const payload = resolution.payload
+      const errorText =
+        tanstackMetadata(resolution)?.state === 'output-error' &&
+        typeof payload === 'object' &&
+        payload !== null &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : undefined
+      answeredToolCallIds.add(descriptor.toolCallId)
+      this.processor.addToolResult(
+        descriptor.toolCallId,
+        errorText === undefined ? payload : null,
+        errorText,
+      )
+    }
     const resumed = await this.resumeInterruptsUnsafeForGeneration(
       [...submission.resolutions],
       {
@@ -2268,6 +2323,11 @@ export class ChatClient<
           approvalSnapshots,
         )
         this.processor.setMessages(reverted)
+      }
+      if (answeredToolCallIds.size > 0) {
+        this.processor.setMessages(
+          removeToolAnswers(this.processor.getMessages(), answeredToolCallIds),
+        )
       }
       if (
         this.lastResume &&
