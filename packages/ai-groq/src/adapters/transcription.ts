@@ -1,5 +1,9 @@
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
-import { base64ToArrayBuffer, generateId } from '@tanstack/ai-utils'
+import {
+  audioExtension,
+  base64ToArrayBuffer,
+  generateId,
+} from '@tanstack/ai-utils'
 import { toHeaderRecord } from '@tanstack/ai-utils/http'
 import { getGroqApiKeyFromEnv, withGroqDefaults } from '../utils/client'
 import type {
@@ -231,7 +235,8 @@ export class GroqTranscriptionAdapter<
     }
     if (typeof Blob !== 'undefined' && audio instanceof Blob) {
       this.ensureFileSupport()
-      return new File([audio], 'audio.mp3', {
+      const extension = audioExtension(audio.type) ?? 'mp3'
+      return new File([audio], `audio.${extension}`, {
         type: audio.type || 'audio/mpeg',
       })
     }
@@ -249,7 +254,8 @@ export class GroqTranscriptionAdapter<
         const mimeMatch = header?.match(/data:([^;]+)/)
         const mimeType = mimeMatch?.[1] || 'audio/mpeg'
         const bytes = base64ToArrayBuffer(base64Data)
-        const extension = mimeType.split('/')[1] || 'mp3'
+        const extension =
+          audioExtension(mimeType) ?? (mimeType.split('/')[1] || 'mp3')
         return new File([bytes], `audio.${extension}`, { type: mimeType })
       }
 

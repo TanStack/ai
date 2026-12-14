@@ -489,3 +489,40 @@ These topics are on [OpenRouter: Advanced](./openrouter-advanced):
 - Tools and structured output in one call, with the full code.
 - `webFetchTool`, cost tracking, video generation, and Sign in with OpenRouter.
 - The API reference.
+
+## Transcribe audio
+
+Call `generateTranscription()` with `openRouterTranscription()` to transcribe a file on your server:
+
+```typescript
+import { readFile } from 'node:fs/promises'
+import { generateTranscription } from '@tanstack/ai'
+import { openRouterTranscription } from '@tanstack/ai-openrouter'
+
+const audio = await readFile('recording.wav')
+const result = await generateTranscription({
+  adapter: openRouterTranscription('openai/whisper-1'),
+  threadId: 'recording',
+  audio: audio.toString('base64'),
+  language: 'en',
+  responseFormat: 'verbose_json',
+  modelOptions: {
+    audioFormat: 'wav',
+    timestamp_granularities: ['word', 'segment'],
+  },
+})
+
+console.log(result.text, result.usage?.cost)
+```
+
+`createOpenRouterTranscription(model, apiKey, config?)` accepts an explicit key. Both factories accept the usual OpenRouter configuration, including `serverURL` and `httpClient`.
+
+- Audio can be a `File`, `Blob`, `ArrayBuffer`, base64 string, data URL, or HTTP(S) URL.
+- Set `modelOptions.audioFormat` for raw base64 or an `ArrayBuffer`. A file uses its MIME type when that type is a known audio format. Otherwise a `File` uses the filename extension.
+- `json` is the default response format. `verbose_json` adds timestamps on models that accept it. `openai/gpt-4o-transcribe` and `openai/gpt-4o-mini-transcribe` accept only `json`. If you set `modelOptions.diarize` to `true`, set `responseFormat` to `verbose_json`.
+- Pass routing preferences through `modelOptions.provider`. For an HTTP(S) URL, the upstream provider downloads the audio. If the URL path has no file extension, set `audioFormat`.
+- When the provider sends timestamps or a segment speaker, the result includes them. When the provider sends billed seconds or cost, usage includes those values. When the provider does not send token counts, those counts are 0.
+
+`OPENROUTER_TRANSCRIPTION_MODELS` lists known models for autocomplete. You can also pass any STT model id available to your account.
+
+The result type has no fields for transcript confidence or word speaker labels. See the [OpenRouter STT reference](https://openrouter.ai/docs/guides/overview/multimodal/stt) for model limits and provider options.

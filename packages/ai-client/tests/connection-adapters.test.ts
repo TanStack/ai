@@ -601,6 +601,7 @@ describe('connection-adapters', () => {
       const call = fetchMock.mock.calls[0]
       const body = JSON.parse(call?.[1]?.body as string)
       expect(body.forwardedProps).toMatchObject({ key: 'value' })
+      expect(body.protocolVersion).toBe('1.0')
     })
 
     it('should use custom fetchClient when provided', async () => {
