@@ -386,6 +386,7 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
 - If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
 - If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
 - The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
+- For an AWS SDK service exception, the Bedrock Converse adapter sets `errorType` to the exception name, for example `ValidationException`, and reads `status` and `requestId` from the exception's `$metadata`. This applies to chat and to structured output.
 
 On the server:
 
