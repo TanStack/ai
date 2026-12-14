@@ -88,6 +88,21 @@ describe('log snapshots on a host', () => {
     await host.close()
   })
 
+  it('counts the records that the open reads after the snapshot toward the byte limit', async () => {
+    const persistence = memoryPersistence()
+    // A backlog with no snapshot, over the byte limit of the next host.
+    await persistence.stores.log.append({
+      logId: LOG,
+      seq: 1,
+      epoch: NO_OWNER_EPOCH,
+      records: [{ type: 'acme/other', text: 'x'.repeat(20_000) }],
+    })
+    // A turn writes far less than this limit.
+    await seed({ persistence, log: { saveSnapshotAfter: { bytes: 10_000 } } })
+
+    expect((await snapshotOf(persistence))?.seq).toBeGreaterThan(1)
+  })
+
   it('sends a gap to an old cursor through the handler and the client, and the view loads again', async () => {
     const persistence = memoryPersistence()
     const options: HarnessHostOptions = {

@@ -76,8 +76,8 @@ export interface TranscriptionActivityOptions<
 > {
   /** The transcription adapter to use (must be created with a model) */
   adapter: TAdapter & { kind: typeof kind }
-  /** The audio data to transcribe - can be base64 string, File, Blob, or Buffer */
-  audio: string | File | Blob | ArrayBuffer
+  /** The audio data to transcribe: base64 string, File, Blob, or binary bytes. */
+  audio: string | File | Blob | ArrayBuffer | Uint8Array
   /** The language of the audio in ISO-639-1 format (e.g., 'en') */
   language?: string
   /** An optional prompt to guide the transcription */
@@ -254,6 +254,10 @@ async function runGenerateTranscription<
     abortSignal: callerAbortSignal,
     ...rest
   } = withDefaultModelOptions(options)
+  const audio =
+    rest.audio instanceof Uint8Array
+      ? new Uint8Array(rest.audio).buffer
+      : rest.audio
   const model = adapter.model
   const requestId = createId('transcription')
   const startTime = Date.now()
@@ -275,7 +279,7 @@ async function runGenerateTranscription<
     model,
     modelOptions: rest.modelOptions,
     artifactInputs: {
-      audio: rest.audio,
+      audio,
       language: rest.language,
       prompt: rest.prompt,
       responseFormat: rest.responseFormat,
@@ -327,6 +331,7 @@ async function runGenerateTranscription<
 
     const transcriptionOptions = {
       ...rest,
+      audio,
       model,
       logger,
       ...(abortControls.signal ? { abortSignal: abortControls.signal } : {}),

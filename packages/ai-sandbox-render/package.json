@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-sandbox-render",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Render sandbox provider for TanStack AI — run harness adapters inside Render sandboxes through the uniform SandboxHandle.",
   "author": "",
   "license": "MIT",
