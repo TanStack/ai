@@ -61,7 +61,11 @@ import type {
   SessionIndexStore,
 } from '@tanstack/ai-persistence'
 import type { CredentialStore } from '@tanstack/ai/byok'
-import type { AuthRequiredError, CredentialsAccess } from '../auth'
+import type {
+  AuthRequiredError,
+  CredentialsAccess,
+  SecretValues,
+} from '../auth'
 import type { EventListener, ListenedFeed } from '../feed'
 import type { LogWriter, RevertState, engineMessageStore } from '../log'
 import type { logChatStores } from '../log-stores'
@@ -758,20 +762,20 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
 
   /**
    * Scrub `values` from the log, the events, and the model context from now
-   * on. Pass a string, or an array or a plain object: each string in it is a
-   * secret. A string shorter than 6 characters is left. The same value again
+   * on. Text already written stays as it is. See {@link SecretValues}. A
+   * string shorter than 6 characters is not scrubbed. The same value again
    * does nothing.
    *
-   * These values stay in this open session. Pass `secrets` to `host.open`
-   * for values that the next open of the thread scrubs too. For workspace
-   * secrets, pass `resolveAllSecrets(workspace.secrets)`.
+   * The values are dropped when this session closes. The next open of the
+   * thread starts without them: pass `secrets` to `host.open` on each open.
+   * For workspace secrets, pass `resolveAllSecrets(workspace.secrets)`.
    *
    * @example
    * ```ts
    * await session.addSecrets({ DEPLOY_TOKEN: deployToken })
    * ```
    */
-  addSecrets(values: unknown): Promise<void> {
+  addSecrets(values: SecretValues): Promise<void> {
     this.redactor.add(values, true)
     return Promise.resolve()
   }
@@ -787,7 +791,7 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
    * await session.removeSecrets({ DEPLOY_TOKEN: deployToken })
    * ```
    */
-  removeSecrets(values: unknown): Promise<void> {
+  removeSecrets(values: SecretValues): Promise<void> {
     this.redactor.remove(values)
     return Promise.resolve()
   }

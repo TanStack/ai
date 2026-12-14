@@ -334,6 +334,17 @@ export function providerKeysFor(
  */
 export type Redactor = ReturnType<typeof createRedactor>
 
+/**
+ * Secret values for `host.open` and `session.addSecrets`: a string, an array
+ * of strings, or a record of strings. An `undefined` field is skipped. Pass
+ * `resolveAllSecrets(secrets)`, not the object of `createSecrets`: its fields
+ * are the secret names, not the values.
+ */
+export type SecretValues =
+  | string
+  | ReadonlyArray<string>
+  | Readonly<Record<string, string | undefined>>
+
 /** The raw, JSON-escaped, and URL-encoded forms of `value`. */
 const formsOf = (value: string) => [
   value,

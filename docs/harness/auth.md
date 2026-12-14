@@ -256,18 +256,15 @@ Pass one of these:
 
 - A string.
 - An array of strings.
-- A plain object. The session reads each string in it.
+- A record of strings. The session reads each string in it.
 
-`resolveAllSecrets` returns that plain object. The value from `createSecrets` does not hold the secret values. Its fields are the secret names.
+> [!WARNING]
+> Do not pass `workspaceSecrets` itself. Its fields are the secret names, not the values, so the session scrubs the names and leaves the values. TypeScript refuses it. Pass `resolveAllSecrets(workspaceSecrets)`.
 
-A string shorter than 6 characters stays as it is.
+Two rules:
 
-1. Call `addSecrets` before a tool can put the value in a result.
-2. Pass `secrets` to `host.open` for each open of the thread.
-
-`secrets` on `host.open` applies when the session opens. If you open a live session again, that open adds its `secrets` too. After the session closes, the next open starts from the `secrets` of that call.
-
-The log, the events, and the model context then show `[redacted]` for each value.
+- Call `addSecrets` before a tool can put the value in a result. Text that the session already wrote stays as it is.
+- Pass `secrets` to `host.open` on each open of the thread. The values last until the session closes. A later open of a live session adds its `secrets` too.
 
 ### Stop scrubbing a value
 
@@ -278,6 +275,8 @@ await session.removeSecrets('another-secret-value')
 ```
 
 `removeSecrets` removes only the values that you registered. A credential, a provider key, or a secret answer stays scrubbed, also if you registered the same value. Text that the session already wrote keeps `[redacted]`.
+
+On a host with `access`, `session.removeSecrets` needs the `configure` action. `session.addSecrets` needs only `read`, the same as `host.open`, because a new secret can only hide text.
 
 ## Write your own sign-in command
 

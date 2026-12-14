@@ -15,7 +15,7 @@ import type {
 import type { OperationImpl } from '../operation'
 import type { ObservabilityOptions } from '../observability'
 import type { HeldPlugins } from './helpers'
-import type { RefreshFlights } from '../auth'
+import type { RefreshFlights, SecretValues } from '../auth'
 import type { ToolTurn } from '../tool-turn'
 import type {
   AIPersistence,
@@ -450,7 +450,7 @@ export interface SessionDependencies {
    * Secret values to scrub from the first moment, besides credentials.
    * See `secrets` of `host.open`.
    */
-  secrets?: unknown
+  secrets?: SecretValues
   /** Gets each event the session publishes, after the feed has it. */
   onEvent: (event: StreamChunk) => void
   onClose: () => void

@@ -24,6 +24,7 @@ import { workspaceTools } from '../src/first-party/coding/workspace'
 import { gate, mockAdapter, text, toolCall } from './helpers'
 import type { AnyTool, ChatMiddlewareConfig } from '@tanstack/ai'
 import type { Reply } from './helpers'
+import type { SecretValues } from '../src/auth'
 import type { WorkspaceBackend } from '../src/first-party/coding/backend'
 import type { HarnessPlugin, HarnessRunContext } from '../src'
 
@@ -54,7 +55,7 @@ async function open({
   plugins?: Array<HarnessPlugin>
   replies?: Array<Reply>
   /** `secrets` of `host.open`. */
-  secrets?: unknown
+  secrets?: SecretValues
 }) {
   const credentials = memoryCredentialStore()
   await credentials.set({
@@ -97,7 +98,7 @@ async function open({
   const session = await host.open(harness, {
     threadId: THREAD,
     user: ada,
-    ...(secrets !== undefined ? { secrets } : {}),
+    secrets,
   })
   const events: Array<unknown> = []
   session.onEvent((entry) => events.push(entry))
@@ -274,7 +275,7 @@ describe('the edges of a session', () => {
         ],
       }),
     })
-    const { host, harness, session, log } = await open({
+    const { host, harness, session, events, calls, log } = await open({
       fail: false,
       secrets: { DEPLOY_TOKEN: FROM_OPEN },
       plugins: [echo],
@@ -293,8 +294,11 @@ describe('the edges of a session', () => {
     const stored = JSON.stringify(await log.read({ logId: LOG }))
     expect(stored).toContain('[redacted]')
     expect(stored).toContain('Echo the secrets.')
+    const sent = JSON.stringify([events, calls.at(-1)?.messages])
+    expect(sent).toContain('[redacted]')
     for (const part of ['aaa111', 'bbb222', 'ccc333', 'ddd444']) {
       expect(stored).not.toContain(part)
+      expect(sent).not.toContain(part)
     }
     await host.close()
   })
@@ -321,6 +325,8 @@ describe('the edges of a session', () => {
       replies: [() => toolCall('echo', {}), () => text('done')],
     })
     await session.removeSecrets(DROPPED)
+    // @ts-expect-error The object of `createSecrets` holds names, not values.
+    await session.addSecrets({ TOKEN: { __secretName: 'TOKEN' } })
 
     await session.send('Echo the values.')
 
@@ -332,7 +338,7 @@ describe('the edges of a session', () => {
 
   it('scrubs secrets a second open registers while setup still runs', async () => {
     const FROM_AGAIN = 'from-pending-secret-eee555'
-    const leaked = createPluginEvent<{ token: string }>('test/pending-secret')
+    const pendingEvent = createPluginEvent<{ token: string }>('test/pending-secret')
     const started = gate()
     const hold = gate()
     const echo = definePlugin({
@@ -340,7 +346,7 @@ describe('the edges of a session', () => {
       setup: async (ctx) => {
         started.open()
         await hold.opened
-        ctx.emit(leaked, { token: FROM_AGAIN })
+        ctx.emit(pendingEvent, { token: FROM_AGAIN })
         return {}
       },
     })

@@ -13,6 +13,7 @@ import {
 } from './log'
 import { HostEventBus, tenantOfHostEvent } from './host-event-bus'
 import { refreshFlights } from './auth'
+import type { SecretValues } from './auth'
 import { HostPlugins } from './host-plugins'
 import { safeLogger } from './logger'
 import { purgeThreadData } from './purge'
@@ -399,10 +400,12 @@ export interface OpenSessionOptions<U extends HarnessUser = HarnessUser> {
   promptCache?: PromptCacheOptions
   /**
    * Secret values to scrub, besides the credentials that the session reads.
-   * A string, or each string in an array or a plain object. A string shorter
-   * than 6 characters is left. The same open of a live session adds these
-   * values too. For the workspace secrets of `@tanstack/ai-sandbox`, pass
-   * `resolveAllSecrets(workspace.secrets)`.
+   * See {@link SecretValues}. A string shorter than 6 characters is not
+   * scrubbed. A later open of a live session, or of one that still opens,
+   * adds its `secrets` too. The values last until the session closes, so
+   * pass them on each open. For the workspace secrets of
+   * `@tanstack/ai-sandbox`, pass `resolveAllSecrets(workspace.secrets)`, not
+   * `workspace.secrets`.
    *
    * @example
    * ```ts
@@ -412,7 +415,7 @@ export interface OpenSessionOptions<U extends HarnessUser = HarnessUser> {
    * })
    * ```
    */
-  secrets?: unknown
+  secrets?: SecretValues
 }
 
 /**
@@ -1786,10 +1789,11 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
   /** The sessions of `sessions` that finished opening, by key. */
   const live = new Map<string, SessionImpl>()
   /**
-   * The session instance of each key in `sessions`, also while `open()`
-   * still runs. A later open with `secrets` registers them here at once.
+   * The session instance of each key in `sessions`, from its creation until
+   * it closes or its open fails. Unlike `live`, it has the instance while
+   * `open()` still runs, so a later open registers its `secrets` at once.
    */
-  const pending = new Map<string, SessionImpl>()
+  const instances = new Map<string, SessionImpl>()
   /**
    * The threads that `host.sessions.delete` purges now, by `logIdOf`. No
    * session of them opens until the purge ends, so no handle writes to a
@@ -1876,7 +1880,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
     if (live.get(key) !== session) return
     live.delete(key)
     sessions.delete(key)
-    if (pending.get(key) === session) pending.delete(key)
+    if (instances.get(key) === session) instances.delete(key)
     statuses.delete(key)
     endSweep(key)
     cancelIdle(key)
@@ -2158,7 +2162,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
         threadId,
         ...(user ? { user } : {}),
         ...(promptCache ? { promptCache } : {}),
-        ...(secrets !== undefined ? { secrets } : {}),
+        secrets,
         onEvent: (event) => {
           // A session that left the cache has no status any more.
           if (sessions.get(key) !== session) return
@@ -2192,7 +2196,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
             )
           }),
       })
-      pending.set(key, created)
+      instances.set(key, created)
       // A session under this key may still close: it lets go of the thread
       // first.
       const closed = closing.get(key) ?? Promise.resolve()
@@ -2201,7 +2205,10 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
         .then(() => created.open())
         .then(
           () => {
-            if (sessions.get(key) !== session) return created
+            if (sessions.get(key) !== session) {
+              if (instances.get(key) === created) instances.delete(key)
+              return created
+            }
             live.set(key, created)
             // A recovered turn can run already. Else the new session is
             // idle.
@@ -2215,7 +2222,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
               sessions.delete(key)
               statuses.delete(key)
             }
-            if (pending.get(key) === created) pending.delete(key)
+            if (instances.get(key) === created) instances.delete(key)
             dropHold(key)
             throw error
           },
@@ -2224,8 +2231,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
     } else if (secrets !== undefined) {
       // Register on the instance now. Waiting for the opening promise
       // would let setup and recovery emit the values first.
-      const target = pending.get(key) ?? live.get(key)
-      if (target) void target.addSecrets(secrets)
+      void instances.get(key)?.addSecrets(secrets)
     }
     // The key names the harness, so the session is a session of `harness`.
     // A map of sessions cannot carry a harness type per key.

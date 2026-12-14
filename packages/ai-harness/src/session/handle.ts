@@ -17,6 +17,7 @@ import type {
   SendOptions,
   UserInput,
 } from '../types'
+import type { SecretValues } from '../auth'
 import type { SessionImpl } from './harness-session'
 import type { AgentRunOptions, AgentStartOptions } from './types'
 
@@ -622,9 +623,11 @@ export function sessionHandle<THarness extends AnyHarness>({
       ) => acting('configure', (target) => target.updateIndexEntry(update)),
       reloadPlugins: () =>
         acting('configure', (target) => target.reloadPlugins()),
-      addSecrets: (values: unknown) =>
-        acting('configure', (target) => target.addSecrets(values)),
-      removeSecrets: (values: unknown) =>
+      // Adding a secret only hides text, so it needs the `read` that
+      // `host.open` with `secrets` needs. Removing one can show a value.
+      addSecrets: (values: SecretValues) =>
+        acting('read', (target) => target.addSecrets(values)),
+      removeSecrets: (values: SecretValues) =>
         acting('configure', (target) => target.removeSecrets(values)),
       // A schedule needs the action of the input it runs later. An answer or
       // a cancel is checked with its run from the log, which must exist now.
