@@ -40,6 +40,7 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'deepseek-v4.1-flash',
   'deepseek-v4.1-flash-1017',
   'deepseek-v4.1-flash-1017-ultrafast',
+  'deepseek-v4.1-flash-1214',
   'deepseek-v4.1-flash-abliterated',
   'deepseek-v4.1-flash-cyber',
   'deepseek-v4.1-flash-latest',
@@ -304,6 +305,7 @@ export type LLMGatewayModelInputModalitiesByName = {
   'deepseek-v4.1-flash': readonly ['text', 'image']
   'deepseek-v4.1-flash-1017': readonly ['text', 'image']
   'deepseek-v4.1-flash-1017-ultrafast': readonly ['text', 'image']
+  'deepseek-v4.1-flash-1214': readonly ['text', 'image']
   'deepseek-v4.1-flash-abliterated': readonly ['text', 'image']
   'deepseek-v4.1-flash-cyber': readonly ['text', 'image']
   'deepseek-v4.1-flash-latest': readonly ['text', 'image']
@@ -562,6 +564,7 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'deepseek-v4.1-flash': ['text', 'image'] as const,
   'deepseek-v4.1-flash-1017': ['text', 'image'] as const,
   'deepseek-v4.1-flash-1017-ultrafast': ['text', 'image'] as const,
+  'deepseek-v4.1-flash-1214': ['text', 'image'] as const,
   'deepseek-v4.1-flash-abliterated': ['text', 'image'] as const,
   'deepseek-v4.1-flash-cyber': ['text', 'image'] as const,
   'deepseek-v4.1-flash-latest': ['text', 'image'] as const,
@@ -974,6 +977,7 @@ const LLMGATEWAY_REASONING = {
   'deepseek-v4.1-flash': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-1017': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-1017-ultrafast': EFFORT_NONE_MINIMAL_TO_MAX,
+  'deepseek-v4.1-flash-1214': EFFORT_NONE_LOW_HIGH_MAX,
   'deepseek-v4.1-flash-cyber': EFFORT_NONE_LOW_HIGH_TO_MAX,
   'deepseek-v4.1-flash-latest': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-uncensored': EFFORT_LOW_HIGH_TO_MAX,

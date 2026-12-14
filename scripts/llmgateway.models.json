@@ -7926,7 +7926,7 @@
           "input_cache_read": "0.003e-6",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
-          "web_search": "0.00075",
+          "web_search": "0",
           "peak": {
             "peak": {
               "prompt": "0.3e-6",
@@ -7972,7 +7972,8 @@
           "tools",
           "tool_choice",
           "reasoning_effort"
-        ]
+        ],
+        "deactivated_at": "2026-12-21T00:00:00.000Z"
       },
       {
         "providerId": "alibaba",
@@ -8509,11 +8510,11 @@
         "providerId": "corvex-ai",
         "externalId": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
         "pricing": {
-          "prompt": "0.00000015",
-          "completion": "0.0000006",
+          "prompt": "0.00000008",
+          "completion": "0.0000003",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.000000003",
+          "input_cache_read": "0.0000000015",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005",
@@ -8968,6 +8969,130 @@
     "free": false
   },
   {
+    "id": "deepseek-v4.1-flash-1214",
+    "name": "DeepSeek V4.1 Flash 1214",
+    "display_name": "DeepSeek V4.1 Flash 1214",
+    "created": 1797206400,
+    "description": "DeepSeek's December 2026 update of V4.1 Flash, with stronger long-horizon agent and computer-use capabilities, native vision, 1M context, and reasoning.",
+    "family": "deepseek",
+    "architecture": {
+      "input_modalities": ["text", "image"],
+      "output_modalities": ["text"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "deepseek",
+        "externalId": "deepseek-flash",
+        "pricing": {
+          "prompt": "0.15e-6",
+          "completion": "0.6e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.003e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0",
+          "peak": {
+            "peak": {
+              "prompt": "0.3e-6",
+              "completion": "1.2e-6",
+              "input_cache_read": "0.006e-6"
+            },
+            "off_peak": {
+              "prompt": "0.15e-6",
+              "completion": "0.6e-6",
+              "input_cache_read": "0.003e-6"
+            },
+            "hours_utc": [
+              [1, 4],
+              [6, 10]
+            ],
+            "off_peak_days_utc": [0, 6]
+          }
+        },
+        "inference_locations": ["global"],
+        "context_length": 1050000,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none"],
+        "json_output": true,
+        "web_search": true,
+        "web_search_native": true,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "high", "max"],
+        "max_output": 393216,
+        "supported_parameters": [
+          "temperature",
+          "max_tokens",
+          "top_p",
+          "frequency_penalty",
+          "presence_penalty",
+          "stop",
+          "stream",
+          "response_format",
+          "tools",
+          "tool_choice",
+          "reasoning_effort"
+        ]
+      }
+    ],
+    "pricing": {
+      "prompt": "0.15e-6",
+      "completion": "0.6e-6",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0.003e-6",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "web_search": "0",
+      "peak": {
+        "peak": {
+          "prompt": "0.3e-6",
+          "completion": "1.2e-6",
+          "input_cache_read": "0.006e-6"
+        },
+        "off_peak": {
+          "prompt": "0.15e-6",
+          "completion": "0.6e-6",
+          "input_cache_read": "0.003e-6"
+        },
+        "hours_utc": [
+          [1, 4],
+          [6, 10]
+        ],
+        "off_peak_days_utc": [0, 6]
+      },
+      "internal_reasoning": "0"
+    },
+    "context_length": 1050000,
+    "max_output": 393216,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "stream",
+      "response_format",
+      "tools",
+      "tool_choice",
+      "reasoning_effort",
+      "reasoning"
+    ],
+    "json_output": true,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
     "id": "deepseek-v4.1-flash-abliterated",
     "name": "DeepSeek V4.1 Flash Abliterated",
     "display_name": "DeepSeek V4.1 Flash Abliterated",
@@ -9209,7 +9334,7 @@
           "input_cache_read": "0.003e-6",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
-          "web_search": "0.00075",
+          "web_search": "0",
           "peak": {
             "peak": {
               "prompt": "0.3e-6",
@@ -9255,7 +9380,8 @@
           "tools",
           "tool_choice",
           "reasoning_effort"
-        ]
+        ],
+        "deactivated_at": "2026-12-21T00:00:00.000Z"
       },
       {
         "providerId": "alibaba",
@@ -9792,11 +9918,11 @@
         "providerId": "corvex-ai",
         "externalId": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
         "pricing": {
-          "prompt": "0.00000015",
-          "completion": "0.0000006",
+          "prompt": "0.00000008",
+          "completion": "0.0000003",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.000000003",
+          "input_cache_read": "0.0000000015",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005",
@@ -10895,8 +11021,8 @@
         "providerId": "flexai",
         "externalId": "Ergo",
         "pricing": {
-          "prompt": "0.00000085",
-          "completion": "0.00000265",
+          "prompt": "0.00000078",
+          "completion": "0.00000234",
           "image": "0",
           "request": "0",
           "input_cache_read": "0.00000003",
@@ -10934,8 +11060,8 @@
       }
     ],
     "pricing": {
-      "prompt": "0.00000085",
-      "completion": "0.00000265",
+      "prompt": "0.00000078",
+      "completion": "0.00000234",
       "image": "0",
       "request": "0",
       "input_cache_read": "0.00000003",
@@ -21545,11 +21671,11 @@
         "providerId": "flexai",
         "externalId": "GLM-5.3-Flash",
         "pricing": {
-          "prompt": "0.0000001",
+          "prompt": "0.000000075",
           "completion": "0.00000025",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.000000015",
+          "input_cache_read": "0.0000000112",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005",
@@ -40373,7 +40499,9 @@
         "web_search": false,
         "web_search_native": false,
         "web_search_forced_only": false,
-        "reasoning": false
+        "reasoning": false,
+        "deprecated_at": "2026-12-14T00:00:00.000Z",
+        "deactivated_at": "2027-01-28T00:00:00.000Z"
       }
     ],
     "pricing": {
@@ -40400,7 +40528,9 @@
     ],
     "json_output": false,
     "structured_outputs": false,
-    "free": false
+    "free": false,
+    "deprecated_at": "2026-12-14T00:00:00.000Z",
+    "deactivated_at": "2027-01-28T00:00:00.000Z"
   },
   {
     "id": "lyria-3-clip-preview",
@@ -52493,7 +52623,7 @@
           "completion": "0.0000003",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.000000005",
+          "input_cache_read": "0.0000000037",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005",
@@ -52525,7 +52655,7 @@
       "completion": "0.0000003",
       "image": "0",
       "request": "0",
-      "input_cache_read": "0.000000005",
+      "input_cache_read": "0.0000000037",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
       "web_search": "0.005",
@@ -54828,7 +54958,7 @@
           "3024x1296"
         ],
         "supports_custom_image_size": true,
-        "supported_image_resolutions": ["1K", "2K"],
+        "supported_image_resolutions": ["1K", "1.5K", "2K"],
         "max_input_images": 10,
         "max_images_per_request": 1,
         "supports_transparent_background": false,
@@ -54837,7 +54967,15 @@
           "prompt": "0",
           "completion": "0",
           "image": "0",
-          "request": "0.09",
+          "per_image": {
+            "1K": "0.045",
+            "1.5K": "0.045",
+            "2K": "0.09",
+            "default": "0.09"
+          },
+          "per_input_image": "0.003",
+          "free_input_images": 1,
+          "request": "0",
           "input_cache_read": "0",
           "input_cache_write": "0",
           "input_cache_write_1h": "0"
@@ -54861,7 +54999,15 @@
       "prompt": "0",
       "completion": "0",
       "image": "0",
-      "request": "0.09",
+      "per_image": {
+        "1K": "0.045",
+        "1.5K": "0.045",
+        "2K": "0.09",
+        "default": "0.09"
+      },
+      "per_input_image": "0.003",
+      "free_input_images": 1,
+      "request": "0",
       "input_cache_read": "0",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",

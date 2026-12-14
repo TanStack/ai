@@ -104,6 +104,7 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'deepseek/deepseek-v4.1-flash-1017',
   'deepseek/deepseek-v4.1-flash-1017-fast',
   'deepseek/deepseek-v4.1-flash-1017-ultrafast',
+  'deepseek/deepseek-v4.1-flash-1214',
   'deepseek/deepseek-v4.1-flash-fast',
   'elevenlabs/eleven-flash-v2',
   'elevenlabs/eleven-flash-v2.5',
@@ -248,6 +249,7 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'morph/morph-v3-fast',
   'morph/morph-v3-large',
   'nace-ai/drex-max-v1.2',
+  'nace-ai/drex-max-v2',
   'nvidia/nemotron-3-super-120b-a12b',
   'nvidia/nemotron-3-ultra-550b-a55b',
   'nvidia/nemotron-3.5-lightning',
@@ -393,7 +395,7 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'stepfun/step-5',
   'stepfun/step-5-preview',
   'subquadratic/subq-savant-1.4',
-  'subquadratic/subq-snap-1.2',
+  'subquadratic/subq-snap-1.3',
   'tencent/hy-mt2-lite',
   'tencent/hy-mt2-plus',
   'tencent/hy-mt2-pro',
@@ -574,6 +576,7 @@ export const VERCEL_GATEWAY_IMAGE_MODELS = [
   'bytedance/seedream-5.0-lite',
   'bytedance/seedream-5.0-pro',
   'bytedance/seedream-5.5',
+  'klingai/kling-image-4.0',
   'meta/muse-image-1.0',
   'microsoft/mai-image-2.6',
   'microsoft/mai-image-2.6-flash',
@@ -1309,6 +1312,16 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'structured_outputs'
     >
   'deepseek/deepseek-v4.1-flash-1017-ultrafast': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      | 'max_tokens'
+      | 'max_output_tokens'
+      | 'temperature'
+      | 'stop'
+      | 'response_format'
+      | 'structured_outputs'
+    >
+  'deepseek/deepseek-v4.1-flash-1214': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
       | 'max_tokens'
@@ -2193,6 +2206,7 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'structured_outputs'
     >
   'nace-ai/drex-max-v1.2': VercelGatewayCommonOptions
+  'nace-ai/drex-max-v2': VercelGatewayCommonOptions
   'nvidia/nemotron-3-super-120b-a12b': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3388,7 +3402,7 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'subquadratic/subq-snap-1.2': VercelGatewayCommonOptions
+  'subquadratic/subq-snap-1.3': VercelGatewayCommonOptions
   'tencent/hy-mt2-lite': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3793,6 +3807,7 @@ export type VercelGatewayModelInputModalitiesByName = {
   'deepseek/deepseek-v4.1-flash-1017': readonly ['text', 'image', 'document']
   'deepseek/deepseek-v4.1-flash-1017-fast': readonly ['text', 'image']
   'deepseek/deepseek-v4.1-flash-1017-ultrafast': readonly ['text', 'image']
+  'deepseek/deepseek-v4.1-flash-1214': readonly ['text', 'image']
   'deepseek/deepseek-v4.1-flash-fast': readonly ['text', 'image']
   'elevenlabs/eleven-flash-v2': readonly ['text']
   'elevenlabs/eleven-flash-v2.5': readonly ['text']
@@ -3967,6 +3982,7 @@ export type VercelGatewayModelInputModalitiesByName = {
   'morph/morph-v3-fast': readonly ['text']
   'morph/morph-v3-large': readonly ['text']
   'nace-ai/drex-max-v1.2': readonly ['text', 'image']
+  'nace-ai/drex-max-v2': readonly ['text', 'image']
   'nvidia/nemotron-3-super-120b-a12b': readonly ['text']
   'nvidia/nemotron-3-ultra-550b-a55b': readonly ['text']
   'nvidia/nemotron-3.5-lightning': readonly ['text']
@@ -4120,7 +4136,7 @@ export type VercelGatewayModelInputModalitiesByName = {
   'stepfun/step-5': readonly ['text', 'image', 'video']
   'stepfun/step-5-preview': readonly ['text', 'image']
   'subquadratic/subq-savant-1.4': readonly ['text', 'image', 'document']
-  'subquadratic/subq-snap-1.2': readonly ['text', 'image']
+  'subquadratic/subq-snap-1.3': readonly ['text', 'image']
   'tencent/hy-mt2-lite': readonly ['text']
   'tencent/hy-mt2-plus': readonly ['text']
   'tencent/hy-mt2-pro': readonly ['text']
