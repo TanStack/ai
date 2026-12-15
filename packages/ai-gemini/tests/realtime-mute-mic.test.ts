@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { geminiRealtime } from '../src/realtime/adapter'
+import type { LiveResponse } from '../src/realtime/client'
+import type { RealtimeToken } from '@tanstack/ai'
+
+// Fake socket client. The test drives it with server responses.
+const clients: Array<{ onReceiveResponse?: (r: LiveResponse) => void }> = []
+vi.mock('../src/realtime/client', () => ({
+  GeminiLiveClient: class {
+    isSetupComplete = true
+    onReceiveResponse?: (r: LiveResponse) => void
+    constructor() {
+      clients.push(this)
+    }
+    async connect() {}
+    disconnect() {}
+    sendAudioMessage() {}
+  },
+}))
+
+const token: RealtimeToken = {
+  provider: 'gemini',
+  token: 'tok',
+  expiresAt: Date.now() + 60_000,
+  config: {},
+}
+
+type FakePort = {
+  postMessage: (data: unknown) => void
+  onmessage: ((event: { data: unknown }) => void) | null
+  close: () => void
+}
+
+let track: { enabled: boolean; stop: () => void; getSettings: () => object }
+let playbackPort: FakePort
+
+/** Fake browser audio globals, so the real AudioStreamer and AudioPlayer run. */
+function stubBrowserAudio() {
+  track = { enabled: true, stop: vi.fn(), getSettings: () => ({}) }
+  const stream = {
+    getAudioTracks: () => [track],
+    getTracks: () => [track],
+  }
+  const node = () => ({ connect: vi.fn(), disconnect: vi.fn() })
+  vi.stubGlobal('navigator', {
+    mediaDevices: { getUserMedia: async () => stream },
+  })
+  vi.stubGlobal(
+    'AudioContext',
+    vi.fn(function AudioContext() {
+      return {
+        state: 'running',
+        destination: {},
+        audioWorklet: { addModule: async () => {} },
+        createGain: () => ({ ...node(), gain: { value: 1 } }),
+        createAnalyser: node,
+        createMediaStreamSource: node,
+        close: async () => {},
+      }
+    }),
+  )
+  vi.stubGlobal(
+    'AudioWorkletNode',
+    vi.fn(function AudioWorkletNode(_context: unknown, name: string) {
+      const port: FakePort = {
+        postMessage: vi.fn(),
+        onmessage: null,
+        close() {},
+      }
+      if (name === 'pcm-processor') playbackPort = port
+      return { ...node(), port }
+    }),
+  )
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:worklet')
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+}
+
+async function connect() {
+  const connection = await geminiRealtime({
+    muteMicWhileSpeaking: true,
+  }).connect(token)
+  const client = clients.at(-1)!
+  let chunks = 0
+  return {
+    connection,
+    audio() {
+      chunks++
+      client.onReceiveResponse?.({
+        type: 'audio',
+        data: { audioData: 'AAAA', transcript: '' },
+      } as LiveResponse)
+    },
+    turnComplete() {
+      client.onReceiveResponse?.({
+        type: 'turn_complete',
+        data: '',
+      } as LiveResponse)
+    },
+    interrupted() {
+      client.onReceiveResponse?.({
+        type: 'interrupted',
+        data: '',
+      } as LiveResponse)
+    },
+    /** The playback worklet reports that every chunk sent so far has played. */
+    drained() {
+      playbackPort.onmessage?.({ data: { type: 'drained', received: chunks } })
+    },
+  }
+}
+
+describe('geminiRealtime muteMicWhileSpeaking', () => {
+  beforeEach(stubBrowserAudio)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('stays muted until the turn is complete and the audio has played', async () => {
+    const s = await connect()
+
+    s.audio()
+    expect(track.enabled).toBe(false)
+    s.turnComplete()
+    expect(track.enabled).toBe(false)
+    s.drained()
+    expect(track.enabled).toBe(true)
+  })
+
+  it('stays muted when playback drains before the turn is complete', async () => {
+    const s = await connect()
+
+    s.audio()
+    s.drained()
+    expect(track.enabled).toBe(false)
+    s.turnComplete()
+    expect(track.enabled).toBe(true)
+  })
+
+  it('keeps the mic off after the turn when the app stopped capture', async () => {
+    const s = await connect()
+
+    s.audio()
+    s.connection.stopAudioCapture()
+    s.turnComplete()
+    s.drained()
+    expect(track.enabled).toBe(false)
+  })
+
+  it('unmutes on interrupted without a turn_complete', async () => {
+    const s = await connect()
+
+    s.audio()
+    s.interrupted()
+    expect(track.enabled).toBe(true)
+  })
+
+  it('unmutes on interrupt()', async () => {
+    const s = await connect()
+
+    s.audio()
+    s.connection.interrupt()
+    expect(track.enabled).toBe(true)
+  })
+})

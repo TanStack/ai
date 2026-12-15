@@ -120,7 +120,7 @@ async function createWebRTCConnection(
   token: RealtimeToken,
   logger: InternalLogger,
   connectOptions?: RealtimeConnectOptions,
-  muteMicWhileSpeaking?: boolean,
+  muteMicWhileSpeaking = false,
 ): Promise<RealtimeConnection> {
   const eventHandlers = new Map<RealtimeEvent, Set<RealtimeEventHandler<any>>>()
 
@@ -148,9 +148,7 @@ async function createWebRTCConnection(
     source: 'openai.realtime',
     exchangeSdp: (offerSdp, signal) =>
       exchangeRealtimeSdp(offerSdp, token, logger, signal),
-    onServerEvent: (event) => {
-      handleServerEvent(event, muteMicWhileSpeaking)
-    },
+    onServerEvent: handleServerEvent,
     onOpen: () => emit('status_change', { status: 'connected' }),
     onError: (error) => emit('error', { error }),
     abortSignal: connectOptions?.abortSignal,
@@ -159,20 +157,19 @@ async function createWebRTCConnection(
   const { sendEvent } = transport
 
   // Handle server events
-  function handleServerEvent(
-    event: Record<string, unknown>,
-    muteMicWhileSpeaking = false,
-  ) {
+  function handleServerEvent(event: Record<string, unknown>) {
     const type = event.type as string
     if (muteMicWhileSpeaking) {
       if (type === 'output_audio_buffer.started') {
-        transport.stopAudioCapture()
-      } else if (type === 'output_audio_buffer.stopped') {
-        void transport.startAudioCapture().catch((error) => {
-          emit('error', { error })
-        })
+        transport.setMuted(true)
+      } else if (
+        type === 'output_audio_buffer.stopped' ||
+        type === 'output_audio_buffer.cleared'
+      ) {
+        transport.setMuted(false)
       }
     }
+
     switch (type) {
       case 'session.created':
       case 'session.updated':

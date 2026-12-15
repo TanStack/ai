@@ -55,15 +55,19 @@ class PCMProcessor extends AudioWorkletProcessor {
     super();
     this.audioQueue = [];
     this.currentOffset = 0; // Track position in current buffer (avoids slice())
+    this.received = 0; // Chunks received, sent back when the queue drains
+    this.reported = 0;
 
     this.port.onmessage = (event) => {
       if (event.data === "interrupt") {
         // Clear the queue on interrupt
         this.audioQueue = [];
         this.currentOffset = 0;
+        this.port.postMessage({ type: "drained", received: this.received });
       } else if (event.data instanceof Float32Array) {
         // Add audio data to the queue
         this.audioQueue.push(event.data);
+        this.received++;
       }
     };
   }
@@ -104,6 +108,11 @@ class PCMProcessor extends AudioWorkletProcessor {
     // Fill remaining output with silence
     while (outputIndex < channel.length) {
       channel[outputIndex++] = 0;
+    }
+
+    if (this.audioQueue.length === 0 && this.received !== this.reported) {
+      this.reported = this.received;
+      this.port.postMessage({ type: "drained", received: this.received });
     }
 
     return true;
@@ -150,6 +159,9 @@ export class AudioStreamer {
   private mediaStream: MediaStream | null = null
   private analyser: AnalyserNode | null = null
   private isStreaming = false
+  // The capture state the app asked for. setMuted() does not change it.
+  private wantsCapture = true
+  private muted = false
   private readonly sampleRate = 16000
   private readonly client: GeminiLiveClient | null = null
 
@@ -253,7 +265,7 @@ export class AudioStreamer {
       this.analyser.connect(this.audioWorklet)
 
       // Start streaming
-      this.isStreaming = true
+      this.applyCapture()
     } catch (error) {
       // Clean up the mic + audio context if setup failed partway through.
       this.stop()
@@ -282,22 +294,30 @@ export class AudioStreamer {
   }
 
   startAudioCapture() {
-    if (this.mediaStream) {
-      for (const track of this.mediaStream.getAudioTracks()) {
-        track.enabled = true
-      }
-    }
-    this.isStreaming = true
+    this.wantsCapture = true
+    this.applyCapture()
   }
 
   stopAudioCapture() {
+    this.wantsCapture = false
+    this.applyCapture()
+  }
+
+  /** Mutes the microphone without a change to the capture state. */
+  setMuted(muted: boolean) {
+    this.muted = muted
+    this.applyCapture()
+  }
+
+  private applyCapture() {
+    const enabled = this.wantsCapture && !this.muted
     if (this.mediaStream) {
       // Disable tracks rather than stopping them to allow re-enabling
       for (const track of this.mediaStream.getAudioTracks()) {
-        track.enabled = false
+        track.enabled = enabled
       }
     }
-    this.isStreaming = false
+    this.isStreaming = enabled
   }
 
   private convertToPCM16(float32Array: Float32Array): ArrayBuffer {
@@ -324,6 +344,15 @@ export class AudioPlayer {
   private isInitialized = false
   private volume = 1.0
   private readonly sampleRate = 24000
+  // Chunks passed to play(), and chunks the worklet has played or dropped.
+  private queued = 0
+  private played = 0
+  /** Runs when all queued audio has played or was interrupted. */
+  onDrained: (() => void) | null = null
+
+  get isPlaying() {
+    return this.played < this.queued
+  }
 
   get outputLevel() {
     if (!this.analyser) return 0
@@ -371,6 +400,11 @@ export class AudioPlayer {
         this.audioContext,
         'pcm-processor',
       )
+      this.workletNode.port.onmessage = (event) => {
+        if (event.data?.type !== 'drained') return
+        this.played = event.data.received
+        if (!this.isPlaying) this.onDrained?.()
+      }
 
       // Create gain node for volume control
       this.gainNode = this.audioContext.createGain()
@@ -395,13 +429,20 @@ export class AudioPlayer {
   }
 
   async play(pcmData: ArrayBuffer) {
-    if (!this.isInitialized) {
-      await this.init()
-    }
+    // Count the chunk now, so isPlaying is true during the awaits below.
+    this.queued++
+    try {
+      if (!this.isInitialized) {
+        await this.init()
+      }
 
-    // Resume audio context if suspended
-    if (this.audioContext?.state === 'suspended') {
-      await this.audioContext.resume()
+      // Resume audio context if suspended
+      if (this.audioContext?.state === 'suspended') {
+        await this.audioContext.resume()
+      }
+    } catch (error) {
+      this.queued--
+      throw error
     }
 
     // Convert PCM16 LE to Float32
