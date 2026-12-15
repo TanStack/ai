@@ -105,7 +105,9 @@ The replay branch works only when your `POST` records the stream. To record it, 
 
 Reload the page. `useChat` loads the thread from the server. Open the same `threadId` on another device, and you get the same chat.
 
-You do not fetch or seed the transcript yourself. You need no loader and no `initialMessages`. The `threadId` is the stable key, and the server finds everything from it.
+You do not need a loader or `initialMessages`. The `threadId` is the stable key, and the server finds everything from it.
+
+To show the chat on the first paint of a server-rendered page, load it in your route loader. See [Load a chat in a route loader](./load-chat-in-loader).
 
 ## Pick a stable thread id
 
@@ -130,6 +132,8 @@ Replay rebuilds reasoning, tool activity, and text from the durable log. This in
 | `false` or omitted | Nobody | Nothing | A chat that can start empty after a reload |
 
 The generation hooks take the same option, but as a boolean only. See [Generation persistence](./generation-persistence).
+
+Each mode has its own option to start the chat with messages. See [Which seed option](./load-chat-in-loader#which-seed-option).
 
 Client and server persistence are independent:
 
@@ -218,6 +222,7 @@ The library does not watch the scrollbar. Call `loadOlderMessages()` from your o
 `isHydrating` is `true` while the client loads the saved chat. It turns `false` even if the load fails.
 
 - If a run still generates, `isLoading` is already `true` when `isHydrating` turns `false`.
+- With `initialHydration`, `isHydrating` is `false` from the first render, because the client already has the thread. See [Load a chat in a route loader](./load-chat-in-loader).
 - If the server load fails (`persistence: true`), the client sets `error`.
 - If a storage adapter fails to read the chat, the client treats the result as if no chat was saved. It does not set `error`.
 
@@ -237,6 +242,8 @@ When the transcript appears depends on the adapter and the framework:
 - `page`: `{ truncated, cursor }`, only when the request has a valid `limit` query param. `reconstructChat` reads `limit` and `before` from the query.
 
 You never handle a run id. A second device resumes the live run the same way the first tab does.
+
+`loadChat(persistence, threadId, { limit, before, includeRuns })` returns the same fields as a plain object, for a route loader. It does not check access. See [Load a chat in a route loader](./load-chat-in-loader).
 
 ### Show how long each turn took
 
