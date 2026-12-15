@@ -347,6 +347,8 @@ export class AudioPlayer {
   // Chunks passed to play(), and chunks the worklet has played or dropped.
   private queued = 0
   private played = 0
+  // interrupt() bumps this so an in-flight play() does not post after it.
+  private generation = 0
   /** Runs when all queued audio has played or was interrupted. */
   onDrained: (() => void) | null = null
 
@@ -402,7 +404,9 @@ export class AudioPlayer {
       )
       this.workletNode.port.onmessage = (event) => {
         if (event.data?.type !== 'drained') return
-        this.played = event.data.received
+        // interrupt() sets played = queued. Do not let a later drained
+        // report with a lower received count mark the player as playing.
+        this.played = Math.max(this.played, event.data.received)
         if (!this.isPlaying) this.onDrained?.()
       }
 
@@ -420,6 +424,11 @@ export class AudioPlayer {
       this.gainNode.connect(this.analyser)
       this.analyser.connect(this.audioContext.destination)
 
+      // Resume here so the first play() does not have to await resume().
+      if (this.audioContext.state === 'suspended') {
+        await this.audioContext.resume()
+      }
+
       this.isInitialized = true
     } catch (error) {
       // Release the audio context if initialization failed partway through.
@@ -431,7 +440,15 @@ export class AudioPlayer {
   async play(pcmData: ArrayBuffer) {
     // Count the chunk now, so isPlaying is true during the awaits below.
     this.queued++
+    const generation = this.generation
     try {
+      // Convert PCM16 LE to Float32
+      const inputArray = new Int16Array(pcmData)
+      const float32Data = new Float32Array(inputArray.length)
+      for (let i = 0; i < inputArray.length; i++) {
+        float32Data[i] = (inputArray[i] ?? 0) / 32768
+      }
+
       if (!this.isInitialized) {
         await this.init()
       }
@@ -440,24 +457,28 @@ export class AudioPlayer {
       if (this.audioContext?.state === 'suspended') {
         await this.audioContext.resume()
       }
+
+      if (!this.workletNode) {
+        this.queued--
+        return
+      }
+
+      if (generation !== this.generation) {
+        return
+      }
+
+      // Send to worklet for playback
+      this.workletNode.port.postMessage(float32Data)
     } catch (error) {
       this.queued--
       throw error
     }
-
-    // Convert PCM16 LE to Float32
-    const inputArray = new Int16Array(pcmData)
-    const float32Data = new Float32Array(inputArray.length)
-    for (let i = 0; i < inputArray.length; i++) {
-      float32Data[i] = (inputArray[i] ?? 0) / 32768
-    }
-
-    // Send to worklet for playback
-    this.workletNode?.port.postMessage(float32Data)
   }
 
   /* Interrupt playback */
   interrupt() {
+    this.generation++
+    this.played = this.queued
     if (this.workletNode) {
       this.workletNode.port.postMessage('interrupt')
     }

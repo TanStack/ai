@@ -26,13 +26,14 @@ const token: RealtimeToken = {
 }
 
 type FakePort = {
-  postMessage: (data: unknown) => void
+  postMessage: ReturnType<typeof vi.fn>
   onmessage: ((event: { data: unknown }) => void) | null
   close: () => void
 }
 
 let track: { enabled: boolean; stop: () => void; getSettings: () => object }
 let playbackPort: FakePort
+let playbackErrors: Array<Error>
 
 /** Fake browser audio globals, so the real AudioStreamer and AudioPlayer run. */
 function stubBrowserAudio() {
@@ -75,19 +76,25 @@ function stubBrowserAudio() {
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 }
 
+function postedPlaybackChunks() {
+  return playbackPort.postMessage.mock.calls.filter(
+    (call) => call[0] instanceof Float32Array,
+  ).length
+}
+
 async function connect() {
   const connection = await geminiRealtime({
     muteMicWhileSpeaking: true,
   }).connect(token)
   const client = clients.at(-1)!
-  let chunks = 0
+  playbackErrors = []
+  connection.on('error', ({ error }) => playbackErrors.push(error))
   return {
     connection,
     audio() {
-      chunks++
       client.onReceiveResponse?.({
         type: 'audio',
-        data: { audioData: 'AAAA', transcript: '' },
+        data: { audioData: 'AAA=', transcript: '' },
       } as LiveResponse)
     },
     turnComplete() {
@@ -108,9 +115,11 @@ async function connect() {
         data: '',
       } as LiveResponse)
     },
-    /** The playback worklet reports that every chunk sent so far has played. */
+    /** The playback worklet reports that every posted chunk has played. */
     drained() {
-      playbackPort.onmessage?.({ data: { type: 'drained', received: chunks } })
+      playbackPort.onmessage?.({
+        data: { type: 'drained', received: postedPlaybackChunks() },
+      })
     },
   }
 }
@@ -118,6 +127,7 @@ async function connect() {
 describe('geminiRealtime muteMicWhileSpeaking', () => {
   beforeEach(stubBrowserAudio)
   afterEach(() => {
+    expect(playbackErrors ?? []).toEqual([])
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
