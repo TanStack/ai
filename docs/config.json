@@ -1039,7 +1039,7 @@
           "label": "Image Generation",
           "to": "media/image-generation",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Image Generation: Advanced",
@@ -1134,7 +1134,7 @@
           "label": "Evaluate",
           "to": "evaluate/evaluate",
           "addedAt": "2026-09-18",
-          "updatedAt": "2026-11-13"
+          "updatedAt": "2026-12-14"
         }
       ],
       "tab": "guides"
@@ -2062,7 +2062,8 @@
         {
           "label": "Neon AI Gateway",
           "to": "adapters/neon",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Claude Code",

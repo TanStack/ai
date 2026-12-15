@@ -46,12 +46,12 @@ import { chat } from '@tanstack/ai'
 import { neonText } from '@tanstack/ai-neon'
 
 const stream = chat({
-  adapter: neonText('claude-opus-5-5'),
+  adapter: neonText('claude-fable-5-2'),
   messages: [{ role: 'user', content: 'Hello' }],
   threadId: 'thread-1',
 })
 ```
 
-`neonText` sends Claude to the Anthropic Messages endpoint, `gpt-5-3-codex` and `gpt-5-5-pro` to the Responses endpoint, and every other model to Chat Completions. Pass `{ api: 'responses' }` to use Responses for another GPT model.
+`neonText` sends models in `NEON_ANTHROPIC_MODELS` to the Anthropic Messages endpoint, `gpt-5-3-codex` and `gpt-5-5-pro` to the Responses endpoint, and every other chat model to Chat Completions. Pass `{ api: 'responses' }` to use Responses for another GPT model.
 
-See [docs/adapters/neon.md](../../docs/adapters/neon.md) for chat, reasoning, embeddings, and summarize.
+Use `neonImage` with `generateImage()` for Gemini images. Use `neonDecider` with `decide()` for Jev and OpenJev. See the [Neon adapter guide](../../docs/adapters/neon.md) for examples.
