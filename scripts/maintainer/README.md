@@ -89,15 +89,16 @@ activity does not count as a conversation reply or reset SLA clocks.
 
 - **Token:** each job uses its run token (`TSS_TOKEN`). You do not add a
   secret.
-- **Sweep permissions:** `issues: 'write'` and `comment: 'any-pr'`, set in
-  `maintainer-sweep.ts`.
+- **Sweep permissions:** `issues: 'triage'` (labels, assignees, review
+  requests) and `comment: 'any'` (comments on issues and PRs), set in
+  `maintainer-sweep.ts`. Both work only in a protected run. The `main` branch
+  rule requires a PR, so the scheduled run on `main` is protected.
 - **Scorecard:** read only. A Discord webhook URL cannot be a Source CI secret,
   so the CI digest stays in the job log.
 
-**Limit:** the run token cannot assign people or request reviews. These writes
-get HTTP 403, and the sweep skips them with a warning. Comments and labels
-still land. When Source ships a CI permission for these writes, add it to
-`maintainer-sweep.ts`.
+The sweep writes as the TanStack Source bot. If a token cannot assign people or
+request reviews (HTTP 403), the sweep skips that write with a warning and goes
+on.
 
 **Dry run in CI:** start a manual run of `maintainer-sweep`. Its `dry_run`
 input is on by default. A scheduled run always writes.

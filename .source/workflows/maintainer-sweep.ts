@@ -19,10 +19,10 @@ export default defineWorkflow('maintainer-sweep', {
   ],
 }).job('sweep', {
   timeoutMinutes: 15,
-  // The run token can comment and label, but it cannot assign people or request
-  // reviews yet: those writes get 403, and the sweep skips them with a warning.
-  // When Source ships a CI permission for them, add it here.
-  permissions: { issues: 'write', comment: 'any-pr' },
+  // triage: labels, assignees and review requests on any issue or PR.
+  // any: comments on issues too (the repro request), not only on PRs.
+  // Both work only in a protected run, as the schedule run on main is.
+  permissions: { issues: 'triage', comment: 'any' },
   // setup.node() downloads Node from here when .nvmrc names another Node than the image.
   egress: ['nodejs.org'],
   steps: [
