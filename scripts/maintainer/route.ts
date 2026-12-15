@@ -10,7 +10,7 @@ import type { ClosedItem, MaintainerEntry, ToolsetConfig } from './types.ts'
 export type AssignmentLoad = Map<string, number>
 
 /** Lowercased logins that review `@TanStack/tanstack-core` paths. */
-const CORE_REVIEWERS = new Set(['alemtuzlak', 'tombeckenham'])
+const CORE_REVIEWERS = new Set(['alemtuzlak', 'jherr', 'tombeckenham'])
 
 /** Current open-assignment count for one queue (PRs or issues). */
 export function computeLoad(
