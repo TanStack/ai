@@ -582,11 +582,13 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     })
     expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.extra.components.find((c) => c.id === 'btn')).toMatchObject({
-      id: 'btn',
-      component: 'Button',
-      variant: 'danger',
-    })
+    expect(surface?.extra.components.find((c) => c.id === 'btn')).toMatchObject(
+      {
+        id: 'btn',
+        component: 'Button',
+        variant: 'danger',
+      },
+    )
   })
 
   it('renders v0.9 TextField, CheckBox, and Slider without value', async () => {
