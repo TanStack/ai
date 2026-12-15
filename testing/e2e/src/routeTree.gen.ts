@@ -261,6 +261,7 @@ import { Route as ApiToolFirstTextWireRouteImport } from './routes/api.tool-firs
 import { Route as ApiToolResultMetadataRouteImport } from './routes/api.tool-result-metadata'
 import { Route as ApiToolsTestRouteImport } from './routes/api.tools-test'
 import { Route as ApiTranscriptionRouteImport } from './routes/api.transcription'
+import { Route as ApiTranscriptionWrapFetchWireRouteImport } from './routes/api.transcription-wrap-fetch-wire'
 import { Route as ApiTtsRouteImport } from './routes/api.tts'
 import { Route as ApiUseChatHiddenViewRouteImport } from './routes/api.use-chat-hidden-view'
 import { Route as ApiVideoRouteImport } from './routes/api.video'
@@ -1618,6 +1619,12 @@ const ApiTranscriptionRoute = ApiTranscriptionRouteImport.update({
   path: '/api/transcription',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTranscriptionWrapFetchWireRoute =
+  ApiTranscriptionWrapFetchWireRouteImport.update({
+    id: '/api/transcription-wrap-fetch-wire',
+    path: '/api/transcription-wrap-fetch-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiTtsRoute = ApiTtsRouteImport.update({
   id: '/api/tts',
   path: '/api/tts',
@@ -1986,6 +1993,7 @@ export interface FileRoutesByFullPath {
   '/api/tool-result-metadata': typeof ApiToolResultMetadataRoute
   '/api/tools-test': typeof ApiToolsTestRoute
   '/api/transcription': typeof ApiTranscriptionRouteWithChildren
+  '/api/transcription-wrap-fetch-wire': typeof ApiTranscriptionWrapFetchWireRoute
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
   '/api/video': typeof ApiVideoRouteWithChildren
@@ -2262,6 +2270,7 @@ export interface FileRoutesByTo {
   '/api/tool-result-metadata': typeof ApiToolResultMetadataRoute
   '/api/tools-test': typeof ApiToolsTestRoute
   '/api/transcription': typeof ApiTranscriptionRouteWithChildren
+  '/api/transcription-wrap-fetch-wire': typeof ApiTranscriptionWrapFetchWireRoute
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
   '/api/video': typeof ApiVideoRouteWithChildren
@@ -2539,6 +2548,7 @@ export interface FileRoutesById {
   '/api/tool-result-metadata': typeof ApiToolResultMetadataRoute
   '/api/tools-test': typeof ApiToolsTestRoute
   '/api/transcription': typeof ApiTranscriptionRouteWithChildren
+  '/api/transcription-wrap-fetch-wire': typeof ApiTranscriptionWrapFetchWireRoute
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
   '/api/video': typeof ApiVideoRouteWithChildren
@@ -2817,6 +2827,7 @@ export interface FileRouteTypes {
     | '/api/tool-result-metadata'
     | '/api/tools-test'
     | '/api/transcription'
+    | '/api/transcription-wrap-fetch-wire'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
     | '/api/video'
@@ -3093,6 +3104,7 @@ export interface FileRouteTypes {
     | '/api/tool-result-metadata'
     | '/api/tools-test'
     | '/api/transcription'
+    | '/api/transcription-wrap-fetch-wire'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
     | '/api/video'
@@ -3369,6 +3381,7 @@ export interface FileRouteTypes {
     | '/api/tool-result-metadata'
     | '/api/tools-test'
     | '/api/transcription'
+    | '/api/transcription-wrap-fetch-wire'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
     | '/api/video'
@@ -3646,6 +3659,7 @@ export interface RootRouteChildren {
   ApiToolResultMetadataRoute: typeof ApiToolResultMetadataRoute
   ApiToolsTestRoute: typeof ApiToolsTestRoute
   ApiTranscriptionRoute: typeof ApiTranscriptionRouteWithChildren
+  ApiTranscriptionWrapFetchWireRoute: typeof ApiTranscriptionWrapFetchWireRoute
   ApiTtsRoute: typeof ApiTtsRouteWithChildren
   ApiUseChatHiddenViewRoute: typeof ApiUseChatHiddenViewRoute
   ApiVideoRoute: typeof ApiVideoRouteWithChildren
@@ -5432,6 +5446,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTranscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/transcription-wrap-fetch-wire': {
+      id: '/api/transcription-wrap-fetch-wire'
+      path: '/api/transcription-wrap-fetch-wire'
+      fullPath: '/api/transcription-wrap-fetch-wire'
+      preLoaderRoute: typeof ApiTranscriptionWrapFetchWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tts': {
       id: '/api/tts'
       path: '/api/tts'
@@ -5914,6 +5935,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiToolResultMetadataRoute: ApiToolResultMetadataRoute,
   ApiToolsTestRoute: ApiToolsTestRoute,
   ApiTranscriptionRoute: ApiTranscriptionRouteWithChildren,
+  ApiTranscriptionWrapFetchWireRoute: ApiTranscriptionWrapFetchWireRoute,
   ApiTtsRoute: ApiTtsRouteWithChildren,
   ApiUseChatHiddenViewRoute: ApiUseChatHiddenViewRoute,
   ApiVideoRoute: ApiVideoRouteWithChildren,
