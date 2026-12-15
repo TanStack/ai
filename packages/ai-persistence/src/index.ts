@@ -101,8 +101,8 @@ export type {
 } from './middleware'
 
 // Server helper: rehydrate a thread's messages for a client load
-export { reconstructChat } from './reconstruct'
-export type { ReconstructChatOptions } from './reconstruct'
+export { loadChat, reconstructChat } from './reconstruct'
+export type { LoadChatOptions, ReconstructChatOptions } from './reconstruct'
 
 // Server helper: the stored transcript of a child agent run, for a UI
 export { loadChildTranscript } from './subagent-runs'

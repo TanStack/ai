@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelMessage } from '@tanstack/ai'
-import { defineMessageStore, memoryPersistence } from '../src'
+import { defineMessageStore, loadChat, memoryPersistence } from '../src'
 import type { MessageStore } from '../src'
 import { reconstructChat } from '../src/reconstruct'
 import { defineAIPersistence } from '../src/types'
@@ -638,5 +638,81 @@ describe('reconstructChat paging', () => {
     expect(parsed.interrupts?.pending.map((item) => item.id)).toEqual([
       'approval_tc1',
     ])
+  })
+})
+
+describe('loadChat', () => {
+  async function liveThread() {
+    const persistence = await saveThread(threeTurnThread)
+    await persistence.stores.runs.createOrResume({
+      runId: 'run-live',
+      threadId: 't1',
+      startedAt: 1000,
+    })
+    await persistence.stores.interrupts.create({
+      interruptId: 'int-1',
+      runId: 'run-live',
+      threadId: 't1',
+      requestedAt: 1000,
+      payload: { id: 'int-1', type: 'tool-approval' },
+    })
+    return persistence
+  }
+
+  it('returns the same data as the reconstructChat GET body', async () => {
+    const persistence = await liveThread()
+
+    const loaded = await loadChat(persistence, 't1')
+
+    expect(idsOf(loaded)).toEqual(['1', '2', '3'])
+    expect(loaded.activeRun).toEqual({ runId: 'run-live' })
+    expect(loaded.interrupts).toEqual({
+      runId: 'run-live',
+      pending: [{ id: 'int-1', type: 'tool-approval' }],
+    })
+    expect(loaded.page).toBeUndefined()
+    expect(loaded).toEqual(await hydrate(persistence, chatUrl()))
+  })
+
+  it('returns the same page as the GET for the same limit', async () => {
+    const persistence = await liveThread()
+
+    const loaded = await loadChat(persistence, 't1', { limit: 2 })
+
+    expect(idsOf(loaded)).toEqual(['2', '3'])
+    expect(loaded.page).toEqual({ truncated: true, cursor: '2' })
+    expect(loaded).toEqual(
+      await hydrate(persistence, chatUrl('threadId=t1&limit=2')),
+    )
+  })
+
+  it('walks to the older window with the before cursor', async () => {
+    const persistence = await saveThread(threeTurnThread)
+
+    const older = await loadChat(persistence, 't1', { limit: 2, before: '2' })
+
+    expect(idsOf(older)).toEqual(['1'])
+    expect(older.page).toEqual({ truncated: false })
+  })
+
+  it('ignores an invalid limit and returns the full thread, like the GET', async () => {
+    const persistence = await saveThread(threeTurnThread)
+
+    const loaded = await loadChat(persistence, 't1', { limit: 0 })
+
+    expect(idsOf(loaded)).toEqual(['1', '2', '3'])
+    expect(loaded.page).toBeUndefined()
+  })
+
+  it('does not check access: it loads a thread that authorize would refuse', async () => {
+    const persistence = await saveThread(threeTurnThread)
+    const refused = await reconstructChat(persistence, new Request(chatUrl()), {
+      authorize: () => false,
+    })
+
+    const loaded = await loadChat(persistence, 't1')
+
+    expect(refused.status).toBe(403)
+    expect(idsOf(loaded)).toEqual(['1', '2', '3'])
   })
 })
