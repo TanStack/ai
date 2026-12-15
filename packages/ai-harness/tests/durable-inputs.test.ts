@@ -40,6 +40,7 @@ import type {
   RecoverDecision,
   TurnInfo,
 } from '../src'
+import type { SessionImpl } from '../src/session/harness-session'
 import type { Reply } from './helpers'
 
 // Coverage runs in CI are slow, so polled checks wait up to 5 s.
@@ -1944,10 +1945,12 @@ describe('recovery settle event lifecycle', () => {
             timestamp: Date.now(),
           }
           streamed.open()
-          const signal = options.abortController?.signal ?? options.request?.signal
+          const signal =
+            options.abortController?.signal ?? options.request?.signal
           await new Promise<void>((resolve) => {
             if (!signal || signal.aborted) resolve()
-            else signal.addEventListener('abort', () => resolve(), { once: true })
+            else
+              signal.addEventListener('abort', () => resolve(), { once: true })
           })
         })(),
     ])
@@ -1989,7 +1992,8 @@ describe('recovery settle event lifecycle', () => {
       value?: unknown
       code?: string
     }> = []
-    for await (const entry of secondSession.operationEvents(turn.id, {
+    const internal = secondSession as unknown as SessionImpl
+    for await (const entry of internal.operationEvents(turn.id, {
       from: '0',
     })) {
       events.push({
