@@ -489,6 +489,7 @@ export class InterruptManager<
   private state: ChatInterruptState<TTools, TInterrupts> = Object.freeze({
     interrupts: this.snapshot,
     interruptErrors: this.rootErrors,
+    hasPendingInterrupts: false,
     resuming: false,
   })
   private activeTransaction: TransactionToken | undefined
@@ -683,19 +684,13 @@ export class InterruptManager<
     this.activeSubmissionOperation = undefined
     this.hydration = undefined
     this.items = []
-    this.snapshot = Object.freeze([])
     if (options?.preserveRootErrors !== true) {
       this.rootErrors = Object.freeze([])
       this.submissionRootErrors = Object.freeze([])
     }
     this.retrySubmission = undefined
     this.resuming = false
-    this.state = Object.freeze({
-      interrupts: this.snapshot,
-      interruptErrors: this.rootErrors,
-      resuming: false,
-    })
-    this.options.onChange?.(options?.source ?? 'live')
+    this.publish(options?.source)
   }
 
   getInterruptErrors(): ReadonlyArray<BatchInterruptError> {
@@ -1237,20 +1232,11 @@ export class InterruptManager<
   // Provenance belongs to each publication because `onChange` may synchronously
   // mutate the manager and publish again before an outer callback returns.
   private publish(source: InterruptManagerChangeSource = 'live'): void {
-    if (!this.hydration) {
-      this.snapshot = Object.freeze([])
-      this.state = Object.freeze({
-        interrupts: this.snapshot,
-        interruptErrors: this.rootErrors,
-        resuming: this.resuming,
-      })
-      this.options.onChange?.(source)
-      return
-    }
-    this.snapshot = this.buildSnapshot()
+    this.snapshot = this.hydration ? this.buildSnapshot() : Object.freeze([])
     this.state = Object.freeze({
       interrupts: this.snapshot,
       interruptErrors: this.rootErrors,
+      hasPendingInterrupts: this.hasResumableInterrupts(),
       resuming: this.resuming,
     })
     this.options.onChange?.(source)

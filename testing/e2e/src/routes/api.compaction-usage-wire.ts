@@ -96,7 +96,13 @@ const backgroundChat: Array<ModelMessage> = [
   { role: 'user', content: 'x'.repeat(40) },
 ]
 
-type Case = 'usage' | 'compact-next' | 'durable' | 'background' | 'overflow'
+type Case =
+  | 'usage'
+  | 'compact-next'
+  | 'durable'
+  | 'background'
+  | 'overflow'
+  | 'provider-view'
 
 function isCase(value: string | null): value is Case {
   return (
@@ -104,7 +110,8 @@ function isCase(value: string | null): value is Case {
     value === 'compact-next' ||
     value === 'durable' ||
     value === 'background' ||
-    value === 'overflow'
+    value === 'overflow' ||
+    value === 'provider-view'
   )
 }
 
@@ -139,6 +146,9 @@ function mapStore(): MetadataStore {
  *   summary and does not wait for it. The second run applies it.
  * - `overflow`: the first call fails with OpenAI's `context_length_exceeded`.
  *   `withCompaction` compacts and calls the model again in the same run.
+ * - `provider-view`: an earlier middleware sets `providerMessages`, as
+ *   routed history does. The first run summarizes. The second run reuses
+ *   that checkpoint and does not summarize again.
  */
 export const Route = createFileRoute('/api/compaction-usage-wire')({
   server: {
@@ -168,7 +178,10 @@ export const Route = createFileRoute('/api/compaction-usage-wire')({
             )
           }
           return new Response(
-            textStream(bodies.length, bodies.length === 1 ? 500 : 20),
+            textStream(
+              bodies.length,
+              bodies.length === 1 && which !== 'provider-view' ? 500 : 20,
+            ),
             { headers: { 'Content-Type': 'text/event-stream' } },
           )
         }
@@ -253,6 +266,35 @@ export const Route = createFileRoute('/api/compaction-usage-wire')({
               onCompact,
             })
             await run(shortChat, 'durable-1', [host, compaction])
+          }
+
+          if (which === 'provider-view') {
+            // Like routed history: a new array on each call, with a long
+            // folded message in front of the canonical list.
+            const routedHistory: ChatMiddleware = {
+              name: 'e2e-routed-history',
+              onConfig: (_ctx, config) => ({
+                providerMessages: [
+                  {
+                    role: 'user',
+                    content: `FOLDED_SPEAKER ${'x'.repeat(400)}`,
+                  },
+                  ...config.messages,
+                ],
+              }),
+            }
+            let summaries = 0
+            const compaction = withCompaction({
+              maxTokens: 100,
+              countTokens: 'usage',
+              strategy: summarizeOldest({
+                summarize: async () => `EARLIER_SUMMARY_${++summaries}`,
+                keepRecentTokens: 15,
+              }),
+              onCompact,
+            })
+            await run(shortChat, 'provider-view-1', [routedHistory, compaction])
+            await run(nextTurn, 'provider-view-2', [routedHistory, compaction])
           }
 
           if (which === 'background') {

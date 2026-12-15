@@ -214,6 +214,44 @@ const getUserData = toolDefinition({
 - **Return `{ error }`**: you write the message that the model sees. Put the `error` field in `outputSchema`, because `chat()` checks the result against it.
 - **Throw**: `chat()` catches the error and sends a tool error to the model. You do not control the message.
 
+## Return a type that JSON Schema cannot describe
+
+Use a Zod type such as `z.date()` or `z.custom()` in the `outputSchema` of a server tool. `chat()` checks the result against the schema, as it does for every server tool:
+
+```typescript
+import { toolDefinition } from "@tanstack/ai";
+import { z } from "zod";
+
+const getOrderDef = toolDefinition({
+  name: "get_order",
+  description: "Get an order and the time the customer placed it",
+  inputSchema: z.object({
+    orderId: z.string(),
+  }),
+  outputSchema: z.object({
+    orderId: z.string(),
+    placedAt: z.date(),
+  }),
+});
+
+const getOrder = getOrderDef.server(async ({ orderId }) => {
+  return { orderId, placedAt: new Date() };
+});
+```
+
+These types have no JSON Schema form. For such a tool, `chat()` sends the tool to the adapter without an output schema.
+
+`chat()` sends the result to the model with `JSON.stringify`, so return a value that converts to JSON:
+
+- **`Date`**: becomes an ISO string.
+- **`Map`**: loses its entries. Return an object or an array of pairs.
+- **`bigint`**: makes the tool call fail. Return a string.
+
+Two schemas must convert to JSON Schema. If one of them does not, `chat()` throws before the model call:
+
+- **`inputSchema`**: the provider reads it as JSON Schema.
+- **The `outputSchema` of a client tool**: see [Use output types that JSON Schema can describe](./client-tools#use-output-types-that-json-schema-can-describe).
+
 ## Advanced
 
 For input checks and repair, JSON Schema tools, progress events, long-running hosts, and file layout, see [Server Tools: Advanced](./server-tools-advanced).

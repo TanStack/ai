@@ -415,6 +415,7 @@ export function useChat<
     runId: snapshot.runId,
     interrupts: snapshot.interruptState.interrupts,
     interruptErrors: snapshot.interruptState.interruptErrors,
+    hasPendingInterrupts: snapshot.interruptState.hasPendingInterrupts,
     resuming: snapshot.interruptState.resuming,
     resolveInterrupts,
     cancelInterrupts,
