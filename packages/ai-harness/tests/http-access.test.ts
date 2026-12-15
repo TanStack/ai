@@ -33,7 +33,9 @@ const requestAs = (userId: string, path = 'socket', init: RequestInit = {}) =>
   })
 
 /** A membersOnly() host whose users come from the `x-user` header. */
-function setup() {
+function setup({
+  refusedThread,
+}: { refusedThread?: 'forbidden' | 'not_found' } = {}) {
   const harness = defineHarness({
     name: 'test/http-access',
     adapter: mockAdapter(() => text('ok')).adapter,
@@ -47,7 +49,11 @@ function setup() {
       rules: membersOnly(),
     },
   })
-  const handler = createHarnessHandler({ host, harness })
+  const handler = createHarnessHandler({
+    host,
+    harness,
+    ...(refusedThread ? { refusedThread } : {}),
+  })
   const call = (userId: string, path: string, init?: RequestInit) =>
     handler(requestAs(userId, path, init))
   const prompt = (userId: string, threadId: string) =>
@@ -310,6 +316,135 @@ describe('the handler on a host with access', () => {
     const seen = (await reading).map(threadOf)
     expect(seen).toContain('g1')
     expect(seen).not.toContain('t1')
+    await host.close()
+  })
+})
+
+describe('refusedThread', () => {
+  /** The status and body of an answer, to compare two answers. */
+  const shapeOf = async (response: Response) => ({
+    status: response.status,
+    body: await response.text(),
+  })
+  const READS = [
+    'transcript',
+    'snapshot',
+    'events',
+    'run',
+    'run?runId=r1&',
+    'describe',
+    'agent-transcript?runId=r1&',
+    'media?id=m1&',
+    'media-url?id=m1&',
+  ]
+  const readPath = (read: string, threadId: string) =>
+    read.endsWith('&')
+      ? `${read}threadId=${threadId}`
+      : `${read}?threadId=${threadId}`
+
+  it('answers 403 to a stranger by default', async () => {
+    const { host, call, prompt } = setup()
+    await prompt('olga', 't1')
+
+    for (const read of READS) {
+      expect((await call('cid', readPath(read, 't1'))).status).toBe(403)
+    }
+    await host.close()
+  })
+
+  it("answers a stranger's read as a read of a missing thread with 'not_found'", async () => {
+    const { host, call, prompt } = setup({ refusedThread: 'not_found' })
+    await prompt('olga', 't1')
+
+    for (const read of READS) {
+      const refused = await shapeOf(await call('cid', readPath(read, 't1')))
+      const missing = await shapeOf(await call('cid', readPath(read, 't-none')))
+      expect({ read, ...refused }).toEqual({ read, ...missing })
+    }
+    expect((await call('olga', 'transcript?threadId=t1')).status).toBe(200)
+    await host.close()
+  })
+
+  it("answers a stranger's other actions 404 with 'not_found'", async () => {
+    const { host, call, prompt } = setup({ refusedThread: 'not_found' })
+    await prompt('olga', 't1')
+    const sessionsOp = (body: object) =>
+      call('cid', 'sessions', { method: 'POST', body: JSON.stringify(body) })
+    const notFound = { status: 404, body: '{"error":"not found"}' }
+
+    expect(await shapeOf(await prompt('cid', 't1'))).toEqual(notFound)
+    expect(
+      await shapeOf(
+        await call('cid', 'media?threadId=t1&name=cat.png', {
+          method: 'POST',
+          body: 'hello',
+          headers: { 'content-type': 'image/png' },
+        }),
+      ),
+    ).toEqual(notFound)
+    expect(
+      await shapeOf(await sessionsOp({ op: 'delete', threadId: 't1' })),
+    ).toEqual(notFound)
+    expect(
+      await shapeOf(await sessionsOp({ op: 'delete', threadId: 't-none' })),
+    ).toEqual(notFound)
+    expect(
+      await shapeOf(
+        await sessionsOp({ op: 'rename', threadId: 't1', title: 'Mine.' }),
+      ),
+    ).toEqual(notFound)
+    await host.close()
+  })
+
+  it("keeps 403 with 'not_found' for a user who may read the thread", async () => {
+    const { host, call, prompt, share } = setup({ refusedThread: 'not_found' })
+    await prompt('olga', 't1')
+    await share('bea', 'viewer')
+
+    expect((await call('bea', 'transcript?threadId=t1')).status).toBe(200)
+    expect(await shapeOf(await prompt('bea', 't1'))).toEqual({
+      status: 403,
+      body: '{"error":"forbidden"}',
+    })
+    const metadata = await call('olga', 'sessions', {
+      method: 'POST',
+      body: JSON.stringify({
+        op: 'update',
+        threadId: 't1',
+        metadata: { tag: 'a' },
+      }),
+    })
+    expect(await shapeOf(metadata)).toEqual({
+      status: 403,
+      body: '{"error":"not_exposed"}',
+    })
+    await host.close()
+  })
+
+  it("keeps 403 with 'not_found' for a bad media signature and another tenant", async () => {
+    const { host, handler, call, prompt, share } = setup({
+      refusedThread: 'not_found',
+    })
+    await prompt('olga', 't1')
+    const uploaded = await call('olga', 'media?threadId=t1&name=cat.png', {
+      method: 'POST',
+      body: 'hello',
+      headers: { 'content-type': 'image/png' },
+    })
+    const record: unknown = await uploaded.json()
+    if (!isMediaRecord(record)) throw new Error('The upload failed.')
+    await share('bea', 'viewer')
+    const signed = await call('bea', `media-url?threadId=t1&id=${record.id}`)
+    const { path }: { path: string } = await signed.json()
+
+    expect((await handler(requestAs('bea', path))).status).toBe(200)
+    expect(
+      (await handler(requestAs('bea', path.replace(/sig=.*/, 'sig=bad'))))
+        .status,
+    ).toBe(403)
+    expect((await handler(requestAs('gus', path))).status).toBe(403)
+    await host.sessions.unshare({ threadId: 't1', userId: 'bea', user: olga })
+    expect((await handler(requestAs('bea', path))).status).toBe(404)
     await host.close()
   })
 })

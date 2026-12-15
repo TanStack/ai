@@ -113,6 +113,21 @@ export interface HarnessHandlerOptions<U extends HarnessUser = HarnessUser> {
    * `HarnessStreamOptions`.
    */
   stream?: HarnessStreamOptions
+  /**
+   * The answer to a user who may not read a thread. Default `'forbidden'`:
+   * 403. `'not_found'`: the same answer as for a thread that does not
+   * exist, so a user cannot learn which threads exist. Use it when thread
+   * ids are not secret, for example ids made from a user id or a ticket
+   * number.
+   *
+   * With `'not_found'`, a read of a thread that the user may not read
+   * answers as a read of a missing thread (`GET run?threadId=` gives an
+   * empty hydration, the other reads 404). Another refused action is 404
+   * when the user may not read the thread, and stays 403 when the user may
+   * read it. The 403 of a bad media signature, of a media URL of another
+   * tenant, and of `not_exposed` stay 403.
+   */
+  refusedThread?: 'forbidden' | 'not_found'
 }
 
 /** How long a signed media URL works, without `media.urlTtlMs`. */
@@ -655,9 +670,39 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
     )
   }
 
-  /** The view of a thread for a read route. See `observeToRead`. */
-  const viewFor = (user: U | undefined, threadId: string) =>
-    observeToRead(host, harness, { threadId, user })
+  const isRefusedMissing = options.refusedThread === 'not_found'
+
+  /**
+   * The view of a thread for a read route. See `observeToRead`. With
+   * `refusedThread: 'not_found'`, a thread that the user may not read has
+   * no view, as a missing thread.
+   */
+  const viewFor = async (user: U | undefined, threadId: string) => {
+    try {
+      return await observeToRead(host, harness, { threadId, user })
+    } catch (error) {
+      if (isRefusedMissing && error instanceof AccessDeniedError) {
+        return undefined
+      }
+      throw error
+    }
+  }
+
+  /**
+   * True when a refused action answers 404: with `refusedThread:
+   * 'not_found'`, when `user` may not read the thread, or it has no entry.
+   */
+  const isHiddenRefusal = async (error: unknown, user: U | undefined) => {
+    if (!isRefusedMissing || !(error instanceof AccessDeniedError)) {
+      return false
+    }
+    return host.sessions
+      .get({ threadId: error.threadId, ...(user ? { user } : {}) })
+      .then(
+        (entry) => entry === undefined,
+        (readError: unknown) => readError instanceof AccessDeniedError,
+      )
+  }
 
   /**
    * Open a thread for `describe`, which needs its plugins. With access, a
@@ -1368,13 +1413,18 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
       request.method === 'GET' &&
       url.pathname.split('/').at(-1) === 'media' &&
       url.searchParams.has('sig')
+    let user: U | undefined
     try {
       // A bad signature is 403 before `getUser` runs.
       if (isSignedMedia) return await serveSigned(request, url)
       const caller = await usersOf(request)
       if (!caller) return json({ error: 'unauthorized' }, 401)
-      return await handle(request, caller.user, requestId)
+      user = caller.user
+      return await handle(request, user, requestId)
     } catch (error) {
+      if (await isHiddenRefusal(error, user)) {
+        return json({ error: 'not found' }, 404)
+      }
       return failed(error)
     }
   }

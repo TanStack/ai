@@ -129,7 +129,7 @@ The rules have two more keys. `membersOnly()` sets both. Your own rules can leav
 - Child threads. The host checks a subagent child as its root thread, so `session` is the root session. A user who cannot read the root gets `403` for the child, and does not learn its root.
 - Missing threads. A read of a thread with no entry answers `404` and starts no session. `GET run?threadId=` answers an empty hydration instead, because `useChat` reads it before the first message.
 
-A refused action throws `AccessDeniedError`, with `code: 'forbidden'`, the `action`, and the `threadId`. The handler answers it with `403`.
+A refused action throws `AccessDeniedError`, with `code: 'forbidden'`, the `action`, and the `threadId`. The handler answers it with `403`. To answer `404` instead, see [Hide which threads exist](#hide-which-threads-exist).
 
 The host keeps only the `id` and the `tenantId` of a user in the log. So `isAllowed` can get a user with only these two fields. A rule that reads another field, such as `isAdmin` above, must refuse when the field is missing.
 
@@ -171,6 +171,28 @@ export const host = createHarnessHost<User>({
 - The guest gets nothing else. Every other route still needs a user from `getUser`.
 - Without `getGuestUser`, or when it returns `null`, the request gets `401`.
 - The guest needs the tenant of the URL, else the request gets `403`.
+
+## Hide which threads exist
+
+Set `refusedThread: 'not_found'` on the handler. Then a user who cannot read a thread gets the same answer as for a thread that does not exist:
+
+```ts group=harness-access
+export const hidingHandler = createHarnessHandler({
+  host,
+  harness: assistant,
+  refusedThread: 'not_found',
+})
+```
+
+Use it when your thread ids are easy to guess, for example `${userId}/support` or a ticket number. With the default `403`, a stranger can ask for an id and learn that the thread exists.
+
+With `'not_found'`:
+
+- A read of the thread answers as for a missing thread: `404`, or an empty hydration for `GET run?threadId=`.
+- Another refused action answers `404` when the user cannot read the thread.
+- A user who can read the thread still gets `403` for a refused action, such as a viewer who sends a message.
+- A bad media signature, a media URL of another tenant, and `not_exposed` still answer `403`.
+- The WebSocket of `handleHarnessSocket` does not take this option. It still sends `forbidden` for a thread that the user cannot read.
 
 ## Keep tenants apart
 
