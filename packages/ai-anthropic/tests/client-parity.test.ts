@@ -198,7 +198,7 @@ describe('client parity with the Anthropic SDK', () => {
       method: 'POST',
       headers: {
         'anthropic-beta': 'files-api-2025-04-14,context-1m-2025-08-07',
-        'anthropic-version': '2023-06-01',
+        'anthropic-version': '2026-10-21',
         'anthropic-workspace-id': 'wrk_1',
         'x-api-key': 'test-key',
         'x-trace': 't1',
@@ -207,7 +207,7 @@ describe('client parity with the Anthropic SDK', () => {
     expect(ours!.result).toEqual({ value: message })
   })
 
-  it('streams the same events, without ping and unknown events', async () => {
+  it('streams the same events, without ping and null events', async () => {
     const start = {
       type: 'message_start',
       message: { ...message, content: [] },
@@ -217,6 +217,7 @@ describe('client parity with the Anthropic SDK', () => {
       index: 0,
       delta: { type: 'text_delta', text: 'Hello' },
     }
+    const future = { type: 'future_event' }
     const stop = { type: 'message_stop' }
     const [sdk, ours] = await onBoth(
       { apiKey: 'test-key' },
@@ -225,13 +226,13 @@ describe('client parity with the Anthropic SDK', () => {
           ['message_start', start],
           ['ping', { type: 'ping' }],
           ['content_block_delta', delta],
-          ['future_event', { type: 'future_event' }],
+          ['future_event', future],
           ['message_stop', stop],
         ]),
       async (client) => collect(await create(client, { stream: true })),
     )
     expect(ours).toEqual(sdk)
-    expect(ours!.result).toEqual({ value: [start, delta, stop] })
+    expect(ours!.result).toEqual({ value: [start, delta, future, stop] })
   })
 
   it('throws the same APIError for an SSE error event', async () => {

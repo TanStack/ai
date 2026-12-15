@@ -4,6 +4,7 @@ import {
   APIError,
   APIUserAbortError,
   AnthropicError,
+  CredentialsError,
 } from '@anthropic-ai/sdk/core/error'
 import {
   createHttpClient,
@@ -76,28 +77,15 @@ const BROWSER_ERROR =
 // The SDK's model tables (`resources/beta/messages/messages.mjs` and
 // `internal/constants.mjs`).
 const DEPRECATED_MODELS: Record<string, string> = {
-  'claude-sonnet-4-5': 'November 30th, 2026',
-  'claude-sonnet-4-5-20250929': 'November 30th, 2026',
+  'claude-opus-4-5': 'January 22nd, 2027',
+  'claude-opus-4-5-20251101': 'January 22nd, 2027',
 }
-const MODELS_TO_WARN_WITH_THINKING_ENABLED = [
-  'claude-mythos-preview',
-  'claude-opus-4-6',
-]
+const MODELS_TO_WARN_WITH_THINKING_ENABLED = ['claude-opus-4-6']
 const MODEL_NONSTREAMING_TOKENS: Record<string, number> = {
   'claude-opus-4@20250514': 8192,
   'anthropic.claude-opus-4-1-20250805-v1:0': 8192,
   'claude-opus-4-1@20250805': 8192,
 }
-
-// The stream events of the Messages API. The SDK skips every other name.
-const MESSAGE_EVENTS = new Set([
-  'message_start',
-  'message_delta',
-  'message_stop',
-  'content_block_start',
-  'content_block_delta',
-  'content_block_stop',
-])
 
 /** Same as the SDK `readEnv`: trimmed, and an empty value is no value. */
 function readEnv(name: string) {
@@ -209,7 +197,7 @@ async function readBody(response: Response) {
 
 /**
  * The SDK `Stream.fromSSEResponse` for the Messages API: yields the message
- * events, skips `ping` and unknown events, and throws an `APIError` for an
+ * events, skips `ping` and null events, and throws an `APIError` for an
  * `error` event. An abort ends the stream without an error.
  */
 async function* messageEvents(
@@ -223,6 +211,7 @@ async function* messageEvents(
   }
   try {
     for await (const sse of parseSSE(response, signal ?? undefined)) {
+      if (sse.event === 'ping' || sse.event == null) continue
       if (sse.event === 'error') {
         // Like the SDK: the parsed JSON, else the raw text.
         const body: { error?: { type?: ErrorType } } | string =
@@ -235,10 +224,9 @@ async function* messageEvents(
           typeof body === 'string' ? undefined : body.error?.type,
         )
       }
-      if (sse.event !== undefined && MESSAGE_EVENTS.has(sse.event)) {
-        const event: BetaRawMessageStreamEvent = JSON.parse(sse.data)
-        yield event
-      }
+      if (!sse.data) continue
+      const event: BetaRawMessageStreamEvent = JSON.parse(sse.data)
+      yield event
     }
   } catch (error) {
     if (isAbortError(error)) return
@@ -271,8 +259,8 @@ function assertAuth(sources: Array<HeadersLike>) {
   // A probe value stays unless a later `null` removes the header.
   const probe = mergeHeaders({ 'x-api-key': '', authorization: '' }, ...sources)
   if (!probe.has('x-api-key') || !probe.has('authorization')) return
-  throw new Error(
-    'Could not resolve authentication method. Expected one of apiKey, authToken, credentials, config, or profile to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted',
+  throw new CredentialsError(
+    'Could not resolve authentication method. Expected one of apiKey, authToken, credentials, config, or profile to be set. Or for the "Authorization" header to be explicitly omitted',
   )
 }
 
@@ -301,7 +289,7 @@ function nonStreamingTimeout(maxTokens: number, model: string) {
     (maxNonStreamingTokens !== undefined && maxTokens > maxNonStreamingTokens)
   if (tooLong) {
     throw new AnthropicError(
-      'Streaming is required for operations that may take longer than 10 minutes. See https://github.com/anthropics/anthropic-sdk-typescript#long-requests for more details',
+      'Streaming is required for operations that may take longer than 10 minutes. See https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/typescript#long-requests for more details',
     )
   }
   return DEFAULT_TIMEOUT
@@ -363,7 +351,7 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
   const clientHeaders: Array<HeadersLike> = [
     {
       accept: 'application/json',
-      'anthropic-version': '2023-06-01',
+      'anthropic-version': '2026-10-21',
       'anthropic-dangerous-direct-browser-access': dangerouslyAllowBrowser
         ? 'true'
         : undefined,
