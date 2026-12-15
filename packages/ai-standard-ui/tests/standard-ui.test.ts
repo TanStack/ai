@@ -272,24 +272,42 @@ describe('@tanstack/ai-standard-ui adapter', () => {
     expect('email' in (create?.dataModel?.form ?? {})).toBe(false)
   })
 
-  it('does not restore keys when an empty data update replaces the model', async () => {
-    const emptyRoot = {
-      messages: [
-        {
-          version: '1.0',
-          updateDataModel: {
-            surfaceId: 'signup',
-            path: '/',
-            value: {},
+  it('uses empty live data even when the merged document still has keys', () => {
+    const messages = [
+      {
+        role: 'activity',
+        parts: [
+          {
+            type: 'activity',
+            activityType: 'standard-ui',
+            content: {
+              standardUI: '0.1',
+              surfaceId: 'signup',
+              status: 'ready',
+              document: {
+                root: 'root',
+                components: {
+                  root: { type: 'Text', props: { text: 'Hi' } },
+                },
+                data: {
+                  form: { name: 'Ada', email: 'ada@example.com' },
+                },
+              },
+              data: {},
+            },
           },
-        },
-      ],
-    }
-
-    const { messages } = await runTurns(FORM_CREATE, emptyRoot)
+        ],
+      },
+    ]
     const [surface] = genUiSurfaces({
       adapter: standardUI(),
       messages,
+    })
+    expect(surface?.extra.surface.data).toEqual({})
+    expect(surface?.extra.surface.document).toMatchObject({
+      data: {
+        form: { name: 'Ada', email: 'ada@example.com' },
+      },
     })
     const document = surface?.document as { data?: unknown } | undefined
     expect(document?.data).toEqual({})

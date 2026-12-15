@@ -180,17 +180,13 @@ function extractStandardUiSurfaces<TAdapter extends StandardUIV1 | undefined>(
     if (!isRecord(document)) {
       return convertSurface(surface.surfaceId, surface, undefined, adapter)
     }
-    // A streamed surface keeps its data in `surface.data` (from
-    // `surface.create` and `surface.data`). A whole-document surface keeps it
-    // in `document.data`.
-    const data =
-      Object.keys(surface.data).length > 0 || document.data === undefined
-        ? surface.data
-        : document.data
     return convertSurface(
       surface.surfaceId,
       surface,
-      { ...document, data },
+      {
+        ...document,
+        ...(isRecord(surface.data) ? { data: surface.data } : {}),
+      },
       adapter,
     )
   })
