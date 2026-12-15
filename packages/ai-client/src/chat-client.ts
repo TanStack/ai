@@ -1489,16 +1489,17 @@ export class ChatClient<
       this.maybeRejoinInFlight(this.rejoinRunId)
     }
 
-    // Reconcile any hydrated client-tool-execution interrupts once a view attaches.
-    this.reconcileHydratedClientTools()
-
     // Server-authoritative (`persistence: true`): the client caches no transcript
     // and no run pointer — it re-hydrates from the server on mount, keyed by the
     // stable threadId. `hydrate` returns the stored transcript plus a cursor to
     // any in-flight run, which is tailed via the same joinRun path. This is what
     // makes reload AND a fresh device work with zero app glue. A route loader
     // can skip the first GET with `initialHydration`.
-    if (!hydratesFromServer) return
+    if (!hydratesFromServer) {
+      // Reconcile any hydrated client-tool-execution interrupts once a view attaches.
+      this.reconcileHydratedClientTools()
+      return
+    }
     // An `initialHydration` seed replaces the GET on the first attach. It only
     // rejoins the active run, because that opens a stream and only an attached
     // view may own one.
@@ -1531,6 +1532,7 @@ export class ChatClient<
         this.seedRejoin.fallbackInterrupts,
       )
     }
+    this.reconcileHydratedClientTools()
     this.settleSeededRun()
   }
 
@@ -3899,6 +3901,7 @@ export class ChatClient<
     this.discardPendingSends()
     this.lastResume = null
     this.rejoinRunId = null
+    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()

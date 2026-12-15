@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { INTERRUPT_BINDING_VERSION } from '@tanstack/ai/client'
+import {
+  INTERRUPT_BINDING_VERSION,
+  hashSchemaInput,
+  toolDefinition,
+} from '@tanstack/ai/client'
+import { z } from 'zod'
 import { ChatClient } from '../src/chat-client'
 import { createTextChunks, createUIMessage } from './test-utils'
 import type {
@@ -18,6 +23,7 @@ function seededClient(
     threadId: string,
     options?: ChatHydrateOptions,
   ) => Promise<ChatHydrationResult> = () => Promise.resolve(seed),
+  extra?: { tools?: ConstructorParameters<typeof ChatClient>[0]['tools'] },
 ) {
   const calls: Array<string> = []
   const hydrateOptions: Array<ChatHydrateOptions | undefined> = []
@@ -41,6 +47,7 @@ function seededClient(
     history: { pageSize: 2 },
     initialHydration: seed,
     connection,
+    ...(extra?.tools !== undefined ? { tools: extra.tools } : {}),
   })
   return { client, calls, hydrateOptions, joinSignals }
 }
@@ -433,5 +440,88 @@ describe('ChatClient initialHydration', () => {
     expect(typeof client.getSubagents()[0]?.stop).toBe('function')
     expect(subagent).not.toHaveProperty('stop')
     client.dispose()
+  })
+
+  it('does not rejoin the stopped run after stop() then sendMessage() then attach()', async () => {
+    const { client, calls } = seededClient({
+      messages: [user],
+      activeRun: { runId: 'r1' },
+      interrupts: null,
+    })
+
+    client.stop()
+    await client.sendMessage('hi')
+    client.attach()
+    await nextTask()
+
+    expect(calls.filter((call) => call.startsWith('join:'))).toEqual([])
+
+    client.dispose()
+  })
+
+  it('does not run a pending client tool on a shared seed before the hydrate GET', async () => {
+    const outputSchema = z.object({ ok: z.boolean() })
+    const outputSchemaHash = hashSchemaInput(outputSchema)
+    const seed: ChatHydrationResult = {
+      messages: [user],
+      activeRun: null,
+      interrupts: {
+        runId: 'r1',
+        pending: [
+          {
+            id: 'client-1',
+            reason: 'tanstack:client_tool_execution',
+            toolCallId: 'call-1',
+            metadata: {
+              'tanstack:interruptBinding': {
+                v: INTERRUPT_BINDING_VERSION,
+                kind: 'client-tool-execution',
+                interruptId: 'client-1',
+                interruptedRunId: 'r1',
+                generation: 1,
+                toolName: 'lookup',
+                toolCallId: 'call-1',
+                outputSchemaHash,
+                responseSchemaHash: outputSchemaHash,
+              },
+            },
+          },
+        ],
+      },
+    }
+    const first = seededClient(seed)
+    first.client.attach()
+    first.client.dispose()
+    await nextTask()
+
+    let releaseHydrate!: (value: ChatHydrationResult) => void
+    const hydrateHeld = new Promise<ChatHydrationResult>((resolve) => {
+      releaseHydrate = resolve
+    })
+    const secondExecute = vi.fn(async () => ({ ok: true }))
+    const second = seededClient(seed, () => hydrateHeld, {
+      tools: [
+        toolDefinition({
+          name: 'lookup',
+          description: 'Look up',
+          outputSchema,
+        }).client(secondExecute),
+      ],
+    })
+    second.client.attach()
+    await Promise.resolve()
+
+    expect(second.calls).toEqual(['hydrate'])
+    expect(secondExecute).not.toHaveBeenCalled()
+
+    releaseHydrate({
+      messages: [user],
+      activeRun: null,
+      interrupts: null,
+    })
+    await nextTask()
+    expect(secondExecute).not.toHaveBeenCalled()
+
+    second.client.dispose()
   })
 })
