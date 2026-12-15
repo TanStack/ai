@@ -3227,7 +3227,8 @@ class TextEngine<
       executionResult.needsClientExecution.length > 0 ||
       executionResult.inputRequired.length > 0 ||
       executionResult.subagentInterrupts.length > 0
-    if (pauseForDecision) {
+    // A cancelled run must not end with an approval or client-tool request.
+    if (pauseForDecision && !this.isCancelled()) {
       this.discardDeferredToolCallRunFinishedChunks()
 
       if (allResults.length > 0) {
@@ -3514,7 +3515,8 @@ class TextEngine<
       executionResult.needsClientExecution.length > 0 ||
       executionResult.inputRequired.length > 0 ||
       executionResult.subagentInterrupts.length > 0
-    if (pauseForDecision) {
+    // A cancelled run must not end with an approval or client-tool request.
+    if (pauseForDecision && !this.isCancelled()) {
       if (allResults.length > 0) {
         for (const chunk of afterToolBoundaryChunks) {
           yield* this.pipeThroughMiddleware(chunk)
