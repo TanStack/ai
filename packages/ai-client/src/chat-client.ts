@@ -3746,6 +3746,9 @@ export class ChatClient<
     if (this.isLoading) {
       this.cancelInFlightStream()
     }
+    this.continuationGeneration++
+    this.clientToolAbortController.abort()
+    this.clientToolAbortController = new AbortController()
     // Discard pending follow-ups so "regenerate last answer" does not also
     // auto-send messages that were typed during the previous stream.
     this.discardPendingSends()
