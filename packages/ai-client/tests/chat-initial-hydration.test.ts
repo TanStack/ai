@@ -270,6 +270,34 @@ describe('ChatClient initialHydration', () => {
     second.client.dispose()
   })
 
+  it('replaces a reused seed when the hydrate GET returns no messages', async () => {
+    const seed: ChatHydrationResult = {
+      messages: [user],
+      activeRun: null,
+      interrupts: null,
+    }
+    const first = seededClient(seed)
+    first.client.attach()
+    first.client.dispose()
+    await nextTask()
+
+    const second = seededClient(seed, () =>
+      Promise.resolve({
+        messages: [],
+        activeRun: null,
+        interrupts: null,
+      }),
+    )
+    expect(messageIds(second.client)).toEqual(['u1'])
+
+    second.client.attach()
+
+    await vi.waitFor(() => expect(messageIds(second.client)).toEqual([]))
+    expect(second.calls).toEqual(['hydrate'])
+
+    second.client.dispose()
+  })
+
   it('lets only the client that attaches use a shared seed', async () => {
     // React Strict Mode builds a client twice and attaches only one of them.
     const seed: ChatHydrationResult = {

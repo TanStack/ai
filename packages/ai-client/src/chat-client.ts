@@ -1512,9 +1512,11 @@ export class ChatClient<
       // No seed, or a seed that can be old: `stop()` cancelled its run,
       // another client used this object before (a router gives cached loader
       // data on a revisit), or this client used it in an earlier task. Load
-      // the thread from the server.
+      // the thread from the server. A consumed or cancelled seed is a
+      // refresh: apply even an empty GET so the old transcript is not kept.
+      const refresh = seed !== undefined
       this.seed = undefined
-      this.hydrateFromServer()
+      this.hydrateFromServer(refresh)
       return
     }
     if (!this.seedReuseOpen) {
@@ -1742,7 +1744,7 @@ export class ChatClient<
    * non-blocking: a failure leaves the client empty rather than throwing, and a
    * send that starts first owns the client (hydration then backs off).
    */
-  private hydrateFromServer(): void {
+  private hydrateFromServer(refresh = false): void {
     const hydrate = this.connection.hydrate
     if (!hydrate || this.abortController || this.disposed) {
       this.syncIsHydrating()
@@ -1802,10 +1804,14 @@ export class ChatClient<
       }
       this.hydrationError = undefined
       this.applyHydrationPage(result.page)
-      if (result.messages.length > 0) {
+      if (result.messages.length > 0 || refresh) {
         const windowMessages = normalizeMessagesDates(result.messages)
         this.processor.setMessages(windowMessages)
-        this.rememberServerMessageIds(windowMessages)
+        if (windowMessages.length === 0) {
+          this.knownServerMessageIds.clear()
+        } else {
+          this.rememberServerMessageIds(windowMessages)
+        }
       }
       const rejoin = this.applyHydratedRunState(result)
       if (rejoin) {
