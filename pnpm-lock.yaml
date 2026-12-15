@@ -1848,8 +1848,8 @@ importers:
   examples/ts-react-chat:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: ^0.135.0
-        version: 0.135.0(zod@4.6.7)
+        specifier: ^1.20.0
+        version: 1.25.0(zod@4.6.7)
       '@elevenlabs/elevenlabs-js':
         specifier: ^2.86.0
         version: 2.86.0
@@ -2881,8 +2881,8 @@ importers:
   packages/ai-anthropic:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: ^0.135.0
-        version: 0.135.0(zod@4.6.7)
+        specifier: ^1.20.0
+        version: 1.25.0(zod@4.6.7)
       '@tanstack/ai-utils':
         specifier: workspace:^
         version: link:../ai-utils
@@ -4964,8 +4964,8 @@ importers:
         specifier: 4.0.205
         version: 4.0.205(react@19.2.3)(zod@4.6.7)
       '@anthropic-ai/sdk':
-        specifier: ^0.135.0
-        version: 0.135.0(zod@4.6.7)
+        specifier: ^1.20.0
+        version: 1.25.0(zod@4.6.7)
       '@copilotkit/aimock':
         specifier: ^1.62.0
         version: 1.62.0(@opentelemetry/api@1.10.0)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0))(vitest@5.1.2)
@@ -5625,6 +5625,15 @@ packages:
 
   '@anthropic-ai/sdk@0.135.0':
     resolution: {integrity: sha512-WWrdL57JhU5KoynpTjt9GXK6k7ud9nPw2uw/Trn+oBXh6s0KpjhAccWZm2Qxw08ARYG1UDQj5iC+JO42j1rt/g==}
+    hasBin: true
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
+  '@anthropic-ai/sdk@1.25.0':
+    resolution: {integrity: sha512-+PBRxK7amKUKyBpP32pyTOZlStogmvBf36RBeBK5osjWmpCupq9Z6FrdN+UiIR6+KdwbCR6196UWH9YOJAiuQQ==}
     hasBin: true
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -22087,6 +22096,14 @@ snapshots:
   '@anthropic-ai/sdk@0.135.0(zod@4.6.7)':
     dependencies:
       '@opentelemetry/api': 1.9.1
+      json-schema-to-ts: 3.1.1
+      standardwebhooks: 1.0.0
+    optionalDependencies:
+      zod: 4.6.7
+
+  '@anthropic-ai/sdk@1.25.0(zod@4.6.7)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
       json-schema-to-ts: 3.1.1
       standardwebhooks: 1.0.0
     optionalDependencies:
