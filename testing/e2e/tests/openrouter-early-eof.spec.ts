@@ -10,9 +10,14 @@ test.describe('openrouter — early SSE EOF', () => {
     )
     expect(response.ok()).toBe(true)
 
-    const body = (await response.json()) as { types: Array<string>; error: string | null }
+    const body = (await response.json()) as {
+      types: Array<string>
+      error: string | null
+    }
     expect(body.error).toBeNull()
-    expect(body.types.filter((type) => type === 'TEXT_MESSAGE_END')).toHaveLength(1)
+    expect(
+      body.types.filter((type) => type === 'TEXT_MESSAGE_END'),
+    ).toHaveLength(1)
     expect(body.types).toContain('RUN_ERROR')
     expect(body.types).not.toContain('RUN_FINISHED')
     expect(body.types.indexOf('RUN_ERROR')).toBeGreaterThan(

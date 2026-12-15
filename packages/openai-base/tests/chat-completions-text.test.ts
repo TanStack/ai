@@ -1236,6 +1236,35 @@ describe('OpenAIBaseChatCompletionsTextAdapter', () => {
       ).rejects.toThrow('response contained no content')
     })
 
+    it('throws the refusal when the model refuses', async () => {
+      setupMockSdkClient([], {
+        choices: [
+          {
+            message: { content: null, refusal: "I can't help with that." },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: { prompt_tokens: 5, completion_tokens: 4, total_tokens: 9 },
+      })
+      const adapter = new TestChatCompletionsAdapter(testConfig, 'test-model')
+
+      await expect(
+        adapter.structuredOutput({
+          chatOptions: {
+            threadId: 'thread-1',
+            logger: testLogger,
+            model: 'test-model',
+            messages: [{ role: 'user', content: 'Give me data' }],
+          },
+          outputSchema: { type: 'object' },
+        }),
+      ).rejects.toMatchObject({
+        message: "Model refused to respond: I can't help with that.",
+        code: 'refusal',
+        usage: { promptTokens: 5, completionTokens: 4, totalTokens: 9 },
+      })
+    })
+
     it('throws a clear "no content" error when content is missing', async () => {
       const nonStreamResponse = {
         choices: [{ message: {} }],

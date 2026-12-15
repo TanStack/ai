@@ -558,9 +558,10 @@ export abstract class SessionAgents<
         const harness: HarnessAgentContext = withHarnessChild(
           {
             step: childWaits
-              ? this.durableBinding(this.writer, scope, run, (question) =>
-                  this.askInTurn(scope, question, child.resume),
-                ).step
+              ? this.durableBinding(this.writer, scope, run, {
+                  askInTurn: (question) =>
+                    this.askInTurn(scope, question, child.resume),
+                }).step
               : NO_SESSION_CONTEXT.step,
             agents: this.turnChildAgents(operation, user, turn),
             state: (stateOptions) => this.sharedState(stateOptions),

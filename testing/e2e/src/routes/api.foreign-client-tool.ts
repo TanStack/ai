@@ -8,6 +8,9 @@ import { createFileRoute } from '@tanstack/react-router'
  * unanswered. Per the AG-UI spec that is a success outcome, not an interrupt.
  *
  * Turn 2 answers once the request history carries the `ping` tool message.
+ *
+ * With `?emptyStop=1`, turn 1 calls `ping` twice and turn 2 ends with a bare
+ * stop and no assistant message (issue #2464).
  */
 const TOOL_CALL_ID = 'call-ping-1'
 
@@ -48,20 +51,22 @@ export const Route = createFileRoute('/api/foreign-client-tool')({
         const body: unknown = await request.json()
         const threadId = 'foreign-client-tool'
         const result = toolResultContent(body)
-        const toolCalls =
-          new URL(request.url).searchParams.get('finish') === 'tool_calls'
+        const searchParams = new URL(request.url).searchParams
+        const toolCalls = searchParams.get('finish') === 'tool_calls'
+        const emptyStop = searchParams.get('emptyStop') === '1'
 
         if (result === undefined) {
           const runId = 'run-1'
+          const toolCallIds = emptyStop
+            ? [TOOL_CALL_ID, 'call-ping-2']
+            : [TOOL_CALL_ID]
           return sse([
             { type: 'RUN_STARTED', threadId, runId },
-            {
-              type: 'TOOL_CALL_START',
-              toolCallId: TOOL_CALL_ID,
-              toolCallName: 'ping',
-            },
-            { type: 'TOOL_CALL_ARGS', toolCallId: TOOL_CALL_ID, delta: '' },
-            { type: 'TOOL_CALL_END', toolCallId: TOOL_CALL_ID },
+            ...toolCallIds.flatMap((toolCallId) => [
+              { type: 'TOOL_CALL_START', toolCallId, toolCallName: 'ping' },
+              { type: 'TOOL_CALL_ARGS', toolCallId, delta: '' },
+              { type: 'TOOL_CALL_END', toolCallId },
+            ]),
             {
               type: 'RUN_FINISHED',
               threadId,
@@ -74,6 +79,12 @@ export const Route = createFileRoute('/api/foreign-client-tool')({
         }
 
         const runId = 'run-2'
+        if (emptyStop) {
+          return sse([
+            { type: 'RUN_STARTED', threadId, runId },
+            { type: 'RUN_FINISHED', threadId, runId, finishReason: 'stop' },
+          ])
+        }
         return sse([
           { type: 'RUN_STARTED', threadId, runId },
           {

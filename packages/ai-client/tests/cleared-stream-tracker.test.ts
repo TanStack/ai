@@ -23,4 +23,49 @@ describe('ClearedStreamTracker', () => {
       } as StreamChunk),
     ).toBe(true)
   })
+
+  it('applies chunks of a run that started after the clear, even with an id of an ignored run', () => {
+    const tracker = new ClearedStreamTracker()
+    tracker.onRunStarted('run-old')
+    tracker.snapshotClear({
+      messages: [],
+      activeRunIds: new Set(['run-old']),
+      currentRunId: 'run-old',
+    })
+    tracker.onRunStarted('run-new')
+
+    const delta = (runId: string) =>
+      ({
+        type: 'TEXT_MESSAGE_CONTENT',
+        messageId: 'msg-1',
+        delta: 'x',
+        runId,
+        timestamp: Date.now(),
+      }) as StreamChunk
+
+    expect(tracker.shouldIgnoreChunk(delta('run-old'))).toBe(true)
+    expect(tracker.shouldIgnoreChunk(delta('run-new'))).toBe(false)
+  })
+
+  it('ignores a cleared message of a run that started before the clear', () => {
+    const tracker = new ClearedStreamTracker()
+    // stop() resets the active runs before clear() takes its snapshot.
+    tracker.onRunStarted('run-stopped')
+    tracker.resetActiveRuns()
+    tracker.snapshotClear({
+      messages: [{ id: 'msg-1', role: 'assistant', parts: [] }],
+      activeRunIds: new Set(),
+      currentRunId: null,
+    })
+
+    expect(
+      tracker.shouldIgnoreChunk({
+        type: 'TEXT_MESSAGE_CONTENT',
+        messageId: 'msg-1',
+        delta: 'x',
+        runId: 'run-stopped',
+        timestamp: Date.now(),
+      } as StreamChunk),
+    ).toBe(true)
+  })
 })

@@ -719,4 +719,4 @@ The browser aborts the request when the user clicks Stop. The route links that t
 - The layout props type is `LayoutProps`. Render `Messages` and `Input` in it.
 - `Parts` walks one message and picks a component for each part. `fallback` draws any part type with no component.
 - The factory reads each agent name from `options.subagents`. TypeScript requires a `subagentsComponents` entry for every name.
-- If the server starts an agent with no registered component, the factory throws.
+- If the server starts an agent with no registered component, its card renders nothing and warns once in development.

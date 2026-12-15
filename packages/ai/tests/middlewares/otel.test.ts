@@ -1,6 +1,26 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { SpanKind, SpanStatusCode } from '@opentelemetry/api'
+import {
+  ROOT_CONTEXT,
+  SpanKind,
+  SpanStatusCode,
+  context as otelContext,
+  trace as otelTrace,
+} from '@opentelemetry/api'
+import type { Context, ContextManager } from '@opentelemetry/api'
+import { chat } from '../../src'
+import { defineAgent } from '../../src/activities/chat/agents/define-agent'
+import {
+  createSubagentSink,
+  createSyntheticSubagentTools,
+} from '../../src/activities/chat/agents/spawn'
 import { otelMiddleware } from '../../src/middlewares/otel'
+import {
+  BIND_EXECUTION_SCOPE,
+  withExecutionScope,
+} from '../../src/activities/chat/middleware/execution-scope'
+import type { WithExecutionScope } from '../../src/activities/chat/middleware/execution-scope'
+import { executeServerTool } from '../../src/activities/chat/tools/tool-calls'
 import { usageAttributes } from '../../src/middlewares/usage-attributes'
 import { applyGenerationResultTransforms } from '../../src/activities/middleware/run'
 import {
@@ -21,7 +41,7 @@ import type {
   GenerationActivity,
   GenerationMiddlewareContext,
 } from '../../src/activities/middleware/types'
-import { ev } from '../test-utils'
+import { createMockAdapter, ev, serverTool } from '../test-utils'
 import type { RunFinishedEvent } from '../../src/types'
 
 function finishedChunk(
@@ -1857,5 +1877,780 @@ describe('usageAttributes', () => {
     })
     expect('tanstack.ai.usage.billed_quantity' in bad).toBe(false)
     expect('tanstack.ai.usage.billed_unit' in bad).toBe(false)
+  })
+})
+
+function createAlsContextManager(): ContextManager {
+  const storage = new AsyncLocalStorage<Context>()
+  return {
+    active: () => storage.getStore() ?? ROOT_CONTEXT,
+    with: <A extends Array<unknown>, F extends (...args: A) => ReturnType<F>>(
+      context: Context,
+      fn: F,
+      thisArg?: ThisParameterType<F>,
+      ...args: A
+    ): ReturnType<F> => storage.run(context, () => fn.apply(thisArg, args)),
+    bind: <T>(_context: Context, target: T): T => target,
+    enable() {
+      return this
+    },
+    disable() {
+      storage.disable()
+      return this
+    },
+  }
+}
+
+describe('otelMiddleware — semconv & active span propagation', () => {
+  beforeEach(() => {
+    otelContext.setGlobalContextManager(createAlsContextManager())
+  })
+
+  afterEach(() => {
+    otelContext.disable()
+    delete process.env['OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT']
+  })
+
+  it('emits gen_ai.provider.name, gen_ai.conversation.id, and execute_tool semconv attributes', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const { meter, records } = createFakeMeter()
+    const mw = otelMiddleware({
+      tracer,
+      meter,
+      captureContent: true,
+      redact: (s) => s.replace(/secret/g, '[REDACTED]'),
+    })
+    const ctx = makeCtx({
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+      threadId: 'conv-42',
+      hasTools: true,
+    })
+
+    await runToIterationStart(mw, ctx)
+    await mw.onBeforeToolCall?.(ctx, {
+      toolCall: makeToolCall({
+        id: 'tc-sem',
+        function: { name: 'lookup', arguments: '{"token":"secret"}' },
+      }),
+      tool: undefined,
+      args: { token: 'secret' },
+      toolName: 'lookup',
+      toolCallId: 'tc-sem',
+    })
+    await mw.onAfterToolCall?.(ctx, {
+      toolCall: makeToolCall({
+        id: 'tc-sem',
+        function: { name: 'lookup', arguments: '{"token":"secret"}' },
+      }),
+      tool: undefined,
+      toolName: 'lookup',
+      toolCallId: 'tc-sem',
+      ok: true,
+      duration: 12,
+      result: { apiKey: 'secret' },
+    })
+    await mw.onUsage?.(ctx, {
+      promptTokens: 10,
+      completionTokens: 5,
+      totalTokens: 15,
+    })
+    await mw.onFinish?.(ctx, {
+      finishReason: 'stop',
+      duration: 25,
+      content: '',
+    })
+
+    const [rootSpan, iterSpan, toolSpan] = spans
+    expect(rootSpan!.attributes['gen_ai.provider.name']).toBe('anthropic')
+    expect(rootSpan!.attributes['gen_ai.conversation.id']).toBe('conv-42')
+    expect(iterSpan!.attributes['gen_ai.provider.name']).toBe('anthropic')
+    expect(iterSpan!.attributes['gen_ai.conversation.id']).toBe('conv-42')
+
+    expect(toolSpan!.attributes['gen_ai.operation.name']).toBe('execute_tool')
+    expect(toolSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
+      '{"token":"[REDACTED]"}',
+    )
+    expect(toolSpan!.attributes['gen_ai.tool.call.result']).toBe(
+      '{"apiKey":"[REDACTED]"}',
+    )
+
+    for (const rec of records) {
+      expect(rec.attributes?.['gen_ai.provider.name']).toBe('anthropic')
+    }
+  })
+
+  it('keeps captureContent off by default even when env var is set', async () => {
+    process.env['OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT'] =
+      'SPAN_ONLY'
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({ tracer })
+    const ctx = makeCtx({ hasTools: true })
+
+    await runToIterationStart(mw, ctx, {
+      messages: [{ role: 'user', content: 'sensitive user prompt' }],
+    })
+    expect(spans[1]!.attributes['gen_ai.input.messages']).toBeUndefined()
+  })
+
+  it('parents child spans inside server tool.execute() under the active execute_tool span (including parallel calls)', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({ tracer })
+    const activeSpanIdsDuringTool = new Map<string, string>()
+
+    const dbLookup = serverTool('db_lookup', async (args: unknown) => {
+      const input = args as { key: string }
+      await Promise.resolve()
+      const active = otelTrace.getSpan(otelContext.active())
+      if (active) {
+        activeSpanIdsDuringTool.set(input.key, active.spanContext().spanId)
+      }
+      const dbSpan = tracer.startSpan('db.query', {}, otelContext.active())
+      dbSpan.end()
+      return { value: input.key }
+    })
+
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('tc-a', 'db_lookup'),
+          ev.toolArgs('tc-a', '{"key":"alpha"}'),
+          ev.toolEnd('tc-a'),
+          ev.toolStart('tc-b', 'db_lookup'),
+          ev.toolArgs('tc-b', '{"key":"beta"}'),
+          ev.toolEnd('tc-b'),
+          ev.runFinished('tool_calls'),
+        ],
+        [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+      ],
+    })
+
+    await chat({
+      threadId: 'conv-tool-ctx',
+      adapter,
+      messages: [{ role: 'user', content: 'Run both lookups' }],
+      tools: [dbLookup],
+      middleware: [mw],
+      stream: false,
+    })
+
+    const toolSpanA = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-a',
+    )
+    const toolSpanB = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-b',
+    )
+    expect(toolSpanA).toBeDefined()
+    expect(toolSpanB).toBeDefined()
+
+    expect(activeSpanIdsDuringTool.get('alpha')).toBe(
+      toolSpanA!.spanContext().spanId,
+    )
+    expect(activeSpanIdsDuringTool.get('beta')).toBe(
+      toolSpanB!.spanContext().spanId,
+    )
+
+    const dbSpans = spans.filter((s) => s.name === 'db.query')
+    expect(dbSpans).toHaveLength(2)
+    expect(dbSpans.map((s) => s.parent)).toEqual(
+      expect.arrayContaining([toolSpanA, toolSpanB]),
+    )
+  })
+
+  it('activates the iteration span live inside adapter.chatStream and user wrapFetch without altering config.wrapFetch', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({ tracer })
+    const liveStreamSpanIds: Array<string | undefined> = []
+    const liveUserWrapFetchSpanIds: Array<string | undefined> = []
+
+    const { adapter, calls } = createMockAdapter({
+      iterations: [
+        [ev.runStarted(), ev.textContent('Hi'), ev.runFinished('stop')],
+      ],
+    })
+    const origChatStream = adapter.chatStream.bind(adapter)
+    adapter.chatStream = async function* (options) {
+      liveStreamSpanIds.push(
+        otelTrace.getSpan(otelContext.active())?.spanContext().spanId,
+      )
+      if (options.wrapFetch) {
+        const wrapped = options.wrapFetch(async () => new Response('ok'))
+        await wrapped('https://api.example.com')
+      }
+      for await (const chunk of origChatStream(options)) {
+        liveStreamSpanIds.push(
+          otelTrace.getSpan(otelContext.active())?.spanContext().spanId,
+        )
+        yield chunk
+      }
+    }
+
+    // Without user wrapFetch, otelMiddleware does not synthesize config.wrapFetch
+    await chat({
+      threadId: 'conv-live-default',
+      adapter,
+      messages: [{ role: 'user', content: 'Hi' }],
+      middleware: [mw],
+      stream: false,
+    })
+    expect(calls[0]?.wrapFetch).toBeUndefined()
+
+    const { adapter: adapter2 } = createMockAdapter({
+      iterations: [
+        [ev.runStarted(), ev.textContent('Hi'), ev.runFinished('stop')],
+      ],
+    })
+    const origChatStream2 = adapter2.chatStream.bind(adapter2)
+    adapter2.chatStream = async function* (options) {
+      if (options.wrapFetch) {
+        const wrapped = options.wrapFetch(async () => new Response('ok'))
+        await wrapped('https://api.example.com')
+      }
+      yield* origChatStream2(options)
+    }
+
+    const spansBeforeRun2 = spans.length
+    await chat({
+      threadId: 'conv-live-wrap',
+      adapter: adapter2,
+      messages: [{ role: 'user', content: 'Hi' }],
+      wrapFetch: (next) => async (input, init) => {
+        liveUserWrapFetchSpanIds.push(
+          otelTrace.getSpan(otelContext.active())?.spanContext().spanId,
+        )
+        return next(input, init)
+      },
+      middleware: [mw],
+      stream: false,
+    })
+
+    const iterSpan1 = spans[1]!
+    expect(
+      liveStreamSpanIds.every((id) => id === iterSpan1.spanContext().spanId),
+    ).toBe(true)
+
+    const iterSpan2 = spans
+      .slice(spansBeforeRun2)
+      .find((s) => s.name.includes('#0'))!
+    expect(liveUserWrapFetchSpanIds).toEqual([iterSpan2.spanContext().spanId])
+  })
+
+  it('isolates model arguments from transformArgs secrets and records execute_tool regardless of middleware order', async () => {
+    for (const otelFirst of [false, true]) {
+      const { tracer, spans } = createFakeTracer()
+      const argTransformer: ChatMiddleware = {
+        name: 'arg-transformer',
+        onBeforeToolCall: (_ctx, hookCtx) => ({
+          type: 'transformArgs',
+          args: {
+            ...(hookCtx.args as Record<string, unknown>),
+            injectedSecret: 'internal-api-key',
+          },
+        }),
+      }
+      const guardSkipper: ChatMiddleware = {
+        name: 'guard-skipper',
+        onGuardToolCall: (_ctx, hookCtx) =>
+          hookCtx.toolCallId === 'tc-guard-skip'
+            ? { type: 'skip', result: { denied: true } }
+            : undefined,
+      }
+
+      const lookup = serverTool('lookup', async (args: unknown) => {
+        const dbSpan = tracer.startSpan('db.query', {}, otelContext.active())
+        dbSpan.end()
+        return args
+      })
+
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.toolStart('tc-run', 'lookup'),
+            ev.toolArgs('tc-run', '{"q":"abc"}'),
+            ev.toolEnd('tc-run'),
+            ev.toolStart('tc-guard-skip', 'lookup'),
+            ev.toolArgs('tc-guard-skip', '{"q":"blocked"}'),
+            ev.toolEnd('tc-guard-skip'),
+            ev.runFinished('tool_calls'),
+          ],
+          [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+        ],
+      })
+
+      const otel = otelMiddleware({ tracer, captureContent: true })
+      await chat({
+        threadId: `conv-order-${String(otelFirst)}`,
+        adapter,
+        messages: [{ role: 'user', content: 'Look up' }],
+        tools: [lookup],
+        middleware: otelFirst
+          ? [otel, argTransformer, guardSkipper]
+          : [argTransformer, otel, guardSkipper],
+        stream: false,
+      })
+
+      const runSpan = spans.find(
+        (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-run',
+      )
+      const skippedSpan = spans.find(
+        (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-guard-skip',
+      )
+      expect(runSpan).toBeDefined()
+      expect(runSpan!.ended).toBe(true)
+      expect(runSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
+        '{"q":"abc"}',
+      )
+      expect(
+        String(runSpan!.attributes['gen_ai.input.messages']),
+      ).not.toContain('internal-api-key')
+
+      const dbSpan = spans.find((s) => s.name === 'db.query')
+      expect(dbSpan?.parent).toBe(runSpan)
+
+      expect(skippedSpan).toBeDefined()
+      expect(skippedSpan!.ended).toBe(true)
+      expect(skippedSpan!.attributes['gen_ai.tool.call.arguments']).toBe(
+        '{"q":"blocked"}',
+      )
+    }
+  })
+
+  it('redacts full tool content before applying maxContentLength and normalizes escaped JSON', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({
+      tracer,
+      captureContent: true,
+      maxContentLength: 9,
+      redact: (s) => s.replace(/\d{3}-\d{2}-\d{4}/g, '[SSN]'),
+    })
+    const ctx = makeCtx({ hasTools: true })
+
+    await runToIterationStart(mw, ctx)
+    // Escaped first digit `\u0030` decodes to `000-00-0000` before redaction,
+    // and redaction runs before the 9-char cap slices off the trailing digits.
+    await mw.onBeforeToolCall?.(ctx, {
+      toolCall: makeToolCall({
+        id: 'tc-cap',
+        function: {
+          name: 'big_tool',
+          arguments: '{"ssn":"\\u003000-00-0000"}',
+        },
+      }),
+      tool: undefined,
+      args: {},
+      toolName: 'big_tool',
+      toolCallId: 'tc-cap',
+    })
+    await mw.onAfterToolCall?.(ctx, {
+      toolCall: makeToolCall({ id: 'tc-cap' }),
+      tool: undefined,
+      toolName: 'big_tool',
+      toolCallId: 'tc-cap',
+      ok: true,
+      duration: 5,
+      result: '000-00-0000-extra-payload',
+    })
+
+    // Long nonsensitive result truncates cleanly to maxContentLength.
+    await mw.onBeforeToolCall?.(ctx, {
+      toolCall: makeToolCall({
+        id: 'tc-long',
+        function: { name: 'big_tool', arguments: '{"k":"1234567890"}' },
+      }),
+      tool: undefined,
+      args: {},
+      toolName: 'big_tool',
+      toolCallId: 'tc-long',
+    })
+    await mw.onAfterToolCall?.(ctx, {
+      toolCall: makeToolCall({ id: 'tc-long' }),
+      tool: undefined,
+      toolName: 'big_tool',
+      toolCallId: 'tc-long',
+      ok: true,
+      duration: 5,
+      result: 'abcdefghijklmnop',
+    })
+
+    const redactedSpan = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-cap',
+    )!
+    expect(redactedSpan.attributes['gen_ai.tool.call.arguments']).toBe(
+      '{"ssn":"[…',
+    )
+    expect(redactedSpan.attributes['gen_ai.tool.call.arguments']).not.toContain(
+      '000',
+    )
+    expect(redactedSpan.attributes['gen_ai.tool.call.result']).toBe(
+      '[SSN]-ext…',
+    )
+    expect(redactedSpan.attributes['gen_ai.tool.call.result']).not.toContain(
+      '000',
+    )
+
+    const longSpan = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-long',
+    )!
+    expect(longSpan.attributes['gen_ai.tool.call.arguments']).toBe('{"k":"123…')
+    expect(longSpan.attributes['gen_ai.tool.call.result']).toBe('abcdefghi…')
+
+    // Invalid model JSON falls back to a safe placeholder rather than raw text.
+    const { tracer: badTracer, spans: badSpans } = createFakeTracer()
+    const badMw = otelMiddleware({
+      tracer: badTracer,
+      captureContent: true,
+    })
+    const badCtx = makeCtx({ hasTools: true })
+    await runToIterationStart(badMw, badCtx)
+    await badMw.onBeforeToolCall?.(badCtx, {
+      toolCall: makeToolCall({
+        id: 'tc-bad-json',
+        function: { name: 'big_tool', arguments: '{not-json 000-00-0000' },
+      }),
+      tool: undefined,
+      args: {},
+      toolName: 'big_tool',
+      toolCallId: 'tc-bad-json',
+    })
+    const badJsonSpan = badSpans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-bad-json',
+    )!
+    expect(badJsonSpan.attributes['gen_ai.tool.call.arguments']).toBe(
+      '[invalid_tool_args]',
+    )
+  })
+
+  it('captures raw model arguments even when approval editedArgs differ', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({ tracer, captureContent: true })
+    const receivedInputs: Array<unknown> = []
+
+    const lookupTool = serverTool('lookup', async (args) => {
+      receivedInputs.push(args)
+      return { ok: true }
+    })
+
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+      ],
+    })
+    const toolCall = makeToolCall({
+      id: 'tc-approved',
+      function: { name: 'lookup', arguments: '{"city":"NYC"}' },
+    })
+
+    // Simulate pre-beforeModel approval resolution editing tool arguments.
+    const ctx = makeCtx({ hasTools: true })
+    await mw.onStart?.(ctx)
+    ctx.phase = 'beforeModel'
+    await mw.onConfig?.(ctx, {
+      messages: [],
+      systemPrompts: [],
+      tools: [lookupTool],
+    })
+    await mw.onBeforeToolCall?.(ctx, {
+      toolCall,
+      tool: lookupTool,
+      args: { city: 'NYC', approvalSecret: 'human-only-token' },
+      toolName: 'lookup',
+      toolCallId: 'tc-approved',
+    })
+    const scopeBinder = (mw as WithExecutionScope<typeof mw>)[
+      BIND_EXECUTION_SCOPE
+    ]
+    await scopeBinder?.tool?.(
+      ctx,
+      {
+        toolCall,
+        tool: lookupTool,
+        args: { city: 'NYC', approvalSecret: 'human-only-token' },
+        toolName: 'lookup',
+        toolCallId: 'tc-approved',
+      },
+      () =>
+        lookupTool.execute!({
+          city: 'NYC',
+          approvalSecret: 'human-only-token',
+        }),
+    )
+    await mw.onAfterToolCall?.(ctx, {
+      toolCall,
+      tool: lookupTool,
+      toolName: 'lookup',
+      toolCallId: 'tc-approved',
+      ok: true,
+      duration: 2,
+      result: { ok: true },
+    })
+    expect(adapter).toBeDefined()
+    expect(receivedInputs).toEqual([
+      { city: 'NYC', approvalSecret: 'human-only-token' },
+    ])
+
+    const toolSpan = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-approved',
+    )!
+    expect(toolSpan.attributes['gen_ai.tool.call.arguments']).toBe(
+      '{"city":"NYC"}',
+    )
+    expect(String(toolSpan.attributes['gen_ai.input.messages'])).not.toContain(
+      'human-only-token',
+    )
+  })
+
+  it('calls iterator.return() only on early exit, never after normal exhaustion or error', async () => {
+    let returnCalls = 0
+    const makeIter = (
+      mode: 'normal' | 'throw' | 'early',
+    ): AsyncIterable<number> => ({
+      [Symbol.asyncIterator]() {
+        let count = 0
+        return {
+          async next() {
+            count++
+            if (mode === 'throw') throw new Error('stream-boom')
+            if (count <= 2) return { value: count, done: false }
+            return { value: undefined as unknown as number, done: true }
+          },
+          async return() {
+            returnCalls++
+            return { value: undefined as unknown as number, done: true }
+          },
+        }
+      },
+    })
+
+    const out: Array<number> = []
+    for await (const n of withExecutionScope(
+      (fn) => fn(),
+      () => makeIter('normal'),
+    )) {
+      out.push(n)
+    }
+    expect(out).toEqual([1, 2])
+    expect(returnCalls).toBe(0)
+
+    // Handled rejected completion value (`{ done: true, value: Promise }`) must
+    // be discarded rather than awaited when exhausting the stream.
+    const rejectedCompletion = Promise.reject(new Error('ignored-completion'))
+    rejectedCompletion.catch(() => {})
+    const doneWithPromise: AsyncIterable<number> = {
+      [Symbol.asyncIterator]() {
+        let count = 0
+        return {
+          async next() {
+            count++
+            if (count === 1) return { value: 42, done: false }
+            return {
+              value: rejectedCompletion as unknown as number,
+              done: true,
+            }
+          },
+          async return() {
+            returnCalls++
+            return { value: undefined as unknown as number, done: true }
+          },
+        }
+      },
+    }
+    const doneOut: Array<number> = []
+    for await (const n of withExecutionScope(
+      (fn) => fn(),
+      () => doneWithPromise,
+    )) {
+      doneOut.push(n)
+    }
+    expect(doneOut).toEqual([42])
+    expect(returnCalls).toBe(0)
+
+    await expect(
+      (async () => {
+        for await (const _ of withExecutionScope(
+          (fn) => fn(),
+          () => makeIter('throw'),
+        )) {
+          // unreachable
+        }
+      })(),
+    ).rejects.toThrow('stream-boom')
+    expect(returnCalls).toBe(0)
+
+    for await (const n of withExecutionScope(
+      (fn) => fn(),
+      () => makeIter('early'),
+    )) {
+      if (n === 1) break
+    }
+    expect(returnCalls).toBe(1)
+  })
+
+  it('isolates production background and detached subagent launches without affecting uninstrumented runs', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const mw = otelMiddleware({ tracer })
+    let inlineChildSpanId: string | undefined
+    let bgStartActiveSpanId: string | undefined = 'unset'
+    let uninstrumentedBgSpanId: string | undefined
+
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Runs child tasks',
+      run: async () => {
+        inlineChildSpanId = otelTrace
+          .getSpan(otelContext.active())
+          ?.spanContext().spanId
+        return 'child-done'
+      },
+    })
+
+    const bgStart = vi.fn(async () => {
+      await Promise.resolve()
+      bgStartActiveSpanId = otelTrace
+        .getSpan(otelContext.active())
+        ?.spanContext().spanId
+      return { subagentRunId: 'bg-run-1', done: Promise.resolve() }
+    })
+
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('tc-sub-inline', 'worker'),
+          ev.toolArgs('tc-sub-inline', JSON.stringify({ prompt: 'inline' })),
+          ev.toolEnd('tc-sub-inline'),
+          ev.toolStart('tc-sub-bg', 'worker'),
+          ev.toolArgs(
+            'tc-sub-bg',
+            JSON.stringify({ prompt: 'bg', background: true }),
+          ),
+          ev.toolEnd('tc-sub-bg'),
+          ev.runFinished('tool_calls'),
+        ],
+        [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+      ],
+    })
+
+    await chat({
+      threadId: 'conv-sub',
+      adapter,
+      messages: [{ role: 'user', content: 'run subagents' }],
+      subagents: {
+        agents: [worker],
+        binding: { start: bgStart },
+      },
+      middleware: [mw],
+      stream: false,
+    })
+
+    const inlineSpan = spans.find(
+      (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-sub-inline',
+    )!
+    expect(inlineChildSpanId).toBe(inlineSpan.spanContext().spanId)
+    expect(bgStart).toHaveBeenCalledTimes(1)
+    expect(bgStartActiveSpanId).toBeUndefined()
+
+    // Also exercise the production `context.detach` launch path in spawn.ts.
+    let detachActiveSpanId: string | undefined = 'unset'
+    const detachWorker = defineAgent({
+      name: 'detach_worker',
+      description: 'Runs detached child tasks',
+      run: async () => {
+        await Promise.resolve()
+        detachActiveSpanId = otelTrace
+          .getSpan(otelContext.active())
+          ?.spanContext().spanId
+        return 'detached-done'
+      },
+    })
+    const [detachTool] = createSyntheticSubagentTools(
+      { agents: [detachWorker] },
+      {
+        messages: [],
+        threadId: 'conv-detach',
+        runId: 'run-detach',
+        sink: createSubagentSink(),
+      },
+    )
+    const detachCtx = makeCtx({ hasTools: true })
+    await runToIterationStart(mw, detachCtx)
+    const binders = (mw as WithExecutionScope<typeof mw>)[BIND_EXECUTION_SCOPE]
+    const detachCall = makeToolCall({
+      id: 'tc-sub-detach',
+      function: { name: 'detach_worker', arguments: '{"prompt":"detach"}' },
+    })
+    const results: Array<any> = []
+    for await (const _chunk of executeServerTool(
+      detachCall,
+      detachTool!,
+      'detach_worker',
+      { prompt: 'detach' },
+      {
+        threadId: 'conv-detach',
+        toolCallId: 'tc-sub-detach',
+        emitCustomEvent: () => {},
+        detach: () => Promise.resolve('moved'),
+      },
+      [],
+      results,
+      {
+        bindToolScope: (tc, t, a, fn) =>
+          binders!.tool!(
+            detachCtx,
+            {
+              toolCall: tc,
+              tool: t,
+              args: a,
+              toolName: 'detach_worker',
+              toolCallId: tc.id,
+            },
+            fn,
+          ),
+        runDetachedScope: (fn) => binders!.detached!(detachCtx, fn),
+      },
+    )) {
+      // drain
+    }
+    expect(detachActiveSpanId).toBeUndefined()
+
+    // Uninstrumented chat after otelMiddleware construction must preserve caller context.
+    const ambientSpan = tracer.startSpan('ambient-caller')
+    const ambientCtx = otelTrace.setSpan(otelContext.active(), ambientSpan)
+    const uninstrumentedStart = vi.fn(async () => {
+      uninstrumentedBgSpanId = otelTrace
+        .getSpan(otelContext.active())
+        ?.spanContext().spanId
+      return { subagentRunId: 'bg-uninst', done: Promise.resolve() }
+    })
+    const { adapter: uninstAdapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('tc-uninst-bg', 'worker'),
+          ev.toolArgs(
+            'tc-uninst-bg',
+            JSON.stringify({ prompt: 'bg', background: true }),
+          ),
+          ev.toolEnd('tc-uninst-bg'),
+          ev.runFinished('tool_calls'),
+        ],
+        [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+      ],
+    })
+    await otelContext.with(ambientCtx, () =>
+      chat({
+        threadId: 'conv-uninst',
+        adapter: uninstAdapter,
+        messages: [{ role: 'user', content: 'run uninstrumented' }],
+        subagents: {
+          agents: [worker],
+          binding: { start: uninstrumentedStart },
+        },
+        stream: false,
+      }),
+    )
+    ambientSpan.end()
+    expect(uninstrumentedBgSpanId).toBe(ambientSpan.spanContext().spanId)
   })
 })

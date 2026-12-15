@@ -78,19 +78,9 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'anthropic/claude-sonnet-5-batch',
   'anthropic/claude-sonnet-5.5',
   'anthropic/claude-sonnet-5.5-batch',
-  'assemblyai/stt-3.7',
-  'assemblyai/tts-1',
-  'assemblyai/tts-1.1',
-  'assemblyai/universal-2',
-  'baseten/bison-1',
-  'baseten/elephant-1',
-  'baseten/groundhog-1',
-  'baseten/joey-1',
-  'baseten/mammoth-1',
   'bytedance/seed-2.1-turbo',
   'callstack/apex',
   'cohere/command-a',
-  'convaiinnovations/laya',
   'deepseek/deepseek-r1',
   'deepseek/deepseek-v3.1',
   'deepseek/deepseek-v3.2',
@@ -105,30 +95,8 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'deepseek/deepseek-v4.1-flash-1017-fast',
   'deepseek/deepseek-v4.1-flash-1017-ultrafast',
   'deepseek/deepseek-v4.1-flash-fast',
-  'elevenlabs/eleven-flash-v2',
-  'elevenlabs/eleven-flash-v2.5',
-  'elevenlabs/eleven-multilingual-v2',
-  'elevenlabs/eleven-realtime-v1-max',
-  'elevenlabs/eleven-realtime-v1-mini',
-  'elevenlabs/eleven-v3',
-  'elevenlabs/eleven-v3-conversational',
-  'elevenlabs/eleven-v4',
-  'elevenlabs/eleven-v4-turbo',
-  'elevenlabs/music-v2',
-  'elevenlabs/music-v2.5',
-  'elevenlabs/scribe-v2',
-  'elevenlabs/scribe-v2-realtime',
-  'elevenlabs/sound-effects-v2',
   'elorian/glimpse',
   'fireworks/ember-1',
-  'fish-audio/drama-3',
-  'fish-audio/s1',
-  'fish-audio/s2-pro',
-  'fish-audio/s2.1-pro',
-  'fish-audio/s3-pro',
-  'fish-audio/s3-pro-free',
-  'fish-audio/transcribe-1',
-  'fish-audio/transcribe-2-pro',
   'google/gemini-2.5-flash',
   'google/gemini-2.5-flash-image',
   'google/gemini-2.5-flash-lite',
@@ -146,32 +114,21 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'google/gemini-3.5-flash',
   'google/gemini-3.5-flash-lite',
   'google/gemini-3.5-flash-lite-batch',
-  'google/gemini-3.5-transcribe',
-  'google/gemini-3.5-transcribe-live',
   'google/gemini-3.6-flash',
   'google/gemini-3.6-flash-batch',
   'google/gemini-3.7-flash',
   'google/gemini-3.8-flash',
-  'google/gemini-3.8-flash-lite-tts',
-  'google/gemini-3.8-flash-tts',
-  'google/gemini-3.8-live',
-  'google/gemini-3.8-live-extended-thinking',
   'google/gemini-4-argon',
   'google/gemini-4-carbon',
   'google/gemini-4-hydrogen',
   'google/gemini-4-neon',
   'google/gemini-4-neon-fast',
-  'google/gemini-decision-1',
   'google/gemini-nano-banana-2.1',
   'google/gemini-nano-banana-3',
   'google/gemini-omni-1.2-flash',
   'google/gemini-omni-flash-preview',
-  'google/gemini-transcribe-1',
-  'google/gemini-transcribe-live-1',
   'google/gemma-4-26b-a4b-it',
   'google/gemma-4-31b-it',
-  'heygen/heygen-decision-1',
-  'heygen/heygen-decision-1-turbo',
   'humansand/ampersand-v0.1',
   'inception/mercury-3',
   'inclusionai/ling-3.0-flash',
@@ -183,12 +140,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'inference-net/schematron-v2-small',
   'inference-net/schematron-v2-turbo',
   'interfaze/interfaze-beta',
-  'inworld/inworld-stt-1',
-  'inworld/inworld-tts-2',
-  'inworld/inworld-tts-2-flash',
-  'liquid/d1.2',
-  'liquid/d1.2-ultra',
-  'liquid/d1.3-ultra',
   'liquid/lfm2.5-24b-a2b',
   'meituan/longcat-2.5',
   'meta/llama-3.1-70b',
@@ -207,15 +158,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'meta/muse-spark-1.3-contributor',
   'meta/muse-spark-open',
   'meta/muse-wonder-1.0',
-  'microsoft/decision-1.1',
-  'microsoft/mai-transcribe-2',
-  'microsoft/mai-transcribe-2-streaming',
-  'microsoft/mai-transcribe-2.5',
-  'microsoft/mai-voice-2',
-  'microsoft/mai-voice-2-flash',
-  'microsoft/mai-voice-2.1',
-  'microsoft/mai-voice-2.1-flash',
-  'microsoft/microsoft-decision-1',
   'minimax/minimax-m2.1',
   'minimax/minimax-m2.5',
   'minimax/minimax-m2.7',
@@ -231,11 +173,7 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'mistral/mistral-medium-3.5',
   'mistral/mistral-nemo',
   'mistral/mistral-small',
-  'mistral/voxtral-mini-transcribe-3',
-  'mistral/voxtral-mini-tts-3',
-  'mistral/voxtral-small-transcribe-3',
   'mixedbread/toast-1',
-  'modaic/mo',
   'moonshotai/kimi-k2',
   'moonshotai/kimi-k2.5',
   'moonshotai/kimi-k2.6',
@@ -247,7 +185,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'moonshotai/kimi-k3.1-pro-highspeed',
   'morph/morph-v3-fast',
   'morph/morph-v3-large',
-  'nace-ai/drex-max-v1.2',
   'nvidia/nemotron-3-super-120b-a12b',
   'nvidia/nemotron-3-ultra-550b-a55b',
   'nvidia/nemotron-3.5-lightning',
@@ -268,8 +205,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'openai/gpt-4o-mini',
   'openai/gpt-4o-mini-batch',
   'openai/gpt-4o-mini-fast',
-  'openai/gpt-4o-mini-transcribe',
-  'openai/gpt-4o-transcribe',
   'openai/gpt-5',
   'openai/gpt-5-codex',
   'openai/gpt-5-mini',
@@ -314,7 +249,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'openai/gpt-6-astra-fast',
   'openai/gpt-6-luna',
   'openai/gpt-6-luna-batch',
-  'openai/gpt-6-luna-decisions',
   'openai/gpt-6-luna-fast',
   'openai/gpt-6-sol',
   'openai/gpt-6-sol-batch',
@@ -330,32 +264,15 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'openai/gpt-6.2-sol-fast',
   'openai/gpt-6.3-astra',
   'openai/gpt-6.3-astra-fast',
-  'openai/gpt-live-1',
-  'openai/gpt-live-1.1',
-  'openai/gpt-live-transcribe',
   'openai/gpt-oss-120b',
   'openai/gpt-oss-20b',
   'openai/gpt-oss-safeguard-120b',
   'openai/gpt-oss-safeguard-20b',
-  'openai/gpt-realtime-1.5',
-  'openai/gpt-realtime-2',
-  'openai/gpt-realtime-2.1',
-  'openai/gpt-realtime-mini',
-  'openai/gpt-realtime-whisper',
-  'openai/gpt-transcribe',
   'openai/o1',
   'openai/o3-mini',
   'openai/o4-mini',
-  'openai/tts-1',
-  'openai/tts-1-hd',
-  'openai/whisper-1',
   'paperinstruments/ultramarine-1-flash',
-  'parallel/parallel-decisions-fast',
   'particle/particle-1',
-  'perplexity/pplx-decider-flash-v1.2',
-  'perplexity/pplx-decider-flash-v1.3',
-  'perplexity/pplx-decider-v1.2',
-  'perplexity/pplx-decider-v1.3',
   'perplexity/sonar',
   'quiverai/arrow-2',
   'quiverai/arrow-2-telos',
@@ -366,8 +283,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'sakana/fugu-ultra',
   'sakana/fugu-ultra-v2',
   'sakana/namazu',
-  'scaledown/extract-1',
-  'scaledown/scaledown-classify-1',
   'scaledown/scaledown-extract-1',
   'scaledown/scaledown-summarize-1',
   'scaledown/toolcall',
@@ -385,15 +300,11 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'spacexai/grok-4.5',
   'spacexai/grok-4.6',
   'spacexai/grok-4.7',
-  'spacexai/grok-stt',
-  'spacexai/grok-tts',
-  'spacexai/grok-voice-3.0',
   'stealth/glyph-cluster',
   'stepfun/step-3.7-flash',
   'stepfun/step-5',
   'stepfun/step-5-preview',
   'subquadratic/subq-savant-1.4',
-  'subquadratic/subq-snap-1.2',
   'tencent/hy-mt2-lite',
   'tencent/hy-mt2-plus',
   'tencent/hy-mt2-pro',
@@ -405,9 +316,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'thinkingmachines/inkling-2-mini',
   'thinkingmachines/inkling-2-small',
   'thinkingmachines/inkling-small',
-  'typesafe-ai/jev',
-  'typesafe-ai/jev-1.13.0',
-  'typesafe-ai/jev-1.14.0',
   'xiaomi/mimo-v2.6-flash',
   'xiaomi/mimo-v2.6-pro',
   'xiaomi/mimo-v2.6-pro-ultraspeed',
@@ -504,10 +412,8 @@ export const VERCEL_GATEWAY_MODEL_TAGS = [
   'file-input',
   'image-generation',
   'implicit-caching',
-  'music',
   'open-weights',
   'reasoning',
-  'sound-effects',
   'structured-output',
   'tool-use',
   'video-generation',
@@ -515,8 +421,6 @@ export const VERCEL_GATEWAY_MODEL_TAGS = [
   'vision',
   'web-search',
   'websocket-realtime',
-  'websocket-speech',
-  'websocket-transcription',
 ] as const
 
 export type VercelGatewayModelTag = (typeof VERCEL_GATEWAY_MODEL_TAGS)[number]
@@ -603,6 +507,182 @@ export const VERCEL_GATEWAY_IMAGE_MODELS = [
 
 export type VercelGatewayImageModel =
   (typeof VERCEL_GATEWAY_IMAGE_MODELS)[number]
+
+export const VERCEL_GATEWAY_SPEECH_MODELS = [
+  'assemblyai/tts-1',
+  'assemblyai/tts-1.1',
+  'elevenlabs/eleven-flash-v2',
+  'elevenlabs/eleven-flash-v2.5',
+  'elevenlabs/eleven-multilingual-v2',
+  'elevenlabs/eleven-v3',
+  'elevenlabs/eleven-v3-conversational',
+  'elevenlabs/eleven-v4',
+  'elevenlabs/eleven-v4-turbo',
+  'elevenlabs/music-v2',
+  'elevenlabs/music-v2.5',
+  'elevenlabs/sound-effects-v2',
+  'fish-audio/drama-3',
+  'fish-audio/s1',
+  'fish-audio/s2-pro',
+  'fish-audio/s2.1-pro',
+  'fish-audio/s3-pro',
+  'fish-audio/s3-pro-free',
+  'google/gemini-3.8-flash-lite-tts',
+  'google/gemini-3.8-flash-tts',
+  'inworld/inworld-tts-2',
+  'inworld/inworld-tts-2-flash',
+  'microsoft/mai-voice-2',
+  'microsoft/mai-voice-2-flash',
+  'microsoft/mai-voice-2.1',
+  'microsoft/mai-voice-2.1-flash',
+  'mistral/voxtral-mini-tts-3',
+  'openai/tts-1',
+  'openai/tts-1-hd',
+  'spacexai/grok-tts',
+] as const
+
+export type VercelGatewaySpeechModel =
+  (typeof VERCEL_GATEWAY_SPEECH_MODELS)[number]
+
+export const VERCEL_GATEWAY_TRANSCRIPTION_MODELS = [
+  'assemblyai/stt-3.7',
+  'assemblyai/universal-2',
+  'elevenlabs/scribe-v2',
+  'elevenlabs/scribe-v2-realtime',
+  'fish-audio/transcribe-1',
+  'fish-audio/transcribe-2-pro',
+  'google/gemini-3.5-transcribe',
+  'google/gemini-3.5-transcribe-live',
+  'google/gemini-transcribe-1',
+  'google/gemini-transcribe-live-1',
+  'inworld/inworld-stt-1',
+  'microsoft/mai-transcribe-2',
+  'microsoft/mai-transcribe-2-streaming',
+  'microsoft/mai-transcribe-2.5',
+  'mistral/voxtral-mini-transcribe-3',
+  'mistral/voxtral-small-transcribe-3',
+  'openai/gpt-4o-mini-transcribe',
+  'openai/gpt-4o-transcribe',
+  'openai/gpt-live-transcribe',
+  'openai/gpt-realtime-whisper',
+  'openai/gpt-transcribe',
+  'openai/whisper-1',
+  'spacexai/grok-stt',
+] as const
+
+export type VercelGatewayTranscriptionModel =
+  (typeof VERCEL_GATEWAY_TRANSCRIPTION_MODELS)[number]
+
+export const VERCEL_GATEWAY_VIDEO_MODELS = [
+  'alibaba/happywan',
+  'alibaba/happywan-prime',
+  'alibaba/wan-v2.5-t2v-preview',
+  'alibaba/wan-v2.6-i2v',
+  'alibaba/wan-v2.6-i2v-flash',
+  'alibaba/wan-v2.6-r2v',
+  'alibaba/wan-v2.6-r2v-flash',
+  'alibaba/wan-v2.6-t2v',
+  'alibaba/wan-v2.7-r2v',
+  'alibaba/wan-v2.7-t2v',
+  'alibaba/wan-v3.0-video',
+  'alibaba/wan-v3.0-video-prime',
+  'bfl/flux-3-video',
+  'bfl/flux-3.1-video',
+  'bytedance/seedance-2.0',
+  'bytedance/seedance-2.0-fast',
+  'bytedance/seedance-2.0-mini',
+  'bytedance/seedance-2.5',
+  'bytedance/seedance-2.5-flash',
+  'bytedance/seedance-v1.0-pro',
+  'bytedance/seedance-v1.0-pro-fast',
+  'google/veo-3.1-fast-generate-001',
+  'google/veo-3.1-generate-001',
+  'google/veo-3.1-lite-generate-001',
+  'heygen/heygen-video-1',
+  'klingai/kling-v2.5-turbo-i2v',
+  'klingai/kling-v2.5-turbo-t2v',
+  'klingai/kling-v2.6-i2v',
+  'klingai/kling-v2.6-motion-control',
+  'klingai/kling-v2.6-t2v',
+  'klingai/kling-v3.0-i2v',
+  'klingai/kling-v3.0-motion-control',
+  'klingai/kling-v3.0-t2v',
+  'minimax/minimax-h3',
+  'minimax/minimax-h3-max',
+  'spacexai/grok-imagine-video',
+  'spacexai/grok-imagine-video-1.5',
+  'spacexai/grok-imagine-video-1.5-lite',
+  'topaz/proteus',
+  'topaz/starlight-precise-2.6',
+] as const
+
+export type VercelGatewayVideoModel =
+  (typeof VERCEL_GATEWAY_VIDEO_MODELS)[number]
+
+export const VERCEL_GATEWAY_RERANKING_MODELS = [
+  'cohere/rerank-v3.5',
+  'cohere/rerank-v4-fast',
+  'cohere/rerank-v4-pro',
+  'cohere/rerank-v5-fast',
+  'cohere/rerank-v5-pro',
+  'voyage/rerank-2.5',
+  'voyage/rerank-2.5-lite',
+  'voyage/rerank-3',
+  'voyage/rerank-3-lite',
+] as const
+
+export type VercelGatewayRerankingModel =
+  (typeof VERCEL_GATEWAY_RERANKING_MODELS)[number]
+
+export const VERCEL_GATEWAY_EVALUATION_MODELS = [
+  'baseten/bison-1',
+  'baseten/elephant-1',
+  'baseten/groundhog-1',
+  'baseten/joey-1',
+  'baseten/mammoth-1',
+  'convaiinnovations/laya',
+  'google/gemini-decision-1',
+  'heygen/heygen-decision-1',
+  'heygen/heygen-decision-1-turbo',
+  'liquid/d1.2',
+  'liquid/d1.2-ultra',
+  'liquid/d1.3-ultra',
+  'microsoft/decision-1.1',
+  'microsoft/microsoft-decision-1',
+  'modaic/mo',
+  'nace-ai/drex-max-v1.2',
+  'openai/gpt-6-luna-decisions',
+  'parallel/parallel-decisions-fast',
+  'perplexity/pplx-decider-flash-v1.2',
+  'perplexity/pplx-decider-flash-v1.3',
+  'perplexity/pplx-decider-v1.2',
+  'perplexity/pplx-decider-v1.3',
+  'scaledown/scaledown-classify-1',
+  'subquadratic/subq-snap-1.2',
+  'typesafe-ai/jev',
+  'typesafe-ai/jev-1.13.0',
+  'typesafe-ai/jev-1.14.0',
+] as const
+
+export type VercelGatewayEvaluationModel =
+  (typeof VERCEL_GATEWAY_EVALUATION_MODELS)[number]
+
+export const VERCEL_GATEWAY_REALTIME_MODELS = [
+  'elevenlabs/eleven-realtime-v1-max',
+  'elevenlabs/eleven-realtime-v1-mini',
+  'google/gemini-3.8-live',
+  'google/gemini-3.8-live-extended-thinking',
+  'openai/gpt-live-1',
+  'openai/gpt-live-1.1',
+  'openai/gpt-realtime-1.5',
+  'openai/gpt-realtime-2',
+  'openai/gpt-realtime-2.1',
+  'openai/gpt-realtime-mini',
+  'spacexai/grok-voice-3.0',
+] as const
+
+export type VercelGatewayRealtimeModel =
+  (typeof VERCEL_GATEWAY_REALTIME_MODELS)[number]
 
 export type VercelGatewayChatModelProviderOptionsByName = {
   'alibaba/qwen-3-14b': VercelGatewayCommonOptions &
@@ -1173,15 +1253,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'assemblyai/stt-3.7': VercelGatewayCommonOptions
-  'assemblyai/tts-1': VercelGatewayCommonOptions
-  'assemblyai/tts-1.1': VercelGatewayCommonOptions
-  'assemblyai/universal-2': VercelGatewayCommonOptions
-  'baseten/bison-1': VercelGatewayCommonOptions
-  'baseten/elephant-1': VercelGatewayCommonOptions
-  'baseten/groundhog-1': VercelGatewayCommonOptions
-  'baseten/joey-1': VercelGatewayCommonOptions
-  'baseten/mammoth-1': VercelGatewayCommonOptions
   'bytedance/seed-2.1-turbo': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1202,7 +1273,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'convaiinnovations/laya': VercelGatewayCommonOptions
   'deepseek/deepseek-r1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1328,28 +1398,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'elevenlabs/eleven-flash-v2': VercelGatewayCommonOptions
-  'elevenlabs/eleven-flash-v2.5': VercelGatewayCommonOptions
-  'elevenlabs/eleven-multilingual-v2': VercelGatewayCommonOptions
-  'elevenlabs/eleven-realtime-v1-max': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'elevenlabs/eleven-realtime-v1-mini': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'elevenlabs/eleven-v3': VercelGatewayCommonOptions
-  'elevenlabs/eleven-v3-conversational': VercelGatewayCommonOptions
-  'elevenlabs/eleven-v4': VercelGatewayCommonOptions
-  'elevenlabs/eleven-v4-turbo': VercelGatewayCommonOptions
-  'elevenlabs/music-v2': VercelGatewayCommonOptions
-  'elevenlabs/music-v2.5': VercelGatewayCommonOptions
-  'elevenlabs/scribe-v2': VercelGatewayCommonOptions
-  'elevenlabs/scribe-v2-realtime': VercelGatewayCommonOptions
-  'elevenlabs/sound-effects-v2': VercelGatewayCommonOptions
   'elorian/glimpse': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1360,14 +1408,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       VercelGatewayBaseOptions,
       'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
     >
-  'fish-audio/drama-3': VercelGatewayCommonOptions
-  'fish-audio/s1': VercelGatewayCommonOptions
-  'fish-audio/s2-pro': VercelGatewayCommonOptions
-  'fish-audio/s2.1-pro': VercelGatewayCommonOptions
-  'fish-audio/s3-pro': VercelGatewayCommonOptions
-  'fish-audio/s3-pro-free': VercelGatewayCommonOptions
-  'fish-audio/transcribe-1': VercelGatewayCommonOptions
-  'fish-audio/transcribe-2-pro': VercelGatewayCommonOptions
   'google/gemini-2.5-flash': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1528,8 +1568,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'google/gemini-3.5-transcribe': VercelGatewayCommonOptions
-  'google/gemini-3.5-transcribe-live': VercelGatewayCommonOptions
   'google/gemini-3.6-flash': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1569,18 +1607,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'stop'
       | 'response_format'
       | 'structured_outputs'
-    >
-  'google/gemini-3.8-flash-lite-tts': VercelGatewayCommonOptions
-  'google/gemini-3.8-flash-tts': VercelGatewayCommonOptions
-  'google/gemini-3.8-live': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'google/gemini-3.8-live-extended-thinking': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
     >
   'google/gemini-4-argon': VercelGatewayCommonOptions &
     Pick<
@@ -1632,7 +1658,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'google/gemini-decision-1': VercelGatewayCommonOptions
   'google/gemini-nano-banana-2.1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1663,8 +1688,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'google/gemini-transcribe-1': VercelGatewayCommonOptions
-  'google/gemini-transcribe-live-1': VercelGatewayCommonOptions
   'google/gemma-4-26b-a4b-it': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1685,8 +1708,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'heygen/heygen-decision-1': VercelGatewayCommonOptions
-  'heygen/heygen-decision-1-turbo': VercelGatewayCommonOptions
   'humansand/ampersand-v0.1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1762,12 +1783,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'inworld/inworld-stt-1': VercelGatewayCommonOptions
-  'inworld/inworld-tts-2': VercelGatewayCommonOptions
-  'inworld/inworld-tts-2-flash': VercelGatewayCommonOptions
-  'liquid/d1.2': VercelGatewayCommonOptions
-  'liquid/d1.2-ultra': VercelGatewayCommonOptions
-  'liquid/d1.3-ultra': VercelGatewayCommonOptions
   'liquid/lfm2.5-24b-a2b': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -1928,15 +1943,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'microsoft/decision-1.1': VercelGatewayCommonOptions
-  'microsoft/mai-transcribe-2': VercelGatewayCommonOptions
-  'microsoft/mai-transcribe-2-streaming': VercelGatewayCommonOptions
-  'microsoft/mai-transcribe-2.5': VercelGatewayCommonOptions
-  'microsoft/mai-voice-2': VercelGatewayCommonOptions
-  'microsoft/mai-voice-2-flash': VercelGatewayCommonOptions
-  'microsoft/mai-voice-2.1': VercelGatewayCommonOptions
-  'microsoft/mai-voice-2.1-flash': VercelGatewayCommonOptions
-  'microsoft/microsoft-decision-1': VercelGatewayCommonOptions
   'minimax/minimax-m2.1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2077,9 +2083,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'mistral/voxtral-mini-transcribe-3': VercelGatewayCommonOptions
-  'mistral/voxtral-mini-tts-3': VercelGatewayCommonOptions
-  'mistral/voxtral-small-transcribe-3': VercelGatewayCommonOptions
   'mixedbread/toast-1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2090,7 +2093,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'modaic/mo': VercelGatewayCommonOptions
   'moonshotai/kimi-k2': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2192,7 +2194,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'nace-ai/drex-max-v1.2': VercelGatewayCommonOptions
   'nvidia/nemotron-3-super-120b-a12b': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2383,8 +2384,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'openai/gpt-4o-mini-transcribe': VercelGatewayCommonOptions
-  'openai/gpt-4o-transcribe': VercelGatewayCommonOptions
   'openai/gpt-5': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2814,7 +2813,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'openai/gpt-6-luna-decisions': VercelGatewayCommonOptions
   'openai/gpt-6-luna-fast': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2961,17 +2959,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'openai/gpt-live-1': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'openai/gpt-live-1.1': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'openai/gpt-live-transcribe': VercelGatewayCommonOptions
   'openai/gpt-oss-120b': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3012,28 +2999,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'openai/gpt-realtime-1.5': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'openai/gpt-realtime-2': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'openai/gpt-realtime-2.1': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'openai/gpt-realtime-mini': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
-  'openai/gpt-realtime-whisper': VercelGatewayCommonOptions
-  'openai/gpt-transcribe': VercelGatewayCommonOptions
   'openai/o1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3061,9 +3026,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'openai/tts-1': VercelGatewayCommonOptions
-  'openai/tts-1-hd': VercelGatewayCommonOptions
-  'openai/whisper-1': VercelGatewayCommonOptions
   'paperinstruments/ultramarine-1-flash': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3074,16 +3036,11 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'parallel/parallel-decisions-fast': VercelGatewayCommonOptions
   'particle/particle-1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
       'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
     >
-  'perplexity/pplx-decider-flash-v1.2': VercelGatewayCommonOptions
-  'perplexity/pplx-decider-flash-v1.3': VercelGatewayCommonOptions
-  'perplexity/pplx-decider-v1.2': VercelGatewayCommonOptions
-  'perplexity/pplx-decider-v1.3': VercelGatewayCommonOptions
   'perplexity/sonar': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3174,8 +3131,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'scaledown/extract-1': VercelGatewayCommonOptions
-  'scaledown/scaledown-classify-1': VercelGatewayCommonOptions
   'scaledown/scaledown-extract-1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3336,13 +3291,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'spacexai/grok-stt': VercelGatewayCommonOptions
-  'spacexai/grok-tts': VercelGatewayCommonOptions
-  'spacexai/grok-voice-3.0': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
-    >
   'stealth/glyph-cluster': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3388,7 +3336,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'subquadratic/subq-snap-1.2': VercelGatewayCommonOptions
   'tencent/hy-mt2-lite': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3489,9 +3436,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'typesafe-ai/jev': VercelGatewayCommonOptions
-  'typesafe-ai/jev-1.13.0': VercelGatewayCommonOptions
-  'typesafe-ai/jev-1.14.0': VercelGatewayCommonOptions
   'xiaomi/mimo-v2.6-flash': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3767,19 +3711,9 @@ export type VercelGatewayModelInputModalitiesByName = {
   'anthropic/claude-sonnet-5-batch': readonly ['text', 'image', 'document']
   'anthropic/claude-sonnet-5.5': readonly ['text', 'image', 'document']
   'anthropic/claude-sonnet-5.5-batch': readonly ['text', 'image', 'document']
-  'assemblyai/stt-3.7': readonly ['text', 'audio']
-  'assemblyai/tts-1': readonly ['text']
-  'assemblyai/tts-1.1': readonly ['text']
-  'assemblyai/universal-2': readonly ['text', 'audio']
-  'baseten/bison-1': readonly ['text', 'image']
-  'baseten/elephant-1': readonly ['text']
-  'baseten/groundhog-1': readonly ['text', 'image']
-  'baseten/joey-1': readonly ['text']
-  'baseten/mammoth-1': readonly ['text']
   'bytedance/seed-2.1-turbo': readonly ['text', 'image', 'video']
   'callstack/apex': readonly ['text', 'image']
   'cohere/command-a': readonly ['text']
-  'convaiinnovations/laya': readonly ['text']
   'deepseek/deepseek-r1': readonly ['text']
   'deepseek/deepseek-v3.1': readonly ['text']
   'deepseek/deepseek-v3.2': readonly ['text']
@@ -3794,30 +3728,8 @@ export type VercelGatewayModelInputModalitiesByName = {
   'deepseek/deepseek-v4.1-flash-1017-fast': readonly ['text', 'image']
   'deepseek/deepseek-v4.1-flash-1017-ultrafast': readonly ['text', 'image']
   'deepseek/deepseek-v4.1-flash-fast': readonly ['text', 'image']
-  'elevenlabs/eleven-flash-v2': readonly ['text']
-  'elevenlabs/eleven-flash-v2.5': readonly ['text']
-  'elevenlabs/eleven-multilingual-v2': readonly ['text']
-  'elevenlabs/eleven-realtime-v1-max': readonly ['text', 'audio']
-  'elevenlabs/eleven-realtime-v1-mini': readonly ['text', 'audio']
-  'elevenlabs/eleven-v3': readonly ['text']
-  'elevenlabs/eleven-v3-conversational': readonly ['text']
-  'elevenlabs/eleven-v4': readonly ['text']
-  'elevenlabs/eleven-v4-turbo': readonly ['text']
-  'elevenlabs/music-v2': readonly ['text']
-  'elevenlabs/music-v2.5': readonly ['text']
-  'elevenlabs/scribe-v2': readonly ['text', 'audio']
-  'elevenlabs/scribe-v2-realtime': readonly ['text', 'audio']
-  'elevenlabs/sound-effects-v2': readonly ['text']
   'elorian/glimpse': readonly ['text', 'image', 'video']
   'fireworks/ember-1': readonly ['text', 'image']
-  'fish-audio/drama-3': readonly ['text']
-  'fish-audio/s1': readonly ['text']
-  'fish-audio/s2-pro': readonly ['text']
-  'fish-audio/s2.1-pro': readonly ['text']
-  'fish-audio/s3-pro': readonly ['text']
-  'fish-audio/s3-pro-free': readonly ['text']
-  'fish-audio/transcribe-1': readonly ['text', 'audio']
-  'fish-audio/transcribe-2-pro': readonly ['text', 'audio']
   'google/gemini-2.5-flash': readonly ['text', 'image', 'document']
   'google/gemini-2.5-flash-image': readonly ['text', 'image']
   'google/gemini-2.5-flash-lite': readonly ['text', 'image', 'document']
@@ -3845,8 +3757,6 @@ export type VercelGatewayModelInputModalitiesByName = {
     'document',
     'video',
   ]
-  'google/gemini-3.5-transcribe': readonly ['text', 'audio']
-  'google/gemini-3.5-transcribe-live': readonly ['text', 'audio']
   'google/gemini-3.6-flash': readonly ['text', 'image', 'document', 'video']
   'google/gemini-3.6-flash-batch': readonly [
     'text',
@@ -3856,16 +3766,11 @@ export type VercelGatewayModelInputModalitiesByName = {
   ]
   'google/gemini-3.7-flash': readonly ['text', 'image', 'document', 'video']
   'google/gemini-3.8-flash': readonly ['text', 'image', 'document', 'video']
-  'google/gemini-3.8-flash-lite-tts': readonly ['text']
-  'google/gemini-3.8-flash-tts': readonly ['text']
-  'google/gemini-3.8-live': readonly ['text', 'audio']
-  'google/gemini-3.8-live-extended-thinking': readonly ['text', 'audio']
   'google/gemini-4-argon': readonly ['text', 'image', 'document', 'video']
   'google/gemini-4-carbon': readonly ['text', 'image', 'document', 'video']
   'google/gemini-4-hydrogen': readonly ['text', 'image', 'document', 'video']
   'google/gemini-4-neon': readonly ['text', 'image', 'document', 'video']
   'google/gemini-4-neon-fast': readonly ['text', 'image', 'document', 'video']
-  'google/gemini-decision-1': readonly ['text', 'image', 'document']
   'google/gemini-nano-banana-2.1': readonly ['text', 'image']
   'google/gemini-nano-banana-3': readonly ['text', 'image']
   'google/gemini-omni-1.2-flash': readonly [
@@ -3880,12 +3785,8 @@ export type VercelGatewayModelInputModalitiesByName = {
     'document',
     'video',
   ]
-  'google/gemini-transcribe-1': readonly ['text', 'audio']
-  'google/gemini-transcribe-live-1': readonly ['text', 'audio']
   'google/gemma-4-26b-a4b-it': readonly ['text', 'image', 'document']
   'google/gemma-4-31b-it': readonly ['text', 'image', 'document']
-  'heygen/heygen-decision-1': readonly ['text', 'image', 'video']
-  'heygen/heygen-decision-1-turbo': readonly ['text', 'image', 'video']
   'humansand/ampersand-v0.1': readonly ['text']
   'inception/mercury-3': readonly ['text']
   'inclusionai/ling-3.0-flash': readonly ['text']
@@ -3897,12 +3798,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'inference-net/schematron-v2-small': readonly ['text']
   'inference-net/schematron-v2-turbo': readonly ['text']
   'interfaze/interfaze-beta': readonly ['text', 'image', 'document']
-  'inworld/inworld-stt-1': readonly ['text', 'audio']
-  'inworld/inworld-tts-2': readonly ['text']
-  'inworld/inworld-tts-2-flash': readonly ['text']
-  'liquid/d1.2': readonly ['text', 'image']
-  'liquid/d1.2-ultra': readonly ['text', 'image']
-  'liquid/d1.3-ultra': readonly ['text', 'image']
   'liquid/lfm2.5-24b-a2b': readonly ['text']
   'meituan/longcat-2.5': readonly ['text', 'image']
   'meta/llama-3.1-70b': readonly ['text']
@@ -3921,15 +3816,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'meta/muse-spark-1.3-contributor': readonly ['text', 'image', 'document']
   'meta/muse-spark-open': readonly ['text', 'image', 'audio', 'video']
   'meta/muse-wonder-1.0': readonly ['text', 'image', 'document']
-  'microsoft/decision-1.1': readonly ['text']
-  'microsoft/mai-transcribe-2': readonly ['text', 'audio']
-  'microsoft/mai-transcribe-2-streaming': readonly ['text', 'audio']
-  'microsoft/mai-transcribe-2.5': readonly ['text', 'audio']
-  'microsoft/mai-voice-2': readonly ['text']
-  'microsoft/mai-voice-2-flash': readonly ['text']
-  'microsoft/mai-voice-2.1': readonly ['text']
-  'microsoft/mai-voice-2.1-flash': readonly ['text']
-  'microsoft/microsoft-decision-1': readonly ['text']
   'minimax/minimax-m2.1': readonly ['text']
   'minimax/minimax-m2.5': readonly ['text']
   'minimax/minimax-m2.7': readonly ['text']
@@ -3945,11 +3831,7 @@ export type VercelGatewayModelInputModalitiesByName = {
   'mistral/mistral-medium-3.5': readonly ['text', 'image']
   'mistral/mistral-nemo': readonly ['text']
   'mistral/mistral-small': readonly ['text', 'image']
-  'mistral/voxtral-mini-transcribe-3': readonly ['text', 'audio']
-  'mistral/voxtral-mini-tts-3': readonly ['text']
-  'mistral/voxtral-small-transcribe-3': readonly ['text', 'audio']
   'mixedbread/toast-1': readonly ['text']
-  'modaic/mo': readonly ['text', 'image']
   'moonshotai/kimi-k2': readonly ['text']
   'moonshotai/kimi-k2.5': readonly ['text', 'image']
   'moonshotai/kimi-k2.6': readonly ['text', 'image', 'video']
@@ -3966,7 +3848,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'moonshotai/kimi-k3.1-pro-highspeed': readonly ['text', 'image']
   'morph/morph-v3-fast': readonly ['text']
   'morph/morph-v3-large': readonly ['text']
-  'nace-ai/drex-max-v1.2': readonly ['text', 'image']
   'nvidia/nemotron-3-super-120b-a12b': readonly ['text']
   'nvidia/nemotron-3-ultra-550b-a55b': readonly ['text']
   'nvidia/nemotron-3.5-lightning': readonly ['text']
@@ -3987,8 +3868,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'openai/gpt-4o-mini': readonly ['text', 'image', 'document']
   'openai/gpt-4o-mini-batch': readonly ['text', 'image', 'document']
   'openai/gpt-4o-mini-fast': readonly ['text', 'image', 'document']
-  'openai/gpt-4o-mini-transcribe': readonly ['text', 'audio']
-  'openai/gpt-4o-transcribe': readonly ['text', 'audio']
   'openai/gpt-5': readonly ['text', 'image', 'document']
   'openai/gpt-5-codex': readonly ['text', 'image', 'document']
   'openai/gpt-5-mini': readonly ['text', 'image', 'document']
@@ -4033,7 +3912,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'openai/gpt-6-astra-fast': readonly ['text', 'image', 'document']
   'openai/gpt-6-luna': readonly ['text', 'image', 'document']
   'openai/gpt-6-luna-batch': readonly ['text', 'image', 'document']
-  'openai/gpt-6-luna-decisions': readonly ['text']
   'openai/gpt-6-luna-fast': readonly ['text', 'image', 'document']
   'openai/gpt-6-sol': readonly ['text', 'image', 'document']
   'openai/gpt-6-sol-batch': readonly ['text', 'image', 'document']
@@ -4049,32 +3927,15 @@ export type VercelGatewayModelInputModalitiesByName = {
   'openai/gpt-6.2-sol-fast': readonly ['text', 'image', 'document']
   'openai/gpt-6.3-astra': readonly ['text', 'image', 'document']
   'openai/gpt-6.3-astra-fast': readonly ['text', 'image', 'document']
-  'openai/gpt-live-1': readonly ['text', 'audio']
-  'openai/gpt-live-1.1': readonly ['text', 'audio']
-  'openai/gpt-live-transcribe': readonly ['text', 'audio']
   'openai/gpt-oss-120b': readonly ['text']
   'openai/gpt-oss-20b': readonly ['text']
   'openai/gpt-oss-safeguard-120b': readonly ['text']
   'openai/gpt-oss-safeguard-20b': readonly ['text']
-  'openai/gpt-realtime-1.5': readonly ['text', 'audio']
-  'openai/gpt-realtime-2': readonly ['text', 'audio']
-  'openai/gpt-realtime-2.1': readonly ['text', 'audio']
-  'openai/gpt-realtime-mini': readonly ['text', 'audio']
-  'openai/gpt-realtime-whisper': readonly ['text', 'audio']
-  'openai/gpt-transcribe': readonly ['text', 'audio']
   'openai/o1': readonly ['text', 'image', 'document']
   'openai/o3-mini': readonly ['text']
   'openai/o4-mini': readonly ['text', 'image', 'document']
-  'openai/tts-1': readonly ['text']
-  'openai/tts-1-hd': readonly ['text']
-  'openai/whisper-1': readonly ['text', 'audio']
   'paperinstruments/ultramarine-1-flash': readonly ['text', 'image']
-  'parallel/parallel-decisions-fast': readonly ['text']
   'particle/particle-1': readonly ['text', 'image']
-  'perplexity/pplx-decider-flash-v1.2': readonly ['text', 'image']
-  'perplexity/pplx-decider-flash-v1.3': readonly ['text', 'image']
-  'perplexity/pplx-decider-v1.2': readonly ['text', 'image']
-  'perplexity/pplx-decider-v1.3': readonly ['text', 'image']
   'perplexity/sonar': readonly ['text', 'image']
   'quiverai/arrow-2': readonly ['text', 'image']
   'quiverai/arrow-2-telos': readonly ['text', 'image']
@@ -4085,8 +3946,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'sakana/fugu-ultra': readonly ['text', 'image']
   'sakana/fugu-ultra-v2': readonly ['text', 'image']
   'sakana/namazu': readonly ['text', 'image', 'document']
-  'scaledown/extract-1': readonly ['text', 'image', 'document']
-  'scaledown/scaledown-classify-1': readonly ['text', 'image', 'document']
   'scaledown/scaledown-extract-1': readonly ['text']
   'scaledown/scaledown-summarize-1': readonly ['text']
   'scaledown/toolcall': readonly ['text']
@@ -4112,15 +3971,11 @@ export type VercelGatewayModelInputModalitiesByName = {
   'spacexai/grok-4.5': readonly ['text', 'image', 'document']
   'spacexai/grok-4.6': readonly ['text', 'image']
   'spacexai/grok-4.7': readonly ['text', 'image']
-  'spacexai/grok-stt': readonly ['text', 'audio']
-  'spacexai/grok-tts': readonly ['text']
-  'spacexai/grok-voice-3.0': readonly ['text', 'audio']
   'stealth/glyph-cluster': readonly ['text']
   'stepfun/step-3.7-flash': readonly ['text', 'image']
   'stepfun/step-5': readonly ['text', 'image', 'video']
   'stepfun/step-5-preview': readonly ['text', 'image']
   'subquadratic/subq-savant-1.4': readonly ['text', 'image', 'document']
-  'subquadratic/subq-snap-1.2': readonly ['text', 'image']
   'tencent/hy-mt2-lite': readonly ['text']
   'tencent/hy-mt2-plus': readonly ['text']
   'tencent/hy-mt2-pro': readonly ['text']
@@ -4132,9 +3987,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'thinkingmachines/inkling-2-mini': readonly ['text', 'image']
   'thinkingmachines/inkling-2-small': readonly ['text', 'image']
   'thinkingmachines/inkling-small': readonly ['text', 'image', 'document']
-  'typesafe-ai/jev': readonly ['text']
-  'typesafe-ai/jev-1.13.0': readonly ['text', 'image']
-  'typesafe-ai/jev-1.14.0': readonly ['text', 'image']
   'xiaomi/mimo-v2.6-flash': readonly ['text', 'image', 'audio', 'video']
   'xiaomi/mimo-v2.6-pro': readonly ['text', 'image', 'audio', 'video']
   'xiaomi/mimo-v2.6-pro-ultraspeed': readonly [
@@ -4186,6 +4038,812 @@ export type VercelGatewayImageModelSizeByName = {
 
 export type VercelGatewayImageModelInputModalitiesByName = {
   [K in VercelGatewayImageModel]: readonly []
+}
+
+/**
+ * Each video model's aspect ratios, the core `size` field. A model with no
+ * catalog data takes any `string`.
+ */
+export type VercelGatewayVideoModelSizeByName = {
+  'alibaba/happywan':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | 'adaptive'
+    | '21:9'
+  'alibaba/happywan-prime':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | 'adaptive'
+    | '21:9'
+  'alibaba/wan-v2.5-t2v-preview': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-i2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-i2v-flash': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-r2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-r2v-flash': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-t2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.7-r2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.7-t2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v3.0-video': '16:9' | '4:3' | '1:1' | '3:4' | '9:16' | 'adaptive'
+  'alibaba/wan-v3.0-video-prime':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | 'adaptive'
+  'bfl/flux-3-video': '21:9' | '2:1' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'bfl/flux-3.1-video':
+    | '21:9'
+    | '2:1'
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '9:21'
+  'bytedance/seedance-2.0': '16:9' | '4:3' | '1:1' | '3:4' | '9:16' | '21:9'
+  'bytedance/seedance-2.0-fast':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'bytedance/seedance-2.0-mini':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'bytedance/seedance-2.5':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+    | 'adaptive'
+  'bytedance/seedance-2.5-flash':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+    | 'adaptive'
+  'bytedance/seedance-v1.0-pro':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'bytedance/seedance-v1.0-pro-fast':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'google/veo-3.1-fast-generate-001': '16:9' | '9:16'
+  'google/veo-3.1-generate-001': '16:9' | '9:16'
+  'google/veo-3.1-lite-generate-001': '9:16' | '16:9'
+  'heygen/heygen-video-1': '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'klingai/kling-v2.5-turbo-i2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.5-turbo-t2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.6-i2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.6-motion-control': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.6-t2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v3.0-i2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v3.0-motion-control': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v3.0-t2v': '16:9' | '9:16' | '1:1'
+  'minimax/minimax-h3': '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'minimax/minimax-h3-max': '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'spacexai/grok-imagine-video':
+    | '1:1'
+    | '16:9'
+    | '9:16'
+    | '4:3'
+    | '3:4'
+    | '3:2'
+    | '2:3'
+  'spacexai/grok-imagine-video-1.5':
+    | '1:1'
+    | '16:9'
+    | '9:16'
+    | '4:3'
+    | '3:4'
+    | '3:2'
+    | '2:3'
+  'spacexai/grok-imagine-video-1.5-lite':
+    | '1:1'
+    | '16:9'
+    | '9:16'
+    | '4:3'
+    | '3:4'
+    | '3:2'
+    | '2:3'
+  'topaz/proteus': string
+  'topaz/starlight-precise-2.6': string
+}
+
+/**
+ * Each video model's clip lengths in seconds. A model with no catalog data
+ * takes any `number`.
+ */
+export type VercelGatewayVideoModelDurationByName = {
+  'alibaba/happywan':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+    | 31
+    | 32
+    | 33
+    | 34
+    | 35
+    | 36
+    | 37
+    | 38
+    | 39
+    | 40
+    | 41
+    | 42
+    | 43
+    | 44
+    | 45
+  'alibaba/happywan-prime':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+    | 31
+    | 32
+    | 33
+    | 34
+    | 35
+    | 36
+    | 37
+    | 38
+    | 39
+    | 40
+    | 41
+    | 42
+    | 43
+    | 44
+    | 45
+  'alibaba/wan-v2.5-t2v-preview': 5 | 10
+  'alibaba/wan-v2.6-i2v':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v2.6-i2v-flash':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v2.6-r2v': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+  'alibaba/wan-v2.6-r2v-flash': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+  'alibaba/wan-v2.6-t2v':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v2.7-r2v': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+  'alibaba/wan-v2.7-t2v':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v3.0-video':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'alibaba/wan-v3.0-video-prime':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'bfl/flux-3-video':
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+  'bfl/flux-3.1-video':
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+  'bytedance/seedance-2.0': 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'bytedance/seedance-2.0-fast':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'bytedance/seedance-2.0-mini':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'bytedance/seedance-2.5':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'bytedance/seedance-2.5-flash':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'bytedance/seedance-v1.0-pro': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
+  'bytedance/seedance-v1.0-pro-fast':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+  'google/veo-3.1-fast-generate-001': 4 | 6 | 8
+  'google/veo-3.1-generate-001': 4 | 6 | 8
+  'google/veo-3.1-lite-generate-001': 4 | 6 | 8
+  'heygen/heygen-video-1': 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'klingai/kling-v2.5-turbo-i2v': 5 | 10
+  'klingai/kling-v2.5-turbo-t2v': 5 | 10
+  'klingai/kling-v2.6-i2v': 5 | 10
+  'klingai/kling-v2.6-motion-control':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'klingai/kling-v2.6-t2v': 5 | 10
+  'klingai/kling-v3.0-i2v':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'klingai/kling-v3.0-motion-control':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'klingai/kling-v3.0-t2v':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'minimax/minimax-h3': 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'minimax/minimax-h3-max': 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'spacexai/grok-imagine-video':
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'spacexai/grok-imagine-video-1.5':
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'spacexai/grok-imagine-video-1.5-lite':
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'topaz/proteus': number
+  'topaz/starlight-precise-2.6': number
+}
+
+/** Each video model's output resolutions. */
+export type VercelGatewayVideoModelResolutionByName = {
+  'alibaba/happywan': '480p' | '720p' | '1080p'
+  'alibaba/happywan-prime': '480p' | '720p' | '1080p'
+  'alibaba/wan-v2.5-t2v-preview': '480p' | '720p' | '1080p'
+  'alibaba/wan-v2.6-i2v': '720p' | '1080p'
+  'alibaba/wan-v2.6-i2v-flash': '720p' | '1080p'
+  'alibaba/wan-v2.6-r2v': '720p' | '1080p'
+  'alibaba/wan-v2.6-r2v-flash': '720p' | '1080p'
+  'alibaba/wan-v2.6-t2v': '720p' | '1080p'
+  'alibaba/wan-v2.7-r2v': '720p' | '1080p'
+  'alibaba/wan-v2.7-t2v': '720p' | '1080p'
+  'alibaba/wan-v3.0-video': '480p' | '720p' | '1080p'
+  'alibaba/wan-v3.0-video-prime': '480p' | '720p' | '1080p'
+  'bfl/flux-3-video': 'hd' | 'fhd'
+  'bfl/flux-3.1-video': 'hd' | 'fhd' | 'qhd' | 'uhd'
+  'bytedance/seedance-2.0': '480p' | '720p' | '1080p' | '4k'
+  'bytedance/seedance-2.0-fast': '480p' | '720p'
+  'bytedance/seedance-2.0-mini': '480p' | '720p'
+  'bytedance/seedance-2.5': '480p' | '720p' | '1080p'
+  'bytedance/seedance-2.5-flash': '480p' | '720p'
+  'bytedance/seedance-v1.0-pro': '480p' | '720p' | '1080p'
+  'bytedance/seedance-v1.0-pro-fast': '480p' | '720p' | '1080p'
+  'google/veo-3.1-fast-generate-001': '720p' | '1080p' | '4k'
+  'google/veo-3.1-generate-001': '720p' | '1080p' | '4k'
+  'google/veo-3.1-lite-generate-001': '720p' | '1080p'
+  'heygen/heygen-video-1': '480p' | '768p' | '1080p' | '2k'
+  'klingai/kling-v2.5-turbo-i2v': '720p' | '1080p'
+  'klingai/kling-v2.5-turbo-t2v': '720p' | '1080p'
+  'klingai/kling-v2.6-i2v': '720p' | '1080p'
+  'klingai/kling-v2.6-motion-control': '720p' | '1080p'
+  'klingai/kling-v2.6-t2v': '720p' | '1080p'
+  'klingai/kling-v3.0-i2v': '720p' | '1080p' | '4k'
+  'klingai/kling-v3.0-motion-control': '720p' | '1080p'
+  'klingai/kling-v3.0-t2v': '720p' | '1080p' | '4k'
+  'minimax/minimax-h3': '2k' | '768p'
+  'minimax/minimax-h3-max': '480p' | '768p'
+  'spacexai/grok-imagine-video': '480p' | '720p'
+  'spacexai/grok-imagine-video-1.5': '480p' | '720p' | '1080p'
+  'spacexai/grok-imagine-video-1.5-lite': '480p' | '720p' | '1080p'
+  'topaz/proteus': '1080p' | '4k'
+  'topaz/starlight-precise-2.6': '1080p' | '4k'
+}
+
+/** Each video model's media prompt inputs. Text prompts always work. */
+export type VercelGatewayVideoModelInputModalitiesByName = {
+  'alibaba/happywan': readonly ['image', 'video']
+  'alibaba/happywan-prime': readonly ['image', 'video']
+  'alibaba/wan-v2.5-t2v-preview': readonly []
+  'alibaba/wan-v2.6-i2v': readonly ['image']
+  'alibaba/wan-v2.6-i2v-flash': readonly ['image']
+  'alibaba/wan-v2.6-r2v': readonly ['image', 'video']
+  'alibaba/wan-v2.6-r2v-flash': readonly ['image', 'video']
+  'alibaba/wan-v2.6-t2v': readonly []
+  'alibaba/wan-v2.7-r2v': readonly ['image', 'video']
+  'alibaba/wan-v2.7-t2v': readonly []
+  'alibaba/wan-v3.0-video': readonly ['image', 'video']
+  'alibaba/wan-v3.0-video-prime': readonly ['image', 'video']
+  'bfl/flux-3-video': readonly ['image', 'video']
+  'bfl/flux-3.1-video': readonly ['image', 'video']
+  'bytedance/seedance-2.0': readonly ['image', 'video']
+  'bytedance/seedance-2.0-fast': readonly ['image', 'video']
+  'bytedance/seedance-2.0-mini': readonly ['image', 'video']
+  'bytedance/seedance-2.5': readonly ['image', 'video']
+  'bytedance/seedance-2.5-flash': readonly ['image', 'video']
+  'bytedance/seedance-v1.0-pro': readonly ['image']
+  'bytedance/seedance-v1.0-pro-fast': readonly ['image']
+  'google/veo-3.1-fast-generate-001': readonly ['image', 'video']
+  'google/veo-3.1-generate-001': readonly ['image', 'video']
+  'google/veo-3.1-lite-generate-001': readonly ['image', 'video']
+  'heygen/heygen-video-1': readonly ['image', 'video']
+  'klingai/kling-v2.5-turbo-i2v': readonly ['image']
+  'klingai/kling-v2.5-turbo-t2v': readonly []
+  'klingai/kling-v2.6-i2v': readonly ['image']
+  'klingai/kling-v2.6-motion-control': readonly ['image', 'video']
+  'klingai/kling-v2.6-t2v': readonly []
+  'klingai/kling-v3.0-i2v': readonly ['image']
+  'klingai/kling-v3.0-motion-control': readonly ['image', 'video']
+  'klingai/kling-v3.0-t2v': readonly []
+  'minimax/minimax-h3': readonly ['image', 'video']
+  'minimax/minimax-h3-max': readonly ['image']
+  'spacexai/grok-imagine-video': readonly ['image', 'video']
+  'spacexai/grok-imagine-video-1.5': readonly ['image']
+  'spacexai/grok-imagine-video-1.5-lite': readonly ['image']
+  'topaz/proteus': readonly ['video']
+  'topaz/starlight-precise-2.6': readonly ['video']
+}
+
+/**
+ * Runtime map from video model id to its clip lengths in seconds, for
+ * `availableDurations()`. An empty array means the catalog lists none.
+ */
+export const VERCEL_GATEWAY_VIDEO_DURATIONS: Readonly<
+  Record<VercelGatewayVideoModel, ReadonlyArray<number>>
+> = {
+  'alibaba/happywan': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+    42, 43, 44, 45,
+  ],
+  'alibaba/happywan-prime': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+    42, 43, 44, 45,
+  ],
+  'alibaba/wan-v2.5-t2v-preview': [5, 10],
+  'alibaba/wan-v2.6-i2v': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'alibaba/wan-v2.6-i2v-flash': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'alibaba/wan-v2.6-r2v': [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  'alibaba/wan-v2.6-r2v-flash': [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  'alibaba/wan-v2.6-t2v': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'alibaba/wan-v2.7-r2v': [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  'alibaba/wan-v2.7-t2v': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'alibaba/wan-v3.0-video': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30,
+  ],
+  'alibaba/wan-v3.0-video-prime': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30,
+  ],
+  'bfl/flux-3-video': [
+    5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  ],
+  'bfl/flux-3.1-video': [
+    5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  ],
+  'bytedance/seedance-2.0': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'bytedance/seedance-2.0-fast': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'bytedance/seedance-2.0-mini': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'bytedance/seedance-2.5': [
+    4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'bytedance/seedance-2.5-flash': [
+    4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'bytedance/seedance-v1.0-pro': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  'bytedance/seedance-v1.0-pro-fast': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  'google/veo-3.1-fast-generate-001': [4, 6, 8],
+  'google/veo-3.1-generate-001': [4, 6, 8],
+  'google/veo-3.1-lite-generate-001': [4, 6, 8],
+  'heygen/heygen-video-1': [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'klingai/kling-v2.5-turbo-i2v': [5, 10],
+  'klingai/kling-v2.5-turbo-t2v': [5, 10],
+  'klingai/kling-v2.6-i2v': [5, 10],
+  'klingai/kling-v2.6-motion-control': [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'klingai/kling-v2.6-t2v': [5, 10],
+  'klingai/kling-v3.0-i2v': [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'klingai/kling-v3.0-motion-control': [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'klingai/kling-v3.0-t2v': [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'minimax/minimax-h3': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'minimax/minimax-h3-max': [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'spacexai/grok-imagine-video': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'spacexai/grok-imagine-video-1.5': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'spacexai/grok-imagine-video-1.5-lite': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'topaz/proteus': [],
+  'topaz/starlight-precise-2.6': [],
 }
 
 export type ResolveProviderOptions<TModel extends string> =
@@ -4542,7 +5200,6 @@ const VERCEL_GATEWAY_REASONING = {
   'openai/gpt-oss-20b': EFFORT_LOW_TO_HIGH,
   'openai/gpt-oss-safeguard-120b': EFFORT_LOW_TO_HIGH,
   'openai/gpt-oss-safeguard-20b': EFFORT_LOW_TO_HIGH,
-  'openai/gpt-realtime-2.1': EFFORT_MINIMAL_TO_XHIGH,
   'openai/o1': EFFORT_LOW_TO_HIGH,
   'openai/o3-mini': EFFORT_LOW_TO_HIGH,
   'openai/o4-mini': EFFORT_LOW_TO_HIGH,
