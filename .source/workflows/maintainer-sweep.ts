@@ -33,8 +33,10 @@ export default defineWorkflow('maintainer-sweep', {
       do: (ctx) => {
         // Only a manual run can be a dry run. A schedule run always writes.
         // String() takes a boolean or the text 'true', so a dry run never writes by mistake.
+        // ctx.event uses GitHub event names: a manual start is `workflow_dispatch`.
         const dryRun =
-          ctx.event === 'manual' && String(ctx.inputs.dry_run) === 'true'
+          (ctx.event === 'manual' || ctx.event === 'workflow_dispatch') &&
+          String(ctx.inputs.dry_run) === 'true'
         return ctx.sh`DRY_RUN=${dryRun ? '1' : ''} node scripts/maintainer/sweep.ts`
       },
     },
