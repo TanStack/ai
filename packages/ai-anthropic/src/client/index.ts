@@ -356,8 +356,12 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
         ? 'true'
         : undefined,
       // The SDK ignores an `apiKey` that is not a string.
-      'x-api-key': typeof apiKey === 'string' ? apiKey : undefined,
-      authorization: authToken == null ? undefined : `Bearer ${authToken}`,
+      authorization:
+        typeof apiKey === 'string'
+          ? `Bearer ${apiKey}`
+          : authToken == null
+            ? undefined
+            : `Bearer ${authToken}`,
     },
     customHeadersFromEnv(),
     options.defaultHeaders,

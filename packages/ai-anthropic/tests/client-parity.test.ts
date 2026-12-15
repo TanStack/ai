@@ -200,10 +200,11 @@ describe('client parity with the Anthropic SDK', () => {
         'anthropic-beta': 'files-api-2025-04-14,context-1m-2025-08-07',
         'anthropic-version': '2026-10-21',
         'anthropic-workspace-id': 'wrk_1',
-        'x-api-key': 'test-key',
+        authorization: 'Bearer test-key',
         'x-trace': 't1',
       },
     })
+    expect(ours!.requests[0]!.headers).not.toHaveProperty('x-api-key')
     expect(ours!.result).toEqual({ value: message })
   })
 
@@ -389,34 +390,17 @@ describe('client parity with the Anthropic SDK', () => {
     })
   })
 
-  it('refuses the same empty credential before any request', async () => {
-    const [sdk, ours] = await onBoth(
+  it('sends the same request for an empty apiKey', async () => {
+    const [, ours] = await onBoth(
       { apiKey: '', authToken: null },
       replyJSON(message),
       (client) => create(client, {}),
     )
-    expect(ours).toEqual(sdk)
-    expect(ours!.requests).toHaveLength(0)
-  })
-
-  it('throws CredentialsError when only x-api-key is omitted', async () => {
-    const { fetch, requests } = recordingFetch(replyJSON(message))
-    const result = await create(
-      createAnthropicClient({
-        apiKey: '',
-        authToken: null,
-        defaultHeaders: { 'x-api-key': null },
-        fetch,
-      }),
-      {},
-    ).then(
-      (value) => ({ value }),
-      (error: unknown) => ({ error: describeError(error) }),
-    )
-    expect(result).toMatchObject({
-      error: { class: 'CredentialsError' },
+    expect(ours!.requests).toHaveLength(1)
+    expect(ours!.requests[0]!.headers).toMatchObject({
+      authorization: 'Bearer',
     })
-    expect(requests).toHaveLength(0)
+    expect(ours!.requests[0]!.headers).not.toHaveProperty('x-api-key')
   })
 })
 
