@@ -342,6 +342,25 @@ describe('collectSnapshot', () => {
     expect(pr.deletions).toBeNull()
   })
 
+  it('does not treat a truncated diff as complete', async () => {
+    const pull = pullItem(10)
+    const pr = await collectOnePull(
+      pull,
+      {
+        files: [{ path: 'src/a.ts', additions: 2, deletions: 1 }],
+      },
+      {
+        [`${REPO}/pulls/10/files`]: {
+          files: [{ path: 'src/a.ts', additions: 2, deletions: 1 }],
+          truncated: true,
+        },
+      },
+    )
+
+    expect(pr.additions).toBeNull()
+    expect(pr.deletions).toBeNull()
+  })
+
   it.each([
     {
       name: 'a later approval replaces the same reviewer’s change request',

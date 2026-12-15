@@ -290,8 +290,12 @@ export async function collectSnapshot(
 
   async function fetchFiles(number: number) {
     const path = `${base}/pulls/${number}/files`
-    const response = (await client.rest('GET', path)) as SourcePullFiles
-    // Keep null distinct from []: a missing diff is not a 0-line change.
+    const response = (await client.rest('GET', path)) as SourcePullFiles & {
+      truncated?: boolean
+      tooLarge?: boolean
+    }
+    // Keep null distinct from []: a missing or truncated diff is not a complete change.
+    if (response.truncated === true || response.tooLarge === true) return null
     return response.files
   }
 

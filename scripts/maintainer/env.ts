@@ -1,11 +1,12 @@
 /** Shared entry-point plumbing: token and forge resolution, step-summary output. */
 
-import { exec } from 'node:child_process'
+import { exec, execFile } from 'node:child_process'
 import { appendFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import type { ToolsetConfig } from './types.ts'
 
 const execAsync = promisify(exec)
+const execFileAsync = promisify(execFile)
 
 /**
  * Find the Source token: `SOURCE_MAINTAINER_TOKEN`, then `TSS_TOKEN`, then the
@@ -26,6 +27,25 @@ export async function resolveToken() {
   }
   throw new Error(
     'No TanStack Source token: set SOURCE_MAINTAINER_TOKEN or TSS_TOKEN, or log in to the src CLI (`src auth login`).',
+  )
+}
+
+/**
+ * Find a GitHub token: `GITHUB_TOKEN`, then `GH_TOKEN`, then the token of the
+ * `gh` CLI login. Never logs the token.
+ */
+export async function resolveGitHubToken() {
+  const fromEnv = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN
+  if (fromEnv) return fromEnv
+  try {
+    const { stdout } = await execFileAsync('gh', ['auth', 'token'])
+    const token = stdout.trim()
+    if (token) return token
+  } catch {
+    // fall through to the error below
+  }
+  throw new Error(
+    'No GitHub token: set GITHUB_TOKEN, or authenticate the gh CLI (`gh auth login`).',
   )
 }
 
