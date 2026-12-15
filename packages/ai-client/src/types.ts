@@ -305,6 +305,8 @@ export interface ChatInterruptState<
 > {
   readonly interrupts: BoundInterrupts<TTools, TInterrupts>
   readonly interruptErrors: ReadonlyArray<BatchInterruptError>
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  readonly hasPendingInterrupts: boolean
   readonly resuming: boolean
 }
 

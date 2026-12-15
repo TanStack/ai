@@ -196,6 +196,8 @@ interface BaseInjectChatResult<
   interruptErrors: Signal<
     ChatInterruptState<TTools, TInterrupts>['interruptErrors']
   >
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  hasPendingInterrupts: Signal<boolean>
   /** Whether the client is submitting an interrupt batch. */
   resuming: Signal<boolean>
   resolveInterrupts: {
