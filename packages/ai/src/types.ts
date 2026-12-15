@@ -781,8 +781,12 @@ export interface TanStackMessageMetadata {
    * `'text'` on a tool result whose tool returned a string. Its content is
    * then that string, not JSON, so a reader keeps `'42'` as `'42'`. A result
    * without it is JSON text, or plain text that does not parse.
+   *
+   * `'approval'` on the reply the approval flow writes for an approved tool
+   * that has not run yet: the content is that reply, not a tool output.
+   * Readers trust this mark, never a `pendingExecution` key in the content.
    */
-  toolResultKind?: 'text'
+  toolResultKind?: 'text' | 'approval'
   structuredOutput?: {
     status?: 'streaming' | 'complete' | 'error'
     partial?: unknown

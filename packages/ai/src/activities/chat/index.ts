@@ -57,6 +57,7 @@ import { restorePublicUsage } from '../../utilities/restore-inbound-chunk'
 import type { AdapterYieldChunk } from '../../utilities/adapter-yield-chunk'
 import type { ChatResult } from '../../stream-to-response.js'
 import {
+  isApprovalReply,
   normalizeToolResult,
   parseToolOutput,
   textToolResultMark,
@@ -4051,24 +4052,17 @@ class TextEngine<
       // Check for ModelMessage format (role: 'tool' messages contain tool results)
       // This handles results sent back from the client after executing client-side tools
       if (message.role === 'tool' && message.toolCallId) {
+        // Skip approval replies. They are NOT real client tool results:
+        // uiMessageToModelMessages writes them for approved-but-not-yet-executed
+        // tools. Treating them as results would prevent the server from
+        // requesting actual client-side execution after approval (#225).
+        if (isApprovalReply(message)) continue
         // Parse content back to original output (was stringified by
         // uiMessageToModelMessages). Multimodal results carry an
         // Array<ContentPart> directly — pass it through without parsing.
         const output: unknown = Array.isArray(message.content)
           ? message.content
           : parseToolOutput(message.content as string, message.metadata)
-        // Skip approval response messages (they have pendingExecution marker)
-        // These are NOT real client tool results — they are synthetic tool messages
-        // created by uiMessageToModelMessages for approved-but-not-yet-executed tools.
-        // Treating them as results would prevent the server from requesting actual
-        // client-side execution after approval (see GitHub issue #225).
-        if (
-          output &&
-          typeof output === 'object' &&
-          (output as any).pendingExecution === true
-        ) {
-          continue
-        }
         clientToolResults.set(message.toolCallId, output)
       }
     }
@@ -4810,18 +4804,12 @@ class TextEngine<
       // both messages — and since the Anthropic adapter dedupes tool_result
       // blocks by tool_use_id keeping the first match, the placeholder wins
       // and the real result is dropped (see issue #532).
-      const placeholderIdx = this.messages.findIndex((m) => {
-        if (m.role !== 'tool' || m.toolCallId !== result.toolCallId) {
-          return false
-        }
-        if (typeof m.content !== 'string') return false
-        const parsed = parseToolOutput(m.content, m.metadata)
-        return (
-          typeof parsed === 'object' &&
-          parsed !== null &&
-          (parsed as { pendingExecution?: unknown }).pendingExecution === true
-        )
-      })
+      const placeholderIdx = this.messages.findIndex(
+        (m) =>
+          m.role === 'tool' &&
+          m.toolCallId === result.toolCallId &&
+          isApprovalReply(m),
+      )
       const isDeniedResult = result.outcome === 'denied'
       const existingToolResultIdx =
         isDeniedResult || replaceExisting
@@ -4836,7 +4824,7 @@ class TextEngine<
 
       // Only a denied result or `replaceExisting` (the cut calls of an answer
       // at the output limit) keeps the old message's fields. A replaced
-      // pendingExecution placeholder must not leak into the real result.
+      // approval-reply placeholder must not leak into the real result.
       const existingToolMessage =
         existingToolResultIdx >= 0
           ? this.messages[existingToolResultIdx]
@@ -4905,32 +4893,18 @@ class TextEngine<
   }
 
   private getPendingToolCallsFromMessages(): Array<ToolCall> {
-    // Build a set of completed tool IDs, but exclude tools with pendingExecution marker
-    // (these are approved tools that still need to execute)
+    // Completed tool IDs. An approval reply is not a result: that approved
+    // tool still needs to execute.
     const completedToolIds = new Set<string>()
 
     for (const message of this.messages) {
-      if (message.role === 'tool' && message.toolCallId) {
-        // Check if this is an approval response with pendingExecution marker
-        let hasPendingExecution = false
-        if (typeof message.content === 'string') {
-          const parsed = parseToolOutput(message.content, message.metadata)
-          if (
-            typeof parsed === 'object' &&
-            parsed !== null &&
-            (parsed as { pendingExecution?: unknown }).pendingExecution === true
-          ) {
-            hasPendingExecution = true
-          }
-        }
-
-        // Only mark as complete if NOT pending execution
-        if (
-          !hasPendingExecution &&
-          !this.resumeDeniedToolResults.has(message.toolCallId)
-        ) {
-          completedToolIds.add(message.toolCallId)
-        }
+      if (
+        message.role === 'tool' &&
+        message.toolCallId &&
+        !isApprovalReply(message) &&
+        !this.resumeDeniedToolResults.has(message.toolCallId)
+      ) {
+        completedToolIds.add(message.toolCallId)
       }
     }
 

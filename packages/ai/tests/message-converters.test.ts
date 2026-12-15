@@ -99,7 +99,7 @@ describe('Message Converters', () => {
       ])
     })
 
-    it('should convert multiple text parts to single string', () => {
+    it('keeps multiple user text parts as parts', () => {
       const uiMessage: UIMessage = {
         id: 'msg-1',
         role: 'user',
@@ -115,7 +115,10 @@ describe('Message Converters', () => {
         {
           id: 'msg-1',
           role: 'user',
-          content: 'Hello world!',
+          content: [
+            { type: 'text', content: 'Hello ' },
+            { type: 'text', content: 'world!' },
+          ],
         },
       ])
     })
@@ -1494,6 +1497,74 @@ describe('Message Converters', () => {
   })
 
   describe('modelMessagesToUIMessages', () => {
+    const callThen = (tool: ModelMessage) =>
+      modelMessagesToUIMessages([
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: null,
+          toolCalls: [
+            {
+              id: 'call_1',
+              type: 'function',
+              function: { name: 'act', arguments: '{}' },
+            },
+          ],
+        },
+        tool,
+      ])[0]?.parts
+
+    it('restores an approval reply as an approved call that has not run', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{}',
+        metadata: { tanstack: { toolResultKind: 'approval' } },
+      })
+
+      expect(parts).toEqual([
+        {
+          type: 'tool-call',
+          id: 'call_1',
+          name: 'act',
+          arguments: '{}',
+          input: {},
+          state: 'approval-responded',
+          approval: {
+            id: 'approval_call_1',
+            needsApproval: true,
+            approved: true,
+          },
+        },
+      ])
+    })
+
+    it('keeps a tool value with pendingExecution as the output', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{"pendingExecution":true}',
+      })
+
+      expect(parts).toEqual([
+        {
+          type: 'tool-call',
+          id: 'call_1',
+          name: 'act',
+          arguments: '{}',
+          input: {},
+          state: 'complete',
+          output: { pendingExecution: true },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'call_1',
+          content: '{"pendingExecution":true}',
+          state: 'complete',
+        },
+      ])
+    })
+
     it('drops an assistant answer that is only whitespace', () => {
       const reloaded = modelMessagesToUIMessages([
         { role: 'user', content: 'hi' },
@@ -2628,6 +2699,9 @@ describe('Message Converters', () => {
       const content = JSON.parse(toolMsg!.content as string)
       expect(content.approved).toBe(true)
       expect(content.pendingExecution).toBe(true)
+      expect(toolMsg!.metadata).toEqual({
+        tanstack: { toolResultKind: 'approval' },
+      })
     })
 
     it('should emit concrete output instead of pendingExecution when tool-call has both output and approval', () => {

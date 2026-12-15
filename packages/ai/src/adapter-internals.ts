@@ -101,3 +101,4 @@ export type {
   ReplayMessages,
   ReplayToolIdRule,
 } from './utilities/replay-messages'
+export { isApprovalReply } from './utilities/tool-result'

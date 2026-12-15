@@ -2,8 +2,9 @@
  * This oracle owns the promise that a reloaded chat is the chat the user saw
  * live: `modelMessagesToUIMessages` over the transcript the server stores
  * gives the same `UIMessage[]` that `StreamProcessor` built from the stream,
- * and each tool-call part's `output` is the value the tool returned. It owns
- * the reload in `messages.ts` and the tool-output paths in `processor.ts`.
+ * each tool-call part's `output` is the value the tool returned, and each
+ * MCP Apps widget shows once. It owns the reload in `messages.ts` and the
+ * tool-output and ui-resource paths in `processor.ts`.
  *
  * ```ts
  * // a tool returns '42'
@@ -12,6 +13,9 @@
  * part.output                                   // → '42' (after reload)
  * modelMessagesToUIMessages(convertMessagesToModelMessages(reloaded)) // → reloaded
  * modelMessagesToUIMessages(transcript)         // → returns, never throws
+ * ctx.emitCustomEvent('ui-resource', value)     // → one part per key; none when malformed
+ * modelMessagesToUIMessages(withJunkUiResources) // → only the valid stored parts
+ * processor.processChunk(foreignUiResource)        // → on the owner, else the active message, once per key
  * ```
  *
  * Why does a tool that returns the string `'42'` show the number `42`? The
@@ -20,7 +24,8 @@
  * `'42'` and the number `42` as the same text. A reader that parses the
  * content as JSON cannot tell them apart, so every string result that is
  * also JSON text (`'42'`, `'true'`, `'null'`, `'"x"'`, `'[1]'`, `'{"a":1}'`)
- * changes type.
+ * changes type. A tool value with `pendingExecution: true` is the same trap:
+ * it is a normal output, not an approval reply.
  *
  * Three moving parts make the promise hard. The live chat is built from
  * events by `StreamProcessor`. The transcript is the server's own
@@ -30,43 +35,60 @@
  * on the next request. The reload is `modelMessagesToUIMessages` over that
  * transcript.
  *
- * Reload equals live: for every `chat()` run (thinking, text, server tools
- * that succeed or throw, over one to three model calls, optionally ending in
- * client tool calls that the client answers), the reload equals the live
- * chat. `ModelMessage.id` documents that "a hydrated message keeps the same
+ * Reload equals live: for every `chat()` run (text or multimodal user
+ * content, thinking, text, server tools that succeed or throw and emit
+ * ui-resources, over one to three model calls, optionally ending in client
+ * tool calls that the client answers), the reload equals the live chat.
+ * `ModelMessage.id` documents that "a hydrated message keeps the same
  * identity as its live stream"; the whole message is decision by Alem Tuzlak
  * (GitHub AlemTuzlak), 2026-11-12. The comparison leaves out `createdAt`,
  * and these live-only hints, by the same decision: `metadata.tanstack.model`
  * and `metadata.tanstack.index` on tool-call parts, `metadata.tanstack.index`
  * on assistant messages, and `metadata.tanstack.state: 'output-error'` on a
- * failed tool result. A thinking part has no `stepId`: it was a streaming
- * key, now kept inside the processor (decision by Alem Tuzlak, GitHub
- * AlemTuzlak, 2026-11-13). Tool output keeps its value and type: for
- * every JSON value a tool returns, `part.output` deep-equals it, live and
- * after reload, for server and client tools (`docs/tools/client-tools.md`,
- * "typed `part.input` and `part.output`"). A string result stays a string,
- * also when it is JSON text: `chat()` does not parse it (decision by Alem
- * Tuzlak, GitHub AlemTuzlak, 2026-11-13). A second reload changes nothing.
- * The reload never throws on a transcript that `chat()` wrote.
+ * failed tool result. A thinking part has no `stepId` (decision, 2026-11-13).
+ * Parts are the source of truth: `metadata.tanstack.uiResources` and
+ * `.structuredOutput` do not stay on a message once they are parts
+ * (decision, 2026-12-15). Tool output keeps its value and type: for every
+ * JSON value a tool returns, ContentPart arrays included, `part.output`
+ * deep-equals it, live, in the chat shown when the result arrives, and after
+ * reload, for server and client tools (`docs/tools/client-tools.md`, "typed
+ * `part.input` and `part.output`"; decisions 2026-11-13 and 2026-12-15). A
+ * second reload changes nothing. The reload never throws on a transcript
+ * that `chat()` wrote. A ui-resource emission shows as one part per key
+ * (tool call id, tool name, uri) when it has the `UIResourcePart` shape of
+ * `docs/mcp/apps.md`, and never when it is malformed, live and after reload.
+ * Stored junk in `uiResources` (a transcript `chat()` did not write) gives
+ * only the valid parts, leaves the rest of the chat, and never throws
+ * (decisions by Alem Tuzlak, GitHub AlemTuzlak, 2026-12-15). On a foreign
+ * AG-UI stream, where nothing stamps or maps the tool call id, a ui-resource
+ * attaches to the message that owns its tool call, else to the active
+ * assistant message, once per key; with no message it is dropped with a
+ * warning (decision, 2026-12-15).
  *
- * The model reads the planned tool values from the plan: they are the
- * expected outputs. Reload equality and the second reload are relations
- * between two production results, so the check compares them; calibrations
- * show each one rejects a changed chat. The driver runs the real `chat()`
- * with `fakeText`, wrapped to act as the OpenAI, Anthropic and Gemini
- * adapters do: `parentMessageId` on `TOOL_CALL_START` (without it, client
- * and server each mint an id for a turn with no text), and a new message id
- * for each model call (fakeText reuses `${runId}-text` within one run). Constructed histories
- * reach a JSON-text string result on both tool paths, a throwing tool, a
- * turn with no text, thinking, and two server rounds.
+ * The model reads the plan: the planned tool values are the expected
+ * outputs, and the valid emissions, first per key, are the expected parts.
+ * Reload equality, the second reload and the junk reload are relations
+ * between production results; calibrations show each one rejects a changed
+ * chat. The driver runs the real `chat()` with `fakeText`, wrapped to act as
+ * the OpenAI, Anthropic and Gemini adapters do: `parentMessageId` on
+ * `TOOL_CALL_START`, and a new message id for each model call. The wrapper
+ * also sends a thinking signature, a redacted thinking block, and text after
+ * the tool calls (so `chat()` stores a block order). A run that ends on
+ * client calls ends with a `MESSAGES_SNAPSHOT`, so the live chat then comes
+ * from the snapshot path; a plain answer keeps a live chat built from events
+ * alone. Observations keep keys whose value is `undefined`. Constructed
+ * histories reach each state in `STATES`, each malformed emission and each
+ * kind of stored junk.
  *
  * Limits: the HTTP wire between client and server (`uiMessagesToWire`,
  * `chatParamsFromRequest`) is not exercised; the transcript goes in
  * process. Tool values are JSON values without `-0`, since JSON has no
- * `-0` (decision by Alem Tuzlak, GitHub AlemTuzlak, 2026-11-12); content-part arrays (multimodal results), approvals, subagents and
- * `RUN_ERROR` runs are not generated. Warnings are not observed. `Date` is
- * frozen during a run, so every `createdAt` is the same instant: the second
- * reload compares it, but no history has two different times.
+ * `-0` (decision, 2026-11-12), and not the exact approval reply object,
+ * which an unmarked row reads as a reply (decision, 2026-12-15). Approvals,
+ * subagents, structured-output endings and `RUN_ERROR` runs are not
+ * generated. Stored junk goes into the assistant row of the first server
+ * call only. Warnings are counted only on foreign streams.
+ * `Date` is frozen during a run, so every `createdAt` is the same instant.
  */
 import fc from 'fast-check'
 import { vi } from 'vitest'
@@ -80,7 +102,16 @@ import {
 import { StreamProcessor } from '../src/activities/chat/stream/processor'
 import { fakeText } from '../src/testing'
 import type { FakeResponse } from '../src/testing'
-import type { ModelMessage, Tool } from '../src/types'
+import { EventType } from '../src/types'
+import type {
+  ContentPart,
+  ModelMessage,
+  Tool,
+  StreamChunk,
+  ToolExecutionContext,
+  UIMessage,
+} from '../src/types'
+import { REDACTED_THINKING_ID_PREFIX } from '../src/utilities/reasoning-encrypted-value'
 
 // ---------------------------------------------------------------------------
 // Histories
@@ -88,23 +119,75 @@ import type { ModelMessage, Tool } from '../src/types'
 
 type Json = fc.JsonValue
 
+/** How an emitted ui-resource value misses the `UIResourcePart` shape. */
+const BROKEN = [
+  'no mimeType',
+  'number uri',
+  'no toolName',
+  'null resource',
+  'array resource',
+  'other type',
+] as const
+type Broken = (typeof BROKEN)[number]
+/** One `ctx.emitCustomEvent('ui-resource', value)` call of a server tool. */
+interface Emission {
+  uri: string
+  toolName: string
+  /** The value also carries `serverId` and `meta`. */
+  extra: boolean
+  broken: Broken | null
+}
 interface ServerCall {
   /** The tool throws instead of returning `value`. */
   fails: boolean
   input: { [k: string]: Json }
   value: Json
+  /** What the tool passes to `context.setResultMetadata` before it returns
+   * or throws. */
+  meta: { [k: string]: Json } | null
+  /** The ui-resources the tool emits before it returns or throws. */
+  emits: Array<Emission>
+}
+/** An entry of a stored `uiResources` list that `chat()` did not write. */
+const JUNK_KINDS = [
+  'valid',
+  'null',
+  'string',
+  'array',
+  'no type',
+  'other type',
+  'number toolCallId',
+  'number toolName',
+  'null resource',
+  'array resource',
+  'number uri',
+  'no mimeType',
+] as const
+type JunkKind = (typeof JUNK_KINDS)[number]
+interface Junk {
+  /** The stored `uiResources`: entries added after the stored ones, or a
+   * value that is not an array and replaces them. */
+  stored: Array<{ kind: JunkKind; uri: string }> | 'notarray' | 7
 }
 interface ClientCall {
   input: { [k: string]: Json }
   value: Json
 }
-interface Round {
+/** The blocks of one model call, besides its tool calls. */
+interface Blocks {
   thinking: string | null
+  /** The provider's signature for the thinking block. */
+  signature: string | null
+  /** The data of a redacted thinking block, sent before any thinking. */
+  redacted: string | null
   text: string | null
+  /** Text the model sends after its tool calls, in the same message. */
+  after: string | null
+}
+interface Round extends Blocks {
   calls: Array<ServerCall>
 }
-interface Ending {
-  thinking: string | null
+interface Ending extends Blocks {
   /** Required when there are no client calls: the run ends with an answer. */
   text: string | null
   /** Client tool calls the run ends on. */
@@ -114,9 +197,25 @@ interface Ending {
   answered: boolean
 }
 interface History {
+  /** The user's message: text, or text and media parts. */
+  user: string | Array<UserPart>
   rounds: Array<Round>
   ending: Ending
+  /** Junk written into the stored `uiResources` of the assistant row that
+   * owns the first server call, for a second reload. */
+  junk: Junk | null
+  /** A foreign AG-UI stream, fed to its own StreamProcessor. */
+  foreign: Array<ForeignStep>
 }
+/**
+ * One step of a foreign AG-UI stream (a server that is not `chat()`): a new
+ * assistant message `a<n>` that may own tool call `c<n>`, or a ui-resource
+ * event that names its own tool call id. `c0` and `c1` are mapped once
+ * message 0 or 1 owns them; `f1` and `f2` are never mapped.
+ */
+type ForeignStep =
+  | { kind: 'message'; call: boolean }
+  | { kind: 'ui'; toolCallId: string; uri: string; broken: Broken | null }
 
 const hasNegativeZero = (value: unknown): boolean =>
   Object.is(value, -0) ||
@@ -162,10 +261,75 @@ const jsonTextString = jsonValue.map(
   },
 )
 
+// Text and media parts with url and data sources: a multimodal user message,
+// or a tool result that is a ContentPart array.
+const TEXT_PART = { type: 'text', content: 'look' } satisfies ContentPart
+const IMAGE_URL = {
+  type: 'image',
+  source: { type: 'url', value: 'https://example.com/a.png' },
+} satisfies ContentPart
+const IMAGE_DATA = {
+  type: 'image',
+  source: { type: 'data', value: 'aGk=', mimeType: 'image/png' },
+} satisfies ContentPart
+const AUDIO_DATA = {
+  type: 'audio',
+  source: { type: 'data', value: 'aGk=', mimeType: 'audio/wav' },
+} satisfies ContentPart
+const DOCUMENT_URL = {
+  type: 'document',
+  source: {
+    type: 'url',
+    value: 'https://example.com/a.pdf',
+    mimeType: 'application/pdf',
+  },
+} satisfies ContentPart
+type UserPart =
+  | typeof TEXT_PART
+  | typeof IMAGE_URL
+  | typeof IMAGE_DATA
+  | typeof AUDIO_DATA
+  | typeof DOCUMENT_URL
+const contentParts = fc.array(
+  fc.constantFrom<UserPart>(
+    TEXT_PART,
+    IMAGE_URL,
+    IMAGE_DATA,
+    AUDIO_DATA,
+    DOCUMENT_URL,
+  ),
+  { minLength: 1, maxLength: 3 },
+)
+
 const toolValue: fc.Arbitrary<Json> = fc.oneof(
   jsonTextString,
   fc.string({ unit: 'binary', maxLength: 12 }),
   jsonValue,
+  contentParts,
+)
+const emission: fc.Arbitrary<Emission> = fc.record({
+  uri: fc.constantFrom('ui://a', 'ui://b'),
+  toolName: fc.constantFrom('w', 'v'),
+  extra: fc.boolean(),
+  broken: fc.oneof(
+    { arbitrary: fc.constant(null), weight: 3 },
+    { arbitrary: fc.constantFrom(...BROKEN), weight: 1 },
+  ),
+})
+const junk: fc.Arbitrary<Junk | null> = fc.option(
+  fc.record({
+    stored: fc.oneof(
+      fc.array(
+        fc.record({
+          kind: fc.constantFrom(...JUNK_KINDS),
+          uri: fc.constantFrom('ui://a', 'ui://b'),
+        }),
+        { minLength: 1, maxLength: 6 },
+      ),
+      fc.constantFrom('notarray' as const, 7 as const),
+    ),
+  }),
+  { nil: null },
 )
 const toolInput = fc.dictionary(
   fc.string({ unit: 'binary', maxLength: 4 }),
@@ -174,27 +338,50 @@ const toolInput = fc.dictionary(
 )
 const words = fc.string({ unit: 'grapheme', minLength: 1, maxLength: 8 })
 const maybeWords = fc.option(words, { nil: null })
+// Whitespace-only text: some models (Gemini) answer only a newline.
+const blank = fc.constantFrom(' ', '\n', ' \n')
+const text = fc.oneof(words, blank)
+const maybeText = fc.option(text, { nil: null })
+const resultMeta = fc.option(
+  fc.dictionary(fc.string({ unit: 'binary', maxLength: 4 }), jsonValue, {
+    minKeys: 1,
+    maxKeys: 2,
+  }),
+  { nil: null },
+)
 
-const round: fc.Arbitrary<Round> = fc.record({
+const blocks = {
   thinking: maybeWords,
-  text: maybeWords,
+  signature: maybeWords,
+  redacted: maybeWords,
+  after: maybeText,
+}
+const round: fc.Arbitrary<Round> = fc.record({
+  ...blocks,
+  text: maybeText,
   calls: fc.array(
-    fc.record({ fails: fc.boolean(), input: toolInput, value: toolValue }),
+    fc.record({
+      fails: fc.boolean(),
+      input: toolInput,
+      value: toolValue,
+      meta: resultMeta,
+      emits: fc.array(emission, { maxLength: 3 }),
+    }),
     { minLength: 1, maxLength: 2 },
   ),
 })
 const ending: fc.Arbitrary<Ending> = fc.oneof(
   fc.record({
-    thinking: maybeWords,
-    text: words,
+    ...blocks,
+    text,
     clientCalls: fc.array(fc.record({ input: toolInput, value: toolValue }), {
       maxLength: 0,
     }),
     answered: fc.constant(true),
   }),
   fc.record({
-    thinking: maybeWords,
-    text: maybeWords,
+    ...blocks,
+    text: maybeText,
     clientCalls: fc.array(fc.record({ input: toolInput, value: toolValue }), {
       minLength: 1,
       maxLength: 2,
@@ -202,9 +389,24 @@ const ending: fc.Arbitrary<Ending> = fc.oneof(
     answered: fc.boolean(),
   }),
 )
+const foreignStep: fc.Arbitrary<ForeignStep> = fc.oneof(
+  fc.record({ kind: fc.constant('message' as const), call: fc.boolean() }),
+  fc.record({
+    kind: fc.constant('ui' as const),
+    toolCallId: fc.constantFrom('c0', 'c1', 'f1', 'f2'),
+    uri: fc.constantFrom('ui://a', 'ui://b'),
+    broken: fc.oneof(
+      { arbitrary: fc.constant(null), weight: 3 },
+      { arbitrary: fc.constantFrom(...BROKEN), weight: 1 },
+    ),
+  }),
+)
 const history: fc.Arbitrary<History> = fc.record({
+  user: fc.oneof(text, contentParts),
   rounds: fc.array(round, { maxLength: 2 }),
   ending,
+  junk,
+  foreign: fc.array(foreignStep, { maxLength: 8 }),
 })
 
 const serverCallId = (r: number, i: number) => `call-${r}-${i}`
@@ -229,10 +431,93 @@ const STATES = [
   'thinking',
   'two server rounds',
   'client call waits at reload',
+  'answer without client calls',
+  'object output',
+  'result metadata',
+  'signed thinking',
+  'redacted thinking',
+  'text after tool calls',
+  'blank answer',
+  'blank user message',
+  'object output with pendingExecution true',
+  'multimodal user message',
+  'content-part result from a server tool',
+  'content-part answer from a client tool',
+  'valid ui-resource emission',
+  'repeated ui-resource key',
+  'malformed ui-resource emission',
+  'junk entries in stored uiResources',
+  'stored uiResources not an array',
+  'foreign ui-resource on the active message',
+  'foreign ui-resource with no message',
+  'owned ui-resource while another message is active',
 ] as const
+const isObject = (value: Json): value is { [k: string]: Json } =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+const MEDIA: ReadonlyArray<Json> = [
+  TEXT_PART,
+  IMAGE_URL,
+  IMAGE_DATA,
+  AUDIO_DATA,
+  DOCUMENT_URL,
+]
+const isContentParts = (value: Json) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every((part) => MEDIA.includes(part))
+const emissionKey = (e: Emission) => `${e.toolName}\0${e.uri}`
 function reachedStates(plan: History): Array<string> {
   const served = plan.rounds.flatMap((r) => r.calls)
+  const emitted = served.map((c) => c.emits.filter((e) => e.broken === null))
+  const stored = plan.rounds.length > 0 ? plan.junk?.stored : undefined
+  const steps: Array<Blocks & { calls: Array<unknown> }> = [
+    ...plan.rounds,
+    { ...plan.ending, calls: plan.ending.clientCalls },
+  ]
+  const end = plan.ending
   const states: Array<string> = []
+  if (end.clientCalls.length === 0) states.push(STATES[7])
+  if (served.some((c) => !c.fails && isObject(c.value))) states.push(STATES[8])
+  if (served.some((c) => c.meta !== null)) states.push(STATES[9])
+  if (steps.some((s) => s.thinking !== null && s.signature !== null))
+    states.push(STATES[10])
+  if (steps.some((s) => s.redacted !== null)) states.push(STATES[11])
+  if (steps.some((s) => s.after !== null && s.calls.length > 0))
+    states.push(STATES[12])
+  if (
+    end.clientCalls.length === 0 &&
+    end.thinking === null &&
+    end.redacted === null &&
+    `${end.text}${end.after ?? ''}`.trim() === ''
+  )
+    states.push(STATES[13])
+  if (typeof plan.user === 'string' && plan.user.trim() === '')
+    states.push(STATES[14])
+  if (typeof plan.user !== 'string') states.push(STATES[16])
+  if (served.some((c) => !c.fails && isContentParts(c.value)))
+    states.push(STATES[17])
+  if (end.answered && end.clientCalls.some((c) => isContentParts(c.value)))
+    states.push(STATES[18])
+  if (emitted.some((valid) => valid.length > 0)) states.push(STATES[19])
+  if (
+    emitted.some((valid) => new Set(valid.map(emissionKey)).size < valid.length)
+  )
+    states.push(STATES[20])
+  if (served.some((c) => c.emits.some((e) => e.broken !== null)))
+    states.push(STATES[21])
+  if (Array.isArray(stored)) states.push(STATES[22])
+  if (stored !== undefined && !Array.isArray(stored)) states.push(STATES[23])
+  for (const { target, owner, active } of foreignTargets(plan.foreign)) {
+    if (target === null) states.push(STATES[25])
+    else if (owner === undefined) states.push(STATES[24])
+    else if (owner !== active) states.push(STATES[26])
+  }
+  if (
+    served.some(
+      (c) => !c.fails && isObject(c.value) && c.value.pendingExecution === true,
+    )
+  )
+    states.push(STATES[15])
   if (served.some((c) => !c.fails && isJsonText(c.value)))
     states.push(STATES[0])
   if (
@@ -246,13 +531,53 @@ function reachedStates(plan: History): Array<string> {
     states.push(STATES[4])
   if (plan.rounds.length === 2) states.push(STATES[5])
   if (!plan.ending.answered) states.push(STATES[6])
-  return states
+  return [...new Set(states)]
 }
 
-const answered: Round = {
+const noBlocks: Blocks = {
   thinking: null,
+  signature: null,
+  redacted: null,
+  text: null,
+  after: null,
+}
+const answered: Round = {
+  ...noBlocks,
   text: 'call',
-  calls: [{ fails: false, input: {}, value: '42' }],
+  calls: [{ fails: false, input: {}, value: '42', meta: null, emits: [] }],
+}
+const serve = (emits: Array<Emission>, value: Json = 'ok'): ServerCall => ({
+  fails: false,
+  input: {},
+  value,
+  meta: null,
+  emits,
+})
+const ok = (uri: string, toolName = 'w', extra = false): Emission => ({
+  uri,
+  toolName,
+  extra,
+  broken: null,
+})
+const bad = (broken: Broken): Emission => ({
+  uri: 'ui://a',
+  toolName: 'w',
+  extra: false,
+  broken,
+})
+const j = (kind: JunkKind, uri = 'ui://a') => ({ kind, uri })
+const foreignUi = (
+  toolCallId: string,
+  uri: string,
+  broken: Broken | null = null,
+): ForeignStep => ({ kind: 'ui', toolCallId, uri, broken })
+// An answer with no client calls: no MESSAGES_SNAPSHOT ends the run, so the
+// live chat is built from events alone, with no help from the reload code.
+const plainAnswer: Ending = {
+  ...noBlocks,
+  text: 'done',
+  clientCalls: [],
+  answered: true,
 }
 const constructed = [
   {
@@ -293,7 +618,12 @@ const constructed = [
     build: (g: History): History => ({
       ...g,
       rounds: [
-        { ...answered, calls: [{ fails: true, input: {}, value: null }] },
+        {
+          ...answered,
+          calls: [
+            { fails: true, input: {}, value: null, meta: null, emits: [] },
+          ],
+        },
         ...g.rounds,
       ].slice(0, 2),
     }),
@@ -322,21 +652,324 @@ const constructed = [
       rounds: [answered, { ...answered, text: 'again' }],
     }),
   },
+  {
+    name: 'tools set result metadata, then the model answers',
+    enters: [STATES[2], STATES[7], STATES[8], STATES[9]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [
+        {
+          ...answered,
+          calls: [
+            {
+              fails: false,
+              input: { q: [1] },
+              value: { pendingExecution: false, a: 'x' },
+              meta: { src: 'cache' },
+              emits: [],
+            },
+            { fails: true, input: {}, value: null, meta: { n: 1 }, emits: [] },
+          ],
+        },
+      ],
+      ending: plainAnswer,
+    }),
+  },
+  {
+    name: 'signed and redacted thinking around text after tool calls',
+    enters: [STATES[4], STATES[7], STATES[10], STATES[11], STATES[12]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [
+        {
+          ...answered,
+          thinking: 'plan',
+          signature: 'sig',
+          redacted: 'data',
+          text: 'a',
+          after: 'b',
+        },
+        { ...answered, thinking: 'more', text: null, after: 'c' },
+      ],
+      ending: { ...plainAnswer, thinking: 'hmm', signature: 's2' },
+    }),
+  },
+  {
+    name: 'the model answers a blank message with only blank text',
+    enters: [STATES[7], STATES[13], STATES[14]],
+    build: (g: History): History => ({
+      ...g,
+      user: ' ',
+      ending: { ...plainAnswer, text: '\n' },
+    }),
+  },
+  {
+    name: 'a server tool returns an object with pendingExecution true',
+    enters: [STATES[7], STATES[8], STATES[15]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [
+        {
+          ...answered,
+          calls: [
+            {
+              fails: false,
+              input: {},
+              value: { pendingExecution: true, approved: true },
+              meta: null,
+              emits: [],
+            },
+          ],
+        },
+      ],
+      ending: plainAnswer,
+    }),
+  },
+  {
+    name: 'a multimodal user message, a content-part result and answer',
+    enters: [STATES[16], STATES[17], STATES[18]],
+    build: (g: History): History => ({
+      ...g,
+      user: [TEXT_PART, IMAGE_DATA, DOCUMENT_URL],
+      rounds: [{ ...answered, calls: [serve([], [IMAGE_URL, TEXT_PART])] }],
+      ending: {
+        ...g.ending,
+        clientCalls: [{ input: {}, value: [AUDIO_DATA] }],
+        answered: true,
+      },
+    }),
+  },
+  {
+    name: 'a multimodal user message while a client call waits',
+    enters: [STATES[6], STATES[16]],
+    build: (g: History): History => ({
+      ...g,
+      user: [IMAGE_URL, TEXT_PART],
+      ending: {
+        ...g.ending,
+        clientCalls: [{ input: {}, value: 'unused' }],
+        answered: false,
+      },
+    }),
+  },
+  {
+    name: 'a user message of two text parts while a client call waits',
+    enters: [STATES[6], STATES[16]],
+    build: (g: History): History => ({
+      ...g,
+      user: [TEXT_PART, TEXT_PART],
+      ending: {
+        ...g.ending,
+        clientCalls: [{ input: {}, value: 'unused' }],
+        answered: false,
+      },
+    }),
+  },
+  {
+    name: 'tools emit valid, repeated and malformed ui-resources',
+    enters: [STATES[7], STATES[19], STATES[20], STATES[21]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [
+        {
+          ...answered,
+          calls: [
+            serve([
+              ok('ui://a'),
+              ok('ui://a', 'w', true),
+              ok('ui://b', 'w', true),
+            ]),
+            {
+              ...serve([
+                bad('no mimeType'),
+                bad('number uri'),
+                ok('ui://a', 'v'),
+              ]),
+              fails: true,
+            },
+          ],
+        },
+        {
+          ...answered,
+          calls: [
+            serve([bad('no toolName'), bad('null resource'), ok('ui://b')]),
+            serve([bad('array resource'), bad('other type'), ok('ui://b')]),
+          ],
+        },
+      ],
+      ending: plainAnswer,
+    }),
+  },
+  {
+    name: 'malformed ui-resources while a client call waits',
+    enters: [STATES[6], STATES[19], STATES[20], STATES[21]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [
+        {
+          ...answered,
+          calls: [
+            serve([ok('ui://a'), bad('no mimeType'), bad('other type')]),
+            serve([
+              bad('array resource'),
+              ok('ui://a', 'v'),
+              ok('ui://a', 'v'),
+            ]),
+          ],
+        },
+      ],
+      ending: {
+        ...g.ending,
+        clientCalls: [{ input: {}, value: 'unused' }],
+        answered: false,
+      },
+    }),
+  },
+  ...[
+    [j('valid'), j('null'), j('string'), j('array'), j('no type'), j('valid')],
+    [
+      j('other type'),
+      j('number toolCallId'),
+      j('number toolName'),
+      j('null resource'),
+    ],
+    [
+      j('array resource'),
+      j('number uri'),
+      j('no mimeType'),
+      j('valid', 'ui://b'),
+      j('valid'),
+    ],
+  ].map((stored, n) => ({
+    name: `stored uiResources hold junk entries ${n + 1}`,
+    enters: [STATES[19], STATES[22]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [{ ...answered, calls: [serve([ok('ui://a')])] }],
+      junk: { stored },
+    }),
+  })),
+  {
+    name: 'stored uiResources is not an array',
+    enters: [STATES[19], STATES[23]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [{ ...answered, calls: [serve([ok('ui://a')])] }],
+      junk: { stored: 'notarray' },
+    }),
+  },
+  {
+    name: 'a foreign stream sends ui-resources for unmapped tool calls',
+    enters: [STATES[24], STATES[25], STATES[26]],
+    build: (g: History): History => ({
+      ...g,
+      foreign: [
+        foreignUi('f1', 'ui://a'),
+        { kind: 'message', call: true },
+        foreignUi('f1', 'ui://a'),
+        foreignUi('f1', 'ui://a'),
+        { kind: 'message', call: false },
+        foreignUi('c0', 'ui://b'),
+        foreignUi('f2', 'ui://b'),
+        foreignUi('f1', 'ui://b', 'no mimeType'),
+      ],
+    }),
+  },
 ]
 
 // ---------------------------------------------------------------------------
 // Model
 // ---------------------------------------------------------------------------
 
+/** The value a tool passes to `emitCustomEvent('ui-resource', value)`. */
+function emittedValue(e: Emission): Record<string, unknown> {
+  const value = {
+    resource: { uri: e.uri, mimeType: 'text/html', text: 'x' },
+    toolName: e.toolName,
+    ...(e.extra && { serverId: 'srv', meta: { h: 1 } }),
+  }
+  switch (e.broken) {
+    case null:
+      return value
+    case 'no mimeType':
+      return { ...value, resource: { uri: e.uri } }
+    case 'number uri':
+      return { ...value, resource: { uri: 1, mimeType: 'text/html' } }
+    case 'no toolName': {
+      const { toolName: _dropped, ...rest } = value
+      return rest
+    }
+    case 'null resource':
+      return { ...value, resource: null }
+    case 'array resource':
+      return { ...value, resource: [] }
+    case 'other type':
+      return { ...value, type: 'other' }
+  }
+}
+
+const JUNK_CALL = 'junk'
+/** A stored `uiResources` entry. Only `valid` has the UIResourcePart shape. */
+function storedEntry({ kind, uri }: { kind: JunkKind; uri: string }): unknown {
+  const entry = {
+    type: 'ui-resource',
+    resource: { uri, mimeType: 'text/html' },
+    toolCallId: JUNK_CALL,
+    toolName: 'w',
+  }
+  switch (kind) {
+    case 'valid':
+      return entry
+    case 'null':
+      return null
+    case 'string':
+      return uri
+    case 'array':
+      return [entry]
+    case 'no type': {
+      const { type: _dropped, ...rest } = entry
+      return rest
+    }
+    case 'other type':
+      return { ...entry, type: 'other' }
+    case 'number toolCallId':
+      return { ...entry, toolCallId: 1 }
+    case 'number toolName':
+      return { ...entry, toolName: 1 }
+    case 'null resource':
+      return { ...entry, resource: null }
+    case 'array resource':
+      return { ...entry, resource: [] }
+    case 'number uri':
+      return { ...entry, resource: { uri: 1, mimeType: 'text/html' } }
+    case 'no mimeType':
+      return { ...entry, resource: { uri } }
+  }
+}
+
+const firstPerKey = <T>(items: Array<T>, key: (item: T) => string) => {
+  const seen = new Set<string>()
+  return items.filter((item) => !seen.has(key(item)) && seen.add(key(item)))
+}
+
 interface Expected {
   /** Tool call id → the value its tool returned. Throwing tools are absent. */
   outputs: Array<{ id: string; value: Json }>
+  /** Tool call id → its ui-resource parts, in emission order. */
+  ui: { [id: string]: Array<unknown> }
+  /** The reload of the transcript with junk in the stored `uiResources`:
+   * the valid entries it adds, and whether the row keeps its own resources. */
+  junk: { added: Array<unknown>; keepsStored: boolean } | null
+  /** The foreign stream: message id → its ui-resource parts, and how many
+   * events found no message. */
+  foreign: { parts: { [id: string]: Array<unknown> }; dropped: number }
 }
 
-// Tool output keeps its value and type: the expected output of each call is
-// the value the plan has the tool return.
 function model(plan: History): Expected {
+  const { stored } = plan.junk ?? {}
   return {
+    // Tool output keeps its value and type: the expected output of each call
+    // is the value the plan has the tool return.
     outputs: [
       ...plan.rounds.flatMap((r, ri) =>
         r.calls.flatMap((c, i) =>
@@ -349,7 +982,91 @@ function model(plan: History): Expected {
         value: c.value,
       })),
     ],
+    // A ui-resource part is the emitted value with its type and tool call id
+    // (docs/mcp/apps.md), once per key (tool call id, tool name, uri). A
+    // value without the UIResourcePart shape gives no part.
+    ui: Object.fromEntries(
+      plan.rounds.flatMap((r, ri) =>
+        r.calls.flatMap((c, i) => {
+          const id = serverCallId(ri, i)
+          const valid = c.emits.filter((e) => e.broken === null)
+          const parts = firstPerKey(valid, emissionKey).map((e) => ({
+            type: 'ui-resource',
+            toolCallId: id,
+            ...emittedValue(e),
+          }))
+          return parts.length > 0 ? [[id, parts] as const] : []
+        }),
+      ),
+    ),
+    // Stored junk adds its valid entries, once per key, in stored order. A
+    // stored value that is not an array replaces the row's resources.
+    junk:
+      stored === undefined || plan.rounds.length === 0
+        ? null
+        : Array.isArray(stored)
+          ? {
+              keepsStored: true,
+              added: firstPerKey(
+                stored.filter((e) => e.kind === 'valid'),
+                (e) => e.uri,
+              ).map(storedEntry),
+            }
+          : { keepsStored: false, added: [] },
+    foreign: foreignModel(plan.foreign),
   }
+}
+
+/**
+ * Each well-formed ui-resource event of a foreign stream, with the message
+ * that owns its tool call, the active assistant message (the newest one),
+ * and its target: the owner, else the active message, else none.
+ */
+function foreignTargets(steps: Array<ForeignStep>) {
+  const owners = new Map<string, string>()
+  let active: string | null = null
+  let messages = 0
+  const targets = []
+  for (const step of steps) {
+    if (step.kind === 'message') {
+      active = `a${messages}`
+      if (step.call) owners.set(`c${messages}`, active)
+      messages++
+    } else if (step.broken === null) {
+      const owner = owners.get(step.toolCallId)
+      targets.push({ step, owner, active, target: owner ?? active })
+    }
+  }
+  return targets
+}
+
+// A resource attaches to its target once per key (tool call id, tool name,
+// uri); an event with no target is dropped with a warning.
+function foreignModel(steps: Array<ForeignStep>): Expected['foreign'] {
+  const parts: { [id: string]: Array<unknown> } = {}
+  const keys = new Set<string>()
+  let dropped = 0
+  for (const { step, target } of foreignTargets(steps)) {
+    if (target === null) {
+      dropped++
+      continue
+    }
+    // Every foreign event has tool name 'w', so the uri completes the key.
+    const key = `${target}\0${step.toolCallId}\0${step.uri}`
+    if (keys.has(key)) continue
+    keys.add(key)
+    ;(parts[target] ??= []).push({
+      type: 'ui-resource',
+      toolCallId: step.toolCallId,
+      ...emittedValue({
+        uri: step.uri,
+        toolName: 'w',
+        extra: false,
+        broken: null,
+      }),
+    })
+  }
+  return { parts, dropped }
 }
 
 // ---------------------------------------------------------------------------
@@ -390,16 +1107,72 @@ function responses(plan: History): Array<FakeResponse> {
 /**
  * The adapter as real providers send it: each model call has its own message
  * ids (fakeText derives them from the run id, which every call of one run
- * shares), and tool calls name that call's text message.
+ * shares), and tool calls name that call's text message. It adds the blocks
+ * fakeText cannot send, as the Anthropic adapter sends them: a redacted
+ * thinking block first (its own reasoning message, whose id prefix marks the
+ * data as redacted), the thinking signature before its reasoning message
+ * ends, and text after the tool calls in the same text message.
  */
-function asRealAdapter(fake: ReturnType<typeof fakeText>) {
+function asRealAdapter(
+  fake: ReturnType<typeof fakeText>,
+  steps: ReadonlyArray<Blocks>,
+) {
   let call = 0
   const adapter = Object.create(fake) as typeof fake
   adapter.chatStream = async function* (options) {
     const n = ++call
+    const step = steps[n - 1] ?? noBlocks
     // One model call's text and tool calls share its message id.
     const textMessageId = `${options.runId}-text-${n}`
+    const at = { model: fake.model, timestamp: 0 }
     for await (const event of fake.chatStream(options)) {
+      if (event.type === 'RUN_STARTED') {
+        yield event
+        if (step.redacted !== null) {
+          const messageId = `${REDACTED_THINKING_ID_PREFIX}${n}`
+          yield { ...at, type: EventType.REASONING_START, messageId }
+          yield {
+            ...at,
+            type: EventType.REASONING_MESSAGE_START,
+            messageId,
+            role: 'reasoning',
+          }
+          yield {
+            ...at,
+            type: EventType.REASONING_ENCRYPTED_VALUE,
+            subtype: 'message',
+            entityId: messageId,
+            encryptedValue: step.redacted,
+          }
+          yield { ...at, type: EventType.REASONING_MESSAGE_END, messageId }
+          yield { ...at, type: EventType.REASONING_END, messageId }
+        }
+        continue
+      }
+      if (event.type === 'REASONING_MESSAGE_END' && step.signature !== null)
+        yield {
+          ...at,
+          type: EventType.REASONING_ENCRYPTED_VALUE,
+          subtype: 'message',
+          entityId: `${event.messageId}-${n}`,
+          encryptedValue: step.signature,
+        }
+      if (event.type === 'RUN_FINISHED' && step.after !== null) {
+        const messageId = textMessageId
+        yield {
+          ...at,
+          type: EventType.TEXT_MESSAGE_START,
+          messageId,
+          role: 'assistant',
+        }
+        yield {
+          ...at,
+          type: EventType.TEXT_MESSAGE_CONTENT,
+          messageId,
+          delta: step.after,
+        }
+        yield { ...at, type: EventType.TEXT_MESSAGE_END, messageId }
+      }
       if (event.type === 'TOOL_CALL_START')
         yield { ...event, parentMessageId: textMessageId }
       else if ('messageId' in event && typeof event.messageId === 'string')
@@ -410,8 +1183,20 @@ function asRealAdapter(fake: ReturnType<typeof fakeText>) {
   return adapter
 }
 
-/** Observations are data: Dates become ISO strings, undefined drops out. */
-const data = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
+/**
+ * Observations are data: Dates become ISO strings. A key whose value is
+ * `undefined` stays, so `{ name: undefined }` and `{}` are different chats.
+ */
+const data = (value: unknown): unknown =>
+  Object.prototype.toString.call(value) === '[object Date]'
+    ? (value as Date).toISOString()
+    : Array.isArray(value)
+      ? value.map(data)
+      : value !== null && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value).map(([k, v]) => [k, data(v)]),
+          )
+        : value
 const errorText = (error: unknown) =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error)
 
@@ -419,21 +1204,31 @@ async function driver(
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
 ) {
-  const values = new Map<string, Json>()
+  const calls = new Map<string, ServerCall>()
   plan.rounds.forEach((r, ri) =>
-    r.calls.forEach((c, i) => values.set(serverCallId(ri, i), c.value)),
+    r.calls.forEach((c, i) => calls.set(serverCallId(ri, i), c)),
   )
+  // Each tool emits its planned ui-resources and sets its planned result
+  // metadata, then returns or throws.
+  const planned = (context?: ToolExecutionContext) => {
+    const c = calls.get(context?.toolCallId ?? '')
+    for (const e of c?.emits ?? [])
+      context?.emitCustomEvent('ui-resource', emittedValue(e))
+    if (c?.meta) context?.setResultMetadata?.(c.meta)
+    return c
+  }
   const tools: Array<Tool> = [
     {
       name: 'echo',
       description: 'Returns its planned value',
-      execute: (_input: unknown, context?: { toolCallId?: string }) =>
-        values.get(context?.toolCallId ?? ''),
+      execute: (_input: unknown, context?: ToolExecutionContext) =>
+        planned(context)?.value,
     },
     {
       name: 'fail',
       description: 'Throws',
-      execute: () => {
+      execute: (_input: unknown, context?: ToolExecutionContext) => {
+        planned(context)
         throw new Error('tool failed')
       },
     },
@@ -447,6 +1242,7 @@ async function driver(
   vi.useFakeTimers({ toFake: ['Date'], now: 0 })
   try {
     await runAndReload(plan, observe, tools, fake)
+    runForeign(plan.foreign, observe)
   } finally {
     vi.useRealTimers()
   }
@@ -458,16 +1254,35 @@ async function runAndReload(
   tools: Array<Tool>,
   fake: ReturnType<typeof fakeText>,
 ) {
-  const processor = new StreamProcessor()
-  const userId = processor.addUserMessage('go', 'user-1').id
+  // The chat a UI shows is the last onMessagesChange payload. Right after a
+  // tool result arrives, it must show that result's output.
+  let shown: Array<UIMessage> | undefined
+  const shownOutputs: Record<string, unknown> = {}
+  const showOutput = (id: string) => {
+    const part = shown
+      ?.flatMap((m) => m.parts)
+      .find((p) => p.type === 'tool-call' && p.id === id)
+    shownOutputs[id] = data(
+      part?.type === 'tool-call' ? part.output : undefined,
+    )
+  }
+  // Right after a tool's last ui-resource event, the shown chat has its parts.
+  const shownUi: Record<string, unknown> = {}
+  const showUi = (id: string) => {
+    shownUi[id] = uiPartsOf(data(shown ?? []) as Chat)[id] ?? []
+  }
+  const processor = new StreamProcessor({
+    events: { onMessagesChange: (messages) => (shown = messages) },
+  })
+  const userId = processor.addUserMessage(plan.user, 'user-1').id
   let transcript: Array<ModelMessage> = []
   const runErrors: Array<string> = []
   try {
     for await (const chunk of chat({
       threadId: 'thread',
       runId: 'run-1',
-      adapter: asRealAdapter(fake),
-      messages: [{ role: 'user', content: 'go', id: userId }],
+      adapter: asRealAdapter(fake, [...plan.rounds, plan.ending]),
+      messages: [{ role: 'user', content: plan.user, id: userId }],
       tools,
       middleware: [
         {
@@ -480,13 +1295,17 @@ async function runAndReload(
     })) {
       if (chunk.type === 'RUN_ERROR') runErrors.push(chunk.message)
       processor.processChunk(chunk)
+      if (chunk.type === 'TOOL_CALL_RESULT') showOutput(chunk.toolCallId)
+      if (chunk.type === 'CUSTOM' && chunk.name === 'ui-resource')
+        showUi(String(chunk.value?.toolCallId))
     }
     processor.finalizeStream()
     // The client answers its tool calls; the next request stores its chat.
     if (plan.ending.answered && plan.ending.clientCalls.length > 0) {
-      plan.ending.clientCalls.forEach((c, i) =>
-        processor.addToolResult(clientCallId(i), c.value),
-      )
+      plan.ending.clientCalls.forEach((c, i) => {
+        processor.addToolResult(clientCallId(i), c.value)
+        showOutput(clientCallId(i))
+      })
       transcript = convertMessagesToModelMessages(processor.getMessages())
     }
   } catch (error) {
@@ -494,6 +1313,8 @@ async function runAndReload(
   }
   observe('run errors', runErrors)
   observe('live chat', data(processor.getMessages()))
+  observe('shown outputs', shownOutputs)
+  observe('shown ui-resources', shownUi)
 
   let reloaded
   try {
@@ -511,6 +1332,108 @@ async function runAndReload(
   } catch (error) {
     observe('reload error', errorText(error))
   }
+  if (plan.junk && plan.rounds.length > 0) {
+    try {
+      observe(
+        'junk reload chat',
+        data(modelMessagesToUIMessages(withJunk(transcript, plan.junk))),
+      )
+    } catch (error) {
+      observe('junk reload error', errorText(error))
+    }
+  }
+}
+
+const toolCall = (toolCallId: string, parentMessageId: string) => {
+  const at = { model: 'foreign', timestamp: 0 }
+  const events: Array<StreamChunk> = [
+    {
+      ...at,
+      type: EventType.TOOL_CALL_START,
+      toolCallId,
+      toolCallName: 't',
+      parentMessageId,
+    },
+    { ...at, type: EventType.TOOL_CALL_END, toolCallId },
+  ]
+  return events
+}
+
+/**
+ * Feed a foreign AG-UI stream to its own StreamProcessor, as a server that is
+ * not `chat()` sends it: ui-resource events carry their own tool call id, and
+ * nothing stamps or maps it. Warnings are recorded for this stream only.
+ */
+function runForeign(
+  steps: Array<ForeignStep>,
+  observe: (checkpoint: string, value: unknown) => void,
+) {
+  const at = { model: 'foreign', timestamp: 0 }
+  let messages = 0
+  const events = steps.flatMap((step): Array<StreamChunk> => {
+    if (step.kind === 'ui')
+      return [
+        {
+          ...at,
+          type: EventType.CUSTOM,
+          name: 'ui-resource',
+          value: {
+            ...emittedValue({ ...step, toolName: 'w', extra: false }),
+            toolCallId: step.toolCallId,
+          },
+        },
+      ]
+    const n = messages++
+    const messageId = `a${n}`
+    return [
+      {
+        ...at,
+        type: EventType.TEXT_MESSAGE_START,
+        messageId,
+        role: 'assistant',
+      },
+      { ...at, type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: 'hi' },
+      { ...at, type: EventType.TEXT_MESSAGE_END, messageId },
+      ...(step.call ? toolCall(`c${n}`, messageId) : []),
+    ]
+  })
+  const warnings: Array<unknown> = []
+  const warn = vi.spyOn(console, 'warn').mockImplementation((message) => {
+    warnings.push(message)
+  })
+  try {
+    const processor = new StreamProcessor()
+    processor.addUserMessage('q', 'foreign-user')
+    const run = { threadId: 'foreign', runId: 'foreign-run' }
+    processor.processChunk({ ...at, ...run, type: EventType.RUN_STARTED })
+    for (const event of events) processor.processChunk(event)
+    processor.processChunk({ ...at, ...run, type: EventType.RUN_FINISHED })
+    observe('foreign chat', data(processor.getMessages()))
+  } catch (error) {
+    observe('foreign error', errorText(error))
+  } finally {
+    warn.mockRestore()
+  }
+  observe('foreign warnings', warnings.length)
+}
+
+/** The transcript with junk in the stored `uiResources` of the assistant row
+ * that owns the first server call: a transcript `chat()` did not write. */
+function withJunk(transcript: Array<ModelMessage>, { stored }: Junk) {
+  return transcript.map((m) => {
+    if (!m.toolCalls?.some((c) => c.id === serverCallId(0, 0))) return m
+    const own: unknown = m.metadata?.tanstack?.uiResources
+    const uiResources = Array.isArray(stored)
+      ? [...(Array.isArray(own) ? own : []), ...stored.map(storedEntry)]
+      : stored
+    return {
+      ...m,
+      metadata: {
+        ...m.metadata,
+        tanstack: { ...m.metadata?.tanstack, uiResources },
+      },
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -611,13 +1534,14 @@ oracleProperty<History, Expected>({
     statement:
       'For every chat() run, modelMessagesToUIMessages over the stored transcript equals the chat StreamProcessor built live, leaving out createdAt and the live-only hints (tool-call metadata.tanstack.model and .index, assistant metadata.tanstack.index, tool-result metadata.tanstack.state "output-error").',
     authority:
-      'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId.',
+      'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId. 2026-12-15: the domain includes multimodal user content, ContentPart[] tool results and ui-resource emissions; message parts are the source of truth, so metadata.tanstack.uiResources and .structuredOutput do not stay on a message once they are parts.',
     limits:
-      'In-process transcript, not the HTTP wire. No approvals, subagents, multimodal results or RUN_ERROR runs.',
+      'In-process transcript, not the HTTP wire. No approvals, subagents, structured-output endings or RUN_ERROR runs.',
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleToolCallResultEvent',
+    'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
   ],
   ...shared,
   check: (_plan, observations) => {
@@ -669,9 +1593,9 @@ oracleProperty<History, Expected>({
     statement:
       "For every JSON value a server or client tool returns, the tool-call part's output deep-equals that value, with the same type, in the live chat and after reload.",
     authority:
-      'docs/tools/client-tools.md, "Show the tool call in your UI": a check on part.name "gives you typed part.input and part.output". Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-13: a server tool that returns a string keeps that string; chat() does not parse JSON text.',
+      'docs/tools/client-tools.md, "Show the tool call in your UI": a check on part.name "gives you typed part.input and part.output". Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-13: a server tool that returns a string keeps that string; chat() does not parse JSON text. 2026-12-15: a ContentPart[] result is in the domain, and a value with pendingExecution is a normal output (only the approval flow writes an approval reply).',
     limits:
-      'JSON values without -0: decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12, since JSON has no -0. Content-part arrays are not generated.',
+      'JSON values without -0: decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12, since JSON has no -0. The exact approval reply {"approved":true,"pendingExecution":true,"message":"User approved this action"} is left out: a row without the toolResultKind mark that holds exactly it reads as an approval reply (decision, 2026-12-15, so rows stored before the mark keep working).',
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -701,6 +1625,20 @@ oracleProperty<History, Expected>({
         if (verdict) return verdict
       }
     }
+    // Live also means at once: the chat shown right after the result came.
+    const shown = seen(observations, 'shown outputs')?.value as
+      | Record<string, unknown>
+      | undefined
+    for (const { id, value } of expected.outputs) {
+      const verdict = differs(
+        'shown outputs',
+        OUTPUT_KEEPS_TYPE,
+        shown?.[id],
+        value,
+        `tool call ${id}: the chat shown when the result came has another output`,
+      )
+      if (verdict) return verdict
+    }
     return pass
   },
   calibrations: [
@@ -727,6 +1665,17 @@ oracleProperty<History, Expected>({
             : o,
         )
       },
+    },
+    {
+      name: 'the chat shows a tool output only later',
+      law: OUTPUT_KEEPS_TYPE,
+      history: {
+        constructed: 'tools set result metadata, then the model answers',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'shown outputs' ? { ...o, value: {} } : o,
+        ),
     },
   ],
 })
@@ -816,6 +1765,299 @@ oracleProperty<History, Expected>({
         ...trace,
         { checkpoint: 'reload error', value: 'TypeError: boom' },
       ],
+    },
+  ],
+})
+
+const UI_PARTS = 'a malformed ui-resource emission never shows'
+const STORED_JUNK = 'stored junk in uiResources gives only the valid parts'
+
+/** Tool call id → the ui-resource parts that name it, in chat order. */
+function uiPartsOf(messages: Chat) {
+  const byCall: Record<string, Array<unknown>> = {}
+  for (const part of messages.flatMap((m) => m.parts)) {
+    if (part.type !== 'ui-resource') continue
+    ;(byCall[String(part.toolCallId)] ??= []).push(part)
+  }
+  return byCall
+}
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/ui-resource-parts',
+  law: {
+    statement:
+      'For every ui-resource value a server tool emits, the chat shows one ui-resource part per key (tool call id, tool name, uri) for a value with the UIResourcePart shape, and no part for a malformed value, live and after reload.',
+    authority:
+      'docs/mcp/apps.md: TanStack AI "puts it on the assistant message as a ui-resource part", and "The UIResourcePart shape". Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a malformed emission (no mimeType, no toolName, an array resource, or any shape isUiResourcePart rejects) never shows, live or after reload; one ui-resource part per key, live and after reload.',
+    limits:
+      'The executor stamps toolCallId, so an emission cannot break it (stored junk covers it). Same runs as reload equals live.',
+  },
+  owns: [
+    'src/activities/chat/messages.ts#modelMessagesToUIMessages',
+    'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
+  ],
+  ...shared,
+  check: (_plan, observations, expected) => {
+    const failed = setupFailure(observations, UI_PARTS)
+    if (failed) return failed
+    for (const checkpoint of ['live chat', 'reload chat']) {
+      const messages = seen(observations, checkpoint)?.value as Chat | undefined
+      if (!messages)
+        return violation(checkpoint, 'no chat to read parts from', UI_PARTS)
+      const verdict = differs(
+        checkpoint,
+        UI_PARTS,
+        uiPartsOf(messages),
+        expected.ui,
+        'the ui-resource parts differ from the valid emissions, one per key',
+      )
+      if (verdict) return verdict
+    }
+    // Live also means at once: the chat shown after a tool's last emission.
+    const shown = seen(observations, 'shown ui-resources')?.value as
+      | Record<string, unknown>
+      | undefined
+    for (const [id, parts] of Object.entries(shown ?? {})) {
+      const verdict = differs(
+        'shown ui-resources',
+        UI_PARTS,
+        parts,
+        expected.ui[id] ?? [],
+        `tool call ${id}: the chat shown after its emissions has other ui-resource parts`,
+      )
+      if (verdict) return verdict
+    }
+    return pass
+  },
+  calibrations: [
+    {
+      name: 'the chat shows a ui-resource only later',
+      law: UI_PARTS,
+      history: {
+        constructed: 'tools emit valid, repeated and malformed ui-resources',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'shown ui-resources'
+            ? {
+                ...o,
+                value: Object.fromEntries(
+                  Object.keys(o.value as object).map((id) => [id, []]),
+                ),
+              }
+            : o,
+        ),
+    },
+    {
+      name: 'the live chat shows a malformed emission',
+      law: UI_PARTS,
+      history: {
+        constructed: 'tools emit valid, repeated and malformed ui-resources',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'live chat'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m) => ({
+                  ...m,
+                  parts: m.parts.some((p) => p.type === 'ui-resource')
+                    ? [
+                        ...m.parts,
+                        {
+                          type: 'ui-resource',
+                          toolCallId: serverCallId(0, 0),
+                          toolName: 'w',
+                          resource: { uri: 'ui://a' },
+                        },
+                      ]
+                    : m.parts,
+                })),
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/stored-junk',
+  law: {
+    statement:
+      'For every stored transcript whose assistant metadata.tanstack.uiResources is not an array, or holds entries without the UIResourcePart shape, the reload shows one ui-resource part per key for each valid entry, in stored order, leaves the rest of the chat as it is, and does not throw. A value that is not an array holds no entries.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: stored junk in uiResources (transcripts chat() did not write) gives only the valid parts and never throws; one ui-resource part per key. The reload path of @tanstack/ai-persistence (reconstruct.ts) calls modelMessagesToUIMessages on every stored thread.',
+    limits:
+      'The junk goes into the assistant row that owns the first server call of a chat() transcript; other rows and roles are not changed.',
+  },
+  owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
+  ...shared,
+  check: (_plan, observations, expected) => {
+    const failed = setupFailure(observations, STORED_JUNK)
+    if (failed) return failed
+    if (expected.junk === null) return pass
+    const error = seen(observations, 'junk reload error')
+    if (error)
+      return violation(
+        'junk reload error',
+        `the reload threw: ${String(error.value)}`,
+        STORED_JUNK,
+      )
+    const junked = seen(observations, 'junk reload chat')?.value as
+      | Chat
+      | undefined
+    const clean = seen(observations, 'reload chat')?.value as Chat | undefined
+    if (!junked || !clean)
+      return violation('junk reload chat', 'no chat to compare', STORED_JUNK)
+    const isJunk = (p: Chat[number]['parts'][number]) =>
+      p.type === 'ui-resource' && p.toolCallId === JUNK_CALL
+    const ownsFirstCall = (m: Chat[number]) =>
+      m.parts.some((p) => p.type === 'tool-call' && p.id === serverCallId(0, 0))
+    const { added, keepsStored } = expected.junk
+    return (
+      differs(
+        'junk reload chat',
+        STORED_JUNK,
+        junked.flatMap((m) => m.parts).filter(isJunk),
+        added,
+        'the parts for the stored entries are not the valid ones, once per key',
+      ) ??
+      differs(
+        'junk reload chat',
+        STORED_JUNK,
+        junked.map((m) => ({ ...m, parts: m.parts.filter((p) => !isJunk(p)) })),
+        clean.map((m) =>
+          keepsStored || !ownsFirstCall(m)
+            ? m
+            : { ...m, parts: m.parts.filter((p) => p.type !== 'ui-resource') },
+        ),
+        'the junk changed the rest of the chat',
+      ) ??
+      pass
+    )
+  },
+  calibrations: [
+    {
+      name: 'the reload shows a malformed stored entry',
+      law: STORED_JUNK,
+      history: { constructed: 'stored uiResources hold junk entries 1' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'junk reload chat'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m, i, all) =>
+                  i === all.length - 1
+                    ? {
+                        ...m,
+                        parts: [
+                          ...m.parts,
+                          {
+                            type: 'ui-resource',
+                            toolCallId: JUNK_CALL,
+                            toolName: 'w',
+                            resource: null,
+                          },
+                        ],
+                      }
+                    : m,
+                ),
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+const FOREIGN = 'a foreign ui-resource attaches to the active assistant message'
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/foreign-ui-resource',
+  law: {
+    statement:
+      'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part.',
+    limits:
+      'Foreign streams have one run with plain text messages and tool-call starts; every event has tool name "w". The warning is counted, not read.',
+  },
+  owns: [
+    'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
+  ],
+  ...shared,
+  check: (_plan, observations, expected) => {
+    const error = seen(observations, 'foreign error')
+    if (error)
+      return violation(
+        'foreign error',
+        `the processor threw: ${String(error.value)}`,
+        FOREIGN,
+      )
+    const messages = seen(observations, 'foreign chat')?.value as Chat
+    const parts: Record<string, Array<unknown>> = {}
+    for (const m of messages) {
+      const ui = m.parts.filter((p) => p.type === 'ui-resource')
+      if (ui.length > 0) parts[m.id] = ui
+    }
+    return (
+      differs(
+        'foreign chat',
+        FOREIGN,
+        parts,
+        expected.foreign.parts,
+        'the ui-resource parts are not on the owner or active message, once per key',
+      ) ??
+      differs(
+        'foreign warnings',
+        FOREIGN,
+        seen(observations, 'foreign warnings')?.value,
+        expected.foreign.dropped,
+        'each dropped event warns once, and no other event warns',
+      ) ??
+      pass
+    )
+  },
+  calibrations: [
+    {
+      name: 'an unmapped resource goes to the first message',
+      law: FOREIGN,
+      history: {
+        constructed:
+          'a foreign stream sends ui-resources for unmapped tool calls',
+      },
+      corrupt: (trace) =>
+        trace.map((o) => {
+          if (o.checkpoint !== 'foreign chat') return o
+          const messages = o.value as Chat
+          const moved = messages.flatMap((m) =>
+            m.parts.filter((p) => p.type === 'ui-resource'),
+          )
+          return {
+            ...o,
+            value: messages.map((m) => ({
+              ...m,
+              parts:
+                m.id === 'a0'
+                  ? [
+                      ...m.parts.filter((p) => p.type !== 'ui-resource'),
+                      ...moved,
+                    ]
+                  : m.parts.filter((p) => p.type !== 'ui-resource'),
+            })),
+          }
+        }),
+    },
+    {
+      name: 'a dropped resource does not warn',
+      law: FOREIGN,
+      history: {
+        constructed:
+          'a foreign stream sends ui-resources for unmapped tool calls',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'foreign warnings' ? { ...o, value: 0 } : o,
+        ),
     },
   ],
 })

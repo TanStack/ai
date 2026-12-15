@@ -3,6 +3,9 @@ import {
   isProviderExecutedToolCall,
 } from '../../utilities/provider-executed'
 import {
+  APPROVAL_REPLY_MARK,
+  approvalReplyContent,
+  isApprovalReply,
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
@@ -127,6 +130,19 @@ function collapseContentParts(
   }
 
   return parts
+}
+
+/**
+ * User content for the model: one text part becomes its string (null when
+ * empty). Several text parts, or any media, stay parts, so a reload shows
+ * the same parts.
+ */
+function userContent(
+  parts: Array<ContentPart>,
+): string | null | Array<ContentPart> {
+  const [first] = parts
+  if (parts.length === 1 && first?.type === 'text') return first.content || null
+  return parts.length > 0 ? parts : null
 }
 
 /**
@@ -339,7 +355,7 @@ function convertOwnMessages(
       const contentParts = parts.filter(isContentPart)
       modelMessages.push({
         role: 'user',
-        content: collapseContentParts(contentParts),
+        content: userContent(contentParts),
         ...((msg as { id?: string }).id !== undefined && {
           id: (msg as { id: string }).id,
         }),
@@ -557,30 +573,14 @@ function optionalName(source: { name?: string }): { name?: string } {
 }
 
 function isUiResourcePart(value: unknown): value is UIResourcePart {
-  if (value == null || typeof value !== 'object' || Array.isArray(value)) {
-    return false
-  }
-  if (!('type' in value) || value.type !== 'ui-resource') return false
-  if (!('toolCallId' in value) || typeof value.toolCallId !== 'string') {
-    return false
-  }
-  if (!('toolName' in value) || typeof value.toolName !== 'string') {
-    return false
-  }
-  if (
-    !('resource' in value) ||
-    value.resource == null ||
-    typeof value.resource !== 'object' ||
-    Array.isArray(value.resource)
-  ) {
-    return false
-  }
-  const resource = value.resource
   return (
-    'uri' in resource &&
-    typeof resource.uri === 'string' &&
-    'mimeType' in resource &&
-    typeof resource.mimeType === 'string'
+    isRecord(value) &&
+    value.type === 'ui-resource' &&
+    typeof value.toolCallId === 'string' &&
+    typeof value.toolName === 'string' &&
+    isRecord(value.resource) &&
+    typeof value.resource.uri === 'string' &&
+    typeof value.resource.mimeType === 'string'
   )
 }
 
@@ -588,17 +588,27 @@ function uiResourceKey(part: UIResourcePart): string {
   return `${part.toolCallId}\0${part.toolName}\0${part.resource.uri}`
 }
 
-function appendUiResources(
+/**
+ * Append the `UIResourcePart` entries of `resources` to `ui`, one part per
+ * key (tool call id, tool name, uri): an entry whose key is already shown is
+ * skipped. Anything that is not an array holds no entries.
+ */
+export function appendUiResources(
   ui: UIMessage,
-  resources: ReadonlyArray<UIResourcePart>,
+  resources: unknown,
 ): UIMessage {
-  if (resources.length === 0) return ui
-  const seen = new Set(
-    ui.parts.filter(isUiResourcePart).map((part) => uiResourceKey(part)),
-  )
-  const extra = resources.filter((part) => !seen.has(uiResourceKey(part)))
-  if (extra.length === 0) return ui
-  return { ...ui, parts: [...ui.parts, ...extra] }
+  const parts = [...ui.parts]
+  const seen = new Set(parts.filter(isUiResourcePart).map(uiResourceKey))
+  const valid = Array.isArray(resources)
+    ? resources.filter(isUiResourcePart)
+    : []
+  for (const part of valid) {
+    const key = uiResourceKey(part)
+    if (seen.has(key)) continue
+    seen.add(key)
+    parts.push(part)
+  }
+  return { ...ui, parts }
 }
 
 /**
@@ -745,7 +755,7 @@ function buildUserOrToolMessage(uiMessage: UIMessage): ModelMessage {
   return {
     id: uiMessage.id,
     role: uiMessage.role as 'user' | 'assistant' | 'tool',
-    content: collapseContentParts(contentParts),
+    content: userContent(contentParts),
     ...optionalName(uiMessage),
     ...optionalCreatedAt(uiMessage),
     ...(uiMessage.metadata !== undefined && { metadata: uiMessage.metadata }),
@@ -997,17 +1007,13 @@ function buildAssistantMessages(uiMessage: UIMessage): Array<ModelMessage> {
       const approved = part.approval.approved
       messageList.push({
         role: 'tool',
-        content: JSON.stringify({
-          approved,
-          ...(approved && { pendingExecution: true }),
-          message: approved
-            ? 'User approved this action'
-            : 'User denied this action',
-        }),
+        content: approvalReplyContent(approved),
         toolCallId: part.id,
-        ...(approved === false && {
-          metadata: { tanstack: { toolResultOutcome: 'denied' } },
-        }),
+        metadata: {
+          tanstack: approved
+            ? APPROVAL_REPLY_MARK
+            : { toolResultOutcome: 'denied' as const },
+        },
       })
       emittedToolResultIds.add(part.id)
     }
@@ -1169,23 +1175,18 @@ export function modelMessageToUIMessage(
     )
   }
 
+  const metadata =
+    modelMessage.metadata &&
+    withoutTanstackFields(modelMessage.metadata, PART_FIELDS)
   const ui: UIMessage = {
     id: id || generateMessageId(),
     role: modelMessage.role === 'tool' ? 'assistant' : modelMessage.role,
     parts,
     ...optionalName(modelMessage),
     ...(createdAt !== undefined && { createdAt }),
-    ...(modelMessage.metadata !== undefined && {
-      metadata: modelMessage.metadata,
-    }),
+    ...(metadata !== undefined && { metadata }),
   }
-  const storedResources = tanstackMetadata(modelMessage)?.uiResources
-  return appendUiResources(
-    ui,
-    Array.isArray(storedResources)
-      ? storedResources.filter(isUiResourcePart)
-      : [],
-  )
+  return appendUiResources(ui, tanstackMetadata(modelMessage)?.uiResources)
 }
 
 /**
@@ -1335,17 +1336,30 @@ export function aguiSnapshotMessageToUIMessage(
 }
 
 /**
- * A wire row's metadata without the fields that describe the row:
- * `createdAt` becomes the message's `createdAt`, and `toolCallMetadata`
- * goes onto each tool-call part (docs/protocol/metadata.md). Undefined when
- * nothing is left.
+ * Message parts are the source of truth: a message does not keep these
+ * fields once they are parts.
  */
-function withoutWireRowFields(
+const PART_FIELDS = ['structuredOutput', 'uiResources'] as const
+/**
+ * The fields that describe a wire row: `createdAt` becomes the message's
+ * `createdAt`, and `toolCallMetadata` goes onto each tool-call part
+ * (docs/protocol/metadata.md).
+ */
+const WIRE_ROW_FIELDS = [
+  ...PART_FIELDS,
+  'createdAt',
+  'toolCallMetadata',
+] as const
+
+/** `metadata` without the named `tanstack` fields. Undefined when nothing is left. */
+function withoutTanstackFields(
   metadata: NonNullable<UIMessage['metadata']>,
+  fields: ReadonlyArray<keyof TanStackMessageMetadata>,
 ): UIMessage['metadata'] {
   const tanstack = tanstackMetadata(metadata)
   if (tanstack === undefined) return metadata
-  const { createdAt: _row, toolCallMetadata: _calls, ...rest } = tanstack
+  const rest = { ...tanstack }
+  for (const field of fields) delete rest[field]
   const { tanstack: _wire, ...others } = metadata
   const kept =
     Object.keys(rest).length > 0 ? { ...others, tanstack: rest } : others
@@ -1367,7 +1381,7 @@ function applySnapshotMetadata(source: object, ui: UIMessage): UIMessage {
     const raw = source.metadata
     if (raw != null && typeof raw === 'object' && !Array.isArray(raw)) {
       metadata = raw as NonNullable<UIMessage['metadata']>
-      const kept = withoutWireRowFields(metadata)
+      const kept = withoutTanstackFields(metadata, WIRE_ROW_FIELDS)
       if (kept !== undefined) {
         next = { ...next, metadata: kept }
       } else {
@@ -1387,11 +1401,7 @@ function applySnapshotMetadata(source: object, ui: UIMessage): UIMessage {
     next = rest
   }
 
-  const uiResources = tanstackMetadata(metadata)?.uiResources
-  const resources = Array.isArray(uiResources)
-    ? uiResources.filter(isUiResourcePart)
-    : []
-  return appendUiResources(next, resources)
+  return appendUiResources(next, tanstackMetadata(metadata)?.uiResources)
 }
 
 function snapshotStructuredOutput(
@@ -1501,34 +1511,23 @@ export function modelMessagesToUIMessages(
             part.type === 'tool-call' && part.id === msg.toolCallId,
         )
 
-        // A pending-execution marker records an approval reply, not a finished
-        // tool output. Keep the call in approval-responded state and skip the
-        // synthetic tool-result row so re-hydration never treats it as done.
+        // An approval reply is not a tool output. Keep the call in
+        // approval-responded state and skip the synthetic tool-result row so
+        // re-hydration never treats it as done.
         if (
           msg.error === undefined &&
           toolResultOutcome === undefined &&
-          typeof content === 'string'
+          isApprovalReply(msg)
         ) {
-          const parsed = parseToolOutput(content, msg.metadata)
-          if (
-            parsed &&
-            typeof parsed === 'object' &&
-            !Array.isArray(parsed) &&
-            (parsed as Record<string, unknown>).pendingExecution === true
-          ) {
-            if (
-              toolCallPart &&
-              (parsed as Record<string, unknown>).approved === true
-            ) {
-              toolCallPart.state = 'approval-responded'
-              toolCallPart.approval = {
-                id: `approval_${msg.toolCallId}`,
-                needsApproval: true,
-                approved: true,
-              }
+          if (toolCallPart) {
+            toolCallPart.state = 'approval-responded'
+            toolCallPart.approval = {
+              id: `approval_${msg.toolCallId}`,
+              needsApproval: true,
+              approved: true,
             }
-            continue
           }
+          continue
         }
 
         const resultState =

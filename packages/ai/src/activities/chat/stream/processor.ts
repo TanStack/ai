@@ -20,10 +20,12 @@
 import {
   aguiContentToContentParts,
   aguiSnapshotMessageToUIMessage,
+  appendUiResources,
   coerceCreatedAt,
   generateMessageId,
   isWhitespaceOnlyMessage,
   uiMessageToModelMessages,
+  uiResourcePartFromCustomValue,
 } from '../messages.js'
 import { runErrorEventToError } from '../../../utilities/errors'
 import {
@@ -96,8 +98,6 @@ import type {
   ToolResultPart,
   SubagentPart,
   UIMessage,
-  UIResourceEvent,
-  UIResourcePart,
 } from '../../../types'
 
 /**
@@ -3367,43 +3367,10 @@ export class StreamProcessor {
       // Fall through so user `onCustomEvent` callbacks still observe the event.
     }
 
-    // Handle MCP Apps ui-resource events — materialize a UIResourcePart on the
-    // active assistant message. Never falls through to onCustomEvent because
+    // MCP Apps ui-resource events never fall through to onCustomEvent:
     // ui-resource is a system event, not a user-defined custom event.
     if (chunk.name === 'ui-resource' && chunk.value) {
-      const v: UIResourceEvent['value'] = chunk.value
-      // Resolve the target assistant message. When a toolCallId is present, the
-      // tool call's OWNER message is authoritative, so prefer it first; fall
-      // back to the active assistant id only if the tool call isn't mapped.
-      // This avoids misattaching the widget to a different active message in a
-      // multi-message session.
-      const resolvedMessageId =
-        this.toolCallToMessage.get(v.toolCallId) ?? messageId
-      if (resolvedMessageId) {
-        const part: UIResourcePart = {
-          type: 'ui-resource',
-          resource: v.resource,
-          toolCallId: v.toolCallId,
-          toolName: v.toolName,
-          ...(v.serverId !== undefined && { serverId: v.serverId }),
-          ...(v.meta !== undefined && { meta: v.meta }),
-        }
-        this.messages = this.messages.map((msg) =>
-          msg.id === resolvedMessageId
-            ? { ...msg, parts: [...msg.parts, part] }
-            : msg,
-        )
-        this.emitMessagesChange()
-      } else {
-        // No owner message and no active assistant id — the server read and
-        // streamed a widget that has nowhere to attach (e.g. a toolCallId never
-        // registered, or the event arrived after the run cleared its active
-        // ids). Drop fail-soft, but warn: a vanished widget is otherwise
-        // undebuggable from the client.
-        console.warn(
-          `[mcp-apps] dropped ui-resource: no target message for toolCallId "${v.toolCallId}" (toolName "${v.toolName}")`,
-        )
-      }
+      this.handleUiResourceEvent(chunk.value, messageId)
       return
     }
 
@@ -3415,6 +3382,36 @@ export class StreamProcessor {
           : undefined
       this.events.onCustomEvent(chunk.name, chunk.value, { toolCallId })
     }
+  }
+
+  /**
+   * Show an MCP Apps ui-resource as a part of the message that owns its tool
+   * call, as `chat()` stores it: once per key (tool call id, tool name, uri),
+   * and never when the value does not have the `UIResourcePart` shape.
+   */
+  private handleUiResourceEvent(
+    value: unknown,
+    activeMessageId: string | null,
+  ): void {
+    const part = uiResourcePartFromCustomValue(value)
+    if (!part) return
+    // The tool call's owner message is authoritative; the active assistant id
+    // is the fallback, so the widget never lands on another active message.
+    const targetId =
+      this.toolCallToMessage.get(part.toolCallId) ?? activeMessageId
+    if (!targetId) {
+      // Nowhere to attach (a toolCallId never registered, or the event came
+      // after the run cleared its active ids). Drop fail-soft, but warn: a
+      // vanished widget is otherwise undebuggable from the client.
+      console.warn(
+        `[mcp-apps] dropped ui-resource: no target message for toolCallId "${part.toolCallId}" (toolName "${part.toolName}")`,
+      )
+      return
+    }
+    this.messages = this.messages.map((msg) =>
+      msg.id === targetId ? appendUiResources(msg, [part]) : msg,
+    )
+    this.emitMessagesChange()
   }
 
   // ============================================

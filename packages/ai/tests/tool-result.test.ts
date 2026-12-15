@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  isApprovalReply,
   isContentPart,
   isContentPartArray,
   normalizeToolResult,
@@ -63,5 +64,39 @@ describe('normalizeToolResult', () => {
     expect(normalizeToolResult({ ok: true })).toBe('{"ok":true}')
     expect(normalizeToolResult([1, 2, 3])).toBe('[1,2,3]')
     expect(normalizeToolResult([])).toBe('[]')
+  })
+})
+
+describe('isApprovalReply', () => {
+  const reply =
+    '{"approved":true,"pendingExecution":true,"message":"User approved this action"}'
+
+  it.each([
+    {
+      name: 'a row with the approval mark',
+      content: '{}',
+      metadata: { tanstack: { toolResultKind: 'approval' } },
+      expected: true,
+    },
+    {
+      name: 'an unmarked row stored before the mark, with the exact reply',
+      content: reply,
+      metadata: undefined,
+      expected: true,
+    },
+    {
+      name: 'a text-marked row whose string is the exact reply',
+      content: reply,
+      metadata: { tanstack: { toolResultKind: 'text' } },
+      expected: false,
+    },
+    {
+      name: 'a tool value with pendingExecution',
+      content: '{"pendingExecution":true,"approved":true}',
+      metadata: undefined,
+      expected: false,
+    },
+  ])('$name: $expected', ({ content, metadata, expected }) => {
+    expect(isApprovalReply({ content, metadata })).toBe(expected)
   })
 })

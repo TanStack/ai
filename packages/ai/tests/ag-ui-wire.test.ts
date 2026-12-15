@@ -11,7 +11,8 @@ import {
   peelInboundActivities,
 } from '../src/activities/chat/activity-records'
 import { StreamProcessor } from '../src/activities/chat/stream/processor'
-import { uiMessagesToWire, type WireMessage } from '../src/utilities/ag-ui-wire'
+import { uiMessagesToWire } from '../src/utilities/ag-ui-wire'
+import type { WireMessage } from '../src/utilities/ag-ui-wire'
 import { tanstackMetadata } from '../src/utilities/merge-metadata'
 import { EventType } from '../src/types'
 import { chunk } from './test-utils'
@@ -192,13 +193,27 @@ describe('uiMessagesToWire', () => {
     expect(wire?.metadata?.tanstack).toEqual({ run: { id: 'r1' } })
   })
 
-  it('mirrors a user UIMessage with a text-only parts list to a string content', () => {
+  it.each([
+    { name: 'one text part as a string', texts: ['hi'], content: 'hi' },
+    {
+      name: 'several text parts as text parts',
+      texts: ['hi', 'there'],
+      content: [
+        { type: 'text', text: 'hi' },
+        { type: 'text', text: 'there' },
+      ],
+    },
+  ])('mirrors a text-only user UIMessage: $name', ({ texts, content }) => {
     const messages: Array<UIMessage> = [
-      { id: 'u1', role: 'user', parts: [{ type: 'text', content: 'hi' }] },
+      {
+        id: 'u1',
+        role: 'user',
+        parts: texts.map((text) => ({ type: 'text', content: text })),
+      },
     ]
     const wire = uiMessagesToWire(messages)
     expect(wire).toHaveLength(1)
-    expect(wire[0]!).toMatchObject({ id: 'u1', role: 'user', content: 'hi' })
+    expect(wire[0]!).toMatchObject({ id: 'u1', role: 'user', content })
   })
 
   it('keeps finished subagent text on the assistant message', () => {
@@ -403,43 +418,52 @@ describe('uiMessagesToWire', () => {
     ])
   })
 
-  it('fans out an approval result without assistant identity fields', () => {
-    const wire = uiMessagesToWire([
-      {
-        id: 'assistant-1',
-        name: 'assistant-name',
-        role: 'assistant',
-        createdAt: new Date('2026-08-20T00:00:00.000Z'),
-        parts: [
-          {
-            type: 'tool-call',
-            id: 'call-approval',
-            name: 'removeItem',
-            arguments: '{}',
-            state: 'approval-responded',
-            approval: {
-              id: 'approval-1',
-              needsApproval: true,
-              approved: false,
+  it.each([
+    {
+      approved: false,
+      content: { approved: false, message: 'User denied this action' },
+      tanstack: { toolResultOutcome: 'denied', toolResult: {} },
+    },
+    {
+      approved: true,
+      content: {
+        approved: true,
+        pendingExecution: true,
+        message: 'User approved this action',
+      },
+      tanstack: { toolResultKind: 'approval', toolResult: {} },
+    },
+  ])(
+    'fans out an approval result (approved: $approved) without assistant identity fields',
+    ({ approved, content, tanstack }) => {
+      const wire = uiMessagesToWire([
+        {
+          id: 'assistant-1',
+          name: 'assistant-name',
+          role: 'assistant',
+          createdAt: new Date('2026-08-20T00:00:00.000Z'),
+          parts: [
+            {
+              type: 'tool-call',
+              id: 'call-approval',
+              name: 'removeItem',
+              arguments: '{}',
+              state: 'approval-responded',
+              approval: { id: 'approval-1', needsApproval: true, approved },
             },
-          },
-        ],
-      },
-    ])
+          ],
+        },
+      ])
 
-    expect(wire[1]).toEqual({
-      id: 'tool-call-approval',
-      role: 'tool',
-      toolCallId: 'call-approval',
-      content: JSON.stringify({
-        approved: false,
-        message: 'User denied this action',
-      }),
-      metadata: {
-        tanstack: { toolResultOutcome: 'denied', toolResult: {} },
-      },
-    })
-  })
+      expect(wire[1]).toEqual({
+        id: 'tool-call-approval',
+        role: 'tool',
+        toolCallId: 'call-approval',
+        content: JSON.stringify(content),
+        metadata: { tanstack },
+      })
+    },
+  )
 
   it('preserves multimodal output-only content in tool ownership metadata', () => {
     const content = [
