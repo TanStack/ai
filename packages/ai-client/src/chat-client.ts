@@ -178,6 +178,7 @@ type ChatClientUpdateOptionsWithoutContext<
   byokProvider?: () => string | undefined
   tools?: TTools
   interrupts?: TInterrupts
+  genUi?: ChatClientOptions['genUi']
   queue?: QueueOption
   onResponse?: (response?: Response) => void | Promise<void>
   onChunk?: (chunk: StreamChunk) => void
@@ -966,7 +967,7 @@ export class ChatClient<
    */
   private readonly historyPageSize: number | undefined
   /** Activity types a GenUI adapter asked to send to the server. */
-  private readonly sentActivityTypes: ReadonlySet<string>
+  private sentActivityTypes: ReadonlySet<string>
   private olderMessagesCursor: string | undefined
   private readonly knownServerMessageIds = new Set<string>()
   private loadOlderMessagesInFlight = false
@@ -4657,6 +4658,13 @@ export class ChatClient<
     }
     if (options.interrupts !== undefined) {
       this.interruptManager.updateInterrupts(options.interrupts)
+    }
+    if (options.genUi !== undefined) {
+      this.sentActivityTypes = new Set(
+        options.genUi.flatMap(
+          (adapter) => adapter.client?.sendActivityTypes ?? [],
+        ),
+      )
     }
     if (options.queue !== undefined) {
       this.queueConfig = normalizeQueueOption(options.queue)
