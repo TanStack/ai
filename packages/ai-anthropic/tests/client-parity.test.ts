@@ -398,6 +398,26 @@ describe('client parity with the Anthropic SDK', () => {
     expect(ours).toEqual(sdk)
     expect(ours!.requests).toHaveLength(0)
   })
+
+  it('throws CredentialsError when only x-api-key is omitted', async () => {
+    const { fetch, requests } = recordingFetch(replyJSON(message))
+    const result = await create(
+      createAnthropicClient({
+        apiKey: '',
+        authToken: null,
+        defaultHeaders: { 'x-api-key': null },
+        fetch,
+      }),
+      {},
+    ).then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error: describeError(error) }),
+    )
+    expect(result).toMatchObject({
+      error: { class: 'CredentialsError' },
+    })
+    expect(requests).toHaveLength(0)
+  })
 })
 
 describe('createAnthropicClient', () => {

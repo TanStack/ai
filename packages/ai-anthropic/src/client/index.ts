@@ -257,8 +257,8 @@ function assertAuth(sources: Array<HeadersLike>) {
   const headers = mergeHeaders(...sources)
   if (headers.get('x-api-key') || headers.get('authorization')) return
   // A probe value stays unless a later `null` removes the header.
-  const probe = mergeHeaders({ 'x-api-key': '', authorization: '' }, ...sources)
-  if (!probe.has('x-api-key') || !probe.has('authorization')) return
+  const probe = mergeHeaders({ authorization: '' }, ...sources)
+  if (!probe.has('authorization')) return
   throw new CredentialsError(
     'Could not resolve authentication method. Expected one of apiKey, authToken, credentials, config, or profile to be set. Or for the "Authorization" header to be explicitly omitted',
   )
