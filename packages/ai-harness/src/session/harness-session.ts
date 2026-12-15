@@ -1474,11 +1474,8 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       )
       if (decision.action === 'settle') {
         const { action: _action, ...outcome } = decision
-        await this.settleRecoveredOperation(
-          writer,
-          operationId,
-          outcome,
-          () => ended(outcome),
+        await this.settleRecoveredOperation(writer, operationId, outcome, () =>
+          ended(outcome),
         )
         continue
       }
