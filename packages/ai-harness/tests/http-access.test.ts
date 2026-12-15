@@ -396,6 +396,24 @@ describe('refusedThread', () => {
     await host.close()
   })
 
+  it("lets a write to a missing thread create it with 'not_found'", async () => {
+    const { host, call, prompt } = setup({ refusedThread: 'not_found' })
+    await prompt('olga', 't1')
+    const putMedia = (threadId: string) =>
+      call('cid', `media?threadId=${threadId}&name=cat.png`, {
+        method: 'POST',
+        body: 'hello',
+        headers: { 'content-type': 'image/png' },
+      })
+
+    expect((await putMedia('t1')).status).toBe(404)
+    expect((await putMedia('t-cid')).status).toBe(200)
+    expect((await prompt('cid', 't1')).status).toBe(404)
+    expect((await prompt('cid', 't-cid-2')).status).toBe(200)
+    expect((await call('cid', 'transcript?threadId=t-cid-2')).status).toBe(200)
+    await host.close()
+  })
+
   it("keeps 403 with 'not_found' for a user who may read the thread", async () => {
     const { host, call, prompt, share } = setup({ refusedThread: 'not_found' })
     await prompt('olga', 't1')

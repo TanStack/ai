@@ -194,6 +194,8 @@ With `'not_found'`:
 - A bad media signature, a media URL of another tenant, and `not_exposed` still answer `403`.
 - The WebSocket of `handleHarnessSocket` does not take this option. It still sends `forbidden` for a thread that the user cannot read.
 
+The option hides threads from reads and refused actions, not from writes. A write to a missing thread (`POST run`, `POST control` or `POST media`) creates the thread for the user and succeeds. A write to a thread that the user cannot read answers `404`. So a stranger who writes can still learn whether a thread id is taken. If that matters, limit which thread ids a user may create, for example only ids that start with their own user id.
+
 ## Keep tenants apart
 
 Give each user a `tenantId` in `getUser`. The tenant keeps each organization apart:

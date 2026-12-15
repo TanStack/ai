@@ -116,9 +116,8 @@ export interface HarnessHandlerOptions<U extends HarnessUser = HarnessUser> {
   /**
    * The answer to a user who may not read a thread. Default `'forbidden'`:
    * 403. `'not_found'`: the same answer as for a thread that does not
-   * exist, so a user cannot learn which threads exist. Use it when thread
-   * ids are not secret, for example ids made from a user id or a ticket
-   * number.
+   * exist, on reads and on refused actions. Use it when thread ids are not
+   * secret, for example ids made from a user id or a ticket number.
    *
    * With `'not_found'`, a read of a thread that the user may not read
    * answers as a read of a missing thread (`GET run?threadId=` gives an
@@ -126,6 +125,11 @@ export interface HarnessHandlerOptions<U extends HarnessUser = HarnessUser> {
    * when the user may not read the thread, and stays 403 when the user may
    * read it. The 403 of a bad media signature, of a media URL of another
    * tenant, and of `not_exposed` stay 403.
+   *
+   * A write to a missing thread (`POST run`, `POST control`, `POST media`)
+   * still creates the thread for the user. So a write still tells a user
+   * whether a thread id is taken. To hide that too, limit which thread ids
+   * a user may create.
    */
   refusedThread?: 'forbidden' | 'not_found'
 }
