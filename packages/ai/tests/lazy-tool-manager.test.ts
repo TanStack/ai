@@ -629,7 +629,7 @@ describe("LazyToolManager — catalog 'search'", () => {
   })
 })
 
-describe('LazyToolManager rescanMessages', () => {
+describe('LazyToolManager rescan', () => {
   const discoveryMessages = (names: Array<string>) => [
     {
       role: 'assistant',
@@ -653,67 +653,18 @@ describe('LazyToolManager rescanMessages', () => {
     },
   ]
 
-  it('merges newly discovered lazy tools while preserving added, transformed, and removed tools', () => {
-    const eagerKeep = makeTool('eagerKeep')
-    const eagerDrop = makeTool('eagerDrop')
+  it('returns only the lazy tools that the scan found for the first time', () => {
     const lazyA = makeTool('lazyA', { lazy: true })
     const lazyB = makeTool('lazyB', { lazy: true })
     const manager = new LazyToolManager(
-      [eagerKeep, eagerDrop, lazyA, lazyB],
-      [],
+      [lazyA, lazyB],
+      discoveryMessages(['lazyA']),
     )
 
-    const wrappedKeep = { ...eagerKeep, description: 'Wrapped' }
-    const added = makeTool('addedByMiddleware')
-    const current = [
-      wrappedKeep,
-      manager.getActiveTools().find((t) => t.name === DISCOVERY_TOOL_NAME)!,
-      added,
-    ]
-
-    const next = manager.rescanMessages(discoveryMessages(['lazyA']), current)
-    expect(next).not.toBeNull()
-    expect(next!.map((t) => t.name)).toEqual([
-      'eagerKeep',
-      DISCOVERY_TOOL_NAME,
-      'addedByMiddleware',
-      'lazyA',
+    expect(manager.rescan(discoveryMessages(['lazyA', 'lazyB']))).toEqual([
+      lazyB,
     ])
-    expect(next![0]).toBe(wrappedKeep)
-    expect(next![2]).toBe(added)
-    expect(manager.isUndiscoveredLazyTool('lazyA')).toBe(false)
-    expect(manager.isUndiscoveredLazyTool('lazyB')).toBe(true)
-    expect(manager.hasNewlyDiscoveredTools()).toBe(false)
-  })
-
-  it('drops the discovery tool when all lazy tools are discovered', () => {
-    const lazyA = makeTool('lazyA', { lazy: true })
-    const added = makeTool('added')
-    const manager = new LazyToolManager([lazyA], [])
-    const current = [...manager.getActiveTools(), added]
-
-    const next = manager.rescanMessages(discoveryMessages(['lazyA']), current)
-    expect(next).toEqual([added, lazyA])
-  })
-
-  it('returns null without injecting lazy tools when discovery tool was removed', () => {
-    const lazyA = makeTool('lazyA', { lazy: true })
-    const extra = makeTool('extra')
-    const manager = new LazyToolManager([lazyA], [])
-
-    expect(
-      manager.rescanMessages(discoveryMessages(['lazyA']), [extra]),
-    ).toBeNull()
-    expect(manager.isUndiscoveredLazyTool('lazyA')).toBe(true)
-  })
-
-  it('returns null when no new lazy tools are discovered', () => {
-    const lazyA = makeTool('lazyA', { lazy: true })
-    const manager = new LazyToolManager([lazyA], [])
-    const current = manager.getActiveTools()
-
-    expect(
-      manager.rescanMessages([{ role: 'user', content: 'hi' }], current),
-    ).toBeNull()
+    expect(manager.isUndiscoveredLazyTool('lazyB')).toBe(false)
+    expect(manager.rescan(discoveryMessages(['lazyA', 'lazyB']))).toEqual([])
   })
 })

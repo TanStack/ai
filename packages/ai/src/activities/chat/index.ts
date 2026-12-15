@@ -1774,18 +1774,15 @@ class TextEngine<
         this.middlewareRunner.runOnConfig(this.middlewareCtx, initialConfig),
       )
       this.applyMiddlewareConfig(transformedConfig)
-      const rescannedTools = this.lazyToolManager.rescanMessages(
-        this.messages,
-        this.tools,
-      )
-      if (rescannedTools) {
-        this.tools = rescannedTools
+      // Init middleware can load history (e.g. persistence): restore the lazy
+      // tools that this history discovered.
+      const restoredTools = this.lazyToolManager.rescan(this.messages)
+      if (restoredTools.length > 0) {
+        this.tools = [...this.tools, ...restoredTools]
         this.toolCallManager = new ToolCallManager<
           ReadonlyArray<AnyTool>,
           TContext
         >(this.tools)
-        this.middlewareCtx.hasTools = this.tools.length > 0
-        this.middlewareCtx.toolNames = this.tools.map((t) => t.name)
       }
       const durableResume = (
         transformedConfig as {
