@@ -241,6 +241,32 @@ describe('collectSnapshot', () => {
     ])
   })
 
+  it('skips line comments and keeps conversation comments', async () => {
+    const pull = pullItem(10)
+    const timeline = [
+      comment('jack', 6, {
+        comment: 'Rename this',
+        path: 'src/a.ts',
+        reviewId: 5,
+      }),
+      comment('contrib', 3, { comment: 'Done, please look again' }),
+    ]
+
+    const pr = await collectOnePull(pull, {
+      detail: itemDetail(10, timeline),
+    })
+
+    expect(pr.timeline).toEqual([
+      {
+        kind: 'comment',
+        actor: 'contrib',
+        isBot: false,
+        at: '2026-07-15T21:00:00.000Z',
+        body: 'Done, please look again',
+      },
+    ])
+  })
+
   it('pages a timeline past its first 100 entries', async () => {
     const pull = pullItem(10)
     const firstHundred = Array.from({ length: 100 }, (_, i) =>

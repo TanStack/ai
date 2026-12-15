@@ -67,6 +67,8 @@ interface SourceTimelineEntry {
   author?: string | null
   /** null for a plain comment, else commented | approved | changes_requested. */
   review?: string | null
+  /** Set on a line comment (a comment on a line of the diff). */
+  path?: string
   /** On `assigned`. */
   assignees?: Array<string>
   /** On `review_requested`. */
@@ -146,6 +148,9 @@ function toTimeline(
   for (const entry of entries) {
     const at = iso(entry.at)
     if (entry.comment !== undefined) {
+      // A line comment is not a reply in the conversation. Its review counts
+      // as a separate entry with `review` set.
+      if (entry.path !== undefined && !entry.review) continue
       const actor = entry.author ?? null
       const actorIsBot = isBot(actor, entry.agent, config)
       if (entry.review) {
