@@ -5,6 +5,12 @@ blockExoticSubdeps: true
 trustPolicy: 'no-downgrade'
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
+  # @standard_ui 0.7.1 (toCoreStream fix for genUI, published 2026-12-15 by
+  # the maintainers): remove these after 2026-12-16 16:00 UTC
+  - '@standard_ui/core@0.7.1'
+  - '@standard_ui/client@0.7.1'
+  - '@standard_ui/ag-ui@0.7.1'
+  - '@standard_ui/a2ui@0.7.1'
   # octane adapter upgrade: published less than 24 hours ago
   - 'octane@0.12.1'
   - '@octanejs/testing-library@0.1.62'
@@ -77,10 +83,6 @@ minimumReleaseAgeExclude:
   - '@remix-run/test'
   - '@remix-run/ui'
   - '@remix-run/ui-hmr'
-  - '@standard_ui/core@0.5.1'
-  - '@standard_ui/client@0.5.1'
-  - '@standard_ui/ag-ui@0.5.1'
-  - '@standard_ui/a2ui@0.5.1'
 
 trustPolicyExclude:
   - 'chokidar@4.0.3' # existing transitive from sass/nitro; latest v4 with v5 available

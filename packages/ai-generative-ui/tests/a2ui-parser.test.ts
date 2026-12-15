@@ -135,6 +135,20 @@ describe('JSON Pointer helpers (RFC 6901)', () => {
     })
   })
 
+  it.each([
+    '/__proto__/polluted',
+    '/constructor/prototype/polluted',
+    '/a/__proto__/polluted',
+  ])('ignores %s instead of reaching the object prototype', (pointer) => {
+    const model = { a: { b: 1 } }
+    const next = setByPointer(model, pointer, 'yes') as Record<string, unknown>
+
+    expect(next).toEqual({ a: { b: 1 } })
+    expect(next.polluted).toBeUndefined()
+    expect((next.a as Record<string, unknown>).polluted).toBeUndefined()
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
   it('unescapes ~1 and ~0, and converts pointers to state paths', () => {
     expect(getByPointer({ 'a/b': 1 }, '/a~1b')).toBe(1)
     expect(pointerToStatePath('/passenger/name')).toBe('passenger.name')

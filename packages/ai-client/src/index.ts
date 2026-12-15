@@ -19,6 +19,9 @@ export type {
   GenUIAdapter,
   GenUIClientAdapter,
   GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
   InferGenUISurface,
 } from '@tanstack/ai/client'
 export {

@@ -5,7 +5,7 @@ import type {
 } from '@tanstack/ai/client'
 
 export interface GenUiSurfacesOptions<
-  TAdapter extends GenUIAdapter<any> = GenUIAdapter<any>,
+  TAdapter extends GenUIAdapter<any, any> = GenUIAdapter<any, any>,
 > {
   /** The Generative UI adapter used to extract surfaces (e.g., `a2ui()`). */
   readonly adapter: TAdapter
@@ -17,7 +17,7 @@ export interface GenUiSurfacesOptions<
  * Extract Generative UI surfaces from a chat transcript using a client-capable
  * {@link GenUIAdapter}. Pure function of `messages`.
  */
-export function genUiSurfaces<TAdapter extends GenUIAdapter<any>>(
+export function genUiSurfaces<TAdapter extends GenUIAdapter<any, any>>(
   options: GenUiSurfacesOptions<TAdapter>,
 ): Array<InferGenUISurface<TAdapter>> {
   const { adapter, messages } = options

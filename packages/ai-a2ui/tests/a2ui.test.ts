@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { StreamProcessor, chat, genUI } from '@tanstack/ai'
 import { genUiSurfaces } from '@tanstack/ai-client'
-import { a2ui, a2uiActionMessage, basicCatalog } from '../src/index'
+import {
+  A2UI_ACTIVITY_TYPE,
+  a2ui,
+  a2uiActionMessage,
+  applyA2uiDataUpdate,
+  basicCatalog,
+  validateA2uiMessages,
+} from '../src/index'
 import type { StreamChunk, UIMessage } from '@tanstack/ai'
 import type { A2uiAdapterOptions } from '../src/index'
 
@@ -157,25 +164,28 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     const surfaces = genUiSurfaces({ adapter: uiAdapter, messages })
     expect(surfaces).toHaveLength(1)
     expect(surfaces[0]).toMatchObject({
-      surfaceId: 'flight',
-      version: '1.0',
-      catalogId: basicCatalog.catalogId,
-      sendDataModel: true,
-      metadata: { extensions: { custom_ext: { v: 1 } } },
-      dataModel: {
-        origin: 'PDX',
-        destination: 'SFO',
-        form: { name: 'Ada', email: 'ada@example.com' },
+      id: 'flight',
+      extra: {
+        surfaceId: 'flight',
+        version: '1.0',
+        catalogId: basicCatalog.catalogId,
+        sendDataModel: true,
+        metadata: { extensions: { custom_ext: { v: 1 } } },
+        dataModel: {
+          origin: 'PDX',
+          destination: 'SFO',
+          form: { name: 'Ada', email: 'ada@example.com' },
+        },
       },
     })
-    expect(surfaces[0]?.components.map((c) => c.id)).toEqual([
+    expect(surfaces[0]?.extra.components.map((c) => c.id)).toEqual([
       'root',
       'title',
       'route',
       'book',
       'book_label',
     ])
-    expect(surfaces[0]?.operations).toHaveLength(1)
+    expect(surfaces[0]?.extra.operations).toHaveLength(1)
     expect(surfaces[0]?.document).toHaveLength(1)
   })
 
@@ -197,11 +207,47 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     const { messages, calls, uiAdapter } = await runTurns([heading])
     expect(toolAnswer(calls)).toMatchObject({ status: 'rendered', applied: 1 })
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.components[0]).toMatchObject({
+    expect(surface?.extra.components[0]).toMatchObject({
       id: 'root',
       component: 'Text',
       variant: 'h1',
     })
+  })
+
+  it('returns a ready envelope whose document is the ordered A2UI messages', async () => {
+    const create = {
+      version: '1.0',
+      createSurface: {
+        surfaceId: 'hotel',
+        components: [
+          { id: 'root', component: 'Text', text: { '@path': '/name' } },
+        ],
+      },
+    }
+    const update = {
+      version: '1.0',
+      updateDataModel: { surfaceId: 'hotel', path: '/name', value: 'Ritz' },
+    }
+
+    const { messages, uiAdapter } = await runTurns([
+      { messages: [create] },
+      { messages: [update] },
+    ])
+    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
+
+    expect(surface).toMatchObject({
+      id: 'hotel',
+      status: 'ready',
+      issues: [],
+      document: [create, update],
+      extra: {
+        surfaceId: 'hotel',
+        version: '1.0',
+        dataModel: { name: 'Ritz' },
+      },
+    })
+    // The folded snapshot stays available as `extra.document`.
+    expect(surface?.extra.document).toHaveLength(1)
   })
 
   it('preserves catalogId, sendDataModel, metadata, sibling keys, and null deletions across turns', async () => {
@@ -238,7 +284,7 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     const { messages, uiAdapter } = await runTurns([FLIGHT_CREATE, patchTurn])
     const surfaces = genUiSurfaces({ adapter: uiAdapter, messages })
     expect(surfaces).toHaveLength(1)
-    const surface = surfaces[0]!
+    const surface = surfaces[0]!.extra
     expect(surface.catalogId).toBe(basicCatalog.catalogId)
     expect(surface.sendDataModel).toBe(true)
     expect(surface.metadata).toEqual({ extensions: { custom_ext: { v: 1 } } })
@@ -269,7 +315,7 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
 
     const { messages, uiAdapter } = await runTurns([FLIGHT_CREATE, replaceTurn])
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.dataModel).toEqual({ only: 'new' })
+    expect(surface?.extra.dataModel).toEqual({ only: 'new' })
   })
 
   it('removes surfaces on deleteSurface and supports multi-surface batches', async () => {
@@ -295,7 +341,7 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     ])
     const surfaces = genUiSurfaces({ adapter: uiAdapter, messages })
     expect(surfaces).toHaveLength(1)
-    expect(surfaces[0]?.surfaceId).toBe('hotel')
+    expect(surfaces[0]?.id).toBe('hotel')
   })
 
   it('retains callRendererFunction messages on the surface', async () => {
@@ -318,8 +364,10 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
 
     const { messages, uiAdapter } = await runTurns([FLIGHT_CREATE, withCall])
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.calls).toHaveLength(1)
-    expect(surface?.calls[0]?.callRendererFunction.functionCallId).toBe('fn-1')
+    expect(surface?.extra.calls).toHaveLength(1)
+    expect(surface?.extra.calls[0]?.callRendererFunction.functionCallId).toBe(
+      'fn-1',
+    )
   })
 
   it('reports invalid A2UI payloads back to the model without emitting broken activities', async () => {
@@ -368,11 +416,10 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     })
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
     expect(surface).toMatchObject({
-      surfaceId: 'dash',
-      version: 'v0.9',
-      root: 'col',
+      id: 'dash',
+      extra: { surfaceId: 'dash', version: 'v0.9', root: 'col' },
     })
-    expect(surface?.components).toHaveLength(2)
+    expect(surface?.extra.components).toHaveLength(2)
   })
 
   it('accepts A2UI v0.9 Tabs with tabItems', async () => {
@@ -412,7 +459,9 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     })
     expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.components.find((c) => c.id === 'tabs')?.tabItems).toEqual([
+    expect(
+      surface?.extra.components.find((c) => c.id === 'tabs')?.tabItems,
+    ).toEqual([
       { title: 'One', child: 'p1' },
       { title: 'Two', child: 'p2' },
     ])
@@ -452,7 +501,7 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     })
     expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.components[0]).toMatchObject({
+    expect(surface?.extra.components[0]).toMatchObject({
       id: 'slider',
       component: 'Slider',
       maxValue: 100,
@@ -494,7 +543,7 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     })
     expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
     const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.components.find((c) => c.id === 'btn')?.variant).toBe(
+    expect(surface?.extra.components.find((c) => c.id === 'btn')?.variant).toBe(
       'secondary',
     )
   })
@@ -517,5 +566,84 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
         context: { destination: 'SFO' },
       },
     })
+  })
+})
+
+describe('A2UI data paths', () => {
+  const unsafePaths = [
+    '/__proto__/polluted',
+    '/constructor/prototype/polluted',
+    '/form/__proto__/polluted',
+  ]
+
+  it.each(unsafePaths)(
+    'applyA2uiDataUpdate ignores %s and leaves Object.prototype alone',
+    (path) => {
+      const result = applyA2uiDataUpdate({ form: { name: 'Ada' } }, path, 'yes')
+
+      expect(result).toEqual({ form: { name: 'Ada' } })
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    },
+  )
+
+  it.each(unsafePaths)('validateA2uiMessages rejects %s', (path) => {
+    const result = validateA2uiMessages({
+      messages: [
+        {
+          version: '1.0',
+          updateDataModel: { surfaceId: 's1', path, value: 'yes' },
+        },
+      ],
+    })
+
+    expect(result.issues.map((i) => i.code)).toEqual(['VALIDATION_FAILED'])
+  })
+
+  it('reports an error status when a transcript holds an unsafe data path', () => {
+    const messages = [
+      {
+        parts: [
+          {
+            type: 'activity',
+            activityType: A2UI_ACTIVITY_TYPE,
+            content: {
+              a2ui_operations: [
+                {
+                  version: '1.0',
+                  createSurface: {
+                    surfaceId: 's1',
+                    catalogId: basicCatalog.catalogId,
+                    components: [{ id: 'root', component: 'Column' }],
+                  },
+                },
+                {
+                  version: '1.0',
+                  updateDataModel: {
+                    surfaceId: 's1',
+                    path: '/__proto__/polluted',
+                    value: 'yes',
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ]
+
+    const [surface] = genUiSurfaces({ adapter: a2ui(), messages })
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    expect(surface?.status).toBe('error')
+    expect(surface?.document).toBeDefined()
+    expect(surface?.issues).toEqual([
+      {
+        code: 'VALIDATION_FAILED',
+        message:
+          'Ignored updateDataModel with unsafe path "/__proto__/polluted".',
+        path: ['updateDataModel', 'path'],
+        severity: 'error',
+      },
+    ])
   })
 })

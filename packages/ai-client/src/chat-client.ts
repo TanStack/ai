@@ -965,6 +965,8 @@ export class ChatClient<
    * `persistence === true`.
    */
   private readonly historyPageSize: number | undefined
+  /** Activity types a GenUI adapter asked to send to the server. */
+  private readonly sentActivityTypes: ReadonlySet<string>
   private olderMessagesCursor: string | undefined
   private readonly knownServerMessageIds = new Set<string>()
   private loadOlderMessagesInFlight = false
@@ -1038,6 +1040,11 @@ export class ChatClient<
     } else {
       this.historyPageSize = undefined
     }
+    this.sentActivityTypes = new Set(
+      (options.genUi ?? []).flatMap(
+        (adapter) => adapter.client?.sendActivityTypes ?? [],
+      ),
+    )
     this.forwardedPropsOption = options.forwardedProps || {}
     this.byok = options.byok
     this.byokProvider = options.byokProvider
@@ -4320,16 +4327,25 @@ export class ChatClient<
   }
 
   private messagesForSend(messages: Array<UIMessage>) {
-    // Activity is frontend-only, so it stays local. A decided
-    // `sandbox.approval` row is the exception: the server reads the user's
-    // decision from it.
+    // Activity is frontend-only, so it stays local. Two exceptions: a decided
+    // `sandbox.approval` row (the server reads the user's decision from it),
+    // and the activity types a GenUI adapter asked for (`genUi`).
     const isDecidedApproval = (message: UIMessage) =>
       message.parts.some(
         (part) =>
           sandboxApprovalActivity.is(part) && part.content.status !== 'pending',
       )
+    const isSentActivity = (message: UIMessage) =>
+      message.parts.some(
+        (part) =>
+          part.type === 'activity' &&
+          this.sentActivityTypes.has(part.activityType),
+      )
     const forModel = messages.filter(
-      (message) => message.role !== 'activity' || isDecidedApproval(message),
+      (message) =>
+        message.role !== 'activity' ||
+        isDecidedApproval(message) ||
+        isSentActivity(message),
     )
     if (this.historyPageSize === undefined) {
       return forModel

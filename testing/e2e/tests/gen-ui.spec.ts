@@ -21,6 +21,7 @@ test.describe('genUI middleware + pluggable adapters', () => {
     const surface = page.getByTestId('gen-ui-surface')
     await expect(surface).toHaveCount(1)
     await expect(surface).toHaveAttribute('data-surface-id', 'weather-a2ui')
+    await expect(surface).toHaveAttribute('data-surface-status', 'ready')
     await expect(surface).toContainText('"city":"Portland"')
     await expect(surface).toContainText('"temp":"68F"')
   })
@@ -43,7 +44,8 @@ test.describe('genUI middleware + pluggable adapters', () => {
 
     const surface = page.getByTestId('gen-ui-surface')
     await expect(surface).toHaveCount(1)
-    await expect(surface).toContainText('signup-standard')
+    await expect(surface).toHaveAttribute('data-surface-id', 'signup-standard')
+    await expect(surface).toHaveAttribute('data-surface-status', 'ready')
     await expect(surface).toContainText('"name":"Ada"')
   })
 
@@ -69,6 +71,7 @@ test.describe('genUI middleware + pluggable adapters', () => {
     const surface = page.getByTestId('gen-ui-surface')
     await expect(surface).toHaveCount(1)
     await expect(surface).toHaveAttribute('data-surface-id', 'metric-card')
+    await expect(surface).toHaveAttribute('data-surface-status', 'ready')
     await expect(surface).toContainText('"title":"Build Status"')
     await expect(surface).toContainText('"value":"Green"')
   })

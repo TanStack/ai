@@ -9,6 +9,7 @@ import type {
   ChunkStrategy,
   ContentPart,
   DocumentPart,
+  GenUIAdapter,
   ImagePart,
   InferSchemaType,
   InterruptDefinition,
@@ -1259,6 +1260,14 @@ export interface ChatClientBaseOptions<
 
   /** First-party generic interrupts this client can type and resolve. */
   interrupts?: TInterrupts
+
+  /**
+   * The GenUI adapters this chat uses. Activity messages normally stay in the
+   * browser. The client also sends the activity messages whose type an
+   * adapter lists in `client.sendActivityTypes`, so the server can edit a
+   * surface from an earlier turn.
+   */
+  genUi?: ReadonlyArray<GenUIAdapter<any, any>>
 
   /**
    * Activity types from `defineActivityType`, for types only. They type the

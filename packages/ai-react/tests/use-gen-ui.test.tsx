@@ -3,6 +3,17 @@ import { renderHook } from '@testing-library/react'
 import { defineGenUIAdapter } from '@tanstack/ai'
 import { useGenUi } from '../src/index'
 
+function isCustomPart(
+  part: unknown,
+): part is { activityType: 'custom'; content: { x: number } } {
+  return (
+    typeof part === 'object' &&
+    part !== null &&
+    'activityType' in part &&
+    part.activityType === 'custom'
+  )
+}
+
 describe('useGenUi', () => {
   it('memoizes adapter client extraction across re-renders with new adapter instances', () => {
     let calls = 0
@@ -13,14 +24,15 @@ describe('useGenUi', () => {
         client: {
           extractSurfaces(messages) {
             calls++
-            return messages.flatMap((m) =>
-              m.parts
-                .filter(
-                  (p: any) =>
-                    p?.type === 'activity' && p.activityType === 'custom',
-                )
-                .map((p: any) => ({ version, data: p.content })),
-            )
+            return messages
+              .flatMap((m) => m.parts.filter(isCustomPart))
+              .map((part, index) => ({
+                id: `custom-${index}`,
+                status: 'ready',
+                document: part.content,
+                issues: [],
+                extra: { version },
+              }))
           },
         },
       })
@@ -38,7 +50,15 @@ describe('useGenUi', () => {
       { initialProps: { version: 'v1' } },
     )
 
-    expect(result.current).toEqual([{ version: 'v1', data: { x: 1 } }])
+    expect(result.current).toEqual([
+      {
+        id: 'custom-0',
+        status: 'ready',
+        document: { x: 1 },
+        issues: [],
+        extra: { version: 'v1' },
+      },
+    ])
     expect(calls).toBe(1)
 
     // Same key and same messages -> memoized
@@ -47,7 +67,7 @@ describe('useGenUi', () => {
 
     // Key changed -> re-extracted
     rerender({ version: 'v2' })
-    expect(result.current).toEqual([{ version: 'v2', data: { x: 1 } }])
+    expect(result.current[0]?.extra).toEqual({ version: 'v2' })
     expect(calls).toBe(2)
   })
 })

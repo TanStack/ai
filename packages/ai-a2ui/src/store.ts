@@ -1,5 +1,5 @@
 import { defineActivityType } from '@tanstack/ai'
-import { normalizeA2uiInput } from './validate'
+import { isUnsafeA2uiDataPath, normalizeA2uiInput } from './validate'
 import type { GenUIMessageLike } from '@tanstack/ai'
 import type {
   A2uiActionMessage,
@@ -47,7 +47,8 @@ function cloneJson<T>(value: T): T {
 
 function pointerTokens(pointer: string | undefined): Array<string> | undefined {
   if (pointer === undefined || pointer === '' || pointer === '/') return []
-  if (!pointer.startsWith('/')) return undefined
+  if (!pointer.startsWith('/') || isUnsafeA2uiDataPath(pointer))
+    return undefined
   return pointer
     .slice(1)
     .split('/')
@@ -58,6 +59,8 @@ function pointerTokens(pointer: string | undefined): Array<string> | undefined {
  * Apply an A2UI `updateDataModel` operation at a JSON Pointer.
  * - `path` omitted / `""` / `"/"`: replaces root (or clears to `{}` when `value === null`).
  * - `value === null`: deletes the key / array element at `path`.
+ * - A path that is not a JSON Pointer, or that reaches the object prototype
+ *   (`__proto__`, `constructor`, `prototype`), is ignored.
  */
 export function applyA2uiDataUpdate(
   model: Record<string, unknown> | undefined,
@@ -282,6 +285,15 @@ export function extractA2uiSurfaces(
     } else if ('updateDataModel' in op) {
       const u = op.updateDataModel
       const state = getOrCreate(u.surfaceId, version)
+      if (isUnsafeA2uiDataPath(u.path)) {
+        state.issues.push({
+          code: 'VALIDATION_FAILED',
+          message: `Ignored updateDataModel with unsafe path "${u.path}".`,
+          path: ['updateDataModel', 'path'],
+          severity: 'error',
+        })
+        continue
+      }
       state.dataModel = applyA2uiDataUpdate(state.dataModel, u.path, u.value)
       state.hasData = true
       state.operations.push(cloneJson(op))

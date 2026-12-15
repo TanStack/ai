@@ -38,3 +38,31 @@ import { a2ui } from '@tanstack/ai-a2ui'
 const { messages } = useChat({ threadId, connection })
 const surfaces = useGenUi({ adapter: a2ui(), messages })
 ```
+
+## Surface shape
+
+`useGenUi` returns the same surface shape for every adapter. You can change the adapter and keep your render loop.
+
+Each surface has these fields:
+
+- `id`: the surface id.
+- `status`: `'streaming'`, `'ready'`, `'error'`, or `'cancelled'`.
+- `document`: the surface in the adapter's UI language.
+- `issues`: the problems found in the surface.
+- `extra`: the detail that only this adapter gives.
+
+For `a2ui()`, `document` is the ordered A2UI messages that build the surface. Give them to an A2UI renderer. `extra` is the full `A2uiSurface`, with `components`, `dataModel`, `calls`, `responses`, and a folded snapshot in `extra.document`.
+
+A `'ready'` surface always has a `document`. An `'error'` surface lists the reason in `issues`, for example an ignored data update with an unsafe path.
+
+```tsx
+const surfaces = useGenUi({ adapter: a2ui(), messages })
+
+return surfaces.map((surface) =>
+  surface.status === 'error' ? (
+    <p key={surface.id}>{surface.issues[0]?.message}</p>
+  ) : (
+    <pre key={surface.id}>{JSON.stringify(surface.document, null, 2)}</pre>
+  ),
+)
+```

@@ -74,39 +74,29 @@ export function A2uiChatSurface() {
   }, [])
 
   const [threadId] = useState(() => crypto.randomUUID())
+  const adapter =
+    mode === 'standard-ui' ? standardUI({ adapter: standardA2ui }) : a2ui()
   const { messages, sendMessage, isLoading } = useChat({
     threadId,
     connection: fetchServerSentEvents('/api/a2ui-chat', async () => ({
       body: { provider: providerRef.current, mode: modeRef.current },
     })),
+    // Sends the activities the adapter needs, so a later turn can edit a
+    // surface from an earlier one.
+    genUi: [adapter],
   })
 
-  const a2uiSurfaces = useGenUi({
-    adapter: a2ui(),
-    messages,
-  })
-  const standardUiSurfaces = useGenUi({
-    adapter: standardUI({ adapter: standardA2ui }),
-    messages,
-  })
+  const genUiSurfaces = useGenUi({ adapter, messages })
 
   const { surfaces, diagnostics } = useMemo(() => {
     const store = new A2uiSurfaceStore()
     const diags: Array<Diagnostic> = []
 
-    if (mode === 'standard-ui') {
-      for (const { document, issues = [], surface } of standardUiSurfaces) {
-        if (document) diags.push(...store.applyContainer(document))
-        for (const issue of [...issues, ...surface.issues]) {
-          diags.push({ code: issue.code ?? 'issue', message: issue.message })
-        }
-      }
-    } else {
-      for (const s of a2uiSurfaces) {
-        diags.push(...store.applyContainer(s.operations))
-        for (const issue of s.issues) {
-          diags.push({ code: issue.code, message: issue.message })
-        }
+    for (const surface of genUiSurfaces) {
+      if (surface.document)
+        diags.push(...store.applyContainer(surface.document))
+      for (const issue of surface.issues) {
+        diags.push({ code: issue.code ?? 'issue', message: issue.message })
       }
     }
 
@@ -116,7 +106,7 @@ export function A2uiChatSurface() {
       return result.graph
     })
     return { surfaces: built.filter(Boolean), diagnostics: diags }
-  }, [a2uiSurfaces, standardUiSurfaces, mode])
+  }, [genUiSurfaces])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })

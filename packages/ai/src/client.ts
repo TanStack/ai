@@ -369,6 +369,9 @@ export type {
   GenUIAdapter,
   GenUIClientAdapter,
   GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
   InferGenUISurface,
 } from './middlewares/gen-ui'
 export {

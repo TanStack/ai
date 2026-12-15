@@ -1,5 +1,6 @@
 import { a2ui as standardA2ui } from '@standard_ui/a2ui'
 import { defineActivityType, defineGenUIAdapter } from '@tanstack/ai'
+import type { GenUISurface } from '@tanstack/ai'
 import { a2ui } from '@tanstack/ai-a2ui'
 import { standardUI } from '@tanstack/ai-standard-ui'
 
@@ -67,7 +68,7 @@ export const customMetricAdapter = defineGenUIAdapter<MetricSurface>({
   },
   client: {
     extractSurfaces(messages) {
-      const out: Array<MetricSurface> = []
+      const out: Array<GenUISurface<MetricSurface>> = []
       for (const message of messages) {
         for (const part of message.parts) {
           if (!part || typeof part !== 'object') continue
@@ -81,7 +82,13 @@ export const customMetricAdapter = defineGenUIAdapter<MetricSurface>({
             record.activityType === 'e2e.metric-card' &&
             isMetricSurface(record.content)
           ) {
-            out.push(record.content)
+            out.push({
+              id: record.content.surfaceId,
+              status: 'ready',
+              document: record.content,
+              issues: [],
+              extra: undefined,
+            })
           }
         }
       }

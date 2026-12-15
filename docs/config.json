@@ -608,7 +608,8 @@
           "label": "Overview",
           "to": "generative-ui/index",
           "tab": "guides",
-          "addedAt": "2026-10-20"
+          "addedAt": "2026-10-20",
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Artifacts",
@@ -619,6 +620,11 @@
           "label": "Live data",
           "to": "generative-ui/live-data",
           "addedAt": "2026-10-20"
+        },
+        {
+          "label": "UI protocol adapters",
+          "to": "generative-ui/protocol-adapters",
+          "addedAt": "2026-12-15"
         }
       ]
     },

@@ -27,6 +27,7 @@ function GenUiTestPage() {
   const { messages, sendMessage, isLoading, error } = useChat({
     threadId: `gen-ui-${mode}-${testId}`,
     connection: fetchServerSentEvents(apiUrl),
+    genUi: [adapter],
   })
 
   const surfaces = useGenUi({ adapter, messages })
@@ -42,13 +43,12 @@ function GenUiTestPage() {
     <div data-testid="gen-ui-test-page" style={{ padding: 16 }}>
       <div data-testid="gen-ui-mode">{mode}</div>
       <div data-testid="gen-ui-surfaces">
-        {surfaces.map((surface, index) => (
+        {surfaces.map((surface) => (
           <pre
-            key={index}
+            key={surface.id}
             data-testid="gen-ui-surface"
-            data-surface-id={String(
-              (surface as { surfaceId?: string }).surfaceId ?? index,
-            )}
+            data-surface-id={surface.id}
+            data-surface-status={surface.status}
           >
             {JSON.stringify(surface)}
           </pre>

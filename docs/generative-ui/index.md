@@ -53,5 +53,6 @@ The difference: MCP Apps renders widgets a server already wrote. Generative UI l
 
 - [Artifacts](./artifacts) — give the model the tools, then render the result inline. Both the server and the client side.
 - [Live data](./live-data) — bind an artifact to a host data source so the view updates in real time.
+- [UI protocol adapters](./protocol-adapters): plug a UI protocol such as A2UI into `chat()`, then render its surfaces with one hook.
 
 The [`examples/generative-ui`](https://github.com/TanStack/ai/tree/main/examples/generative-ui) app is the reference host. It wires the store, the builder, the sandbox serving route, and the chat surface end to end.

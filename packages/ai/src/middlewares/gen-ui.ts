@@ -59,12 +59,56 @@ export interface GenUIMessageLike {
   readonly parts: ReadonlyArray<unknown>
 }
 
+/** Lifecycle state of a {@link GenUISurface}. */
+export type GenUISurfaceStatus = 'streaming' | 'ready' | 'error' | 'cancelled'
+
+/** A problem found while reading a surface (for example, an unknown component). */
+export interface GenUISurfaceIssue {
+  readonly code?: string
+  readonly message: string
+  readonly severity?: 'error' | 'warning' | 'info'
+}
+
+/**
+ * One surface, in the same shape for every adapter.
+ * `useGenUi()` and `genUiSurfaces()` return an array of these.
+ */
+export interface GenUISurface<TDocument = unknown, TExtra = undefined> {
+  readonly id: string
+  /**
+   * Every adapter follows these rules:
+   * - `'streaming'`: the surface is still arriving. `document` can be partial
+   *   or undefined.
+   * - `'ready'`: the surface is complete. `document` is defined.
+   * - `'error'`: something failed. `issues` says why. `document` can still
+   *   hold the last good state.
+   * - `'cancelled'`: the producer stopped the surface.
+   */
+  readonly status: GenUISurfaceStatus
+  /** The surface in the adapter's UI language. Always defined when `status` is `'ready'`. */
+  readonly document?: TDocument
+  readonly issues: ReadonlyArray<GenUISurfaceIssue>
+  /** Adapter-specific detail. */
+  readonly extra: TExtra
+}
+
 /** Client-side surface extraction hooks for a Generative UI adapter. */
-export interface GenUIClientAdapter<TSurface = unknown> {
-  /** Fold `UIMessage` parts (e.g., activity parts) into renderer-ready surfaces. */
+export interface GenUIClientAdapter<TDocument = unknown, TExtra = undefined> {
+  /**
+   * Fold `UIMessage` parts (e.g., activity parts) into surfaces.
+   * Must return one {@link GenUISurface} per surface. Set `extra: undefined`
+   * when the adapter has no extra detail.
+   */
   readonly extractSurfaces: (
     messages: ReadonlyArray<GenUIMessageLike>,
-  ) => Array<TSurface>
+  ) => Array<GenUISurface<TDocument, TExtra>>
+  /**
+   * Activity types this adapter needs on the server, for example to edit a
+   * surface from an earlier turn. Activity messages normally stay in the
+   * browser. Pass the adapter to `useChat({ genUi: [adapter] })` and the chat
+   * client also sends the activity messages of these types.
+   */
+  readonly sendActivityTypes?: ReadonlyArray<string>
 }
 
 /**
@@ -72,7 +116,7 @@ export interface GenUIClientAdapter<TSurface = unknown> {
  * Implemented by protocol packages such as `@tanstack/ai-a2ui`,
  * `@tanstack/ai-standard-ui`, or custom user adapters.
  */
-export interface GenUIAdapter<TSurface = unknown> {
+export interface GenUIAdapter<TDocument = unknown, TExtra = undefined> {
   /** Adapter identifier (e.g., `'a2ui'`, `'standard-ui'`). */
   readonly name: string
   /** Cache key for client memoization (defaults to `name`). */
@@ -80,27 +124,47 @@ export interface GenUIAdapter<TSurface = unknown> {
   /** Server middleware hooks consumed by `genUI()`. */
   readonly server?: GenUIServerAdapter
   /** Client surface extraction hooks consumed by `genUiSurfaces()` / `useGenUi()`. */
-  readonly client?: GenUIClientAdapter<TSurface>
+  readonly client?: GenUIClientAdapter<TDocument, TExtra>
 }
 
-/** Extract the surface type produced by a {@link GenUIAdapter}. */
+/** Extract the {@link GenUISurface} type produced by a {@link GenUIAdapter}. */
 export type InferGenUISurface<TAdapter> =
-  TAdapter extends GenUIAdapter<infer TSurface> ? TSurface : unknown
+  TAdapter extends GenUIAdapter<infer TDocument, infer TExtra>
+    ? GenUISurface<TDocument, TExtra>
+    : unknown
 
 /** Options for {@link genUI}. */
 export interface GenUIOptions {
   /** The Generative UI adapter to wire into `chat()`. */
-  readonly adapter: GenUIAdapter<any>
+  readonly adapter: GenUIAdapter<any, any>
   /** Override the adapter's default render tool name. */
   readonly toolName?: string
 }
 
 /**
  * Type-safe helper for authoring a custom {@link GenUIAdapter}.
+ * `client.extractSurfaces` must return {@link GenUISurface} objects, so
+ * `useGenUi()` gives the same shape for every adapter.
+ *
+ * ```ts
+ * const metrics = defineGenUIAdapter({
+ *   name: 'metrics',
+ *   client: {
+ *     extractSurfaces: (messages) =>
+ *       messages.map((_, i) => ({
+ *         id: `metric-${i}`,
+ *         status: 'ready',
+ *         document: { value: i },
+ *         issues: [],
+ *         extra: undefined,
+ *       })),
+ *   },
+ * })
+ * ```
  */
-export function defineGenUIAdapter<TSurface>(
-  adapter: GenUIAdapter<TSurface>,
-): GenUIAdapter<TSurface> {
+export function defineGenUIAdapter<TDocument = unknown, TExtra = undefined>(
+  adapter: GenUIAdapter<TDocument, TExtra>,
+): GenUIAdapter<TDocument, TExtra> {
   return adapter
 }
 
@@ -125,8 +189,10 @@ export function genUI(options: GenUIOptions): ChatMiddleware {
       : server.instructions
 
   const sessions = new Map<string, GenUIServerSession>()
-  const toolCallSessions = new Map<string, GenUIServerSession>()
 
+  // The session is created in `onConfig`, the first hook of a request. Later
+  // hooks only read it, so a chunk that arrives after cleanup cannot create a
+  // session that is never disposed.
   const ensureSession = (
     ctx: ChatMiddlewareContext<any>,
   ): GenUIServerSession => {
@@ -139,38 +205,39 @@ export function genUI(options: GenUIOptions): ChatMiddleware {
     return session
   }
 
-  const renderTool: Tool | undefined = server.tool
-    ? {
-        name: effectiveToolName,
-        description: server.tool.description,
-        ...(server.tool.inputSchema !== undefined
-          ? { inputSchema: server.tool.inputSchema }
-          : {}),
-        execute: async (args: unknown, context?: ToolExecutionContext) => {
-          const session = context?.toolCallId
-            ? toolCallSessions.get(context.toolCallId)
-            : undefined
-          if (session?.execute) {
-            return session.execute(args, context)
-          }
-          return { status: 'rendered' }
-        },
-      }
-    : undefined
+  // One render tool per request. Its `execute` closes over the request, so it
+  // does not depend on `onBeforeToolCall`, which an earlier middleware can
+  // short-circuit.
+  const renderToolFor = (requestId: string): Tool | undefined =>
+    server.tool
+      ? {
+          name: effectiveToolName,
+          description: server.tool.description,
+          ...(server.tool.inputSchema !== undefined
+            ? { inputSchema: server.tool.inputSchema }
+            : {}),
+          execute: async (args: unknown, context?: ToolExecutionContext) => {
+            const session = sessions.get(requestId)
+            if (session?.execute) {
+              return session.execute(args, context)
+            }
+            return { status: 'rendered' }
+          },
+        }
+      : undefined
 
   const cleanup = async (ctx: { requestId: string }) => {
     const session = sessions.get(ctx.requestId)
     if (!session) return
     sessions.delete(ctx.requestId)
-    for (const [toolCallId, owner] of toolCallSessions) {
-      if (owner === session) toolCallSessions.delete(toolCallId)
-    }
     await session.dispose?.()
   }
 
   return {
     name: `gen-ui:${adapter.name}`,
-    onConfig(_ctx, config) {
+    onConfig(ctx, config) {
+      ensureSession(ctx)
+      const renderTool = renderToolFor(ctx.requestId)
       const existingNames = new Set(config.tools.map((t) => t.name))
       const addedTools: Array<Tool> = []
       if (renderTool && !existingNames.has(renderTool.name)) {
@@ -199,17 +266,9 @@ export function genUI(options: GenUIOptions): ChatMiddleware {
       }
     },
     async onChunk(ctx, chunk) {
-      const session = ensureSession(ctx)
-      if (!session.onChunk) return
+      const session = sessions.get(ctx.requestId)
+      if (!session?.onChunk) return
       return session.onChunk(chunk)
-    },
-    onBeforeToolCall(ctx, hookCtx) {
-      if (hookCtx.toolName === effectiveToolName && hookCtx.toolCallId) {
-        toolCallSessions.set(hookCtx.toolCallId, ensureSession(ctx))
-      }
-    },
-    onAfterToolCall(_ctx, info) {
-      toolCallSessions.delete(info.toolCallId)
     },
     onFinish: cleanup,
     onAbort: cleanup,

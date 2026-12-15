@@ -477,6 +477,9 @@ export {
   type GenUIOptions,
   type GenUIServerAdapter,
   type GenUIServerSession,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
   type GenUIToolConfig,
   type InferGenUISurface,
 } from './middlewares/gen-ui'

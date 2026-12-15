@@ -93,6 +93,36 @@ async function runTurns(...argTurns: Array<unknown>) {
   }
 }
 
+/**
+ * One `chat()` request per argument, like a user turn each. Each request gets
+ * the transcript so far, activity rows included, as `useChat({ genUi })`
+ * sends them.
+ */
+async function runRequests(...requests: Array<unknown>) {
+  const uiAdapter = standardUI({ adapter: standardA2ui })
+  let messages: Array<UIMessage> = []
+  for (const [index, args] of requests.entries()) {
+    const { adapter } = mockAdapter(args)
+    const processor = new StreamProcessor({ initialMessages: messages })
+    const stream = chat({
+      adapter,
+      threadId: 't',
+      messages: [
+        ...messages,
+        {
+          id: `user-${index}`,
+          role: 'user',
+          parts: [{ type: 'text', content: `turn ${index}` }],
+        },
+      ],
+      middleware: [genUI({ adapter: uiAdapter })],
+    }) as AsyncIterable<StreamChunk>
+    for await (const chunk of stream) processor.processChunk(chunk)
+    messages = processor.getMessages() as Array<UIMessage>
+  }
+  return { messages, uiAdapter }
+}
+
 function toolAnswer(
   calls: Array<{ messages: Array<{ role: string; content: unknown }> }>,
 ) {
@@ -147,7 +177,10 @@ describe('@tanstack/ai-standard-ui adapter', () => {
 
     const surfaces = genUiSurfaces({ adapter: uiAdapter, messages })
     expect(surfaces).toHaveLength(1)
-    expect(surfaces[0]?.surface.status).toBe('ready')
+    expect(surfaces[0]?.id).toBe('signup')
+    expect(surfaces[0]?.status).toBe('ready')
+    expect(surfaces[0]?.issues).toEqual([])
+    expect(surfaces[0]?.extra.surface.status).toBe('ready')
     expect(surfaces[0]?.document?.[0]).toMatchObject({
       version: '1.0',
       createSurface: {
@@ -185,6 +218,37 @@ describe('@tanstack/ai-standard-ui adapter', () => {
       form: { name: 'Ada', email: 'grace@example.com' },
     })
     expect(create?.components).toHaveLength(3)
+  })
+
+  it.each([
+    [
+      'replaces the object at the path',
+      { path: '/form', value: { name: 'Grace' } },
+      { form: { name: 'Grace' } },
+    ],
+    [
+      'sets one key and keeps its siblings',
+      { path: '/form/name', value: 'Grace' },
+      { form: { name: 'Grace', email: 'ada@example.com' } },
+    ],
+  ])('a later turn %s', async (_name, update, expected) => {
+    const nextTurn = {
+      messages: [
+        {
+          version: '1.0',
+          updateDataModel: { surfaceId: 'signup', ...update },
+        },
+      ],
+    }
+
+    const { messages, uiAdapter } = await runRequests(FORM_CREATE, nextTurn)
+    const surfaces = genUiSurfaces({ adapter: uiAdapter, messages })
+    const create = (surfaces[0]?.document?.[0] as { createSurface?: any })
+      ?.createSurface
+
+    expect(surfaces.map((s) => s.id)).toEqual(['signup'])
+    expect(surfaces[0]?.status).toBe('ready')
+    expect(create?.dataModel).toEqual(expected)
   })
 
   it('drops a data key when a null update removes it', async () => {
@@ -245,7 +309,7 @@ describe('@tanstack/ai-standard-ui adapter', () => {
     })
   })
 
-  it('reports invalid UI to the model and yields error status on the client', async () => {
+  it('reports invalid UI to the model and draws no surface', async () => {
     const bad = {
       messages: [
         {
@@ -262,8 +326,33 @@ describe('@tanstack/ai-standard-ui adapter', () => {
 
     const { messages, calls, uiAdapter } = await runTurns(bad)
     expect(toolAnswer(calls).error).toContain('variant')
-    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
-    expect(surface?.surface.status).toBe('error')
+    // A streamed surface that fails before `surface.create` sends nothing,
+    // so the client draws nothing. The model gets the issue.
+    expect(genUiSurfaces({ adapter: uiAdapter, messages })).toEqual([])
+  })
+
+  it('yields error status when the client adapter cannot convert a ready surface', async () => {
+    const { messages, uiAdapter } = await runTurns(FORM_CREATE)
+    const failingClient = {
+      ...standardA2ui,
+      '~standard-ui': {
+        ...standardA2ui['~standard-ui'],
+        fromCore: () => ({ issues: [{ message: 'cannot convert' }] }),
+      },
+    }
+
+    expect(genUiSurfaces({ adapter: uiAdapter, messages })[0]?.status).toBe(
+      'ready',
+    )
+    const [surface] = genUiSurfaces({
+      adapter: standardUI({ adapter: failingClient }),
+      messages,
+    })
+    expect(surface?.extra.surface.status).toBe('ready')
+    expect(surface?.status).toBe('error')
     expect(surface?.document).toBeUndefined()
+    expect(surface?.issues).toEqual([
+      { code: undefined, message: 'cannot convert' },
+    ])
   })
 })

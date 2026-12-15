@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   StreamProcessor,
   chat,
@@ -6,7 +6,13 @@ import {
   defineGenUIAdapter,
   genUI,
 } from '../src/index'
-import type { StreamChunk, UIMessage } from '../src/index'
+import type {
+  ChatMiddleware,
+  GenUISurface,
+  InferGenUISurface,
+  StreamChunk,
+  UIMessage,
+} from '../src/index'
 
 const customUiActivity = defineActivityType({
   activityType: 'custom-ui',
@@ -18,6 +24,17 @@ const customUiActivity = defineActivityType({
     },
   },
 })
+
+function isCustomUiPart(
+  part: unknown,
+): part is { activityType: 'custom-ui'; content: { title: string } } {
+  return (
+    typeof part === 'object' &&
+    part !== null &&
+    'activityType' in part &&
+    part.activityType === 'custom-ui'
+  )
+}
 
 function mockAdapter(argsPayload: unknown) {
   const calls: Array<{
@@ -115,6 +132,18 @@ describe('core genUI middleware', () => {
           }
         },
       },
+      client: {
+        extractSurfaces: (messages) =>
+          messages
+            .flatMap((m) => m.parts.filter(isCustomUiPart))
+            .map((part, index) => ({
+              id: `custom-ui:${index}`,
+              status: 'ready',
+              document: part.content,
+              issues: [],
+              extra: undefined,
+            })),
+      },
     })
 
     const { adapter, calls } = mockAdapter({ title: 'Hello' })
@@ -151,5 +180,99 @@ describe('core genUI middleware', () => {
       content: { title: 'Hello' },
     })
     expect(disposed).toBe(1)
+
+    expect(customAdapter.client?.extractSurfaces(messages)).toEqual([
+      {
+        id: 'custom-ui:0',
+        status: 'ready',
+        document: { title: 'Hello' },
+        issues: [],
+        extra: undefined,
+      },
+    ])
+    expectTypeOf<InferGenUISurface<typeof customAdapter>>().toEqualTypeOf<
+      GenUISurface<{ title: string }, undefined>
+    >()
+  })
+
+  describe('server sessions', () => {
+    function countingAdapter() {
+      const stats = { created: 0, disposed: 0, executed: 0 }
+      const adapter = defineGenUIAdapter({
+        name: 'counting',
+        server: {
+          tool: {
+            name: 'render_custom',
+            description: 'Render custom UI',
+            inputSchema: {
+              type: 'object',
+              properties: { title: { type: 'string' } },
+            },
+          },
+          createSession() {
+            stats.created++
+            return {
+              onChunk() {},
+              execute() {
+                stats.executed++
+                return { status: 'handled-by-session' }
+              },
+              dispose() {
+                stats.disposed++
+              },
+            }
+          },
+        },
+      })
+      return { adapter, stats }
+    }
+
+    async function drain(middleware: Array<ChatMiddleware>) {
+      const { adapter, calls } = mockAdapter({ title: 'Hi' })
+      const stream = chat({
+        adapter,
+        threadId: 't',
+        messages: [{ role: 'user', content: 'draw card' }],
+        middleware,
+      }) as AsyncIterable<StreamChunk>
+      for await (const _chunk of stream) {
+        // drain
+      }
+      return calls
+    }
+
+    it('runs the session execute when an earlier middleware decides onBeforeToolCall', async () => {
+      const { adapter, stats } = countingAdapter()
+      const transformArgs: ChatMiddleware = {
+        name: 'transform-args',
+        onBeforeToolCall: (_ctx, hook) => ({
+          type: 'transformArgs',
+          args: hook.args,
+        }),
+      }
+
+      const calls = await drain([transformArgs, genUI({ adapter })])
+
+      const toolMessage = calls[1]?.messages.find((m) => m.role === 'tool')
+      expect(stats.executed).toBe(1)
+      expect(JSON.parse(String(toolMessage?.content))).toEqual({
+        status: 'handled-by-session',
+      })
+    })
+
+    it('does not create a new session for chunks emitted after the run finished', async () => {
+      const { adapter, stats } = countingAdapter()
+      const lateEvent: ChatMiddleware = {
+        name: 'late-event',
+        onFinish: (ctx) => {
+          ctx.emitCustomEvent('done', { ok: true })
+        },
+      }
+
+      await drain([genUI({ adapter }), lateEvent])
+
+      expect(stats.created).toBe(1)
+      expect(stats.disposed).toBe(1)
+    })
   })
 })

@@ -274,7 +274,13 @@ export function getByPointer(model: unknown, pointer: string): unknown {
   return current
 }
 
-/** Returns a new model with `value` set at `pointer` ("/" replaces the root, `null` deletes the key). */
+const UNSAFE_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
+
+/**
+ * Returns a new model with `value` set at `pointer` ("/" replaces the root,
+ * `null` deletes the key). A pointer that reaches the object prototype
+ * (`__proto__`, `constructor`, `prototype`) is ignored.
+ */
 export function setByPointer(
   model: unknown,
   pointer: string,
@@ -284,6 +290,7 @@ export function setByPointer(
     return value === null ? {} : value
   }
   const segments = pointer.replace(/^\//, '').split('/').map(unescapeSegment)
+  if (segments.some((seg) => UNSAFE_SEGMENTS.has(seg))) return model
   const set = (node: unknown, depth: number): unknown => {
     const seg = segments[depth]
     if (seg === undefined) return value

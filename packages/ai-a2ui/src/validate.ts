@@ -46,6 +46,20 @@ function issue(
   return { code, message, path, severity }
 }
 
+const UNSAFE_PATH_TOKENS = new Set(['__proto__', 'constructor', 'prototype'])
+
+/**
+ * True when a JSON Pointer has a token that would reach the object prototype
+ * (`__proto__`, `constructor`, `prototype`). Such paths are never applied.
+ */
+export function isUnsafeA2uiDataPath(path: string | undefined): boolean {
+  return (path ?? '')
+    .split('/')
+    .some((t) =>
+      UNSAFE_PATH_TOKENS.has(t.replaceAll('~1', '/').replaceAll('~0', '~')),
+    )
+}
+
 export function normalizeA2uiInput(input: unknown): Array<unknown> | undefined {
   let raw = input
   if (typeof raw === 'string') {
@@ -475,6 +489,17 @@ export function validateA2uiMessages(
               ...at,
               'path',
             ]),
+          )
+        } else if (
+          typeof body.path === 'string' &&
+          isUnsafeA2uiDataPath(body.path)
+        ) {
+          allIssues.push(
+            issue(
+              'VALIDATION_FAILED',
+              '"path" must not contain "__proto__", "constructor", or "prototype".',
+              [...at, 'path'],
+            ),
           )
         }
         if (!('value' in body)) {

@@ -212,8 +212,8 @@ importers:
         specifier: ^1.7.4
         version: 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.5)
       '@standard_ui/a2ui':
-        specifier: ^0.5.1
-        version: 0.5.1(zod@4.6.5)
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.6.5)
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -4380,18 +4380,18 @@ importers:
   packages/ai-standard-ui:
     dependencies:
       '@standard_ui/ag-ui':
-        specifier: ^0.5.1
-        version: 0.5.1(@ag-ui/core@1.0.0(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)
+        specifier: ^0.7.1
+        version: 0.7.1(@ag-ui/core@1.0.0(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)
       '@standard_ui/client':
-        specifier: ^0.5.1
-        version: 0.5.1(zod@4.6.5)
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.6.5)
       zod:
         specifier: ^3.25.18 || ^4.0.0
         version: 4.6.5
     devDependencies:
       '@standard_ui/a2ui':
-        specifier: ^0.5.1
-        version: 0.5.1(zod@4.6.5)
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.6.5)
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../ai
@@ -4822,8 +4822,8 @@ importers:
         specifier: ^1.9.0
         version: 1.9.1
       '@standard_ui/a2ui':
-        specifier: ^0.5.1
-        version: 0.5.1(zod@4.3.6)
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.3.6)
       '@tailwindcss/vite':
         specifier: ^4.1.18
         version: 4.1.18(vite@8.4.0(@types/node@24.10.3)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
@@ -12175,12 +12175,12 @@ packages:
   '@standard-schema/utils@0.3.0':
     resolution: {integrity: sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g==}
 
-  '@standard_ui/a2ui@0.5.1':
-    resolution: {integrity: sha512-4uUPhjj7BpYuiitADf51aS3YeCg/LLTw3vdLgFmFmE7spHe1Bm1BGwFP+HtzAUV0rA8xYVVLNp5mnvcE2BRmkg==}
+  '@standard_ui/a2ui@0.7.1':
+    resolution: {integrity: sha512-BBEfQq1YQ8Fa+vqDY9B7sxKZDewtqJkK7vF0qASGDY36o7ied3mmNl49Q2cce9JfAVBQxwwueqDE19Ve6eOWdw==}
     engines: {node: '>=20'}
 
-  '@standard_ui/ag-ui@0.5.1':
-    resolution: {integrity: sha512-NbPlDq6+ff83isjGGlVNe9/ZhlEvijBFq7YjGoi2fiOUZlQE39QCMvrvFZtKuBvxgP3IMIDWGJgRUbrkDEOFzg==}
+  '@standard_ui/ag-ui@0.7.1':
+    resolution: {integrity: sha512-vvVidOVh/vvdBCPCoCl8R8PgnA+8rPFuJPvoPwXmr0JH9M7V1qYPvnXBMUgpctcjmq/EXoKAcIPh1Z6KIrZlAA==}
     engines: {node: '>=20'}
     peerDependencies:
       '@ag-ui/client': ^1.0.0
@@ -12193,14 +12193,14 @@ packages:
       rxjs:
         optional: true
 
-  '@standard_ui/client@0.5.1':
-    resolution: {integrity: sha512-fl3G3inqSftNenv/QEESA/s6/ZoRSy8T8hEZTn1pV7mmd7RXp7UqNabyxpk0wFy82kynpFVqx+eaY/MqGnrCUA==}
+  '@standard_ui/client@0.7.1':
+    resolution: {integrity: sha512-Z2QoYzhYVeNmq+0iSgLRImCDFPcdyhKtf0f8T/MX9t+OMGP6595OTIM0K70nyQRGN3RX5ze/rpBjQqOAA/sM1A==}
     engines: {node: '>=20'}
     peerDependencies:
       zod: ^3.25.18 || ^4.0.0
 
-  '@standard_ui/core@0.5.1':
-    resolution: {integrity: sha512-ZNiJPN1T7PPZ/Aw9Fc+l59QtICObo7spDGbcl9Jsu6VuQ9VepLnUhxnuyI4QxQ5Fba0WqfTrN1dJrm/Gdtt5tg==}
+  '@standard_ui/core@0.7.1':
+    resolution: {integrity: sha512-OdPafwmcarqY2okoIB2uOJpDad5Dr9fyY1/C1MInQG8e6/dOcMiNEnR/eUQjILYLevnrAlhi7hOo5V64uuzLLg==}
     engines: {node: '>=20'}
     peerDependencies:
       zod: ^3.25.18 || ^4.0.0
@@ -15148,6 +15148,7 @@ packages:
   dts-resolver@2.1.3:
     resolution: {integrity: sha512-bihc7jPC90VrosXNzK0LTE2cuLP6jr0Ro8jk+kMugHReJVLIpHz/xadeq3MhuwyO4TD4OA3L1Q8pBBFRc08Tsw==}
     engines: {node: '>=20.19.0'}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -15157,6 +15158,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -15969,10 +15971,12 @@ packages:
   glob@13.0.0:
     resolution: {integrity: sha512-tvZgpqk6fz4BaNZ66ZsRaZnbHvP/jG3uKJvAZOwEVUL4RTA5nJeeLYfyN9/VA8NX/V3IBG+hkeuGpKjvELkVhA==}
     engines: {node: 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   globals@14.0.0:
     resolution: {integrity: sha512-oahGvuMGQlPw/ivIYBjVSrWAfWLBeku5tpPE2fOPLi+WHffIWbuh2tCjhyQhTBPMf5E9jDEH4FOmTYgYwbKwtQ==}
@@ -17634,6 +17638,7 @@ packages:
   ng-packagr@22.2.6:
     resolution: {integrity: sha512-nScWmyg2zI+nkGwURWVZQqvaDvW3VmBJJjaCnzuRz/GkwcrsVwN4FN+LnGbl2jjPrB0uStAtPiwBnK/BiZUWNw==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0}
+    deprecated: This package is deprecated. Use the Angular CLI library builder (@angular/build:library) instead.
     hasBin: true
     peerDependencies:
       '@angular/compiler-cli': ^22.0.0 || ^22.2.0-next || ^22.3.0-next
@@ -29340,37 +29345,37 @@ snapshots:
 
   '@standard-schema/utils@0.3.0': {}
 
-  '@standard_ui/a2ui@0.5.1(zod@4.3.6)':
+  '@standard_ui/a2ui@0.7.1(zod@4.3.6)':
     dependencies:
-      '@standard_ui/core': 0.5.1(zod@4.3.6)
+      '@standard_ui/core': 0.7.1(zod@4.3.6)
     transitivePeerDependencies:
       - zod
 
-  '@standard_ui/a2ui@0.5.1(zod@4.6.5)':
+  '@standard_ui/a2ui@0.7.1(zod@4.6.5)':
     dependencies:
-      '@standard_ui/core': 0.5.1(zod@4.6.5)
+      '@standard_ui/core': 0.7.1(zod@4.6.5)
     transitivePeerDependencies:
       - zod
 
-  '@standard_ui/ag-ui@0.5.1(@ag-ui/core@1.0.0(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)':
+  '@standard_ui/ag-ui@0.7.1(@ag-ui/core@1.0.0(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)':
     dependencies:
       '@ag-ui/core': 1.0.0(zod@4.6.5)
-      '@standard_ui/client': 0.5.1(zod@4.6.5)
-      '@standard_ui/core': 0.5.1(zod@4.6.5)
+      '@standard_ui/client': 0.7.1(zod@4.6.5)
+      '@standard_ui/core': 0.7.1(zod@4.6.5)
       zod: 4.6.5
     optionalDependencies:
       rxjs: 7.8.2
 
-  '@standard_ui/client@0.5.1(zod@4.6.5)':
+  '@standard_ui/client@0.7.1(zod@4.6.5)':
     dependencies:
-      '@standard_ui/core': 0.5.1(zod@4.6.5)
+      '@standard_ui/core': 0.7.1(zod@4.6.5)
       zod: 4.6.5
 
-  '@standard_ui/core@0.5.1(zod@4.3.6)':
+  '@standard_ui/core@0.7.1(zod@4.3.6)':
     optionalDependencies:
       zod: 4.3.6
 
-  '@standard_ui/core@0.5.1(zod@4.6.5)':
+  '@standard_ui/core@0.7.1(zod@4.6.5)':
     optionalDependencies:
       zod: 4.6.5
 

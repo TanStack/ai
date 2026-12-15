@@ -7,16 +7,21 @@ import {
 } from './store'
 import { validateA2uiMessages } from './validate'
 import type { GenUIAdapter } from '@tanstack/ai'
-import type { A2uiAdapterOptions, A2uiSurface } from './types'
+import type { A2uiAdapterOptions, A2uiMessage, A2uiSurface } from './types'
 
 /**
  * Create a first-class A2UI adapter for TanStack AI `genUI()` and `useGenUi()`.
  * Speaks A2UI 1.0 (default) or v0.9 natively over `a2ui-surface` AG-UI
  * activity events with no intermediate Core conversion.
+ *
+ * On the client, each surface's `document` is the ordered A2UI messages that
+ * build it (feed them to an A2UI renderer), and `extra` is the full
+ * {@link A2uiSurface} (components, data model, calls, responses, and a folded
+ * snapshot in `extra.document`).
  */
 export function a2ui(
   options: A2uiAdapterOptions = {},
-): GenUIAdapter<A2uiSurface> {
+): GenUIAdapter<ReadonlyArray<A2uiMessage>, A2uiSurface> {
   const version = options.version ?? '1.0'
   const catalogKey =
     options.catalogs?.map((c) => c.catalogId).join(',') ?? 'basic'
@@ -60,7 +65,19 @@ export function a2ui(
       },
     },
     client: {
-      extractSurfaces: extractA2uiSurfaces,
+      extractSurfaces: (messages) =>
+        extractA2uiSurfaces(messages).map((surface) => {
+          const hasError = surface.issues.some(
+            (issue) => issue.severity !== 'warning',
+          )
+          return {
+            id: surface.surfaceId,
+            status: hasError ? 'error' : 'ready',
+            document: surface.operations,
+            issues: surface.issues,
+            extra: surface,
+          }
+        }),
     },
   })
 }

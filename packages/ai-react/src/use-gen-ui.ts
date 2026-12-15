@@ -7,7 +7,7 @@ import type {
 } from '@tanstack/ai-client'
 
 export interface UseGenUiOptions<
-  TAdapter extends GenUIAdapter<any> = GenUIAdapter<any>,
+  TAdapter extends GenUIAdapter<any, any> = GenUIAdapter<any, any>,
 > {
   /** The Generative UI adapter used to read surfaces (e.g., `a2ui()`). */
   readonly adapter: TAdapter
@@ -24,7 +24,7 @@ export interface UseGenUiOptions<
  * const surfaces = useGenUi({ adapter: a2ui(), messages })
  * ```
  */
-export function useGenUi<TAdapter extends GenUIAdapter<any>>(
+export function useGenUi<TAdapter extends GenUIAdapter<any, any>>(
   options: UseGenUiOptions<TAdapter>,
 ): Array<InferGenUISurface<TAdapter>> {
   // Adapter factories (e.g., `a2ui()`) often allocate a fresh object per render.

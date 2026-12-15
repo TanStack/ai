@@ -49,15 +49,15 @@
     "ag-ui"
   ],
   "dependencies": {
-    "@standard_ui/ag-ui": "^0.5.1",
-    "@standard_ui/client": "^0.5.1",
+    "@standard_ui/ag-ui": "^0.7.1",
+    "@standard_ui/client": "^0.7.1",
     "zod": "^3.25.18 || ^4.0.0"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"
   },
   "devDependencies": {
-    "@standard_ui/a2ui": "^0.5.1",
+    "@standard_ui/a2ui": "^0.7.1",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-client": "workspace:*",
     "premove": "^4.0.0",
