@@ -1,12 +1,16 @@
-// Sync of model metadata. Ported from .github/workflows/sync-models.yml.
+// Daily sync of model metadata. Ported from .github/workflows/sync-models.yml.
 // It force-pushes the changes to automated/sync-models, opens a PR for them,
 // and opens (or comments on) a `sync-models` issue when a sync step fails.
-//
-// Manual only. The daily sync still runs on GitHub (sync-models.yml), because
-// on Source this job cannot open the PR or the issue yet: main has no branch
-// rule that requires a PR, so the run is not protected. Also, PRs into main
-// merge on GitHub, and this job's push and PR stay on Source.
-import { defineWorkflow, forge, manual, setup } from '@tanstack-source/ci'
+// The main branch rule requires a PR, so the schedule run is protected.
+// With `pulls: 'github'`, the forge opens the PR on GitHub too, where PRs into
+// main merge.
+import {
+  defineWorkflow,
+  forge,
+  manual,
+  schedule,
+  setup,
+} from '@tanstack-source/ci'
 
 const branch = 'automated/sync-models'
 
@@ -32,7 +36,7 @@ const syncs = {
 }
 
 export default defineWorkflow('sync-models', {
-  on: [manual()],
+  on: [schedule('0 6 * * *'), manual()],
 }).job('sync', {
   checkout: { depth: 0 },
   env: { NX_NO_CLOUD: 'true' },
@@ -40,7 +44,8 @@ export default defineWorkflow('sync-models', {
   secrets: { AI_GATEWAY_API_KEY: { optional: true } },
   permissions: {
     push: [branch],
-    pulls: 'create',
+    // Opens the PR here and on GitHub, with the GitHub connection of the sync owner.
+    pulls: 'github',
     issues: 'write',
     comment: 'any-pr',
   },
@@ -130,12 +135,17 @@ export default defineWorkflow('sync-models', {
             state: 'open',
           })
           if (open === undefined) {
-            await client.pulls.create({
+            const opened = await client.pulls.create({
               title: 'chore: sync model metadata',
               head: branch,
               base: 'main',
               body: prBody,
             })
+            // A PR that is only on Source cannot merge into main. Fail the run,
+            // so the afterJob opens the sync-models issue.
+            if (opened.githubNumber === null) {
+              throw new Error('The pull request did not reach GitHub')
+            }
           }
         }
 
