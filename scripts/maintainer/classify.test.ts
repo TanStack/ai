@@ -315,6 +315,21 @@ describe('classifyPR — hygiene and flags', () => {
     expect(t.suspectedSpam).toBe(true)
   })
 
+  it('does not flag a first-time unlinked PR with null line counts as spam', () => {
+    const t = classifyPR(
+      makePR({
+        authorAccountCreatedAt: null,
+        additions: null,
+        deletions: null,
+        linkedIssues: [],
+        authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
+      }),
+      config,
+      NOW,
+    )
+    expect(t.suspectedSpam).toBe(false)
+  })
+
   it('detects a prior ack comment via the marker', () => {
     const t = classifyPR(
       makePR({

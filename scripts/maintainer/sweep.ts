@@ -115,6 +115,7 @@ export function planSweep(
       continue
     }
     if (pr.isDraft) continue
+    if (pr.additions === null || pr.deletions === null) continue
 
     let assignee = pr.assignees[0] ?? null
     if (assignee === null) {
