@@ -266,6 +266,8 @@ import { Route as ApiToolsTestRouteImport } from './routes/api.tools-test'
 import { Route as ApiTranscriptionRouteImport } from './routes/api.transcription'
 import { Route as ApiTtsRouteImport } from './routes/api.tts'
 import { Route as ApiUseChatHiddenViewRouteImport } from './routes/api.use-chat-hidden-view'
+import { Route as ApiVercelGatewayDecisionRouteImport } from './routes/api.vercel-gateway-decision'
+import { Route as ApiVercelGatewayRerankRouteImport } from './routes/api.vercel-gateway-rerank'
 import { Route as ApiVideoRouteImport } from './routes/api.video'
 import { Route as ApiVideoLiveRouteImport } from './routes/api.video-live'
 import { Route as ApiVoiceRouteImport } from './routes/api.voice'
@@ -1649,6 +1651,17 @@ const ApiUseChatHiddenViewRoute = ApiUseChatHiddenViewRouteImport.update({
   path: '/api/use-chat-hidden-view',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVercelGatewayDecisionRoute =
+  ApiVercelGatewayDecisionRouteImport.update({
+    id: '/api/vercel-gateway-decision',
+    path: '/api/vercel-gateway-decision',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiVercelGatewayRerankRoute = ApiVercelGatewayRerankRouteImport.update({
+  id: '/api/vercel-gateway-rerank',
+  path: '/api/vercel-gateway-rerank',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVideoRoute = ApiVideoRouteImport.update({
   id: '/api/video',
   path: '/api/video',
@@ -2012,6 +2025,8 @@ export interface FileRoutesByFullPath {
   '/api/transcription': typeof ApiTranscriptionRouteWithChildren
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
+  '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
+  '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2291,6 +2306,8 @@ export interface FileRoutesByTo {
   '/api/transcription': typeof ApiTranscriptionRouteWithChildren
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
+  '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
+  '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2571,6 +2588,8 @@ export interface FileRoutesById {
   '/api/transcription': typeof ApiTranscriptionRouteWithChildren
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
+  '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
+  '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2852,6 +2871,8 @@ export interface FileRouteTypes {
     | '/api/transcription'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
+    | '/api/vercel-gateway-decision'
+    | '/api/vercel-gateway-rerank'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3131,6 +3152,8 @@ export interface FileRouteTypes {
     | '/api/transcription'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
+    | '/api/vercel-gateway-decision'
+    | '/api/vercel-gateway-rerank'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3410,6 +3433,8 @@ export interface FileRouteTypes {
     | '/api/transcription'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
+    | '/api/vercel-gateway-decision'
+    | '/api/vercel-gateway-rerank'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3690,6 +3715,8 @@ export interface RootRouteChildren {
   ApiTranscriptionRoute: typeof ApiTranscriptionRouteWithChildren
   ApiTtsRoute: typeof ApiTtsRouteWithChildren
   ApiUseChatHiddenViewRoute: typeof ApiUseChatHiddenViewRoute
+  ApiVercelGatewayDecisionRoute: typeof ApiVercelGatewayDecisionRoute
+  ApiVercelGatewayRerankRoute: typeof ApiVercelGatewayRerankRoute
   ApiVideoRoute: typeof ApiVideoRouteWithChildren
   ApiVideoLiveRoute: typeof ApiVideoLiveRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
@@ -5509,6 +5536,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUseChatHiddenViewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/vercel-gateway-decision': {
+      id: '/api/vercel-gateway-decision'
+      path: '/api/vercel-gateway-decision'
+      fullPath: '/api/vercel-gateway-decision'
+      preLoaderRoute: typeof ApiVercelGatewayDecisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vercel-gateway-rerank': {
+      id: '/api/vercel-gateway-rerank'
+      path: '/api/vercel-gateway-rerank'
+      fullPath: '/api/vercel-gateway-rerank'
+      preLoaderRoute: typeof ApiVercelGatewayRerankRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/video': {
       id: '/api/video'
       path: '/api/video'
@@ -5982,6 +6023,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTranscriptionRoute: ApiTranscriptionRouteWithChildren,
   ApiTtsRoute: ApiTtsRouteWithChildren,
   ApiUseChatHiddenViewRoute: ApiUseChatHiddenViewRoute,
+  ApiVercelGatewayDecisionRoute: ApiVercelGatewayDecisionRoute,
+  ApiVercelGatewayRerankRoute: ApiVercelGatewayRerankRoute,
   ApiVideoRoute: ApiVideoRouteWithChildren,
   ApiVideoLiveRoute: ApiVideoLiveRoute,
   ApiVoiceRoute: ApiVoiceRoute,
