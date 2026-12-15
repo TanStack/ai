@@ -1,0 +1,241 @@
+import { describe, expect, it, vi } from 'vitest'
+import { INTERRUPT_BINDING_VERSION } from '@tanstack/ai/client'
+import { ChatClient } from '../src/chat-client'
+import { createTextChunks, createUIMessage } from './test-utils'
+import type {
+  ChatHydrateOptions,
+  ChatHydrationResult,
+  ResumableConnectConnectionAdapter,
+} from '../src/connection-adapters'
+
+// `initialHydration`: a route loader already loaded the server-owned thread.
+const user = createUIMessage('u1', 'Question')
+const reply = createUIMessage('a0', 'Earlier answer', 'assistant')
+
+function seededClient(
+  seed: ChatHydrationResult,
+  hydrate: (
+    threadId: string,
+    options?: ChatHydrateOptions,
+  ) => Promise<ChatHydrationResult> = () => Promise.resolve(seed),
+) {
+  const calls: Array<string> = []
+  const hydrateOptions: Array<ChatHydrateOptions | undefined> = []
+  const joinSignals: Array<AbortSignal | undefined> = []
+  const connection: ResumableConnectConnectionAdapter = {
+    async *connect() {},
+    async *joinRun(runId, signal) {
+      calls.push(`join:${runId}`)
+      joinSignals.push(signal)
+      yield* createTextChunks('Answer', 'a1')
+    },
+    hydrate: (threadId, options) => {
+      calls.push('hydrate')
+      hydrateOptions.push(options)
+      return hydrate(threadId, options)
+    },
+  }
+  const client = new ChatClient({
+    threadId: 't1',
+    persistence: true,
+    history: { pageSize: 2 },
+    initialHydration: seed,
+    connection,
+  })
+  return { client, calls, hydrateOptions, joinSignals }
+}
+
+function messageIds(client: ChatClient) {
+  return client.getMessages().map((message) => message.id)
+}
+
+describe('ChatClient initialHydration', () => {
+  it('shows the seeded thread on the first snapshot, not hydrating', () => {
+    const { client } = seededClient({
+      messages: [user, reply],
+      activeRun: null,
+      interrupts: null,
+    })
+
+    const snapshot = client.getSnapshot()
+    expect(snapshot.messages.map((message) => message.id)).toEqual(['u1', 'a0'])
+    expect(snapshot.isHydrating).toBe(false)
+    expect(snapshot.isLoading).toBe(false)
+
+    client.dispose()
+  })
+
+  it('ignores initialMessages and initialResumeSnapshot when a seed is set', () => {
+    const client = new ChatClient({
+      threadId: 't1',
+      persistence: true,
+      initialHydration: {
+        messages: [reply],
+        activeRun: null,
+        interrupts: null,
+      },
+      initialMessages: [user],
+      initialResumeSnapshot: { resumeState: { threadId: 't1', runId: 'old' } },
+      connection: { async *connect() {} },
+    })
+
+    const snapshot = client.getSnapshot()
+    expect(snapshot.messages.map((message) => message.id)).toEqual(['a0'])
+    expect(snapshot.isLoading).toBe(false)
+    expect(snapshot.runId).toBeNull()
+
+    client.dispose()
+  })
+
+  it('sends no hydrate GET on the first attach', async () => {
+    const { client, calls } = seededClient({
+      messages: [user, reply],
+      activeRun: null,
+      interrupts: null,
+    })
+
+    client.attach()
+    await Promise.resolve()
+
+    expect(calls).toEqual([])
+    expect(messageIds(client)).toEqual(['u1', 'a0'])
+    expect(client.getIsHydrating()).toBe(false)
+
+    client.dispose()
+  })
+
+  it('starts as loading for an active run and streams it after attach', async () => {
+    const { client, calls } = seededClient({
+      messages: [user],
+      activeRun: { runId: 'r1' },
+      interrupts: null,
+    })
+
+    expect(client.getSnapshot()).toMatchObject({
+      isLoading: true,
+      status: 'streaming',
+      runId: 'r1',
+      isHydrating: false,
+    })
+
+    client.attach()
+
+    await vi.waitFor(() => expect(client.getIsLoading()).toBe(false))
+    expect(calls).toEqual(['join:r1'])
+    expect(messageIds(client)).toEqual(['u1', 'a1'])
+    expect(client.getStatus()).toBe('ready')
+
+    client.dispose()
+  })
+
+  it('restores pending interrupts before attach', () => {
+    const { client, calls } = seededClient({
+      messages: [user],
+      activeRun: null,
+      interrupts: {
+        runId: 'r1',
+        pending: [
+          {
+            id: 'i1',
+            reason: 'confirmation',
+            metadata: {
+              'tanstack:interruptBinding': {
+                v: INTERRUPT_BINDING_VERSION,
+                kind: 'generic',
+                interruptId: 'i1',
+                interruptedRunId: 'r1',
+                generation: 1,
+                responseSchemaHash: 'none',
+              },
+            },
+          },
+        ],
+      },
+    })
+
+    const [interrupt] = client.getSnapshot().interruptState.interrupts
+    expect(interrupt).toMatchObject({
+      kind: 'generic',
+      canResolve: true,
+      interruptedRunId: 'r1',
+    })
+    expect(client.getIsLoading()).toBe(false)
+    expect(calls).toEqual([])
+
+    client.dispose()
+  })
+
+  it('loads the thread from the server on a later attach', async () => {
+    const newer = createUIMessage('a2', 'Newer answer', 'assistant')
+    const { client, calls } = seededClient(
+      { messages: [user], activeRun: null, interrupts: null },
+      () =>
+        Promise.resolve({
+          messages: [user, newer],
+          activeRun: null,
+          interrupts: null,
+        }),
+    )
+
+    client.attach()
+    client.detach()
+    client.attach()
+
+    await vi.waitFor(() => expect(messageIds(client)).toEqual(['u1', 'a2']))
+    expect(calls).toEqual(['hydrate'])
+
+    client.dispose()
+  })
+
+  it('does not leak the rejoin stream on attach, detach, attach', async () => {
+    // React Strict Mode mounts twice. The second attach loads from the server.
+    const { client, calls, joinSignals } = seededClient({
+      messages: [user],
+      activeRun: { runId: 'r1' },
+      interrupts: null,
+    })
+
+    client.attach()
+    client.detach()
+    client.attach()
+
+    await vi.waitFor(() =>
+      expect(calls).toEqual(['join:r1', 'hydrate', 'join:r1']),
+    )
+    await vi.waitFor(() => expect(client.getIsLoading()).toBe(false))
+    expect(joinSignals[0]?.aborted).toBe(true)
+    expect(messageIds(client)).toEqual(['u1', 'a1'])
+
+    client.dispose()
+  })
+
+  it('seeds history paging from a truncated page', async () => {
+    const older = createUIMessage('u0', 'Oldest', 'user')
+    const { client, hydrateOptions } = seededClient(
+      {
+        messages: [user, reply],
+        activeRun: null,
+        interrupts: null,
+        page: { truncated: true, cursor: 'u1' },
+      },
+      () =>
+        Promise.resolve({
+          messages: [older],
+          activeRun: null,
+          interrupts: null,
+          page: { truncated: false },
+        }),
+    )
+
+    expect(client.getSnapshot().hasOlderMessages).toBe(true)
+
+    client.attach()
+    await client.loadOlderMessages()
+
+    expect(hydrateOptions).toEqual([{ before: 'u1', limit: 2 }])
+    expect(messageIds(client)).toEqual(['u0', 'u1', 'a0'])
+    expect(client.getHasOlderMessages()).toBe(false)
+
+    client.dispose()
+  })
+})

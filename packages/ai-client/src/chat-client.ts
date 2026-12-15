@@ -989,6 +989,20 @@ export class ChatClient<
   private storeHydrating = false
   /** Constructor inputs `attach()` needs on every re-attach, not just the first. */
   private rejoinRunId: string | null = null
+  /**
+   * The run to rejoin from an `initialHydration` seed, until the first
+   * `attach()` uses it. `undefined`: no seed is waiting. `null`: the seed has
+   * no run to rejoin.
+   */
+  private seededRejoin:
+    | {
+        runId: string
+        fallbackInterrupts:
+          | NonNullable<ChatHydrationResult['interrupts']>
+          | undefined
+      }
+    | null
+    | undefined
   /** Run id `stop()` cancelled. Skip rejoin of this id until a new send. */
   private cancelledRunId: string | null = null
   private detachGeneration = 0
@@ -1132,13 +1146,19 @@ export class ChatClient<
     const persistedState = this.persistor?.readInitial()
     const syncPersistedState =
       persistedState instanceof Promise ? undefined : persistedState
+    // A thread the server already loaded (`initialHydration`, only with
+    // `persistence: true`). It replaces `initialMessages` and
+    // `initialResumeSnapshot`, and the first `attach()` sends no GET.
+    const seed = cachesMessages ? undefined : options.initialHydration
     // A persistor exists only in client-authoritative mode, so a synchronously
     // read record's transcript is the conversation; adopt it over host
     // `initialMessages`. (Server-authoritative mode has no persistor and instead
     // hydrates from the server on mount, keyed by threadId.)
-    const initialMessages = syncPersistedState
-      ? syncPersistedState.messages
-      : options.initialMessages && thawMessages(options.initialMessages)
+    const initialMessages = seed
+      ? normalizeMessagesDates(seed.messages)
+      : syncPersistedState
+        ? syncPersistedState.messages
+        : options.initialMessages && thawMessages(options.initialMessages)
     // A durable snapshot read synchronously from storage wins over the
     // in-memory `initialResumeSnapshot` fallback. A snapshot with pending
     // interrupts rehydrates the interrupt UI; a bare in-flight run is rejoined
@@ -1147,7 +1167,12 @@ export class ChatClient<
     const initialSnapshot = syncPersistedState
       ? syncPersistedState.resume
       : options.initialResumeSnapshot
-    if (initialSnapshot) {
+    if (seed) {
+      this.applyHydrationPage(seed.page)
+      if (initialMessages) this.rememberServerMessageIds(initialMessages)
+      this.seededRejoin = this.applyHydratedRunState(seed)
+      rejoinRunId = this.seededRejoin?.runId ?? null
+    } else if (initialSnapshot) {
       const hasPendingInterrupts =
         Array.isArray(initialSnapshot.pendingInterrupts) &&
         initialSnapshot.pendingInterrupts.length > 0
@@ -1388,9 +1413,11 @@ export class ChatClient<
     this.cachesMessages = cachesMessages
     // Server-authoritative mode loads the thread on the first `attach()`.
     // Start as hydrating so the first render shows loading, not an empty thread.
+    // A seed already has the thread, so it does not hydrate.
     this.snapshotAtom.set(
       this.readSnapshot(
-        this.storeHydrating || (!cachesMessages && !!this.connection.hydrate),
+        this.storeHydrating ||
+          (!cachesMessages && !!this.connection.hydrate && !seed),
       ),
     )
     // A seeded in-flight run counts as loading from the first snapshot. The
@@ -1462,10 +1489,26 @@ export class ChatClient<
     // and no run pointer — it re-hydrates from the server on mount, keyed by the
     // stable threadId. `hydrate` returns the stored transcript plus a cursor to
     // any in-flight run, which is tailed via the same joinRun path. This is what
-    // makes reload AND a fresh device work with zero app glue (no loader/prop).
-    if (hydratesFromServer) {
+    // makes reload AND a fresh device work with zero app glue. A route loader
+    // can skip the first GET with `initialHydration`.
+    if (!hydratesFromServer) return
+    // The first attach after an `initialHydration` seed uses the seed in place
+    // of the GET. It only rejoins the active run, because that opens a stream
+    // and only an attached view may own one. The seed is used once: a later
+    // attach loads the thread from the server again.
+    const seededRejoin = this.seededRejoin
+    if (seededRejoin === undefined) {
       this.hydrateFromServer()
+      return
     }
+    this.seededRejoin = undefined
+    if (seededRejoin) {
+      this.maybeRejoinInFlight(
+        seededRejoin.runId,
+        seededRejoin.fallbackInterrupts,
+      )
+    }
+    this.settleSeededRun()
   }
 
   /**
@@ -1739,51 +1782,69 @@ export class ChatClient<
         this.processor.setMessages(windowMessages)
         this.rememberServerMessageIds(windowMessages)
       }
-      if (
-        result.interrupts &&
-        result.interrupts.pending.length > 0 &&
-        (!result.activeRun?.runId ||
-          result.activeRun.runId === result.interrupts.runId)
-      ) {
-        this.rejoinRunId = null
-        this.localApprovals = null
-        this.pendingLocalApprovals = []
-        this.applyResumeSnapshot({
-          resumeState: {
-            threadId: this.threadId,
-            runId: result.interrupts.runId,
-          },
-          pendingInterrupts: result.interrupts.pending,
-        })
-      } else if (result.activeRun?.runId) {
-        const fallbackInterrupts =
-          result.interrupts && result.interrupts.pending.length > 0
-            ? result.interrupts
-            : undefined
-        this.localApprovals = null
-        this.pendingLocalApprovals = []
-        this.hydratedClientToolCallIds.clear()
-        this.rejoinRunId = result.activeRun.runId
-        this.maybeRejoinInFlight(result.activeRun.runId, fallbackInterrupts)
-      } else {
-        // Server reported no active run and no pending interrupts: clear any
-        // stale interrupt or resume state left from an earlier mount or SSR.
-        this.lastResume = null
-        this.rejoinRunId = null
-        this.localApprovals = null
-        this.pendingLocalApprovals = []
-        this.hydratedClientToolCallIds.clear()
-        if (
-          this.interruptManager.getDescriptors().length > 0 ||
-          this.interruptManager.getInterrupts().length > 0
-        ) {
-          this.interruptManager.reset({ source: 'hydrate' })
-        }
+      const rejoin = this.applyHydratedRunState(result)
+      if (rejoin) {
+        this.maybeRejoinInFlight(rejoin.runId, rejoin.fallbackInterrupts)
       }
     })().finally(() => {
       this.syncIsHydrating()
       this.settleSeededRun()
     })
+  }
+
+  /**
+   * Apply the interrupts and the active run of a hydrate result (a GET or the
+   * `initialHydration` seed). Pending interrupts win when they belong to the
+   * active run or there is no active run. With no interrupts and no run, stale
+   * interrupt and resume state is cleared.
+   *
+   * Opens no stream. Returns the run to rejoin, or `null`. The caller rejoins
+   * it only while a view is attached.
+   */
+  private applyHydratedRunState(result: ChatHydrationResult) {
+    if (
+      result.interrupts &&
+      result.interrupts.pending.length > 0 &&
+      (!result.activeRun?.runId ||
+        result.activeRun.runId === result.interrupts.runId)
+    ) {
+      this.rejoinRunId = null
+      this.localApprovals = null
+      this.pendingLocalApprovals = []
+      this.applyResumeSnapshot({
+        resumeState: {
+          threadId: this.threadId,
+          runId: result.interrupts.runId,
+        },
+        pendingInterrupts: result.interrupts.pending,
+      })
+      return null
+    }
+    if (result.activeRun?.runId) {
+      const fallbackInterrupts =
+        result.interrupts && result.interrupts.pending.length > 0
+          ? result.interrupts
+          : undefined
+      this.localApprovals = null
+      this.pendingLocalApprovals = []
+      this.hydratedClientToolCallIds.clear()
+      this.rejoinRunId = result.activeRun.runId
+      return { runId: result.activeRun.runId, fallbackInterrupts }
+    }
+    // Server reported no active run and no pending interrupts: clear any
+    // stale interrupt or resume state left from an earlier mount or SSR.
+    this.lastResume = null
+    this.rejoinRunId = null
+    this.localApprovals = null
+    this.pendingLocalApprovals = []
+    this.hydratedClientToolCallIds.clear()
+    if (
+      this.interruptManager.getDescriptors().length > 0 ||
+      this.interruptManager.getInterrupts().length > 0
+    ) {
+      this.interruptManager.reset({ source: 'hydrate' })
+    }
+    return null
   }
 
   /**

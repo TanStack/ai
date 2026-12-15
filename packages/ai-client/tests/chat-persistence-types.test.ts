@@ -9,12 +9,26 @@
 
 import { describe, it } from 'vitest'
 import { createChatClientOptions } from '../src/types'
-import type { ChatClientOptions, ChatClientPersistence } from '../src/types'
+import type { ChatHydrationResult } from '../src/connection-adapters'
+import type {
+  ChatClientOptions,
+  ChatClientPersistence,
+  DistributedOmit,
+} from '../src/types'
 
 const connection = {
   async *connect() {},
 }
-const persistence = {} as ChatClientPersistence
+const persistence: ChatClientPersistence = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+}
+const initialHydration: ChatHydrationResult = {
+  messages: [],
+  activeRun: null,
+  interrupts: null,
+}
 
 describe('ChatClient persistence requires a threadId', () => {
   it('rejects persistence: true without a threadId', () => {
@@ -107,5 +121,82 @@ describe('ChatClient history paging types', () => {
       })
     }
     void _typeCheck
+  })
+})
+
+describe('ChatClient initialHydration types', () => {
+  it('accepts initialHydration with persistence: true', () => {
+    const _typeCheck = () => {
+      createChatClientOptions({
+        connection,
+        persistence: true,
+        threadId: 'support-42',
+        history: { pageSize: 50 },
+        initialHydration,
+      })
+    }
+    void _typeCheck
+  })
+
+  it('rejects initialHydration without persistence: true', () => {
+    const _typeCheck = () => {
+      // @ts-expect-error initialHydration is only valid with persistence: true
+      createChatClientOptions({
+        connection,
+        persistence: false,
+        threadId: 'support-42',
+        initialHydration,
+      })
+      // @ts-expect-error initialHydration is only valid with persistence: true
+      createChatClientOptions({
+        connection,
+        persistence,
+        threadId: 'support-42',
+        initialHydration,
+      })
+      // @ts-expect-error initialHydration is only valid with persistence: true
+      createChatClientOptions({
+        connection,
+        threadId: 'support-42',
+        initialHydration,
+      })
+    }
+    void _typeCheck
+  })
+
+  it('accepts a boolean persistence value', () => {
+    const _typeCheck = (isServerMode: boolean) => {
+      createChatClientOptions({
+        connection,
+        persistence: isServerMode,
+        threadId: 'support-42',
+      })
+    }
+    void _typeCheck
+  })
+
+  it('keeps the rules through DistributedOmit, as the hooks use it', () => {
+    type HookOptions = DistributedOmit<ChatClientOptions, 'onMessagesChange'>
+    const seeded: HookOptions = {
+      connection,
+      persistence: true,
+      threadId: 'support-42',
+      initialHydration,
+    }
+    // @ts-expect-error initialHydration is only valid with persistence: true
+    const unseeded: HookOptions = {
+      connection,
+      persistence: false,
+      threadId: 'support-42',
+      initialHydration,
+    }
+    const fromBoolean = (isServerMode: boolean): HookOptions => ({
+      connection,
+      persistence: isServerMode,
+      threadId: 'support-42',
+    })
+    void seeded
+    void unseeded
+    void fromBoolean
   })
 })

@@ -33,7 +33,10 @@ import type {
   VideoPart,
 } from '@tanstack/ai/client'
 import type { ByokClient } from './byok'
-import type { ConnectionAdapter } from './connection-adapters'
+import type {
+  ChatHydrationResult,
+  ConnectionAdapter,
+} from './connection-adapters'
 import type { AIDevtoolsClientMetadata } from './devtools'
 import type { ChatDevtoolsBridgeFactory } from './devtools-noop'
 
@@ -957,11 +960,14 @@ export type ChatPersistenceOption<
  * DevTools, and persistence. Use a stable id for each conversation, for
  * example the id from your route or database.
  *
- * `history` is allowed only with `persistence: true`.
+ * `history` and `initialHydration` are allowed only with `persistence: true`.
  *
  * Intersect this onto `ChatClientOptions`. Do not apply a later plain `Omit`
- * to that type: it collapses the union and the `history` rule disappears. Use
+ * to that type: it collapses the union and these rules disappear. Use
  * {@link DistributedOmit}.
+ *
+ * Keep exactly one `persistence: true` member. With two, a `boolean` value
+ * such as `persistence: isServerMode` no longer type-checks.
  */
 export type ChatPersistenceOptions<
   TTools extends ReadonlyArray<AnyClientTool> = any,
@@ -976,11 +982,26 @@ export type ChatPersistenceOptions<
       history?: {
         pageSize: number
       }
+      /**
+       * The thread that the server already loaded, for example in a route
+       * loader with `loadChat`. It has the same shape as the result of a
+       * hydrate GET. Only with `persistence: true`.
+       *
+       * The first snapshot (SSR too) shows these messages, and the first
+       * `attach()` sends no hydrate GET. When `activeRun` is set, the client
+       * starts as loading and the first `attach()` rejoins that run. A later
+       * `attach()` (after `detach()`) loads the thread from the server again.
+       *
+       * When it is set, the client ignores `initialMessages` and
+       * `initialResumeSnapshot`.
+       */
+      initialHydration?: ChatHydrationResult
     }
   | {
       persistence?: ChatClientPersistence<TTools> | false | undefined
       threadId: string
       history?: never
+      initialHydration?: never
     }
 
 type IsUnknown<T> = unknown extends T

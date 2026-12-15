@@ -70,29 +70,36 @@ export function useChat<
     const transport = options.connection
       ? { connection: options.connection }
       : { fetcher: options.fetcher }
-    // ponytail: `activities` only types `messages`. The client does not read
+    const initialState = {
+      ...(options.initialMessages !== undefined && {
+        initialMessages: options.initialMessages,
+      }),
+      ...(options.initialResumeSnapshot !== undefined && {
+        initialResumeSnapshot: options.initialResumeSnapshot,
+      }),
+    }
+    // ponytail:`activities` only types `messages`. The client does not read
     // it, so it is not passed on.
     return new ChatClient<TTools, TContext, TInterrupts, TActivities>({
       devtoolsBridgeFactory: createChatDevtoolsBridge,
       ...transport,
-      ...(options.initialMessages !== undefined && {
-        initialMessages: options.initialMessages,
-      }),
       threadId: options.threadId,
       ...(options.outputSchema !== undefined && {
         outputSchema: options.outputSchema,
       }),
+      // A thread from `initialHydration` replaces `initialMessages` and
+      // `initialResumeSnapshot`. The client type does not allow them together.
       ...(options.persistence === true
         ? {
             persistence: true,
             ...(options.history !== undefined && {
               history: options.history,
             }),
+            ...(options.initialHydration !== undefined
+              ? { initialHydration: options.initialHydration }
+              : initialState),
           }
-        : { persistence: options.persistence }),
-      ...(options.initialResumeSnapshot !== undefined && {
-        initialResumeSnapshot: options.initialResumeSnapshot,
-      }),
+        : { persistence: options.persistence, ...initialState }),
       ...(options.forwardedProps !== undefined && {
         forwardedProps: options.forwardedProps,
       }),
