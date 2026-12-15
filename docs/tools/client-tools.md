@@ -292,7 +292,7 @@ For approval forms, see [Tool Approval Flow](./tool-approval). For the approval 
 
 - The server pauses the run with an internal `client-tool-execution` item on the interrupt wire. It is not a public item in `interrupts`.
 - This pause uses the same atomic interrupt batch as approvals, so it can hold back a submit of several items. The client resolves it for you. You do not call `resolveInterrupt` for it.
-- After hydration, a pending client-tool call comes back, but it does not run again. For recovery policies, see [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
+- After a reload, the client can run a pending tool again if it has no saved result. For recovery policies, see [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
 
 For the ephemeral lifecycle and batches, see [Interrupts](../interrupts/overview).
 
@@ -460,6 +460,20 @@ const notify = toolDefinition({
 // Same as `const tools = [notify]`
 const tools = clientTools(notify);
 ```
+
+### Use output types that JSON Schema can describe
+
+Use only types that convert to JSON Schema in the `outputSchema` of a client tool. The server sends this schema to the browser as JSON Schema when it pauses the run. If the schema does not convert, `chat()` throws before the model call.
+
+Replace the type with one that converts:
+
+| Type that does not convert | Use |
+| --- | --- |
+| ``z.custom<`rec_${string}`>(...)`` | `z.templateLiteral(["rec_", z.string()])` |
+| `z.date()` | `z.iso.datetime()` |
+| `z.bigint()` | `z.string()` |
+
+A server tool does not have this limit. See [Return a type that JSON Schema cannot describe](./server-tools#return-a-type-that-json-schema-cannot-describe).
 
 ### Tips for good client tools
 
