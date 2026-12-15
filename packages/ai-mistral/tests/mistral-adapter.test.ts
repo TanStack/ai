@@ -944,6 +944,69 @@ describe('Mistral AG-UI event emission', () => {
     }
   })
 
+  it.each([
+    [
+      'a JSON error body',
+      429,
+      JSON.stringify({
+        object: 'error',
+        message: 'Rate limit exceeded',
+        type: 'rate_limited',
+        param: null,
+        code: '1300',
+      }),
+      {
+        status: 429,
+        errorType: 'rate_limited',
+        rawEvent: {
+          object: 'error',
+          message: 'Rate limit exceeded',
+          type: 'rate_limited',
+          param: null,
+          code: '1300',
+        },
+      },
+    ],
+    [
+      'a body that is not JSON',
+      502,
+      '<html>Bad Gateway</html>',
+      { status: 502 },
+    ],
+  ])(
+    'keeps the HTTP status of a failed request with %s on RUN_ERROR',
+    async (_body, status, text, expected) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status,
+          text: () => Promise.resolve(text),
+        }),
+      )
+      mockComplete.mockReset()
+
+      const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+      const chunks: Array<AdapterYieldChunk> = []
+      await expect(async () => {
+        for await (const chunk of adapter.chatStream(
+          chatOpts({
+            model: 'mistral-large-latest',
+            messages: [{ role: 'user', content: 'Hello' }],
+          }),
+        )) {
+          chunks.push(chunk)
+        }
+      }).rejects.toThrow(`Mistral API error ${status}`)
+
+      const runError = chunks.find((c) => c.type === 'RUN_ERROR')
+      expect(runError).toMatchObject(expected)
+      if (!('rawEvent' in expected)) {
+        expect(runError).not.toHaveProperty('rawEvent')
+      }
+    },
+  )
+
   it('streams content with correct accumulated values', async () => {
     const streamChunks = [
       {

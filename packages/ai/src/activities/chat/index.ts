@@ -143,6 +143,7 @@ import { LoadChildCapability } from './middleware/load-child'
 import { publishRunDetachedSignal } from '../../delivery-detach'
 import { publishRunDisconnectHandler } from '../../delivery-disconnect'
 import { provideSandboxRuntime } from './middleware/sandbox-runtime'
+import { withExecutionScope } from './middleware/execution-scope'
 import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
@@ -1159,6 +1160,21 @@ function finalizationErrorFromRunError(
     ...(typeof status === 'number' && Number.isFinite(status)
       ? { status }
       : {}),
+  }
+}
+
+/**
+ * Converts a server tool `outputSchema` to JSON Schema, or returns `undefined`
+ * when it has no JSON Schema form (for example `z.custom()`). `chat()` checks
+ * the tool result with the Standard Schema, so this must not stop the run.
+ */
+function tryConvertSchemaToJsonSchema(
+  schema: SchemaInput,
+): JSONSchema | undefined {
+  try {
+    return convertSchemaToJsonSchema(schema)
+  } catch {
+    return undefined
   }
 }
 
@@ -2248,7 +2264,9 @@ class TextEngine<
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
       outputSchema: tool.outputSchema
-        ? convertSchemaToJsonSchema(tool.outputSchema)
+        ? tool.execute
+          ? tryConvertSchemaToJsonSchema(tool.outputSchema)
+          : convertSchemaToJsonSchema(tool.outputSchema)
         : undefined,
     }))
 
@@ -2346,8 +2364,13 @@ class TextEngine<
       ...(this.callWrapFetch ? { wrapFetch: this.callWrapFetch } : {}),
       ...(combinedSchema ? { outputSchema: combinedSchema } : {}),
     }
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
     for await (const adapterChunk of this.retryRateLimited(() =>
-      this.adapter.chatStream(streamOptions),
+      withExecutionScope(modelScope, () =>
+        this.adapter.chatStream(streamOptions),
+      ),
     )) {
       const raw = this.withCallMetadata(adapterChunk, this.currentCallMetadata)
       // An abandoned retry still sends its start and its rate-limit error.
@@ -4605,6 +4628,21 @@ class TextEngine<
           toolName: toolCall.function.name,
           toolCallId: toolCall.id,
         }),
+      bindToolScope: (toolCall, tool, args, fn) =>
+        this.middlewareRunner.runWithToolScope(
+          this.middlewareCtx,
+          {
+            toolCall,
+            tool,
+            args,
+            toolName: toolCall.function.name,
+            toolCallId: toolCall.id,
+          },
+          fn,
+        ),
+      runDetachedScope: this.middlewareRunner.detachedExecutionScope(
+        this.middlewareCtx,
+      ),
       onAfterToolCall: async (info) => {
         this.logger.tools(`phase=after name=${info.toolName}`, {
           name: info.toolName,
@@ -5328,15 +5366,20 @@ class TextEngine<
       },
     }
     this.middlewareCtx.callMetadata = this.structuredCallMetadata
-    const providerStream = this.adapter.structuredOutputStream
-      ? this.adapter.structuredOutputStream(structuredCallOptions)
-      : fallbackStructuredOutputStream(
-          this.adapter,
-          structuredCallOptions,
-          (err) => {
-            fallbackAdapterError = err
-          },
-        )
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
+    const providerStream = withExecutionScope(modelScope, () =>
+      this.adapter.structuredOutputStream
+        ? this.adapter.structuredOutputStream(structuredCallOptions)
+        : fallbackStructuredOutputStream(
+            this.adapter,
+            structuredCallOptions,
+            (err) => {
+              fallbackAdapterError = err
+            },
+          ),
+    )
 
     // ============================================================
     // structured-output.start synthesis

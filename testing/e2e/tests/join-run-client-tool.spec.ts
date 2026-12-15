@@ -72,6 +72,7 @@ test.describe('joinRun client-tool continuation (issue #1058)', () => {
 
     await page.reload()
     await expect(page.getByTestId('hydration-marker')).toBeAttached()
+    await expect(page.getByTestId('pending-interrupts')).toHaveText('true')
     // Unlock the tool only after remount. The execute polls this flag, so a
     // late first-page chunk cannot finish before unload and drain the live path.
     await page.evaluate((key) => {
@@ -84,6 +85,7 @@ test.describe('joinRun client-tool continuation (issue #1058)', () => {
     await expect(page.getByTestId('client-tool-ran')).toHaveText('true')
     await expect(page.getByTestId('loading-indicator')).toHaveCount(0)
 
+    await expect(page.getByTestId('pending-interrupts')).toHaveText('false')
     await sendMessage(page, 'later')
     await expect(page.getByTestId('assistant-text')).toContainText('LATER_OK', {
       timeout: 15_000,

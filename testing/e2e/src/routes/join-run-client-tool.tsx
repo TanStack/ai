@@ -48,6 +48,7 @@ function JoinRunClientToolPage() {
     messages,
     sendMessage,
     isLoading,
+    hasPendingInterrupts,
     retryInterrupts,
     interruptErrors,
     isHydrating,
@@ -104,6 +105,7 @@ function JoinRunClientToolPage() {
       {hydrated ? <div data-testid="hydration-marker" /> : null}
       <div data-testid="assistant-text">{assistantText || 'none'}</div>
       <div data-testid="assistant-thinking">{assistantThinking || 'none'}</div>
+      <div data-testid="pending-interrupts">{String(hasPendingInterrupts)}</div>
       <div data-testid="client-tool-pending">
         {toolPending ? 'true' : 'false'}
       </div>
