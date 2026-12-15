@@ -65,7 +65,7 @@ The options are `limit`, `before`, and `includeRuns`. They work the same as the 
 
 Return the thread from the loader. Then pass it to `useChat` as `initialHydration`:
 
-```tsx
+```tsx ignore
 // src/routes/chat.$threadId.tsx
 import { createFileRoute } from '@tanstack/react-router'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
