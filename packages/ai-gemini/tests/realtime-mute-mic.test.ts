@@ -102,6 +102,12 @@ async function connect() {
         data: '',
       } as LiveResponse)
     },
+    setupComplete() {
+      client.onReceiveResponse?.({
+        type: 'setup_complete',
+        data: '',
+      } as LiveResponse)
+    },
     /** The playback worklet reports that every chunk sent so far has played. */
     drained() {
       playbackPort.onmessage?.({ data: { type: 'drained', received: chunks } })
@@ -160,6 +166,16 @@ describe('geminiRealtime muteMicWhileSpeaking', () => {
 
     s.audio()
     s.connection.interrupt()
+    expect(track.enabled).toBe(true)
+  })
+
+  it('unmutes after a session restart once playback drains', async () => {
+    const s = await connect()
+
+    s.audio()
+    s.setupComplete()
+    expect(track.enabled).toBe(false)
+    s.drained()
     expect(track.enabled).toBe(true)
   })
 })

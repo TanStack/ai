@@ -217,6 +217,10 @@ async function createWebSocketConnection(
         break
       case 'setup_complete':
         emit('status_change', { status: 'connected' })
+        if (muteMicWhileSpeaking) {
+          turnComplete = true
+          unmuteWhenDone()
+        }
         break
       case 'error':
         emit('error', {
