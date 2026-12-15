@@ -87,7 +87,7 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `threadId` | Required. The id of this chat. Use a stable id for each conversation, for example the id from your route. |
 | `persistence` | `true` to load the thread from the server, or a storage adapter. See [Chat Persistence](../persistence/chat-persistence). |
 | `history` | `{ pageSize }`: load only the newest messages first. Only with `persistence: true`. |
-| `initialHydration` | The thread that the server already loaded with `loadChat`, for example in a route loader. The first snapshot shows its messages, and the first `attach()` sends no load request. If `activeRun` is set, that `attach()` rejoins the run. A later `attach()` loads from the server. Only with `persistence: true`. When it is set, `initialMessages` and `initialResumeSnapshot` are ignored. See [Load a chat in a route loader](../persistence/load-chat-in-loader). |
+| `initialHydration` | The thread that the server already loaded with `loadChat`, for example in a route loader. The first snapshot shows its messages, and the first `attach()` sends no load request. If `activeRun` is set, that `attach()` rejoins the run. A later `attach()`, or a second client with the same seed object, loads from the server. Only with `persistence: true`. When it is set, `initialMessages` and `initialResumeSnapshot` are ignored. See [Load a chat in a route loader](../persistence/load-chat-in-loader). |
 | `initialMessages` | The messages to show first. |
 | `forwardedProps` | JSON sent to the server in the AG-UI `RunAgentInput.forwardedProps` field. |
 | `context` | Client-only runtime context for client tools. It is not sent to the server. |

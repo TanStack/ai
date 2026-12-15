@@ -726,6 +726,13 @@ type SubagentCard = Extract<UIMessage['parts'][number], { type: 'subagent' }>
  * writes subagent handles into message parts, nested cards included, so copy
  * each frozen part down through subagent transcripts.
  */
+/**
+ * `initialHydration` seeds that a client already used in place of the hydrate
+ * GET. A router can give the same cached loader object to a later client, and
+ * that data can be old. So a later client shows it, then loads from the server.
+ */
+const consumedSeeds = new WeakSet<ChatHydrationResult>()
+
 function thawMessages(messages: ReadonlyArray<UIMessage>): Array<UIMessage> {
   return messages.map((message) => ({
     ...message,
@@ -990,19 +997,19 @@ export class ChatClient<
   /** Constructor inputs `attach()` needs on every re-attach, not just the first. */
   private rejoinRunId: string | null = null
   /**
-   * The run to rejoin from an `initialHydration` seed, until the first
-   * `attach()` uses it. `undefined`: no seed is waiting. `null`: the seed has
-   * no run to rejoin.
+   * The `initialHydration` seed, until an `attach()` uses it. A seed object
+   * replaces the hydrate GET only one time (see `consumedSeeds`).
    */
-  private seededRejoin:
-    | {
-        runId: string
-        fallbackInterrupts:
-          | NonNullable<ChatHydrationResult['interrupts']>
-          | undefined
-      }
-    | null
-    | undefined
+  private seed: ChatHydrationResult | undefined
+  /** The run to rejoin from {@link seed}, or `null` when there is none. */
+  private seedRejoin: {
+    runId: string
+    fallbackInterrupts:
+      | NonNullable<ChatHydrationResult['interrupts']>
+      | undefined
+  } | null = null
+  /** True until the task ends in which this client first used its seed. */
+  private seedReuseOpen = false
   /** Run id `stop()` cancelled. Skip rejoin of this id until a new send. */
   private cancelledRunId: string | null = null
   private detachGeneration = 0
@@ -1170,8 +1177,9 @@ export class ChatClient<
     if (seed) {
       this.applyHydrationPage(seed.page)
       if (initialMessages) this.rememberServerMessageIds(initialMessages)
-      this.seededRejoin = this.applyHydratedRunState(seed)
-      rejoinRunId = this.seededRejoin?.runId ?? null
+      this.seed = seed
+      this.seedRejoin = this.applyHydratedRunState(seed)
+      rejoinRunId = this.seedRejoin?.runId ?? null
     } else if (initialSnapshot) {
       const hasPendingInterrupts =
         Array.isArray(initialSnapshot.pendingInterrupts) &&
@@ -1492,21 +1500,36 @@ export class ChatClient<
     // makes reload AND a fresh device work with zero app glue. A route loader
     // can skip the first GET with `initialHydration`.
     if (!hydratesFromServer) return
-    // The first attach after an `initialHydration` seed uses the seed in place
-    // of the GET. It only rejoins the active run, because that opens a stream
-    // and only an attached view may own one. The seed is used once: a later
-    // attach loads the thread from the server again.
-    const seededRejoin = this.seededRejoin
-    if (seededRejoin === undefined || this.cancelledRunId) {
-      this.seededRejoin = undefined
+    // An `initialHydration` seed replaces the GET on the first attach. It only
+    // rejoins the active run, because that opens a stream and only an attached
+    // view may own one.
+    const seed = this.seed
+    if (
+      !seed ||
+      this.cancelledRunId ||
+      (consumedSeeds.has(seed) && !this.seedReuseOpen)
+    ) {
+      // No seed, or a seed that can be old: `stop()` cancelled its run,
+      // another client used this object before (a router gives cached loader
+      // data on a revisit), or this client used it in an earlier task. Load
+      // the thread from the server.
+      this.seed = undefined
       this.hydrateFromServer()
       return
     }
-    this.seededRejoin = undefined
-    if (seededRejoin) {
+    if (!this.seedReuseOpen) {
+      consumedSeeds.add(seed)
+      // React Strict Mode runs attach, detach, attach in one task. Keep the
+      // seed usable until this task ends, so that second attach sends no GET.
+      this.seedReuseOpen = true
+      queueMicrotask(() => {
+        this.seedReuseOpen = false
+      })
+    }
+    if (this.seedRejoin) {
       this.maybeRejoinInFlight(
-        seededRejoin.runId,
-        seededRejoin.fallbackInterrupts,
+        this.seedRejoin.runId,
+        this.seedRejoin.fallbackInterrupts,
       )
     }
     this.settleSeededRun()
@@ -3815,6 +3838,7 @@ export class ChatClient<
     // auto-send messages that were typed during the previous stream.
     this.discardPendingSends()
     this.rejoinRunId = null
+    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
@@ -3922,6 +3946,7 @@ export class ChatClient<
     this.stoppedSubagentIds.clear()
     this.lastResume = null
     this.rejoinRunId = null
+    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
@@ -4743,6 +4768,7 @@ export class ChatClient<
       this.localApprovals !== null ||
       this.interruptManager.getDescriptors().length > 0
     this.rejoinRunId = null
+    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()

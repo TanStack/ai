@@ -45,6 +45,11 @@ function seededClient(
   return { client, calls, hydrateOptions, joinSignals }
 }
 
+/** Wait one macrotask, so a same-tick re-attach window is over. */
+function nextTask() {
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 function messageIds(client: ChatClient) {
   return client.getMessages().map((message) => message.id)
 }
@@ -179,6 +184,7 @@ describe('ChatClient initialHydration', () => {
 
     client.attach()
     client.detach()
+    await nextTask()
     client.attach()
 
     await vi.waitFor(() => expect(messageIds(client)).toEqual(['u1', 'a2']))
@@ -187,8 +193,25 @@ describe('ChatClient initialHydration', () => {
     client.dispose()
   })
 
-  it('does not leak the rejoin stream on attach, detach, attach', async () => {
-    // React Strict Mode mounts twice. The second attach loads from the server.
+  it('reuses the seed on a same-tick re-attach, as in React Strict Mode', async () => {
+    const { client, calls } = seededClient({
+      messages: [user, reply],
+      activeRun: null,
+      interrupts: null,
+    })
+
+    client.attach()
+    client.detach()
+    client.attach()
+    await nextTask()
+
+    expect(calls).toEqual([])
+    expect(client.getIsHydrating()).toBe(false)
+
+    client.dispose()
+  })
+
+  it('rejoins again without a GET or a leaked stream on a same-tick re-attach', async () => {
     const { client, calls, joinSignals } = seededClient({
       messages: [user],
       activeRun: { runId: 'r1' },
@@ -199,15 +222,92 @@ describe('ChatClient initialHydration', () => {
     client.detach()
     client.attach()
 
-    await vi.waitFor(() =>
-      expect(calls).toEqual(['join:r1', 'hydrate', 'join:r1']),
-    )
     await vi.waitFor(() => expect(client.getIsLoading()).toBe(false))
+    expect(calls).toEqual(['join:r1', 'join:r1'])
     expect(joinSignals[0]?.aborted).toBe(true)
     expect(messageIds(client)).toEqual(['u1', 'a1'])
 
     client.dispose()
   })
+
+  it('shows a seed that another client used, then loads it from the server', async () => {
+    // A router serves cached loader data on a revisit: the same object.
+    const seed: ChatHydrationResult = {
+      messages: [user],
+      activeRun: null,
+      interrupts: null,
+    }
+    const newer = createUIMessage('a2', 'Newer answer', 'assistant')
+    const first = seededClient(seed)
+    first.client.attach()
+    first.client.dispose()
+    await nextTask()
+
+    const second = seededClient(seed, () =>
+      Promise.resolve({
+        messages: [user, newer],
+        activeRun: null,
+        interrupts: null,
+      }),
+    )
+    expect(messageIds(second.client)).toEqual(['u1'])
+
+    second.client.attach()
+
+    await vi.waitFor(() =>
+      expect(messageIds(second.client)).toEqual(['u1', 'a2']),
+    )
+    expect(first.calls).toEqual([])
+    expect(second.calls).toEqual(['hydrate'])
+
+    second.client.dispose()
+  })
+
+  it('lets only the client that attaches use a shared seed', async () => {
+    // React Strict Mode builds a client twice and attaches only one of them.
+    const seed: ChatHydrationResult = {
+      messages: [user],
+      activeRun: null,
+      interrupts: null,
+    }
+    const discarded = seededClient(seed)
+    const kept = seededClient(seed)
+
+    kept.client.attach()
+    await nextTask()
+
+    expect(kept.calls).toEqual([])
+    expect(discarded.calls).toEqual([])
+
+    discarded.client.dispose()
+    kept.client.dispose()
+  })
+
+  it.each([
+    ['clear()', (client: ChatClient) => client.clear()],
+    [
+      'setMessagesManually()',
+      (client: ChatClient) => client.setMessagesManually([user]),
+    ],
+  ])(
+    'does not rejoin the seeded run after %s before attach',
+    async (_, act) => {
+      const { client, calls } = seededClient({
+        messages: [user],
+        activeRun: { runId: 'r1' },
+        interrupts: null,
+      })
+
+      act(client)
+      client.attach()
+      await nextTask()
+
+      expect(calls).toEqual([])
+      expect(client.getIsLoading()).toBe(false)
+
+      client.dispose()
+    },
+  )
 
   it('seeds history paging from a truncated page', async () => {
     const older = createUIMessage('u0', 'Oldest', 'user')

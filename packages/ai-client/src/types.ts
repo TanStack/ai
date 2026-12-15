@@ -989,8 +989,13 @@ export type ChatPersistenceOptions<
        *
        * The first snapshot (SSR too) shows these messages, and the first
        * `attach()` sends no hydrate GET. When `activeRun` is set, the client
-       * starts as loading and the first `attach()` rejoins that run. A later
-       * `attach()` (after `detach()`) loads the thread from the server again.
+       * starts as loading and the first `attach()` rejoins that run.
+       *
+       * A seed object replaces the GET one time. A later `attach()` (after
+       * `detach()`) loads the thread from the server again. So does a second
+       * client with the same object, for example cached loader data on a
+       * revisit: it shows the seed at once, then loads the newest thread. An
+       * attach, detach, attach in one task (React Strict Mode) sends no GET.
        *
        * When it is set, the client ignores `initialMessages` and
        * `initialResumeSnapshot`.

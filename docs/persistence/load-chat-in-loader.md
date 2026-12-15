@@ -121,7 +121,7 @@ The rules:
 - Set `history.pageSize` to the same number as the `limit` of `loadChat`. Then "Load older" continues from the page that the loader loaded, and a send posts only the new turn.
 - If you do not page the thread, leave out both `limit` and `history`.
 
-The client uses the seed one time. If the chat unmounts and mounts again, `useChat` loads the thread from the server. This occurs, for example, when the user opens another chat and comes back.
+The client trusts a seed one time. The router can give the same loader data to a later `useChat`, for example when the user opens another chat and comes back. That data can be old. So the chat shows it at once, and then loads the newest thread from the server. During that load, `isHydrating` is `true`.
 
 Other SSR frameworks work the same way. Call `loadChat` in server-only code, for example a Next.js server component or a Remix `loader`. Check the owner first. Then pass the result to `initialHydration`.
 
@@ -154,7 +154,7 @@ Each persistence mode has its own way to start the chat with messages:
 Open `/chat/<threadId>` for a thread that has messages:
 
 1. View the page source. The messages are in the server HTML.
-2. Open the network panel. On load, the page sends no `GET /api/chat?threadId=...` request.
+2. Open the network panel. On the first load, the page sends no `GET /api/chat?threadId=...` request. This is also true in React Strict Mode.
 3. Reload while a reply streams. The reply shows at once, then continues to stream.
 
 Your chat now shows on the first paint, with no loading state.
