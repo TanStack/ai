@@ -481,6 +481,17 @@
       "tab": "guides"
     },
     {
+      "label": "Workflows",
+      "children": [
+        {
+          "label": "Run an AI agent in a Workflow",
+          "to": "advanced/workflow",
+          "addedAt": "2026-12-15"
+        }
+      ],
+      "tab": "guides"
+    },
+    {
       "label": "Middleware",
       "children": [
         {

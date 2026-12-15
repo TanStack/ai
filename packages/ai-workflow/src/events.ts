@@ -7,7 +7,7 @@ import {
   WORKFLOW_SIGNAL_RESOLVED_EVENT,
   WORKFLOW_STEP_FAILED_EVENT,
 } from './constants'
-import { EventType } from '@tanstack/ai'
+import { EventType, withTanstackMetadata } from '@tanstack/ai'
 import type { StreamChunk } from '@tanstack/ai'
 import type { WorkflowEvent } from '@tanstack/workflow-core'
 
@@ -20,16 +20,16 @@ export interface WorkflowEventMapperOptions {
   includeState?: boolean
 }
 
-export interface WorkflowEventMappingContext extends WorkflowEventMapperOptions {
+interface WorkflowEventMappingContext extends WorkflowEventMapperOptions {
   workflowRunId?: string
 }
 
-export type WorkflowEventMapper = (
+type WorkflowEventMapper = (
   event: WorkflowEvent,
   workflowRunId?: string,
 ) => Array<StreamChunk>
 
-export function workflowEventToStreamChunks(
+function workflowEventToStreamChunks(
   event: WorkflowEvent,
   context: WorkflowEventMappingContext = {},
 ): Array<StreamChunk> {
@@ -76,35 +76,40 @@ export function workflowEventToStreamChunks(
     case 'STEP_STARTED': {
       const agentName = readAgentName(event.meta)
       return [
-        {
-          type: EventType.STEP_STARTED,
-          timestamp: event.ts,
-          stepName: agentName ?? event.stepId,
-          stepId: event.stepId,
-          stepType: agentName ? 'agent' : 'workflow',
-        },
+        withTanstackMetadata(
+          {
+            type: EventType.STEP_STARTED as const,
+            timestamp: event.ts,
+            stepName: agentName ?? event.stepId,
+          },
+          { stepId: event.stepId, stepType: agentName ? 'agent' : 'workflow' },
+        ),
       ]
     }
     case 'STEP_FINISHED': {
       const agentName = readAgentName(event.meta)
       return [
-        {
-          type: EventType.STEP_FINISHED,
-          timestamp: event.ts,
-          stepName: agentName ?? event.stepId,
-          stepId: event.stepId,
-        },
+        withTanstackMetadata(
+          {
+            type: EventType.STEP_FINISHED as const,
+            timestamp: event.ts,
+            stepName: agentName ?? event.stepId,
+          },
+          { stepId: event.stepId, stepType: agentName ? 'agent' : 'workflow' },
+        ),
       ]
     }
     case 'STEP_FAILED': {
       const agentName = readAgentName(event.meta)
       return [
-        {
-          type: EventType.STEP_FINISHED,
-          timestamp: event.ts,
-          stepName: agentName ?? event.stepId,
-          stepId: event.stepId,
-        },
+        withTanstackMetadata(
+          {
+            type: EventType.STEP_FINISHED as const,
+            timestamp: event.ts,
+            stepName: agentName ?? event.stepId,
+          },
+          { stepId: event.stepId, stepType: agentName ? 'agent' : 'workflow' },
+        ),
         customChunk(event.ts, WORKFLOW_STEP_FAILED_EVENT, {
           stepId: event.stepId,
           error: event.error,
@@ -173,7 +178,7 @@ export function workflowEventToStreamChunks(
   }
 }
 
-export function createWorkflowEventMapper(
+function createWorkflowEventMapper(
   options: WorkflowEventMapperOptions = {},
 ): WorkflowEventMapper {
   let currentWorkflowRunId: string | undefined

@@ -1,5 +1,5 @@
 {
-  "name": "@tanstack/ai-orchestration",
+  "name": "@tanstack/ai-workflow",
   "version": "0.0.0",
   "description": "Durable TanStack AI agent orchestration powered by TanStack Workflow.",
   "author": "",
@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TanStack/ai.git",
-    "directory": "packages/ai-orchestration"
+    "directory": "packages/ai-workflow"
   },
   "bugs": {
     "url": "https://github.com/TanStack/ai/issues"
@@ -55,14 +55,14 @@
   ],
   "dependencies": {
     "@standard-schema/spec": "^1.1.0",
-    "@tanstack/workflow-core": "^0.0.4"
+    "@tanstack/workflow-core": "^0.0.5"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"
   },
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
-    "@vitest/coverage-v8": "4.0.14",
+    "@vitest/coverage-v8": "4.1.12",
     "zod": "^4.2.0"
   }
 }
