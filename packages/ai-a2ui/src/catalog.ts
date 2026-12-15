@@ -221,11 +221,33 @@ const basicCatalogV09: A2uiCatalog = {
       checkable: true,
       properties: {
         child: { childKind: 'one' },
-        variant: { enum: ['default', 'primary', 'borderless', 'secondary'] },
+        variant: {
+          enum: ['default', 'primary', 'borderless', 'secondary', 'danger'],
+        },
         action: { isAction: true },
         weight: {},
       },
-      required: ['child', 'action'],
+      required: ['child'],
+    },
+    TextField: {
+      checkable: true,
+      properties: {
+        label: {},
+        value: {},
+        placeholder: {},
+        variant: { enum: ['longText', 'number', 'shortText', 'obscured'] },
+        weight: {},
+      },
+      required: ['label'],
+    },
+    CheckBox: {
+      checkable: true,
+      properties: {
+        label: {},
+        value: {},
+        weight: {},
+      },
+      required: ['label'],
     },
     Slider: {
       checkable: true,
@@ -239,7 +261,6 @@ const basicCatalogV09: A2uiCatalog = {
         steps: { type: 'integer' },
         weight: {},
       },
-      required: ['value'],
     },
   },
 }

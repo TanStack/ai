@@ -548,6 +548,90 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
     )
   })
 
+  it('renders a v0.9 Button with variant danger and no action', async () => {
+    const v09Danger = {
+      operations: [
+        {
+          version: 'v0.9',
+          createSurface: {
+            surfaceId: 'btn',
+            catalogId: 'basic',
+            root: 'btn',
+          },
+        },
+        {
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: 'btn',
+            components: [
+              {
+                id: 'btn',
+                component: 'Button',
+                child: 'label',
+                variant: 'danger',
+              },
+              { id: 'label', component: 'Text', text: 'Delete' },
+            ],
+          },
+        },
+      ],
+    }
+
+    const { messages, calls, uiAdapter } = await runTurns([v09Danger], {
+      version: 'v0.9',
+    })
+    expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
+    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
+    expect(surface?.extra.components.find((c) => c.id === 'btn')).toMatchObject({
+      id: 'btn',
+      component: 'Button',
+      variant: 'danger',
+    })
+  })
+
+  it('renders v0.9 TextField, CheckBox, and Slider without value', async () => {
+    const v09Inputs = {
+      operations: [
+        {
+          version: 'v0.9',
+          createSurface: {
+            surfaceId: 'form',
+            catalogId: 'basic',
+            root: 'col',
+          },
+        },
+        {
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: 'form',
+            components: [
+              {
+                id: 'col',
+                component: 'Column',
+                children: ['name', 'agree', 'volume'],
+              },
+              { id: 'name', component: 'TextField', label: 'Name' },
+              { id: 'agree', component: 'CheckBox', label: 'Agree' },
+              { id: 'volume', component: 'Slider', minValue: 0, maxValue: 10 },
+            ],
+          },
+        },
+      ],
+    }
+
+    const { messages, calls, uiAdapter } = await runTurns([v09Inputs], {
+      version: 'v0.9',
+    })
+    expect(toolAnswer(calls)).toMatchObject({ status: 'rendered' })
+    const [surface] = genUiSurfaces({ adapter: uiAdapter, messages })
+    expect(surface?.extra.components.map((c) => c.id)).toEqual([
+      'col',
+      'name',
+      'agree',
+      'volume',
+    ])
+  })
+
   it('formats outbound A2UI 1.0 action messages', () => {
     const msg = a2uiActionMessage({
       name: 'book_flight',
