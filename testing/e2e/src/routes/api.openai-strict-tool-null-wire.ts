@@ -32,6 +32,7 @@ function makeToolCallStream(): ReadableStream<Uint8Array> {
     options: null,
     nullableNote: null,
     labels: [{ key: 'env', value: 'prod' }],
+    filter: { type: 'TEXT', operator: null, value: 'tokyo' },
   })
   return makeEventStream([
     {
@@ -190,6 +191,17 @@ export const Route = createFileRoute('/api/openai-strict-tool-null-wire')({
             options: z.array(z.string()).optional(),
             nullableNote: z.string().nullable(),
             labels: z.record(z.string(), z.string()),
+            filter: z.discriminatedUnion('type', [
+              z.object({
+                type: z.literal('TEXT'),
+                operator: z.enum(['CONTAINS', 'EQUAL']).optional(),
+                value: z.string(),
+              }),
+              z.object({
+                type: z.literal('DATE'),
+                value: z.string().nullable(),
+              }),
+            ]),
           }),
         }).server((input) => {
           executedInput = input

@@ -991,7 +991,7 @@
           "label": "Realtime Voice Chat",
           "to": "media/realtime-chat",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "GPT-Live Voice",
@@ -1873,7 +1873,7 @@
           "label": "OpenAI: Advanced",
           "to": "adapters/openai-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-09"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Anthropic",

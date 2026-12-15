@@ -338,6 +338,8 @@ The catalog is a closed list from `GET /v1/models`. A daily CI job updates it. T
 | `VERCEL_GATEWAY_IMAGE_MODELS` | Image models, for example `openai/gpt-image-2.5-flare` and `bfl/flux-3-image` |
 | `VERCEL_GATEWAY_PROVIDERS` | Provider ids for `order` and `only` |
 
+`VERCEL_GATEWAY_CHAT_MODELS` excludes catalog entries with explicit `speech`, `transcription`, `realtime`, `evaluation`, or `extraction` types.
+
 The evaluate model is `typesafe-ai/jev`.
 
 ## Advanced
