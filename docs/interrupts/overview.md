@@ -240,6 +240,10 @@ If the client restores a pending tool call without a saved result, it can
 run the tool again. For recovery policies, see
 [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
 
+Check `hasPendingInterrupts` to see whether an interrupt blocks `sendMessage()`.
+A restored client tool can set this flag to `true` even when `isLoading` is
+`false` and `interrupts` is empty.
+
 ### First-party generic interrupts
 
 A generic interrupt that TanStack AI owns starts with `defineInterrupt()`:
