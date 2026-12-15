@@ -145,7 +145,52 @@ function filePath(fileID: string) {
       `Path parameters result in path with invalid segments:\nValue "${encoded}" can't be safely passed as a path parameter`,
     )
   }
-  return `/v1/files/${encoded}?beta=true`
+  return `/v1/files/${encoded}`
+}
+
+/** The URL and method of one fetch attempt, for the SDK error message. */
+interface Attempt {
+  method: string
+  url: string
+  responseURL: string
+}
+
+/**
+ * The SDK `describeFetchFailure`: the cause's `code`, else its `name`. The
+ * message is left out, because it can quote the request.
+ */
+function describeFetchFailure(error: unknown) {
+  let innermost: unknown = error
+  const seen = new Set<unknown>()
+  while (
+    typeof innermost === 'object' &&
+    innermost !== null &&
+    'cause' in innermost &&
+    typeof innermost.cause === 'object' &&
+    innermost.cause !== null &&
+    !seen.has(innermost.cause)
+  ) {
+    seen.add(innermost)
+    innermost = innermost.cause
+  }
+  if (typeof innermost === 'object' && innermost !== null) {
+    const { code, name } = innermost as { code?: unknown; name?: unknown }
+    if (typeof code === 'string') return code
+    if (typeof name === 'string') return name
+  }
+  return 'Error'
+}
+
+/**
+ * The request the SDK puts on an `APIError`: origin and path from
+ * `Response.url` when it is set, and the query from the URL the client built.
+ */
+function errorRequest(attempt: Attempt) {
+  const final = new URL(attempt.responseURL || attempt.url, attempt.url)
+  return {
+    method: attempt.method,
+    url: final.origin + final.pathname + new URL(attempt.url).search,
+  }
 }
 
 /** True when the OpenTelemetry API has a global tracer, context, or propagator. */
@@ -203,6 +248,7 @@ async function readBody(response: Response) {
 async function* messageEvents(
   response: Response,
   signal: AbortSignal | null | undefined,
+  request: ReturnType<typeof errorRequest> | undefined,
 ) {
   if (!response.body) {
     throw new AnthropicError(
@@ -222,6 +268,7 @@ async function* messageEvents(
           undefined,
           response.headers,
           typeof body === 'string' ? undefined : body.error?.type,
+          request ? { request } : undefined,
         )
       }
       if (!sse.data) continue
@@ -366,26 +413,60 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
     customHeadersFromEnv(),
     options.defaultHeaders,
   ]
+  // The shared HTTP client does not pass the URL into `makeError`. Keep the
+  // attempt on the response headers, or on the thrown error, so the message
+  // can name the host and the path the way the SDK does.
+  const attempts = new WeakMap<object, Attempt>()
+  const userFetch = options.fetch
   const http = createHttpClient({
     baseURL,
     defaultQuery: options.defaultQuery,
-    fetch: options.fetch,
+    fetch: async (url, init) => {
+      const attempt = {
+        method: (init.method ?? 'GET').toLowerCase(),
+        url,
+        responseURL: '',
+      }
+      try {
+        const response = await (userFetch ?? globalThis.fetch)(url, init)
+        attempts.set(response.headers, {
+          ...attempt,
+          responseURL: response.url,
+        })
+        return response
+      } catch (error) {
+        if (typeof error === 'object' && error !== null) {
+          attempts.set(error, attempt)
+        }
+        throw error
+      }
+    },
     fetchOptions: options.fetchOptions,
     timeout: options.timeout ?? DEFAULT_TIMEOUT,
     maxRetries,
     // The Anthropic SDK obeys any positive `retry-after` up to 2^31 - 1 ms.
     maxRetryAfterMs: 2 ** 31 - 1,
-    makeError: (status, body, message, headers) =>
-      APIError.generate(
+    makeError: (status, body, message, headers) => {
+      const attempt = headers ? attempts.get(headers) : undefined
+      return APIError.generate(
         status,
         typeof body === 'object' && body !== null ? body : undefined,
         message,
         headers,
-      ),
-    makeConnectionError: (cause) =>
-      new APIConnectionError({
+        attempt ? { request: errorRequest(attempt) } : undefined,
+      )
+    },
+    makeConnectionError: (cause) => {
+      const attempt =
+        typeof cause === 'object' && cause !== null
+          ? attempts.get(cause)
+          : undefined
+      const host = new URL(attempt?.url ?? baseURL).host
+      return new APIConnectionError({
+        message: `Connection to ${host} failed: ${describeFetchFailure(cause)}`,
         cause: cause instanceof Error ? cause : new Error(String(cause)),
-      }),
+      })
+    },
     makeTimeoutError: () => new APIConnectionTimeoutError(),
     makeAbortError: () => new APIUserAbortError(),
   })
@@ -429,12 +510,17 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
             (body.stream ? DEFAULT_TIMEOUT : undefined) ??
             nonStreamingTimeout(body.max_tokens, body.model)
           const response = await send(
-            { method: 'post', path: '/v1/messages?beta=true', body, timeout },
+            { method: 'post', path: '/v1/messages', body, timeout },
             transformed,
             requestOptions,
           )
           if (body.stream) {
-            return messageEvents(response, requestOptions?.signal)
+            const attempt = attempts.get(response.headers)
+            return messageEvents(
+              response,
+              requestOptions?.signal,
+              attempt && errorRequest(attempt),
+            )
           }
           return readBody(response)
         },
@@ -447,7 +533,7 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
             await send(
               {
                 method: 'post',
-                path: '/v1/files?beta=true',
+                path: '/v1/files',
                 body: toFormData({ file }),
               },
               params,
@@ -486,8 +572,7 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
 /**
  * Creates an Anthropic client with the SDK `ClientOptions`. It sends the same
  * requests as the SDK client (auth, `anthropic-version`, `anthropic-beta`,
- * `?beta=true`, retries, timeouts) with `fetch`, and throws the SDK error
- * classes.
+ * retries, timeouts) with `fetch`, and throws the SDK error classes.
  *
  * Options that only the SDK implements (`middleware`, OpenTelemetry tracing,
  * `logLevel` `info` or `debug`, and the credential chain) load the real SDK
