@@ -1602,7 +1602,7 @@ describe('ChatClient native interrupts', () => {
     )
   })
 
-  it('reports source hydrate when a client-tool interrupt is restored', () => {
+  it('reports source hydrate when a client-tool interrupt is restored', async () => {
     const onInterruptStateChange = vi.fn()
     const outputSchemaHash = hashSchemaInput(lookupDefinition.outputSchema)
     const client = new ChatClient({
@@ -1631,6 +1631,11 @@ describe('ChatClient native interrupts', () => {
     // Restored client-tool items stay internal, but their hydration still
     // publishes the state-change callback that lets an app recover the batch.
     expect(client.getInterrupts()).toEqual([])
+    expect(client.getSnapshot().isLoading).toBe(false)
+    expect(client.getSnapshot().interruptState.hasPendingInterrupts).toBe(true)
+    await expect(client.sendMessage('later')).rejects.toThrow(
+      'cannot send normal input while pending interrupts exist',
+    )
     expect(onInterruptStateChange).toHaveBeenLastCalledWith(
       client.getInterruptState(),
       { source: 'hydrate' },

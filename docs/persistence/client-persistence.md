@@ -215,10 +215,11 @@ The library does not watch the scrollbar. Call `loadOlderMessages()` from your o
 
 ### Loading state
 
-`isHydrating` is `true` from the first render until the transcript is in place.
+`isHydrating` is `true` while the client loads the saved chat. It turns `false` even if the load fails.
 
 - If a run still generates, `isLoading` is already `true` when `isHydrating` turns `false`.
-- If the load fails, `isHydrating` turns `false` and `error` is set.
+- If the server load fails (`persistence: true`), the client sets `error`.
+- If a storage adapter fails to read the chat, the client treats the result as if no chat was saved. It does not set `error`.
 
 When the transcript appears depends on the adapter and the framework:
 

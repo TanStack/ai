@@ -826,6 +826,7 @@ export class ChatClient<
     interruptState: {
       interrupts: Object.freeze([]),
       interruptErrors: Object.freeze([]),
+      hasPendingInterrupts: false,
       resuming: false,
     } as ChatInterruptState<TTools, TInterrupts>,
   })
