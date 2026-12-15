@@ -15,7 +15,7 @@ const credentials = {
 
 /**
  * Streams one Anthropic chat against the aimock fixture in
- * `fixtures/anthropic-auth`. A `fetch` wrapper records the headers and the
+ * `fixtures/anthropic-auth`. A `fetch` wrapper checks the headers and the
  * `system` field that the SDK puts on the wire, then sends the request on to
  * aimock. `?mode=` picks the credential and its `auth` kind.
  */
@@ -37,14 +37,19 @@ export const Route = createFileRoute('/api/anthropic-auth-wire')({
             const outgoing = new Request(input, init)
             const body: unknown = await outgoing.clone().json()
             wire = {
-              authorization: outgoing.headers.get('authorization'),
-              xApiKey: outgoing.headers.get('x-api-key'),
+              bearerMatches:
+                outgoing.headers.get('authorization') ===
+                'Bearer ' + credential,
+              hasApiKey: outgoing.headers.has('x-api-key'),
               anthropicBeta: outgoing.headers.get('anthropic-beta'),
               xApp: outgoing.headers.get('x-app'),
               system:
                 typeof body === 'object' && body !== null && 'system' in body
                   ? body.system
                   : undefined,
+            }
+            if (!wire.bearerMatches || wire.hasApiKey) {
+              throw new Error('Unexpected Anthropic authentication headers')
             }
             return fetch(outgoing)
           },
@@ -59,13 +64,18 @@ export const Route = createFileRoute('/api/anthropic-auth-wire')({
           })) {
             if (chunk.type === 'TEXT_MESSAGE_CONTENT') text += chunk.delta
             if (chunk.type === 'RUN_ERROR') {
-              return Response.json({ ok: false, error: chunk.message, wire })
+              return Response.json({
+                ok: false,
+                error: 'Anthropic chat failed',
+                wire,
+              })
             }
           }
-        } catch (error) {
+        } catch {
           return Response.json({
             ok: false,
-            error: error instanceof Error ? error.message : String(error),
+            error: 'Anthropic chat failed',
+            wire,
           })
         }
 

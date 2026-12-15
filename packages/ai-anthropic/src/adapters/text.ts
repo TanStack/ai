@@ -718,7 +718,7 @@ export class AnthropicTextAdapter<
    * headers, and the `claude-code-20250219` and `oauth-2025-04-20` betas.
    */
   private readonly oauth: boolean = false
-  /** True when the credential goes out as `Authorization: Bearer`. */
+  /** True in bearer and OAuth modes. */
   private readonly tokenAuthentication: boolean = false
   /** The OAuth identity headers, with the caller's own values on top. */
   private readonly oauthHeaders = new Headers(OAUTH_IDENTITY_HEADERS)

@@ -12,7 +12,7 @@ test.describe('keyedAdapter', () => {
     expect(response.ok()).toBe(true)
     const body = await response.json()
     expect(body.text).toContain('Fender Stratocaster')
-    expect(body.authorization).toBe('Bearer sk-e2e-keyed-1234')
+    expect(body.bearerMatches).toBe(true)
   })
 
   test('answers byok_missing when the request has no key', async ({
@@ -40,7 +40,8 @@ test.describe('keyedAdapters', () => {
     const body = await response.json()
     expect(body.text).toContain('Fender Stratocaster')
     expect(body.provider).toBe('anthropic')
-    expect(body.credential).toBe('sk-e2e-keyed-5678')
+    expect(body.bearerMatches).toBe(true)
+    expect(body.hasApiKey).toBe(false)
   })
 
   test('answers byok_missing when no provider has a key', async ({
