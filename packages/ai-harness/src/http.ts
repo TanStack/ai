@@ -830,8 +830,21 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
     if ((user?.tenantId ?? '') !== payload.tenantId) return forbidden()
     const view = await viewFor(user, payload.threadId)
     if (!view) return json({ error: 'not found' }, 404)
-    return mediaResponse(request, view, payload.id)
+    try {
+      return await mediaResponse(request, view, payload.id)
+    } catch (error) {
+      if (await isHiddenRefusal(error, user)) {
+        return json({ error: 'not found' }, 404)
+      }
+      throw error
+    }
   }
+
+  const threadIdRequired = () =>
+    json(
+      { error: 'threadId is required to join a run of another instance' },
+      400,
+    )
 
   /**
    * Stream the chat turn `runId` from its start: the `joinRun` of a
@@ -862,7 +875,11 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
       // The view checks the read. The turn keeps its session busy, so the
       // session does not close on idle while the turn streams.
       const view = await viewFor(user, threadId)
-      if (!view) return json({ error: 'unknown run' }, 404)
+      // A turn that the user may not read answers as a turn that this
+      // instance does not run.
+      if (!view) {
+        return named ? json({ error: 'unknown run' }, 404) : threadIdRequired()
+      }
       const startedCursor = running
         .snapshot()
         .activeOperations.find((item) => item.id === runId)?.startedCursor
@@ -876,12 +893,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
     // Another instance runs the turn: the log of the thread has its run
     // and its events. Not a child run or an agent run: only a chat turn of
     // the thread.
-    if (!named) {
-      return json(
-        { error: 'threadId is required to join a run of another instance' },
-        400,
-      )
-    }
+    if (!named) return threadIdRequired()
     const threadId = named
     const view = await viewFor(user, threadId)
     if (!view) return json({ error: 'unknown run' }, 404)

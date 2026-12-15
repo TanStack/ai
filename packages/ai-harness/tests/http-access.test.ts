@@ -4,7 +4,7 @@ import { createHarnessHost, defineHarness, membersOnly } from '../src'
 import { createHarnessHandler, handleHarnessSocket } from '../src/server'
 import { createHarnessClient } from '../src/client'
 import { isMediaRecord } from '../src/media-entry'
-import { fakeSocket, mockAdapter, readSse, text } from './helpers'
+import { after, fakeSocket, gate, mockAdapter, readSse, text } from './helpers'
 import type { HostEvent } from '../src'
 
 // Coverage runs in CI are slow, so polled checks wait up to 5 s.
@@ -35,10 +35,14 @@ const requestAs = (userId: string, path = 'socket', init: RequestInit = {}) =>
 /** A membersOnly() host whose users come from the `x-user` header. */
 function setup({
   refusedThread,
-}: { refusedThread?: 'forbidden' | 'not_found' } = {}) {
+  adapter = mockAdapter(() => text('ok')).adapter,
+}: {
+  refusedThread?: 'forbidden' | 'not_found'
+  adapter?: ReturnType<typeof mockAdapter>['adapter']
+} = {}) {
   const harness = defineHarness({
     name: 'test/http-access',
-    adapter: mockAdapter(() => text('ok')).adapter,
+    adapter,
   })
   const persistence = memoryPersistence()
   const host = createHarnessHost({
@@ -411,6 +415,109 @@ describe('refusedThread', () => {
     expect((await prompt('cid', 't1')).status).toBe(404)
     expect((await prompt('cid', 't-cid-2')).status).toBe(200)
     expect((await call('cid', 'transcript?threadId=t-cid-2')).status).toBe(200)
+    await host.close()
+  })
+
+  it("answers a stranger's join of a running turn as a join of a missing turn with 'not_found'", async () => {
+    const release = gate()
+    const { host, call } = setup({
+      refusedThread: 'not_found',
+      adapter: mockAdapter([after(release.opened, 'ok')]).adapter,
+    })
+    const posted = await call('olga', 'run', {
+      method: 'POST',
+      body: JSON.stringify({
+        threadId: 't1',
+        runId: 'run-a',
+        messages: [{ id: 'm1', role: 'user', content: 'Hi.' }],
+        tools: [],
+        context: [],
+      }),
+    })
+    await waitFor(async () => {
+      const hydrated = await (await call('olga', 'run?threadId=t1')).json()
+      expect(hydrated.activeRun).toEqual({ runId: 'run-a' })
+    })
+
+    for (const [running, missing] of [
+      ['run?runId=run-a', 'run?runId=run-none'],
+      ['run?runId=run-a&threadId=t1', 'run?runId=run-none&threadId=t-none'],
+    ] as const) {
+      expect(await shapeOf(await call('cid', running))).toEqual(
+        await shapeOf(await call('cid', missing)),
+      )
+    }
+    release.open()
+    await posted.text()
+    await host.close()
+  })
+
+  it("answers 404 with 'not_found' for a signed media URL revoked during its read", async () => {
+    const harness = defineHarness({
+      name: 'test/http-access',
+      adapter: mockAdapter(() => text('ok')).adapter,
+    })
+    const host = createHarnessHost({
+      persistence: memoryPersistence(),
+      access: {
+        getUser: ({ request }) =>
+          users.get(request.headers.get('x-user') ?? '') ?? null,
+        rules: membersOnly(),
+      },
+    })
+    let revokeAfterCheck = false
+    // Unshares after the read check of the signed URL, before the media read.
+    const racingHost = new Proxy(host, {
+      get(target, key, receiver) {
+        if (key !== 'observe') return Reflect.get(target, key, receiver)
+        return async (...args: Parameters<typeof host.observe>) => {
+          const view = await target.observe(...args)
+          if (revokeAfterCheck) {
+            await target.sessions.unshare({
+              threadId: 't1',
+              userId: 'bea',
+              user: olga,
+            })
+          }
+          return view
+        }
+      },
+    })
+    const handler = createHarnessHandler({
+      host: racingHost,
+      harness,
+      refusedThread: 'not_found',
+    })
+    const call = (userId: string, path: string, init?: RequestInit) =>
+      handler(requestAs(userId, path, init))
+    await call('olga', 'control', {
+      method: 'POST',
+      body: JSON.stringify({
+        threadId: 't1',
+        input: { op: 'prompt', message: 'Hi.' },
+      }),
+    })
+    const uploaded = await call('olga', 'media?threadId=t1&name=cat.png', {
+      method: 'POST',
+      body: 'hello',
+      headers: { 'content-type': 'image/png' },
+    })
+    const record: unknown = await uploaded.json()
+    if (!isMediaRecord(record)) throw new Error('The upload failed.')
+    await host.sessions.share({
+      threadId: 't1',
+      userId: 'bea',
+      role: 'viewer',
+      user: olga,
+    })
+    const signed = await call('bea', `media-url?threadId=t1&id=${record.id}`)
+    const { path }: { path: string } = await signed.json()
+
+    revokeAfterCheck = true
+    expect(await shapeOf(await handler(requestAs('bea', path)))).toEqual({
+      status: 404,
+      body: '{"error":"not found"}',
+    })
     await host.close()
   })
 
