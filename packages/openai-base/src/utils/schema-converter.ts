@@ -541,7 +541,7 @@ function pruneRecordMap(map: StrictRecordMap): StrictRecordMap | undefined {
 
 /**
  * Rewrite a record into the strict-safe key/value list shape. The value schema
- * is coerced recursively, so records of objects (and records of options) keep
+ * is coerced recursively, so records of objects (and records of records) keep
  * their required/null widening and get their own inverse-map entries.
  */
 function coerceRecordSchema(
@@ -655,15 +655,34 @@ function unionDiscriminator(variants: Array<unknown>): string | undefined {
  * needs an object root, so a union root still falls back.
  */
 const LITERAL_KEYWORDS = new Set(['const', 'enum', 'default', 'examples'])
+// The keys under these keywords are names (a property named `const`), not
+// keywords, so each value is a schema.
+const SCHEMA_MAP_KEYWORDS = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  '$defs',
+  'definitions',
+])
 
-function discriminatedOneOfToAnyOf(node: unknown, isRoot = true): any {
+function discriminatedOneOfToAnyOf(
+  node: unknown,
+  isRoot = true,
+  isSchemaMap = false,
+): any {
   if (Array.isArray(node)) {
     return node.map((item) => discriminatedOneOfToAnyOf(item, false))
   }
   if (node === null || typeof node !== 'object') return node
   const entries = Object.entries(node).map(([key, value]) => [
     key,
-    LITERAL_KEYWORDS.has(key) ? value : discriminatedOneOfToAnyOf(value, false),
+    !isSchemaMap && LITERAL_KEYWORDS.has(key)
+      ? value
+      : discriminatedOneOfToAnyOf(
+          value,
+          false,
+          !isSchemaMap && SCHEMA_MAP_KEYWORDS.has(key),
+        ),
   ])
   const schema = Object.fromEntries(entries) as Record<string, any>
   if (

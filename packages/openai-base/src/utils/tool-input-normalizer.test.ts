@@ -439,6 +439,26 @@ describe('discriminated unions', () => {
     })
   })
 
+  it('converts a union under a property named like a literal keyword', () => {
+    const namedTool: Tool = {
+      name: 'keyword_named_property',
+      description: 'Property named default',
+      inputSchema: {
+        type: 'object',
+        properties: { default: { oneOf: [variant('A'), variant('B')] } },
+        required: ['default'],
+      },
+    }
+    const responses = convertFunctionToolToResponsesFormat(namedTool)
+    expect(responses.strict).toBe(true)
+    expect(responses.parameters).toMatchObject({
+      properties: { default: { anyOf: expect.any(Array) } },
+    })
+    expect(
+      convertFunctionToolToChatCompletionsFormat(namedTool).function.strict,
+    ).toBe(true)
+  })
+
   it('keeps a oneOf with a nullable variant non-strict', () => {
     const nullableTool: Tool = {
       name: 'nullable_variant',
