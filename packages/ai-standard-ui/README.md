@@ -25,27 +25,67 @@ Optional Standard UI (`@standard_ui/*`) adapter for TanStack AI `genUI()` and `u
 Allows mixing any `StandardUIV1` producer on the server with any `StandardUIV1` renderer on the client over `standard-ui` AG-UI activity events.
 
 ```ts
-// server
-import { chat, genUI } from '@tanstack/ai'
+// server: src/routes/api.chat.ts
+import {
+  chat,
+  chatParamsFromRequest,
+  genUI,
+  toServerSentEventsResponse,
+} from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
 import { standardUI } from '@tanstack/ai-standard-ui'
 import { a2ui } from '@standard_ui/a2ui'
 
-chat({
-  adapter,
-  messages,
-  middleware: [genUI({ adapter: standardUI({ adapter: a2ui }) })],
-})
+export async function POST(request: Request) {
+  const params = await chatParamsFromRequest(request)
+  const stream = chat({
+    adapter: openaiText('gpt-6.1-terra'),
+    messages: params.messages,
+    threadId: params.threadId,
+    runId: params.runId,
+    middleware: [genUI({ adapter: standardUI({ adapter: a2ui }) })],
+  })
+  return toServerSentEventsResponse(stream)
+}
+```
 
+Render the surfaces on the client. See [Surface shape](#surface-shape) for the fields.
+
+```tsx
 // client
-import { useChat, useGenUi } from '@tanstack/ai-react'
+import { fetchServerSentEvents, useChat, useGenUi } from '@tanstack/ai-react'
 import { standardUI } from '@tanstack/ai-standard-ui'
 import { a2ui } from '@standard_ui/a2ui'
 
 const adapter = standardUI({ adapter: a2ui })
-// `genUi` sends the earlier `standard-ui` activities to the server, so a
-// later turn can edit a surface from an earlier one.
-const { messages } = useChat({ threadId, connection, genUi: [adapter] })
-const surfaces = useGenUi({ adapter, messages })
+
+export function Surfaces({ threadId }: { threadId: string }) {
+  const { messages } = useChat({
+    threadId,
+    connection: fetchServerSentEvents('/api/chat'),
+    // Sends the earlier `standard-ui` activities to the server, so a later
+    // turn can edit a surface from an earlier one.
+    genUi: [adapter],
+  })
+  const surfaces = useGenUi({ adapter, messages })
+
+  // Replace the `<pre>` with your renderer.
+  return (
+    <>
+      {surfaces.map((surface) =>
+        surface.status === 'error' ? (
+          <p key={surface.id}>
+            {surface.issues.map((issue) => issue.message).join(', ')}
+          </p>
+        ) : (
+          <pre key={surface.id}>
+            {JSON.stringify(surface.document, null, 2)}
+          </pre>
+        ),
+      )}
+    </>
+  )
+}
 ```
 
 ## Surface shape
@@ -57,21 +97,3 @@ const surfaces = useGenUi({ adapter, messages })
 - `document`: the surface in the language of the client adapter. With no client adapter, it is the Standard UI core document. It can be partial while `status` is `'streaming'`. It is always defined when `status` is `'ready'`. If the conversion fails, `status` is `'error'` and `issues` says why.
 - `issues`: the problems in the surface. Each issue has a `message`, and can have a `code` and a `severity`.
 - `extra.surface`: the raw Standard UI `SurfaceState`.
-
-Replace the `<pre>` with your renderer:
-
-```tsx
-return (
-  <>
-    {surfaces.map((surface) =>
-      surface.status === 'error' ? (
-        <p key={surface.id}>
-          {surface.issues.map((issue) => issue.message).join(', ')}
-        </p>
-      ) : (
-        <pre key={surface.id}>{JSON.stringify(surface.document, null, 2)}</pre>
-      ),
-    )}
-  </>
-)
-```
