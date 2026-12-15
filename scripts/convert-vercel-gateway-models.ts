@@ -178,10 +178,7 @@ function formatUnion(
 // Core video prompts take media parts only (`MediaPromptModality`), so text and
 // documents are dropped. `modalities.input` misses image input on many
 // image-to-video rows, so the `input_limits` keys count too.
-const VIDEO_PROMPT_MODALITIES = new Set<InputModality>([
-  'image',
-  'video',
-])
+const VIDEO_PROMPT_MODALITIES = new Set<InputModality>(['image', 'video'])
 
 function videoInputModalitiesFor(model: VercelGatewayCatalogModel) {
   const names = [
