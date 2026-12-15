@@ -231,12 +231,16 @@ export function classifyPR(
       pr.authorAccountCreatedAt === null
         ? null
         : hoursBetween(pr.authorAccountCreatedAt, now) / 24
-    if (
-      !trusted &&
-      accountAgeDays !== null &&
-      accountAgeDays < config.spam.maxAccountAgeDays
-    ) {
-      spamReasons.push(`account is ${Math.floor(accountAgeDays)}d old`)
+    const youngAccount =
+      accountAgeDays === null
+        ? firstTimeContributor
+        : accountAgeDays < config.spam.maxAccountAgeDays
+    if (!trusted && youngAccount) {
+      spamReasons.push(
+        accountAgeDays === null
+          ? 'first-time contributor'
+          : `account is ${Math.floor(accountAgeDays)}d old`,
+      )
     }
     if (
       !trusted &&
