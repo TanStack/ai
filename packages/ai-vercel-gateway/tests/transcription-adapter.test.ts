@@ -101,6 +101,25 @@ describe('vercelGatewayTranscription', () => {
     expect(result.id).toMatch(/^vercel-gateway-/)
   })
 
+  it('maps gateway words onto result.words', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        text: 'hello world',
+        words: [
+          { text: 'hello', startSecond: 0, endSecond: 0.4 },
+          { text: 'world', startSecond: 0.5, endSecond: 1 },
+        ],
+      }),
+    )
+
+    const result = await transcribe()
+
+    expect(result.words).toEqual([
+      { word: 'hello', start: 0, end: 0.4 },
+      { word: 'world', start: 0.5, end: 1 },
+    ])
+  })
+
   it.each([
     {
       name: 'raw base64 with modelOptions.mediaType',

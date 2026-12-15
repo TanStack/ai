@@ -180,7 +180,6 @@ function formatUnion(
 // image-to-video rows, so the `input_limits` keys count too.
 const VIDEO_PROMPT_MODALITIES = new Set<InputModality>([
   'image',
-  'audio',
   'video',
 ])
 

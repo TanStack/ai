@@ -91,6 +91,19 @@ function toSegments(segments: Array<unknown>) {
   })
 }
 
+function toWords(words: Array<unknown>) {
+  return words.flatMap((entry) => {
+    if (!isRecord(entry)) return []
+    const { text, startSecond, endSecond } = entry
+    const isWord =
+      typeof text === 'string' &&
+      typeof startSecond === 'number' &&
+      typeof endSecond === 'number'
+    if (!isWord) return []
+    return [{ word: text, start: startSecond, end: endSecond }]
+  })
+}
+
 /**
  * Vercel AI Gateway transcription adapter.
  *
@@ -152,6 +165,9 @@ export class VercelGatewayTranscriptionAdapter<
         }),
         ...(Array.isArray(json.segments) && {
           segments: toSegments(json.segments),
+        }),
+        ...(Array.isArray(json.words) && {
+          words: toWords(json.words),
         }),
       }
     } catch (error: unknown) {

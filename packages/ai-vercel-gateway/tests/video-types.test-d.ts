@@ -49,6 +49,19 @@ export const wrongResolution = () =>
     modelOptions: { resolution: '480p' },
   })
 
+export const audioPromptFails = () =>
+  generateVideo({
+    threadId: 'thread-1',
+    adapter: createVercelGatewayVideo('alibaba/happywan', 'k'),
+    prompt: [
+      {
+        // @ts-expect-error video models do not take audio prompt parts
+        type: 'audio',
+        source: { type: 'url', value: 'https://cdn.test/a.mp3' },
+      },
+    ],
+  })
+
 // A model with no listed durations takes any number.
 export const anyDuration = () =>
   generateVideo({
