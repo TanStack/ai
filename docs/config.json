@@ -410,7 +410,7 @@
           "label": "Server Tools",
           "to": "tools/server-tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Server Tools: Advanced",
@@ -433,7 +433,7 @@
           "label": "Client Tools",
           "to": "tools/client-tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "WebMCP Tools",
@@ -680,7 +680,7 @@
           "label": "Multiple Interrupts",
           "to": "interrupts/multiple",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-01"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Generic Interrupts",

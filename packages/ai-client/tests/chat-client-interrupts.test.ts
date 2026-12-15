@@ -1,4 +1,5 @@
-﻿import { describe, expect, it, vi } from 'vitest'
+﻿import { getEventListeners } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
 import { chat, createInterruptBinding, defineInterrupt } from '@tanstack/ai'
 import {
   EventType,
@@ -1681,19 +1682,60 @@ describe('ChatClient native interrupts', () => {
     )
   })
 
-  it.each([
-    ['a client-tool success lands after Stop', 'resolve-after'],
-    ['a client-tool error lands after Stop', 'reject-after'],
-    ['a native resume is queued before Stop', 'resolve-before'],
-    ['addToolResult is called after Stop', 'add-result-after'],
-  ] as const)('does not continue when %s', async (_label, toolTiming) => {
+  it('keeps a running client tool across stop and reattach', async () => {
+    const execute = vi.fn(() => new Promise<never>(() => {}))
+    const outputSchemaHash = hashSchemaInput(lookupDefinition.outputSchema)
+    const pending = descriptor({
+      v: INTERRUPT_BINDING_VERSION,
+      kind: 'client-tool-execution',
+      interruptId: 'client-1',
+      interruptedRunId: 'run-1',
+      generation: 1,
+      toolName: 'lookup',
+      toolCallId: 'call-1',
+      outputSchemaHash,
+      responseSchemaHash: outputSchemaHash,
+    })
+    const hydrate = vi.fn(async () => ({
+      messages: [],
+      activeRun: null,
+      interrupts: { runId: 'run-1', pending: [pending] },
+    }))
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      persistence: true,
+      tools: [lookupDefinition.client(execute)],
+      connection: { hydrate, async *connect() {}, async *joinRun() {} },
+    })
+    try {
+      client.attach()
+      await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
+      client.stop()
+      await settle()
+      client.detach()
+      client.attach()
+      await vi.waitFor(() => {
+        expect(hydrate).toHaveBeenCalledTimes(2)
+        expect(client.getIsHydrating()).toBe(false)
+      })
+      expect(execute).toHaveBeenCalledTimes(1)
+    } finally {
+      client.dispose()
+    }
+  })
+
+  async function startPendingLookup() {
     let resolveTool!: (value: { accountId: string }) => void
     let rejectToolExecution!: (reason: unknown) => void
     const toolResult = new Promise<{ accountId: string }>((resolve, reject) => {
       resolveTool = resolve
       rejectToolExecution = reject
     })
-    const lookup = lookupDefinition.client(() => toolResult)
+    let signal: AbortSignal | undefined
+    const lookup = lookupDefinition.client((_input, context) => {
+      signal = context?.abortSignal
+      return toolResult
+    })
     const responseSchema =
       convertSchemaToJsonSchema(lookupDefinition.outputSchema) ?? {}
     const outputSchemaHash = hashSchemaInput(lookupDefinition.outputSchema)
@@ -1800,6 +1842,109 @@ describe('ChatClient native interrupts', () => {
     const send = client.sendMessage('start')
     await vi.waitFor(() => expect(client.getResumeState()).not.toBeNull())
 
+    return {
+      client,
+      contexts,
+      send,
+      signal,
+      resolveTool,
+      rejectToolExecution,
+      releaseFirstRun,
+    }
+  }
+
+  it.each(['resolve', 'reject', 'cancel'])(
+    'releases the fallback abort listener on %s',
+    async (outcome) => {
+      vi.stubGlobal('AbortSignal', { any: undefined })
+      try {
+        const {
+          client,
+          send,
+          signal,
+          resolveTool,
+          rejectToolExecution,
+          releaseFirstRun,
+        } = await startPendingLookup()
+        const shared = client['clientToolAbortController'].signal
+        expect(getEventListeners(shared, 'abort')).toHaveLength(1)
+        releaseFirstRun()
+        if (outcome === 'cancel') client.cancelInterrupts()
+        else if (outcome === 'reject') rejectToolExecution(new Error('failed'))
+        else resolveTool({ accountId: 'account-1' })
+        await send
+        expect(signal?.aborted).toBe(outcome === 'cancel')
+        expect(getEventListeners(shared, 'abort')).toHaveLength(0)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+  )
+
+  it.each(['resolve', 'reject'])(
+    'cancels a pending client tool and ignores a late %s',
+    async (outcome) => {
+      const {
+        client,
+        contexts,
+        send,
+        signal,
+        resolveTool,
+        rejectToolExecution,
+        releaseFirstRun,
+      } = await startPendingLookup()
+      releaseFirstRun()
+      client.cancelInterrupts()
+      await vi.waitFor(() => expect(contexts).toHaveLength(2))
+      expect(signal?.aborted).toBe(true)
+      expect(contexts[1]?.resume).toEqual([
+        { interruptId: 'client-1', status: 'cancelled' },
+      ])
+      await send
+      await vi.waitFor(() => expect(client.getResumeState()).toBeNull())
+      const messages = structuredClone(client.getMessages())
+      if (outcome === 'resolve') resolveTool({ accountId: 'late' })
+      else rejectToolExecution(new Error('late'))
+      await settle()
+      expect(client.getMessages()).toEqual(messages)
+      expect(contexts).toHaveLength(2)
+    },
+  )
+
+  it('discards a client tool result cancelled during output validation', async () => {
+    const { client, contexts, send, resolveTool, releaseFirstRun } =
+      await startPendingLookup()
+    resolveTool({ accountId: 'late' })
+    // The tool has returned, but its schema has not finished validation.
+    await Promise.resolve()
+    client.cancelInterrupts()
+    releaseFirstRun()
+    await send
+    await vi.waitFor(() => expect(client.getResumeState()).toBeNull())
+    expect(contexts[1]?.resume).toEqual([
+      { interruptId: 'client-1', status: 'cancelled' },
+    ])
+    const call = client
+      .getMessages()
+      .flatMap((message) => message.parts)
+      .find((part) => part.type === 'tool-call')
+    expect(call?.output).toBeUndefined()
+  })
+
+  it.each([
+    ['a client-tool success lands after Stop', 'resolve-after'],
+    ['a client-tool error lands after Stop', 'reject-after'],
+    ['a native resume is queued before Stop', 'resolve-before'],
+    ['addToolResult is called after Stop', 'add-result-after'],
+  ] as const)('does not continue when %s', async (_label, toolTiming) => {
+    const {
+      client,
+      contexts,
+      send,
+      resolveTool,
+      rejectToolExecution,
+      releaseFirstRun,
+    } = await startPendingLookup()
     if (toolTiming === 'resolve-before') {
       resolveTool({ accountId: 'account-1' })
       await vi.waitFor(() =>
