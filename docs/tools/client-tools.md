@@ -292,7 +292,7 @@ For approval forms, see [Tool Approval Flow](./tool-approval). For the approval 
 
 - The server pauses the run with an internal `client-tool-execution` item on the interrupt wire. It is not a public item in `interrupts`.
 - This pause uses the same atomic interrupt batch as approvals, so it can hold back a submit of several items. The client resolves it for you. You do not call `resolveInterrupt` for it.
-- After hydration, a pending client-tool call comes back, but it does not run again. For recovery policies, see [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
+- After a reload, the client can run a pending tool again if it has no saved result. For recovery policies, see [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
 
 For the ephemeral lifecycle and batches, see [Interrupts](../interrupts/overview).
 

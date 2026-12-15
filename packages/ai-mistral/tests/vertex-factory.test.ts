@@ -3,6 +3,10 @@ import { MISTRAL_VERTEX_CHAT_MODELS, mistralVertexText } from '../src/vertex'
 import type { TextOptions } from '@tanstack/ai'
 import type { MistralTextProviderOptions } from '../src/adapters/text'
 
+/** A stream that ends with a finish_reason, for tests that only check the request. */
+const FINISHED_SSE =
+  'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+
 function chatOpts(
   opts: Partial<TextOptions<MistralTextProviderOptions>> & {
     model: string
@@ -52,7 +56,7 @@ describe('mistralVertexText', () => {
 
   it('posts to streamRawPredict with the Vertex wire model', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(
-      new Response('data: [DONE]\n\n', {
+      new Response(FINISHED_SSE, {
         headers: { 'Content-Type': 'text/event-stream' },
       }),
     )

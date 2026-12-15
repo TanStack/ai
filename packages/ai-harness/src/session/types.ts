@@ -30,7 +30,7 @@ import type { SessionUsage, UsageCall } from '../usage'
 import type { SessionImpl } from './harness-session'
 import type { AgentInputOf, AgentResultOf, AnyAgent } from '../agents'
 import type { PendingWait } from '../waits'
-import type { HandoffRecord } from '../log-records'
+import type { HandoffRecord, NamedTurnOverrides } from '../log-records'
 import type { HandoffOptions } from '../handoff'
 import type { AnyHarness, HarnessAgentsOf } from '../define'
 import type {
@@ -618,6 +618,8 @@ export interface InterruptedTurn {
   user?: { id: string; name?: string; tenantId?: string }
   /** The `context` of the stopped turn's input, so the resume sees it too. */
   context?: unknown
+  /** The JSON overrides of the stopped turn, so a resolve keeps them. */
+  overrides?: NamedTurnOverrides
 }
 
 /** What `resolveForRun` takes: the `resolve` options, plus the run id. */

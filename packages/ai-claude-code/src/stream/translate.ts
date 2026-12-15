@@ -4,7 +4,11 @@ import {
   structuredOutputCompleteChunk,
   structuredOutputStartChunk,
 } from '@tanstack/ai/adapter-internals'
-import type { AdapterYieldChunk, TokenUsage } from '@tanstack/ai'
+import type {
+  AdapterYieldChunk,
+  ClaudeCodeSyntheticMessageEvent,
+  TokenUsage,
+} from '@tanstack/ai'
 import type {
   AgentSdkMessage,
   SdkAssistantMessage,
@@ -13,11 +17,20 @@ import type {
   SdkResultMessage,
   SdkToolResultContent,
   SdkUsage,
+  SdkUserContentBlock,
   SdkUserMessage,
 } from './sdk-types'
 
 /** Name of the CUSTOM event carrying the Claude Code session id. */
 export const SESSION_ID_EVENT = 'claude-code.session-id'
+
+/**
+ * Name of the CUSTOM event carrying a message Claude Code added to the
+ * conversation itself (`isSynthetic` in its stream), such as the body of a
+ * Skill the model loaded. The model reads it, so it belongs in any record of
+ * the run.
+ */
+export const SYNTHETIC_MESSAGE_EVENT = 'claude-code.synthetic-message'
 
 /** Server name used for bridged TanStack tools (model sees `mcp__tanstack__<name>`). */
 export const BRIDGED_MCP_SERVER_NAME = 'tanstack'
@@ -33,9 +46,16 @@ export const SYNTHETIC_STRUCTURED_OUTPUT_TOOL = 'StructuredOutput'
 
 /** Claude Code-specific usage details attached to RUN_FINISHED usage. */
 export type ClaudeCodeProviderUsageDetails = {
-  /** Total cost of the harness run in USD, as reported by Claude Code. */
+  /**
+   * Total cost in USD, as reported by Claude Code. When the run resumes a
+   * session, this is the total for the whole session. `usage.cost` is the
+   * cost of this run.
+   */
   totalCostUsd?: number
-  /** Per-model usage breakdown, as reported by Claude Code. */
+  /**
+   * Per-model usage breakdown, as reported by Claude Code. When the run
+   * resumes a session, these are the totals for the whole session.
+   */
   modelUsage?: Record<string, SdkModelUsage>
 }
 
@@ -51,6 +71,8 @@ export interface TranslateContext {
   onSdkMessage?: (message: AgentSdkMessage) => void
   /** Emit structured-output events from `result.structured_output`. */
   expectStructuredOutput?: boolean
+  /** The run resumes an earlier session (`--resume`). */
+  resumed?: boolean
 }
 
 /**
@@ -91,6 +113,8 @@ function buildUsage(
   usage: SdkUsage | undefined,
   totalCostUsd: number | undefined,
   modelUsage: Record<string, SdkModelUsage> | undefined,
+  runModelUsage: Record<string, SdkModelUsage> | undefined,
+  resumed: boolean,
 ): TokenUsage<ClaudeCodeProviderUsageDetails> | undefined {
   if (!usage) return undefined
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
@@ -111,8 +135,16 @@ function buildUsage(
   if (Object.keys(promptTokensDetails).length > 0) {
     result.promptTokensDetails = promptTokensDetails
   }
-  if (totalCostUsd !== undefined) {
-    result.cost = totalCostUsd
+  // On a resumed session `total_cost_usd` is the session total. Without
+  // `model_usage_since_last_result`, a resumed run has no run cost to report.
+  let cost: number | undefined
+  if (runModelUsage) {
+    cost = Object.values(runModelUsage).reduce((sum, m) => sum + m.costUSD, 0)
+  } else if (!resumed) {
+    cost = totalCostUsd
+  }
+  if (cost !== undefined) {
+    result.cost = cost
   }
   if (totalCostUsd !== undefined || modelUsage !== undefined) {
     result.providerUsageDetails = {
@@ -409,7 +441,22 @@ export async function* translateSdkStream(
 
   function* handleUser(message: SdkUserMessage): Generator<AdapterYieldChunk> {
     const content = message.message.content
-    if (typeof content === 'string') return
+    if (typeof content !== 'string') yield* handleToolResults(content)
+    if (message.isSynthetic === true) {
+      const value: ClaudeCodeSyntheticMessageEvent['value'] = { content }
+      yield {
+        type: EventType.CUSTOM,
+        model,
+        timestamp: now(),
+        name: SYNTHETIC_MESSAGE_EVENT,
+        value,
+      }
+    }
+  }
+
+  function* handleToolResults(
+    content: Array<SdkUserContentBlock>,
+  ): Generator<AdapterYieldChunk> {
     for (const block of content) {
       if (block.type !== 'tool_result') continue
       const toolResult = block as {
@@ -446,6 +493,8 @@ export async function* translateSdkStream(
       message.usage,
       message.total_cost_usd,
       message.modelUsage,
+      message.model_usage_since_last_result,
+      ctx.resumed === true,
     )
     if (ctx.expectStructuredOutput === true) {
       const fromResult = isUsefulStructuredObject(message.structured_output)

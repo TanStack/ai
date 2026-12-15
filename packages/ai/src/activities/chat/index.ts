@@ -99,6 +99,7 @@ import {
   ToolCallManager,
   approvalResolution,
   executeToolCalls,
+  toolCallsBeforeSequentialWait,
 } from './tools/tool-calls'
 import {
   convertSchemaForStructuredOutput,
@@ -146,7 +147,7 @@ import { withExecutionScope } from './middleware/execution-scope'
 import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
-import { MCPManager } from './mcp/manager'
+import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -221,6 +222,7 @@ import type {
   InterruptResolutionCollection,
   SandboxFileHookEvent,
   StructuredOutputMiddlewareConfig,
+  SubagentUsageInfo,
 } from './middleware/types'
 import { provideGenericInterruptDefinitionRegistry } from './middleware/generic-interrupts'
 import type { CheckCoverage } from './middleware/builder'
@@ -293,6 +295,8 @@ const MAX_MODEL_ERROR_RETRIES = 2
 
 /** Resume entries a subagent tool call owns. The parent run skips them. */
 const CHILD_RESUME_IDS = Symbol('tanstack.ai.childResumeIds')
+/** What the child runs of the last tool phase spent. The engine empties it. */
+const CHILD_USAGE = Symbol('tanstack.ai.childUsage')
 
 /**
  * A durable resume check that `withPersistence` leaves on the init config.
@@ -4555,7 +4559,7 @@ class TextEngine<
       this.middlewareCtx.context,
       this.toolAbortSignal,
       this.toolResumeState(),
-      undefined,
+      this.params.toolExecution,
       this.params.repairToolInput,
       this.toolCapabilities(),
       this.toolInputNormalizer(tools),
@@ -5006,7 +5010,31 @@ class TextEngine<
         byId.set(toolCallId, toolCall)
       }
     }
-    return pending
+    const ordered: Array<ToolCall> = []
+    const seen = new Set<string>()
+    for (const message of this.messages) {
+      if (message.role !== 'assistant' || !message.toolCalls) continue
+      for (const toolCall of message.toolCalls) {
+        const found = byId.get(toolCall.id)
+        if (!found || seen.has(toolCall.id)) continue
+        ordered.push(found)
+        seen.add(toolCall.id)
+      }
+    }
+    for (const toolCall of pending) {
+      if (seen.has(toolCall.id)) continue
+      ordered.push(toolCall)
+      seen.add(toolCall.id)
+    }
+    // Sequential mode emitted only the waiting prefix. Reconstruct that set
+    // so later unissued client and approval calls are not in this batch.
+    return toolCallsBeforeSequentialWait(
+      ordered,
+      this.tools,
+      this.params.toolExecution,
+      resume,
+      this.collectClientState().approvals,
+    )
   }
 
   private createSyntheticFinishedEvent(
@@ -5874,6 +5902,7 @@ class TextEngine<
     const clientRequests: Array<ClientToolRequest> = []
     // Prefer resume-aware reconstruction so client-tool outputs already written
     // into history for UI still validate against the resume batch.
+    // Sequential mode keeps this list to the interrupts the last pass emitted.
     const pendingToolCalls = this.getToolCallsForEphemeralResume(config.resume)
     const resumeInterruptIds = new Set(
       config.resume?.map((entry) => entry.interruptId),
@@ -6062,9 +6091,9 @@ class TextEngine<
       if (policy.toolResume === 'stop') {
         this.earlyTermination = true
       } else if (policy.toolResume === 'cancel') {
-        for (const request of pendingToolCalls) {
-          if (this.resumeDeniedToolResults.has(request.id)) continue
-          this.resumeCancelledToolCallIds.add(request.id)
+        for (const toolCall of this.getPendingToolCallsFromMessages()) {
+          if (this.resumeDeniedToolResults.has(toolCall.id)) continue
+          this.resumeCancelledToolCallIds.add(toolCall.id)
         }
       }
     }
@@ -6679,12 +6708,63 @@ class TextEngine<
     void
   > {
     let pending = generator.next()
-    while (true) {
-      const next = yield* this.runWhileYielding(pending)
-      if (next.done) return next.value
-      yield* this.pipeThroughMiddleware(next.value)
-      pending = generator.next()
+    let toolError: unknown
+    let doneValue: ExecuteToolCallsResult | undefined
+    try {
+      while (true) {
+        const next = yield* this.runWhileYielding(pending)
+        if (next.done) {
+          doneValue = next.value
+          break
+        }
+        yield* this.pipeThroughMiddleware(next.value)
+        pending = generator.next()
+      }
+    } catch (error) {
+      toolError = error
+    } finally {
+      const childUsage = (
+        this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
+      )[CHILD_USAGE]
+      try {
+        while (childUsage && childUsage.length > 0) {
+          const info = childUsage.shift()
+          if (!info) break
+          if (this.consumerStopped) {
+            await this.middlewareRunner.runOnSubagentUsage(
+              this.middlewareCtx,
+              info,
+            )
+          } else {
+            try {
+              yield* this.runWhileYielding(
+                this.middlewareRunner.runOnSubagentUsage(
+                  this.middlewareCtx,
+                  info,
+                ),
+              )
+            } finally {
+              if (this.consumerStopped) {
+                while (childUsage.length > 0) {
+                  const rest = childUsage.shift()
+                  if (!rest) break
+                  await this.middlewareRunner.runOnSubagentUsage(
+                    this.middlewareCtx,
+                    rest,
+                  )
+                }
+              }
+            }
+          }
+        }
+      } catch (error) {
+        // oxlint-disable-next-line eslint/no-unsafe-finally -- a usage hook error must reach the caller, also when the consumer stopped the stream. Only `finally` can do that. The tool error wins when there are two.
+        if (toolError === undefined) throw error
+      }
     }
+    // No value means the tool call threw, also when it threw `undefined`.
+    if (toolError !== undefined || !doneValue) throw toolError
+    return doneValue
   }
 
   private createCustomEventChunk(
@@ -7032,18 +7112,44 @@ function runStreamingText(
 }
 
 /**
- * MCP tools for one run. When the run is stopped during discovery, it returns
- * no tools: the engine then ends the run through its abort path, so middleware
- * gets `onAbort`. Other discovery errors still throw.
+ * MCP tools + optional resources/prompts for one run. When the run is stopped
+ * during discovery, it returns no tools: the engine then ends the run through
+ * its abort path, so middleware gets `onAbort`. Other discovery errors still
+ * throw.
  */
-async function discoverMcpTools(
+async function applyMcpToTextOptions(
   mcpManager: MCPManager,
+  textOptions: {
+    tools?: ReadonlyArray<any>
+    messages?: ReadonlyArray<any>
+  },
   signal: AbortSignal | undefined,
-) {
+): Promise<void> {
+  let mcpTools
   try {
-    return await mcpManager.discover(signal)
+    mcpTools = await mcpManager.discover(signal)
   } catch (error) {
-    if (signal?.aborted) return []
+    if (signal?.aborted) return
+    throw error
+  }
+  if (mcpTools.length > 0) {
+    ;(textOptions as { tools?: Array<any> }).tools = [
+      ...(textOptions.tools ?? []),
+      ...mcpTools,
+    ]
+  }
+
+  try {
+    const context = await mcpManager.resolveContext(signal)
+    if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
+      ;(textOptions as { messages?: Array<any> }).messages =
+        mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
+    }
+  } catch (error) {
+    if (signal?.aborted) return
+    // discover() already disposed on its own failures; resolveContext does not.
+    // Never let dispose mask the resolveContext failure.
+    await mcpManager.dispose().catch(() => {})
     throw error
   }
 }
@@ -7065,13 +7171,11 @@ async function* runChatEngine(
   const logger = resolveDebugOption(debug)
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   const engine = new TextEngine(
     {
@@ -7143,6 +7247,7 @@ async function* streamTextChunks(
       }
     }
     const sink = createSubagentSink()
+    const childUsage: Array<SubagentUsageInfo> = []
     const calls = subagentCallMessages(
       new Set(bag.agents.map((agent: DefinedAgent) => agent.name)),
     )
@@ -7164,6 +7269,7 @@ async function* streamTextChunks(
       }),
       ...(turn && { turn }),
       sink,
+      onUsage: (info) => void childUsage.push(info),
     })
     yield* streamWithChildUsage(
       runChatEngine(
@@ -7171,6 +7277,8 @@ async function* streamTextChunks(
           ...options,
           threadId,
           runId,
+          // A spread, as for CHILD_RESUME_IDS: the key is not a public option.
+          ...{ [CHILD_USAGE]: childUsage },
           ...(turn && {
             [CHILD_RESUME_IDS]: new Set(
               turn.children.flatMap((child) =>
@@ -7775,13 +7883,11 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
     adapter.combinedStructuredOutputSource?.(options.modelOptions) ?? 'text'
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   const engine = new TextEngine(
     {
@@ -8135,13 +8241,11 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     : undefined
 
   const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
+  await applyMcpToTextOptions(
     mcpManager,
+    textOptions,
     options.abortController?.signal,
   )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
-  }
 
   // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
   // callers). TextEngine handles the conversion uniformly.

@@ -51,6 +51,10 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  // Transcription uploads: answers with the name and type of the uploaded
+  // file as the transcript text, so a spec can check how an adapter names a
+  // Blob or a data URL on the wire.
+  mock.mount('/transcription-file-name', transcriptionFileNameMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -142,6 +146,10 @@ export default async function globalSetup() {
   // arrives AFTER the finish_reason chunk. This mount hand-crafts that exact
   // wire shape so the companion spec can assert cost reaches RUN_FINISHED.usage.
   mock.mount('/openrouter-cost', openRouterCostMount())
+  mock.mount(
+    '/openrouter-interleaved-reasoning',
+    openRouterInterleavedReasoningMount(),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -187,6 +195,7 @@ export default async function globalSetup() {
     '/bedrock-converse-incomplete-stream',
     bedrockConverseIncompleteStreamMount(),
   )
+  mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
@@ -210,6 +219,7 @@ export default async function globalSetup() {
   // OpenAI's transcription streaming protocol is not synthesized by aimock.
   // Keep this on a dedicated base URL so all other audio requests continue to
   // use aimock's native transcription fixture.
+  mock.mount('/openrouter-stt', openRouterSTTMount())
   mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
@@ -2146,6 +2156,35 @@ function cartesiaSTTMount(): Mountable {
   }
 }
 
+/** Answer a transcription upload with the name and type of its file. */
+function transcriptionFileNameMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith('/audio/transcriptions')
+      ) {
+        return false
+      }
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      }).formData()
+      const file = form.get('file')
+      res.setHeader('Content-Type', 'application/json')
+      if (!(file instanceof File)) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: 'No file' }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
+      return true
+    },
+  }
+}
+
 /**
  * Mounts Claude-shaped responses for server-tool regression coverage. The
  * streaming response reproduces issue #604, while the request validator
@@ -2344,6 +2383,68 @@ function openRouterCostMount(): Mountable {
             },
           },
         },
+      ]
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      for (const chunk of chunks) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`)
+      }
+      res.write('data: [DONE]\n\n')
+      res.end()
+      return true
+    },
+  }
+}
+
+/**
+ * Emits an OpenRouter Chat Completions SSE stream with `reasoning_details`
+ * interleaved with visible `content` deltas (#2463).
+ */
+function openRouterInterleavedReasoningMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.startsWith('/v1/chat/completions')
+      ) {
+        return false
+      }
+      await drainBody(req)
+
+      const base = {
+        id: 'chatcmpl-interleaved-reasoning',
+        object: 'chat.completion.chunk',
+        created: 1700000000,
+        model: 'openai/gpt-5.5',
+      }
+      const frame = (
+        delta: Record<string, unknown>,
+        finish_reason: string | null = null,
+      ) => ({
+        ...base,
+        choices: [{ index: 0, delta, finish_reason }],
+      })
+      const chunks = [
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Plan A' },
+          ],
+        }),
+        frame({ content: 'First. ' }),
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 1, text: 'Check B' },
+          ],
+        }),
+        frame({ content: 'Second.' }),
+        frame({}, 'stop'),
       ]
 
       res.statusCode = 200
@@ -3144,6 +3245,32 @@ const converseFrame = (eventType: string, payload: unknown): Buffer =>
   )
 
 /**
+ * Answers `POST /model/{modelId}/converse-stream` with the HTTP 400 that
+ * Bedrock sends for a `ValidationException`: the exception type and the
+ * request id are response headers, and the body has only a message. The SDK
+ * does not retry a validation error.
+ */
+function bedrockConverseErrorMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST' || !pathname.endsWith('/converse-stream')) {
+        return false
+      }
+      res.statusCode = 400
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('x-amzn-ErrorType', 'ValidationException')
+      res.setHeader('x-amzn-RequestId', 'req-e2e-bedrock-1')
+      res.end(
+        JSON.stringify({
+          message: 'The provided model identifier is invalid.',
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
  * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
  * whose input is not finished, then ends the body with no `messageStop`, as
  * when a proxy drops the stream. `/complete/...` closes the call and sends
@@ -3360,4 +3487,45 @@ function drainBody(req: http.IncomingMessage): Promise<void> {
     req.on('end', () => resolve())
     req.on('error', reject)
   })
+}
+
+/** Validate the OpenRouter JSON wire format through the browser generation flow. */
+function openRouterSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST')
+        return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const body: unknown = JSON.parse(Buffer.concat(chunks).toString())
+      if (
+        typeof body !== 'object' ||
+        body === null ||
+        !('model' in body) ||
+        body.model !== 'openai/whisper-1' ||
+        !('input_audio' in body) ||
+        typeof body.input_audio !== 'object' ||
+        body.input_audio === null ||
+        !('data' in body.input_audio) ||
+        body.input_audio.data !== 'SGVsbG8=' ||
+        !('format' in body.input_audio) ||
+        body.input_audio.format !== 'mp3'
+      ) {
+        return rejectVoiceRequest(
+          res,
+          'Invalid OpenRouter transcription request',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('X-Generation-Id', 'openrouter-stt-e2e')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          usage: { seconds: 2.4, cost: 0.0001 },
+        }),
+      )
+      return true
+    },
+  }
 }

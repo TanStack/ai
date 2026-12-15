@@ -591,6 +591,31 @@ function collectApprovalSnapshots(
   return snapshots
 }
 
+// Take client-tool answers off the tree: the tool-call part goes back to
+// `input-complete` with no output, and its tool-result part goes away.
+function removeToolAnswers(
+  messages: Array<UIMessage>,
+  toolCallIds: ReadonlySet<string>,
+): Array<UIMessage> {
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.flatMap((part): Array<MessagePart> => {
+      if (part.type === 'tool-result' && toolCallIds.has(part.toolCallId)) {
+        return []
+      }
+      if (part.type === 'tool-call' && toolCallIds.has(part.id)) {
+        const { output: _output, ...rest } = part
+        return [{ ...rest, state: 'input-complete' }]
+      }
+      if (part.type === 'subagent') {
+        const children = removeToolAnswers(part.subagent.messages, toolCallIds)
+        return [{ ...part, subagent: { ...part.subagent, messages: children } }]
+      }
+      return [part]
+    }),
+  }))
+}
+
 function revertApprovalParts(
   messages: Array<UIMessage>,
   snapshots: ReadonlyArray<ApprovalPartSnapshot>,
@@ -801,6 +826,7 @@ export class ChatClient<
     interruptState: {
       interrupts: Object.freeze([]),
       interruptErrors: Object.freeze([]),
+      hasPendingInterrupts: false,
       resuming: false,
     } as ChatInterruptState<TTools, TInterrupts>,
   })
@@ -941,6 +967,12 @@ export class ChatClient<
   // Tracks whether a queued checkForContinuation was skipped because
   // continuationPending was true (chained approval scenario)
   private continuationSkipped = false
+  // Number of client tool results applied to the transcript, and the number
+  // the last continuation request carried. One continuation sends the results
+  // of one round, so a second check with the same number would resend the same
+  // messages (#2464).
+  private toolResultRevision = 0
+  private continuedToolResultRevision = -1
   private draining = false
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
@@ -2220,6 +2252,36 @@ export class ChatClient<
       const approvalId = resolution.interruptId
       this.processor.addToolApprovalResponse(approvalId, approved)
     }
+    // Write the client-tool answers of this batch. A failed attempt takes them
+    // off the tree below, so a retry must put them back.
+    const answeredToolCallIds = new Set<string>()
+    for (const descriptor of this.interruptManager.getDescriptors()) {
+      const resolution = submission.resolutions.find(
+        (item) => item.interruptId === descriptor.id,
+      )
+      if (
+        descriptor.reason !== 'tanstack:client_tool_execution' ||
+        !descriptor.toolCallId ||
+        resolution?.status !== 'resolved'
+      ) {
+        continue
+      }
+      const payload = resolution.payload
+      const errorText =
+        tanstackMetadata(resolution)?.state === 'output-error' &&
+        typeof payload === 'object' &&
+        payload !== null &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : undefined
+      answeredToolCallIds.add(descriptor.toolCallId)
+      this.processor.addToolResult(
+        descriptor.toolCallId,
+        errorText === undefined ? payload : null,
+        errorText,
+      )
+    }
     const resumed = await this.resumeInterruptsUnsafeForGeneration(
       [...submission.resolutions],
       {
@@ -2262,6 +2324,11 @@ export class ChatClient<
           approvalSnapshots,
         )
         this.processor.setMessages(reverted)
+      }
+      if (answeredToolCallIds.size > 0) {
+        this.processor.setMessages(
+          removeToolAnswers(this.processor.getMessages(), answeredToolCallIds),
+        )
       }
       if (
         this.lastResume &&
@@ -3693,6 +3760,16 @@ export class ChatClient<
 
     this.events.reloaded(lastUserMessageIndex)
 
+    // Chunks the superseded run already queued must not restore the answer
+    // being removed, the same way `clear()` suppresses late chunks. Suppress by
+    // run id, not by message id: a replacement run may reuse the removed id.
+    // After `stop()`, the stopped run id is only in `cancelledRunId`.
+    this.clearedStreamTracker.snapshotClear({
+      messages: [],
+      activeRunIds: this.activeRunIds,
+      currentRunId: this.currentRunId ?? this.cancelledRunId,
+    })
+
     // Remove all messages after the last user message
     this.processor.removeMessagesAfter(lastUserMessageIndex)
     this.devtoolsBridge.emitSnapshot()
@@ -4004,6 +4081,7 @@ export class ChatClient<
         ? result.errorText || 'Tool execution failed'
         : undefined,
     )
+    this.toolResultRevision++
     this.devtoolsBridge.emitSnapshot()
 
     const resolvedViaInterrupt =
@@ -4105,6 +4183,13 @@ export class ChatClient<
     }
 
     if (this.shouldAutoSend()) {
+      // One continuation carries the tool results of one round. A run that
+      // ends with a bare `RUN_FINISHED {finishReason: 'stop'}` adds no
+      // assistant message, so the last assistant message stays the completed
+      // tool-call turn and `shouldAutoSend` stays true. Without this guard the
+      // next queued check resends the same messages (#2464).
+      if (this.toolResultRevision === this.continuedToolResultRevision) return
+      const continuedRevision = this.toolResultRevision
       this.continuationPending = true
       this.continuationSkipped = false
       let succeeded = false
@@ -4113,6 +4198,9 @@ export class ChatClient<
       } finally {
         this.continuationPending = false
       }
+      // Only a delivered continuation counts as done, so a failed request can
+      // still be retried by the next queued check.
+      if (succeeded) this.continuedToolResultRevision = continuedRevision
       // If a queued check was skipped while continuationPending was true
       // (e.g. a chained approval responded to during the stream), re-evaluate
       // now that the flag is cleared. Only replay after a successful stream —
