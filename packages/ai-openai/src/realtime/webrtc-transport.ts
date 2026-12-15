@@ -45,6 +45,9 @@ export async function createOpenAIWebRTCTransport(options: {
   // The last capture state that start or stop asked for. A late microphone
   // track gets this state, so a stop during the permission prompt wins.
   let wantsCapture = true
+  // Set by setMuted() while the assistant speaks. It keeps the tracks off
+  // and does not change wantsCapture, so a start or stop by the app wins.
+  let muted = false
   // With autoCapture false: the sender of the audio transceiver that has no
   // track yet, and the microphone request of startAudioCapture() in progress.
   let audioSender: RTCRtpSender | null = null
@@ -197,7 +200,7 @@ export async function createOpenAIWebRTCTransport(options: {
     if (isClosedLocally) return stopTracks(stream)
     // Set it first, so close() stops it from here on.
     localStream = stream
-    setTracksEnabled(stream, wantsCapture)
+    setTracksEnabled(stream, wantsCapture && !muted)
     try {
       await sender.replaceTrack(stream.getAudioTracks()[0] ?? null)
     } catch (error) {
@@ -206,7 +209,7 @@ export async function createOpenAIWebRTCTransport(options: {
       throw error
     }
     // A stop can come while replaceTrack() runs.
-    setTracksEnabled(stream, wantsCapture)
+    setTracksEnabled(stream, wantsCapture && !muted)
     if (!isClosedLocally) startInputMeter(stream)
   }
 
@@ -371,7 +374,7 @@ export async function createOpenAIWebRTCTransport(options: {
         await microphoneRequest
       }
       // A stop during the wait keeps the tracks off.
-      if (localStream) setTracksEnabled(localStream, wantsCapture)
+      if (localStream) setTracksEnabled(localStream, wantsCapture && !muted)
       return wantsCapture
     },
 
@@ -379,6 +382,13 @@ export async function createOpenAIWebRTCTransport(options: {
     stopAudioCapture() {
       wantsCapture = false
       if (localStream) setTracksEnabled(localStream, false)
+    },
+
+    // Mutes the microphone tracks without a change to the capture state.
+    // Never opens the microphone.
+    setMuted(value: boolean) {
+      muted = value
+      if (localStream) setTracksEnabled(localStream, wantsCapture && !muted)
     },
 
     getAudioVisualization(): AudioVisualization {

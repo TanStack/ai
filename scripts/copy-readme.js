@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,6 +21,13 @@ const targets = [
   'packages/svelte-ai-devtools/README.md',
 ]
 
+// The root README links to ./skills. Package copies sit two levels deeper,
+// so point that link back at the root skills directory.
+const readme = readFileSync(join(rootDir, 'README.md'), 'utf8').replaceAll(
+  '](./skills)',
+  '](../../skills)',
+)
+
 for (const target of targets) {
-  copyFileSync(join(rootDir, 'README.md'), join(rootDir, target))
+  writeFileSync(join(rootDir, target), readme)
 }

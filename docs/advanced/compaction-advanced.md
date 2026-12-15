@@ -96,12 +96,9 @@ These rules apply when you pass `native` (see [Let the provider compact](./compa
 
 ## Give the retry something to cut
 
-After a context overflow, the retry compacts even under `maxTokens`. But a strategy can still find nothing to cut:
+After a context overflow, the retry compacts even when the estimate is under `maxTokens`. `evictOldest` keeps `maxTokens / 2` by default, so it does not cut a long recent tail.
 
-- `composeStrategies` stops when the estimate is under `maxTokens`.
-- `evictOldest` keeps `maxTokens / 2` by default.
-
-Set a small `keepRecentTokens`, so that the retry always drops something:
+Set a small `keepRecentTokens`. Then the retry drops the old messages:
 
 ```typescript
 import { evictOldest, withCompaction } from "@tanstack/ai-compaction";
@@ -331,6 +328,7 @@ const agentCompaction = withCompaction({
 
 - In the text that goes to the summarizer, each tool result is cut to 2,000 characters. Set `maxToolResultChars` to change this limit.
 - The summary call runs only its own usage count. To let your cost ledger or traces see it, pass them in `middleware`: `conversationSummarizer({ adapter, middleware: [ledger] })`.
+- The summary call logs its errors with the default logger. To change this, pass [`debug`](./debug-logging), the same option as on `chat()`: `conversationSummarizer({ adapter, debug: false })` logs nothing.
 - Your own `summarize` function gets a second argument, `summarize(messages, input)`:
   - `previousSummary` and `previousDetails`: the older summary and its details.
   - `turnPrefix`: `true` when the call summarizes the start of the current turn.

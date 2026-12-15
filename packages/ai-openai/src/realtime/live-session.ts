@@ -49,7 +49,8 @@ function buildDelegation(
     responses: {
       ...toResponsesSettings(delegation),
       ...(tools.length > 0 && {
-        tools: tools.map(convertFunctionToolToAdapterFormat),
+        // No `records`: the live adapter does not restore tool inputs.
+        tools: tools.map((tool) => convertFunctionToolToAdapterFormat(tool)),
       }),
     },
   }

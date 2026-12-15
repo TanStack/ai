@@ -1,6 +1,6 @@
 import { LLMock } from '@copilotkit/aimock'
 import fs from 'fs'
-import http from 'http'
+import type http from 'http'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { isDeepStrictEqual } from 'node:util'
@@ -51,6 +51,10 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  // Transcription uploads: answers with the name and type of the uploaded
+  // file as the transcript text, so a spec can check how an adapter names a
+  // Blob or a data URL on the wire.
+  mock.mount('/transcription-file-name', transcriptionFileNameMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -142,6 +146,10 @@ export default async function globalSetup() {
   // arrives AFTER the finish_reason chunk. This mount hand-crafts that exact
   // wire shape so the companion spec can assert cost reaches RUN_FINISHED.usage.
   mock.mount('/openrouter-cost', openRouterCostMount())
+  mock.mount(
+    '/openrouter-interleaved-reasoning',
+    openRouterInterleavedReasoningMount(),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -187,6 +195,7 @@ export default async function globalSetup() {
     '/bedrock-converse-incomplete-stream',
     bedrockConverseIncompleteStreamMount(),
   )
+  mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
@@ -195,21 +204,35 @@ export default async function globalSetup() {
   // asserts `decide()` rejects and still reports that usage.
   mock.mount('/evaluate-usage-on-failure', evaluateUsageOnFailureMount())
 
-  // Failed evaluate requests. TypeSafe takes a path prefix, but the Vercel
-  // Gateway adapter keeps only the origin of its baseURL, so that mount sits on
-  // the real evaluate path. Both answer only requests carrying the
-  // `x-evaluate-http-status` header and fall through otherwise.
   // embed() abort: `/v1/embeddings` never answers, and `/status` reports
   // whether the client closed the request. The embedding-abort spec checks
   // that `embed({ timeout })` cancels the real HTTP request.
   mock.mount('/embedding-abort', embeddingAbortMount())
 
+  // Failed evaluate requests. TypeSafe takes a path prefix, but the Vercel
+  // Gateway adapter keeps only the origin of its baseURL, so that mount sits on
+  // the real decision path. Both answer only requests carrying the
+  // `x-evaluate-http-status` header and fall through otherwise.
   mock.mount('/evaluate-http-status', evaluateHttpStatusMount())
-  mock.mount('/v4/ai/evaluation-model', evaluateHttpStatusMount())
+  mock.mount('/v4/ai/decision-model', evaluateHttpStatusMount())
+
+  // Vercel AI Gateway model routes. aimock has no `/v4/ai/*` routes, and the
+  // gateway adapters keep only the origin of their baseURL, so these mounts
+  // sit on the real paths. Each one answers only requests that carry the
+  // gateway headers for its model and falls through for all others. Each one
+  // also checks the request body and answers 400 when it is wrong. The
+  // decision mount comes after the failed-request mount above, so a request
+  // with `x-evaluate-http-status` still gets its error status.
+  mock.mount('/v4/ai/speech-model', vercelGatewaySpeechMount())
+  mock.mount('/v4/ai/transcription-model', vercelGatewayTranscriptionMount())
+  mock.mount('/v4/ai/video-model', vercelGatewayVideoMount())
+  mock.mount('/v4/ai/reranking-model', vercelGatewayRerankMount())
+  mock.mount('/v4/ai/decision-model', vercelGatewayDecisionMount())
 
   // OpenAI's transcription streaming protocol is not synthesized by aimock.
   // Keep this on a dedicated base URL so all other audio requests continue to
   // use aimock's native transcription fixture.
+  mock.mount('/openrouter-stt', openRouterSTTMount())
   mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
@@ -583,24 +606,33 @@ function geminiJsonSchemaToolMount(): Mountable {
 }
 
 /**
- * Answers a Gemini stream request only when `chat({ reasoning: { level:
- * 'medium' } })` reached the wire as a medium thinking budget.
+ * Answers a Gemini stream request only when the reasoning request reached the
+ * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
+ * a thinking budget of 8192.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
     async handleRequest(
       req: http.IncomingMessage,
       res: http.ServerResponse,
+      pathname: string,
     ): Promise<boolean> {
       if (req.method !== 'POST') return false
       const body = await readJsonRequestBody(req)
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
+      const byLevel = pathname.includes('gemini-4-argon')
+      const expected = byLevel
+        ? 'a MEDIUM thinking level'
+        : 'a thinking budget of 8192'
       if (
         thinking?.includeThoughts !== true ||
-        thinking.thinkingBudget !== 8192 ||
-        thinking.thinkingLevel !== undefined
+        (byLevel
+          ? thinking.thinkingLevel !== 'MEDIUM' ||
+            thinking.thinkingBudget !== undefined
+          : thinking.thinkingBudget !== 8192 ||
+            thinking.thinkingLevel !== undefined)
       ) {
         res.statusCode = 400
         res.setHeader('Content-Type', 'application/json')
@@ -608,7 +640,7 @@ function geminiReasoningWireMount(): Mountable {
           JSON.stringify({
             error: {
               code: 400,
-              message: `Expected a thinking budget of 8192, got ${JSON.stringify(thinking)}.`,
+              message: `Expected ${expected}, got ${JSON.stringify(thinking)}.`,
               status: 'INVALID_ARGUMENT',
             },
           }),
@@ -2137,6 +2169,35 @@ function cartesiaSTTMount(): Mountable {
   }
 }
 
+/** Answer a transcription upload with the name and type of its file. */
+function transcriptionFileNameMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith('/audio/transcriptions')
+      ) {
+        return false
+      }
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      }).formData()
+      const file = form.get('file')
+      res.setHeader('Content-Type', 'application/json')
+      if (!(file instanceof File)) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: 'No file' }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
+      return true
+    },
+  }
+}
+
 /**
  * Mounts Claude-shaped responses for server-tool regression coverage. The
  * streaming response reproduces issue #604, while the request validator
@@ -2335,6 +2396,68 @@ function openRouterCostMount(): Mountable {
             },
           },
         },
+      ]
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      for (const chunk of chunks) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`)
+      }
+      res.write('data: [DONE]\n\n')
+      res.end()
+      return true
+    },
+  }
+}
+
+/**
+ * Emits an OpenRouter Chat Completions SSE stream with `reasoning_details`
+ * interleaved with visible `content` deltas (#2463).
+ */
+function openRouterInterleavedReasoningMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.startsWith('/v1/chat/completions')
+      ) {
+        return false
+      }
+      await drainBody(req)
+
+      const base = {
+        id: 'chatcmpl-interleaved-reasoning',
+        object: 'chat.completion.chunk',
+        created: 1700000000,
+        model: 'openai/gpt-5.5',
+      }
+      const frame = (
+        delta: Record<string, unknown>,
+        finish_reason: string | null = null,
+      ) => ({
+        ...base,
+        choices: [{ index: 0, delta, finish_reason }],
+      })
+      const chunks = [
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Plan A' },
+          ],
+        }),
+        frame({ content: 'First. ' }),
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 1, text: 'Check B' },
+          ],
+        }),
+        frame({ content: 'Second.' }),
+        frame({}, 'stop'),
       ]
 
       res.statusCode = 200
@@ -3135,6 +3258,32 @@ const converseFrame = (eventType: string, payload: unknown): Buffer =>
   )
 
 /**
+ * Answers `POST /model/{modelId}/converse-stream` with the HTTP 400 that
+ * Bedrock sends for a `ValidationException`: the exception type and the
+ * request id are response headers, and the body has only a message. The SDK
+ * does not retry a validation error.
+ */
+function bedrockConverseErrorMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST' || !pathname.endsWith('/converse-stream')) {
+        return false
+      }
+      res.statusCode = 400
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('x-amzn-ErrorType', 'ValidationException')
+      res.setHeader('x-amzn-RequestId', 'req-e2e-bedrock-1')
+      res.end(
+        JSON.stringify({
+          message: 'The provided model identifier is invalid.',
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
  * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
  * whose input is not finished, then ends the body with no `messageStop`, as
  * when a proxy drops the stream. `/complete/...` closes the call and sends
@@ -3345,10 +3494,244 @@ function bedrockRerankMount(): Mountable {
   }
 }
 
+/** What a gateway mount sends back: a 200 JSON body, or a 400 with a reason. */
+type GatewayAnswer = { body: unknown } | { reject: string }
+
+/**
+ * Mounts one Vercel AI Gateway `/v4/ai/<kind>-model` route for one model.
+ * The mount answers only a POST with the gateway headers for `model`
+ * (`ai-model-id`, `ai-<kind>-model-specification-version: 4` and
+ * `ai-gateway-protocol-version: 0.0.1`). It falls through for all other
+ * requests. `answer` gets the parsed body and the path after the mount
+ * prefix (`/start` or `/status` for video).
+ */
+function vercelGatewayModelMount(
+  kind: 'speech' | 'transcription' | 'video' | 'reranking' | 'decision',
+  model: string,
+  answer: (
+    body: Record<string, unknown> | undefined,
+    pathname: string,
+  ) => GatewayAnswer,
+): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const isOwnRequest =
+        req.method === 'POST' &&
+        req.headers['ai-model-id'] === model &&
+        req.headers[`ai-${kind}-model-specification-version`] === '4' &&
+        req.headers['ai-gateway-protocol-version'] === '0.0.1'
+      if (!isOwnRequest) return false
+      const result = answer(await readJsonRequestBody(req), pathname)
+      res.setHeader('Content-Type', 'application/json')
+      if ('reject' in result) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: { message: result.reject } }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify(result.body))
+      return true
+    },
+  }
+}
+
+/** Gateway speech for `openai/tts-1`: the tts spec text in, MP3 bytes out. */
+function vercelGatewaySpeechMount(): Mountable {
+  return vercelGatewayModelMount('speech', 'openai/tts-1', (body) => {
+    if (body?.text !== 'welcome to the guitar store') {
+      return { reject: 'Invalid Vercel Gateway speech request' }
+    }
+    return { body: { audio: FAKE_MP3_BYTES.toString('base64') } }
+  })
+}
+
+/**
+ * Gateway transcription for `openai/whisper-1`. Expects the base64 audio and
+ * the media type that the transcription page sends as a data URL, and answers
+ * with the text the transcription spec checks.
+ */
+function vercelGatewayTranscriptionMount(): Mountable {
+  return vercelGatewayModelMount(
+    'transcription',
+    'openai/whisper-1',
+    (body) => {
+      const isTestAudio =
+        body?.audio === 'SGVsbG8=' && body.mediaType === 'audio/mpeg'
+      if (!isTestAudio) {
+        return { reject: 'Invalid Vercel Gateway transcription request' }
+      }
+      return {
+        body: {
+          text: 'I would like to buy a Fender Stratocaster please',
+          language: 'en',
+          durationInSeconds: 2.4,
+        },
+      }
+    },
+  )
+}
+
+/**
+ * Gateway video for `google/veo-3.1-generate-001`:
+ *
+ * - `POST /v4/ai/video-model/start` takes the video-gen spec prompt and
+ *   returns an opaque `operation`.
+ * - `POST /v4/ai/video-model/status` must send that same `operation` back,
+ *   which proves the adapter's job id carries it. It answers `completed` at
+ *   once, like `geminiVeoMount`, with the same video URL.
+ */
+function vercelGatewayVideoMount(): Mountable {
+  const operation = { id: 'veo-job-e2e', done: false }
+  return vercelGatewayModelMount(
+    'video',
+    'google/veo-3.1-generate-001',
+    (body, pathname) => {
+      if (
+        pathname === '/start' &&
+        body?.prompt === 'a guitar being played in a store'
+      ) {
+        return { body: { operation } }
+      }
+      if (
+        pathname === '/status' &&
+        isDeepStrictEqual(body?.operation, operation)
+      ) {
+        return {
+          body: {
+            status: 'completed',
+            videos: [
+              {
+                type: 'url',
+                url: 'https://example.com/guitar-store.mp4',
+                mediaType: 'video/mp4',
+              },
+            ],
+          },
+        }
+      }
+      return { reject: `Invalid Vercel Gateway video ${pathname} request` }
+    },
+  )
+}
+
+/**
+ * Gateway rerank for `cohere/rerank-v3.5`. Expects the query and the three
+ * serialized documents from the vercel-gateway-rerank route, and returns the
+ * ranking cut to `topN` when the request sets it.
+ */
+function vercelGatewayRerankMount(): Mountable {
+  const documents = [
+    '{"id":"sun","text":"sunny day at the beach"}',
+    '{"id":"rain","text":"rainy afternoon in the city"}',
+    '{"id":"snow","text":"snow in the mountains"}',
+  ]
+  const ranking = [
+    { index: 1, relevanceScore: 0.98 },
+    { index: 2, relevanceScore: 0.3 },
+    { index: 0, relevanceScore: 0.1 },
+  ]
+  return vercelGatewayModelMount('reranking', 'cohere/rerank-v3.5', (body) => {
+    const topN = body?.topN
+    const expectedBody = {
+      query: 'talk about rain',
+      documents: { type: 'text', values: documents },
+      ...(topN === undefined ? {} : { topN: 1 }),
+    }
+    if (!isDeepStrictEqual(body, expectedBody)) {
+      return { reject: 'Invalid Vercel Gateway rerank request' }
+    }
+    return { body: { ranking: topN === 1 ? ranking.slice(0, 1) : ranking } }
+  })
+}
+
+/**
+ * Gateway decision for `typesafe-ai/jev`, in the answers-record shape:
+ * a choice, a score, a boolean, TypeSafe confidence per question, and usage.
+ * Expects the state of the vercel-gateway-decision route as one text part,
+ * and its boolean question sent with the gateway type `boolean`.
+ */
+function vercelGatewayDecisionMount(): Mountable {
+  return vercelGatewayModelMount('decision', 'typesafe-ai/jev', (body) => {
+    const isTestDecision =
+      isDeepStrictEqual(body?.stateParts, [
+        {
+          type: 'text',
+          text: 'Charged twice for the same invoice. Please refund the extra payment.',
+        },
+      ]) && asRecord(asRecord(body?.questions)?.refund)?.type === 'boolean'
+    if (!isTestDecision) {
+      return { reject: 'Invalid Vercel Gateway decision request' }
+    }
+    return {
+      body: {
+        model: 'typesafe-ai/jev',
+        answers: {
+          queue: {
+            type: 'choice',
+            choice: 'billing',
+            probabilities: { billing: 0.82, tech: 0.12, sales: 0.06 },
+          },
+          urgency: {
+            type: 'score',
+            score: 2,
+            probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 },
+          },
+          refund: { type: 'boolean', probability: 0.93 },
+        },
+        providerMetadata: {
+          typesafe: { confidence: { queue: 0.88, urgency: 0.77 } },
+        },
+        usage: { inputTokens: 40, outputTokens: 6 },
+      },
+    }
+  })
+}
+
 function drainBody(req: http.IncomingMessage): Promise<void> {
   return new Promise((resolve, reject) => {
     req.on('data', () => {})
     req.on('end', () => resolve())
     req.on('error', reject)
   })
+}
+
+/** Validate the OpenRouter JSON wire format through the browser generation flow. */
+function openRouterSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST')
+        return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const body: unknown = JSON.parse(Buffer.concat(chunks).toString())
+      if (
+        typeof body !== 'object' ||
+        body === null ||
+        !('model' in body) ||
+        body.model !== 'openai/whisper-1' ||
+        !('input_audio' in body) ||
+        typeof body.input_audio !== 'object' ||
+        body.input_audio === null ||
+        !('data' in body.input_audio) ||
+        body.input_audio.data !== 'SGVsbG8=' ||
+        !('format' in body.input_audio) ||
+        body.input_audio.format !== 'mp3'
+      ) {
+        return rejectVoiceRequest(
+          res,
+          'Invalid OpenRouter transcription request',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('X-Generation-Id', 'openrouter-stt-e2e')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          usage: { seconds: 2.4, cost: 0.0001 },
+        }),
+      )
+      return true
+    },
+  }
 }

@@ -249,9 +249,9 @@ export interface SkillsCatalogPlugin {
 
 /**
  * Vite plugin that globs `SKILL.md` under `dir` at build time and serves a
- * virtual module (default id `virtual:tanstack-skills`) exporting the catalog
- * `as const`. Consumers then wrap it with `staticSkills` for a literal-union of
- * skill names. The catalog is embedded as JSON, so the bundle hash tracks it.
+ * virtual module (default id `virtual:tanstack-skills`) exporting the catalog.
+ * Consumers then wrap it with `staticSkills`. The catalog is embedded as JSON,
+ * so the bundle hash tracks it.
  */
 export function skillsCatalogPlugin(
   options: { dir?: string; virtualId?: string; maxDepth?: number } = {},
@@ -274,7 +274,7 @@ export function skillsCatalogPlugin(
           }
         }
       }
-      return `export const catalog = ${JSON.stringify(catalog)} as const\n`
+      return `export const catalog = ${JSON.stringify(catalog)}\n`
     },
   }
 }

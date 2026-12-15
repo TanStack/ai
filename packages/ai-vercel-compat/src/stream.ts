@@ -575,7 +575,10 @@ export async function* fromUIMessageStream(
   let ended = false
   // AI SDK reasoning ids are only unique inside one step, so each reasoning
   // part gets its own AG-UI message id.
-  const reasoningIds = new Map<string, string>()
+  const reasoningParts = new Map<
+    string,
+    { id: string; providerMetadata?: ProviderMetadata }
+  >()
   let reasoningCount = 0
   let stepCount = 0
   // `text`: the input streams as raw text, not JSON, so only the final input
@@ -834,7 +837,10 @@ export async function* fromUIMessageStream(
 
       case 'reasoning-start': {
         const id = `${messageId}-reasoning-${reasoningCount++}`
-        reasoningIds.set(chunk.id, id)
+        reasoningParts.set(chunk.id, {
+          id,
+          providerMetadata: chunk.providerMetadata,
+        })
         yield {
           type: EventType.REASONING_MESSAGE_START,
           messageId: id,
@@ -843,30 +849,33 @@ export async function* fromUIMessageStream(
         break
       }
       case 'reasoning-delta': {
-        const id = reasoningIds.get(chunk.id)
-        if (id !== undefined) {
+        const part = reasoningParts.get(chunk.id)
+        if (part !== undefined) {
+          part.providerMetadata =
+            chunk.providerMetadata ?? part.providerMetadata
           yield {
             type: EventType.REASONING_MESSAGE_CONTENT,
-            messageId: id,
+            messageId: part.id,
             delta: chunk.delta,
           }
         }
         break
       }
       case 'reasoning-end': {
-        const id = reasoningIds.get(chunk.id)
-        if (id === undefined) break
+        const part = reasoningParts.get(chunk.id)
+        if (part === undefined) break
+        const providerMetadata = chunk.providerMetadata ?? part.providerMetadata
         // The provider metadata holds the reasoning signature. The client
         // keeps it as an opaque value and sends it back unchanged.
-        if (chunk.providerMetadata !== undefined) {
+        if (providerMetadata !== undefined) {
           yield {
             type: EventType.REASONING_ENCRYPTED_VALUE,
             subtype: 'message',
-            entityId: id,
-            encryptedValue: JSON.stringify(chunk.providerMetadata),
+            entityId: part.id,
+            encryptedValue: JSON.stringify(providerMetadata),
           }
         }
-        yield { type: EventType.REASONING_MESSAGE_END, messageId: id }
+        yield { type: EventType.REASONING_MESSAGE_END, messageId: part.id }
         break
       }
 

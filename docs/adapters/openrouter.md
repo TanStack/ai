@@ -47,6 +47,45 @@ import { createOpenRouterText } from "@tanstack/ai-openrouter";
 const adapter = createOpenRouterText("openai/gpt-6.1-sol", process.env.OPENROUTER_API_KEY!);
 ```
 
+## Text embeddings
+
+Call `embed()` with `openRouterEmbedding()` on your server to generate text vectors:
+
+```typescript
+import { embed } from "@tanstack/ai";
+import { openRouterEmbedding } from "@tanstack/ai-openrouter";
+
+const result = await embed({
+  adapter: openRouterEmbedding("openai/text-embedding-3-small"),
+  input: ["a red guitar", "a blue drum kit"],
+  dimensions: 512,
+  modelOptions: {
+    provider: { order: ["OpenAI"], allowFallbacks: false },
+  },
+});
+
+console.log(result.embeddings[0]?.vector);
+console.log(result.usage?.cost);
+```
+
+The factory reads `OPENROUTER_API_KEY`. To pass a key explicitly, use `createOpenRouterEmbedding(model, apiKey)`:
+
+```typescript
+import { createOpenRouterEmbedding } from "@tanstack/ai-openrouter";
+
+const apiKey = process.env.MY_OPENROUTER_API_KEY;
+if (!apiKey) throw new Error("MY_OPENROUTER_API_KEY is required");
+const adapter = createOpenRouterEmbedding("openai/text-embedding-3-small", apiKey);
+```
+
+- Known model ids autocomplete. Any other embedding model id is accepted.
+- Free models include `nvidia/nemotron-3.5-embed-1b:free`. Availability and rate limits depend on OpenRouter.
+- `dimensions` depends on the model and provider. Provider routing uses the SDK's camelCase fields.
+- `modelOptions.inputType` and `modelOptions.user` are forwarded when set.
+- Inputs are text only. Vectors use float encoding and keep input order. Cost includes zero when returned by OpenRouter.
+
+Check the [OpenRouter embedding catalog](https://openrouter.ai/models?output_modalities=embeddings) for availability. See [Embeddings](../embeddings) for cancellation and the result format.
+
 ## 3. Stream a chat from the server
 
 ```typescript
@@ -450,3 +489,40 @@ These topics are on [OpenRouter: Advanced](./openrouter-advanced):
 - Tools and structured output in one call, with the full code.
 - `webFetchTool`, cost tracking, video generation, and Sign in with OpenRouter.
 - The API reference.
+
+## Transcribe audio
+
+Call `generateTranscription()` with `openRouterTranscription()` to transcribe a file on your server:
+
+```typescript
+import { readFile } from 'node:fs/promises'
+import { generateTranscription } from '@tanstack/ai'
+import { openRouterTranscription } from '@tanstack/ai-openrouter'
+
+const audio = await readFile('recording.wav')
+const result = await generateTranscription({
+  adapter: openRouterTranscription('openai/whisper-1'),
+  threadId: 'recording',
+  audio: audio.toString('base64'),
+  language: 'en',
+  responseFormat: 'verbose_json',
+  modelOptions: {
+    audioFormat: 'wav',
+    timestamp_granularities: ['word', 'segment'],
+  },
+})
+
+console.log(result.text, result.usage?.cost)
+```
+
+`createOpenRouterTranscription(model, apiKey, config?)` accepts an explicit key. Both factories accept the usual OpenRouter configuration, including `serverURL` and `httpClient`.
+
+- Audio can be a `File`, `Blob`, `ArrayBuffer`, base64 string, data URL, or HTTP(S) URL.
+- Set `modelOptions.audioFormat` for raw base64 or an `ArrayBuffer`. A file uses its MIME type when that type is a known audio format. Otherwise a `File` uses the filename extension.
+- `json` is the default response format. `verbose_json` adds timestamps on models that accept it. `openai/gpt-4o-transcribe` and `openai/gpt-4o-mini-transcribe` accept only `json`. If you set `modelOptions.diarize` to `true`, set `responseFormat` to `verbose_json`.
+- Pass routing preferences through `modelOptions.provider`. For an HTTP(S) URL, the upstream provider downloads the audio. If the URL path has no file extension, set `audioFormat`.
+- When the provider sends timestamps or a segment speaker, the result includes them. When the provider sends billed seconds or cost, usage includes those values. When the provider does not send token counts, those counts are 0.
+
+`OPENROUTER_TRANSCRIPTION_MODELS` lists known models for autocomplete. You can also pass any STT model id available to your account.
+
+The result type has no fields for transcript confidence or word speaker labels. See the [OpenRouter STT reference](https://openrouter.ai/docs/guides/overview/multimodal/stt) for model limits and provider options.

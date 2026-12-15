@@ -146,6 +146,7 @@ Change the adapter. The rest of the code stays the same.
 | BytePlus | `byteplusImage` | `@tanstack/ai-byteplus` | `dola-seedream-5-0-pro-260628` | `ARK_API_KEY` or `BYTEPLUS_API_KEY` |
 | Grok | `grokImage` | `@tanstack/ai-grok` | `grok-imagine-image-2.0` | `XAI_API_KEY` |
 | OpenRouter | `openRouterImage` | `@tanstack/ai-openrouter` | `google/gemini-nano-banana-2.1` | `OPENROUTER_API_KEY` |
+| [Neon AI Gateway](../adapters/neon#generate-an-image) | `neonImage` | `@tanstack/ai-neon` | `gemini-nano-banana-2-1` | `NEON_AI_GATEWAY_TOKEN` and `NEON_AI_GATEWAY_BASE_URL` |
 | fal.ai | `falImage` | `@tanstack/ai-fal` | Any of 600+ fal endpoints, for example `fal-ai/flux/dev` | `FAL_KEY` |
 
 Anthropic has no image generation API.
