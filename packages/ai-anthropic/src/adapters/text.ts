@@ -87,6 +87,7 @@ import type {
   BetaMessageParam,
   BetaPlainTextSource,
   BetaRequestDocumentBlock,
+  BetaRequestToolAdditionBlock,
   BetaTextBlockParam,
   BetaTool,
   BetaURLImageSource,
@@ -1507,22 +1508,25 @@ export class AnthropicTextAdapter<
       )
     const systemMessages = new Map<number, BetaMessageParam>()
     for (const [before, change] of split.at) {
-      const content: Array<BetaContentBlockParam> = [
-        ...(channels.systemPrompts
-          ? change.systemPrompts.map(
-              (p): TextBlockParam => ({
-                type: 'text',
-                text: p.content,
-              }),
-            )
-          : []),
-        ...(toolMode
-          ? change.tools.map((tool) => ({
-              type: 'tool_addition' as const,
-              tool: { type: 'tool_reference' as const, name: tool.name },
-            }))
-          : []),
-      ]
+      const content: Array<BetaTextBlockParam | BetaRequestToolAdditionBlock> =
+        [
+          ...(channels.systemPrompts
+            ? change.systemPrompts.map(
+                (p): BetaTextBlockParam => ({
+                  type: 'text',
+                  text: p.content,
+                }),
+              )
+            : []),
+          ...(toolMode
+            ? change.tools.map(
+                (tool): BetaRequestToolAdditionBlock => ({
+                  type: 'tool_addition',
+                  tool: { type: 'tool_reference', name: tool.name },
+                }),
+              )
+            : []),
+        ]
       if (content.length === 0) continue
       systemMessages.set(before, { role: 'system', content })
     }

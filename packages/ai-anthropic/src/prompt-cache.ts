@@ -3,6 +3,9 @@ import type {
   BetaCacheControlEphemeral,
   BetaContentBlockParam,
   BetaMessageParam,
+  BetaRequestToolAdditionBlock,
+  BetaRequestToolRemovalBlock,
+  BetaTextBlockParam,
 } from '@anthropic-ai/sdk/resources/beta/messages'
 import type { TextBlockParam } from '@anthropic-ai/sdk/resources/messages'
 import type { InternalTextProviderOptions } from './text/text-provider-options'
@@ -71,27 +74,36 @@ function withCacheControl<T extends object>(
 }
 
 /**
- * The messages with a marker on the last block of the last message. Returns
- * `null` when that message is not from the user or a mid-conversation
- * `system` message, or when its last block cannot take a marker.
+ * Blocks a `role: "system"` message may carry. SDK 1.x rejects every other
+ * block there, including images and tool results.
  */
-function markLastUserMessage(
-  messages: Array<BetaMessageParam>,
+type SystemContentBlock =
+  | BetaTextBlockParam
+  | BetaRequestToolAdditionBlock
+  | BetaRequestToolRemovalBlock
+
+function textBlocks(text: string): Array<BetaTextBlockParam> {
+  return text ? [{ type: 'text', text }] : []
+}
+
+function systemContentBlocks(
+  content: string | Array<SystemContentBlock> | undefined,
+): Array<SystemContentBlock> {
+  if (typeof content !== 'string') return content ?? []
+  return textBlocks(content)
+}
+
+function userContentBlocks(
+  content: string | Array<BetaContentBlockParam>,
+): Array<BetaContentBlockParam> {
+  if (typeof content !== 'string') return content
+  return textBlocks(content)
+}
+
+function markLastCacheableBlock<T extends { type: string }>(
+  blocks: Array<T>,
   cacheControl: BetaCacheControlEphemeral,
 ) {
-  const last = messages.at(-1)
-  // A mid-conversation `system` message at the end takes the marker, as in
-  // pi 0.87.1. The SDK type has no `system` role, so compare it as a string.
-  const role: string | undefined = last?.role
-  if (last === undefined || (role !== 'user' && role !== 'system')) {
-    return null
-  }
-  const blocks: Array<BetaContentBlockParam> =
-    typeof last.content !== 'string'
-      ? last.content
-      : last.content
-        ? [{ type: 'text', text: last.content }]
-        : []
   const lastBlock = blocks.at(-1)
   if (
     lastBlock === undefined ||
@@ -99,16 +111,39 @@ function markLastUserMessage(
   ) {
     return null
   }
-  return [
-    ...messages.slice(0, -1),
-    {
-      ...last,
-      content: [
-        ...blocks.slice(0, -1),
-        withCacheControl(lastBlock, cacheControl),
-      ],
-    },
-  ]
+  return [...blocks.slice(0, -1), withCacheControl(lastBlock, cacheControl)]
+}
+
+/**
+ * The messages with a marker on the last block of the last message. Returns
+ * `null` when that message is not from the user or a mid-conversation
+ * `system` message, or when its last block cannot take a marker.
+ */
+function markLastUserMessage(
+  messages: Array<BetaMessageParam>,
+  cacheControl: BetaCacheControlEphemeral,
+): Array<BetaMessageParam> | null {
+  const last = messages.at(-1)
+  // A mid-conversation `system` message at the end takes the marker, as in
+  // pi 0.87.1. Keep its content in the system-block union: a widened block
+  // list is not a `BetaSystemMessageParam`.
+  if (last === undefined || (last.role !== 'user' && last.role !== 'system')) {
+    return null
+  }
+  if (last.role === 'system') {
+    const content = markLastCacheableBlock(
+      systemContentBlocks(last.content),
+      cacheControl,
+    )
+    if (content === null) return null
+    return [...messages.slice(0, -1), { ...last, content }]
+  }
+  const content = markLastCacheableBlock(
+    userContentBlocks(last.content),
+    cacheControl,
+  )
+  if (content === null) return null
+  return [...messages.slice(0, -1), { ...last, content }]
 }
 
 /**
@@ -138,7 +173,7 @@ function markLastUserMessage(
 export function applyAnthropicPromptCache(
   request: InternalTextProviderOptions,
   promptCache: ResolvedPromptCache | undefined,
-) {
+): InternalTextProviderOptions {
   const retention = promptCache?.retention ?? 'none'
   if (retention === 'none' || hasManualCacheControl(request)) return request
 
