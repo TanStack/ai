@@ -229,6 +229,9 @@ export function strictModeFallbackReason(
   if (isSchemaObject(schema) && isRecordSchema(schema)) {
     return 'schema root is a record, which strict mode cannot express as an object'
   }
+  if (isSchemaObject(schema) && Array.isArray(schema.anyOf)) {
+    return 'schema root is anyOf, and strict mode needs an object root'
+  }
   const keyword = findStrictUnsupportedKeyword(schema)
   if (keyword !== undefined) {
     return `schema uses ${keyword}, which strict mode does not support`
@@ -651,6 +654,8 @@ function unionDiscriminator(variants: Array<unknown>): string | undefined {
  * are and keep the tool non-strict. The root keeps its `oneOf`: strict mode
  * needs an object root, so a union root still falls back.
  */
+const LITERAL_KEYWORDS = new Set(['const', 'enum', 'default', 'examples'])
+
 function discriminatedOneOfToAnyOf(node: unknown, isRoot = true): any {
   if (Array.isArray(node)) {
     return node.map((item) => discriminatedOneOfToAnyOf(item, false))
@@ -658,7 +663,7 @@ function discriminatedOneOfToAnyOf(node: unknown, isRoot = true): any {
   if (node === null || typeof node !== 'object') return node
   const entries = Object.entries(node).map(([key, value]) => [
     key,
-    discriminatedOneOfToAnyOf(value, false),
+    LITERAL_KEYWORDS.has(key) ? value : discriminatedOneOfToAnyOf(value, false),
   ])
   const schema = Object.fromEntries(entries) as Record<string, any>
   if (

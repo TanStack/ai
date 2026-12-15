@@ -410,6 +410,35 @@ describe('discriminated unions', () => {
     expect(convertFunctionToolToResponsesFormat(rootTool).strict).toBe(false)
   })
 
+  it('keeps an anyOf root non-strict in both adapters', () => {
+    const rootTool: Tool = {
+      name: 'root_any_of',
+      description: 'anyOf root',
+      inputSchema: { anyOf: [variant('A'), variant('B')] },
+    }
+    expect(convertFunctionToolToResponsesFormat(rootTool).strict).toBe(false)
+    expect(
+      convertFunctionToolToChatCompletionsFormat(rootTool).function.strict,
+    ).toBe(false)
+  })
+
+  it('leaves literal values untouched', () => {
+    const literal = { oneOf: [variant('A'), variant('B')] }
+    const literalTool: Tool = {
+      name: 'literal_default',
+      description: 'Literal default',
+      inputSchema: {
+        type: 'object',
+        properties: { value: { type: 'string', default: literal } },
+        required: ['value'],
+      },
+    }
+    const out = convertFunctionToolToResponsesFormat(literalTool)
+    expect(out.parameters).toMatchObject({
+      properties: { value: { default: literal } },
+    })
+  })
+
   it('keeps a oneOf with a nullable variant non-strict', () => {
     const nullableTool: Tool = {
       name: 'nullable_variant',
