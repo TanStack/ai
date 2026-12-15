@@ -124,6 +124,8 @@ export type WaitRecord = {
   secret?: true
   /** A page the user must open before they answer. */
   url?: string
+  /** The tool call whose `step.ask` asks the question. */
+  toolCallId?: string
   /**
    * A promise of the host that opened the wait holds it, so only that host
    * can take the answer (an `ask()`). It ends when that host stops.
@@ -513,8 +515,9 @@ export function pluginStateDeltas(current: unknown, next: unknown) {
 
 // ponytail: the fold changes the maps of its state in place, so a step costs
 // O(1), not a copy of the map. Each log folds its own state, and a snapshot
-// is a JSON copy, so no other state shares a map. The entries are new
-// objects on each change, so an entry that a caller holds does not change.
+// load makes new maps, so no other state shares a map. The entries are new
+// objects on each change, so an entry that a caller holds does not change,
+// and a load can share the entries with the snapshot that the store holds.
 
 /** `map` with `key` set to `value`. */
 function withEntry<V>(map: Map<string, V>, key: string, value: V) {

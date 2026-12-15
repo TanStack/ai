@@ -1,4 +1,12 @@
-import { describe, expectTypeOf, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import {
+  VERCEL_GATEWAY_EVALUATION_MODELS,
+  VERCEL_GATEWAY_REALTIME_MODELS,
+  VERCEL_GATEWAY_RERANKING_MODELS,
+  VERCEL_GATEWAY_SPEECH_MODELS,
+  VERCEL_GATEWAY_TRANSCRIPTION_MODELS,
+  VERCEL_GATEWAY_VIDEO_MODELS,
+} from '../src/index'
 import type {
   VercelGatewayChatModel,
   VercelGatewayChatModelProviderOptionsByName,
@@ -63,4 +71,30 @@ describe('Vercel Gateway routing option unions', () => {
       NonNullable<VercelGatewayRoutingOptions['only']>[number]
     >().toEqualTypeOf<VercelGatewayProvider>()
   })
+})
+
+describe('Vercel Gateway modality model lists', () => {
+  const lists = {
+    VERCEL_GATEWAY_SPEECH_MODELS,
+    VERCEL_GATEWAY_TRANSCRIPTION_MODELS,
+    VERCEL_GATEWAY_VIDEO_MODELS,
+    VERCEL_GATEWAY_RERANKING_MODELS,
+    VERCEL_GATEWAY_EVALUATION_MODELS,
+    VERCEL_GATEWAY_REALTIME_MODELS,
+  }
+
+  it.each(Object.entries(lists))(
+    '%s is exported from the package entry and not empty',
+    (_name, models) => {
+      expect(models.length).toBeGreaterThan(0)
+    },
+  )
+
+  it.each(Object.entries(lists))(
+    '%s does not hold the extraction model',
+    (_name, models) => {
+      const ids: ReadonlyArray<string> = models
+      expect(ids).not.toContain('scaledown/extract-1')
+    },
+  )
 })

@@ -277,6 +277,8 @@ OpenAI holds tool arguments to the schema only when the tool goes out with `stri
 
 A tool input with a string-keyed record whose values are a concrete schema stays strict. The adapter sends `z.record(z.string(), value)` as a list of `{ key, value }` entries, then turns the list back into an object before the handler runs. The handler receives the same map that the schema describes.
 
+A tool input with a discriminated union also stays strict. The adapter sends `z.discriminatedUnion()` as `anyOf`, not `oneOf`, and removes the extra nulls by variant, using the value of the discriminator. A `oneOf` without a discriminator still falls back to `strict: false`.
+
 These still fall back to `strict: false`: a record whose value schema is `z.any()` or `z.unknown()`, a record with constrained keys or required keys, an object that mixes fixed properties with extra keys, a record at the schema root, and a record inside an `anyOf` variant.
 
 Structured outputs use the same key/value list for a trackable string-keyed record and restore it before the caller's schema validates the reply. This includes the combined tools + output-schema path, where the engine runs the restore. A schema the inverse map cannot track, such as a record inside an `anyOf` variant, keeps its previous behavior.

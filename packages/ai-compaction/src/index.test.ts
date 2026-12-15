@@ -734,6 +734,37 @@ describe('countTokens: usage', () => {
     expect(result?.providerMessages?.at(-1)?.content).toBe('next')
   })
 
+  it('reuses the checkpoint when an earlier middleware set providerMessages', async () => {
+    const summarize = vi.fn(async () => 'the gist')
+    const mw = withCompaction({
+      maxTokens: 100,
+      countTokens: 'usage',
+      strategy: summarizeOldest({ summarize, keepRecentTokens: 50 }),
+    })
+    // An earlier middleware (routed history) gives each call a new array
+    // with the same folded message in front of the canonical list.
+    const earlier = text('user', '[Earlier speaker] ' + 'x'.repeat(160))
+    const viewOf = (messages: Array<ModelMessage>) => ({
+      messages,
+      providerMessages: [earlier, ...messages],
+      systemPrompts: [],
+      tools: [],
+    })
+    const first = [big('user'), big('assistant'), big('user'), big('assistant')]
+    const firstCall = usageContext(first)
+    const compacted = await mw.onConfig?.(firstCall.ctx, viewOf(first))
+    expect(compacted?.providerMessages?.[0]?.content).toContain('the gist')
+    await mw.onUsage?.(firstCall.ctx, tokenUsage(30, 5))
+
+    const second = [...first, big('assistant'), text('user', 'next')]
+    const { ctx } = usageContext(second)
+    const result = await mw.onConfig?.(ctx, viewOf(second))
+
+    expect(summarize).toHaveBeenCalledOnce()
+    expect(result?.providerMessages?.[0]?.content).toContain('the gist')
+    expect(result?.providerMessages?.at(-1)?.content).toBe('next')
+  })
+
   it('drops the saved usage after a compaction, so a call with no usage reuses the checkpoint', async () => {
     const summarize = vi.fn(async () => 'the gist')
     const mw = withCompaction({
