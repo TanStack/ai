@@ -305,6 +305,8 @@ export interface ChatInterruptState<
 > {
   readonly interrupts: BoundInterrupts<TTools, TInterrupts>
   readonly interruptErrors: ReadonlyArray<BatchInterruptError>
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  readonly hasPendingInterrupts: boolean
   readonly resuming: boolean
 }
 
@@ -592,6 +594,7 @@ type ToolCallPartForNamedTool<T extends { name: string }> = {
   state: ToolCallState
   output?: InferToolOutput<T>
   resultMetadata?: InferToolResultMetadata<T>
+  metadata?: unknown
 }
 
 /**
@@ -612,6 +615,8 @@ type ToolCallPartForTool<T> = T extends AnyClientTool
       output?: InferToolOutput<T>
       /** App data the server tool set with `setResultMetadata` (typed from resultMetadataSchema) */
       resultMetadata?: InferToolResultMetadata<T>
+      /** Provider-specific metadata that round-trips with the tool call */
+      metadata?: unknown
     } & (NonNullable<T['needsApproval']> extends true
       ? {
           /**
@@ -652,6 +657,7 @@ type UntypedToolCallPart = {
   }
   output?: any
   resultMetadata?: unknown
+  metadata?: unknown
 }
 
 /**
@@ -1075,6 +1081,11 @@ export interface ChatClientBaseOptions<
    * Initial resumable run state, useful when rehydrating a persisted client
    * after a full page reload. This restores the client-side interrupt
    * descriptors needed to send AG-UI resume entries.
+   *
+   * A snapshot with a `runId` and no pending interrupts seeds an in-flight
+   * run: the client starts as loading, and `attach()` rejoins the run. With
+   * `persistence: true`, `attach()` loads the thread from the server first
+   * and rejoins the run only if the server reports it as active.
    */
   initialResumeSnapshot?: ChatResumeSnapshot
 

@@ -769,6 +769,98 @@ describe('durableStream official HTTP protocol', () => {
     expect(fetchStub).toHaveBeenCalledTimes(1)
   })
 
+  function droppedEventStream(events: string) {
+    let sent = false
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent) {
+            controller.error(new TypeError('socket read failed'))
+            return
+          }
+          sent = true
+          controller.enqueue(new TextEncoder().encode(events))
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    )
+  }
+
+  it('does not retry a live read at now when data arrived before the first control frame', async () => {
+    const fetchStub = vi.fn<typeof fetch>(async (input) => {
+      expect(requestUrl(input).searchParams.get('offset')).toBe('now')
+      if (fetchStub.mock.calls.length === 1) {
+        return droppedEventStream(
+          dataEvent([{ v: 1, seq: 2, chunk: textChunk('before-drop') }]),
+        )
+      }
+      return new Response(
+        controlEvent({ streamNextOffset: 'opaque::tail', streamClosed: true }),
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      )
+    })
+    const durability = durableStream(
+      new Request('https://app.test/api/chat?runId=run-now-data'),
+      {
+        server: 'https://ds.test',
+        fetch: fetchStub,
+        reconnect: { maxReadFailures: 3, delayMs: 0 },
+      },
+    )
+
+    const reader = durability.read('now')[Symbol.asyncIterator]()
+    await expect(reader.next()).resolves.toMatchObject({
+      value: { chunk: { delta: 'before-drop' } },
+    })
+    await expect(reader.next()).rejects.toThrow(/socket read failed/)
+    expect(fetchStub).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries a live read started at now once a control frame supplies a backend offset', async () => {
+    const fetchStub = vi.fn<typeof fetch>(async (input) => {
+      const params = requestUrl(input).searchParams
+      if (fetchStub.mock.calls.length === 1) {
+        expect(params.get('offset')).toBe('now')
+        return droppedEventStream(
+          dataEvent([{ v: 1, seq: 2, chunk: textChunk('first') }]) +
+            controlEvent({
+              streamNextOffset: 'opaque::after-now',
+              streamCursor: 'collapse::1',
+            }) +
+            dataEvent([{ v: 1, seq: 3, chunk: textChunk('before-drop') }]),
+        )
+      }
+      expect(params.get('offset')).toBe('opaque::after-now')
+      expect(params.get('cursor')).toBe('collapse::1')
+      return new Response(
+        dataEvent([
+          { v: 1, seq: 3, chunk: textChunk('before-drop') },
+          { v: 1, seq: 4, chunk: textChunk('after-reconnect') },
+        ]) +
+          controlEvent({
+            streamNextOffset: 'opaque::tail',
+            streamClosed: true,
+          }),
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      )
+    })
+    const durability = durableStream(
+      new Request('https://app.test/api/chat?runId=run-now-control'),
+      {
+        server: 'https://ds.test',
+        fetch: fetchStub,
+        reconnect: { maxReadFailures: 3, delayMs: 0 },
+      },
+    )
+
+    const deltas = []
+    for await (const { chunk } of durability.read('now')) {
+      if (chunk.type === 'TEXT_MESSAGE_CONTENT') deltas.push(chunk.delta)
+    }
+    expect(deltas).toEqual(['first', 'before-drop', 'after-reconnect'])
+    expect(fetchStub).toHaveBeenCalledTimes(2)
+  })
+
   it('reconnects from the same control after data is read before a body failure', async () => {
     const requests: Array<CapturedRequest> = []
     let readNumber = 0
@@ -993,6 +1085,33 @@ describe('durableStream official HTTP protocol', () => {
         { server: 'https://ds.test' },
       ),
     ).toThrow(/a runId is required/)
+  })
+
+  it('takes { runId, offset } in place of a Request', async () => {
+    const server = makeProtocolServer()
+    const options = { server: 'https://ds.test', fetch: server.fetchStub }
+    const producer = durableStream({ runId: 'run-init' }, options)
+    expect(producer.resumeFrom()).toBeNull()
+    const [offset] = await producer.append([textChunk('x')])
+    if (!offset) throw new Error('Expected a resume offset')
+
+    // Same stream a Request for that run addresses.
+    const viaRequest = await durableStream(
+      new Request('https://app.test/api/chat?runId=run-init'),
+      options,
+    ).snapshot()
+    expect(viaRequest.map((entry) => entry.chunk)).toEqual([textChunk('x')])
+
+    expect(
+      durableStream({ runId: 'run-init', offset }, options).resumeFrom(),
+    ).toBe(offset)
+    expect(
+      durableStream({ runId: 'run-init', offset: '-1' }, options).resumeFrom(),
+    ).toBe('-1')
+    expect(() =>
+      durableStream({ runId: 'run-init', offset: 'garbage' }, options),
+    ).toThrow(/resume offset/)
+    expect(() => durableStream({ runId: 'bad\nid' }, options)).toThrow(/runId/)
   })
 
   it('rejects CR/LF injection in run ids, prefixes, cursors, and controls', async () => {

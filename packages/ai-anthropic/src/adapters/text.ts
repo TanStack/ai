@@ -15,6 +15,7 @@ import {
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
+import { base64ToUint8Array } from '@tanstack/ai-utils'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getAnthropicProviderToolKind } from '../tools/anthropic-provider-tool'
 import {
@@ -84,6 +85,7 @@ import type {
   BetaFileImageSource,
   BetaImageBlockParam,
   BetaMessageParam,
+  BetaPlainTextSource,
   BetaRequestDocumentBlock,
   BetaTextBlockParam,
   BetaTool,
@@ -377,15 +379,22 @@ const SUBSCHEMA_KEYWORDS = new Set([
 /**
  * Moves the JSON Schema keywords that Anthropic rejects into `description`,
  * like the SDK's `transformJSONSchema`. The SDK helper is not used because it
- * also moves `enum`, `const` and `default`, which Anthropic supports. The
- * response is still validated against the original schema.
+ * also moves `enum`, `const` and `default`, which Anthropic supports. Like the
+ * SDK, it sends `oneOf` as `anyOf` and closes every object with
+ * `additionalProperties: false`, which Anthropic requires, including objects
+ * that `makeStructuredOutputCompatible` does not reach, such as union
+ * branches. Core validates the response against the original schema only
+ * when that schema is a Standard Schema: a raw JSON Schema `oneOf` is sent
+ * and accepted as `anyOf`.
  */
 function toAnthropicOutputSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(toAnthropicOutputSchema)
   if (!schema || typeof schema !== 'object') return schema
   const result: Record<string, unknown> = {}
   const moved: Array<string> = []
-  for (const [key, value] of Object.entries(schema)) {
+  const sendsOneOfAsAnyOf = 'oneOf' in schema && !('anyOf' in schema)
+  for (const [schemaKey, value] of Object.entries(schema)) {
+    const key = sendsOneOfAsAnyOf && schemaKey === 'oneOf' ? 'anyOf' : schemaKey
     if (
       UNSUPPORTED_SCHEMA_KEYWORDS.has(key) ||
       (key === 'minItems' && typeof value === 'number' && value > 1) ||
@@ -408,6 +417,13 @@ function toAnthropicOutputSchema(schema: unknown): unknown {
         ? toAnthropicOutputSchema(value)
         : value
     }
+  }
+  const isObject =
+    result.type === 'object' ||
+    (Array.isArray(result.type) && result.type.includes('object')) ||
+    (!!result.properties && typeof result.properties === 'object')
+  if (isObject && !('additionalProperties' in result)) {
+    result.additionalProperties = false
   }
   if (moved.length > 0) {
     const description =
@@ -444,7 +460,7 @@ export function computeAnthropicBetas(
   modelOptions:
     | {
         thinking?: {
-          type?: 'enabled' | 'disabled' | 'adaptive'
+          type?: 'enabled' | 'disabled' | 'adaptive' | 'between_tools'
           budget_tokens?: number
         }
         context_management?: unknown | null
@@ -1494,7 +1510,10 @@ export class AnthropicTextAdapter<
       const content: Array<BetaContentBlockParam> = [
         ...(channels.systemPrompts
           ? change.systemPrompts.map(
-              (p): TextBlockParam => ({ type: 'text', text: p.content }),
+              (p): TextBlockParam => ({
+                type: 'text',
+                text: p.content,
+              }),
             )
           : []),
         ...(toolMode
@@ -1589,6 +1608,7 @@ export class AnthropicTextAdapter<
         const title = metadata?.title ?? metadata?.filename
         let docSource:
           | BetaBase64PDFSource
+          | BetaPlainTextSource
           | BetaURLPDFSource
           | BetaFileDocumentSource
         if (isFileSource(part.source)) {
@@ -1597,10 +1617,24 @@ export class AnthropicTextAdapter<
             file_id: fileReferenceFor(part.source, this.name),
           }
         } else if (part.source.type === 'data') {
-          docSource = {
-            type: 'base64',
-            data: part.source.value,
-            media_type: part.source.mimeType as 'application/pdf',
+          const [rawType = '', ...params] = part.source.mimeType.split(';')
+          const mimeType = rawType.trim().toLowerCase()
+          if (mimeType === 'application/pdf') {
+            docSource = {
+              type: 'base64',
+              data: part.source.value,
+              media_type: 'application/pdf',
+            }
+          } else if (isTextMimeType(mimeType)) {
+            docSource = {
+              type: 'text',
+              data: decodeBase64Text(part.source.value, charsetOf(params)),
+              media_type: 'text/plain',
+            }
+          } else {
+            throw new Error(
+              `Anthropic does not support document MIME type "${part.source.mimeType}". Supported data document types are application/pdf, text/*, JSON, XML and YAML.`,
+            )
           }
         } else {
           docSource = {
@@ -1727,12 +1761,17 @@ export class AnthropicTextAdapter<
 
         this.appendThinkingBlocks(contentBlocks, message.thinking)
 
-        if (message.content) {
-          const content =
-            typeof message.content === 'string' ? message.content : ''
+        // Anthropic rejects an empty text block, so an empty text part sends
+        // none.
+        if (Array.isArray(message.content)) {
+          for (const part of message.content) {
+            if (part.type === 'text' && part.content === '') continue
+            contentBlocks.push(this.convertContentPartToAnthropic(part))
+          }
+        } else if (message.content) {
           const textBlock: TextBlockParam = {
             type: 'text',
-            text: content,
+            text: message.content,
           }
           contentBlocks.push(textBlock)
         }
@@ -2768,4 +2807,45 @@ export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
     ...config,
     auth: config?.auth ?? auth,
   })
+}
+
+// Anthropic text sources accept only text/plain, so any text format is sent as plain text.
+const TEXT_APPLICATION_TYPES = new Set([
+  'application/json',
+  'application/xml',
+  'application/yaml',
+  'application/x-yaml',
+])
+
+function isTextMimeType(mimeType: string): boolean {
+  return (
+    mimeType.startsWith('text/') ||
+    TEXT_APPLICATION_TYPES.has(mimeType) ||
+    mimeType.endsWith('+json') ||
+    mimeType.endsWith('+xml')
+  )
+}
+
+function charsetOf(params: Array<string>): string {
+  for (const param of params) {
+    const [key, value] = param.split('=', 2)
+    if (key?.trim().toLowerCase() === 'charset' && value) {
+      return value.trim().replace(/^"|"$/g, '')
+    }
+  }
+  return 'utf-8'
+}
+
+function decodeBase64Text(base64: string, charset: string): string {
+  let decoder: TextDecoder
+  try {
+    // fatal: bytes that do not match the charset throw. They do not reach
+    // the model as U+FFFD characters.
+    decoder = new TextDecoder(charset, { fatal: true })
+  } catch {
+    throw new Error(
+      `Anthropic adapter cannot decode document charset "${charset}".`,
+    )
+  }
+  return decoder.decode(base64ToUint8Array(base64))
 }

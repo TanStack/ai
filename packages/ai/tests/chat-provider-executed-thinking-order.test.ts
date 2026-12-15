@@ -497,6 +497,140 @@ describe('provider-executed tools interleaved with signed thinking', () => {
       ])
     })
 
+    it('routes deferred reasoning signatures by entityId so an earlier step keeps its own signature', async () => {
+      const { adapter, calls } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            // Step A closes without a signature yet; step B gets its signature immediately.
+            chunk(EventType.REASONING_MESSAGE_START, {
+              messageId: 'step-a-reasoning',
+              role: 'reasoning',
+            }),
+            chunk(EventType.REASONING_MESSAGE_CONTENT, {
+              messageId: 'step-a-reasoning',
+              delta: 'plan A',
+            }),
+            chunk(EventType.REASONING_MESSAGE_END, {
+              messageId: 'step-a-reasoning',
+            }),
+            providerToolStart('srvtoolu_1', 'one'),
+            ev.toolEnd('srvtoolu_1'),
+            ...reasoning('step-b', 'plan B', 'sig-b'),
+            ev.toolStart('call_1', 'lookup'),
+            ev.toolArgs('call_1', '{"id":"42"}'),
+            ev.toolEnd('call_1'),
+            // Step A's signature arrives at terminal completion, after step B.
+            chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+              subtype: 'message',
+              entityId: 'step-a-reasoning',
+              encryptedValue: 'sig-a',
+            }),
+            ev.runFinished('tool_calls'),
+          ],
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('Final answer.'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+
+      await collectChunks(
+        chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'Research' }],
+          tools: [serverTool('lookup', () => ({ found: true }))],
+        }) as AsyncIterable<StreamChunk>,
+      )
+
+      const history = calls[1]!.messages as Array<any>
+      expect(
+        history
+          .filter((message) => message.role === 'assistant')
+          .map((message) => ({
+            thinking: message.thinking,
+            toolCalls: message.toolCalls?.map((toolCall: any) => toolCall.id),
+          })),
+      ).toEqual([
+        {
+          thinking: [{ content: 'plan A', signature: 'sig-a' }],
+          toolCalls: ['srvtoolu_1'],
+        },
+        {
+          thinking: [{ content: 'plan B', signature: 'sig-b' }],
+          toolCalls: ['call_1'],
+        },
+      ])
+    })
+
+    it('preserves arrival order for an encrypted-only step whose deferred signature arrives after a later step', async () => {
+      const { adapter, calls } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            chunk(EventType.REASONING_MESSAGE_START, {
+              messageId: 'step-a-empty',
+              role: 'reasoning',
+            }),
+            chunk(EventType.REASONING_MESSAGE_END, {
+              messageId: 'step-a-empty',
+            }),
+            providerToolStart('srvtoolu_1', 'one'),
+            ev.toolEnd('srvtoolu_1'),
+            ...reasoning('step-b', 'plan B', 'sig-b'),
+            ev.toolStart('call_1', 'lookup'),
+            ev.toolArgs('call_1', '{"id":"42"}'),
+            ev.toolEnd('call_1'),
+            chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+              subtype: 'message',
+              entityId: 'step-a-empty',
+              encryptedValue: 'sig-a-empty',
+            }),
+            ev.runFinished('tool_calls'),
+          ],
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('Final answer.'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+
+      await collectChunks(
+        chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'Research' }],
+          tools: [serverTool('lookup', () => ({ found: true }))],
+        }) as AsyncIterable<StreamChunk>,
+      )
+
+      const history = calls[1]!.messages as Array<any>
+      expect(
+        history
+          .filter((message) => message.role === 'assistant')
+          .map((message) => ({
+            thinking: message.thinking,
+            toolCalls: message.toolCalls?.map((toolCall: any) => toolCall.id),
+          })),
+      ).toEqual([
+        {
+          thinking: [{ content: '', signature: 'sig-a-empty' }],
+          toolCalls: ['srvtoolu_1'],
+        },
+        {
+          thinking: [{ content: 'plan B', signature: 'sig-b' }],
+          toolCalls: ['call_1'],
+        },
+      ])
+    })
+
     const DEFAULT_TEXT =
       'The answer stopped at the output limit, so no tool call in it ran. Send the tool calls again. Do not repeat text you already wrote. If one call has a large input, split the work into smaller calls.'
 

@@ -266,11 +266,12 @@ To call the Meshy API with your own Meshy key, use `meshy3dModel()` from `@tanst
 ```typescript
 import { meshy3dModel } from '@tanstack/ai-meshy'
 
-const adapter = meshy3dModel('image-to-3d', 'meshy-7.1')
+const adapter = meshy3dModel('image-to-3d', 'meshy-7.5')
 ```
 
 The Meshy adapter also does these things:
 
+- It makes quad meshes with Meshy T3 Preview, and low-poly copies with Meshy 7.5.
 - It chains jobs from a Meshy task id, so a mesh goes to rigging and animation with no upload.
 - It prepares a model for a 3D printer, and returns a 3MF file for a multi-color print.
 

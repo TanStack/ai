@@ -196,6 +196,31 @@ describe('convertToolsToProviderFormat — end-to-end shape', () => {
     ).toThrow(DuplicateToolNameError)
   })
 
+  it('keeps top-level JSON Schema keywords on input_schema', () => {
+    const [converted] = convertToolsToProviderFormat([
+      {
+        name: 'lookup_order',
+        description: 'Look up an order',
+        inputSchema: {
+          type: 'object',
+          properties: { order_id: { type: 'string' } },
+          required: ['order_id'],
+          additionalProperties: false,
+        },
+      } satisfies Tool,
+    ])
+
+    expect(converted).toMatchObject({
+      type: 'custom',
+      input_schema: {
+        type: 'object',
+        properties: { order_id: { type: 'string' } },
+        required: ['order_id'],
+        additionalProperties: false,
+      },
+    })
+  })
+
   it.each([
     'bash',
     'code_execution',

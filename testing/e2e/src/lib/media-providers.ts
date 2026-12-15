@@ -1,3 +1,4 @@
+import { createOpenRouterTranscription } from '@tanstack/ai-openrouter'
 import {
   createOpenaiImage,
   createOpenaiSpeech,
@@ -5,6 +6,10 @@ import {
   createOpenaiVideo,
 } from '@tanstack/ai-openai'
 import type { OpenAITranscriptionModel } from '@tanstack/ai-openai'
+import {
+  openaiCompatibleImage,
+  openaiCompatibleTranscription,
+} from '@tanstack/ai-openai/compatible'
 import {
   createGeminiAudio,
   createGeminiImage,
@@ -27,6 +32,7 @@ import {
   createCartesiaTranscription,
 } from '@tanstack/ai-cartesia'
 import {
+  createBytePlusAudio,
   createBytePlusImage,
   createBytePlusSpeech,
   createBytePlusTranscription,
@@ -99,6 +105,12 @@ export function createImageAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    'openai-compatible': () =>
+      openaiCompatibleImage('custom-image-model', {
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
     openai: () =>
       createOpenaiImage('gpt-image-1', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -206,6 +218,24 @@ export function createTranscriptionAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    openrouter: () =>
+      createOpenRouterTranscription('openai/whisper-1', DUMMY_KEY, {
+        serverURL: `${llmockBase(aimockPort)}/openrouter-stt/v1`,
+        httpClient: {
+          request: (request) => {
+            const forwarded = new Request(request)
+            for (const [name, value] of Object.entries(headers ?? {}))
+              forwarded.headers.set(name, value)
+            return fetch(forwarded)
+          },
+        },
+      }),
+    'openai-compatible': () =>
+      openaiCompatibleTranscription('custom-transcription-model', {
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
     openai: () => {
       const model = getOpenaiTranscriptionModel(options)
       return createOpenaiTranscription(model, DUMMY_KEY, {
@@ -331,6 +361,13 @@ export function createAudioAdapter(
     gemini: () =>
       createGeminiAudio('lyria-3-clip-preview', DUMMY_KEY, {
         httpOptions: { baseUrl: base, headers },
+      }),
+    // Seed Audio 1.5 is on Ark: `POST /api/v3/contents/generations`, which
+    // `byteplusAudioMount()` serves.
+    byteplus: () =>
+      createBytePlusAudio('dola-seed-audio-1-5-261128', DUMMY_KEY, {
+        baseURL: bytePlusArkUrl(aimockPort),
+        defaultHeaders: headers,
       }),
   }
   const factory = factories[provider]

@@ -209,6 +209,85 @@ export interface BytePlusTTSCreateResponse {
 }
 
 // ============================================================================
+// TTS 3.0 — POST /api/v3/text-to-speech/{voice_id}/streaming
+// ============================================================================
+
+/** Output formats of Seed TTS 3.0. There is no `wav`. */
+export type BytePlusTTS3AudioFormat = 'mp3' | 'pcm' | 'ogg_opus'
+
+/** `voice_settings` block of a Seed TTS 3.0 request. */
+export interface BytePlusTTS3VoiceSettings {
+  /** Speech rate multiplier, `0.5` to `2.0`. Default `1.0`. */
+  speed?: number
+  /** Volume multiplier, `0.5` to `2.0`. Default `1.0`. */
+  volume?: number
+  /** Pitch adjustment, `-12` to `12`. Default `0`. */
+  pitch?: number
+  /** Delivery instructions, e.g. `['Warm and natural']`. */
+  instructions?: Array<string>
+  /** Similarity boost. Cloned voices only. */
+  similarity_boost?: boolean
+}
+
+/**
+ * Request body for `POST /api/v3/text-to-speech/{voice_id}/streaming`. The
+ * voice is a path segment, not a body field.
+ */
+export interface BytePlusTTS3Request {
+  /** Plain text, at most 10000 characters. Not together with `ssml`. */
+  text?: string
+  /** A complete SSML document. Not together with `text`. */
+  ssml?: string
+  /** Defaults to `dola-seed-tts-3.0` server-side. */
+  model_id?: string
+  /** Language or dialect code, e.g. `en` or `zh-CN-x-sichuan`. Default `auto`. */
+  language_code?: string
+  output_format?: {
+    format?: BytePlusTTS3AudioFormat
+    /** `mp3` and `pcm` default to 24000. `ogg_opus` is always 48000. */
+    sample_rate?: number
+    /** `mp3` and `ogg_opus` only: 64000 (default) or 160000. */
+    bit_rate?: number
+  }
+  voice_settings?: BytePlusTTS3VoiceSettings
+  /** Emit `alignment` events with word timings. Not available in the EU. */
+  enable_subtitle?: boolean
+  /** `tone` rules: `term/(pin1)(yin1)` or `term/replacement`. */
+  pronunciation_dictionary?: { tone?: Array<string> }
+  /** Links the requests of one conversation, so they share context. */
+  session_id?: string
+  /** Normalize numbers and dates before synthesis. Default `true`. */
+  text_normalization?: boolean
+  /** Parse Markdown in the input text. Default `false`. */
+  enable_markdown_filter?: boolean
+  /** Silence appended after the final sentence, `0` to `30000` ms. */
+  silence_duration?: number
+}
+
+/**
+ * One line of the Seed TTS 3.0 JSONL response. `event` names the kind:
+ * `ready`, `audio`, `alignment`, `final` or `error`. Alignment times are
+ * **seconds**, unlike the Seed Audio 1.0 subtitle block.
+ */
+export interface BytePlusTTS3StreamEvent {
+  event?: string
+  /** `audio`: one base64 chunk in the requested format. */
+  audio?: string
+  /** `alignment`: the text of this subtitle segment. */
+  text?: string
+  /** `alignment`: word timings on the audio timeline. */
+  words?: Array<{ word: string; startTime: number; endTime: number }>
+  /** `error`: also the whole body of a failed HTTP response. */
+  error?: {
+    type?: string
+    code?: string
+    message?: string
+    param?: string | null
+    request_id?: string
+  }
+}
+
+// ============================================================================
 // ASR — POST /api/v3/auc/bigmodel/recognize/flash
 // ============================================================================
 

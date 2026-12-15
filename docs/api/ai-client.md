@@ -96,7 +96,7 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `byok` | A keyring from [`defineByok`](#definebyok). The client sends the key in `x-byok-*` headers, never in the body. |
 | `byokProvider` | A function that returns the provider slug for this chat. If it returns nothing, the client uses `provider` from the merged `forwardedProps` and send `body`. If no slug resolves, the send throws. It does not send every stored key. |
 | `streamProcessor` | `{ chunkStrategy }`. Controls when text updates are applied. Default: `ImmediateStrategy`, every chunk. |
-| `initialResumeSnapshot` | A saved resume state to restore pending interrupts after a reload. |
+| `initialResumeSnapshot` | A saved resume state. With `pendingInterrupts`, the client restores those interrupts after a reload. With only a `runId`, the client starts as loading and `attach()` rejoins that run. With `persistence: true`, `attach()` loads the thread first, and rejoins the run only if the server reports it as active. |
 | `devtools`, `devtoolsBridgeFactory` | Devtools metadata, and the bridge factory from `@tanstack/ai-client/devtools`. |
 
 Callbacks:
@@ -128,6 +128,7 @@ Callbacks:
 | `subscribe(options?)`, `unsubscribe()` | Start and stop the live subscription loop. |
 | `getSnapshot()`, `subscribeSnapshot(listener)` | Read the UI state, and listen for changes. |
 | `getInterrupts()` | Pending interrupts, each with `resolveInterrupt(...)`. |
+| `getInterruptState().hasPendingInterrupts` | `true` while an interrupt blocks `sendMessage()`. This includes pending client tools. |
 | `getInterruptDescriptors()` | The raw interrupts that the run waits on, client-tool executions included. Pass them as `pendingInterrupts` in `initialResumeSnapshot` to give the run to a new client. |
 | `resolveInterrupts(...)`, `cancelInterrupts()`, `retryInterrupts()`, `resumeInterruptsUnsafe(resume, state?)` | Act on all pending interrupts at once. |
 | `cancelQueued(id)`, `getQueue()` | Cancel or read queued messages. |
@@ -503,7 +504,7 @@ interface UIMessage<TTools = any> {
 | --- | --- | --- |
 | `TextPart` | `"text"` | `content`: the text. |
 | `ThinkingPart` | `"thinking"` | `content`: the model reasoning. See [Thinking Content](../chat/thinking-content). |
-| `ToolCallPart` | `"tool-call"` | `id`, `name`, `arguments` (JSON string, can be partial while it streams), `input`, `output`, `state`, and `approval` for tools with `needsApproval: true`. |
+| `ToolCallPart` | `"tool-call"` | `id`, `name`, `arguments` (JSON string, can be partial while it streams), `input`, `output`, `state`, `metadata`, and `approval` for tools with `needsApproval: true`. |
 | `ToolResultPart` | `"tool-result"` | `toolCallId`, `content`, `state`, `error`, `outcome`, `metadata`. |
 | `ImagePart`, `AudioPart`, `VideoPart`, `DocumentPart` | media types | Media content. See [Multimodal Content](../advanced/multimodal-content). |
 | `StructuredOutputPart` | `"structured-output"` | Typed `data` and `partial`. See [Structured Outputs](../structured-outputs/overview). |

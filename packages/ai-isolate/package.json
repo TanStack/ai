@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-isolate",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Engine-agnostic isolate contract for TanStack AI — the shared IsolateDriver interface that every sandbox driver implements.",
   "author": "Tanner Linsley",
   "license": "MIT",

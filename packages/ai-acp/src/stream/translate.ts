@@ -379,7 +379,9 @@ export async function* translateAcpStream(
     } else if (update.sessionUpdate === 'tool_call_update') {
       if (update.status === 'completed' || update.status === 'failed') {
         yield* resolveToolCall(update)
-      } else if (update.status === 'in_progress' && hasRawInput(update)) {
+      } else if (hasRawInput(update)) {
+        // Updates carry only the fields that changed, so the input can come
+        // with `pending`, `in_progress` or no status at all.
         yield* closeText()
         yield* closeReasoning()
         if (!knownToolCalls.has(update.toolCallId)) {

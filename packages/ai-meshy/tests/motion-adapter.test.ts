@@ -3,7 +3,9 @@ import { cancel3dMotionJob, generate3dMotion } from '@tanstack/ai'
 import { meshy3dMotion } from '../src/adapters/motion'
 import type { MeshyTask } from '../src/client'
 
-const MOTION_URL = 'https://api.meshy.ai/openapi/v1/text-to-motion'
+const BASE = 'https://api.meshy.ai/openapi/v2'
+const TASK_URL = `${BASE}/tasks/task-1`
+const VIDEO_URL = 'https://example.com/dance.mp4'
 const CLIP_URL =
   'https://assets.meshy.ai/u1/tasks/task-1/output/clip.fbx?Expires=123'
 
@@ -43,7 +45,7 @@ function motionTask(overrides?: Partial<MeshyTask>): MeshyTask {
     status: 'IN_PROGRESS',
     progress: 50,
     task_error: null,
-    result: { motion_url: '', motion_format: '', duration_ms: 0, mode: '' },
+    output: null,
     ...overrides,
   }
 }
@@ -51,7 +53,7 @@ function motionTask(overrides?: Partial<MeshyTask>): MeshyTask {
 const succeededTask = motionTask({
   status: 'SUCCEEDED',
   progress: 100,
-  result: {
+  output: {
     motion_url: CLIP_URL,
     motion_format: 'fbx',
     duration_ms: 3000,
@@ -65,11 +67,18 @@ function adapterWith(...responses: Array<Response>) {
   return { adapter, requests: meshy.requests }
 }
 
+function videoAdapterWith(...responses: Array<Response>) {
+  const meshy = fakeMeshy(...responses)
+  const adapter = meshy3dMotion('video', { apiKey: 'key', fetch: meshy.fetch })
+  return { adapter, requests: meshy.requests }
+}
+
+const created = () =>
+  Response.json(motionTask({ status: 'PENDING', progress: 0 }), { status: 202 })
+
 describe('meshy3dMotion', () => {
   it('sends prompt, mode and duration', async () => {
-    const { adapter, requests } = adapterWith(
-      Response.json({ result: 'task-1' }, { status: 202 }),
-    )
+    const { adapter, requests } = adapterWith(created())
 
     const job = await generate3dMotion({
       adapter,
@@ -82,7 +91,7 @@ describe('meshy3dMotion', () => {
     expect(requests).toEqual([
       {
         method: 'POST',
-        url: MOTION_URL,
+        url: `${BASE}/text-to-motion`,
         body: {
           prompt: 'a person jumps over a fence',
           mode: 'prime',
@@ -105,6 +114,64 @@ describe('meshy3dMotion', () => {
       'Meshy text to motion needs a duration: 2 to 10 seconds, in steps of 0.5.',
     )
     expect(requests).toEqual([])
+  })
+
+  describe('video', () => {
+    it('sends the prompt as video_url to video to motion', async () => {
+      const { adapter, requests } = videoAdapterWith(created())
+
+      const job = await generate3dMotion({
+        adapter,
+        prompt: VIDEO_URL,
+        threadId: 'thread-1',
+      })
+
+      expect(job).toEqual({ jobId: 'task-1', model: 'video' })
+      expect(requests).toEqual([
+        {
+          method: 'POST',
+          url: `${BASE}/video-to-motion`,
+          body: { video_url: VIDEO_URL },
+        },
+      ])
+    })
+
+    it('throws before any request when a duration is set', async () => {
+      const { adapter, requests } = videoAdapterWith()
+
+      await expect(
+        generate3dMotion({
+          adapter,
+          prompt: VIDEO_URL,
+          duration: 4,
+          threadId: 'thread-1',
+        }),
+      ).rejects.toThrow('Meshy video to motion takes the length of the video.')
+      expect(requests).toEqual([])
+    })
+
+    it('returns the GLB clip', async () => {
+      const clip = 'https://assets.meshy.ai/u1/tasks/task-1/output/clip.glb'
+      const { adapter } = videoAdapterWith(
+        Response.json(
+          motionTask({
+            type: 'video-to-motion',
+            status: 'SUCCEEDED',
+            output: {
+              motion_url: clip,
+              motion_format: 'glb',
+              duration_ms: 2500,
+            },
+          }),
+        ),
+      )
+
+      expect(await adapter.get3dMotion('task-1')).toEqual({
+        jobId: 'task-1',
+        model: 'video',
+        assets: [{ url: clip, format: 'glb', fileName: 'meshy-task-1.glb' }],
+      })
+    })
   })
 
   it('maps statuses', async () => {
@@ -131,8 +198,8 @@ describe('meshy3dMotion', () => {
       error: 'Prompt was flagged',
     })
     expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
-      `GET ${MOTION_URL}/task-1`,
-      `GET ${MOTION_URL}/task-1`,
+      `GET ${TASK_URL}`,
+      `GET ${TASK_URL}`,
     ])
   })
 
@@ -183,8 +250,8 @@ describe('meshy3dMotion', () => {
 
     await cancel3dMotionJob({ adapter, jobId: 'task-1' })
     expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
-      `GET ${MOTION_URL}/task-1`,
-      `DELETE ${MOTION_URL}/task-1`,
+      `GET ${TASK_URL}`,
+      `DELETE ${TASK_URL}`,
     ])
   })
 
