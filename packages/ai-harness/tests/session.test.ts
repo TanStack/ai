@@ -1506,8 +1506,9 @@ describe('joins', () => {
     )
 
     const turn = session.send('Start.')
-    const finishedChunks: Array<Extract<StreamChunk, { type: 'RUN_FINISHED' }>> =
-      []
+    const finishedChunks: Array<
+      Extract<StreamChunk, { type: 'RUN_FINISHED' }>
+    > = []
     const collect = (async () => {
       for await (const entry of turn.events()) {
         if (entry.event.type === EventType.RUN_FINISHED) {
