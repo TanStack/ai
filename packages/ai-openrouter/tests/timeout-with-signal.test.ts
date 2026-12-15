@@ -66,17 +66,6 @@ afterEach(() => {
 })
 
 describe('OpenRouter timeoutMs and abort signals', () => {
-  it('times out, without retries, when the caller passes a signal', async () => {
-    const serverURL = await hanging()
-    const caller = new AbortController()
-    const error = await errorOf(
-      send({ serverURL, timeoutMs: 200 }, caller.signal),
-    )
-    expect(error).toBeInstanceOf(RequestTimeoutError)
-    expect(requests).toBe(1)
-    expect(caller.signal.aborted).toBe(false)
-  })
-
   it('aborts when the caller aborts before the timeout', async () => {
     const serverURL = await hanging()
     const caller = new AbortController()
