@@ -1414,8 +1414,14 @@ function parseSession(value: unknown, seq: number) {
       started as Array<[string, { name: string; replay: 'safe' | 'never' }]>,
     ),
     steps: new Map(steps as Array<[string, unknown]>),
-    usage,
-    runUsage: new Map(runUsage as Array<[string, UsageCounts]>),
+    // The fold adds to these counts in place.
+    usage: normalize(usage),
+    runUsage: new Map(
+      (runUsage as Array<[string, UsageCounts]>).map(([runId, counts]) => [
+        runId,
+        { ...counts },
+      ]),
+    ),
     // A thread with no revert data has null.
     ...(revert ? { revert } : {}),
     // An older snapshot has a job id, or a pair of the id and its backend id.
@@ -1430,7 +1436,8 @@ function parseSession(value: unknown, seq: number) {
       ),
     ),
     notes: new Map(notes as Array<[string, string]>),
-    keptRecords: keptRecords as Array<LogEntry>,
+    // The fold pushes to this list and splices it.
+    keptRecords: [...(keptRecords as Array<LogEntry>)],
     thread,
   }
   return session
@@ -1445,11 +1452,11 @@ function parseSnapshot<TState>(
     return undefined
   }
   const { seq } = snapshot
-  // A copy: the fold changes its state in place (usage totals), and a store
-  // can hand back the object it holds.
-  const value = isRecord(snapshot.state)
-    ? normalize(snapshot.state)
-    : snapshot.state
+  // A store can hand back the object it holds, so the fold never writes to
+  // it. `parseSession` makes new lists and maps, and copies the values that
+  // the fold changes in place. The fold replaces the other values (messages,
+  // inputs, tool results, thread state entries), so they stay shared.
+  const value = snapshot.state
   if (!isRecord(value) || typeof seq !== 'number') return undefined
   if (
     value.version !== versions.version ||
@@ -1476,8 +1483,11 @@ function parseSnapshot<TState>(
     seq,
     snapshotSeq: seq,
     sessions,
-    // The harness wrote this value with `serialize`, from `reduce`.
-    reduced: (value.reduced ?? undefined) as TState | undefined,
+    // The harness wrote this value with `serialize`, from `reduce`. A copy:
+    // the `reduce` of the host can change its state in place.
+    reduced: (value.reduced === null || value.reduced === undefined
+      ? undefined
+      : normalize(value.reduced)) as TState | undefined,
   }
 }
 
