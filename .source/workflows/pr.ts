@@ -13,11 +13,16 @@ import {
 // their own dependencies through ^build). --source takes one comma list: a repeated --source keeps only the last.
 // --contexts 2 keeps the check on 2 of the 4 vCPU, so the Nx daemon and the shell keep the rest. oracle-gaps exits
 // 0 also when it finds gaps, so the step reads its last `done` line: only `done completed, 0 gaps` passes, and a
-// provisional report (a failing oracle) fails. The step prints summary.md in each case where it exists.
+// provisional report (a failing oracle) fails. The step prints summary.md in each case where it exists. A branch
+// without the oracle config has no oracle to check, so the step ends there.
 const oracleGapCheck = `
 affected=$(pnpm exec nx show projects --affected --projects=@tanstack/ai --json)
 if ! echo "$affected" | grep -q '"@tanstack/ai"'; then
   echo "@tanstack/ai is not affected: no oracle gap check."
+  exit 0
+fi
+if [ ! -f packages/ai/vitest.oracle.config.ts ]; then
+  echo "packages/ai has no oracle config: no oracle gap check."
   exit 0
 fi
 pnpm exec nx run-many -t build --projects=@tanstack/ai-utils,@tanstack/ai-event-client
