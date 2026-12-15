@@ -36,7 +36,7 @@ octane: @tanstack/ai @tanstack/ai-code-mode @tanstack/ai-isolate-node @tanstack/
 
 <!-- ::end:tabs -->
 
-The Node driver needs Node.js 22 or later. On Bun, the edge, or Cloudflare, pick a different driver from [Isolate Drivers](./code-mode-isolates).
+The Node driver needs Node.js 24 or later. On Bun, the edge, or Cloudflare, pick a different driver from [Isolate Drivers](./code-mode-isolates).
 
 2. Replace your chat route with this one. It defines a tool, wraps it with `createCodeMode`, and gives the result to `chat()`:
 
