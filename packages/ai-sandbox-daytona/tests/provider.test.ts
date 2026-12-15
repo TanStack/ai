@@ -51,8 +51,7 @@ function fakeRemoteSandbox(
     createSession?: Mock
   } = {},
 ): FakeRemote {
-  const run =
-    extras.run ?? vi.fn(async () => ({ output: '', exitCode: 0 }))
+  const run = extras.run ?? vi.fn(async () => ({ output: '', exitCode: 0 }))
   const replaceSecrets = vi.fn(async () => ({ etag: 'etag-2' }))
   const updateNetworkPolicy = vi.fn(async () => ({ etag: 'net-2' }))
   const sandbox = {
@@ -310,7 +309,9 @@ describe('daytonaSandbox create', () => {
       envValues(call).includes('sk-secret-value'),
     )
     expect(secretCalls).toEqual([])
-    const commandCalls = run.mock.calls.filter((call) => call[0] === 'echo hello')
+    const commandCalls = run.mock.calls.filter(
+      (call) => call[0] === 'echo hello',
+    )
     expect(commandCalls.length).toBeGreaterThan(0)
     for (const call of commandCalls) {
       expect(String(call[0])).not.toContain('sk-secret-value')

@@ -55,9 +55,11 @@ export type ModelOptionsForReasoning<
 > = [TReasoningOption] extends ['off' | { level: 'off' }]
   ? TProviderOptions
   : TProviderOptions & {
-      [K in TCapability extends { offOnlyOptions: infer TKeys extends string }
-        ? TKeys
-        : never]?: never
+      [
+        K in TCapability extends { offOnlyOptions: infer TKeys extends string }
+          ? TKeys
+          : never
+      ]?: never
     }
 
 /**

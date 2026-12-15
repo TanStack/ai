@@ -133,17 +133,16 @@ type InterruptResponse<TDefinition> =
 export type GenericInterruptResolution<
   TDefinition extends AnyInterruptDefinition,
 > = TDefinition extends AnyInterruptDefinition
-  ?
-      | {
-          readonly request: GenericInterruptRequest<TDefinition>
-          readonly status: 'resolved'
-          readonly response: InterruptResponse<TDefinition>
-        }
-      | {
-          readonly request: GenericInterruptRequest<TDefinition>
-          readonly status: 'cancelled'
-          readonly response?: never
-        }
+  ? | {
+        readonly request: GenericInterruptRequest<TDefinition>
+        readonly status: 'resolved'
+        readonly response: InterruptResponse<TDefinition>
+      }
+    | {
+        readonly request: GenericInterruptRequest<TDefinition>
+        readonly status: 'cancelled'
+        readonly response?: never
+      }
   : never
 
 export interface InterruptResolutionCollection<

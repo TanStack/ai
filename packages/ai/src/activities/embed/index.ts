@@ -76,11 +76,10 @@ export type EmbeddingInputForModel<TAdapter, TModel extends string> =
   TAdapter extends EmbeddingAdapter<any, any, any, infer ModsByName>
     ? string extends keyof ModsByName
       ? // No explicit map - accept the full union
-          EmbeddingInputItem | Array<EmbeddingInputItem>
+        EmbeddingInputItem | Array<EmbeddingInputItem>
       : TModel extends keyof ModsByName
-        ?
-            | EmbeddingInputItemFor<ModsByName[TModel][number]>
-            | Array<EmbeddingInputItemFor<ModsByName[TModel][number]>>
+        ? | EmbeddingInputItemFor<ModsByName[TModel][number]>
+          | Array<EmbeddingInputItemFor<ModsByName[TModel][number]>>
         : EmbeddingInputItem | Array<EmbeddingInputItem>
     : EmbeddingInputItem | Array<EmbeddingInputItem>
 

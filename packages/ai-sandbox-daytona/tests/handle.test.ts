@@ -177,12 +177,9 @@ describe('DaytonaHandle.git.clone remaps /workspace', () => {
       '/home/daytona/workspace/.tanstack-skills',
       { mode: '755' },
     )
-    expect(clone).toHaveBeenCalledWith(
-      'https://github.com/owner/skills-pack',
-      {
-        path: '/home/daytona/workspace/.tanstack-skills/skills-pack',
-      },
-    )
+    expect(clone).toHaveBeenCalledWith('https://github.com/owner/skills-pack', {
+      path: '/home/daytona/workspace/.tanstack-skills/skills-pack',
+    })
     expect(sandbox.process.run).not.toHaveBeenCalled()
   })
 
@@ -207,11 +204,14 @@ describe('DaytonaHandle.git.clone remaps /workspace', () => {
       auth: { username: 'x-access-token', token: 'ghs_secret' },
     })
 
-    expect(clone).toHaveBeenCalledWith('https://github.com/owner/private-repo', {
-      path: '/home/daytona/workspace/app',
-      username: 'x-access-token',
-      password: 'ghs_secret',
-    })
+    expect(clone).toHaveBeenCalledWith(
+      'https://github.com/owner/private-repo',
+      {
+        path: '/home/daytona/workspace/app',
+        username: 'x-access-token',
+        password: 'ghs_secret',
+      },
+    )
     expect(sandbox.process.run).not.toHaveBeenCalled()
   })
 })

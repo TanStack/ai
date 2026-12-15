@@ -1232,15 +1232,13 @@ export class AnthropicTextAdapter<
     >,
   ): Array<TextBlockParam> | undefined {
     if (prompts.length === 0 && !this.oauth) return undefined
-    const blocks = prompts.map(
-      (p): TextBlockParam => ({
-        type: 'text',
-        text: p.content,
-        ...(p.metadata?.cache_control && {
-          cache_control: p.metadata.cache_control,
-        }),
+    const blocks = prompts.map((p): TextBlockParam => ({
+      type: 'text',
+      text: p.content,
+      ...(p.metadata?.cache_control && {
+        cache_control: p.metadata.cache_control,
       }),
-    )
+    }))
     return this.oauth
       ? [
           {
@@ -1518,20 +1516,16 @@ export class AnthropicTextAdapter<
       // System messages only accept text and tool-change blocks.
       const content: Array<BetaSystemContentBlock> = [
         ...(channels.systemPrompts
-          ? change.systemPrompts.map(
-              (p): BetaSystemContentBlock => ({
-                type: 'text',
-                text: p.content,
-              }),
-            )
+          ? change.systemPrompts.map((p): BetaSystemContentBlock => ({
+              type: 'text',
+              text: p.content,
+            }))
           : []),
         ...(toolMode
-          ? change.tools.map(
-              (tool): BetaSystemContentBlock => ({
-                type: 'tool_addition',
-                tool: { type: 'tool_reference', name: tool.name },
-              }),
-            )
+          ? change.tools.map((tool): BetaSystemContentBlock => ({
+              type: 'tool_addition',
+              tool: { type: 'tool_reference', name: tool.name },
+            }))
           : []),
       ]
       if (content.length === 0) continue

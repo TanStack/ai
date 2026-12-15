@@ -852,27 +852,26 @@ function acceptedResolutions(
  */
 export const getSeedanceCapabilitiesFn = createServerFn({
   method: 'GET',
-}).handler(
-  (): Array<SeedanceCapability> =>
-    BYTEPLUS_VIDEO_MODELS.map((model) => {
-      const durations = getBytePlusVideoDurationOptions(model)
-      if (durations.kind !== 'range') {
-        throw new Error(
-          `Expected a duration range for ${model}, got "${durations.kind}"`,
-        )
-      }
-      return {
-        model,
-        resolutions: acceptedResolutions(model),
-        duration: {
-          min: durations.min,
-          max: durations.max,
-          step: durations.step ?? 1,
-        },
-        supportsLastFrame: supportsLastFrame(model),
-        supportsReferenceMedia: supportsReferenceMedia(model),
-      }
-    }),
+}).handler((): Array<SeedanceCapability> =>
+  BYTEPLUS_VIDEO_MODELS.map((model) => {
+    const durations = getBytePlusVideoDurationOptions(model)
+    if (durations.kind !== 'range') {
+      throw new Error(
+        `Expected a duration range for ${model}, got "${durations.kind}"`,
+      )
+    }
+    return {
+      model,
+      resolutions: acceptedResolutions(model),
+      duration: {
+        min: durations.min,
+        max: durations.max,
+        step: durations.step ?? 1,
+      },
+      supportsLastFrame: supportsLastFrame(model),
+      supportsReferenceMedia: supportsReferenceMedia(model),
+    }
+  }),
 )
 
 /** What the studio sends for one Seedance generation. */

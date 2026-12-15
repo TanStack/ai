@@ -2470,10 +2470,7 @@ const stylesFactory = (theme: 'light' | 'dark') => {
         white-space: pre-wrap;
         word-break: break-word;
         color: oklch(0.85 0.02 260);
-        font-family:
-          system-ui,
-          -apple-system,
-          sans-serif;
+        font-family: system-ui, -apple-system, sans-serif;
       `,
       toolCallsContainer: css`
         margin-top: ${size[3]};

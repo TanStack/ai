@@ -229,9 +229,9 @@ export class AudioRecorder {
         // Stopping an already-inactive recorder throws InvalidStateError —
         // that's expected here. Anything else is unexpected; surface it rather
         // than swallowing it silently.
-        if (
-          !(err instanceof DOMException && err.name === 'InvalidStateError')
-        ) {
+        if (!(
+          err instanceof DOMException && err.name === 'InvalidStateError'
+        )) {
           this.notifyError(
             err instanceof Error ? err : new Error('Failed to stop recorder'),
           )

@@ -1516,14 +1516,12 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           },
           // Like the note of a live 'continue' retry, its flag lets a UI
           // hide it.
-          ...notes.map(
-            (content): ModelMessage => ({
-              id: createMessageId(),
-              role: 'user',
-              content,
-              metadata: { tanstack: { synthetic: true } },
-            }),
-          ),
+          ...notes.map((content): ModelMessage => ({
+            id: createMessageId(),
+            role: 'user',
+            content,
+            metadata: { tanstack: { synthetic: true } },
+          })),
         ])
       }
       const operation = this.createTurnOperation()

@@ -82,11 +82,7 @@ type ToolboxLanguage = (typeof TOOLBOX_LANGUAGES)[number]
 
 function toolboxLanguage(language: string | undefined): ToolboxLanguage {
   const value = language ?? 'typescript'
-  if (
-    value === 'python' ||
-    value === 'typescript' ||
-    value === 'javascript'
-  ) {
+  if (value === 'python' || value === 'typescript' || value === 'javascript') {
     return value
   }
   throw new Error(

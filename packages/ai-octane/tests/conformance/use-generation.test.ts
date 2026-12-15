@@ -35,14 +35,12 @@ function createGenerationChunks(
       threadId: 'thread-1',
       timestamp: Date.now(),
     },
-    ...progressUpdates.map(
-      (update): StreamChunk => ({
-        type: EventType.CUSTOM,
-        name: 'generation:progress',
-        value: update,
-        timestamp: Date.now(),
-      }),
-    ),
+    ...progressUpdates.map((update): StreamChunk => ({
+      type: EventType.CUSTOM,
+      name: 'generation:progress',
+      value: update,
+      timestamp: Date.now(),
+    })),
     {
       type: EventType.CUSTOM,
       name: 'generation:result',
