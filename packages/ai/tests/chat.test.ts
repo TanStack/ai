@@ -5872,6 +5872,7 @@ describe('chat()', () => {
       await collectChunks(stream as AsyncIterable<StreamChunk>)
 
       expect(offeredPerCall[0]).toContain('lookup_records')
+      expect(offeredPerCall[0]).not.toContain(DISCOVERY_TOOL_NAME)
       expect(beforeModelToolNames).toContain('lookup_records')
       expect(lookupExecute).toHaveBeenCalledTimes(1)
     })

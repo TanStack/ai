@@ -1778,7 +1778,17 @@ class TextEngine<
       // tools that this history discovered.
       const restoredTools = this.lazyToolManager.rescan(this.messages)
       if (restoredTools.length > 0) {
-        this.tools = [...this.tools, ...restoredTools]
+        const discoveryStillNeeded = this.lazyToolManager
+          .getActiveTools()
+          .some((tool) => tool.name === '__lazy__tool__discovery__')
+        this.tools = [
+          ...(discoveryStillNeeded
+            ? this.tools
+            : this.tools.filter(
+                (tool) => tool.name !== '__lazy__tool__discovery__',
+              )),
+          ...restoredTools,
+        ]
         this.toolCallManager = new ToolCallManager<
           ReadonlyArray<AnyTool>,
           TContext
