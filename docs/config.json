@@ -90,7 +90,7 @@
           "label": "Subagents",
           "to": "tutorials/subagents",
           "addedAt": "2026-09-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Persisted subagents",
@@ -261,7 +261,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Agentic Cycle",

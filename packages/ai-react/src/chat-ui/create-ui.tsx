@@ -783,7 +783,11 @@ export function createChatUI<
         | ComponentType<SubagentProps<TOptions>>
         | undefined
       if (!Subagent) {
-        throw new Error(`[tanstack-ai-ui] Missing subagentsComponents.${name}`)
+        warn(
+          `subagent:${name}`,
+          `[tanstack-ai-ui] Missing subagentsComponents.${name} component`,
+        )
+        return null
       }
       return (
         <SubagentRenderContext.Provider
@@ -994,9 +998,11 @@ export function createChatUI<
       | ComponentType<SubagentProps<TOptions>>
       | undefined
     if (!Subagent) {
-      throw new Error(
-        `[tanstack-ai-ui] Missing subagentsComponents.${handle.name}`,
+      warn(
+        `subagent:${handle.name}`,
+        `[tanstack-ai-ui] Missing subagentsComponents.${handle.name} component`,
       )
+      return null
     }
     return (
       <SubagentRenderContext.Provider value={{ handle, listed: true }}>
