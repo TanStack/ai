@@ -12,8 +12,6 @@ import {
   parseSSE,
   toFormData,
 } from '@tanstack/ai-utils/http'
-import { sendWith } from '@tanstack/ai-utils/kubb'
-import { anthropicPostV1MessagesBetaTrue } from '../generated/client/sdk'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { ClientOptions } from '@anthropic-ai/sdk'
 import type { ErrorType } from '@anthropic-ai/sdk/resources/shared'
@@ -155,7 +153,52 @@ function filePath(fileID: string) {
       `Path parameters result in path with invalid segments:\nValue "${encoded}" can't be safely passed as a path parameter`,
     )
   }
-  return `/v1/files/${encoded}?beta=true`
+  return `/v1/files/${encoded}`
+}
+
+/** The URL and method of one fetch attempt, for the SDK error message. */
+interface Attempt {
+  method: string
+  url: string
+  responseURL: string
+}
+
+/**
+ * The SDK `describeFetchFailure`: the cause's `code`, else its `name`. The
+ * message is left out, because it can quote the request.
+ */
+function describeFetchFailure(error: unknown) {
+  let innermost: unknown = error
+  const seen = new Set<unknown>()
+  while (
+    typeof innermost === 'object' &&
+    innermost !== null &&
+    'cause' in innermost &&
+    typeof innermost.cause === 'object' &&
+    innermost.cause !== null &&
+    !seen.has(innermost.cause)
+  ) {
+    seen.add(innermost)
+    innermost = innermost.cause
+  }
+  if (typeof innermost === 'object' && innermost !== null) {
+    const { code, name } = innermost as { code?: unknown; name?: unknown }
+    if (typeof code === 'string') return code
+    if (typeof name === 'string') return name
+  }
+  return 'Error'
+}
+
+/**
+ * The request the SDK puts on an `APIError`: origin and path from
+ * `Response.url` when it is set, and the query from the URL the client built.
+ */
+function errorRequest(attempt: Attempt) {
+  const final = new URL(attempt.responseURL || attempt.url, attempt.url)
+  return {
+    method: attempt.method,
+    url: final.origin + final.pathname + new URL(attempt.url).search,
+  }
 }
 
 /** True when the OpenTelemetry API has a global tracer, context, or propagator. */
@@ -213,6 +256,7 @@ async function readBody(response: Response) {
 async function* messageEvents(
   response: Response,
   signal: AbortSignal | null | undefined,
+  request: ReturnType<typeof errorRequest> | undefined,
 ) {
   if (!response.body) {
     throw new AnthropicError(
@@ -232,6 +276,7 @@ async function* messageEvents(
           undefined,
           response.headers,
           typeof body === 'string' ? undefined : body.error?.type,
+          request ? { request } : undefined,
         )
       }
       if (!sse.data) continue
@@ -381,26 +426,60 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
     customHeadersFromEnv(),
     options.defaultHeaders,
   ]
+  // The shared HTTP client does not pass the URL into `makeError`. Keep the
+  // attempt on the response headers, or on the thrown error, so the message
+  // can name the host and the path the way the SDK does.
+  const attempts = new WeakMap<object, Attempt>()
+  const userFetch = options.fetch
   const http = createHttpClient({
     baseURL,
     defaultQuery: options.defaultQuery,
-    fetch: options.fetch,
+    fetch: async (url, init) => {
+      const attempt = {
+        method: (init.method ?? 'GET').toLowerCase(),
+        url,
+        responseURL: '',
+      }
+      try {
+        const response = await (userFetch ?? globalThis.fetch)(url, init)
+        attempts.set(response.headers, {
+          ...attempt,
+          responseURL: response.url,
+        })
+        return response
+      } catch (error) {
+        if (typeof error === 'object' && error !== null) {
+          attempts.set(error, attempt)
+        }
+        throw error
+      }
+    },
     fetchOptions: options.fetchOptions,
     timeout: options.timeout ?? DEFAULT_TIMEOUT,
     maxRetries,
     // The Anthropic SDK obeys any positive `retry-after` up to 2^31 - 1 ms.
     maxRetryAfterMs: 2 ** 31 - 1,
-    makeError: (status, body, message, headers) =>
-      APIError.generate(
+    makeError: (status, body, message, headers) => {
+      const attempt = headers ? attempts.get(headers) : undefined
+      return APIError.generate(
         status,
         typeof body === 'object' && body !== null ? body : undefined,
         message,
         headers,
-      ),
-    makeConnectionError: (cause) =>
-      new APIConnectionError({
+        attempt ? { request: errorRequest(attempt) } : undefined,
+      )
+    },
+    makeConnectionError: (cause) => {
+      const attempt =
+        typeof cause === 'object' && cause !== null
+          ? attempts.get(cause)
+          : undefined
+      const host = new URL(attempt?.url ?? baseURL).host
+      return new APIConnectionError({
+        message: `Connection to ${host} failed: ${describeFetchFailure(cause)}`,
         cause: cause instanceof Error ? cause : new Error(String(cause)),
-      }),
+      })
+    },
     makeTimeoutError: () => new APIConnectionTimeoutError(),
     makeAbortError: () => new APIUserAbortError(),
   })
@@ -449,27 +528,27 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
             options.timeout ??
             (body.stream ? DEFAULT_TIMEOUT : undefined) ??
             nonStreamingTimeout(body.max_tokens, body.model)
-          // The generated operation builds the path and the body; `send`
-          // adds the client headers, retries, and errors.
-          const { response } = await anthropicPostV1MessagesBetaTrue({
-            client: sendWith((built) =>
-              send(
-                {
-                  method: 'post',
-                  path: built.path,
-                  body: built.body,
-                  timeout,
-                },
-                transformed,
-                requestOptions,
-                built.headers,
-              ),
-            ),
-            body,
-            headers: { 'anthropic-version': '2023-06-01' },
-          })
+          // `/v1/messages` with no `?beta=true`. The generated stable body
+          // cannot type the SDK beta fields this call still sends, and its
+          // header type is still `2023-06-01`. `send` JSON-encodes the body
+          // and adds the client headers, including `anthropic-version`.
+          const response = await send(
+            {
+              method: 'post',
+              path: '/v1/messages',
+              body,
+              timeout,
+            },
+            transformed,
+            requestOptions,
+          )
           if (body.stream) {
-            return messageEvents(response, requestOptions?.signal)
+            const attempt = attempts.get(response.headers)
+            return messageEvents(
+              response,
+              requestOptions?.signal,
+              attempt && errorRequest(attempt),
+            )
           }
           return readBody(response)
         },
@@ -482,7 +561,7 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
             await send(
               {
                 method: 'post',
-                path: '/v1/files?beta=true',
+                path: '/v1/files',
                 body: toFormData({ file }),
               },
               params,
@@ -518,11 +597,57 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
   }
 }
 
+const CREDENTIAL_NAMES = [
+  'apiKey',
+  'authToken',
+  'credentials',
+  'config',
+  'profile',
+] as const
+
+let warnedOfKeyAndTokenInEnv = false
+
+/**
+ * One credential, as in SDK 1.20. Two caller-supplied credentials throw.
+ * When neither was passed, both env vars resolve to the API key, with one
+ * warning.
+ */
+function resolveClientOptions(options: ClientOptions): ClientOptions {
+  const passed = CREDENTIAL_NAMES.filter((name) => options[name] != null)
+  if (passed.length > 1) {
+    const list = (names: ReadonlyArray<string>) =>
+      names.map((name) => `\`${name}\``).join(', ')
+    throw new TypeError(
+      `Pass at most one of ${list(CREDENTIAL_NAMES)}. Received ${list(passed)}.`,
+    )
+  }
+  if (passed.length === 1) return options
+
+  const apiKey =
+    options.apiKey === undefined
+      ? (readEnv('ANTHROPIC_API_KEY') ?? null)
+      : options.apiKey
+  const authToken =
+    options.authToken === undefined
+      ? (readEnv('ANTHROPIC_AUTH_TOKEN') ?? null)
+      : options.authToken
+  if (apiKey != null && authToken != null && !warnedOfKeyAndTokenInEnv) {
+    warnedOfKeyAndTokenInEnv = true
+    console.warn(
+      'Anthropic: ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN are both set. Using ANTHROPIC_API_KEY.',
+    )
+  }
+  return {
+    ...options,
+    apiKey,
+    authToken: apiKey != null ? null : authToken,
+  }
+}
+
 /**
  * Creates an Anthropic client with the SDK `ClientOptions`. It sends the same
  * requests as the SDK client (auth, `anthropic-version`, `anthropic-beta`,
- * `?beta=true`, retries, timeouts) with `fetch`, and throws the SDK error
- * classes.
+ * retries, timeouts) with `fetch`, and throws the SDK error classes.
  *
  * Options that only the SDK implements (`middleware`, OpenTelemetry tracing,
  * `logLevel` `info` or `debug`, and the credential chain) load the real SDK
@@ -536,20 +661,7 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
  * for a `maxRetries` that is not a positive integer.
  */
 export function createAnthropicClient(options: ClientOptions = {}) {
-  // An explicit `profile` stops the environment credentials, as in the SDK.
-  const fromEnv = (name: string) =>
-    options.profile == null ? (readEnv(name) ?? null) : null
-  const resolved: ClientOptions = {
-    ...options,
-    apiKey:
-      options.apiKey === undefined
-        ? fromEnv('ANTHROPIC_API_KEY')
-        : options.apiKey,
-    authToken:
-      options.authToken === undefined
-        ? fromEnv('ANTHROPIC_AUTH_TOKEN')
-        : options.authToken,
-  }
+  const resolved = resolveClientOptions(options)
   const isBrowser =
     typeof window !== 'undefined' &&
     typeof window.document !== 'undefined' &&

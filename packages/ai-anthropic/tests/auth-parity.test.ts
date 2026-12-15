@@ -151,7 +151,7 @@ describe('createAnthropicChat', () => {
     const request = await send((fetch) =>
       createAnthropicChat('claude-sonnet-5', 'explicit-key', { fetch }),
     )
-    expect(request.url).toBe('https://api.anthropic.com/v1/messages?beta=true')
+    expect(request.url).toBe('https://api.anthropic.com/v1/messages')
     expect(authOf(request)).toEqual({
       authorization: 'Bearer explicit-key',
       xApiKey: null,
@@ -457,9 +457,7 @@ describe('files factories', () => {
       auth: 'bearer',
       fetch,
     }).get('file_1')
-    expect(requests[0]!.url).toBe(
-      'https://api.anthropic.com/v1/files/file_1?beta=true',
-    )
+    expect(requests[0]!.url).toBe('https://api.anthropic.com/v1/files/file_1')
     expect(authOf(requests[0]!)).toMatchObject({
       authorization: 'Bearer files-token',
       xApiKey: null,

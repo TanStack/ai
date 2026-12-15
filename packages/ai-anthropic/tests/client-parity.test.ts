@@ -195,7 +195,7 @@ describe('client parity with the Anthropic SDK', () => {
     )
     expect(ours).toEqual(sdk)
     expect(ours!.requests[0]).toMatchObject({
-      url: 'https://api.anthropic.com/v1/messages?beta=true&team=a',
+      url: 'https://api.anthropic.com/v1/messages?team=a',
       method: 'POST',
       headers: {
         'anthropic-beta': 'files-api-2025-04-14,context-1m-2025-08-07',
@@ -251,8 +251,10 @@ describe('client parity with the Anthropic SDK', () => {
     expect(ours!.result).toEqual({
       error: {
         class: 'APIError',
-        // `APIError.makeMessage` reads `message` at the top of the body only.
-        message: JSON.stringify(body),
+        // `APIError.makeMessage` prefers `error.message`, then names the
+        // request id, path, and type.
+        message:
+          'Overloaded (request_id: req_s, path: /v1/messages, type: overloaded_error)',
         status: undefined,
         error: body,
         type: 'overloaded_error',
@@ -296,7 +298,10 @@ describe('client parity with the Anthropic SDK', () => {
     )
     expect(ours!.result).toEqual(sdk!.result)
     expect(ours!.result).toMatchObject({
-      error: { class: 'APIConnectionError', message: 'Connection error.' },
+      error: {
+        class: 'APIConnectionError',
+        message: 'Connection to api.anthropic.com failed: TypeError',
+      },
     })
   })
 
@@ -342,7 +347,7 @@ describe('client parity with the Anthropic SDK', () => {
     )
     expect(ours).toEqual(sdk)
     expect(ours!.requests[0]).toMatchObject({
-      url: 'https://api.anthropic.com/v1/files?beta=true',
+      url: 'https://api.anthropic.com/v1/files',
       body: [['file', 'notes.txt', 'text/plain', 'hello']],
     })
   })
@@ -366,8 +371,8 @@ describe('client parity with the Anthropic SDK', () => {
     )
     expect(ours).toEqual(sdk)
     expect(ours!.requests.map(({ method, url }) => [method, url])).toEqual([
-      ['GET', 'https://api.anthropic.com/v1/files/file%201?beta=true'],
-      ['DELETE', 'https://api.anthropic.com/v1/files/file%201?beta=true'],
+      ['GET', 'https://api.anthropic.com/v1/files/file%201'],
+      ['DELETE', 'https://api.anthropic.com/v1/files/file%201'],
     ])
     expect(ours!.requests[0]!.headers).toMatchObject({
       authorization: 'Bearer token',
@@ -386,7 +391,7 @@ describe('client parity with the Anthropic SDK', () => {
     )
     expect(ours).toEqual(sdk)
     expect(ours!.requests[0]).toMatchObject({
-      url: 'https://proxy.example/anthropic/v1/messages?beta=true',
+      url: 'https://proxy.example/anthropic/v1/messages',
       headers: { 'x-team': 'blue', 'x-env': 'test' },
     })
   })
@@ -420,7 +425,7 @@ describe('createAnthropicClient', () => {
       ],
     })
     expect(await create(client, {})).toEqual(message)
-    expect(seen).toEqual(['https://api.anthropic.com/v1/messages?beta=true'])
+    expect(seen).toEqual(['https://api.anthropic.com/v1/messages'])
   })
 
   it('throws the SDK browser error in a browser', () => {
