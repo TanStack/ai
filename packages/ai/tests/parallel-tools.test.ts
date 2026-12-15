@@ -418,14 +418,16 @@ describe('server tools of one batch', () => {
     ])
   })
 
-  it('does not queue client tool or emit an interrupt when aborted during a sequential batch', async () => {
+  /** Runs `[first, second]` in one batch. `first` aborts the caller's run. */
+  async function abortInBatch(
+    second: Tool,
+    toolExecution: 'sequential' | 'parallel',
+  ) {
     const controller = new AbortController()
-    const abortTool = serverTool('first', () => {
+    const first = serverTool('first', () => {
       controller.abort()
       return 'ok'
     })
-    const client = clientTool('second')
-
     const { adapter } = createMockAdapter({
       iterations: [
         [
@@ -433,22 +435,21 @@ describe('server tools of one batch', () => {
           ev.toolStart('call-1', 'first'),
           ev.toolArgs('call-1', '{}'),
           ev.toolEnd('call-1'),
-          ev.toolStart('call-2', 'second'),
+          ev.toolStart('call-2', second.name),
           ev.toolArgs('call-2', '{}'),
           ev.toolEnd('call-2'),
           ev.runFinished('tool_calls'),
         ],
       ],
     })
-
     const onAbort = { called: false }
     const chunks = await collectChunks(
       chat({
         threadId: 'thread-1',
         adapter,
         messages: [{ role: 'user', content: 'Go' }],
-        tools: [abortTool, client],
-        toolExecution: 'sequential',
+        tools: [first, second],
+        toolExecution,
         abortController: controller,
         middleware: [
           {
@@ -460,13 +461,36 @@ describe('server tools of one batch', () => {
         ],
       }),
     )
-
-    const interrupts = chunks.filter(
-      (c) =>
-        c.type === EventType.RUN_FINISHED &&
-        c.outcome?.type === 'interrupt',
+    const finished = chunks.filter((c) => c.type === EventType.RUN_FINISHED)
+    const results = chunks.flatMap((c) =>
+      c.type === EventType.TOOL_CALL_RESULT ? [c.toolCallId] : [],
     )
-    expect(interrupts).toEqual([])
-    expect(onAbort.called).toBe(true)
+    return { finished, results, onAbortCalled: onAbort.called }
+  }
+
+  for (const mode of ['sequential', 'parallel'] as const) {
+    it(`do not end with a client-tool interrupt when the run aborts (${mode})`, async () => {
+      const { finished, onAbortCalled } = await abortInBatch(
+        clientTool('second'),
+        mode,
+      )
+
+      expect(finished.filter((c) => c.outcome?.type === 'interrupt')).toEqual(
+        [],
+      )
+      expect(onAbortCalled).toBe(true)
+    })
+  }
+
+  it('still send RUN_FINISHED and every result when the run aborts in a server-only batch', async () => {
+    const { finished, results, onAbortCalled } = await abortInBatch(
+      serverTool('second', () => 'ok'),
+      'parallel',
+    )
+
+    expect(finished).toHaveLength(1)
+    expect(finished[0]?.outcome?.type).not.toBe('interrupt')
+    expect(results).toEqual(['call-1', 'call-2'])
+    expect(onAbortCalled).toBe(true)
   })
 })

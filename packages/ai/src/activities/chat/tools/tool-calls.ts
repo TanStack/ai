@@ -1493,7 +1493,6 @@ export async function* executeToolCalls<TContext = unknown>(
       continue
     }
     if (needsPreview) {
-      if (abortSignal?.aborted) break
       needsApproval.push({
         toolCallId: toolCall.id,
         toolName,
@@ -1564,7 +1563,6 @@ export async function* executeToolCalls<TContext = unknown>(
     // Client-side tool (no execute function), approved or with no approval.
     // Sequential mode leaves the later calls pending until this one returns.
     if (!tool.execute) {
-      if (abortSignal?.aborted) break
       needsClientExecution.push({ toolCallId: toolCall.id, toolName, input })
       if (runsInOrder) break
       continue
