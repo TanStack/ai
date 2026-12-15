@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { EventType } from '@tanstack/ai/client'
 import { ChatClient } from '../src/chat-client'
-import { createToolCallChunks } from './test-utils'
+import { createTextChunks, createToolCallChunks } from './test-utils'
 import type { ConnectConnectionAdapter } from '../src/connection-adapters'
 
 describe('client tool abortSignal', () => {
@@ -132,26 +131,7 @@ describe('client tool abortSignal', () => {
           ])
           return
         }
-        yield { type: EventType.RUN_STARTED, runId: 'run-2', timestamp: 1 }
-        yield {
-          type: EventType.TEXT_MESSAGE_START,
-          messageId: 'msg-2',
-          role: 'assistant',
-          timestamp: 2,
-        }
-        yield {
-          type: EventType.TEXT_MESSAGE_CONTENT,
-          messageId: 'msg-2',
-          delta: 'reloaded',
-          timestamp: 3,
-        }
-        yield { type: EventType.TEXT_MESSAGE_END, messageId: 'msg-2', timestamp: 4 }
-        yield {
-          type: EventType.RUN_FINISHED,
-          runId: 'run-2',
-          finishReason: 'stop',
-          timestamp: 5,
-        }
+        yield* createTextChunks('reloaded', 'msg-2')
       },
     }
     const client = new ChatClient({
