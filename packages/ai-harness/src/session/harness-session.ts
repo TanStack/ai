@@ -826,13 +826,16 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       if ('subagentRunId' in event && event.subagentRunId) continue
       if (event.type === EventType.RUN_STARTED) {
         hasRunStarted = true
+        hasRunEnded = false
         if (event.runId) runId = event.runId
         if (event.threadId) threadId = event.threadId
-      } else if (
-        event.type === EventType.RUN_FINISHED ||
-        event.type === EventType.RUN_ERROR
-      ) {
+      } else if (event.type === EventType.RUN_ERROR) {
         hasRunEnded = true
+      } else if (event.type === EventType.RUN_FINISHED) {
+        hasRunEnded =
+          event.outcome?.type === 'interrupt' ||
+          event.metadata?.tanstack?.finishReason !== 'tool_calls' ||
+          event.metadata.tanstack.loopStopped === true
       } else if (event.type === EventType.CUSTOM) {
         if (event.name === HARNESS_EVENTS.operationStarted) {
           hasOpStarted = true
