@@ -42,10 +42,11 @@ const TYPE_ALIASES: Record<string, CatalogKind> = {
   rerank: 'reranking',
 }
 
-function classifyModel(model: VercelGatewayCatalogModel): CatalogKind {
-  const type = typeof model.type === 'string' ? model.type.toLowerCase() : ''
-  if (type in TYPE_ALIASES) {
-    return TYPE_ALIASES[type]!
+export function classifyModel(model: VercelGatewayCatalogModel): CatalogKind {
+  const type =
+    typeof model.type === 'string' ? model.type.trim().toLowerCase() : ''
+  if (type.length > 0) {
+    return Object.hasOwn(TYPE_ALIASES, type) ? TYPE_ALIASES[type]! : 'other'
   }
 
   const id = model.id
@@ -201,8 +202,9 @@ export const VERCEL_GATEWAY_MODEL_REASONING: Readonly<
 `
 }
 
-function convertModels(
+export function convertModels(
   existingReasoning: Readonly<Record<string, ModelReasoning>>,
+  catalogModels: ReadonlyArray<VercelGatewayCatalogModel> = models,
 ): string {
   const chat: Array<VercelGatewayCatalogModel> = []
   const embedding: Array<string> = []
@@ -213,7 +215,7 @@ function convertModels(
   let reranking = 0
   let other = 0
 
-  for (const model of models) {
+  for (const model of catalogModels) {
     if (typeof model.owned_by === 'string' && model.owned_by.length > 0) {
       providers.add(model.owned_by)
     }
@@ -261,7 +263,7 @@ function convertModels(
   }
 
   console.log(
-    `Classified ${models.length} models: chat=${chat.length} embedding=${embedding.length} image=${image.length} video=${video} reranking=${reranking} other=${other}`,
+    `Classified ${catalogModels.length} models: chat=${chat.length} embedding=${embedding.length} image=${image.length} video=${video} reranking=${reranking} other=${other}`,
   )
 
   const chatIds = chat.map((model) => model.id)
@@ -375,7 +377,12 @@ async function main() {
   console.log(`Model meta file written to ${OUTPUT_PATH}`)
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+if (
+  process.argv[1] &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
+) {
+  main().catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })
+}
