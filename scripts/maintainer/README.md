@@ -43,8 +43,9 @@ and PR code is never checked out or executed (no `pull_request_target`).
    assignee who authored the PR falls through to the steps below.
 2. Route unassigned core-owned PRs first. Read `.github/CODEOWNERS` from the
    default branch through GitHub, including last-match and ownerless exceptions.
-   Assign these PRs to `AlemTuzlak`, regardless of load. If Alem authored the PR,
-   choose another maintainer with the fewest assigned PRs.
+   Assign these PRs to the core reviewer (`AlemTuzlak` or `tombeckenham`) with
+   the fewest assigned PRs. A core reviewer never gets their own PR. If no core
+   reviewer is free, choose another maintainer with the fewest assigned PRs.
 3. Route other unassigned PRs to the least-loaded maintainer who is not the
    author. Break load ties with configured areas and matching files or packages
    from PRs merged in the last 14 days (authored or reviewed by the maintainer).

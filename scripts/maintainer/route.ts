@@ -9,6 +9,9 @@ import type { ClosedItem, MaintainerEntry, ToolsetConfig } from './types.ts'
 
 export type AssignmentLoad = Map<string, number>
 
+/** Lowercased logins that review `@TanStack/tanstack-core` paths. */
+const CORE_REVIEWERS = new Set(['alemtuzlak', 'tombeckenham'])
+
 /** Current open-assignment count for one queue (PRs or issues). */
 export function computeLoad(
   config: ToolsetConfig,
@@ -106,9 +109,10 @@ export function routePR(
 ): string | null {
   const available = eligible(config, author)
   if (requiresCoreReview(files, codeowners)) {
-    const core = available.find((m) => m.github.toLowerCase() === 'alemtuzlak')
-    if (core) return core.github
-    return pick(available, load, seed)
+    const core = available.filter((m) =>
+      CORE_REVIEWERS.has(m.github.toLowerCase()),
+    )
+    return pick(core.length > 0 ? core : available, load, seed)
   }
   const candidates = leastLoadedCandidates(available, load)
   if (candidates.length === 0) return null

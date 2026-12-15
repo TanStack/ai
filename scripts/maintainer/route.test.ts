@@ -121,7 +121,7 @@ describe('core ownership and balanced areas', () => {
     expect(requiresCoreReview([path], codeowners)).toBe(expected)
   })
 
-  it('assigns core work to Alem above his cap; author exception uses load', () => {
+  it('assigns core work to a core reviewer above the cap; author exception uses load', () => {
     const load = new Map([
       ['AlemTuzlak', 100],
       ['tom', 3],
@@ -133,6 +133,33 @@ describe('core ownership and balanced areas', () => {
     expect(
       routePR(['scripts/a.ts'], 'ALEMTUZLAK', roster, load, 1, codeowners),
     ).toBe('jack')
+  })
+
+  it('splits core work between core reviewers by load', () => {
+    const coreRoster = {
+      ...roster,
+      maintainers: roster.maintainers.map((m) =>
+        m.github === 'tom' ? { ...m, github: 'tombeckenham' } : m,
+      ),
+    }
+    const load = new Map([
+      ['AlemTuzlak', 4],
+      ['tombeckenham', 2],
+      ['jack', 0],
+    ])
+    expect(
+      routePR(['scripts/a.ts'], 'someone', coreRoster, load, 1, codeowners),
+    ).toBe('tombeckenham')
+    expect(
+      routePR(
+        ['scripts/a.ts'],
+        'tombeckenham',
+        coreRoster,
+        load,
+        1,
+        codeowners,
+      ),
+    ).toBe('AlemTuzlak')
   })
 
   it('balances load before area preference and never self-assigns', () => {
