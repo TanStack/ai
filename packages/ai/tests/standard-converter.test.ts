@@ -110,6 +110,22 @@ describe('convertSchemaToJsonSchema', () => {
     expect(result?.required).not.toContain('unit')
   })
 
+  it('lists null in the enum of an optional enum made nullable for structured output', () => {
+    const schema = z.object({
+      unit: z.enum(['celsius', 'fahrenheit']).optional(),
+    })
+    const result = convertSchemaToJsonSchema(schema, {
+      forStructuredOutput: true,
+    })
+
+    // Anthropic refuses `type: ['string', 'null']` when the enum leaves out null.
+    expect(result?.properties?.['unit']).toMatchObject({
+      type: ['string', 'null'],
+      enum: ['celsius', 'fahrenheit', null],
+    })
+    expect(result?.required).toContain('unit')
+  })
+
   it('should handle descriptions', () => {
     const schema = z.object({
       location: z.string().describe('City name'),

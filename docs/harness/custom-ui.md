@@ -185,7 +185,7 @@ Stop work:
 
 - `view.cancel()`: cancels the running turn. `view.cancel({ operationId })` cancels one operation, for example a background agent.
 - `view.cancelInput({ inputId })`: drops a message from `waitingInputs` before it runs. `view.changeInputDelivery({ inputId, delivery: 'steer' })` moves it into the running turn instead.
-- `view.dispose()`: stops the view when your screen closes. After that, each action throws an error.
+- `view.dispose()`: stops the view when your screen closes, and aborts active event, snapshot, transcript, and describe reads. After that, each action throws an error.
 
 On a view with a [`HarnessClient`](#a-ui-in-the-browser), two actions need `expose` in the harness:
 
@@ -254,7 +254,7 @@ A session and a `HarnessClient` can do all of this. You can also give `createSes
 A source must have these members:
 
 - Inputs: `send`, `resolve`, `cancel`, `answer`, `runCommand`, and `setPluginSetting`.
-- Reads: `events`, `snapshot`, `transcript`, and `describe`.
+- Reads: `events`, `snapshot`, `transcript`, and `describe`. Each read receives `{ signal }` so it can abort when `view.dispose()` runs.
 
 These members are optional:
 

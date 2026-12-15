@@ -4,6 +4,10 @@ import { createMistralText } from '../src/adapters/text'
 import type { ReasoningRequest } from '@tanstack/ai'
 import type { MISTRAL_CHAT_MODELS } from '../src/model-meta'
 
+/** A stream that ends with a finish_reason, for tests that only check the request. */
+const FINISHED_SSE =
+  'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+
 const logger = resolveDebugOption(false)
 
 /** Run one streaming call and return the JSON body it sent. */
@@ -16,7 +20,7 @@ async function send(
     status: 200,
     body: new ReadableStream({
       start(controller) {
-        controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+        controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
         controller.close()
       },
     }),

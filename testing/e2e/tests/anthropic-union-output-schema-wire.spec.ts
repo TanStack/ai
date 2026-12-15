@@ -5,7 +5,10 @@ import { test, expect } from './fixtures'
  * has `oneOf` ("Schema type 'oneOf' is not supported") or an object without
  * `additionalProperties: false`. Zod writes `z.discriminatedUnion` as `oneOf`,
  * and the core conversion closes objects under `properties` and `items` only,
- * not the branches of a union. This pins the schema the request carries.
+ * not the branches of a union. It also answers with a 400 when an optional
+ * enum, made nullable for structured output, does not list null ("Enum value
+ * 'low' does not match declared type ['string','null']"). This pins the
+ * schema the request carries.
  */
 test.describe('anthropic — union output schema wire shape', () => {
   test('a discriminated union goes out as anyOf of closed objects', async ({
@@ -26,6 +29,7 @@ test.describe('anthropic — union output schema wire shape', () => {
             schema?: {
               properties: {
                 operations: { items: Record<string, unknown> }
+                priority: Record<string, unknown>
               }
             }
           }
@@ -49,7 +53,14 @@ test.describe('anthropic — union output schema wire shape', () => {
       })
     }
 
-    // The answer is still parsed and validated against the caller's schema.
+    // The optional enum is nullable, and its enum lists null too.
+    expect(format!.schema!.properties.priority).toMatchObject({
+      type: ['string', 'null'],
+      enum: ['low', 'high', null],
+    })
+
+    // The answer is still parsed and validated against the caller's schema:
+    // the null for the optional enum is dropped.
     expect(result.result).toEqual({
       operations: [
         { op: 'add', text: 'buy milk' },

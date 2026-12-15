@@ -26,6 +26,8 @@ export class ClearedStreamTracker {
   private readonly clearedRunIds = new Set<string>()
   private readonly ignoredActiveRunIds = new Set<string>()
   private readonly clearedToolCallIds = new Set<string>()
+  // Runs that started after the last clear. Their chunks always apply.
+  private readonly liveRunIds = new Set<string>()
   private currentRunlessRunId: string | null = null
 
   snapshotClear(context: {
@@ -33,6 +35,7 @@ export class ClearedStreamTracker {
     activeRunIds: Set<string>
     currentRunId: string | null
   }): void {
+    this.liveRunIds.clear()
     for (const message of context.messages) {
       this.clearedMessageIds.add(message.id)
     }
@@ -67,6 +70,11 @@ export class ClearedStreamTracker {
       return true
     }
 
+    // A live run can reuse a message or tool call id of an ignored run.
+    if (runId && this.liveRunIds.has(runId)) {
+      return false
+    }
+
     const toolCallId = getChunkToolCallId(chunk)
     if (toolCallId && this.clearedToolCallIds.has(toolCallId)) {
       return true
@@ -85,10 +93,12 @@ export class ClearedStreamTracker {
   }
 
   onRunStarted(runId: string): void {
+    this.liveRunIds.add(runId)
     this.currentRunlessRunId = runId
   }
 
   onRunSettled(runId: string): void {
+    this.liveRunIds.delete(runId)
     this.ignoredActiveRunIds.delete(runId)
     this.clearedRunIds.delete(runId)
     if (this.currentRunlessRunId === runId) {
