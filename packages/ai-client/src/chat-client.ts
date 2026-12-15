@@ -1155,7 +1155,7 @@ export class ChatClient<
     // `initialMessages`. (Server-authoritative mode has no persistor and instead
     // hydrates from the server on mount, keyed by threadId.)
     const initialMessages = seed
-      ? normalizeMessagesDates(seed.messages)
+      ? thawMessages(normalizeMessagesDates(seed.messages))
       : syncPersistedState
         ? syncPersistedState.messages
         : options.initialMessages && thawMessages(options.initialMessages)
@@ -1497,7 +1497,8 @@ export class ChatClient<
     // and only an attached view may own one. The seed is used once: a later
     // attach loads the thread from the server again.
     const seededRejoin = this.seededRejoin
-    if (seededRejoin === undefined) {
+    if (seededRejoin === undefined || this.cancelledRunId) {
+      this.seededRejoin = undefined
       this.hydrateFromServer()
       return
     }

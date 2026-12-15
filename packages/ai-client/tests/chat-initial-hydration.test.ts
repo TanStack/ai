@@ -238,4 +238,70 @@ describe('ChatClient initialHydration', () => {
 
     client.dispose()
   })
+
+  it('hydrates from the server after stop() then attach()', async () => {
+    const newer = createUIMessage('a2', 'Server answer', 'assistant')
+    const { client, calls } = seededClient(
+      {
+        messages: [user],
+        activeRun: { runId: 'r1' },
+        interrupts: null,
+      },
+      () =>
+        Promise.resolve({
+          messages: [user, newer],
+          activeRun: null,
+          interrupts: null,
+        }),
+    )
+
+    client.stop()
+    client.attach()
+
+    await vi.waitFor(() => expect(messageIds(client)).toEqual(['u1', 'a2']))
+    expect(calls).toEqual(['hydrate'])
+    expect(client.getSnapshot()).toMatchObject({
+      isLoading: false,
+      runId: null,
+    })
+
+    client.dispose()
+  })
+
+  it('does not throw for a frozen seed with a subagent part', () => {
+    const source = new ChatClient({
+      threadId: 't1',
+      connection: { async *connect() {} },
+      initialMessages: [
+        {
+          id: 'a0',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'subagent',
+              subagent: {
+                id: 'sub-1',
+                name: 'researcher',
+                status: 'finished',
+                messages: [],
+              },
+            },
+          ],
+        },
+      ],
+    })
+    const frozen = source.getSnapshot().messages
+    expect(Object.isFrozen(frozen[0]?.parts[0])).toBe(true)
+    source.dispose()
+
+    expect(() => {
+      const { client } = seededClient({
+        messages: [...frozen],
+        activeRun: null,
+        interrupts: null,
+      })
+      expect(typeof client.getSubagents()[0]?.stop).toBe('function')
+      client.dispose()
+    }).not.toThrow()
+  })
 })
