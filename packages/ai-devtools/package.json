@@ -95,7 +95,7 @@
     "@tanstack/ai-event-client": "workspace:^",
     "@tanstack/devtools": "^0.17.0",
     "@tanstack/devtools-ui": "^0.7.2",
-    "@tanstack/devtools-utils": "^0.8.0",
+    "@tanstack/devtools-utils": "^0.7.2",
     "goober": "^2.2.0",
     "solid-js": "^1.9.21"
   },

@@ -3081,8 +3081,8 @@ importers:
         specifier: ^0.7.2
         version: 0.7.2(csstype@3.2.4)(solid-js@1.9.21)
       '@tanstack/devtools-utils':
-        specifier: ^0.8.0
-        version: 0.8.0(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@solidjs/web@2.0.5(solid-js@1.9.21))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
+        specifier: ^0.7.2
+        version: 0.7.2(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
       goober:
         specifier: ^2.2.0
         version: 2.2.0(csstype@3.2.4)
@@ -4549,8 +4549,8 @@ importers:
         specifier: workspace:^
         version: link:../ai-devtools
       '@tanstack/devtools-utils':
-        specifier: ^0.8.0
-        version: 0.8.0(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@2.0.5)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
+        specifier: ^0.7.2
+        version: 0.7.2(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
       preact:
         specifier: ^10.0.0 || ^11.0.0-0
         version: 11.3.0
@@ -4565,8 +4565,8 @@ importers:
         specifier: workspace:^
         version: link:../ai-devtools
       '@tanstack/devtools-utils':
-        specifier: ^0.8.0
-        version: 0.8.0(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@2.0.5)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
+        specifier: ^0.7.2
+        version: 0.7.2(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
     devDependencies:
       '@types/react':
         specifier: ^19.3.3
@@ -4584,8 +4584,8 @@ importers:
         specifier: workspace:^
         version: link:../ai-devtools
       '@tanstack/devtools-utils':
-        specifier: ^0.8.0
-        version: 0.8.0(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@solidjs/web@2.0.5(solid-js@1.9.21))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
+        specifier: ^0.7.2
+        version: 0.7.2(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
     devDependencies:
       solid-js:
         specifier: ^1.9.21
@@ -4603,8 +4603,8 @@ importers:
         specifier: workspace:^
         version: link:../ai-devtools
       '@tanstack/devtools-utils':
-        specifier: ^0.8.0
-        version: 0.8.0(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@2.0.5)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
+        specifier: ^0.7.2
+        version: 0.7.2(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))
     devDependencies:
       svelte:
         specifier: ^5.61.0
@@ -12045,12 +12045,6 @@ packages:
       '@solidjs/router':
         optional: true
 
-  '@solidjs/web@2.0.5':
-    resolution: {integrity: sha512-Ko6SGud0TeytNFpho1jw4O86cUjZkSUdOqY8OR150LSzqTu8e5CsA1fWZdcSwrH9hmqM3Ky9wRr/E+yG+LiDrg==}
-    engines: {node: '>=22.12.0'}
-    peerDependencies:
-      solid-js: ^2.0.5
-
   '@sparkjsdev/spark@2.4.0':
     resolution: {integrity: sha512-aUjgBfhwDRcF3nUwiAD6Nh7IwvxEmW9liz2qrAXIm2BlPYBmn81QbXIpGFLBSr/o0TKGvEXbNIsKujgPGV/7QQ==}
     peerDependencies:
@@ -12259,23 +12253,19 @@ packages:
     peerDependencies:
       solid-js: ^1.9.13
 
-  '@tanstack/devtools-utils@0.8.0':
-    resolution: {integrity: sha512-r8uGcqpza7310nYi0BU3kZuJWdPfHTO4KDKzP9qyvL2OY6RXUm65ivumdz7dr2xFATHp8oSTiwXqN9kCVHaz/A==}
+  '@tanstack/devtools-utils@0.7.2':
+    resolution: {integrity: sha512-77pwyXlWsxiJJh/GKXjFNVl2Y2VnqDY4SFN9zsJcIcNElswZNg1Qtl1pPkukZwMcONxAPp7Rfa23O1R5SxOCZA==}
     engines: {node: '>=18'}
-    hasBin: true
     peerDependencies:
       '@angular/core': '>=19.0.0'
-      '@solidjs/web': ^2.0.0
       '@types/react': '>=17.0.0'
       preact: '>=10.0.0'
       react: '>=17.0.0'
-      solid-js: ^2.0.0
+      solid-js: ^1.9.13
       svelte: '>=5.0.0'
       vue: '>=3.2.0'
     peerDependenciesMeta:
       '@angular/core':
-        optional: true
-      '@solidjs/web':
         optional: true
       '@types/react':
         optional: true
@@ -27659,22 +27649,6 @@ snapshots:
       '@testing-library/dom': 10.4.2
       solid-js: 1.9.21
 
-  '@solidjs/web@2.0.5(solid-js@1.9.21)':
-    dependencies:
-      csstype: 3.2.4
-      seroval: 1.9.3
-      seroval-plugins: 1.9.0(seroval@1.9.3)
-      solid-js: 1.9.21
-    optional: true
-
-  '@solidjs/web@2.0.5(solid-js@2.0.5)':
-    dependencies:
-      csstype: 3.2.4
-      seroval: 1.9.3
-      seroval-plugins: 1.9.0(seroval@1.9.3)
-      solid-js: 2.0.5
-    optional: true
-
   '@sparkjsdev/spark@2.4.0(three@0.187.0)':
     dependencies:
       three: 0.187.0
@@ -27873,25 +27847,13 @@ snapshots:
     transitivePeerDependencies:
       - csstype
 
-  '@tanstack/devtools-utils@0.8.0(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@solidjs/web@2.0.5(solid-js@1.9.21))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))':
+  '@tanstack/devtools-utils@0.7.2(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@1.9.21)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))':
     optionalDependencies:
       '@angular/core': 22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4)
-      '@solidjs/web': 2.0.5(solid-js@1.9.21)
       '@types/react': 19.3.3
       preact: 11.3.0
       react: 19.3.1
       solid-js: 1.9.21
-      svelte: 5.61.0(@typescript-eslint/types@8.75.0)
-      vue: 3.5.47(typescript@7.0.2)
-
-  '@tanstack/devtools-utils@0.8.0(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(preact@11.3.0)(react@19.3.1)(solid-js@2.0.5)(svelte@5.61.0(@typescript-eslint/types@8.75.0))(vue@3.5.47(typescript@7.0.2))':
-    optionalDependencies:
-      '@angular/core': 22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4)
-      '@solidjs/web': 2.0.5(solid-js@2.0.5)
-      '@types/react': 19.3.3
-      preact: 11.3.0
-      react: 19.3.1
-      solid-js: 2.0.5
       svelte: 5.61.0(@typescript-eslint/types@8.75.0)
       vue: 3.5.47(typescript@7.0.2)
 

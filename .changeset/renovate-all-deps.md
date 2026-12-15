@@ -96,6 +96,6 @@
 
 Update dependencies to the latest release, including major versions.
 
-These stay on the current major: solid-js 1, puppeteer 24, `@vercel/sandbox` 2, `@cloudflare/sandbox` 0.12, TypeScript (root 7.0.2, Angular packages 6.0.2), `@types/node` 24, and `@tanstack/devtools-ui` 0.7 (0.8 needs Solid 2).
+These stay on the current major: solid-js 1, puppeteer 24, `@vercel/sandbox` 2, `@cloudflare/sandbox` 0.12, TypeScript (root 7.0.2, Angular packages 6.0.2), `@types/node` 24, `@tanstack/devtools-ui` 0.7, and `@tanstack/devtools-utils` 0.7 (0.8 needs Solid 2).
 
 Remix 3.4 imports components from `remix/component`. `@tanstack/ai-remix` follows that path.
