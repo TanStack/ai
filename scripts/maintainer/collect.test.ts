@@ -108,7 +108,7 @@ function openPullRoutes(
   parts: {
     detail?: object
     pullDetail?: object
-    files?: Array<object>
+    files?: Array<object> | null
     runs?: Array<object>
   } = {},
 ): Routes {
@@ -119,7 +119,9 @@ function openPullRoutes(
       reviewRequests: [],
       mergeable: true,
     },
-    [`${REPO}/pulls/${pull.number}/files`]: { files: parts.files ?? [] },
+    [`${REPO}/pulls/${pull.number}/files`]: {
+      files: parts.files !== undefined ? parts.files : [],
+    },
     [`${REPO}/check-runs?sha=${pull.headSha}`]: parts.runs ?? [],
   }
 }
@@ -331,6 +333,13 @@ describe('collectSnapshot', () => {
       ciState: 'failure',
       linkedIssues: [50],
     })
+  })
+
+  it('does not treat a missing diff as an empty one', async () => {
+    const pr = await collectOnePull(pullItem(10), { files: null })
+
+    expect(pr.additions).toBeNull()
+    expect(pr.deletions).toBeNull()
   })
 
   it.each([

@@ -40,8 +40,9 @@ export interface PRItem {
   mergeable: string
   /** '' | APPROVED | CHANGES_REQUESTED | REVIEW_REQUIRED */
   reviewDecision: string
-  additions: number
-  deletions: number
+  /** Line counts from the diff; null when Source has not produced it yet. */
+  additions: number | null
+  deletions: number | null
   changedFiles: number
   /** All changed paths, paginated during collection. */
   files: Array<string>

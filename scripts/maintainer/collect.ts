@@ -291,7 +291,8 @@ export async function collectSnapshot(
   async function fetchFiles(number: number) {
     const path = `${base}/pulls/${number}/files`
     const response = (await client.rest('GET', path)) as SourcePullFiles
-    return response.files ?? []
+    // Keep null distinct from []: a missing diff is not a 0-line change.
+    return response.files
   }
 
   async function fetchReplies(number: number) {
@@ -402,10 +403,11 @@ export async function collectSnapshot(
       mergeable: mergeableOf(detail.mergeable, pull.buckets?.conflicts),
       reviewDecision: reviewDecisionOf(timeline),
       // The PR summary's changedLines is null while its facts are stale, so count the diff.
-      additions: files.reduce((sum, file) => sum + file.additions, 0),
-      deletions: files.reduce((sum, file) => sum + file.deletions, 0),
-      changedFiles: files.length,
-      files: files.map((file) => file.path),
+      // A missing diff (files: null) is not a 0-line change.
+      additions: files?.reduce((sum, file) => sum + file.additions, 0) ?? null,
+      deletions: files?.reduce((sum, file) => sum + file.deletions, 0) ?? null,
+      changedFiles: files?.length ?? 0,
+      files: files?.map((file) => file.path) ?? [],
       labels: pull.labels,
       assignees: pull.assignees,
       requestedReviewers: detail.reviewRequests,
@@ -523,7 +525,7 @@ export async function collectSnapshot(
       createdAt: iso(item.createdAt),
       closedAt: iso(item.closedAt),
       mergedAt: merged ? iso(mergedEvent?.at ?? item.closedAt) : null,
-      files: files.map((file) => file.path),
+      files: files?.map((file) => file.path) ?? [],
       timeline: toTimeline(
         detail.timeline,
         { login: item.author, isBot: authorIsBot },

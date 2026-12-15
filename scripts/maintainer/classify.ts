@@ -244,6 +244,8 @@ export function classifyPR(
     }
     if (
       !trusted &&
+      pr.additions !== null &&
+      pr.deletions !== null &&
       pr.additions + pr.deletions <= config.spam.maxChangedLines
     ) {
       spamReasons.push(`trivial diff (+${pr.additions}/−${pr.deletions})`)
