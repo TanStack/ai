@@ -23,6 +23,11 @@ export interface ToolCallPart {
   args: unknown
   status: ToolCallStatus
   result?: unknown
+  /**
+   * App data that the server tool set with `setResultMetadata`. The model
+   * never sees it. `undefined` when the tool set none.
+   */
+  resultMetadata?: Record<string, unknown>
 }
 
 /** A child agent, with its own text and tool calls. */
@@ -158,6 +163,8 @@ export interface ViewQuestion {
   secret?: boolean
   /** A page the user must open before they answer. Show the link. */
   url?: string
+  /** The tool call whose `step.ask` asks the question, when a tool call does. */
+  toolCallId?: string
   answer: (value: unknown) => Promise<Receipt>
 }
 

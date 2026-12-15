@@ -3,6 +3,7 @@ import {
   EventType,
   fileReferenceFor,
   isFileSource,
+  normalizeSystemPrompts,
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import { parse as parsePartialJSON } from 'partial-json'
@@ -761,7 +762,11 @@ function buildInteractionsRequest(
   const modelOpts = options.modelOptions
 
   const systemInstruction =
-    modelOpts?.system_instruction ?? options.systemPrompts?.join('\n')
+    modelOpts?.system_instruction ??
+    (options.systemPrompts &&
+      normalizeSystemPrompts(options.systemPrompts)
+        .map((prompt) => prompt.content)
+        .join('\n'))
 
   const generationConfig: Interactions.GenerationConfig = {
     ...modelOpts?.generation_config,

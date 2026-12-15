@@ -158,6 +158,7 @@ State fields are getters. Read them in the render function, so each paint sees t
 | `queue`, `cancelQueued(id)` | Messages that wait while a run is busy. See [Queueing](../chat/queueing). |
 | `runId` | The id of the run in flight, or `null`. |
 | `interrupts` | Pending interrupts. Each item has `resolveInterrupt(...)`. See [Interrupts](../interrupts/overview). |
+| `hasPendingInterrupts` | `true` while an interrupt blocks `sendMessage()`. This includes pending client tools. |
 | `resolveInterrupts`, `cancelInterrupts`, `retryInterrupts`, `resumeInterruptsUnsafe` | Act on all pending interrupts at once. |
 | `interruptErrors`, `resuming` | Errors from the last resume, and `true` while a resume runs. |
 | `isHydrating` | `true` while the chat loads from persistence. |
@@ -382,7 +383,7 @@ You can import these from `@tanstack/ai-remix` directly. See [`@tanstack/ai-clie
 | Typed options | `createChatClientOptions`, `clientTools` |
 | Clients | `ChatClient`, `GenerationClient`, `VideoGenerationClient`, `RealtimeClient`, `AudioRecorder`, `InterruptManager` |
 | WebMCP | `registerWebMCPTools`, `getWebMCPTools`, `subscribeWebMCPTools` |
-| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamReconnectLimitError` |
+| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamHttpError`, `StreamReconnectLimitError` |
 | Stream helpers | `StreamProcessor`, chunk strategies, `parsePartialJSON`, message converters |
 
 The browser persistence adapters (`localStoragePersistence` and the others) are not re-exported here. Import them from `@tanstack/ai-client`. BYOK helpers (`defineByok`, `defaultByokStorage`, and more) are on the `@tanstack/ai-remix/byok` subpath.

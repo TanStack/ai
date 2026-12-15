@@ -115,6 +115,7 @@ State values are plain Octane values. The hook renders again when they change.
 | `queue`, `cancelQueued(id)` | Messages that wait while a run is busy. See [Queueing](../chat/queueing). |
 | `runId` | The id of the run in flight, or `null`. |
 | `interrupts` | Pending interrupts. Each item has `resolveInterrupt(...)`. See [Interrupts](../interrupts/overview). |
+| `hasPendingInterrupts` | `true` while an interrupt blocks `sendMessage()`. This includes pending client tools. |
 | `resolveInterrupts`, `cancelInterrupts`, `retryInterrupts`, `resumeInterruptsUnsafe` | Act on all pending interrupts at once. |
 | `interruptErrors`, `resuming` | Errors from the last resume, and `true` while a resume runs. |
 | `isHydrating` | `true` while the chat loads from persistence. |
@@ -315,7 +316,7 @@ You can import these from `@tanstack/ai-octane` directly. See [`@tanstack/ai-cli
 | Typed options | `createChatClientOptions`, `clientTools` |
 | Clients | `ChatClient`, `GenerationClient`, `VideoGenerationClient`, `RealtimeClient`, `AudioRecorder`, `InterruptManager` |
 | WebMCP and MCP Apps | `registerWebMCPTools`, `getWebMCPTools`, `subscribeWebMCPTools`, `createMcpAppBridge` |
-| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamReconnectLimitError` |
+| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamHttpError`, `StreamReconnectLimitError` |
 | Stream helpers | `StreamProcessor`, chunk strategies, `parsePartialJSON`, message converters |
 
 The browser persistence adapters (`localStoragePersistence` and the others) are not re-exported here. Import them from `@tanstack/ai-client`.

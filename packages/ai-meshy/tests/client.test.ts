@@ -70,7 +70,7 @@ describe('createMeshyClient', () => {
     const client = createMeshyClient({ apiKey: 'key', fetch })
 
     await expect(
-      client.post('/v1/image-to-3d', { image_url: 'https://x/y.png' }),
+      client.post('/v2/image-to-3d', { image_url: 'https://x/y.png' }),
     ).rejects.toMatchObject({ status: 500 })
     expect(fetch).toHaveBeenCalledTimes(1)
   })
@@ -85,7 +85,7 @@ describe('createMeshyClient', () => {
     const client = createMeshyClient({ apiKey: 'key', fetch })
 
     await expect(
-      client.post('/v1/rigging', { input_task_id: 'task-1' }),
+      client.post('/v2/rigging', { input_task_id: 'task-1' }),
     ).rejects.toMatchObject({
       status: 429,
       message: 'Meshy request failed (429): NoMorePendingTasks',

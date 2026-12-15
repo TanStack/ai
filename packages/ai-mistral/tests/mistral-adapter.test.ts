@@ -1,4 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
+import type { AdapterYieldChunk, TextOptions, Tool } from '@tanstack/ai'
+import type { MistralTextProviderOptions } from '../src/adapters/text'
+
+/** A stream that ends with a finish_reason, for tests that only check the request. */
+const FINISHED_SSE =
+  'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
 
 const { mockComplete } = vi.hoisted(() => ({
   mockComplete: vi.fn<(...args: Array<unknown>) => unknown>(),
@@ -11,9 +18,6 @@ vi.mock('../src/client', () => ({
     },
   }),
 }))
-
-import type { AdapterYieldChunk, TextOptions, Tool } from '@tanstack/ai'
-import type { MistralTextProviderOptions } from '../src/adapters/text'
 
 const {
   CONTEXT_OVERFLOW_CODE,
@@ -940,6 +944,69 @@ describe('Mistral AG-UI event emission', () => {
     }
   })
 
+  it.each([
+    [
+      'a JSON error body',
+      429,
+      JSON.stringify({
+        object: 'error',
+        message: 'Rate limit exceeded',
+        type: 'rate_limited',
+        param: null,
+        code: '1300',
+      }),
+      {
+        status: 429,
+        errorType: 'rate_limited',
+        rawEvent: {
+          object: 'error',
+          message: 'Rate limit exceeded',
+          type: 'rate_limited',
+          param: null,
+          code: '1300',
+        },
+      },
+    ],
+    [
+      'a body that is not JSON',
+      502,
+      '<html>Bad Gateway</html>',
+      { status: 502 },
+    ],
+  ])(
+    'keeps the HTTP status of a failed request with %s on RUN_ERROR',
+    async (_body, status, text, expected) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status,
+          text: () => Promise.resolve(text),
+        }),
+      )
+      mockComplete.mockReset()
+
+      const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+      const chunks: Array<AdapterYieldChunk> = []
+      await expect(async () => {
+        for await (const chunk of adapter.chatStream(
+          chatOpts({
+            model: 'mistral-large-latest',
+            messages: [{ role: 'user', content: 'Hello' }],
+          }),
+        )) {
+          chunks.push(chunk)
+        }
+      }).rejects.toThrow(`Mistral API error ${status}`)
+
+      const runError = chunks.find((c) => c.type === 'RUN_ERROR')
+      expect(runError).toMatchObject(expected)
+      if (!('rawEvent' in expected)) {
+        expect(runError).not.toHaveProperty('rawEvent')
+      }
+    },
+  )
+
   it('streams content with correct accumulated values', async () => {
     const streamChunks = [
       {
@@ -1060,9 +1127,10 @@ describe('Mistral AG-UI event emission', () => {
     expect(runErrors).toHaveLength(1)
   })
 
-  it('flushes TEXT_MESSAGE_END and RUN_FINISHED when stream ends without finish_reason', async () => {
+  it('ends with TEXT_MESSAGE_END and RUN_ERROR incomplete-stream when the stream ends without finish_reason', async () => {
     // Stream emits content, then [DONE] without ever sending a finish_reason
-    // chunk. Consumers must still receive matched lifecycle events.
+    // chunk. The answer is cut off, so the run must not finish as a success,
+    // and consumers must still receive matched lifecycle events.
     const sseBody = `data: ${JSON.stringify(
       toApiChunk({
         id: 'cmpl-cut',
@@ -1091,22 +1159,83 @@ describe('Mistral AG-UI event emission', () => {
     const adapter = createMistralText('mistral-large-latest', 'test-api-key')
     const chunks: Array<AdapterYieldChunk> = []
 
-    for await (const chunk of adapter.chatStream(
-      chatOpts({
-        model: 'mistral-large-latest',
-        messages: [{ role: 'user', content: 'Go' }],
-      }),
-    )) {
-      chunks.push(chunk)
-    }
+    await expect(async () => {
+      for await (const chunk of adapter.chatStream(
+        chatOpts({
+          model: 'mistral-large-latest',
+          messages: [{ role: 'user', content: 'Go' }],
+        }),
+      )) {
+        chunks.push(chunk)
+      }
+    }).rejects.toThrow('Mistral stream ended before a finish reason')
 
     const types: Array<string> = chunks.map((c) => c.type)
     expect(types).toContain('TEXT_MESSAGE_START')
     expect(types).toContain('TEXT_MESSAGE_END')
-    expect(types).toContain('RUN_FINISHED')
+    expect(types).not.toContain('RUN_FINISHED')
     expect(types.indexOf('TEXT_MESSAGE_END')).toBeLessThan(
-      types.indexOf('RUN_FINISHED'),
+      types.indexOf('RUN_ERROR'),
     )
+    expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toEqual([
+      expect.objectContaining({
+        code: 'incomplete-stream',
+        message: 'Mistral stream ended before a finish reason',
+      }),
+    ])
+  })
+
+  it('does not report an aborted request as incomplete-stream', async () => {
+    const sseBody = `data: ${JSON.stringify(
+      toApiChunk({
+        id: 'cmpl-abort',
+        model: 'mistral-large-latest',
+        choices: [
+          { index: 0, delta: { content: 'partial' }, finishReason: null },
+        ],
+      }),
+    )}\n\ndata: [DONE]\n\n`
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(sseBody))
+            controller.close()
+          },
+        }),
+      }),
+    )
+    mockComplete.mockReset()
+
+    const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+    const abortController = new AbortController()
+    const chunks: Array<AdapterYieldChunk> = []
+
+    try {
+      for await (const chunk of adapter.chatStream(
+        chatOpts({
+          model: 'mistral-large-latest',
+          messages: [{ role: 'user', content: 'Go' }],
+          request: { signal: abortController.signal },
+        }),
+      )) {
+        chunks.push(chunk)
+        if (chunk.type === 'TEXT_MESSAGE_CONTENT') abortController.abort()
+      }
+    } catch {
+      // chatStream rethrows after RUN_ERROR. Abort is not incomplete-stream.
+    }
+
+    expect(
+      chunks.some(
+        (chunk) =>
+          chunk.type === 'RUN_ERROR' && chunk.code === 'incomplete-stream',
+      ),
+    ).toBe(false)
   })
 
   it.each([
@@ -1505,6 +1634,84 @@ describe('Mistral AG-UI event emission', () => {
     })
   })
 
+  it('ignores arguments received after TOOL_CALL_END', async () => {
+    const model = 'mistral-large-latest'
+    const id = 'cmpl-late-args'
+    const toolCallId = 'tc_late'
+    const args = '{"location":"Berlin"}'
+    const lateDelta = '}'
+    setupMockStream([
+      {
+        id,
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: {
+              toolCalls: [
+                {
+                  index: 0,
+                  id: toolCallId,
+                  function: { name: weatherTool.name, arguments: args },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id,
+        model,
+        choices: [{ index: 0, delta: {}, finishReason: 'tool_calls' }],
+      },
+      {
+        id,
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: {
+              toolCalls: [{ index: 0, function: { arguments: lateDelta } }],
+            },
+          },
+        ],
+      },
+    ])
+
+    const error = vi.fn()
+    const adapter = createMistralText(model, 'test-api-key')
+    const toolEvents: Array<AdapterYieldChunk> = []
+    for await (const chunk of adapter.chatStream(
+      chatOpts({
+        model,
+        messages: [{ role: 'user', content: 'Weather in Berlin?' }],
+        tools: [weatherTool],
+        logger: resolveDebugOption({
+          logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error },
+        }),
+      }),
+    )) {
+      if ('toolCallId' in chunk && chunk.toolCallId === toolCallId) {
+        toolEvents.push(chunk)
+      }
+    }
+
+    expect(toolEvents.map((chunk) => chunk.type)).toEqual([
+      'TOOL_CALL_START',
+      'TOOL_CALL_ARGS',
+      'TOOL_CALL_END',
+    ])
+    expect(toolEvents[2]).toMatchObject({ args })
+    const lateArgumentsLog = error.mock.calls.find(([message]) =>
+      String(message).includes('late arguments delta after TOOL_CALL_END'),
+    )
+    expect(lateArgumentsLog?.[1]).toStrictEqual({
+      source: 'mistral.processMistralStreamChunks',
+      toolCallId,
+      index: 0,
+    })
+  })
+
   it('sends malformed raw arguments on TOOL_CALL_END without an input', async () => {
     setupMockStream([
       {
@@ -1560,7 +1767,7 @@ describe('Mistral AG-UI event emission', () => {
           status: 200,
           body: new ReadableStream({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
               controller.close()
             },
           }),
@@ -1596,7 +1803,7 @@ describe('Mistral AG-UI event emission', () => {
           status: 200,
           body: new ReadableStream({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
               controller.close()
             },
           }),
@@ -1680,7 +1887,7 @@ describe('Mistral AG-UI event emission', () => {
           status: 200,
           body: new ReadableStream({
             start(controller) {
-              controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
               controller.close()
             },
           }),
@@ -1730,6 +1937,44 @@ describe('Mistral AG-UI event emission', () => {
       { type: 'text', text: 'The screenshot' },
       { type: 'image_url', image_url: 'https://example.com/s.png' },
     ])
+  })
+
+  it('sends the content of object-form system prompts', async () => {
+    let capturedBody:
+      | { messages: Array<{ role: string; content: unknown }> }
+      | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: { body?: string }) => {
+        capturedBody = init?.body ? JSON.parse(init.body) : undefined
+        return {
+          ok: true,
+          status: 200,
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(FINISHED_SSE))
+              controller.close()
+            },
+          }),
+        }
+      }),
+    )
+    mockComplete.mockReset()
+
+    const adapter = createMistralText('mistral-large-latest', 'test-api-key')
+    for await (const _chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'Hi' }],
+      systemPrompts: ['Be concise.', { content: 'Answer in French.' }],
+    })) {
+      // drain
+    }
+
+    expect(capturedBody?.messages[0]).toEqual({
+      role: 'system',
+      content: 'Be concise.\nAnswer in French.',
+    })
   })
 })
 
@@ -2092,10 +2337,12 @@ describe('Mistral usage on every terminal event', () => {
     expect(chunks.map((c) => c.type)).toContain('TEXT_MESSAGE_END')
   })
 
-  it('keeps the usage when the stream ends without a finish_reason', async () => {
+  it('keeps the usage on the RUN_ERROR when the stream ends without a finish_reason', async () => {
     setupMockStream([{ ...textChunk, usage }])
     const chunks = await collect()
-    expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
+    expect(chunks.some((c) => c.type === 'RUN_FINISHED')).toBe(false)
+    expect(chunks.find((c) => c.type === 'RUN_ERROR')).toMatchObject({
+      code: 'incomplete-stream',
       usage,
     })
   })

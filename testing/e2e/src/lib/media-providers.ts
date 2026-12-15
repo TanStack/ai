@@ -1,9 +1,15 @@
+import { createOpenRouterTranscription } from '@tanstack/ai-openrouter'
 import {
   createOpenaiImage,
   createOpenaiSpeech,
   createOpenaiTranscription,
   createOpenaiVideo,
 } from '@tanstack/ai-openai'
+import type { OpenAITranscriptionModel } from '@tanstack/ai-openai'
+import {
+  openaiCompatibleImage,
+  openaiCompatibleTranscription,
+} from '@tanstack/ai-openai/compatible'
 import {
   createGeminiAudio,
   createGeminiImage,
@@ -26,12 +32,18 @@ import {
   createCartesiaTranscription,
 } from '@tanstack/ai-cartesia'
 import {
+  createBytePlusAudio,
   createBytePlusImage,
   createBytePlusSpeech,
   createBytePlusTranscription,
   createBytePlusVideo,
 } from '@tanstack/ai-byteplus'
-import { createVercelGatewayImage } from '@tanstack/ai-vercel-gateway'
+import {
+  createVercelGatewayImage,
+  createVercelGatewaySpeech,
+  createVercelGatewayTranscription,
+  createVercelGatewayVideo,
+} from '@tanstack/ai-vercel-gateway'
 import {
   createLovableImage,
   createLovableSpeech,
@@ -45,6 +57,7 @@ const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 
 type TranscriptionAdapterOptions = {
+  model?: OpenAITranscriptionModel
   responseFormat?: TranscriptionResponseFormat
   modelOptions?: Record<string, any>
 }
@@ -56,6 +69,10 @@ function llmockBase(aimockPort?: number): string {
 
 function openaiUrl(aimockPort?: number): string {
   return `${llmockBase(aimockPort)}/v1`
+}
+
+function openaiTranscriptionStreamUrl(aimockPort?: number): string {
+  return `${llmockBase(aimockPort)}/transcription-stream/v1`
 }
 
 /**
@@ -72,7 +89,10 @@ function testHeaders(testId?: string): Record<string, string> | undefined {
   return testId ? { 'X-Test-Id': testId } : undefined
 }
 
-function getOpenaiTranscriptionModel(options: TranscriptionAdapterOptions) {
+function getOpenaiTranscriptionModel(
+  options: TranscriptionAdapterOptions,
+): OpenAITranscriptionModel {
+  if (options.model) return options.model
   const modelOptions = options.modelOptions
   const isDiarizationRequest =
     modelOptions?.response_format === 'diarized_json' ||
@@ -80,7 +100,7 @@ function getOpenaiTranscriptionModel(options: TranscriptionAdapterOptions) {
     modelOptions?.known_speaker_names !== undefined ||
     modelOptions?.known_speaker_references !== undefined
 
-  return isDiarizationRequest ? 'gpt-4o-transcribe-diarize' : 'whisper-1'
+  return isDiarizationRequest ? 'gpt-4o-transcribe-diarize' : 'gpt-transcribe'
 }
 
 export function createImageAdapter(
@@ -90,6 +110,12 @@ export function createImageAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    'openai-compatible': () =>
+      openaiCompatibleImage('custom-image-model', {
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
     openai: () =>
       createOpenaiImage('gpt-image-1', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -177,6 +203,13 @@ export function createTTSAdapter(
         baseURL: llmockBase(aimockPort),
         defaultHeaders: headers,
       }),
+    // The gateway adapters keep only the origin of baseURL and post to
+    // /v4/ai/<kind>-model, served by the vercelGateway*Mount mounts.
+    'vercel-gateway': () =>
+      createVercelGatewaySpeech('openai/tts-1', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
+      }),
     lovable: () =>
       createLovableSpeech('openai/gpt-4o-mini-tts', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -196,13 +229,35 @@ export function createTranscriptionAdapter(
   options: TranscriptionAdapterOptions = {},
 ) {
   const headers = testHeaders(testId)
-  const openaiTranscriptionModel = getOpenaiTranscriptionModel(options)
   const factories: Record<string, () => any> = {
-    openai: () =>
-      createOpenaiTranscription(openaiTranscriptionModel, DUMMY_KEY, {
+    openrouter: () =>
+      createOpenRouterTranscription('openai/whisper-1', DUMMY_KEY, {
+        serverURL: `${llmockBase(aimockPort)}/openrouter-stt/v1`,
+        httpClient: {
+          request: (request) => {
+            const forwarded = new Request(request)
+            for (const [name, value] of Object.entries(headers ?? {}))
+              forwarded.headers.set(name, value)
+            return fetch(forwarded)
+          },
+        },
+      }),
+    'openai-compatible': () =>
+      openaiCompatibleTranscription('custom-transcription-model', {
+        apiKey: DUMMY_KEY,
         baseURL: openaiUrl(aimockPort),
         defaultHeaders: headers,
       }),
+    openai: () => {
+      const model = getOpenaiTranscriptionModel(options)
+      return createOpenaiTranscription(model, DUMMY_KEY, {
+        baseURL:
+          model === 'gpt-transcribe'
+            ? openaiTranscriptionStreamUrl(aimockPort)
+            : openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      })
+    },
     grok: () =>
       createGrokTranscription('grok-stt', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -227,6 +282,11 @@ export function createTranscriptionAdapter(
     // `/api/v3/auc/bigmodel/recognize/flash`, served by `byteplusASRMount()`.
     byteplus: () =>
       createBytePlusTranscription('seed-asr', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
+      }),
+    'vercel-gateway': () =>
+      createVercelGatewayTranscription('openai/whisper-1', DUMMY_KEY, {
         baseURL: llmockBase(aimockPort),
         defaultHeaders: headers,
       }),
@@ -283,6 +343,11 @@ export function createVideoAdapter(
         baseURL: bytePlusArkUrl(aimockPort),
         defaultHeaders: headers,
       }),
+    'vercel-gateway': () =>
+      createVercelGatewayVideo('google/veo-3.1-generate-001', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
+      }),
     lovable: () =>
       createLovableVideo('google/veo-3.1-lite', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -318,6 +383,13 @@ export function createAudioAdapter(
     gemini: () =>
       createGeminiAudio('lyria-3-clip-preview', DUMMY_KEY, {
         httpOptions: { baseUrl: base, headers },
+      }),
+    // Seed Audio 1.5 is on Ark: `POST /api/v3/contents/generations`, which
+    // `byteplusAudioMount()` serves.
+    byteplus: () =>
+      createBytePlusAudio('dola-seed-audio-1-5-261128', DUMMY_KEY, {
+        baseURL: bytePlusArkUrl(aimockPort),
+        defaultHeaders: headers,
       }),
   }
   const factory = factories[provider]

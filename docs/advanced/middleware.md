@@ -95,6 +95,7 @@ Every hook is optional. Add only the hooks you need. The ones you use most:
 | `onBeforeToolCall` | Before a tool runs | Change the input, skip the tool, or stop the run |
 | `onAfterToolCall` | After a tool runs | Read the result, or replace it |
 | `onUsage` | When a model call reports token usage | Count tokens and cost |
+| `onSubagentUsage` | When a [subagent](../chat/subagents-advanced#count-the-usage-of-the-children) that a tool call started ends | Count the tokens and cost of the child |
 | `onFinish`, `onAbort`, `onError` | Once, at the end | Exactly one of the three runs |
 
 More hooks exist for the agent loop, model errors, and interrupts. See [Middleware: Advanced](./middleware-advanced#hooks-reference).

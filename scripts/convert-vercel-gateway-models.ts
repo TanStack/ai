@@ -27,8 +27,12 @@ type CatalogKind =
   | 'language'
   | 'embedding'
   | 'image'
+  | 'speech'
+  | 'transcription'
   | 'video'
   | 'reranking'
+  | 'evaluation'
+  | 'realtime'
   | 'other'
 
 const TYPE_ALIASES: Record<string, CatalogKind> = {
@@ -37,15 +41,20 @@ const TYPE_ALIASES: Record<string, CatalogKind> = {
   embedding: 'embedding',
   embeddings: 'embedding',
   image: 'image',
+  speech: 'speech',
+  transcription: 'transcription',
   video: 'video',
   reranking: 'reranking',
   rerank: 'reranking',
+  evaluation: 'evaluation',
+  realtime: 'realtime',
 }
 
-function classifyModel(model: VercelGatewayCatalogModel): CatalogKind {
-  const type = typeof model.type === 'string' ? model.type.toLowerCase() : ''
-  if (type in TYPE_ALIASES) {
-    return TYPE_ALIASES[type]!
+export function classifyModel(model: VercelGatewayCatalogModel): CatalogKind {
+  const type =
+    typeof model.type === 'string' ? model.type.trim().toLowerCase() : ''
+  if (type.length > 0) {
+    return Object.hasOwn(TYPE_ALIASES, type) ? TYPE_ALIASES[type]! : 'other'
   }
 
   const id = model.id
@@ -147,6 +156,85 @@ function formatModalitiesType(modalities: Array<InputModality>): string {
   return `readonly [${modalities.map((modality) => `'${modality}'`).join(', ')}]`
 }
 
+function formatModelList(
+  constName: string,
+  typeName: string,
+  ids: Array<string>,
+) {
+  return `export const ${constName} = ${formatStringArray(ids)}
+
+export type ${typeName} = (typeof ${constName})[number]`
+}
+
+/** A literal union of the values, or the loose type when the catalog has none. */
+function formatUnion(
+  values: ReadonlyArray<string | number> | undefined,
+  fallback: 'string' | 'number',
+) {
+  if (!values || values.length === 0) return fallback
+  return values.map((value) => JSON.stringify(value)).join(' | ')
+}
+
+// Core video prompts take media parts only (`MediaPromptModality`), so text and
+// documents are dropped. `modalities.input` misses image input on many
+// image-to-video rows, so the `input_limits` keys count too.
+const VIDEO_PROMPT_MODALITIES = new Set<InputModality>(['image', 'video'])
+
+function videoInputModalitiesFor(model: VercelGatewayCatalogModel) {
+  const names = [
+    ...(model.modalities?.input ?? []),
+    ...Object.keys(model.video_capabilities?.input_limits ?? {}),
+  ]
+  const mapped = names.map(mapInputModality)
+  return INPUT_MODALITY_ORDER.filter(
+    (modality) =>
+      VIDEO_PROMPT_MODALITIES.has(modality) && mapped.includes(modality),
+  )
+}
+
+function formatVideoMaps(video: Array<VercelGatewayCatalogModel>) {
+  const entries = (format: (model: VercelGatewayCatalogModel) => string) =>
+    video
+      .map((model) => `  ${JSON.stringify(model.id)}: ${format(model)}`)
+      .join('\n')
+
+  return `/**
+ * Each video model's aspect ratios, the core \`size\` field. A model with no
+ * catalog data takes any \`string\`.
+ */
+export type VercelGatewayVideoModelSizeByName = {
+${entries((model) => formatUnion(model.video_capabilities?.supported_aspect_ratios, 'string'))}
+}
+
+/**
+ * Each video model's clip lengths in seconds. A model with no catalog data
+ * takes any \`number\`.
+ */
+export type VercelGatewayVideoModelDurationByName = {
+${entries((model) => formatUnion(model.video_capabilities?.supported_durations_seconds, 'number'))}
+}
+
+/** Each video model's output resolutions. */
+export type VercelGatewayVideoModelResolutionByName = {
+${entries((model) => formatUnion(model.video_capabilities?.supported_resolutions, 'string'))}
+}
+
+/** Each video model's media prompt inputs. Text prompts always work. */
+export type VercelGatewayVideoModelInputModalitiesByName = {
+${entries((model) => formatModalitiesType(videoInputModalitiesFor(model)))}
+}
+
+/**
+ * Runtime map from video model id to its clip lengths in seconds, for
+ * \`availableDurations()\`. An empty array means the catalog lists none.
+ */
+export const VERCEL_GATEWAY_VIDEO_DURATIONS: Readonly<
+  Record<VercelGatewayVideoModel, ReadonlyArray<number>>
+> = {
+${entries((model) => `[${(model.video_capabilities?.supported_durations_seconds ?? []).join(', ')}],`)}
+}`
+}
+
 /**
  * The `reasoning` block: each chat model's data for `chat({ reasoning })`.
  * The data comes from models.dev, which this script does not read, so the
@@ -201,48 +289,44 @@ export const VERCEL_GATEWAY_MODEL_REASONING: Readonly<
 `
 }
 
-function convertModels(
+export function convertModels(
   existingReasoning: Readonly<Record<string, ModelReasoning>>,
+  catalogModels: ReadonlyArray<VercelGatewayCatalogModel> = models,
 ): string {
-  const chat: Array<VercelGatewayCatalogModel> = []
-  const embedding: Array<string> = []
-  const image: Array<string> = []
+  const byKind: Record<CatalogKind, Array<VercelGatewayCatalogModel>> = {
+    language: [],
+    embedding: [],
+    image: [],
+    speech: [],
+    transcription: [],
+    video: [],
+    reranking: [],
+    evaluation: [],
+    realtime: [],
+    other: [],
+  }
   const providers = new Set<string>()
   const tags = new Set<string>()
-  let video = 0
-  let reranking = 0
-  let other = 0
 
-  for (const model of models) {
+  for (const model of catalogModels) {
     if (typeof model.owned_by === 'string' && model.owned_by.length > 0) {
       providers.add(model.owned_by)
     }
     const kind = classifyModel(model)
-    switch (kind) {
-      case 'language':
-        chat.push(model)
-        for (const tag of model.tags ?? []) tags.add(tag)
-        break
-      case 'embedding':
-        embedding.push(model.id)
-        break
-      case 'image':
-        image.push(model.id)
-        break
-      case 'video':
-        video += 1
-        break
-      case 'reranking':
-        reranking += 1
-        break
-      default:
-        other += 1
+    byKind[kind].push(model)
+    if (kind === 'language') {
+      for (const tag of model.tags ?? []) tags.add(tag)
     }
   }
 
-  chat.sort((a, b) => a.id.localeCompare(b.id))
-  embedding.sort((a, b) => a.localeCompare(b))
-  image.sort((a, b) => a.localeCompare(b))
+  const buckets = Object.values(byKind)
+  for (const bucket of buckets) {
+    bucket.sort((a, b) => a.id.localeCompare(b.id))
+  }
+  const idsOf = (kind: CatalogKind) => byKind[kind].map((model) => model.id)
+  const chat = byKind.language
+  const embedding = idsOf('embedding')
+  const image = idsOf('image')
 
   if (chat.length === 0) {
     throw new Error(
@@ -260,9 +344,15 @@ function convertModels(
     )
   }
 
-  console.log(
-    `Classified ${models.length} models: chat=${chat.length} embedding=${embedding.length} image=${image.length} video=${video} reranking=${reranking} other=${other}`,
-  )
+  // ponytail: empty speech/video/etc. lists are not fatal. They emit a valid
+  // file, and the adapters' typecheck fails if a list they need goes empty.
+  const counts = Object.entries(byKind)
+    .map(
+      ([kind, bucket]) =>
+        `${kind === 'language' ? 'chat' : kind}=${bucket.length}`,
+    )
+    .join(' ')
+  console.log(`Classified ${catalogModels.length} models: ${counts}`)
 
   const chatIds = chat.map((model) => model.id)
   const optionEntries = chat
@@ -317,6 +407,18 @@ export const VERCEL_GATEWAY_IMAGE_MODELS = ${formatStringArray(image)}
 export type VercelGatewayImageModel =
   (typeof VERCEL_GATEWAY_IMAGE_MODELS)[number]
 
+${formatModelList('VERCEL_GATEWAY_SPEECH_MODELS', 'VercelGatewaySpeechModel', idsOf('speech'))}
+
+${formatModelList('VERCEL_GATEWAY_TRANSCRIPTION_MODELS', 'VercelGatewayTranscriptionModel', idsOf('transcription'))}
+
+${formatModelList('VERCEL_GATEWAY_VIDEO_MODELS', 'VercelGatewayVideoModel', idsOf('video'))}
+
+${formatModelList('VERCEL_GATEWAY_RERANKING_MODELS', 'VercelGatewayRerankingModel', idsOf('reranking'))}
+
+${formatModelList('VERCEL_GATEWAY_EVALUATION_MODELS', 'VercelGatewayEvaluationModel', idsOf('evaluation'))}
+
+${formatModelList('VERCEL_GATEWAY_REALTIME_MODELS', 'VercelGatewayRealtimeModel', idsOf('realtime'))}
+
 export type VercelGatewayChatModelProviderOptionsByName = {
 ${optionEntries}
 }
@@ -349,6 +451,8 @@ export type VercelGatewayImageModelInputModalitiesByName = {
   [K in VercelGatewayImageModel]: readonly []
 }
 
+${formatVideoMaps(byKind.video)}
+
 export type ResolveProviderOptions<TModel extends string> =
   TModel extends keyof VercelGatewayChatModelProviderOptionsByName
     ? VercelGatewayChatModelProviderOptionsByName[TModel]
@@ -375,7 +479,12 @@ async function main() {
   console.log(`Model meta file written to ${OUTPUT_PATH}`)
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+if (
+  process.argv[1] &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
+) {
+  main().catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })
+}

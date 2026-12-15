@@ -1,8 +1,10 @@
+import { Session } from 'node:inspector/promises'
 import { describe, expect, it, vi } from 'vitest'
 import {
   StreamProcessor,
   createReplayStream,
 } from '../src/activities/chat/stream/processor'
+import { defaultJSONParser } from '../src/activities/chat/stream/json-parser'
 import { chat } from '../src/activities/chat/index'
 import { EventType } from '../src/types'
 import {
@@ -1090,6 +1092,34 @@ describe('StreamProcessor', () => {
         content: 'Hello world',
       })
     })
+
+    it('keeps text memory linear in the message length (#1963)', async () => {
+      // An inspector session forces GC without enabling --expose-gc for the
+      // rest of the worker.
+      const session = new Session()
+      session.connect()
+      const gc = () => session.post('HeapProfiler.collectGarbage')
+      try {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.textStart())
+
+        await gc()
+        const heapBefore = process.memoryUsage().heapUsed
+        for (let i = 0; i < 3_000; i++) {
+          processor.processChunk(ev.textContent('x'.repeat(16)))
+        }
+        await gc()
+        const grownMiB =
+          (process.memoryUsage().heapUsed - heapBefore) / 1024 / 1024
+
+        expect(processor.getState().content).toHaveLength(48_000)
+        expect(grownMiB).toBeLessThan(10)
+      } finally {
+        session.disconnect()
+      }
+    })
   })
 
   // ==========================================================================
@@ -1125,6 +1155,114 @@ describe('StreamProcessor', () => {
       const state = processor.getState()
       expect(state.content).toBe('')
       expect(state.finishReason).toBe('tool_calls')
+    })
+
+    it('defers default partial tool-argument parsing when parsedArguments is not read (#1963)', () => {
+      const parseSpy = vi.spyOn(defaultJSONParser, 'parse')
+      try {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.toolStart('tc-1', 'writeFile'))
+
+        const expected = { path: 'demo.txt', content: 'a'.repeat(2_000) }
+        const payload = JSON.stringify(expected)
+        for (let i = 0; i < payload.length; i += 10) {
+          processor.processChunk(ev.toolArgs('tc-1', payload.slice(i, i + 10)))
+        }
+
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        processor.processChunk(ev.toolEnd('tc-1', 'writeFile'))
+        processor.processChunk(ev.runFinished('tool_calls'))
+        processor.finalizeStream()
+
+        const tc = processor.getState().toolCalls.get('tc-1')
+        const part = processor
+          .getMessages()
+          .flatMap((m) => m.parts)
+          .find((p): p is ToolCallPart => p.type === 'tool-call')
+
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+        expect(part?.arguments).toBe(payload)
+        expect(part?.input).toEqual(expected)
+        expect(tc?.parsedArguments).toEqual(expected)
+      } finally {
+        parseSpy.mockRestore()
+      }
+    })
+
+    it('parses partial tool arguments on demand, caches across reads and metadata-only deltas, and clears on strict parse failure (#1963)', () => {
+      const parseSpy = vi.spyOn(defaultJSONParser, 'parse')
+      try {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.toolStart('tc-1', 'writeFile'))
+
+        // Held state record remains live across deltas without cloning.
+        const held = processor.getState().toolCalls.get('tc-1')!
+        expect(held.parsedArguments).toBeUndefined()
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        // Metadata-only delta before any argument text does not trigger a parse.
+        processor.processChunk(
+          chunk(EventType.TOOL_CALL_ARGS, {
+            toolCallId: 'tc-1',
+            delta: '',
+            metadata: { sig: 'first' },
+          }),
+        )
+        expect(held.parsedArguments).toBeUndefined()
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        // Streaming delta defers parsing until read.
+        processor.processChunk(
+          ev.toolArgs('tc-1', '{"path":"a.ts","body":"hel'),
+        )
+        expect(parseSpy).toHaveBeenCalledTimes(0)
+
+        // First read parses once; repeated reads and metadata-only deltas reuse cache.
+        expect(held.parsedArguments).toEqual({ path: 'a.ts', body: 'hel' })
+        expect(parseSpy).toHaveBeenCalledTimes(1)
+        expect(
+          processor.getState().toolCalls.get('tc-1')?.parsedArguments,
+        ).toEqual({ path: 'a.ts', body: 'hel' })
+        processor.processChunk(
+          chunk(EventType.TOOL_CALL_ARGS, {
+            toolCallId: 'tc-1',
+            delta: '',
+            metadata: { sig: 'second' },
+          }),
+        )
+        expect(held.parsedArguments).toEqual({ path: 'a.ts', body: 'hel' })
+        expect(parseSpy).toHaveBeenCalledTimes(1)
+
+        // Next non-empty delta invalidates cache and re-parses on next read.
+        processor.processChunk(ev.toolArgs('tc-1', 'lo'))
+        expect(parseSpy).toHaveBeenCalledTimes(1)
+        expect(held.parsedArguments).toEqual({ path: 'a.ts', body: 'hello' })
+        expect(parseSpy).toHaveBeenCalledTimes(2)
+
+        // Completing truncated JSON fails strict JSON.parse and clears parsedArguments.
+        processor.processChunk(ev.toolEnd('tc-1', 'writeFile'))
+        processor.processChunk(ev.runFinished('stop'))
+        processor.finalizeStream()
+
+        const part = processor
+          .getMessages()
+          .flatMap((m) => m.parts)
+          .find((p): p is ToolCallPart => p.type === 'tool-call')
+        expect(part?.arguments).toBe('{"path":"a.ts","body":"hello')
+        expect(part?.input).toBeUndefined()
+        expect(held.parsedArguments).toBeUndefined()
+        expect(
+          processor.getState().toolCalls.get('tc-1')?.parsedArguments,
+        ).toBeUndefined()
+        expect(parseSpy).toHaveBeenCalledTimes(2)
+      } finally {
+        parseSpy.mockRestore()
+      }
     })
 
     it('should handle text then tool call', () => {
@@ -1715,6 +1853,193 @@ describe('StreamProcessor', () => {
       expect(thinkingParts).toHaveLength(2)
       expect((thinkingParts[0] as any).content).toBe('First thought continued')
       expect((thinkingParts[1] as any).content).toBe('Second thought')
+    })
+
+    it('preserves arrival order for an encrypted-only step whose deferred signature arrives after a later step', () => {
+      const processor = new StreamProcessor()
+      processor.prepareAssistantMessage()
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.reasoningStart('step-a-empty'))
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'step-a-empty' }),
+      )
+      processor.processChunk(ev.toolStart('srvtoolu_1', 'one'))
+      processor.processChunk(ev.toolEnd('srvtoolu_1'))
+      processor.processChunk(ev.reasoningStart('step-b'))
+      processor.processChunk(ev.reasoningContent('plan B', 'step-b'))
+      processor.processChunk(
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId: 'step-b',
+          encryptedValue: 'sig-b',
+        }),
+      )
+      processor.processChunk(ev.toolStart('call_1', 'lookup'))
+      processor.processChunk(ev.toolEnd('call_1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId: 'step-a-empty',
+          encryptedValue: 'sig-a-empty',
+        }),
+      )
+      processor.processChunk(ev.runFinished('tool_calls'))
+
+      const parts = processor.getMessages()[0]!.parts
+      // Step A started before the first tool call, so it stays there.
+      expect(
+        parts.map((p) =>
+          p.type === 'thinking'
+            ? `thinking:${p.signature}`
+            : p.type === 'tool-call'
+              ? `tool-call:${p.id}`
+              : p.type,
+        ),
+      ).toEqual([
+        'thinking:sig-a-empty',
+        'tool-call:srvtoolu_1',
+        'thinking:sig-b',
+        'tool-call:call_1',
+      ])
+      const thinkingParts = parts.filter((p) => p.type === 'thinking')
+      expect(thinkingParts).toEqual([
+        { type: 'thinking', content: '', signature: 'sig-a-empty' },
+        { type: 'thinking', content: 'plan B', signature: 'sig-b' },
+      ])
+    })
+
+    describe('late signatures for steps with no text', () => {
+      const sig = (entityId: string) =>
+        chunk(EventType.REASONING_ENCRYPTED_VALUE, {
+          subtype: 'message',
+          entityId,
+          encryptedValue: `sig-${entityId}`,
+        })
+      const order = (processor: StreamProcessor) =>
+        processor
+          .getMessages()
+          .at(-1)!
+          .parts.map((p) =>
+            p.type === 'thinking'
+              ? `thinking:${p.signature ?? p.content}`
+              : p.type === 'tool-call'
+                ? `tool-call:${p.id}`
+                : p.type,
+          )
+
+      it.each([
+        ['a', 'b'],
+        ['b', 'a'],
+      ])(
+        'keeps two steps at their start positions when signatures arrive %s then %s',
+        (first, second) => {
+          const processor = new StreamProcessor()
+          processor.prepareAssistantMessage()
+          processor.processChunk(ev.runStarted())
+          processor.processChunk(ev.reasoningStart('a'))
+          processor.processChunk(ev.toolStart('t1', 'one'))
+          processor.processChunk(ev.toolEnd('t1'))
+          processor.processChunk(ev.reasoningStart('b'))
+          processor.processChunk(ev.toolStart('t2', 'two'))
+          processor.processChunk(ev.toolEnd('t2'))
+          processor.processChunk(sig(first))
+          processor.processChunk(sig(second))
+
+          expect(order(processor)).toEqual([
+            'thinking:sig-a',
+            'tool-call:t1',
+            'thinking:sig-b',
+            'tool-call:t2',
+          ])
+        },
+      )
+
+      it('keeps start order for two steps that start at the same position', () => {
+        const processor = new StreamProcessor()
+        processor.prepareAssistantMessage()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.reasoningStart('b'))
+        processor.processChunk(ev.toolStart('t1', 'one'))
+        processor.processChunk(ev.toolEnd('t1'))
+        processor.processChunk(sig('b'))
+        processor.processChunk(sig('a'))
+
+        expect(order(processor)).toEqual([
+          'thinking:sig-a',
+          'thinking:sig-b',
+          'tool-call:t1',
+        ])
+      })
+
+      it('adds the step after the parts of a message that existed before the start', () => {
+        const processor = new StreamProcessor({
+          initialMessages: [
+            {
+              id: 'm',
+              role: 'assistant',
+              parts: [{ type: 'text', content: 'earlier' }],
+              createdAt: new Date(),
+            },
+          ],
+        })
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.textStart('m'))
+        processor.processChunk(sig('a'))
+
+        expect(order(processor)).toEqual(['text', 'thinking:sig-a'])
+      })
+
+      it('does not move saved starts when a step adopts a hydrated thinking part', () => {
+        const processor = new StreamProcessor({
+          initialMessages: [
+            {
+              id: 'm',
+              role: 'assistant',
+              parts: [{ type: 'thinking', content: 'hydrated' }],
+              createdAt: new Date(),
+            },
+          ],
+        })
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.textStart('m'))
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.toolStart('t1', 'one'))
+        processor.processChunk(ev.toolEnd('t1'))
+        processor.processChunk(ev.reasoningStart('b'))
+        processor.processChunk(ev.toolStart('t2', 'two'))
+        processor.processChunk(ev.toolEnd('t2'))
+        processor.processChunk(sig('a'))
+        processor.processChunk(sig('b'))
+
+        expect(order(processor)).toEqual([
+          'thinking:sig-a',
+          'tool-call:t1',
+          'thinking:sig-b',
+          'tool-call:t2',
+        ])
+      })
+
+      it('keeps the start position when the placeholder message is renamed', () => {
+        const processor = new StreamProcessor()
+        processor.processChunk(ev.runStarted())
+        processor.processChunk(ev.reasoningStart('r0'))
+        processor.processChunk(ev.reasoningContent('first thought', 'r0'))
+        processor.processChunk(ev.reasoningStart('a'))
+        processor.processChunk(ev.textStart('server-msg'))
+        processor.processChunk(ev.toolStart('t1', 'one'))
+        processor.processChunk(ev.toolEnd('t1'))
+        processor.processChunk(sig('a'))
+
+        expect(processor.getMessages().at(-1)!.id).toBe('server-msg')
+        expect(order(processor)).toEqual([
+          'thinking:first thought',
+          'thinking:sig-a',
+          'tool-call:t1',
+        ])
+      })
     })
 
     it('should keep the step id off the thinking part', () => {
@@ -6219,6 +6544,235 @@ describe('StreamProcessor', () => {
 
       // No crash = success
       expect(processor.getMessages()).toBeDefined()
+    })
+
+    it('starts a fresh text segment when a new thinking part interleaves with text', () => {
+      const processor = new StreamProcessor()
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Plan A',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('First. ', 'msg-1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-2' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-2',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-2',
+          delta: 'Check B',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-2' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-2' }),
+      )
+      processor.processChunk(ev.textContent('Second.', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.role === 'assistant')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'thinking', content: 'Plan A' },
+        { type: 'text', content: 'First. ' },
+        { type: 'thinking', content: 'Check B' },
+        { type: 'text', content: 'Second.' },
+      ])
+      expect(processor.getState().content).toBe('First. Second.')
+    })
+
+    it('flushes buffered text before appending an interleaved thinking part', () => {
+      const processor = new StreamProcessor({
+        chunkStrategy: {
+          shouldEmit: (_chunk, accumulated) => accumulated.includes('\n'),
+        },
+      })
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('Buffered', 'msg-1'))
+      // Not flushed yet because there is no newline
+      expect(
+        processor.getMessages().find((m) => m.id === 'msg-1')?.parts,
+      ).toEqual([])
+
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Check',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-1' }),
+      )
+      processor.processChunk(ev.textContent('After\n', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.role === 'assistant')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'text', content: 'Buffered' },
+        { type: 'thinking', content: 'Check' },
+        { type: 'text', content: 'After\n' },
+      ])
+      expect(processor.getState().content).toBe('BufferedAfter\n')
+    })
+
+    it('does not reset the open text segment on an empty reasoning lifecycle', () => {
+      const processor = new StreamProcessor()
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('First. ', 'msg-1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_START, { messageId: 'r-empty' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-empty',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_END, { messageId: 'r-empty' }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_END, { messageId: 'r-empty' }),
+      )
+      processor.processChunk(ev.textContent('Second.', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor
+        .getMessages()
+        .find((m) => m.role === 'assistant')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'text', content: 'First. Second.' },
+      ])
+    })
+
+    it('preserves trailing text segment when reasoning adopts an earlier hydrated thinking part', () => {
+      const processor = new StreamProcessor({
+        initialMessages: [
+          {
+            id: 'msg-1',
+            role: 'assistant',
+            parts: [
+              { type: 'thinking', content: 'Plan ' },
+              { type: 'text', content: 'First. ' },
+            ],
+            createdAt: new Date(),
+          },
+        ],
+      })
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.textContent('More. ', 'msg-1'))
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Plan A',
+        }),
+      )
+      processor.processChunk(ev.textContent('Second.', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor.getMessages().find((m) => m.id === 'msg-1')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'thinking', content: 'Plan A' },
+        { type: 'text', content: 'First. More. Second.' },
+      ])
+    })
+
+    it('preserves buffered text when a same-step reasoning update arrives before flush', () => {
+      const processor = new StreamProcessor({
+        chunkStrategy: {
+          shouldEmit: (_chunk, accumulated) => accumulated.includes('\n'),
+        },
+      })
+
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_START, {
+          messageId: 'r-1',
+          role: 'reasoning',
+        }),
+      )
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'Plan ',
+        }),
+      )
+      processor.processChunk(ev.textStart('msg-1'))
+      processor.processChunk(ev.textContent('Buffered', 'msg-1'))
+      // Same-step reasoning update while 'Buffered' is still unemitted
+      processor.processChunk(
+        chunk(EventType.REASONING_MESSAGE_CONTENT, {
+          messageId: 'r-1',
+          delta: 'more',
+        }),
+      )
+      processor.processChunk(ev.textContent(' after\n', 'msg-1'))
+      processor.processChunk(ev.textEnd('msg-1'))
+      processor.processChunk(ev.runFinished())
+
+      const assistantMsg = processor.getMessages().find((m) => m.id === 'msg-1')
+      expect(assistantMsg?.parts).toEqual([
+        { type: 'thinking', content: 'Plan more' },
+        { type: 'text', content: 'Buffered after\n' },
+      ])
+      expect(processor.getState().content).toBe('Buffered after\n')
     })
   })
 

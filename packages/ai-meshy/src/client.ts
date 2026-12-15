@@ -50,7 +50,7 @@ export class MeshyApiError extends Error {
 
 /**
  * A small Meshy HTTP client. Paths are relative to the base URL, for example
- * `/v2/text-to-3d`.
+ * `/v2/image-to-3d`.
  *
  * @experimental Meshy support is experimental and may change.
  */
@@ -89,7 +89,7 @@ function errorDetail(body: unknown, text: string | undefined) {
  *
  * @example
  * const meshy = createMeshyClient()
- * const task = await meshy.get<MeshyTask>(`/v2/text-to-3d/${id}`)
+ * const task = await meshy.get<MeshyTask>(meshyTaskPath(id))
  *
  * @experimental Meshy support is experimental and may change.
  */
@@ -149,7 +149,8 @@ export type MeshyTaskStatus =
   | 'CANCELED'
 
 /**
- * The fields that every Meshy task has. Each endpoint adds its own fields.
+ * The fields that every Meshy v2 task has. The results of each endpoint are
+ * in `output`.
  *
  * @experimental Meshy support is experimental and may change.
  */
@@ -160,6 +161,18 @@ export interface MeshyTask {
   progress?: number
   task_error?: { type?: string; message: string; code?: string } | null
   [key: string]: unknown
+}
+
+/**
+ * The v2 path that reads or deletes any Meshy task:
+ * `/v2/tasks/<id>`. It also reads tasks made on v1.
+ *
+ * @param id - The Meshy task id.
+ *
+ * @experimental Meshy support is experimental and may change.
+ */
+export function meshyTaskPath(id: string) {
+  return `/v2/tasks/${encodeURIComponent(id)}`
 }
 
 /**
@@ -218,16 +231,15 @@ export function mapMeshyStatus(task: MeshyTask): {
  * finished task.
  *
  * @param client - The Meshy client.
- * @param taskPath - The task path, for example `/v1/rigging/<id>`.
- * @param jobId - The task id, for the error message.
+ * @param jobId - The Meshy task id.
  * @param abortSignal - Stops the requests.
  */
 export async function cancelMeshyTask(
   client: MeshyClient,
-  taskPath: string,
   jobId: string,
   abortSignal?: AbortSignal,
 ) {
+  const taskPath = meshyTaskPath(jobId)
   const runningError = (cause?: unknown) =>
     new Error(
       `Meshy task ${jobId} is already running and cannot be canceled`,

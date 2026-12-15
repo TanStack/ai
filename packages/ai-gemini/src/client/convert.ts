@@ -41,7 +41,12 @@ export type WithHttpHeaders<T> = Omit<T, 'sdkHttpResponse'> & {
 export type GeminiContentResponse = WithHttpHeaders<
   Omit<
     GenerateContentResponse,
-    'text' | 'data' | 'functionCalls' | 'executableCode' | 'codeExecutionResult'
+    | 'text'
+    | 'data'
+    | 'functionCalls'
+    | 'executableCode'
+    | 'codeExecutionResult'
+    | 'initialPromptTokenCount'
   >
 >
 
@@ -323,7 +328,13 @@ export function tBytes(bytes: unknown) {
   return bytes
 }
 
-function partToWire(part: Part) {
+/**
+ * `Part` plus `speechMetadata`, which the SDK 2.10.0 types do not have.
+ * Later SDK versions type it: delete this type when the SDK is upgraded.
+ */
+type WirePart = Part & { speechMetadata?: { style?: string } }
+
+function partToWire(part: WirePart) {
   const to: WireObject = pick(part, [
     'mediaResolution',
     'codeExecutionResult',
@@ -339,6 +350,7 @@ function partToWire(part: Part) {
     'toolCall',
     'toolResponse',
     'partMetadata',
+    'speechMetadata',
   ])
   if (part.fileData != null) {
     rejectVertexOnly(part.fileData, ['displayName'])

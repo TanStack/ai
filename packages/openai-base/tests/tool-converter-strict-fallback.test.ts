@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { convertFunctionToolToResponsesFormat } from '../src/adapters/responses-tool-converter'
 import { convertFunctionToolToChatCompletionsFormat } from '../src/adapters/chat-completions-tool-converter'
 import { convertFunctionToolToAdapterFormat } from '../src/tools/function-tool'
+import { warnStrictFallback } from '../src/utils/schema-converter'
 import type { Tool } from '@tanstack/ai'
 
 /** A schema fully inside OpenAI's strict Structured Outputs subset. */
@@ -55,6 +56,33 @@ const freeFormMapTool: Tool = {
   },
 }
 
+/** A fixed-property object with extra dynamic keys cannot become a pure list. */
+const hybridMapTool: Tool = {
+  name: 'store_hybrid',
+  description: 'Store fixed and dynamic labels',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      labels: {
+        type: 'object',
+        properties: { fixed: { type: 'string' } },
+        additionalProperties: { type: 'string' },
+      },
+    },
+    required: ['labels'],
+  },
+}
+
+const recordWireItem = {
+  type: 'object',
+  properties: {
+    key: { type: 'string' },
+    value: { type: 'string' },
+  },
+  required: ['key', 'value'],
+  additionalProperties: false,
+}
+
 describe('responses tool converter — strict fallback', () => {
   it('uses strict:true for strict-subset schemas', () => {
     const out = convertFunctionToolToResponsesFormat(strictSafeTool)
@@ -75,8 +103,17 @@ describe('responses tool converter — strict fallback', () => {
     expect(params.properties.user_id.format).toBe('uuid')
   })
 
-  it('falls back to strict:false without closing free-form maps', () => {
+  it('sends free-form maps as a strict key/value list', () => {
     const out = convertFunctionToolToResponsesFormat(freeFormMapTool)
+    expect(out.strict).toBe(true)
+    expect((out.parameters as any).properties.labels).toEqual({
+      type: 'array',
+      items: recordWireItem,
+    })
+  })
+
+  it('still falls back for hybrid objects with dynamic keys', () => {
+    const out = convertFunctionToolToResponsesFormat(hybridMapTool)
     expect(out.strict).toBe(false)
     expect(
       (out.parameters as any).properties.labels.additionalProperties,
@@ -98,8 +135,17 @@ describe('chat-completions tool converter — strict fallback', () => {
     expect(params.properties.site.format).toBeUndefined()
   })
 
-  it('falls back to strict:false for free-form maps', () => {
+  it('sends free-form maps as a strict key/value list', () => {
     const out = convertFunctionToolToChatCompletionsFormat(freeFormMapTool)
+    expect(out.function.strict).toBe(true)
+    expect((out.function.parameters as any).properties.labels).toEqual({
+      type: 'array',
+      items: recordWireItem,
+    })
+  })
+
+  it('still falls back for hybrid objects with dynamic keys', () => {
+    const out = convertFunctionToolToChatCompletionsFormat(hybridMapTool)
     expect(out.function.strict).toBe(false)
   })
 })
@@ -127,8 +173,48 @@ describe('function-tool adapter converter — strict fallback', () => {
     expect(params.properties.user_id.format).toBe('uuid')
   })
 
-  it('falls back to strict:false for free-form maps', () => {
+  it('sends free-form maps as a strict key/value list', () => {
+    const out = convertFunctionToolToAdapterFormat(freeFormMapTool, {
+      records: true,
+    })
+    expect(out.strict).toBe(true)
+    expect((out.parameters as any).properties.labels).toEqual({
+      type: 'array',
+      items: recordWireItem,
+    })
+  })
+
+  it('still falls back for hybrid objects with dynamic keys', () => {
+    const out = convertFunctionToolToAdapterFormat(hybridMapTool)
+    expect(out.strict).toBe(false)
+  })
+})
+
+describe('record conversion is opt-in and checked', () => {
+  // Realtime calls the shared converter with no restore step.
+  it('keeps a record open and non-strict when records are off', () => {
     const out = convertFunctionToolToAdapterFormat(freeFormMapTool)
     expect(out.strict).toBe(false)
+    expect((out.parameters as any).properties.labels.type).toBe('object')
+  })
+
+  it.each([
+    ['responses', convertFunctionToolToResponsesFormat],
+    ['chat-completions', convertFunctionToolToChatCompletionsFormat],
+  ] as const)(
+    '%s falls back when the converter ignores records',
+    (_label, convert) => {
+      const out: any = convert(freeFormMapTool, (schema) => schema)
+      expect((out.function ?? out).strict).toBe(false)
+    },
+  )
+
+  it('does not warn for a record tool that is sent strict', () => {
+    const warn = vi.fn()
+    warnStrictFallback([{ ...freeFormMapTool }, { ...hybridMapTool }], {
+      warn,
+    } as never)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]![0]).toContain(hybridMapTool.name)
   })
 })

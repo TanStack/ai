@@ -1,0 +1,55 @@
+{
+  "fixtures": [
+    {
+      "match": { "userMessage": "[gen-ui] a2ui", "sequenceIndex": 0 },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "render_ui",
+            "arguments": "{\"messages\":[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"weather-a2ui\",\"catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\",\"dataModel\":{\"city\":\"Portland\",\"temp\":\"68F\"},\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"city\",\"temp\"]},{\"id\":\"city\",\"component\":\"Text\",\"text\":{\"@path\":\"/city\"}},{\"id\":\"temp\",\"component\":\"Text\",\"text\":{\"@path\":\"/temp\"}}]}}]}"
+          }
+        ]
+      }
+    },
+    {
+      "match": { "userMessage": "[gen-ui] a2ui", "sequenceIndex": 1 },
+      "response": {
+        "content": "Rendered A2UI weather surface."
+      }
+    },
+    {
+      "match": { "userMessage": "[gen-ui] standard-ui", "sequenceIndex": 0 },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "render_ui",
+            "arguments": "{\"messages\":[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"signup-standard\",\"catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\",\"dataModel\":{\"form\":{\"name\":\"Ada\"}},\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"name\"]},{\"id\":\"name\",\"component\":\"TextField\",\"label\":\"Name\",\"value\":{\"@path\":\"/form/name\"}}]}}]}"
+          }
+        ]
+      }
+    },
+    {
+      "match": { "userMessage": "[gen-ui] standard-ui", "sequenceIndex": 1 },
+      "response": {
+        "content": "Rendered Standard UI form surface."
+      }
+    },
+    {
+      "match": { "userMessage": "[gen-ui] custom", "sequenceIndex": 0 },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "render_metric",
+            "arguments": "{\"surfaceId\":\"metric-card\",\"title\":\"Build Status\",\"value\":\"Green\"}"
+          }
+        ]
+      }
+    },
+    {
+      "match": { "userMessage": "[gen-ui] custom", "sequenceIndex": 1 },
+      "response": {
+        "content": "Rendered custom metric card."
+      }
+    }
+  ]
+}

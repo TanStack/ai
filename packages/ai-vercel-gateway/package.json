@@ -1,7 +1,7 @@
 {
   "name": "@tanstack/ai-vercel-gateway",
-  "version": "1.1.3",
-  "description": "Vercel AI Gateway adapter for TanStack AI chat, embeddings, and image generation.",
+  "version": "1.2.0",
+  "description": "Vercel AI Gateway adapter for TanStack AI chat, embeddings, images, speech, transcription, video, reranking, and decisions.",
   "author": "Tanner Linsley",
   "license": "MIT",
   "homepage": "https://tanstack.com/ai",
@@ -61,7 +61,11 @@
     "llm",
     "chat",
     "embeddings",
-    "image-generation"
+    "image-generation",
+    "text-to-speech",
+    "transcription",
+    "video-generation",
+    "reranking"
   ],
   "devDependencies": {
     "@vitest/coverage-v8": "4.1.12",

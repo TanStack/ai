@@ -167,7 +167,7 @@ export async function generationParamsFromRequest<TKind extends GenerationKind>(
   return generationParamsFromBody(kind, body)
 }
 
-export { EventType } from '@ag-ui/core'
+export { EventType, PROTOCOL_VERSION } from '@ag-ui/core'
 export type { RunAgentInput } from '@ag-ui/core'
 
 export {
@@ -365,6 +365,15 @@ export type {
   SandboxStatusContent,
   TypedActivityPart,
 } from './activity-types'
+export type {
+  GenUIAdapter,
+  GenUIClientAdapter,
+  GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
+  InferGenUISurface,
+} from './middlewares/gen-ui'
 export {
   INTERRUPT_CONTINUATION_METADATA_KEY,
   INTERRUPT_CONTINUATION_VERSION,
@@ -412,7 +421,12 @@ export type {
   RealtimeMessage,
   RealtimeMessagePart,
   RealtimeMode,
+  RealtimeRelayAdapter,
+  RealtimeConnectOptions,
+  RealtimeRelayCreateSession,
+  RealtimeSessionAnswer,
   RealtimeSessionConfig,
+  RealtimeSessionRequest,
   RealtimeStatus,
   RealtimeToken,
   RealtimeAudioPart,

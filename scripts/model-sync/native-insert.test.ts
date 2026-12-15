@@ -36,6 +36,12 @@ const ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS: Record<string, number> = {
 export const ANTHROPIC_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
   FOO.id,
 ])
+
+export const ANTHROPIC_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set(
+  [
+    FOO.id,
+  ],
+)
 `
 
 const ANTHROPIC_CONFIG = {
@@ -111,6 +117,35 @@ export const ANTHROPIC_MODEL_REASONING: Readonly<
     expect(result.endsWith(reasoning)).toBe(true)
   })
 
+  it('adds only a model with no sampling options to the rejecting set', () => {
+    const model = { hasMaxOutputTokens: true }
+    const result = applyChatModelCatalogInserts(
+      STUB,
+      {
+        ...ANTHROPIC_CONFIG,
+        samplingRejectingSetName: 'ANTHROPIC_MODELS_REJECTING_SAMPLING',
+      },
+      [
+        {
+          ...model,
+          constName: 'CLAUDE_MYTHOS_5',
+          providerOptionsEntry: 'AnthropicMaxTokensOptions',
+        },
+        {
+          ...model,
+          constName: 'CLAUDE_OPUS_4_6',
+          providerOptionsEntry: 'AnthropicSamplingOptions',
+        },
+      ],
+    )
+
+    const set = result.slice(
+      result.indexOf('ANTHROPIC_MODELS_REJECTING_SAMPLING'),
+    )
+    expect(set).toContain('  [\n  CLAUDE_MYTHOS_5.id,')
+    expect(set).not.toContain('CLAUDE_OPUS_4_6')
+  })
+
   it('leaves a -fast Anthropic model out of the combined set', () => {
     const result = applyChatModelCatalogInserts(STUB, ANTHROPIC_CONFIG, [
       {
@@ -183,5 +218,70 @@ export type OpenAIModelInputModalitiesByName = {
   [FOO.id]: FOO.supports.input,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.input,
 } satisfies AnthropicModelInputModalitiesByName`)
+  })
+
+  it('writes the tool-capabilities row into the runtime map', () => {
+    const stub = `${STUB}
+export const ANTHROPIC_MODEL_TOOLS: Readonly<
+  Record<string, ReadonlyArray<string>>
+> = {
+  [FOO.id]: FOO.supports.tools,
+} satisfies AnthropicChatModelToolCapabilitiesByName
+`
+    const result = applyChatModelCatalogInserts(stub, ANTHROPIC_CONFIG, [
+      {
+        constName: 'CLAUDE_FABLE_5_1',
+        providerOptionsEntry: 'AnthropicSamplingOptions',
+        hasMaxOutputTokens: true,
+      },
+    ])
+
+    expect(result).toContain(`> = {
+  [FOO.id]: FOO.supports.tools,
+  [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.tools,
+} satisfies AnthropicChatModelToolCapabilitiesByName`)
+  })
+
+  it('adds a reasoning model to the reasoning map', () => {
+    const stub = `export const OPENAI_CHAT_MODELS = [
+  FOO.name,
+] as const
+
+export type OpenAIModelInputModalitiesByName = {
+  [FOO.name]: typeof FOO.supports.input
+}
+
+const OPENAI_REASONING = {
+  [FOO.name]: FOO.reasoning,
+}
+`
+    const result = applyChatModelCatalogInserts(
+      stub,
+      {
+        chatArrayName: 'OPENAI_CHAT_MODELS',
+        arrayRef: '.name',
+        providerOptionsTypeName: 'OpenAIChatModelProviderOptionsByName',
+        inputModalitiesTypeName: 'OpenAIModelInputModalitiesByName',
+        reasoningMapName: 'OPENAI_REASONING',
+        providerOptionsIsMappedType: true,
+      },
+      [
+        {
+          constName: 'GPT_9',
+          providerOptionsEntry: '',
+          hasMaxOutputTokens: false,
+          reasons: true,
+        },
+        {
+          constName: 'GPT_9_MINI',
+          providerOptionsEntry: '',
+          hasMaxOutputTokens: false,
+        },
+      ],
+    )
+    expect(result).toContain(
+      '  [FOO.name]: FOO.reasoning,\n  [GPT_9.name]: GPT_9.reasoning,\n}',
+    )
+    expect(result).not.toContain('GPT_9_MINI.reasoning')
   })
 })

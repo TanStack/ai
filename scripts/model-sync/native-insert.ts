@@ -30,11 +30,13 @@ function addToArray(
   entries: Array<string>,
   arrayRef: string,
 ): string {
-  const decl = `export const ${arrayName} = `
-  const declIndex = content.indexOf(decl)
-  const afterDecl = declIndex === -1 ? -1 : declIndex + decl.length
+  // The name can have a type, as in `export const X: ReadonlySet<string> = `.
+  const decl = new RegExp(`export const ${arrayName}(?:: [^=\\n]+)? = `).exec(
+    content,
+  )
+  const afterDecl = decl ? decl.index + decl[0].length : -1
   const bracket = afterDecl === -1 ? -1 : content.indexOf('[', afterDecl)
-  if (declIndex === -1 || bracket === -1 || bracket - afterDecl > 40) {
+  if (bracket === -1 || bracket - afterDecl > 40) {
     console.warn(`  Warning: Could not find array '${arrayName}' in file`)
     return content
   }
@@ -82,6 +84,22 @@ function addToObjectMap(
   return content.replace(pattern, () => `${match[1]}\n${newEntries}${match[2]}`)
 }
 
+function addToConstMap(
+  content: string,
+  mapName: string,
+  entries: Array<string>,
+): string {
+  const pattern = new RegExp(`(\\nconst ${mapName} = \\{[\\s\\S]*?)(\\n\\})`)
+  const match = pattern.exec(content)
+  if (!match) {
+    throw new Error(`Could not find map '${mapName}'`)
+  }
+  return content.replace(
+    pattern,
+    () => `${match[1]}\n${entries.join('\n')}${match[2]}`,
+  )
+}
+
 /**
  * Append entries to the runtime map that ends with `} satisfies <typeName>`.
  * A file without that map is left as it is.
@@ -100,6 +118,8 @@ interface ChatModelInsert {
   constName: string
   providerOptionsEntry: string
   hasMaxOutputTokens: boolean
+  /** The constant has a `reasoning` field. */
+  reasons?: boolean
   /** Anthropic: add to the combined tools + output_config.format set. */
   acceptsCombinedToolsAndSchema?: boolean
 }
@@ -112,14 +132,19 @@ interface ChatModelCatalogInsertConfig {
   toolCapabilitiesTypeName?: string
   maxOutputTokensMapName?: string
   combinedToolsAndSchemaSetName?: string
+  /** Anthropic: the set of models that take no sampling options. */
+  samplingRejectingSetName?: string
+  /** The `const X = { [M.name]: M.reasoning }` map the reasoning types come from. */
+  reasoningMapName?: string
   providerOptionsIsMappedType: boolean
 }
 
 /**
  * Write a new chat model into the catalog tables the adapter types read:
  * the exported id array, provider-options map, input-modalities type map and
- * its runtime map (when the file has one), tool-capabilities map, and
- * (Anthropic) max-output-tokens object.
+ * its runtime map (when the file has one), tool-capabilities map and its
+ * runtime map (when the file has one), and (Anthropic) max-output-tokens
+ * object.
  */
 export function applyChatModelCatalogInserts(
   content: string,
@@ -172,6 +197,14 @@ export function applyChatModelCatalogInserts(
           `  [${constName}${config.arrayRef}]: typeof ${constName}.supports.tools`,
       ),
     )
+    next = addToSatisfyingMap(
+      next,
+      config.toolCapabilitiesTypeName,
+      chatModels.map(
+        ({ constName }) =>
+          `  [${constName}${config.arrayRef}]: ${constName}.supports.tools,`,
+      ),
+    )
   }
 
   if (config.combinedToolsAndSchemaSetName) {
@@ -185,6 +218,34 @@ export function applyChatModelCatalogInserts(
         combined.map(({ constName }) => constName),
         config.arrayRef,
       )
+    }
+  }
+
+  if (config.samplingRejectingSetName) {
+    // The options entry already says if the model takes sampling options.
+    const rejecting = chatModels.filter(
+      ({ providerOptionsEntry }) =>
+        !providerOptionsEntry.includes('AnthropicSamplingOptions'),
+    )
+    if (rejecting.length > 0) {
+      next = addToArray(
+        next,
+        config.samplingRejectingSetName,
+        rejecting.map(({ constName }) => constName),
+        config.arrayRef,
+      )
+    }
+  }
+
+  if (config.reasoningMapName) {
+    const reasoningEntries = chatModels
+      .filter(({ reasons }) => reasons)
+      .map(
+        ({ constName }) =>
+          `  [${constName}${config.arrayRef}]: ${constName}.reasoning,`,
+      )
+    if (reasoningEntries.length > 0) {
+      next = addToConstMap(next, config.reasoningMapName, reasoningEntries)
     }
   }
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  anthropicReasoningShape,
   formatReasoningShape,
+  openAIReasoningShape,
   reasoningShapeName,
   reasoningShapeTable,
 } from './reasoning-shapes'
@@ -43,5 +45,34 @@ describe('reasoning shapes', () => {
     expect(code).toBe(
       `const EFFORT_HIGH = { levels: { high: 'high' }, budget: false } as const`,
     )
+  })
+
+  it('reads an OpenAI shape from the efforts OpenRouter lists', () => {
+    const shape = openAIReasoningShape([
+      'max',
+      'xhigh',
+      'high',
+      'medium',
+      'low',
+      'none',
+    ])
+    expect(shape && reasoningShapeName(shape)).toBe('EFFORT_NONE_LOW_TO_MAX')
+    expect(openAIReasoningShape(undefined)).toBeUndefined()
+    expect(() => openAIReasoningShape(['turbo'])).toThrow(/turbo/)
+  })
+
+  it('reads an Anthropic shape only for a model that always reasons', () => {
+    const supported_efforts = ['max', 'xhigh', 'high', 'medium', 'low']
+    const shape = anthropicReasoningShape({
+      mandatory: true,
+      supported_efforts,
+    })
+    expect(shape && reasoningShapeName(shape)).toBe('EFFORT_LOW_TO_MAX')
+    expect(
+      anthropicReasoningShape({
+        mandatory: false,
+        supported_efforts: [...supported_efforts, 'none'],
+      }),
+    ).toBeUndefined()
   })
 })

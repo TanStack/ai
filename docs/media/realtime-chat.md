@@ -121,6 +121,9 @@ Every provider uses the same hook. Swap the token adapter on the server and the 
 | Gemini | `geminiRealtimeToken()` | `geminiRealtime()` | `GOOGLE_API_KEY` or `GEMINI_API_KEY` | WebSocket |
 | Grok | `grokRealtimeToken()` | `grokRealtime()` | `XAI_API_KEY` | WebRTC (default) or WebSocket |
 | ElevenLabs | `elevenlabsRealtimeToken()` | `elevenlabsRealtime()` | `ELEVENLABS_API_KEY` | WebSocket or WebRTC (detected by default) |
+| OpenAI GPT-Live | `openaiLiveSession()` with `realtimeSession()` | `openaiLive()` | `OPENAI_API_KEY` | WebRTC |
+
+GPT-Live has no browser token. Your server relays the connection, and the hook takes `createSession` in place of `getToken`. See [GPT-Live Voice](./live-voice).
 
 To pick the transport, pass `connectionMode` to the browser adapter, for example `openaiRealtime({ connectionMode: 'websocket' })`.
 
@@ -259,6 +262,34 @@ export function PushToTalk() {
 With `semantic`, `semanticEagerness` sets how long the model waits before it decides the user is done. `'low'` waits the longest.
 
 To change the mode without a reconnect, call `updateSession({ vadMode: 'semantic' })`.
+
+## Mute the microphone during assistant responses
+
+Set `muteMicWhileSpeaking: true` on your browser adapter to pause microphone capture during assistant responses. This option supports OpenAI and Gemini.
+
+For OpenAI:
+
+```typescript
+import { openaiRealtime } from '@tanstack/ai-openai'
+
+const adapter = openaiRealtime({ muteMicWhileSpeaking: true })
+```
+
+For Gemini:
+
+```typescript
+import { geminiRealtime } from '@tanstack/ai-gemini'
+
+const adapter = geminiRealtime({ muteMicWhileSpeaking: true })
+```
+
+Pass this adapter to `useRealtimeChat` in your voice chat setup. Use the matching server token adapter from [Providers](#providers).
+
+- **Default:** `false`. Omit the option or set it to `false` to keep microphone capture active during responses.
+- **Resume:** The mic turns back on when the assistant's audio has finished playing, or when the response is interrupted.
+- **Your controls win:** The mute does not change `startAudioCapture()` or `stopAudioCapture()`. If you stopped capture, the mic stays off after the response. With `autoCapture: false`, the mute never asks for the microphone.
+- **Interruptions:** While capture is paused, users cannot interrupt by speaking. This also helps prevent speaker audio from feeding back through the microphone.
+- **Potential cost savings:** Avoiding accidental interruptions can reduce extra responses or repeated answers. API cost savings depend on usage and provider billing, and are not guaranteed.
 
 ## Tools
 

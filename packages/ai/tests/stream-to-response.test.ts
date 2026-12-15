@@ -103,6 +103,55 @@ describe('streamToText', () => {
     ])
   })
 
+  it('leaves out the text of a child that a tool call started', async () => {
+    const chunks: Array<StreamChunk> = [
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'tool-child',
+        name: 'researcher',
+        parentToolCallId: 'call-1',
+        timestamp: 1,
+      },
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'routed-child',
+        name: 'writer',
+        timestamp: 2,
+      },
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'nested-routed-child',
+        name: 'editor',
+        parentSubagentRunId: 'routed-child',
+        timestamp: 3,
+      },
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'nested-tool-child',
+        name: 'researcher',
+        parentSubagentRunId: 'routed-child',
+        parentToolCallId: 'call-2',
+        timestamp: 4,
+      },
+      ev.textContent('Parent. '),
+      { ...ev.textContent('Tool child. '), subagentRunId: 'tool-child' },
+      { ...ev.textContent('Routed child. '), subagentRunId: 'routed-child' },
+      {
+        ...ev.textContent('Nested routed child.'),
+        subagentRunId: 'nested-routed-child',
+      },
+      {
+        ...ev.textContent('Nested tool child.'),
+        subagentRunId: 'nested-tool-child',
+      },
+    ]
+
+    const result = await streamToText(streamOf(chunks))
+
+    expect(result.text).toBe('Parent. Routed child. Nested routed child.')
+    expect(result.chunks).toEqual(chunks)
+  })
+
   it('keeps an interrupt RUN_FINISHED in chunks', async () => {
     const result = await streamToText(
       streamOf([

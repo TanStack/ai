@@ -34,6 +34,33 @@ test.describe('frontend tool from a spec-compliant AG-UI server', () => {
     })
   }
 
+  // Issue #2464: two client tools finish in one round, and the next run ends
+  // with a bare stop and no assistant message. The client must send that next
+  // run once. Before the fix, it sent the same request a second time.
+  test('sends one continuation after two tools and an empty stop', async ({
+    page,
+  }) => {
+    const posts: Array<string> = []
+    page.on('request', (request) => {
+      if (
+        request.url().includes('/api/foreign-client-tool') &&
+        request.method() === 'POST'
+      ) {
+        posts.push(request.postData() ?? '')
+      }
+    })
+
+    await page.goto('/foreign-client-tool?finish=tool_calls&emptyStop=1')
+
+    await expect(page.getByTestId('ping-outputs')).toHaveText(
+      '{"reply":"pong"},{"reply":"pong"}',
+    )
+    await expect.poll(() => posts.length).toBe(2)
+    // The duplicate request started right after the second one ended.
+    await page.waitForTimeout(1000)
+    expect(posts).toHaveLength(2)
+  })
+
   for (const finish of ['success', 'tool_calls']) {
     for (const [button, sent] of [
       ['Approve', 'ping returned {"reply":"pong"}'],

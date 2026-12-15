@@ -61,7 +61,21 @@ export const SEEDANCE_MODELS = [
     id: 'dreamina-seedance-2-5-260628',
     name: 'Seedance 2.5',
     blurb:
-      'Current multimodal flagship — up to 30s, native 1080p, audio-only references',
+      'Current multimodal flagship — up to 30s, up to 4k, audio-only references',
+    extras: {
+      generateAudio: true,
+      cameraFixed: false,
+      serviceTier: false,
+      frames: false,
+      draft: true,
+      priority: true,
+      autoDuration: true,
+    },
+  },
+  {
+    id: 'dreamina-seedance-2-5-flash-261115',
+    name: 'Seedance 2.5 Flash',
+    blurb: 'Faster 2.5 sibling — up to 30s, capped at 720p',
     extras: {
       generateAudio: true,
       cameraFixed: false,
@@ -75,7 +89,7 @@ export const SEEDANCE_MODELS = [
   {
     id: 'dreamina-seedance-2-0-260128',
     name: 'Seedance 2.0',
-    blurb: '2.0 flagship — the only Seedance model with a 4k tier',
+    blurb: '2.0 flagship — 4k tier, up to 15s',
     extras: {
       generateAudio: true,
       cameraFixed: false,

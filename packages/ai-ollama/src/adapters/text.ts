@@ -198,7 +198,16 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const send = wrapFetch ? wrapFetch(fetch) : fetch
     return createOllamaClient(
       this.clientConfig,
-      signal ? (input, init) => send(input, { ...init, signal }) : send,
+      // Keep the stream's own signal too, so its abort() still ends the request.
+      signal
+        ? (input, init) =>
+            send(input, {
+              ...init,
+              signal: init?.signal
+                ? AbortSignal.any([init.signal, signal])
+                : signal,
+            })
+        : send,
     )
   }
 
@@ -240,13 +249,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         }
         ended = true
       } finally {
-        if (signal) {
-          // chat() reuses one signal for every agent-loop step.
-          signal.removeEventListener('abort', onAbort)
-          // A consumer that stops early does not abort the request in
-          // `ollama`, and the listener is gone now, so stop it here.
-          if (!ended) response.abort()
-        }
+        // chat() reuses one signal for every agent-loop step.
+        signal?.removeEventListener('abort', onAbort)
+        // A consumer that stops early does not abort the request in `ollama`,
+        // with or without a caller signal, so stop it here.
+        if (!ended) response.abort()
       }
     } catch (error: unknown) {
       const errorPayload = toRunErrorPayload(

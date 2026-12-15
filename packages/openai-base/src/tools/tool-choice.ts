@@ -10,6 +10,26 @@ export function toChatCompletionsToolChoice(choice: CoreToolChoice) {
 }
 
 /**
+ * The shared `modelOptions.tool_choice` type is the Responses shape
+ * `{ type: 'function', name }`. Chat Completions names the function under
+ * `function`. A value that is already the Chat Completions shape is unchanged.
+ */
+export function chatCompletionsModelToolChoice(choice: unknown): unknown {
+  if (
+    !choice ||
+    typeof choice !== 'object' ||
+    !('type' in choice) ||
+    choice.type !== 'function' ||
+    !('name' in choice) ||
+    typeof choice.name !== 'string' ||
+    'function' in choice
+  ) {
+    return choice
+  }
+  return { type: 'function', function: { name: choice.name } }
+}
+
+/**
  * Maps the `chat({ toolChoice })` value to the Responses `tool_choice` wire
  * value.
  */

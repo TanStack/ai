@@ -52,6 +52,7 @@ export async function POST(request: Request) {
     adapter: openaiText('gpt-5.2'),
     messages,
     threadId,
+    reasoning: 'off',
     modelOptions: {
       temperature: 0.7,
       max_output_tokens: 1000,
@@ -94,7 +95,7 @@ The text adapter is the primary one for chat/completions:
 | Neon AI Gateway   | `@tanstack/ai-neon`              | `neonText`                                  | `NEON_AI_GATEWAY_TOKEN` + `NEON_AI_GATEWAY_BASE_URL` (branch host)                     |
 
 > **BytePlus uses two keys.** `byteplusText` / `byteplusVideo` /
-> `byteplusImage` read `ARK_API_KEY` (ModelArk, `Authorization: Bearer`), but
+> `byteplusImage` / `byteplusAudio` read `ARK_API_KEY` (ModelArk, `Authorization: Bearer`), but
 > `byteplusSpeech` / `byteplusTranscription` are a separate product and read
 > **`BYTEPLUS_VOICE_API_KEY`** (Seed Speech, `X-Api-Key`). Ark keys are also
 > region-isolated — the default base URL is the ap-southeast endpoint.
@@ -279,6 +280,7 @@ chat({
   adapter: openaiText('gpt-5.2'),
   messages,
   threadId: 'thread-1',
+  reasoning: 'off',
   modelOptions: { temperature: 0.7, top_p: 0.9, max_output_tokens: 1000 },
 })
 
@@ -459,6 +461,12 @@ Pass `api: 'responses'` to target the OpenAI **Responses** API instead of Chat
 Completions (only for the rare compatible provider that implements it, e.g.
 Azure OpenAI); the default is `'chat-completions'`, which is what nearly all
 compatible providers speak.
+
+For a model that thinks and calls tools (DeepSeek reasoner, local llama.cpp
+models), set `replayReasoningAs: 'reasoning_content'` (or the field your
+provider reads) on `openaiCompatible` / `openaiCompatibleText`. Each assistant
+message then goes back with its thinking text on that field. It is off by
+default, and Chat Completions only.
 
 > Verify the provider's current `baseURL` and model ids against its live docs —
 > they drift. See `docs/adapters/openai-compatible.md` for the full provider table.

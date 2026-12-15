@@ -12,7 +12,7 @@ name: AI review
 # runs only in the Docker sandbox, which gets XAI_API_KEY and no GitHub token.
 on: # zizmor: ignore[dangerous-triggers] The host uses no artifacts and runs no PR files.
   workflow_run:
-    workflows: ['AI review signal']
+    workflows: ["AI review signal"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -57,7 +57,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup Tools
-        uses: TanStack/config/.github/setup@190f659075ff0845850e330883eb26d7ffd0671f # main
+        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Build packages
         run: pnpm exec nx run-many -t build -p @tanstack/ai-grok-build @tanstack/ai-sandbox-docker
       - name: Guard review

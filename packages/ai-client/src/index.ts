@@ -14,6 +14,16 @@ export type {
 } from './interrupt-manager'
 export { createMcpAppBridge } from './mcp-app-bridge'
 export type { McpAppBridge, CreateMcpAppBridgeOptions } from './mcp-app-bridge'
+export { genUiSurfaces, type GenUiSurfacesOptions } from './gen-ui'
+export type {
+  GenUIAdapter,
+  GenUIClientAdapter,
+  GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
+  InferGenUISurface,
+} from '@tanstack/ai/client'
 export {
   getWebMCPTools,
   registerWebMCPTools,
@@ -161,6 +171,7 @@ export type {
   RunFinishedOutcome,
 } from '@tanstack/ai/client'
 export type {
+  RealtimeClientBaseOptions,
   RealtimeClientOptions,
   RealtimeClientState,
   RealtimeStateChangeCallback,
@@ -176,6 +187,7 @@ export {
   webSocket,
   StreamTruncatedError,
   DurableStreamIncompleteError,
+  StreamHttpError,
   StreamReconnectLimitError,
   createReconnectTracker,
   type ReconnectTracker,

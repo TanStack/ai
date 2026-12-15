@@ -47,8 +47,8 @@ export interface MistralClient {
 }
 
 /**
- * The part of the SDK `RequestOptions` that the adapters pass. Same as the
- * SDK: a signal replaces the default timeout.
+ * The part of the SDK `RequestOptions` that the adapters pass. A caller
+ * signal is combined with the timeout. It does not replace it.
  */
 export interface MistralRequestOptions {
   signal?: AbortSignal | null
@@ -483,14 +483,17 @@ export function createMistralClient(
       const isBearer = apiKey.slice(0, 7).toLowerCase() === 'bearer '
       headers.set('Authorization', isBearer ? apiKey : `Bearer ${apiKey}`)
     }
+    const callerSignal =
+      requestOptions?.signal ?? requestOptions?.fetchOptions?.signal
     const init: RequestInit = {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
       signal:
-        requestOptions?.signal ??
-        requestOptions?.fetchOptions?.signal ??
-        (timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined),
+        callerSignal && timeoutMs > 0
+          ? AbortSignal.any([callerSignal, AbortSignal.timeout(timeoutMs)])
+          : (callerSignal ??
+            (timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined)),
     }
     const send =
       fetcher ??

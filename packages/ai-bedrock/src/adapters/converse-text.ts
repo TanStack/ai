@@ -4,7 +4,10 @@ import {
   convertSchemaToJsonSchema,
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
-import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
+import {
+  toRunErrorDetails,
+  toRunErrorPayload,
+} from '@tanstack/ai/adapter-internals'
 import { importOptionalPeer, resolveBedrockAuth } from '../utils/auth'
 import {
   toConverseMessages,
@@ -299,6 +302,7 @@ export class BedrockConverseTextAdapter<
           threadId: options.threadId,
           parentRunId: options.parentRunId,
           model: options.model,
+          signal: options.request?.signal,
         },
       )) {
         yield chunk.type === EventType.RUN_STARTED ||
@@ -324,6 +328,7 @@ export class BedrockConverseTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(errorPayload.code !== undefined && { code: errorPayload.code }),
+        ...converseRunErrorDetails(error),
         error: {
           message: errorPayload.message,
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
@@ -407,7 +412,8 @@ export class BedrockConverseTextAdapter<
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
     let accumulatedRaw = ''
-    let finishReason: 'stop' | 'length' | 'content_filter' = 'stop'
+    // Set only by `messageStop`, so `undefined` means the stream was cut off.
+    let finishReason: 'stop' | 'length' | 'content_filter' | undefined
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
@@ -520,6 +526,26 @@ export class BedrockConverseTextAdapter<
           model: chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (finishReason === undefined) {
+        // An abort also ends the stream early, but that is not an error.
+        if (chatOptions.request?.signal?.aborted) {
+          return
+        }
+        const message = `${this.name}.structuredOutputStream: Converse stream ended without messageStop`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId,
+          model: chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: 'incomplete-stream',
+          error: { message, code: 'incomplete-stream' },
+          ...(usage && { usage }),
+        }
+        return
       }
 
       // Same truncation check as `structuredOutput()`: report the token limit
@@ -638,6 +664,7 @@ export class BedrockConverseTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(errorPayload.code !== undefined && { code: errorPayload.code }),
+        ...converseRunErrorDetails(error),
         error: {
           message: errorPayload.message,
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
@@ -778,6 +805,29 @@ function converseRunErrorPayload(
   return !throttled && CONTEXT_OVERFLOW_MESSAGE.test(payload.message)
     ? { ...payload, code: CONTEXT_OVERFLOW_CODE }
     : payload
+}
+
+/**
+ * The `errorType`, `status` and `requestId` of a failed Converse call. An
+ * AWS SDK service exception keeps its type in `name` and the HTTP status and
+ * request id in `$metadata`, which `toRunErrorDetails` does not read, so they
+ * are mapped to the fields it reads. Only an error the SDK
+ * marked with a `$fault` side is read.
+ */
+function converseRunErrorDetails(
+  error: unknown,
+): ReturnType<typeof toRunErrorDetails> {
+  if (!(error instanceof Error)) return {}
+  const { $fault, $metadata } = error as Error & {
+    $fault?: unknown
+    $metadata?: { httpStatusCode?: unknown; requestId?: unknown }
+  }
+  if ($fault !== 'client' && $fault !== 'server') return {}
+  return toRunErrorDetails({
+    type: error.name,
+    requestID: $metadata?.requestId,
+    status: $metadata?.httpStatusCode,
+  })
 }
 
 function convertTools(tools: Array<Tool>): Array<ConverseToolInput> {

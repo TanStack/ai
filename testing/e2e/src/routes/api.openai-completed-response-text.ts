@@ -6,8 +6,14 @@ import { z } from 'zod'
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 const FINAL_TEXT = 'Recovered from response.completed'
 
+interface DelayedBody {
+  close?: () => void
+  cancelled: boolean
+}
+
 function makeCompletionOnlyResponsesStream(
   missingStructuredTerminal = false,
+  delayedBody?: DelayedBody,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   const responseId = 'resp_completion_only'
@@ -69,7 +75,16 @@ function makeCompletionOnlyResponsesStream(
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
       }
       controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+      if (delayedBody) {
+        delayedBody.close = () => {
+          if (!delayedBody.cancelled) controller.close()
+        }
+        return
+      }
       controller.close()
+    },
+    cancel() {
+      if (delayedBody) delayedBody.cancelled = true
     },
   })
 }
@@ -78,13 +93,18 @@ export const Route = createFileRoute('/api/openai-completed-response-text')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const scenario = new URL(request.url).searchParams.get('scenario')
         const missingStructuredTerminal =
-          new URL(request.url).searchParams.get('scenario') ===
-          'structured-missing-terminal'
+          scenario === 'structured-missing-terminal'
+        const delayedBody: DelayedBody | undefined =
+          scenario === 'delayed-close' ? { cancelled: false } : undefined
         const adapter = createOpenaiChat('gpt-5.2', DUMMY_KEY, {
           fetch: async () =>
             new Response(
-              makeCompletionOnlyResponsesStream(missingStructuredTerminal),
+              makeCompletionOnlyResponsesStream(
+                missingStructuredTerminal,
+                delayedBody,
+              ),
               {
                 status: 200,
                 headers: { 'Content-Type': 'text/event-stream' },
@@ -129,7 +149,10 @@ export const Route = createFileRoute('/api/openai-completed-response-text')({
           stream: false,
         })
 
-        return Response.json({ text })
+        delayedBody?.close?.()
+        return Response.json(
+          delayedBody ? { text, cancelled: delayedBody.cancelled } : { text },
+        )
       },
     },
   },

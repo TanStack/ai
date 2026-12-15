@@ -77,6 +77,8 @@ export interface PendingWait extends Wait {
   secret?: true
   /** A page the user must open before they answer. Show the link. */
   url?: string
+  /** The tool call whose `step.ask` asks the question, when a tool call does. */
+  toolCallId?: string
 }
 
 /** A wait, or an interrupt that is one. */
@@ -359,7 +361,7 @@ export function snapshotWaits({
           : {}),
       }
     }),
-    ...openWaits(waits).map(({ wait, secret, url }) => {
+    ...openWaits(waits).map(({ wait, secret, url, toolCallId }) => {
       const opened = records?.get(wait.waitId)
       return {
         ...wait,
@@ -368,6 +370,7 @@ export function snapshotWaits({
           : {}),
         ...(secret ? { secret: true as const } : {}),
         ...(url ? { url } : {}),
+        ...(toolCallId !== undefined ? { toolCallId } : {}),
       }
     }),
   ]

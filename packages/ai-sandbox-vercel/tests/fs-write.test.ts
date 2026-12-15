@@ -35,10 +35,13 @@ describe('VercelHandle.fs.write', () => {
 
     expect(runCommand).not.toHaveBeenCalled()
     expect(writeFiles).toHaveBeenCalledTimes(1)
-    expect(writeFiles).toHaveBeenCalledWith(
-      [{ path: '/vercel/sandbox/big.bin', content: payload }],
-      { signal: undefined },
-    )
+    // Compare the payload with `toBe`. `toHaveBeenCalledWith` compares the
+    // 1 MiB array one byte at a time, which timed out on a busy CI runner.
+    const [files, options] = writeFiles.mock.calls[0]!
+    expect(files).toHaveLength(1)
+    expect(files[0]?.path).toBe('/vercel/sandbox/big.bin')
+    expect(files[0]?.content).toBe(payload)
+    expect(options).toEqual({ signal: undefined })
   })
 
   it('resolves a relative path against the workdir', async () => {

@@ -233,11 +233,19 @@ export type {
   MCPRequestMeta,
   MCPRequestMetaInput,
   ChatMCPOptions,
+  ChatMCPAttachResources,
+  ChatMCPPrompt,
+  ChatMCPPromptRef,
+  ChatMCPResolvedContext,
   MCPConnectionPolicy,
+  McpResourceReadResult,
 } from './activities/chat/mcp/types'
 
 // MCP error classes (value exports — usable with instanceof)
-export { MCPDuplicateToolNameError } from './activities/chat/mcp/manager'
+export {
+  MCPDuplicateToolNameError,
+  mergeMcpContextIntoMessages,
+} from './activities/chat/mcp/manager'
 export { DuplicateToolNameError } from './activities/chat/tools/unique-tool-names'
 export { SkillLimitError } from './utilities/errors'
 export type { SkillLimitErrorInit } from './utilities/errors'
@@ -340,6 +348,7 @@ export type {
   AfterToolCallInfo,
   IterationInfo,
   ToolPhaseCompleteInfo,
+  SubagentUsageInfo,
   UsageInfo,
   FinishInfo,
   AbortInfo,
@@ -468,6 +477,21 @@ export type {
   LogRecord,
   LogRecordsWriter,
 } from './activities/chat/middleware/index'
+export {
+  genUI,
+  defineGenUIAdapter,
+  type GenUIAdapter,
+  type GenUIClientAdapter,
+  type GenUIMessageLike,
+  type GenUIOptions,
+  type GenUIServerAdapter,
+  type GenUIServerSession,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
+  type GenUIToolConfig,
+  type InferGenUISurface,
+} from './middlewares/gen-ui'
 // A persistence store gives the agent tools the stored children.
 export {
   LoadChildCapability,
@@ -589,11 +613,22 @@ export { normalizeSystemPrompts } from './system-prompts'
 export { detectImageMimeType } from './utils'
 
 // Realtime
-export { realtimeToken, createRealtimeEventEmitter } from './realtime/index'
+export {
+  realtimeToken,
+  realtimeSession,
+  createRealtimeEventEmitter,
+} from './realtime/index'
 export type {
   RealtimeToken,
   RealtimeTokenAdapter,
   RealtimeTokenOptions,
+  RealtimeSessionRequest,
+  RealtimeSessionAnswer,
+  RealtimeSessionAdapter,
+  RealtimeSessionOptions,
+  RealtimeRelayCreateSession,
+  RealtimeRelayAdapter,
+  RealtimeConnectOptions,
   RealtimeSessionConfig,
   RealtimeToolConfig,
   VADConfig,

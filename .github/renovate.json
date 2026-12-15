@@ -14,6 +14,7 @@
   "ignorePresets": [":ignoreModulesAndTests"],
   "labels": ["dependencies"],
   "rangeStrategy": "bump",
+  "platformAutomerge": false,
   "minimumReleaseAge": "1 day",
   "ignoreDeps": [
     "@types/node",
