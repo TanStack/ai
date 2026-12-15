@@ -18,9 +18,7 @@ test('renders a canonical Tier N graph in the host renderer', async ({
   await expect(
     page.getByText('Choose the best plan for your deployment scale:'),
   ).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'Select Pro' }),
-  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Select Pro' })).toBeVisible()
   // The surface meta shows the fixture's graph id.
   await expect(page.getByText(/g_compare_plans_01/)).toBeVisible()
 })
