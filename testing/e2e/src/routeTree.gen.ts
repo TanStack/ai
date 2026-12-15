@@ -244,6 +244,7 @@ import { Route as ApiReasoningWireRouteImport } from './routes/api.reasoning-wir
 import { Route as ApiResponsesAnswerItemsWireRouteImport } from './routes/api.responses-answer-items-wire'
 import { Route as ApiResponsesCommentaryStructuredOutputRouteImport } from './routes/api.responses-commentary-structured-output'
 import { Route as ApiResponsesIncompleteRouteImport } from './routes/api.responses-incomplete'
+import { Route as ApiResponsesVerbosityWireRouteImport } from './routes/api.responses-verbosity-wire'
 import { Route as ApiRetryAfterRouteImport } from './routes/api.retry-after'
 import { Route as ApiSandboxBridgeActivityRouteImport } from './routes/api.sandbox-bridge-activity'
 import { Route as ApiSandboxDurabilityRouteImport } from './routes/api.sandbox-durability'
@@ -1530,6 +1531,12 @@ const ApiResponsesIncompleteRoute = ApiResponsesIncompleteRouteImport.update({
   path: '/api/responses-incomplete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResponsesVerbosityWireRoute =
+  ApiResponsesVerbosityWireRouteImport.update({
+    id: '/api/responses-verbosity-wire',
+    path: '/api/responses-verbosity-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiRetryAfterRoute = ApiRetryAfterRouteImport.update({
   id: '/api/retry-after',
   path: '/api/retry-after',
@@ -1976,6 +1983,7 @@ export interface FileRoutesByFullPath {
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
+  '/api/responses-verbosity-wire': typeof ApiResponsesVerbosityWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
@@ -2253,6 +2261,7 @@ export interface FileRoutesByTo {
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
+  '/api/responses-verbosity-wire': typeof ApiResponsesVerbosityWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
@@ -2531,6 +2540,7 @@ export interface FileRoutesById {
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
+  '/api/responses-verbosity-wire': typeof ApiResponsesVerbosityWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
@@ -2810,6 +2820,7 @@ export interface FileRouteTypes {
     | '/api/responses-answer-items-wire'
     | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
+    | '/api/responses-verbosity-wire'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
@@ -3087,6 +3098,7 @@ export interface FileRouteTypes {
     | '/api/responses-answer-items-wire'
     | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
+    | '/api/responses-verbosity-wire'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
@@ -3364,6 +3376,7 @@ export interface FileRouteTypes {
     | '/api/responses-answer-items-wire'
     | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
+    | '/api/responses-verbosity-wire'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
@@ -3642,6 +3655,7 @@ export interface RootRouteChildren {
   ApiResponsesAnswerItemsWireRoute: typeof ApiResponsesAnswerItemsWireRoute
   ApiResponsesCommentaryStructuredOutputRoute: typeof ApiResponsesCommentaryStructuredOutputRoute
   ApiResponsesIncompleteRoute: typeof ApiResponsesIncompleteRoute
+  ApiResponsesVerbosityWireRoute: typeof ApiResponsesVerbosityWireRoute
   ApiRetryAfterRoute: typeof ApiRetryAfterRoute
   ApiSandboxBridgeActivityRoute: typeof ApiSandboxBridgeActivityRoute
   ApiSandboxDurabilityRoute: typeof ApiSandboxDurabilityRoute
@@ -5327,6 +5341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiResponsesIncompleteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/responses-verbosity-wire': {
+      id: '/api/responses-verbosity-wire'
+      path: '/api/responses-verbosity-wire'
+      fullPath: '/api/responses-verbosity-wire'
+      preLoaderRoute: typeof ApiResponsesVerbosityWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/retry-after': {
       id: '/api/retry-after'
       path: '/api/retry-after'
@@ -5918,6 +5939,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiResponsesCommentaryStructuredOutputRoute:
     ApiResponsesCommentaryStructuredOutputRoute,
   ApiResponsesIncompleteRoute: ApiResponsesIncompleteRoute,
+  ApiResponsesVerbosityWireRoute: ApiResponsesVerbosityWireRoute,
   ApiRetryAfterRoute: ApiRetryAfterRoute,
   ApiSandboxBridgeActivityRoute: ApiSandboxBridgeActivityRoute,
   ApiSandboxDurabilityRoute: ApiSandboxDurabilityRoute,
