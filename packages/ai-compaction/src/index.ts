@@ -1166,18 +1166,23 @@ export function withCompaction(
       let workingMessages = inputMessages
       let reusedCheckpoint = false
 
-      if (metadata && inputMessages === messages) {
+      // The checkpoint is of the list this call compacts, also when an
+      // earlier middleware made it provider-only. The hash of its prefix
+      // tells whether the next call can reuse it.
+      if (metadata) {
         const stored = await metadata.get(CHECKPOINT_NAMESPACE, ctx.threadId)
         if (
           isCompactionCheckpoint(stored) &&
           stored.strategyKey === checkpointKey &&
-          stored.sourceMessageCount <= messages.length &&
+          stored.sourceMessageCount <= inputMessages.length &&
           stored.sourceHash ===
-            (await hashMessages(messages.slice(0, stored.sourceMessageCount)))
+            (await hashMessages(
+              inputMessages.slice(0, stored.sourceMessageCount),
+            ))
         ) {
           workingMessages = [
             ...stored.compactedMessages,
-            ...messages.slice(stored.sourceMessageCount),
+            ...inputMessages.slice(stored.sourceMessageCount),
           ]
           reusedCheckpoint = true
         }
@@ -1239,11 +1244,11 @@ export function withCompaction(
               }),
             ])
           }
-        } else if (!error && metadata && inputMessages === messages) {
+        } else if (!error && metadata) {
           const checkpoint: CompactionCheckpoint = {
             schemaVersion: 1,
-            sourceMessageCount: messages.length,
-            sourceHash: await hashMessages(messages),
+            sourceMessageCount: inputMessages.length,
+            sourceHash: await hashMessages(inputMessages),
             strategyKey: checkpointKey,
             compactedMessages: next,
           }

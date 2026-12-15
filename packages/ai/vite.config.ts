@@ -43,6 +43,11 @@ export default mergeConfig(
     ],
     srcDir: './src',
     exclude: ['./src/**/*.test.ts'],
+    beforeWriteDeclarationFile: (_, content) =>
+      content.replace(
+        /(\bimport\(\s*)(['"])(\.|\.\.(?:\/\.\.)*)(?=\2\s*\))/g,
+        '$1$2$3/index.js',
+      ),
     cjs: false,
   }),
 )
