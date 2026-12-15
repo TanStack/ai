@@ -255,6 +255,9 @@ export function useChat<
   const interruptErrors = computed(
     () => snapshot.value.interruptState.interruptErrors,
   )
+  const hasPendingInterrupts = computed(
+    () => snapshot.value.interruptState.hasPendingInterrupts,
+  )
   const resuming = computed(() => snapshot.value.interruptState.resuming)
 
   const resolveInterrupts = (
@@ -353,6 +356,7 @@ export function useChat<
     runId: pick('runId'),
     interrupts: readonly(interrupts),
     interruptErrors: readonly(interruptErrors),
+    hasPendingInterrupts: readonly(hasPendingInterrupts),
     resuming: readonly(resuming),
     resolveInterrupts,
     cancelInterrupts,

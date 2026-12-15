@@ -835,6 +835,8 @@ export interface TanStackRunMetadata {
   errorType?: string
   /** On a `RUN_ERROR`. See `RunErrorEvent.requestId`. */
   requestId?: string
+  /** On a `RUN_ERROR`. See `RunErrorEvent.status`. */
+  status?: number
   state?: ToolOutputState
   /** Parsed `TOOL_CALL_END` input. Spec `TOOL_CALL_END` has no top-level `input`. */
   input?: unknown
@@ -1528,6 +1530,8 @@ export interface TextOptions<
   /**
    * How the server tools of one model turn run. `'parallel'` (the default)
    * starts them together, and `'sequential'` runs them one at a time.
+   * With `'sequential'`, a call that waits holds the later calls of that
+   * turn until it finishes.
    */
   toolExecution?: 'parallel' | 'sequential'
   /**
@@ -1847,13 +1851,15 @@ export interface RunErrorEvent extends Pick<
   /**
    * How long the provider asks you to wait before a retry, in milliseconds.
    * Adapters read it from the `retry-after-ms` or `retry-after` header.
-   * `chat()` moves it to `metadata.tanstack.retryAfterMs`.
+   * `chat()` moves it to `metadata.tanstack.retryAfterMs`. A rejected
+   * `chat({ stream: false })` or `chat({ outputSchema })` copies it onto
+   * the thrown error.
    */
   retryAfterMs?: number
   /**
    * The provider's error type, for example `overloaded_error` or
-   * `rate_limit_exceeded`. `code` stays the HTTP status. A string of at most
-   * 128 characters. `chat()` moves it to `metadata.tanstack.errorType`.
+   * `rate_limit_exceeded`. A string of at most 128 characters.
+   * `chat()` moves it to `metadata.tanstack.errorType`.
    */
   errorType?: string
   /**
@@ -1862,6 +1868,14 @@ export interface RunErrorEvent extends Pick<
    * `chat()` moves it to `metadata.tanstack.requestId`.
    */
   requestId?: string
+  /**
+   * HTTP status of the provider response, for example `429`, when the SDK
+   * error has a numeric `status`. `code` is the provider code when the body
+   * has one, and the status only when it does not. `chat()` moves this to
+   * `metadata.tanstack.status`. A rejected `chat({ stream: false })` or
+   * `chat({ outputSchema })` copies it onto the thrown error.
+   */
+  status?: number
   metadata?: { tanstack?: TanStackRunMetadata } & Record<string, any>
 }
 
@@ -2082,6 +2096,18 @@ export interface SessionIdEvent extends CustomEvent {
   name: `${string}.session-id`
   value: { sessionId: string }
 }
+/**
+ * A message Claude Code added to the conversation itself (`isSynthetic` in its
+ * stream), such as the body of a Skill the model loaded, which comes after the
+ * Skill call's TOOL_CALL_RESULT. It names no tool call. `content` is the
+ * message content as the CLI sent it.
+ */
+export interface ClaudeCodeSyntheticMessageEvent extends CustomEvent {
+  name: 'claude-code.synthetic-message'
+  value: {
+    content: string | Array<{ type: string; [key: string]: unknown }>
+  }
+}
 
 // ── Code-mode events ────────────────────────────────────────────────────────
 export interface CodeModeExecutionStartedEvent extends CustomEvent {
@@ -2143,6 +2169,7 @@ export type KnownCustomEvent =
   | SandboxResumedEvent
   | FileChangedEvent
   | SessionIdEvent
+  | ClaudeCodeSyntheticMessageEvent
   | CodeModeExecutionStartedEvent
   | CodeModeConsoleEvent
   | CodeModeExternalCallEvent
@@ -2948,6 +2975,7 @@ export type Model3dFormat =
  * - `'animation'`: an animated version of the mesh.
  * - `'texture'`: a texture image for the mesh.
  * - `'part'`: one part of a mesh that the provider split into parts.
+ * - `'low-poly'`: a low-poly copy of the mesh, made in the same job.
  *
  * @experimental 3D model generation is experimental and may change.
  */
@@ -2958,6 +2986,7 @@ export type Model3dFileRole =
   | 'animation'
   | 'texture'
   | 'part'
+  | 'low-poly'
 
 /**
  * Metadata for a {@link Model3dPart} in a media prompt.

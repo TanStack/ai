@@ -23,6 +23,7 @@ import {
   CONTROL_OPS,
   hasFinalAnswer,
   inputMessageId,
+  liveOnlyNote,
   loggedExtras,
   notifyListeners,
   offeredInputRecord,
@@ -733,18 +734,36 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
     decided: TurnOverrides | undefined,
   ) {
     const named = this.writer.state.thread.turnOverrides.get(inputId)
-    if (named?.liveOnly) {
-      this.warnSession(
-        'harness:overrides',
-        `The turn of input ${inputId} runs again without its ${named.liveOnly.join(' and ')}: the log keeps only JSON options. Name the model with overrides.model to keep it.`,
-      )
-    }
+    const note = liveOnlyNote(inputId, named)
+    if (note) this.warnSession('harness:overrides', note)
     const logged = named ? loggedExtras(named) : {}
     const hasOverrides = decided !== undefined || logged.overrides !== undefined
     return {
       ...logged,
       ...(hasOverrides
         ? { overrides: { ...logged.overrides, ...decided } }
+        : {}),
+    }
+  }
+
+  /** Merges the stopped turn's overrides under any recovery decision overrides. */
+  protected resolveInterruptedExtras(
+    inputId: string,
+    decided: TurnOverrides | undefined,
+  ) {
+    const note = liveOnlyNote(inputId, this.interrupted?.overrides)
+    if (note) this.warnSession('harness:overrides', note)
+    const base = this.interrupted?.overrides
+      ? loggedExtras(this.interrupted.overrides)
+      : {}
+    const recovered = this.recoveredExtras(inputId, decided)
+    const hasOverrides =
+      base.overrides !== undefined || recovered.overrides !== undefined
+    return {
+      ...base,
+      ...recovered,
+      ...(hasOverrides
+        ? { overrides: { ...base.overrides, ...recovered.overrides } }
         : {}),
     }
   }
@@ -776,6 +795,99 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       decision,
     })
     return answer ?? decision
+  }
+
+  /**
+   * Settle an interrupted input during recovery and close any open run and
+   * operation on the event feed so followers see the terminal lifecycle.
+   */
+  private async settleRecoveredOperation(
+    writer: LogWriter,
+    operationId: string | undefined,
+    outcome: SettlementOutcome,
+    settleFn: () => Promise<void>,
+  ): Promise<void> {
+    if (!operationId) {
+      await settleFn()
+      return
+    }
+    let hasRunStarted = false
+    let hasRunEnded = false
+    let hasOpStarted = false
+    let hasOpFinished = false
+    let runId = operationId
+    let threadId = this.threadId
+    const from = this.runStart(operationId) ?? '0'
+    for await (const { event } of writer.read({
+      from: String(from),
+      filter: (entry) => entry.operationId === operationId,
+      until: () => true,
+    })) {
+      if ('subagentRunId' in event && event.subagentRunId) continue
+      if (event.type === EventType.RUN_STARTED) {
+        hasRunStarted = true
+        hasRunEnded = false
+        if (event.runId) runId = event.runId
+        if (event.threadId) threadId = event.threadId
+      } else if (event.type === EventType.RUN_ERROR) {
+        hasRunEnded = true
+      } else if (event.type === EventType.RUN_FINISHED) {
+        hasRunEnded =
+          event.outcome?.type === 'interrupt' ||
+          event.metadata?.tanstack?.finishReason !== 'tool_calls' ||
+          event.metadata.tanstack.loopStopped === true
+      } else if (event.type === EventType.CUSTOM) {
+        if (event.name === HARNESS_EVENTS.operationStarted) {
+          hasOpStarted = true
+        } else if (event.name === HARNESS_EVENTS.operationFinished) {
+          hasOpFinished = true
+        }
+      }
+    }
+    if (hasRunStarted && !hasRunEnded) {
+      if (outcome.outcome === 'failed') {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_ERROR,
+          runId,
+          threadId,
+          message: outcome.error?.message ?? 'The operation failed.',
+          ...(outcome.error?.code ? { code: outcome.error.code } : {}),
+          timestamp: Date.now(),
+        })
+      } else if (outcome.outcome === 'aborted') {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          outcome: { type: 'cancelled' },
+          timestamp: Date.now(),
+        })
+      } else {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          outcome: { type: 'success' },
+          timestamp: Date.now(),
+        })
+      }
+    }
+    await settleFn()
+    if (hasOpStarted && !hasOpFinished) {
+      const status =
+        outcome.outcome === 'completed'
+          ? 'completed'
+          : outcome.outcome === 'aborted'
+            ? 'cancelled'
+            : 'failed'
+      this.feed.publish(
+        operationId,
+        customEvent(HARNESS_EVENTS.operationFinished, {
+          operationId,
+          status,
+        }),
+      )
+    }
   }
 
   /**
@@ -1161,7 +1273,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }
@@ -1365,7 +1477,9 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       )
       if (decision.action === 'settle') {
         const { action: _action, ...outcome } = decision
-        await ended(outcome)
+        await this.settleRecoveredOperation(writer, operationId, outcome, () =>
+          ended(outcome),
+        )
         continue
       }
       if (input.input.op === 'resolve') {
@@ -1460,7 +1574,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }
@@ -1495,11 +1609,14 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
               ? { thinking: partial.thinking }
               : {}),
           },
+          // Like the note of a live 'continue' retry, its flag lets a UI
+          // hide it.
           ...notes.map(
             (content): ModelMessage => ({
               id: createMessageId(),
               role: 'user',
               content,
+              metadata: { tanstack: { synthetic: true } },
             }),
           ),
         ])

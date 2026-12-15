@@ -43,6 +43,7 @@ import {
   resetCut,
   contextPromptCall,
   ephemeralCall,
+  namedOverrides,
   turnEphemeral,
   acceptedKinds,
   TIMEOUT_REASON,
@@ -680,9 +681,13 @@ export abstract class SessionTurn<
     let text = ''
     /** The turn text that the transcript has, before the current call. */
     let textBefore = ''
-    /** A run and a text message of the stream that did not end yet. */
-    let isRunOpen = false
+    /** A text message of the stream that did not end yet. */
     let openMessageId: string | undefined
+    /**
+     * The turn's run sent its terminal event: a RUN_ERROR, or a RUN_FINISHED
+     * that does not hand over to tool calls.
+     */
+    let hasRunEnded = false
     let interrupts: Array<Interrupt> | undefined
     let failure: string | undefined
     /** The last RUN_FINISHED says the agent loop stopped the model. */
@@ -1145,6 +1150,30 @@ export abstract class SessionTurn<
         let streamed = false
         let runError: ModelErrorContext['error'] | undefined
         let heldError: StreamChunk | undefined
+        let heldFinish:
+          | Extract<StreamChunk, { type: 'RUN_FINISHED' }>
+          | undefined
+        const flushHeldFinish = (asHandoff: boolean) => {
+          if (!heldFinish) return
+          const finish = heldFinish
+          heldFinish = undefined
+          if (asHandoff) {
+            operation.publish({
+              ...finish,
+              metadata: {
+                ...finish.metadata,
+                tanstack: {
+                  ...finish.metadata?.tanstack,
+                  finishReason: 'tool_calls',
+                },
+              },
+            })
+            hasRunEnded = false
+          } else {
+            operation.publish(finish)
+            hasRunEnded = true
+          }
+        }
         structured = undefined
         structuredError = undefined
         try {
@@ -1389,6 +1418,7 @@ export abstract class SessionTurn<
               const handoff = handoffs?.take()
               // Pending before a client sees RUN_FINISHED, so a resolve sent
               // at once is accepted.
+              const named = namedOverrides(turn)
               await this.keepInterrupted(operation, {
                 runId: operation.id,
                 interrupts,
@@ -1398,6 +1428,7 @@ export abstract class SessionTurn<
                 ...(turn.context !== undefined
                   ? { context: turn.context }
                   : {}),
+                ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
               })
             }
             if (
@@ -1413,6 +1444,18 @@ export abstract class SessionTurn<
                 ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
               }
               heldError = chunk
+              continue
+            }
+            if (
+              !('subagentRunId' in chunk && chunk.subagentRunId) &&
+              chunk.type === EventType.RUN_FINISHED &&
+              !chunk.outcome &&
+              chunk.metadata?.tanstack?.finishReason !== 'tool_calls' &&
+              chunk.metadata?.tanstack?.loopStopped !== true
+            ) {
+              // Held until we know whether a handoff, late-join steer, or
+              // beforeFinish hook will continue the turn on the same runId.
+              heldFinish = chunk
               continue
             }
             operation.publish(chunk)
@@ -1435,18 +1478,19 @@ export abstract class SessionTurn<
               ) {
                 structured = chunk.value.object
               }
-              if (chunk.type === EventType.RUN_STARTED) isRunOpen = true
-              if (
-                chunk.type === EventType.RUN_FINISHED ||
-                chunk.type === EventType.RUN_ERROR
-              ) {
-                isRunOpen = false
-              }
               if (
                 chunk.type === EventType.RUN_FINISHED &&
                 chunk.metadata?.tanstack?.loopStopped === true
               ) {
                 loopStopped = true
+              }
+              if (chunk.type === EventType.RUN_STARTED) hasRunEnded = false
+              if (chunk.type === EventType.RUN_ERROR) hasRunEnded = true
+              if (chunk.type === EventType.RUN_FINISHED) {
+                hasRunEnded =
+                  chunk.outcome?.type === 'interrupt' ||
+                  chunk.metadata?.tanstack?.finishReason !== 'tool_calls' ||
+                  chunk.metadata.tanstack.loopStopped === true
               }
               if (
                 chunk.type === EventType.TEXT_MESSAGE_CONTENT ||
@@ -1648,7 +1692,10 @@ export abstract class SessionTurn<
           failure !== undefined ||
           (interrupts?.length ?? 0) > 0 ||
           signal.aborted
-        if (isFinished) break
+        if (isFinished) {
+          flushHeldFinish(false)
+          break
+        }
         const handoff = handoffs?.take()
         const target = handoff?.to
         // A custom handoff tool can rewrite the note. Stamp it on the main
@@ -1681,6 +1728,7 @@ export abstract class SessionTurn<
             ])
           }
           isPaused = true
+          flushHeldFinish(false)
           break
         }
         if (target !== undefined) {
@@ -1719,7 +1767,10 @@ export abstract class SessionTurn<
         } else {
           // A resolve continues the saved plan of the root agents. It has no
           // pick, so they cannot run again for a join or a hook.
-          if (isRootPart && pick === undefined) break
+          if (isRootPart && pick === undefined) {
+            flushHeldFinish(false)
+            break
+          }
           // The root agents run again for a late join. Its steers join now:
           // an agent that makes no model call takes no steer. The main part
           // of a handoff takes no steer: it waits and runs as its own turn.
@@ -1743,10 +1794,14 @@ export abstract class SessionTurn<
               cycle,
               ephemeral,
             )
-            if (!goesOn) break
+            if (!goesOn) {
+              flushHeldFinish(false)
+              break
+            }
             cycle += 1
           }
         }
+        flushHeldFinish(true)
         if (isRootPart) {
           // The store keeps one answer message per run, and the next routed
           // pass (a late join, a hook, or a handoff to a root agent) writes
@@ -1832,7 +1887,7 @@ export abstract class SessionTurn<
           timestamp,
         })
       }
-      if (isRunOpen) {
+      if (!hasRunEnded) {
         operation.publish(
           timedOut
             ? {
@@ -1928,6 +1983,7 @@ export abstract class SessionTurn<
     if (isResumeRefused && turn.answers) {
       await this.keepInterrupted(operation, turn.answers)
     }
+    const named = namedOverrides(turn)
     const observedInterrupts =
       interrupts && interrupts.length > 0
         ? {
@@ -1938,6 +1994,7 @@ export abstract class SessionTurn<
             interrupts,
             ...storedUser(sender),
             ...(turn.context !== undefined ? { context: turn.context } : {}),
+            ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
           }
         : undefined
     // Each resumed item whose tool ran is used up, even when the turn fails

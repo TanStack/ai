@@ -664,3 +664,165 @@ describe('ephemeral input', () => {
     await host.close()
   })
 })
+
+describe('turn overrides: resolve', () => {
+  it('continues a stopped turn on its overrides.model and gives them to plugin adapter()', async () => {
+    const small = mockAdapter([() => text('small')])
+    const large = mockAdapter([
+      () => toolCall('approve_action', {}),
+      () => text('large'),
+    ])
+    const approveAction = toolDefinition({
+      name: 'approve_action',
+      description: 'Needs approval.',
+      needsApproval: true,
+      inputSchema: z.object({}),
+    }).server(() => ({ ok: true }))
+
+    type PickerTurn = Parameters<NonNullable<PluginContributions['adapter']>>[0]
+    const seen: Array<PickerTurn> = []
+    const watcher = definePlugin({
+      name: 'test/resolve-overrides-watcher',
+      setup: () => ({
+        adapter: (turn) => {
+          seen.push(turn)
+          return undefined
+        },
+      }),
+    })
+
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'resolve-overrides',
+        adapter: small.adapter,
+        models: { small: small.adapter, large: large.adapter },
+        tools: [approveAction],
+        plugins: () => [watcher],
+      }),
+      { threadId: 'resolve-overrides-t1' },
+    )
+
+    const turn = await session.send('Deploy.', {
+      inputId: 'deploy',
+      overrides: {
+        model: 'large',
+        modelOptions: { temperature: 0.2 },
+      },
+    })
+    const interruptId = turn.interrupts?.[0]?.id
+    expect(interruptId).toBeDefined()
+    expect(large.calls).toHaveLength(1)
+    expect(small.calls).toHaveLength(0)
+
+    await session.resolve({
+      resume: [
+        {
+          interruptId: interruptId!,
+          status: 'resolved',
+          payload: { approved: true },
+        },
+      ],
+      inputId: 'approve',
+    })
+    expect(await session.settled({ inputId: 'approve' })).toMatchObject({
+      outcome: 'completed',
+    })
+
+    expect(
+      seen.map(({ inputId, overrides }) => ({ inputId, overrides })),
+    ).toEqual([
+      {
+        inputId: 'deploy',
+        overrides: { model: 'large', modelOptions: { temperature: 0.2 } },
+      },
+      {
+        inputId: 'approve',
+        overrides: { model: 'large', modelOptions: { temperature: 0.2 } },
+      },
+    ])
+    expect(large.calls).toHaveLength(2)
+    expect(small.calls).toHaveLength(0)
+    await host.close()
+  })
+
+  it('keeps the model when a new host resolves, and warns that the adapter is gone', async () => {
+    const persistence = memoryPersistence()
+    const threadId = 'resolve-overrides-restart'
+    const small = mockAdapter([() => text('small')])
+    const custom = mockAdapter([() => toolCall('approve_action', {})])
+    const large = mockAdapter([() => text('large')])
+    const approveAction = toolDefinition({
+      name: 'approve_action',
+      description: 'Needs approval.',
+      needsApproval: true,
+      inputSchema: z.object({}),
+    }).server(() => ({ ok: true }))
+    const harness = {
+      name: 'resolve-overrides-restart',
+      tools: [approveAction],
+    }
+    const host = createHarnessHost({ persistence })
+    const session = await host.open(
+      defineHarness({
+        ...harness,
+        adapter: small.adapter,
+        models: { small: small.adapter, large: large.adapter },
+      }),
+      { threadId },
+    )
+    const turn = await session.send('Deploy.', {
+      inputId: 'deploy',
+      overrides: {
+        model: 'large',
+        modelOptions: { temperature: 0.2 },
+        adapter: custom.adapter,
+      },
+    })
+    const interruptId = turn.interrupts?.[0]?.id
+    expect(interruptId).toBeDefined()
+    expect(custom.calls).toHaveLength(1)
+    await host.close()
+
+    const nextSmall = mockAdapter([() => text('small')])
+    const nextLarge = mockAdapter([() => text('large')])
+    const next = createHarnessHost({ persistence })
+    const resumed = await next.open(
+      defineHarness({
+        ...harness,
+        adapter: nextSmall.adapter,
+        models: { small: nextSmall.adapter, large: nextLarge.adapter },
+      }),
+      { threadId },
+    )
+    await resumed.resolve({
+      resume: [
+        {
+          interruptId: interruptId!,
+          status: 'resolved',
+          payload: { approved: true },
+        },
+      ],
+      inputId: 'approve',
+    })
+    expect(await resumed.settled({ inputId: 'approve' })).toMatchObject({
+      outcome: 'completed',
+    })
+    expect(nextLarge.calls).toHaveLength(1)
+    expect(nextLarge.calls[0].modelOptions).toEqual({ temperature: 0.2 })
+    expect(nextSmall.calls).toHaveLength(0)
+    const warnings = (
+      await persistence.stores.log.read({ logId: logIdOf({ logId: threadId }) })
+    )
+      .map(({ record }) => record.event)
+      .filter(
+        (event) =>
+          isRecord(event) &&
+          event.name === 'harness.plugin.warning' &&
+          isRecord(event.value) &&
+          event.value.plugin === 'harness:overrides',
+      )
+    expect(warnings).toHaveLength(1)
+    await next.close()
+  })
+})

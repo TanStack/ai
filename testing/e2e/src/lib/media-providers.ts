@@ -1,3 +1,4 @@
+import { createOpenRouterTranscription } from '@tanstack/ai-openrouter'
 import {
   createOpenaiImage,
   createOpenaiSpeech,
@@ -5,6 +6,10 @@ import {
   createOpenaiVideo,
 } from '@tanstack/ai-openai'
 import type { OpenAITranscriptionModel } from '@tanstack/ai-openai'
+import {
+  openaiCompatibleImage,
+  openaiCompatibleTranscription,
+} from '@tanstack/ai-openai/compatible'
 import {
   createGeminiAudio,
   createGeminiImage,
@@ -33,7 +38,12 @@ import {
   createBytePlusTranscription,
   createBytePlusVideo,
 } from '@tanstack/ai-byteplus'
-import { createVercelGatewayImage } from '@tanstack/ai-vercel-gateway'
+import {
+  createVercelGatewayImage,
+  createVercelGatewaySpeech,
+  createVercelGatewayTranscription,
+  createVercelGatewayVideo,
+} from '@tanstack/ai-vercel-gateway'
 import {
   createLovableImage,
   createLovableSpeech,
@@ -100,6 +110,12 @@ export function createImageAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    'openai-compatible': () =>
+      openaiCompatibleImage('custom-image-model', {
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
     openai: () =>
       createOpenaiImage('gpt-image-1', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -187,6 +203,13 @@ export function createTTSAdapter(
         baseURL: llmockBase(aimockPort),
         defaultHeaders: headers,
       }),
+    // The gateway adapters keep only the origin of baseURL and post to
+    // /v4/ai/<kind>-model, served by the vercelGateway*Mount mounts.
+    'vercel-gateway': () =>
+      createVercelGatewaySpeech('openai/tts-1', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
+      }),
     lovable: () =>
       createLovableSpeech('openai/gpt-4o-mini-tts', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -207,6 +230,24 @@ export function createTranscriptionAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Record<string, () => any> = {
+    openrouter: () =>
+      createOpenRouterTranscription('openai/whisper-1', DUMMY_KEY, {
+        serverURL: `${llmockBase(aimockPort)}/openrouter-stt/v1`,
+        httpClient: {
+          request: (request) => {
+            const forwarded = new Request(request)
+            for (const [name, value] of Object.entries(headers ?? {}))
+              forwarded.headers.set(name, value)
+            return fetch(forwarded)
+          },
+        },
+      }),
+    'openai-compatible': () =>
+      openaiCompatibleTranscription('custom-transcription-model', {
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
     openai: () => {
       const model = getOpenaiTranscriptionModel(options)
       return createOpenaiTranscription(model, DUMMY_KEY, {
@@ -241,6 +282,11 @@ export function createTranscriptionAdapter(
     // `/api/v3/auc/bigmodel/recognize/flash`, served by `byteplusASRMount()`.
     byteplus: () =>
       createBytePlusTranscription('seed-asr', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
+      }),
+    'vercel-gateway': () =>
+      createVercelGatewayTranscription('openai/whisper-1', DUMMY_KEY, {
         baseURL: llmockBase(aimockPort),
         defaultHeaders: headers,
       }),
@@ -295,6 +341,11 @@ export function createVideoAdapter(
     byteplus: () =>
       createBytePlusVideo('seedance-1-0-pro-fast-251015', DUMMY_KEY, {
         baseURL: bytePlusArkUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
+    'vercel-gateway': () =>
+      createVercelGatewayVideo('google/veo-3.1-generate-001', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
         defaultHeaders: headers,
       }),
     lovable: () =>

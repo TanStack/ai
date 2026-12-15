@@ -628,3 +628,43 @@ describe("LazyToolManager — catalog 'search'", () => {
     ])
   })
 })
+
+describe('LazyToolManager rescan', () => {
+  const discoveryMessages = (names: Array<string>) => [
+    {
+      role: 'assistant',
+      toolCalls: [
+        {
+          id: 'disc_1',
+          type: 'function',
+          function: {
+            name: DISCOVERY_TOOL_NAME,
+            arguments: JSON.stringify({ toolNames: names }),
+          },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      toolCallId: 'disc_1',
+      content: JSON.stringify({
+        tools: names.map((name) => ({ name, description: `Tool: ${name}` })),
+      }),
+    },
+  ]
+
+  it('returns only the lazy tools that the scan found for the first time', () => {
+    const lazyA = makeTool('lazyA', { lazy: true })
+    const lazyB = makeTool('lazyB', { lazy: true })
+    const manager = new LazyToolManager(
+      [lazyA, lazyB],
+      discoveryMessages(['lazyA']),
+    )
+
+    expect(manager.rescan(discoveryMessages(['lazyA', 'lazyB']))).toEqual([
+      lazyB,
+    ])
+    expect(manager.isUndiscoveredLazyTool('lazyB')).toBe(false)
+    expect(manager.rescan(discoveryMessages(['lazyA', 'lazyB']))).toEqual([])
+  })
+})

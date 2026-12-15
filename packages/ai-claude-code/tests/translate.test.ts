@@ -28,6 +28,7 @@ async function collect(
   messages: Array<AgentSdkMessage>,
   context: ReturnType<typeof makeContext> & {
     expectStructuredOutput?: boolean
+    resumed?: boolean
   } = makeContext(),
 ): Promise<Array<AdapterYieldChunk>> {
   const chunks: Array<AdapterYieldChunk> = []
@@ -315,6 +316,68 @@ describe('translateSdkStream', () => {
     expect(start).toMatchObject({ toolCallName: 'lookup_user' })
   })
 
+  it('surfaces a Skill body Claude Code adds as a CUSTOM claude-code.synthetic-message event after its tool result', async () => {
+    const body = [
+      {
+        type: 'text',
+        text: 'Base directory for this skill: /repo/.claude/skills/probe\n\nFollow the probe.\n',
+      },
+    ]
+    const chunks = await collect([
+      init,
+      assistantTool('toolu_skill', 'Skill', { skill: 'probe' }),
+      toolResult('toolu_skill', 'Launching skill: probe'),
+      {
+        type: 'user',
+        message: { role: 'user', content: body },
+        parent_tool_use_id: null,
+        isSynthetic: true,
+      },
+      resultSuccess,
+    ])
+
+    const resultIndex = chunks.findIndex((c) => c.type === 'TOOL_CALL_RESULT')
+    const synthetic = chunks.findIndex(
+      (c) => c.type === 'CUSTOM' && c.name === 'claude-code.synthetic-message',
+    )
+    expect(synthetic).toBe(resultIndex + 1)
+    expect(chunks[synthetic]).toMatchObject({
+      value: { content: body },
+    })
+    expect(chunks.filter((c) => c.type === 'TOOL_CALL_RESULT')).toHaveLength(1)
+  })
+
+  it('yields the tool results of a synthetic message before its CUSTOM event', async () => {
+    const content = [
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_read',
+        content: 'file text',
+      },
+      { type: 'text', text: 'A note Claude Code added.' },
+    ]
+    const chunks = await collect([
+      init,
+      assistantTool('toolu_read', 'Read', { file_path: '/repo/a.md' }),
+      {
+        type: 'user',
+        message: { role: 'user', content },
+        parent_tool_use_id: null,
+        isSynthetic: true,
+      },
+      resultSuccess,
+    ])
+
+    const types = chunks
+      .filter((c) => c.type === 'TOOL_CALL_RESULT' || c.type === 'CUSTOM')
+      .map((c) => (c.type === 'CUSTOM' ? c.name : c.type))
+    expect(types).toEqual([
+      'claude-code.session-id',
+      'TOOL_CALL_RESULT',
+      'claude-code.synthetic-message',
+    ])
+  })
+
   it('marks errored tool results with state output-error', async () => {
     const chunks = await collect([
       init,
@@ -497,6 +560,59 @@ describe('translateSdkStream', () => {
         providerUsageDetails: { totalCostUsd: 0.12, modelUsage },
       },
     })
+  })
+
+  it('reports only this run as usage.cost when the run resumes a session', async () => {
+    // Shape of a real resumed `claude -p --resume` result: `total_cost_usd`
+    // and `modelUsage` are session totals, and
+    // `model_usage_since_last_result` covers this run only.
+    const entry = {
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadInputTokens: 0,
+      cacheCreationInputTokens: 0,
+      webSearchRequests: 0,
+      contextWindow: 200000,
+      maxOutputTokens: 32000,
+    }
+    const modelUsage = {
+      'claude-opus-4-8': { ...entry, costUSD: 0.7 },
+      'claude-haiku-5-5': { ...entry, costUSD: 0.05 },
+    }
+    const chunks = await collect(
+      [
+        init,
+        assistantText('hi'),
+        {
+          ...resultSuccess,
+          total_cost_usd: 0.75,
+          modelUsage,
+          model_usage_since_last_result: {
+            'claude-opus-4-8': { ...entry, costUSD: 0.4 },
+            'claude-haiku-5-5': { ...entry, costUSD: 0.1 },
+          },
+        },
+      ],
+      { ...makeContext(), resumed: true },
+    )
+    expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
+      usage: {
+        cost: 0.5,
+        providerUsageDetails: { totalCostUsd: 0.75, modelUsage },
+      },
+    })
+  })
+
+  it('leaves usage.cost empty on a resumed run when the CLI sends no cost for the run', async () => {
+    const chunks = await collect(
+      [init, assistantText('hi'), { ...resultSuccess, total_cost_usd: 0.75 }],
+      { ...makeContext(), resumed: true },
+    )
+    const finished = chunks.find((c) => c.type === 'RUN_FINISHED')
+    expect(finished).toMatchObject({
+      usage: { providerUsageDetails: { totalCostUsd: 0.75 } },
+    })
+    expect(finished?.usage).not.toHaveProperty('cost')
   })
 
   it('skips subagent messages (parent_tool_use_id set)', async () => {

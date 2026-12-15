@@ -82,12 +82,22 @@ function fakeClient() {
 
 const current = vi.hoisted(() => ({ client: undefined as unknown }))
 
-vi.mock('@opencode-ai/sdk', () => ({
-  createOpencode: vi.fn(),
-  createOpencodeClient: () => current.client,
-}))
+vi.mock('@opencode-ai/sdk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@opencode-ai/sdk')>()
+  return {
+    createOpencode: vi.fn(),
+    createOpencodeClient: (
+      ...args: Parameters<typeof actual.createOpencodeClient>
+    ) =>
+      current.client !== undefined
+        ? current.client
+        : actual.createOpencodeClient(...args),
+  }
+})
 
 afterEach(() => {
+  current.client = undefined
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
@@ -254,5 +264,93 @@ describe('startOpencodeSession with OpenCode 1.x events', () => {
 
     expect(seen).toEqual(['prompt resolved'])
     await handle.dispose()
+  })
+
+  it('aborts and closes an idle SDK SSE subscription on dispose()', async () => {
+    const encoder = new TextEncoder()
+    let sseSignal: AbortSignal | undefined
+    let sseCancelled = 0
+    let streamController:
+      | ReadableStreamDefaultController<Uint8Array>
+      | undefined
+    let sawIdle!: () => void
+    const idleReceived = new Promise<void>((resolve) => {
+      sawIdle = resolve
+    })
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const request =
+          input instanceof Request ? input : new Request(input, init)
+        const { pathname } = new URL(request.url)
+        if (pathname === '/session' && request.method === 'POST') {
+          return Promise.resolve(Response.json({ id: 'ses-1' }))
+        }
+        if (pathname === '/event' && request.method === 'GET') {
+          sseSignal = request.signal
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              streamController = controller
+              controller.enqueue(
+                encoder.encode(
+                  'data: {"type":"session.idle","properties":{"sessionID":"ses-1"}}\n\n',
+                ),
+              )
+            },
+            cancel() {
+              sseCancelled += 1
+            },
+          })
+          return Promise.resolve(
+            new Response(body, {
+              status: 200,
+              headers: { 'content-type': 'text/event-stream' },
+            }),
+          )
+        }
+        return Promise.reject(
+          new Error(`Unexpected fetch: ${request.method} ${pathname}`),
+        )
+      }),
+    )
+
+    const errors: Array<unknown> = []
+    const handle = await startOpencodeSession({
+      baseUrl: 'http://opencode.local',
+      providerID: 'opencode',
+      modelID: 'test-model',
+      onEvent: (event) => {
+        if (event.type === 'session.idle') sawIdle()
+      },
+      onError: (error) => errors.push(error),
+      onPermissionRequest: () => 'once',
+    })
+
+    await idleReceived
+    // Let the SDK SSE reader enter its next idle read before disposing.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    let settled = false
+    const disposePromise = handle.dispose().then(() => {
+      settled = true
+    })
+    try {
+      await Promise.race([
+        disposePromise,
+        new Promise((resolve) => setTimeout(resolve, 200)),
+      ])
+      expect(settled).toBe(true)
+      expect(sseSignal?.aborted).toBe(true)
+      expect(sseCancelled).toBe(1)
+      expect(errors).toEqual([])
+    } finally {
+      try {
+        streamController?.close()
+      } catch {
+        // Already cancelled/closed.
+      }
+      await disposePromise
+    }
   })
 })

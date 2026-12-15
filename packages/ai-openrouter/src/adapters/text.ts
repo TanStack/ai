@@ -887,6 +887,9 @@ export class OpenRouterTextAdapter<
       return usage && { ...usage, ...extractUsageCost(lastUsage) }
     }
     let pendingFinishReason: ChatStreamChoice['finishReason'] | undefined
+    // Set from the last chunk only. A usage-only tail completes the body.
+    // An early EOF has no finish reason and no usage-only tail.
+    let endsWithUsageOnlyChunk = false
 
     // Track tool calls being streamed (arguments come in chunks).
     const toolCallsInProgress = new Map<
@@ -901,7 +904,6 @@ export class OpenRouterTextAdapter<
 
     // Reasoning lifecycle (driven by inline reasoning extraction below).
     let reasoningMessageId: string | undefined
-    let hasClosedReasoning = false
     // Track whether ANY tool call lifecycle was actually completed across the
     // entire stream. Lets us downgrade a `tool_calls` finishReason to `stop`
     // when the upstream signalled tool calls but never produced a complete
@@ -913,6 +915,7 @@ export class OpenRouterTextAdapter<
 
     try {
       for await (const chunk of stream) {
+        endsWithUsageOnlyChunk = !chunk.choices?.length && chunk.usage != null
         if (chunk.id) responseId = chunk.id
         const choiceForLog = chunk.choices[0]
         options.logger.provider(
@@ -1025,8 +1028,7 @@ export class OpenRouterTextAdapter<
         if (deltaContent) {
           // Close reasoning before text starts so consumers see a clean
           // REASONING_END before any TEXT_MESSAGE_START.
-          if (reasoningMessageId && !hasClosedReasoning) {
-            hasClosedReasoning = true
+          if (reasoningMessageId) {
             yield {
               type: EventType.REASONING_MESSAGE_END,
               messageId: reasoningMessageId,
@@ -1039,6 +1041,7 @@ export class OpenRouterTextAdapter<
               model: chunk.model || options.model,
               timestamp: Date.now(),
             }
+            reasoningMessageId = undefined
           }
 
           // Emit TEXT_MESSAGE_START on first text content
@@ -1197,8 +1200,35 @@ export class OpenRouterTextAdapter<
 
           // Remember the upstream finishReason; RUN_FINISHED is emitted at
           // end-of-stream so we pick up the trailing usage-only chunk too.
-          pendingFinishReason = choice.finishReason
+          if (choice.finishReason != null) {
+            pendingFinishReason = choice.finishReason
+          }
         }
+      }
+
+      // A stream that produced nothing at all still owes the consumer one
+      // start and one terminal event.
+      if (!aguiState.hasEmittedRunStarted) {
+        aguiState.hasEmittedRunStarted = true
+        yield {
+          type: EventType.RUN_STARTED,
+          runId: aguiState.runId,
+          threadId: aguiState.threadId,
+          model: options.model,
+          timestamp: Date.now(),
+          parentRunId: options.parentRunId,
+        }
+        const message = `${this.name}.chatStream ended before the provider sent any event`
+        yield {
+          type: EventType.RUN_ERROR,
+          runId: aguiState.runId,
+          model: options.model,
+          timestamp: Date.now(),
+          message,
+          code: 'incomplete-stream',
+          error: { message, code: 'incomplete-stream' },
+        }
+        return
       }
 
       // Emit a single terminal RUN_FINISHED after the iterator is exhausted.
@@ -1254,8 +1284,7 @@ export class OpenRouterTextAdapter<
 
         // Close any reasoning lifecycle that text never closed (no text
         // content arrived, or the stream cut off before text started).
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
+        if (reasoningMessageId) {
           yield {
             type: EventType.REASONING_MESSAGE_END,
             messageId: reasoningMessageId,
@@ -1268,6 +1297,23 @@ export class OpenRouterTextAdapter<
             model: lastModel || options.model,
             timestamp: Date.now(),
           }
+          reasoningMessageId = undefined
+        }
+
+        if (!pendingFinishReason && !endsWithUsageOnlyChunk) {
+          const message = `${this.name}.chatStream ended before the provider sent a finish reason`
+          const usage = runUsage()
+          yield {
+            type: EventType.RUN_ERROR,
+            ...(usage && { usage }),
+            runId: aguiState.runId,
+            model: lastModel || options.model,
+            timestamp: Date.now(),
+            message,
+            code: 'incomplete-stream',
+            error: { message, code: 'incomplete-stream' },
+          }
+          return
         }
 
         // An unknown finishReason must not end the run as a success.

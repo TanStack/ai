@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { EventType, chat } from '@tanstack/ai'
+import { EventType, StreamProcessor, chat } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import { ChatRequest$outboundSchema } from '@openrouter/sdk/models'
 import { createOpenRouterText } from '../src/adapters/text'
@@ -160,7 +160,7 @@ describe('OpenRouter adapter option mapping', () => {
     expect(Array.isArray(params.tools)).toBe(true)
     expect(params.tools.length).toBeGreaterThan(0)
 
-    // Check how the paramaters are serialized through to the openrouter endpoint
+    // Check how the parameters are serialized through to the openrouter endpoint
     // Openrouter runs the params through an outbound Zod schema that expects camelCase
     const serialized = ChatRequest$outboundSchema.parse(params)
 
@@ -2642,6 +2642,200 @@ describe('OpenRouter reasoning event consistency', () => {
       .join('')
     expect(reasoningDeltas).toBe('Thinking... done.')
   })
+
+  it('reopens a fresh balanced reasoning lifecycle when reasoning interleaves with visible text (#2463)', async () => {
+    const streamChunks = [
+      {
+        id: 'r-interleaved',
+        model: 'openai/o1-preview',
+        choices: [
+          {
+            delta: {
+              reasoningDetails: [{ type: 'reasoning.text', text: 'Plan A' }],
+            },
+            finishReason: null,
+          },
+        ],
+      },
+      {
+        id: 'r-interleaved',
+        model: 'openai/o1-preview',
+        choices: [{ delta: { content: 'one' }, finishReason: null }],
+      },
+      {
+        id: 'r-interleaved',
+        model: 'openai/o1-preview',
+        choices: [
+          {
+            delta: {
+              reasoningDetails: [{ type: 'reasoning.text', text: 'Check B' }],
+            },
+            finishReason: null,
+          },
+        ],
+      },
+      {
+        id: 'r-interleaved',
+        model: 'openai/o1-preview',
+        choices: [{ delta: { content: 'two' }, finishReason: null }],
+      },
+      {
+        id: 'r-interleaved',
+        model: 'openai/o1-preview',
+        choices: [{ delta: {}, finishReason: 'stop' }],
+      },
+    ]
+
+    setupMockSdkClient(streamChunks)
+    const adapter = createAdapter()
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of adapter.chatStream({
+      threadId: 'thread-1',
+      model: 'openai/o1-preview',
+      messages: [{ role: 'user', content: 'q' }],
+      logger: testLogger,
+    })) {
+      chunks.push(chunk)
+    }
+
+    // Verify balanced reasoning lifecycle: every REASONING_MESSAGE_CONTENT must
+    // arrive while a reasoning block with that exact messageId is open, and
+    // every block closes cleanly with a distinct ID.
+    let activeReasoningId: string | undefined
+    const openedIds: Array<string> = []
+    const closedIds: Array<string> = []
+    const seenReasoningDeltas: Array<{ id: string; delta: string }> = []
+
+    for (const chunk of chunks) {
+      if (chunk.type === EventType.REASONING_START) {
+        expect(activeReasoningId).toBeUndefined()
+        activeReasoningId = chunk.messageId
+        openedIds.push(chunk.messageId)
+      } else if (chunk.type === EventType.REASONING_MESSAGE_START) {
+        expect(chunk.messageId).toBe(activeReasoningId)
+      } else if (chunk.type === EventType.REASONING_MESSAGE_CONTENT) {
+        expect(activeReasoningId).toBeDefined()
+        expect(chunk.messageId).toBe(activeReasoningId)
+        seenReasoningDeltas.push({ id: chunk.messageId, delta: chunk.delta })
+      } else if (chunk.type === EventType.REASONING_MESSAGE_END) {
+        expect(chunk.messageId).toBe(activeReasoningId)
+      } else if (chunk.type === EventType.REASONING_END) {
+        expect(chunk.messageId).toBe(activeReasoningId)
+        closedIds.push(chunk.messageId)
+        activeReasoningId = undefined
+      }
+    }
+
+    expect(activeReasoningId).toBeUndefined()
+    expect(openedIds).toHaveLength(2)
+    expect(closedIds).toEqual(openedIds)
+    expect(openedIds[0]).not.toBe(openedIds[1])
+    expect(seenReasoningDeltas).toEqual([
+      { id: openedIds[0], delta: 'Plan A' },
+      { id: openedIds[1], delta: 'Check B' },
+    ])
+
+    // Visible text stays accumulated across the interleaved reasoning block.
+    const textContents = chunks.filter(
+      (
+        c,
+      ): c is Extract<
+        AdapterYieldChunk,
+        { type: EventType.TEXT_MESSAGE_CONTENT }
+      > => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+    expect(textContents.map((c) => c.delta)).toEqual(['one', 'two'])
+    expect(textContents.map((c) => c.content)).toEqual(['one', 'onetwo'])
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_START),
+    ).toHaveLength(1)
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_END),
+    ).toHaveLength(1)
+
+    // Fold through chat() + StreamProcessor and verify visible text is not
+    // duplicated across the interleaved thinking boundary.
+    setupMockSdkClient(streamChunks)
+    const processor = new StreamProcessor()
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [{ role: 'user', content: 'q' }],
+      stream: true,
+    })) {
+      processor.processChunk(chunk)
+    }
+    const assistant = processor
+      .getMessages()
+      .find((m) => m.role === 'assistant')
+    expect(assistant).toBeDefined()
+    expect(assistant!.parts).toEqual([
+      { type: 'thinking', content: 'Plan A' },
+      { type: 'text', content: 'one' },
+      { type: 'thinking', content: 'Check B' },
+      { type: 'text', content: 'two' },
+    ])
+    expect(processor.getState().content).toBe('onetwo')
+  })
+
+  it('closes a trailing reasoning block that arrives after visible text (#2463)', async () => {
+    const streamChunks = [
+      {
+        id: 'r-trailing',
+        model: 'openai/o1-preview',
+        choices: [
+          {
+            delta: {
+              reasoningDetails: [{ type: 'reasoning.text', text: 'Plan A' }],
+            },
+            finishReason: null,
+          },
+        ],
+      },
+      {
+        id: 'r-trailing',
+        model: 'openai/o1-preview',
+        choices: [{ delta: { content: 'one' }, finishReason: null }],
+      },
+      {
+        id: 'r-trailing',
+        model: 'openai/o1-preview',
+        choices: [
+          {
+            delta: {
+              reasoningDetails: [{ type: 'reasoning.text', text: 'Check B' }],
+            },
+            finishReason: null,
+          },
+        ],
+      },
+      {
+        id: 'r-trailing',
+        model: 'openai/o1-preview',
+        choices: [{ delta: {}, finishReason: 'stop' }],
+      },
+    ]
+
+    setupMockSdkClient(streamChunks)
+    const adapter = createAdapter()
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of adapter.chatStream({
+      threadId: 'thread-1',
+      model: 'openai/o1-preview',
+      messages: [{ role: 'user', content: 'q' }],
+      logger: testLogger,
+    })) {
+      chunks.push(chunk)
+    }
+
+    const starts = chunks.filter((c) => c.type === EventType.REASONING_START)
+    const ends = chunks.filter((c) => c.type === EventType.REASONING_END)
+    expect(starts).toHaveLength(2)
+    expect(ends).toHaveLength(2)
+    expect(starts[0]!.messageId).not.toBe(starts[1]!.messageId)
+    expect(ends.map((c) => c.messageId)).toEqual(starts.map((c) => c.messageId))
+    expect(chunks.at(-1)?.type).toBe(EventType.RUN_FINISHED)
+  })
 })
 
 describe('OpenRouter SDK constructor wiring', () => {
@@ -3406,4 +3600,100 @@ describe('OpenRouter finish reasons', () => {
       })
     },
   )
+})
+
+describe('OpenRouter stream termination', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('reports an early SSE EOF after content as a run error', async () => {
+    setupMockSdkClient([
+      {
+        id: 'chatcmpl-cut',
+        model: 'openai/gpt-4o-mini',
+        choices: [
+          { delta: { content: 'half a sentence' }, finishReason: null },
+        ],
+      },
+    ])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-cut',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
+    ).toHaveLength(1)
+    expect(
+      chunks.filter((c) => c.type === EventType.TEXT_MESSAGE_END),
+    ).toHaveLength(1)
+    expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)
+    expect(chunks.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: 'incomplete-stream',
+    })
+  })
+
+  it('keeps a usage-only tail with no finish reason as RUN_FINISHED', async () => {
+    setupMockSdkClient([
+      {
+        id: 'chatcmpl-usage',
+        model: 'openai/gpt-4o-mini',
+        choices: [{ delta: { content: 'hello' }, finishReason: null }],
+      },
+      {
+        id: 'chatcmpl-usage',
+        model: 'openai/gpt-4o-mini',
+        choices: [],
+        usage: { promptTokens: 3, completionTokens: 1, totalTokens: 4 },
+      },
+    ])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-usage',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(false)
+    expect(chunks.at(-1)?.type).toBe(EventType.RUN_FINISHED)
+  })
+
+  it('reports an empty stream as a run error instead of no events', async () => {
+    setupMockSdkClient([])
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-empty',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Say hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.RUN_ERROR,
+    ])
+    const error = chunks[1]
+    expect(error).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: 'incomplete-stream',
+    })
+    if (error?.type !== EventType.RUN_ERROR) {
+      throw new Error('missing RUN_ERROR')
+    }
+    expect(error.runId ?? error.metadata?.tanstack?.runId).toEqual(
+      expect.any(String),
+    )
+  })
 })

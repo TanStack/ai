@@ -19,6 +19,8 @@ import {
   hashToolCallId,
   orderedAssistantBlocks,
   resolveReasoning,
+  toRunErrorDetails,
+  toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import type {
@@ -413,6 +415,7 @@ export class MistralTextAdapter<
       }
     } catch (error: unknown) {
       const err = error as Error & { code?: string }
+      const rawEvent = toRunErrorRawEvent(error)
 
       if (!aguiState.hasEmittedRunStarted) {
         aguiState.hasEmittedRunStarted = true
@@ -450,6 +453,9 @@ export class MistralTextAdapter<
         timestamp,
         message: err.message || 'Unknown error',
         code: err.code,
+        // The parsed error body of a failed request, when it is JSON.
+        ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
         error: {
           message: err.message || 'Unknown error',
           code: err.code,
@@ -768,6 +774,17 @@ export class MistralTextAdapter<
             }
 
             const rawArgs = toolCallDelta.function?.arguments
+            if (rawArgs !== undefined && toolCall.ended) {
+              options.logger.errors(
+                `${this.name}.processMistralStreamChunks late arguments delta after TOOL_CALL_END`,
+                {
+                  source: `${this.name}.processMistralStreamChunks`,
+                  toolCallId: toolCall.id,
+                  index,
+                },
+              )
+              continue
+            }
             const argsDelta =
               rawArgs === undefined
                 ? undefined
@@ -921,63 +938,14 @@ export class MistralTextAdapter<
         })
       }
 
-      // Stream ended cleanly without finish_reason — flush any open
-      // lifecycle events so consumers don't see orphaned starts. This
-      // happens for abrupt `[DONE]` or upstream cuts.
-      if (!hasEmittedRunFinished) {
-        if (reasoningMessageId !== null && !hasClosedReasoning) {
-          hasClosedReasoning = true
-          yield asChunk({
-            type: 'REASONING_MESSAGE_END',
-            messageId: reasoningMessageId,
-            model: lastChunkModel,
-            timestamp,
-          })
-          yield asChunk({
-            type: 'REASONING_END',
-            messageId: reasoningMessageId,
-            model: lastChunkModel,
-            timestamp,
-          })
-        }
-        for (const [, toolCall] of toolCallsInProgress) {
-          if (toolCall.started && !toolCall.ended) {
-            // Parse before marking ended, so a parse error still lets the
-            // catch below send TOOL_CALL_END with the raw args.
-            const parsedInput = parseToolCallInput(toolCall, normalizeToolInput)
-            toolCall.ended = true
-            hasEmittedToolCall = true
-            yield asChunk({
-              type: 'TOOL_CALL_END',
-              toolCallId: toolCall.id,
-              toolCallName: toolCall.name,
-              model: lastChunkModel,
-              timestamp,
-              args: toolCall.arguments,
-              input: parsedInput,
-            })
-          }
-        }
-        if (hasEmittedTextMessageStart && !hasEmittedTextMessageEnd) {
-          hasEmittedTextMessageEnd = true
-          yield asChunk({
-            type: 'TEXT_MESSAGE_END',
-            messageId: aguiState.messageId,
-            model: lastChunkModel,
-            timestamp,
-          })
-        }
-        hasEmittedRunFinished = true
-        yield asChunk({
-          type: 'RUN_FINISHED',
-          ...(responseId && { responseId }),
-          runId: aguiState.runId,
-          threadId: aguiState.threadId,
-          model: lastChunkModel,
-          timestamp,
-          ...(aguiState.usage && { usage: aguiState.usage }),
-          finishReason: hasEmittedToolCall ? 'tool_calls' : 'stop',
-        })
+      // The body ended before a finish_reason (an abrupt `[DONE]` or a clean
+      // end of stream), so the answer is cut off. The catch below closes the
+      // open lifecycles and chatStream reports it.
+      if (!hasEmittedRunFinished && !options.request?.signal?.aborted) {
+        throw Object.assign(
+          new Error('Mistral stream ended before a finish reason'),
+          { code: 'incomplete-stream' },
+        )
       }
     } catch (error: unknown) {
       // Lifecycle cleanup (TEXT_MESSAGE_END / TOOL_CALL_END / REASONING_END)
@@ -1081,7 +1049,18 @@ export class MistralTextAdapter<
 
     if (!response.ok) {
       const errorText = await response.text()
-      throw new Error(`Mistral API error ${response.status}: ${errorText}`)
+      let body: unknown
+      try {
+        body = JSON.parse(errorText)
+      } catch {
+        body = undefined
+      }
+      // Keep the status and the JSON error body on the error, where SDK
+      // errors keep them, so the RUN_ERROR can report them.
+      throw Object.assign(
+        new Error(`Mistral API error ${response.status}: ${errorText}`),
+        { status: response.status, error: body },
+      )
     }
 
     if (!response.body) {
