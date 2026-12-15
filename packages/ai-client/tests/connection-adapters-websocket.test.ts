@@ -742,4 +742,44 @@ describe('webSocket() run/resume socket isolation', () => {
     expect(new URL(conversation.url).searchParams.get('offset')).toBeNull()
     joinAc.abort()
   })
+
+  it('send() does not open a socket or transmit when abortSignal is already aborted', async () => {
+    FakeWebSocket.instances = []
+    const conn = webSocket('wss://x/api/chat', {
+      WebSocketImpl: FakeWebSocket as unknown as typeof WebSocket,
+    })
+    const ac = new AbortController()
+    ac.abort()
+
+    await conn.send(
+      [{ role: 'user', content: 'hi' } as any],
+      undefined,
+      ac.signal,
+      { threadId: 't', runId: 'run-aborted-before' },
+    )
+    await tick()
+
+    expect(FakeWebSocket.instances.length).toBe(0)
+  })
+
+  it('send() does not transmit the run frame when aborted during WebSocket handshake', async () => {
+    FakeWebSocket.instances = []
+    const conn = webSocket('wss://x/api/chat', {
+      WebSocketImpl: FakeWebSocket as unknown as typeof WebSocket,
+    })
+    const ac = new AbortController()
+
+    const pending = conn.send(
+      [{ role: 'user', content: 'hi' } as any],
+      undefined,
+      ac.signal,
+      { threadId: 't', runId: 'run-aborted-handshake' },
+    )
+    ac.abort()
+    await pending
+    await tick()
+
+    const ws = FakeWebSocket.instances[0]
+    expect(ws?.sent ?? []).toEqual([])
+  })
 })
