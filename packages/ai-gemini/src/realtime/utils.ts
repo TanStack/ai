@@ -464,6 +464,8 @@ export class AudioPlayer {
       }
 
       if (generation !== this.generation) {
+        this.queued--
+        if (this.played > this.queued) this.played = this.queued
         return
       }
 

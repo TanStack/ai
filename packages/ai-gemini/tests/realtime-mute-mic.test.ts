@@ -34,6 +34,7 @@ type FakePort = {
 let track: { enabled: boolean; stop: () => void; getSettings: () => object }
 let playbackPort: FakePort
 let playbackErrors: Array<Error>
+let playerContext: { state: string; resume: ReturnType<typeof vi.fn> }
 
 /** Fake browser audio globals, so the real AudioStreamer and AudioPlayer run. */
 function stubBrowserAudio() {
@@ -48,8 +49,8 @@ function stubBrowserAudio() {
   })
   vi.stubGlobal(
     'AudioContext',
-    vi.fn(function AudioContext() {
-      return {
+    vi.fn(function AudioContext(options?: { sampleRate?: number }) {
+      const ctx = {
         state: 'running',
         destination: {},
         audioWorklet: { addModule: async () => {} },
@@ -57,7 +58,10 @@ function stubBrowserAudio() {
         createAnalyser: node,
         createMediaStreamSource: node,
         close: async () => {},
+        resume: vi.fn(async () => {}),
       }
+      if (options?.sampleRate === 24000) playerContext = ctx
+      return ctx
     }),
   )
   vi.stubGlobal(
@@ -184,6 +188,32 @@ describe('geminiRealtime muteMicWhileSpeaking', () => {
 
     s.audio()
     s.setupComplete()
+    expect(track.enabled).toBe(false)
+    s.drained()
+    expect(track.enabled).toBe(true)
+  })
+
+  it('unmutes the next turn after interrupt skips an in-flight play', async () => {
+    const s = await connect()
+    let releaseResume!: () => void
+    const resumeGate = new Promise<void>((resolve) => {
+      releaseResume = resolve
+    })
+    playerContext.state = 'suspended'
+    playerContext.resume.mockImplementation(async () => {
+      await resumeGate
+      playerContext.state = 'running'
+    })
+
+    s.audio()
+    s.connection.interrupt()
+    releaseResume()
+    await playerContext.resume.mock.results[0]?.value
+    await Promise.resolve()
+
+    s.audio()
+    expect(track.enabled).toBe(false)
+    s.turnComplete()
     expect(track.enabled).toBe(false)
     s.drained()
     expect(track.enabled).toBe(true)
