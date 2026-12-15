@@ -1,23 +1,28 @@
 # Maintainer toolset
 
-Automation that keeps on top of open PRs, issues, and discussions:
+Automation that keeps on top of open PRs, issues, and discussions on TanStack
+Source. Discussions are Source Community posts (feature requests and questions).
 
-- **Sweep** (`.github/workflows/maintainer-sweep.yml`, every 3h): assigns each
+- **Sweep** (`.source/workflows/maintainer-sweep.ts`, every 3h): assigns each
   eligible open PR/issue to a maintainer (drafts and suspected drive-by PRs
   and bot items are skipped), requests the assigned PR maintainer’s review,
   posts a one-time ack comment with a deterministic pre-review checklist, asks
   for a reproduction on bug reports that lack one, and reconciles
   `waiting-on: *` / `ready-to-merge` / `merge-conflicts` / `needs-repro` /
   `has-pr` labels.
-- **Scorecard** (`.github/workflows/maintainer-scorecard.yml`, daily): posts a
-  to-do digest to Discord — SLA breaches, ready-to-merge PRs, per-maintainer
-  queues (including which items got fresh contributor replies), new/flagged/
-  stale items, unanswered discussions, response-time stats, and review velocity.
+- **Scorecard** (`.source/workflows/maintainer-scorecard.ts`, daily at 21:00
+  UTC): prints a to-do digest to the job log. The digest shows SLA breaches,
+  ready-to-merge PRs, per-maintainer queues (including which items got fresh
+  contributor replies), new/flagged/stale items, unanswered discussions,
+  response-time stats, and review velocity.
 
-Both are **stateless and API-only**: every metric (first-response time, 7-day
-deltas, SLA clocks) is recomputed from GitHub timelines each run, idempotency
-comes from HTML markers in bot comments plus visible assignment/label state,
-and PR code is never checked out or executed (no `pull_request_target`).
+Both are **stateless and API-only**. They call only the Source REST API.
+
+- **Metrics:** each run recomputes every metric (first-response time, 7-day
+  deltas, SLA clocks) from Source timelines.
+- **Idempotency:** HTML markers in bot comments, plus the visible assignment
+  and label state.
+- **PR code:** the jobs never check out or run it.
 
 ## Configuration — `.github/maintainers.json`
 
@@ -41,8 +46,9 @@ and PR code is never checked out or executed (no `pull_request_target`).
    them. This wins over the core-review rule. The first linked issue with a
    qualifying assignee wins. A missing issue, a non-roster assignee, or an
    assignee who authored the PR falls through to the steps below.
-2. Route unassigned core-owned PRs first. Read `.github/CODEOWNERS` from the
-   default branch through GitHub, including last-match and ownerless exceptions.
+2. Route unassigned core-owned PRs first. Read the CODEOWNERS rules of the
+   default branch from Source `/codeowners`, including last-match and ownerless
+   exceptions.
    Assign these PRs to `AlemTuzlak`, regardless of load. If Alem authored the PR,
    choose another maintainer with the fewest assigned PRs.
 3. Route other unassigned PRs to the least-loaded maintainer who is not the
@@ -79,16 +85,29 @@ PR files, review requests, and review timelines are paginated, so a core-owned
 path or first review beyond the first page is included. Assignment/request
 activity does not count as a conversation reply or reset SLA clocks.
 
-## Secrets
+## What the jobs need on Source
 
-- `DISCORD_MAINTAINER_WEBHOOK` — Discord webhook URL for the daily digest
-  (Server Settings → Integrations → Webhooks). Without it, the digest lands in
-  the workflow step summary only.
-- The sweep uses the default `GITHUB_TOKEN` — no extra setup.
+- **Token:** each job uses its run token (`TSS_TOKEN`). You do not add a
+  secret.
+- **Sweep permissions:** `issues: 'write'` and `comment: 'any-pr'`, set in
+  `maintainer-sweep.ts`.
+- **Scorecard:** read only. A Discord webhook URL cannot be a Source CI secret,
+  so the CI digest stays in the job log.
+
+**Limit:** the run token cannot assign people or request reviews. These writes
+get HTTP 403, and the sweep skips them with a warning. Comments and labels
+still land. When Source ships a CI permission for these writes, add it to
+`maintainer-sweep.ts`.
+
+**Dry run in CI:** start a manual run of `maintainer-sweep`. Its `dry_run`
+input is on by default. A scheduled run always writes.
 
 ## Running locally
 
 ```bash
+# Log in once. The scripts use the token of this login.
+src auth login
+
 # Dry-run: prints the mutation plan / digest, changes nothing
 pnpm maintainer:sweep --dry-run
 pnpm maintainer:scorecard --dry-run
@@ -97,12 +116,33 @@ pnpm maintainer:scorecard --dry-run
 pnpm test:maintainer
 ```
 
-Both entries use `GITHUB_TOKEN` if set, else fall back to `gh auth token`.
+Both entries use the first token that they find:
+
+1. `SOURCE_MAINTAINER_TOKEN`
+2. `TSS_TOKEN` (set in every Source CI job)
+3. `src auth token` (your `src` login)
+
+Two more variables change the target:
+
+- `TSS_FORGE_URL`: the API base URL. The default is
+  `https://source.tanstack.com/api/v1`.
+- `TSS_REPO`: the repo. The default is `repo` in `.github/maintainers.json`.
+
+To post the digest to Discord, set `DISCORD_WEBHOOK_URL` and run
+`pnpm maintainer:scorecard` without `--dry-run`.
 
 ## Layout
 
-Pure logic (`classify.ts` waiting-on state machine + SLA clocks, `route.ts`
-assignment, `metrics.ts` scorecard, `glob.ts`) is fixture-tested and does no
-I/O. `collect.ts` (GraphQL, read-only), `actions.ts` (REST mutations),
-`discord.ts` (webhook) are the I/O seams; `sweep.ts` / `scorecard.ts` are the
-entry points.
+Only the I/O files call Source. To change the routing or SLA rules, edit the
+pure files.
+
+- **Reads:** `source.ts` (REST client and cursor pager) and `collect.ts` (open
+  and closed items, timelines, PR detail, files, check runs, `/codeowners`,
+  `/assignees`, Community discussions).
+- **Writes:** `actions.ts` (assignees, review requests, comments, labels).
+- **Posts:** `discord.ts` renders the digest and posts it to Discord.
+- **Pure logic:** `classify.ts` (waiting-on state machine and SLA clocks),
+  `route.ts` (assignment), `metrics.ts` (scorecard), `comments.ts`, `glob.ts`,
+  `config.ts`. These files make no API calls, so tests run them on fixtures.
+- **Entry points:** `sweep.ts` and `scorecard.ts`. `env.ts` finds the token
+  and the forge URL.

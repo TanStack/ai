@@ -4,14 +4,14 @@
  *   - routes an owner and reviewer (core approval → load → areas)
  *   - posts a one-time ack comment with a deterministic pre-review checklist
  *   - reconciles `waiting-on:*` / `ready-to-merge` / `needs-repro` / `has-pr`
- *     labels so triage state is visible in the GitHub UI
+ *     labels so triage state is visible on the Source PR and issue pages
  *   - asks for a reproduction on bug reports that lack one
  *
  * Suspected drive-by/bounty PRs are left untouched (no ack, no assignment) —
  * they surface in the daily Discord digest for a human call instead.
  *
- * Read/write via the GitHub API only; PR code is never checked out or
- * executed. Idempotent: safe to re-run at any time.
+ * Reads and writes through the TanStack Source REST API only. PR code is never
+ * checked out or run. Idempotent: safe to re-run at any time.
  *
  * Usage: node scripts/maintainer/sweep.ts [--dry-run]
  */
@@ -28,14 +28,19 @@ import { classifyAll } from './classify.ts'
 import { collectSnapshot } from './collect.ts'
 import { buildAckComment, buildReproComment } from './comments.ts'
 import { isRosterMaintainer, loadConfig } from './config.ts'
-import { createGitHubClient } from './github.ts'
 import {
   computeLoad,
   requiresCoreReview,
   routeIssue,
   routePR,
 } from './route.ts'
-import { isDryRun, resolveToken, writeStepSummary } from './env.ts'
+import {
+  isDryRun,
+  resolveForge,
+  resolveToken,
+  writeStepSummary,
+} from './env.ts'
+import { createSourceClient } from './source.ts'
 import type { Mutation } from './actions.ts'
 import type { PRItem, RepoSnapshot, ToolsetConfig } from './types.ts'
 
@@ -237,8 +242,11 @@ function summarize(plan: SweepPlan, dryRun: boolean): string {
 
 async function main(): Promise<void> {
   const dryRun = isDryRun()
-  const config = await loadConfig()
-  const client = createGitHubClient({ token: await resolveToken() })
+  const loaded = await loadConfig()
+  const { baseUrl, repo } = resolveForge(loaded)
+  // The forge repo replaces the config repo, so every API path uses it.
+  const config = { ...loaded, repo }
+  const client = createSourceClient({ token: await resolveToken(), baseUrl })
 
   console.log(`Collecting snapshot of ${config.repo}…`)
   const snapshot = await collectSnapshot(client, config)
