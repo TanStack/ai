@@ -1163,6 +1163,21 @@ function finalizationErrorFromRunError(
   }
 }
 
+/**
+ * Converts a server tool `outputSchema` to JSON Schema, or returns `undefined`
+ * when it has no JSON Schema form (for example `z.custom()`). `chat()` checks
+ * the tool result with the Standard Schema, so this must not stop the run.
+ */
+function tryConvertSchemaToJsonSchema(
+  schema: SchemaInput,
+): JSONSchema | undefined {
+  try {
+    return convertSchemaToJsonSchema(schema)
+  } catch {
+    return undefined
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -2249,7 +2264,9 @@ class TextEngine<
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
       outputSchema: tool.outputSchema
-        ? convertSchemaToJsonSchema(tool.outputSchema)
+        ? tool.execute
+          ? tryConvertSchemaToJsonSchema(tool.outputSchema)
+          : convertSchemaToJsonSchema(tool.outputSchema)
         : undefined,
     }))
 
