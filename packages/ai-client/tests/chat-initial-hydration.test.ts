@@ -404,4 +404,34 @@ describe('ChatClient initialHydration', () => {
       client.dispose()
     }).not.toThrow()
   })
+
+  it('does not mutate a plain seed with a subagent part', () => {
+    const subagent = {
+      id: 'sub-1',
+      name: 'researcher',
+      status: 'finished' as const,
+      messages: [] as Array<never>,
+    }
+    const seed: ChatHydrationResult = {
+      messages: [
+        {
+          id: 'a0',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'subagent',
+              subagent,
+            },
+          ],
+        },
+      ],
+      activeRun: null,
+      interrupts: null,
+    }
+
+    const { client } = seededClient(seed)
+    expect(typeof client.getSubagents()[0]?.stop).toBe('function')
+    expect(subagent).not.toHaveProperty('stop')
+    client.dispose()
+  })
 })

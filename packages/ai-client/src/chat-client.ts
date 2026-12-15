@@ -721,23 +721,22 @@ function syncApprovalToolCallParts(
 type SubagentCard = Extract<UIMessage['parts'][number], { type: 'subagent' }>
 
 /**
- * Snapshot messages are frozen, and a host can pass them back in
- * (`setMessagesManually(snapshot.messages)`, `initialMessages`). The client
- * writes subagent handles into message parts, nested cards included, so copy
- * each frozen part down through subagent transcripts.
- */
-/**
  * `initialHydration` seeds that a client already used in place of the hydrate
  * GET. A router can give the same cached loader object to a later client, and
  * that data can be old. So a later client shows it, then loads from the server.
  */
 const consumedSeeds = new WeakSet<ChatHydrationResult>()
 
+/**
+ * Snapshot messages and loader seeds can be passed back in
+ * (`setMessagesManually(snapshot.messages)`, `initialMessages`,
+ * `initialHydration`). The client writes subagent handles into message parts,
+ * nested cards included, so copy each part down through subagent transcripts.
+ */
 function thawMessages(messages: ReadonlyArray<UIMessage>): Array<UIMessage> {
   return messages.map((message) => ({
     ...message,
     parts: message.parts.map((part) => {
-      if (!Object.isFrozen(part)) return part
       if (part.type === 'subagent') {
         return {
           ...part,
