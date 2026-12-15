@@ -1,6 +1,7 @@
 import { convertSchemaToJsonSchema } from '@tanstack/ai'
 import { undoNullWidening } from '@tanstack/ai-utils'
 import {
+  TOOL_SCHEMA_OPTIONS,
   isStrictModeCompatible,
   makeStructuredOutputCompatibleWithMap,
 } from './schema-converter'
@@ -142,12 +143,12 @@ export function createToolInputNormalizer(
       properties: {},
       required: [],
     }) as JSONSchema
-    if (!isStrictModeCompatible(inputSchema, { records: true })) continue
+    if (!isStrictModeCompatible(inputSchema, TOOL_SCHEMA_OPTIONS)) continue
 
     const { nullWideningMap, recordMap } = convertSchema(
       inputSchema,
       inputSchema.required || [],
-      { records: true },
+      TOOL_SCHEMA_OPTIONS,
     )
     if (nullWideningMap || recordMap) {
       maps.set(tool.name, { nullWideningMap, recordMap })

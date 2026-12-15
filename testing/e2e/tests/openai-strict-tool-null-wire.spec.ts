@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
 
 test.describe('openai strict tool optional fields', () => {
-  test('keeps strict records and undoes provider-added nullability', async ({
+  test('keeps strict records and discriminated unions and undoes provider-added nullability', async ({
     request,
   }) => {
     const response = await request.post('/api/openai-strict-tool-null-wire')
@@ -20,7 +20,7 @@ test.describe('openai strict tool optional fields', () => {
               string,
               {
                 type?: string | Array<string>
-                anyOf?: Array<{ type: string }>
+                anyOf?: Array<unknown>
                 enum?: Array<unknown>
                 items?: {
                   type?: string
@@ -45,7 +45,14 @@ test.describe('openai strict tool optional fields', () => {
     expect(tool).toMatchObject({
       strict: true,
       parameters: {
-        required: ['mode', 'question', 'options', 'nullableNote', 'labels'],
+        required: [
+          'mode',
+          'question',
+          'options',
+          'nullableNote',
+          'labels',
+          'filter',
+        ],
         properties: {
           mode: {
             type: ['string', 'null'],
@@ -67,13 +74,21 @@ test.describe('openai strict tool optional fields', () => {
               additionalProperties: false,
             },
           },
+          filter: {
+            anyOf: [
+              { properties: { type: { const: 'TEXT' } } },
+              { properties: { type: { const: 'DATE' } } },
+            ],
+          },
         },
       },
     })
+    expect(JSON.stringify(tool)).not.toContain('oneOf')
     expect(result.executedInput).toEqual({
       question: 'Which option?',
       nullableNote: null,
       labels: { env: 'prod' },
+      filter: { type: 'TEXT', value: 'tokyo' },
     })
     expect(result.requestCount).toBe(2)
     expect(result.text).toBe('Tool executed.')
