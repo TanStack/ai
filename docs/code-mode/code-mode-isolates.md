@@ -78,7 +78,7 @@ octane: @tanstack/ai-isolate-node
 
 <!-- ::end:tabs -->
 
-The package needs Node.js 22 or later. `isolated-vm` is a native C++ addon. It must be compiled for your platform.
+The package needs Node.js 24 or later. Node.js 26 works too. `isolated-vm` is a native C++ addon with prebuilt binaries for macOS arm64, Linux x64, Linux arm64, and Windows x64. On other platforms it compiles from source.
 
 ```typescript
 import { createNodeIsolateDriver } from '@tanstack/ai-isolate-node'
