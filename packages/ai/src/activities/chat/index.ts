@@ -3187,8 +3187,8 @@ class TextEngine<
     const executionResult = yield* this.drainToolCallGenerator(generator)
     this.retainApprovedArgumentEdits(executionResult, rawEdits)
 
-    // Check if middleware aborted during pending tool execution
-    if (this.isMiddlewareAborted()) {
+    // Check if the run was cancelled or middleware aborted during pending tool execution
+    if (this.isCancelled()) {
       this.setToolPhase('stop')
       return 'stop'
     }
@@ -3446,8 +3446,8 @@ class TextEngine<
 
     this.middlewareCtx.phase = 'afterTools'
 
-    // Check if middleware aborted during tool execution
-    if (this.isMiddlewareAborted()) {
+    // Check if the run was cancelled or middleware aborted during tool execution
+    if (this.isCancelled()) {
       this.setToolPhase('stop')
       return
     }

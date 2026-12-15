@@ -417,4 +417,56 @@ describe('server tools of one batch', () => {
       'b',
     ])
   })
+
+  it('does not queue client tool or emit an interrupt when aborted during a sequential batch', async () => {
+    const controller = new AbortController()
+    const abortTool = serverTool('first', () => {
+      controller.abort()
+      return 'ok'
+    })
+    const client = clientTool('second')
+
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('call-1', 'first'),
+          ev.toolArgs('call-1', '{}'),
+          ev.toolEnd('call-1'),
+          ev.toolStart('call-2', 'second'),
+          ev.toolArgs('call-2', '{}'),
+          ev.toolEnd('call-2'),
+          ev.runFinished('tool_calls'),
+        ],
+      ],
+    })
+
+    const onAbort = { called: false }
+    const chunks = await collectChunks(
+      chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Go' }],
+        tools: [abortTool, client],
+        toolExecution: 'sequential',
+        abortController: controller,
+        middleware: [
+          {
+            name: 'abort-spy',
+            onAbort: () => {
+              onAbort.called = true
+            },
+          },
+        ],
+      }),
+    )
+
+    const interrupts = chunks.filter(
+      (c) =>
+        c.type === EventType.RUN_FINISHED &&
+        c.outcome?.type === 'interrupt',
+    )
+    expect(interrupts).toEqual([])
+    expect(onAbort.called).toBe(true)
+  })
 })
