@@ -324,7 +324,7 @@ export const webApp = workspaceTools({ root: '/srv/repos', cwd: 'web-app' })
 - A thread with no `cwd` setting works in `/srv/repos/web-app`. Relative paths, `bash`, and the system prompt start there.
 - The `cwd` thread setting wins over the option. `cwd: null` takes the thread back to the option.
 - The thread does not store the option. When you change the option, every thread with no `cwd` setting uses the new folder.
-- `formatter()` uses the same working folder.
+- `formatter()` resolves a relative write path from the same folder. It still finds its config and runs its command at `root`.
 - The option is relative to `root`, like the setting. The tools refuse a folder outside `root`.
 
 ## What you have now
