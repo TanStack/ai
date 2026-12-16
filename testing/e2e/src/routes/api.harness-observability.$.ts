@@ -435,17 +435,24 @@ async function otelContextScenario(threadId: string): Promise<Setup> {
     persistence: memoryPersistence(),
     observability: obs.observability,
   })
-  const session = await host.open(harness, { threadId })
-  otelContext.setGlobalContextManager(createAlsContextManager())
   try {
-    await session.send('[harness-observability] otel-context')
-  } finally {
-    otelContext.disable()
-  }
-  return {
-    handler: createHarnessHandler({ host, harness, openAccess: true }),
-    report: async () => obs.read(),
-    hosts: [host],
+    const session = await host.open(harness, { threadId })
+    const ownsContextManager = otelContext.setGlobalContextManager(
+      createAlsContextManager(),
+    )
+    try {
+      await session.send('[harness-observability] otel-context')
+    } finally {
+      if (ownsContextManager) otelContext.disable()
+    }
+    return {
+      handler: createHarnessHandler({ host, harness, openAccess: true }),
+      report: async () => obs.read(),
+      hosts: [host],
+    }
+  } catch (error) {
+    await host.close().catch(() => {})
+    throw error
   }
 }
 
