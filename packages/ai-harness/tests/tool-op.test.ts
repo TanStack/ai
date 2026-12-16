@@ -1,11 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
-import { memoryPersistence } from '@tanstack/ai-persistence'
-import { createHarnessHost, defineHarness } from '../src'
+import { memoryLogStore, memoryPersistence } from '@tanstack/ai-persistence'
+import { createHarnessHost, defineHarness, logIdOf } from '../src'
 import { applyInput, capabilitiesOf } from '../src/server'
 import { permissions } from '../src/first-party/permissions'
-import { gate, messageTexts, mockAdapter, text, toolCall } from './helpers'
+import {
+  appendToLog,
+  gate,
+  messageTexts,
+  mockAdapter,
+  text,
+  toolCall,
+} from './helpers'
 import type { HarnessPlugin } from '../src'
 import type { StreamChunk } from '@tanstack/ai'
 
@@ -383,6 +390,96 @@ describe('{ op: "tool" }', () => {
         'tool',
       ])
       expect(JSON.stringify(transcript)).toContain('T-99')
+    } finally {
+      await host2.close()
+    }
+  })
+
+  it('does not call the model on recovery when host stops after consuming runTool approval before run completion', async () => {
+    let executed = 0
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval',
+      inputSchema: z.object({ ticketId: z.string() }),
+      needsApproval: true,
+    }).server(async ({ ticketId }) => {
+      executed += 1
+      return { ok: true, ticketId }
+    })
+    const { adapter, calls } = mockAdapter([() => text('model answered')])
+    const harness = defineHarness({
+      name: 'test/tools-crash-after-consume',
+      adapter,
+      tools: [guarded],
+      expose: { tools: ['guarded'] },
+    })
+    const threadId = 't-crash-after-consume'
+    const baseLog = memoryLogStore()
+    const basePersistence = {
+      stores: { log: baseLog, metadata: memoryPersistence().stores.metadata },
+    }
+    const crashLog = memoryLogStore()
+    const resolveInputId = 'resolve-after-consume'
+
+    const host1 = createHarnessHost({ persistence: basePersistence })
+    try {
+      const session1 = await host1.open(harness, { threadId })
+      const operation = session1.runTool({
+        name: 'guarded',
+        args: { ticketId: 'T-100' },
+      })
+      await vi.waitFor(
+        () => expect(session1.snapshot().pendingWaits).toHaveLength(1),
+        { timeout: 5_000 },
+      )
+      const [wait] = session1.snapshot().pendingWaits
+      if (!wait) throw new Error('No approval wait.')
+      const receipt = await session1.resolve({
+        inputId: resolveInputId,
+        resume: [
+          { interruptId: wait.waitId, status: 'resolved', payload: true },
+        ],
+      })
+      await session1.operation(receipt.operationId ?? '')
+      await operation
+    } finally {
+      await host1.close()
+    }
+
+    const entries = await baseLog.read({
+      logId: logIdOf({ logId: threadId }),
+    })
+    const interruptEndAt = entries.findIndex(
+      ({ record }) => record.type === 'harness.interrupt.end',
+    )
+    expect(interruptEndAt).toBeGreaterThan(-1)
+    await appendToLog(
+      crashLog,
+      { threadId },
+      entries.slice(0, interruptEndAt + 1).map(({ record }) => record),
+    )
+
+    const host2 = createHarnessHost({
+      persistence: {
+        stores: {
+          log: crashLog,
+          metadata: memoryPersistence().stores.metadata,
+        },
+      },
+    })
+    try {
+      const session2 = await host2.open(harness, { threadId })
+      expect(await session2.settled({ inputId: resolveInputId })).toMatchObject(
+        { outcome: 'completed' },
+      )
+      expect(calls).toHaveLength(0)
+      expect(executed).toBe(1)
+      const transcript = await session2.transcript()
+      expect(transcript.map((message) => message.role)).toEqual([
+        'assistant',
+        'tool',
+      ])
+      expect(JSON.stringify(transcript)).toContain('T-100')
     } finally {
       await host2.close()
     }

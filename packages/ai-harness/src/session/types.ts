@@ -550,6 +550,11 @@ export interface QueuedTurn {
   systemPreamble?: Array<string>
   /** A `runTool()`: its only model call asks for this tool. */
   tool?: ToolTurn
+  /**
+   * The original `tool-${inputId}` call id when continuing a `runTool()` turn
+   * after its `InterruptedTurn` was cleared.
+   */
+  toolCallId?: string
   /** The settings of this one turn. The log keeps the JSON ones. */
   overrides?: TurnOverrides
   /** The `ephemeral` messages of the input. The log keeps them, as `overrides`. */

@@ -880,14 +880,15 @@ export abstract class SessionTurn<
       const model = toolTurn
         ? new ToolTurnAdapter(
             toolTurn,
-            turn.answers
-              ? resolveToolCallId(
-                  toolTurn,
-                  turn.answers,
-                  this.writer.state.inputs.values(),
-                  this.writer.state.transcript,
-                )
-              : `tool-${turn.inputId ?? operation.id}`,
+            turn.toolCallId ??
+              (turn.answers
+                ? resolveToolCallId(
+                    toolTurn,
+                    turn.answers,
+                    this.writer.state.inputs.values(),
+                    this.writer.state.transcript,
+                  )
+                : `tool-${turn.inputId ?? operation.id}`),
           )
         : (overrides?.adapter ??
           turnModel ??
@@ -2193,7 +2194,7 @@ function keptAnswer(message: ModelMessage, index: number) {
  * Rebuild the original `tool-${inputId}` call id when resolving a stopped
  * `runTool()` turn so `ToolTurnAdapter` matches the tool result message.
  */
-function resolveToolCallId(
+export function resolveToolCallId(
   tool: ToolTurn,
   answers: InterruptedTurn,
   inputs: Iterable<InputState>,
