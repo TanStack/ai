@@ -396,7 +396,7 @@ export function watchPage(page: Page, signal: AbortSignal) {
 
 A static page can stay silent. If the page closes during the stream, `done` rejects.
 
-### Find a named control before a click
+### Find a named control
 
 Choose a helper for your target.
 
@@ -408,32 +408,22 @@ Each helper looks up one enabled control by role and exact accessible name. It c
 
 In Chromium, a button can wrap its label in a `<span>`. The lookup follows the label back to the button. It rejects a nested link or an overlay at the same point.
 
-For example, give an [action resolver](./action-resolver) one chance to click Preview in a task that requests it.
+Use the point to highlight the control on a screenshot. If a window moves after the lookup, a click at that point can reach a different app. `guardScreenshots` compares pixels. It cannot tell which control will receive the click.
+
+To press a specific desktop button, use [a native plan](./action-resolver#stream-a-plan-to-native-controls) with `macControls` or `windowsControls`. The helper checks the control again before the press.
+
+On macOS, find the Preview button in the app the user chose.
 
 ```ts
-import { createComputerUse } from '@tanstack/ai-computer-use'
-import { localComputer, findMacControl } from '@tanstack/ai-computer-local'
+import { findMacControl, localComputer } from '@tanstack/ai-computer-local'
 
-export function previewOnMac(pid: number) {
-  const driver = localComputer()
-  let tried = false
-  return createComputerUse({
-    driver,
-    async actionResolver({ messages, signal }) {
-      const task = messages.at(-1)
-      if (tried || task?.role !== 'user' || task.content !== 'Click Preview.') {
-        return undefined
-      }
-      tried = true
-      const point = await findMacControl({
-        pid,
-        display: driver.display,
-        role: 'AXButton',
-        name: 'Preview',
-        signal,
-      })
-      return point ? { type: 'click', ...point } : undefined
-    },
+export function previewPointOnMac(pid: number, signal: AbortSignal) {
+  return findMacControl({
+    pid,
+    display: localComputer().display,
+    role: 'AXButton',
+    name: 'Preview',
+    signal,
   })
 }
 ```
@@ -451,9 +441,9 @@ export function previewPoint(page: Page, signal: AbortSignal) {
 }
 ```
 
-A missing, ambiguous or covered control returns `undefined`. An unavailable accessibility tree also returns `undefined`. The resolver can then let the model inspect the page. For visual instructions such as "click the green button", use a screenshot.
+If the helper cannot find one visible match, it returns `undefined`. An unavailable accessibility tree also returns `undefined`. For visual instructions such as "click the green button", use a screenshot.
 
-The helpers keep the tree local. A computer tool call still returns a screenshot to the model. Use the coordinates immediately because the control can move after the lookup.
+The helpers keep the tree local. A computer tool call still returns a screenshot to the model.
 
 ### Read controls in one Mac window
 
@@ -487,7 +477,7 @@ Each control has an ID, a role, a name, a focus state and a list of actions. IDs
 - To read field values and static text, set `readText: true`. Only use this option in a trusted window.
 - To [run a plan](./action-resolver#stream-a-plan-to-native-controls), pass the open session to `localComputer({ controls: session })`.
 
-Before each action, the Mac helper reads the controls in the window again. If the list or the recorded state of a control differs, the plan stops with `changed`. For example, an edit to the draft during approval stops a press on Save.
+Before each action, the Mac helper reads the controls in the window again. If the list or the recorded state of a control differs, the plan stops with `changed`. For example, an edit to an observed draft field during approval stops a press on Save.
 
 The helper also checks the target and the hit point. For text edits and selection changes, it waits up to 400 ms for the expected state.
 
@@ -539,7 +529,9 @@ The helper uses Windows UI Automation. The first call compiles it with the .NET 
 
 To [run a plan](./action-resolver#stream-a-plan-to-native-controls), pass the open session to `localComputer({ controls: session })`. Close it in `finally`. The window limit applies only to native controls. Screenshots and mouse or keyboard actions still use your desktop.
 
-Before each action, the Windows helper checks the controls again. If the set of controls or their recorded state differs, `runPlan` stops with `changed`. For example, an edit to the draft during approval stops a press on Save. The helper checks field values even with `readText` off.
+Before each action, the Windows helper checks the observed controls again. If the set of controls or their recorded state differs, `runPlan` stops with `changed`.
+
+The helper checks the value of each observed `Edit` control even with `readText` off. If a field lacks `ValuePattern` or returns a null value, the helper skips it. An edit to a field that both scans skip cannot block a press on Save.
 
 **Keep irreversible submissions outside the plan.** The form can still change between the last check and the press. Let the user submit it or have the app check the approved values as it saves.
 
