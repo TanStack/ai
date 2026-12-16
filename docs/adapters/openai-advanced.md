@@ -279,7 +279,7 @@ A tool input with a string-keyed record whose values are a concrete schema stays
 
 A tool input with a discriminated union also stays strict. The adapter sends `z.discriminatedUnion()` as `anyOf`, not `oneOf`, and removes the extra nulls by variant, using the value of the discriminator. A `oneOf` without a discriminator still falls back to `strict: false`.
 
-These still fall back to `strict: false`: a record whose value schema is `z.any()` or `z.unknown()`, a record with constrained keys or required keys, an object that mixes fixed properties with extra keys, a record at the schema root, and a record inside an `anyOf` variant.
+These still fall back to `strict: false`: a record whose value schema is `z.any()` or `z.unknown()`, a record with constrained keys or required keys, an object that mixes fixed properties with extra keys, a record at the schema root, and a record inside an `anyOf` variant (a variant of a discriminated union is fine).
 
 Structured outputs use the same key/value list for a trackable string-keyed record and restore it before the caller's schema validates the reply. A discriminated union in an output schema is sent as `anyOf` too, and its extra nulls are removed by variant. This includes the combined tools + output-schema path, where the engine runs the restore. A schema the inverse map cannot track, such as a record inside an `anyOf` variant, keeps its previous behavior.
 

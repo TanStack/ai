@@ -62,6 +62,13 @@ export function restoreRecords(
       : next.map((item) => restoreRecords(item, items))
   }
 
+  if (next !== null && typeof next === 'object' && map.variants) {
+    const { discriminator, maps } = map.variants
+    const tag = (next as Record<string, unknown>)[discriminator]
+    const variant = maps.find(([literal]) => literal === tag)
+    if (variant) next = restoreRecords(next, variant[1])
+  }
+
   if (next !== null && typeof next === 'object' && map.properties) {
     return Object.fromEntries(
       Object.entries(next as Record<string, unknown>).map(([key, child]) => [

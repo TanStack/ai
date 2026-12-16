@@ -95,6 +95,10 @@ export type StrictRecordMap = {
   properties?: Record<string, StrictRecordMap>
   items?: StrictRecordMap | Array<StrictRecordMap>
   values?: StrictRecordMap
+  variants?: {
+    discriminator: string
+    maps: Array<[DiscriminatorValue, StrictRecordMap]>
+  }
 }
 
 interface CoercedStrictSchema extends StructuredOutputCompatibility {
@@ -965,24 +969,32 @@ function coerceStrictSchema(
       : undefined
     hasUntrackableAnyOfWidening ||= variants.some(
       (variant) =>
-        variant.recordMap !== undefined ||
         (discriminator === undefined &&
-          variant.nullWideningMap !== undefined) ||
+          (variant.recordMap !== undefined ||
+            variant.nullWideningMap !== undefined)) ||
         variant.hasUntrackableAnyOfWidening,
     )
     if (discriminator !== undefined) {
-      const maps = variants.flatMap(
-        (
-          { nullWideningMap: map },
-          index,
-        ): Array<[DiscriminatorValue, NullWideningMap]> => {
-          const literal = literalValue(
-            original[index].properties[discriminator],
-          )
-          return map && literal ? [[literal.value, map]] : []
-        },
-      )
-      if (maps.length > 0) nullWideningMap.variants = { discriminator, maps }
+      const byVariant = <TMap>(
+        pick: (variant: CoercedStrictSchema) => TMap | undefined,
+      ) =>
+        variants.flatMap(
+          (variant, index): Array<[DiscriminatorValue, TMap]> => {
+            const map = pick(variant)
+            const literal = literalValue(
+              original[index].properties[discriminator],
+            )
+            return map && literal ? [[literal.value, map]] : []
+          },
+        )
+      const nullMaps = byVariant((variant) => variant.nullWideningMap)
+      if (nullMaps.length > 0) {
+        nullWideningMap.variants = { discriminator, maps: nullMaps }
+      }
+      const recordMaps = byVariant((variant) => variant.recordMap)
+      if (recordMaps.length > 0) {
+        recordMap.variants = { discriminator, maps: recordMaps }
+      }
     }
   }
 
