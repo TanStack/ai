@@ -207,7 +207,7 @@ test('chat only exposes the task tool and rejects an unapproved task before open
       },
     },
     planner: { adapter: fakeText() },
-    permissions(task: string) {
+    permissions(task) {
       requests.push(task)
       return undefined
     },

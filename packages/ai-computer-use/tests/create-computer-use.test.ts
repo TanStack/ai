@@ -453,6 +453,15 @@ describe('createComputerUse tool', () => {
     await computer.close()
   })
 
+  it('rejects an incomplete task configuration before exposing raw tools', () => {
+    const { driver } = createDriver()
+    const incomplete = { driver, permissions: () => undefined }
+    // @ts-expect-error A JavaScript caller might omit the planner.
+    expect(() => createComputerUse(incomplete)).toThrow(
+      'both planner and permissions',
+    )
+  })
+
   it('rejects invalid adaptive delays before starting the driver', () => {
     expect(() =>
       setup({ screenshotDelay: { quietMs: 5, pollMs: 0, maxMs: 30 } }),

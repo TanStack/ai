@@ -25,6 +25,9 @@ import type { ActionResolver } from './resolve-action'
 
 /** Options for `createComputerUse`. */
 export interface CreateComputerUseOptions {
+  /** Task permissions are available only with a planner. */
+  planner?: never
+  permissions?: never
   /**
    * The machine to control.
    *
@@ -358,6 +361,19 @@ export function createComputerUse(
 export function createComputerUse(
   options: CreateComputerUseOptions | PlannedComputerUseOptions,
 ): ComputerUse<ComputerTools | PlanTools> {
+  return openComputer(options)
+}
+
+/** The harness accepts both modes and wraps their tools the same way. */
+export function openComputer(
+  options: CreateComputerUseOptions | PlannedComputerUseOptions,
+): ComputerUse<ComputerTools | PlanTools> {
+  if (
+    ('planner' in options || 'permissions' in options) &&
+    (!options.planner || typeof options.permissions !== 'function')
+  ) {
+    throw new TypeError('Computer tasks require both planner and permissions.')
+  }
   const { driver, idleTimeout = 600_000 } = options
   const {
     screenshotDelay = 250,
@@ -366,7 +382,7 @@ export function createComputerUse(
     maxResolvedTurns = 3,
     maxResolvedActions = 1,
     batchScreenshots = true,
-  } = 'planner' in options ? {} : options
+  } = options.planner ? {} : options
   // ponytail: the machines live in this process only. When the next request
   // of a thread reaches another server, the thread gets a new machine there.
   // ponytail: when a person answers a safety check after idleTimeout, the
@@ -754,7 +770,7 @@ export function createComputerUse(
   }
 
   const api = { middleware, interrupt: computerSafetyCheck, runPlan, close }
-  if ('planner' in options) {
+  if (options.planner) {
     const plan = planDefinition.server(({ task }, context) =>
       runInThread(context, async (thread): Promise<ControlPlanResult> => {
         const signal = context?.abortSignal

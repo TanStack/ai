@@ -6,7 +6,7 @@ import {
 } from '@tanstack/ai-harness'
 import { mediaIdOf, mediaPart } from '@tanstack/ai-harness/media'
 import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
-import { createComputerUse, readCheckedInput } from './create-computer-use'
+import { openComputer, readCheckedInput } from './create-computer-use'
 import type {
   AnyChatMiddleware,
   AnyTool,
@@ -20,10 +20,7 @@ import type {
 } from './create-computer-use'
 
 /** Options for the `computerUse` harness plugin. */
-export type ComputerUsePluginOptions = (
-  | CreateComputerUseOptions
-  | PlannedComputerUseOptions
-) & {
+export interface ComputerUsePluginOptions extends CreateComputerUseOptions {
   /**
    * How many of the newest screenshots the model gets. An older screenshot
    * goes to the model as a 1x1 image. The transcript keeps every
@@ -192,7 +189,9 @@ async function storeImages(
 export function computerUse({
   keepScreenshots = 3,
   ...options
-}: ComputerUsePluginOptions) {
+}:
+  | ComputerUsePluginOptions
+  | (PlannedComputerUseOptions & { keepScreenshots?: never })) {
   return definePlugin({
     name: 'tanstack/computer-use',
     // One browser or one sandbox pool for the host, shared by its sessions.
@@ -200,7 +199,7 @@ export function computerUse({
     optionalRequires: [PermissionDecisionCapability],
     setup: async ({ resources }) => {
       const computer = await resources.acquire(
-        () => createComputerUse(options),
+        () => openComputer(options),
         (opened) => opened.close(),
       )
       const names = new Set(computer.tools.map((tool) => tool.name))
@@ -247,8 +246,8 @@ export function computerUse({
         contribute: [
           // `execute`, so the plan mode refuses the clicks and the key presses.
           PermissionRules.item({
-            tool: 'planner' in options ? 'computer_plan' : 'computer',
-            decision: 'planner' in options ? 'ask' : 'allow',
+            tool: options.planner ? 'computer_plan' : 'computer',
+            decision: options.planner ? 'ask' : 'allow',
             kind: 'execute',
           }),
           PermissionRules.item({ tool: SAFETY_CHECK, decision: 'ask' }),
