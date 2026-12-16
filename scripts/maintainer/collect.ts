@@ -1,13 +1,12 @@
 /**
- * Snapshot collection: pulls open PRs/issues/discussions (with timelines) and
- * recently closed items from the GitHub GraphQL API and normalizes them into
- * the shapes in types.ts. Read-only — never mutates anything.
+ * Snapshot collection: reads open PRs, issues and Community discussions (with
+ * timelines) and recently closed items from the TanStack Source REST API, and
+ * maps them into the shapes in types.ts. Read only: it never writes.
  */
 
 import { isBotLogin } from './config.ts'
-import type { GitHubClient } from './github.ts'
+import type { SourceClient } from './source.ts'
 import type {
-  CIState,
   ClosedItem,
   DiscussionItem,
   IssueItem,
@@ -17,450 +16,584 @@ import type {
   ToolsetConfig,
 } from './types.ts'
 
+const DAY_MS = 24 * 60 * 60 * 1000
 const CLOSED_LOOKBACK_DAYS = 14
+// ponytail: Source lists closed items by creation, not by close time. An item
+// created more than this many days before the lookback and closed inside it is
+// missed. Raise the value if old issues get closed in bulk.
+const CLOSED_SCAN_DAYS = 365
+/** The forge's own account: it syncs heads, moderates and posts agent reviews. */
+const FORGE_BOT = 'tanstack-source'
+/** Conclusions that fail a head. GitHub's status rollup uses the same set. */
+const FAILED_CONCLUSIONS = new Set([
+  'failure',
+  'error',
+  'timed_out',
+  'action_required',
+  'cancelled',
+  'startup_failure',
+])
 
-interface GqlActor {
-  login?: string
-  __typename?: string
-  createdAt?: string
+/** An entry of `GET /pulls` or `GET /issues`. Times are epoch ms. */
+interface SourceItem {
+  number: number
+  title: string
+  /** open | closed | merged */
+  state: string
+  author: string | null
+  /** Set when an agent wrote the item. */
+  agent: unknown
+  labels: Array<string>
+  assignees: Array<string>
+  createdAt: number
+  updatedAt: number
+  closedAt: number | null
 }
 
-interface GqlTimelineNode {
-  __typename: string
-  actor?: GqlActor | null
-  assignee?: GqlActor | null
-  requestedReviewer?: GqlActor | null
-  author?: GqlActor | null
-  createdAt?: string
-  submittedAt?: string
-  state?: string
-  body?: string
-  commit?: {
-    committedDate: string
-    author?: { user?: { login: string } | null } | null
-  } | null
+interface SourcePull extends SourceItem {
+  headSha: string
+  draft: boolean
+  /** Forge facts; `conflicts` is null when not known. */
+  buckets?: { conflicts: boolean | null } | null
 }
 
-function actorLogin(actor: GqlActor | null | undefined): string | null {
-  return actor?.login ?? null
+/** A comment (`comment` set) or an event (`event` set) of an item timeline. */
+interface SourceTimelineEntry {
+  at: number
+  agent: unknown
+  event?: string
+  actor?: string | null
+  comment?: string
+  author?: string | null
+  /** null for a plain comment, else commented | approved | changes_requested. */
+  review?: string | null
+  /** Set on a line comment (a comment on a line of the diff). */
+  path?: string
+  /** On `assigned`. */
+  assignees?: Array<string>
+  /** On `review_requested`. */
+  reviewer?: string
 }
 
-function actorIsBot(
-  actor: GqlActor | null | undefined,
+/** `GET /issues/{n}`, for issues and pull requests. */
+interface SourceItemDetail {
+  htmlUrl: string
+  body: string | null
+  /** Pull requests only: the issues it fixes. */
+  fixes?: Array<{ number: number }>
+  timeline: Array<SourceTimelineEntry>
+  next: string | null
+}
+
+/** `GET /pulls/{n}`. `mergeable` is null when the stored facts are stale. */
+interface SourcePullDetail {
+  reviewRequests: Array<string>
+  mergeable: boolean | null
+}
+
+/** `GET /pulls/{n}/files`. `files` is null when the diff is not available. */
+interface SourcePullFiles {
+  files: Array<{ path: string; additions: number; deletions: number }> | null
+}
+
+interface SourceCheckRun {
+  /** queued | in_progress | completed */
+  status: string
+  conclusion: string | null
+  /** true for a run that a re-run replaced. */
+  superseded?: boolean
+}
+
+interface SourcePerson {
+  username: string
+  /** False when the person is below the triage role. */
+  active?: boolean
+}
+
+interface SourceOwner {
+  name: string
+  people?: Array<SourcePerson> | null
+}
+
+interface SourceCodeowners {
+  path: string | null
+  rules: Array<{ pattern: string; owners: Array<SourceOwner> }>
+}
+
+const CORE_TEAM = '@tanstack/tanstack-core'
+
+/** People of `@TanStack/tanstack-core`. `people` is null unless the token is in the org. */
+function coreReviewersOf(rules: SourceCodeowners['rules']) {
+  const logins: Array<string> = []
+  const seen = new Set<string>()
+  for (const rule of rules) {
+    for (const owner of rule.owners) {
+      if (owner.name.toLowerCase() !== CORE_TEAM) continue
+      for (const person of owner.people ?? []) {
+        if (person.active === false) continue
+        const login = person.username.replace(/^@/, '')
+        const key = login.toLowerCase()
+        if (login === '' || seen.has(key)) continue
+        seen.add(key)
+        logins.push(login)
+      }
+    }
+  }
+  return logins
+}
+
+/** An entry of `GET /discussions?category=`. */
+interface SourceDiscussion {
+  number: number
+  title: string
+  /** request | question */
+  category: string
+  author: string
+  voteCount: number
+  replyCount: number
+  acceptedReplyId: number | null
+  createdAt: number
+  updatedAt: number
+  htmlUrl: string
+}
+
+/** `GET /discussions/{n}`; pass `next` back as `?after=`. */
+interface SourceDiscussionDetail {
+  replies: Array<{ author: string; createdAt: number }>
+  next: number | null
+}
+
+function iso(ms: number) {
+  return new Date(ms).toISOString()
+}
+
+function isBot(login: string | null, agent: unknown, config: ToolsetConfig) {
+  const byAgent = (agent ?? null) !== null
+  return byAgent || login === FORGE_BOT || isBotLogin(login, config)
+}
+
+function toTimeline(
+  entries: Array<SourceTimelineEntry>,
+  author: { login: string | null; isBot: boolean },
   config: ToolsetConfig,
-): boolean {
-  if (actor?.__typename === 'Bot') return true
-  return isBotLogin(actorLogin(actor), config)
-}
-
-function normalizeTimeline(
-  nodes: Array<GqlTimelineNode | null>,
-  fallbackAuthor: string | null,
-  config: ToolsetConfig,
-): Array<TimelineEvent> {
+) {
   const events: Array<TimelineEvent> = []
-  for (const node of nodes) {
-    if (!node) continue
-    if (
-      (node.__typename === 'AssignedEvent' ||
-        node.__typename === 'ReviewRequestedEvent') &&
-      node.createdAt
-    ) {
-      events.push({
-        kind:
-          node.__typename === 'AssignedEvent' ? 'assigned' : 'review-requested',
-        actor: actorLogin(node.actor),
-        subject: actorLogin(node.assignee ?? node.requestedReviewer),
-        isBot: actorIsBot(node.actor, config),
-        at: node.createdAt,
-      })
-    } else if (node.__typename === 'IssueComment' && node.createdAt) {
-      events.push({
-        kind: 'comment',
-        actor: actorLogin(node.author),
-        isBot: actorIsBot(node.author, config),
-        at: node.createdAt,
-        body: node.body ?? '',
-      })
-    } else if (node.__typename === 'PullRequestReview' && node.submittedAt) {
-      events.push({
-        kind: 'review',
-        actor: actorLogin(node.author),
-        isBot: actorIsBot(node.author, config),
-        at: node.submittedAt,
-        reviewState: node.state,
-      })
-    } else if (node.__typename === 'PullRequestCommit' && node.commit) {
-      const login = node.commit.author?.user?.login ?? fallbackAuthor
-      events.push({
-        kind: 'commit',
-        actor: login,
-        isBot: isBotLogin(login, config),
-        at: node.commit.committedDate,
-      })
+  for (const entry of entries) {
+    const at = iso(entry.at)
+    if (entry.comment !== undefined) {
+      // A line comment is not a reply in the conversation. Its review counts
+      // as a separate entry with `review` set.
+      if (entry.path !== undefined && !entry.review) continue
+      const actor = entry.author ?? null
+      const actorIsBot = isBot(actor, entry.agent, config)
+      if (entry.review) {
+        const reviewState = entry.review.toUpperCase()
+        events.push({
+          kind: 'review',
+          actor,
+          isBot: actorIsBot,
+          at,
+          reviewState,
+        })
+      } else {
+        const body = entry.comment
+        events.push({ kind: 'comment', actor, isBot: actorIsBot, at, body })
+      }
+      continue
+    }
+    const actor = entry.actor ?? null
+    const actorIsBot = isBot(actor, entry.agent, config)
+    switch (entry.event) {
+      case 'head_updated': {
+        // The forge records itself as the actor of a head sync. The push is the author's.
+        const isSync = actor === FORGE_BOT
+        events.push({
+          kind: 'commit',
+          actor: isSync ? author.login : actor,
+          isBot: isSync ? author.isBot : actorIsBot,
+          at,
+        })
+        break
+      }
+      case 'assigned': {
+        const subjects = entry.assignees ?? []
+        for (const subject of subjects) {
+          events.push({
+            kind: 'assigned',
+            actor,
+            isBot: actorIsBot,
+            at,
+            subject,
+          })
+        }
+        break
+      }
+      case 'review_requested':
+        events.push({
+          kind: 'review-requested',
+          actor,
+          isBot: actorIsBot,
+          at,
+          subject: entry.reviewer ?? null,
+        })
+        break
+      default:
+        // Labels, moderation, merges and the other events are not TimelineEvents.
+        break
     }
   }
   return events
 }
 
-function normalizeCIState(state: string | null | undefined): CIState {
-  switch (state) {
-    case 'SUCCESS':
-      return 'success'
-    case 'FAILURE':
-    case 'ERROR':
-      return 'failure'
-    case 'PENDING':
-    case 'EXPECTED':
-      return 'pending'
-    default:
-      return 'unknown'
+/** The last approve or change request of each human reviewer decides. */
+function reviewDecisionOf(timeline: Array<TimelineEvent>) {
+  const reviews = timeline
+    .filter((e) => e.kind === 'review' && !e.isBot)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const latest = new Map<string, string>()
+  for (const review of reviews) {
+    const decides =
+      review.reviewState === 'APPROVED' ||
+      review.reviewState === 'CHANGES_REQUESTED'
+    if (review.actor === null || !decides) continue
+    latest.set(review.actor.toLowerCase(), review.reviewState ?? '')
   }
+  const states = [...latest.values()]
+  if (states.includes('CHANGES_REQUESTED')) return 'CHANGES_REQUESTED'
+  if (states.includes('APPROVED')) return 'APPROVED'
+  return ''
 }
 
-const COMMENT_FRAGMENT = `
-  __typename
-  ... on IssueComment { author { login __typename } createdAt body }
-`
-
-const PR_TIMELINE_FRAGMENT = `
-  ${COMMENT_FRAGMENT}
-  ... on AssignedEvent { actor { login __typename } createdAt assignee { ... on User { login } } }
-  ... on ReviewRequestedEvent { actor { login __typename } createdAt requestedReviewer { ... on User { login } } }
-  ... on PullRequestReview { author { login __typename } submittedAt state }
-  ... on PullRequestCommit { commit { committedDate author { user { login } } } }
-`
-
-const OPEN_PRS_QUERY = `
-query($owner: String!, $name: String!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, first: 20, after: $cursor, orderBy: {field: CREATED_AT, direction: DESC}) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        number title url createdAt updatedAt isDraft mergeable reviewDecision
-        additions deletions changedFiles authorAssociation
-        author { login __typename ... on User { createdAt } }
-        labels(first: 20) { nodes { name } }
-        assignees(first: 10) { nodes { login } }
-        files(first: 100) { nodes { path } pageInfo { hasNextPage endCursor } }
-        reviewRequests(first: 100) { nodes { requestedReviewer { ... on User { login } } } pageInfo { hasNextPage endCursor } }
-        closingIssuesReferences(first: 10) { nodes { number } }
-        commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-        timelineItems(first: 100, itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW, PULL_REQUEST_COMMIT, ASSIGNED_EVENT, REVIEW_REQUESTED_EVENT]) {
-          pageInfo { hasNextPage endCursor }
-          nodes { ${PR_TIMELINE_FRAGMENT} }
-        }
-      }
-    }
-  }
-}`
-
-const OPEN_ISSUES_QUERY = `
-query($owner: String!, $name: String!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
-    issues(states: OPEN, first: 40, after: $cursor, orderBy: {field: CREATED_AT, direction: DESC}) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        number title url createdAt updatedAt body authorAssociation
-        author { login __typename }
-        labels(first: 20) { nodes { name } }
-        assignees(first: 10) { nodes { login } }
-        timelineItems(last: 100, itemTypes: [ISSUE_COMMENT]) {
-          nodes { ${COMMENT_FRAGMENT} }
-        }
-      }
-    }
-  }
-}`
-
-const DISCUSSIONS_QUERY = `
-query($owner: String!, $name: String!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
-    discussions(first: 50, after: $cursor, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        number title url createdAt updatedAt isAnswered upvoteCount
-        category { name }
-        author { login __typename }
-        comments(last: 20) {
-          totalCount
-          nodes { author { login __typename } createdAt }
-        }
-      }
-    }
-  }
-}`
-
-const CLOSED_SEARCH_QUERY = `
-query($query: String!, $cursor: String) {
-  search(query: $query, type: ISSUE, first: 50, after: $cursor) {
-    pageInfo { hasNextPage endCursor }
-    nodes {
-      __typename
-      ... on PullRequest {
-        number title url createdAt closedAt mergedAt
-        author { login __typename }
-        files(first: 100) { nodes { path } pageInfo { hasNextPage endCursor } }
-        timelineItems(first: 100, itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW, PULL_REQUEST_COMMIT, ASSIGNED_EVENT, REVIEW_REQUESTED_EVENT]) {
-          pageInfo { hasNextPage endCursor }
-          nodes { ${PR_TIMELINE_FRAGMENT} }
-        }
-      }
-      ... on Issue {
-        number title url createdAt closedAt
-        author { login __typename }
-        timelineItems(first: 30, itemTypes: [ISSUE_COMMENT]) {
-          nodes { ${COMMENT_FRAGMENT} }
-        }
-      }
-    }
-  }
-}`
-
-async function paginate<TNode>(
-  fetchPage: (cursor: string | null) => Promise<{
-    nodes: Array<TNode | null>
-    pageInfo: { hasNextPage: boolean; endCursor: string | null }
-  }>,
-  maxPages = Infinity,
-): Promise<Array<TNode>> {
-  const all: Array<TNode> = []
-  let cursor: string | null = null
-  for (let page = 0; page < maxPages; page++) {
-    const result = await fetchPage(cursor)
-    for (const node of result.nodes) if (node !== null) all.push(node)
-    if (!result.pageInfo.hasNextPage) break
-    cursor = result.pageInfo.endCursor
-  }
-  return all
+/** The PR summary is null when its facts are stale; then use the list's bucket. */
+function mergeableOf(
+  summary: boolean | null,
+  conflicts: boolean | null | undefined,
+) {
+  const clean = summary ?? (typeof conflicts === 'boolean' ? !conflicts : null)
+  if (clean === null) return 'UNKNOWN'
+  return clean ? 'MERGEABLE' : 'CONFLICTING'
 }
 
+function ciStateOf(runs: Array<SourceCheckRun>) {
+  const current = runs.filter((run) => run.superseded !== true)
+  if (current.length === 0) return 'unknown'
+  const failed = current.some(
+    (run) =>
+      run.status === 'completed' &&
+      FAILED_CONCLUSIONS.has(run.conclusion ?? ''),
+  )
+  if (failed) return 'failure'
+  if (current.some((run) => run.status !== 'completed')) return 'pending'
+  return 'success'
+}
+
+/**
+ * Read the repository of `config.repo` from Source and build the snapshot that
+ * the sweep and the scorecard classify.
+ *
+ * Per open PR it reads the item (timeline), the PR detail, the files and the
+ * check runs; per open issue the item; per closed item in the lookback the
+ * item, plus the files of a merged PR by a human (routing history). Throws
+ * the client's error when a read fails, except the assignee list.
+ */
 export async function collectSnapshot(
-  client: GitHubClient,
+  client: SourceClient,
   config: ToolsetConfig,
   now: Date = new Date(),
 ): Promise<RepoSnapshot> {
-  const [owner, repo] = config.repo.split('/') as [string, string]
-  const vars = { owner, name: repo }
+  const slash = config.repo.indexOf('/')
+  const owner = config.repo.slice(0, slash)
+  const repo = config.repo.slice(slash + 1)
+  const base = `/repos/${config.repo}`
 
-  interface Connection {
-    nodes: Array<Record<string, any> | null>
-    pageInfo: { hasNextPage: boolean; endCursor: string | null }
+  /** GET /issues/{n} with every page of its timeline. */
+  async function fetchItem(number: number) {
+    const path = `${base}/issues/${number}`
+    const item = (await client.rest('GET', path)) as SourceItemDetail
+    const timeline = [...item.timeline]
+    let next = item.next
+    while (next !== null) {
+      const cursorPath = `${path}?cursor=${encodeURIComponent(next)}`
+      const page = (await client.rest('GET', cursorPath)) as SourceItemDetail
+      timeline.push(...page.timeline)
+      next = page.next
+    }
+    return { ...item, timeline }
   }
 
-  const ownership = await client.graphql<{
-    repository: { object: { text: string } | null }
-  }>(
-    `
-    query($owner: String!, $name: String!) {
-      repository(owner: $owner, name: $name) {
-        object(expression: "HEAD:.github/CODEOWNERS") { ... on Blob { text } }
-      }
-    }`,
-    vars,
-  )
-  if (!ownership.repository.object)
+  async function fetchFiles(number: number) {
+    const path = `${base}/pulls/${number}/files`
+    const response = (await client.rest('GET', path)) as SourcePullFiles & {
+      truncated?: boolean
+      tooLarge?: boolean
+    }
+    const files = response.files ?? []
+    // A cut diff still names the paths it returned. Line totals stay null so spam cannot treat it as trivial.
+    const complete =
+      response.files !== null &&
+      response.truncated !== true &&
+      response.tooLarge !== true
+    return { files, complete }
+  }
+
+  async function fetchReplies(number: number) {
+    const path = `${base}/discussions/${number}`
+    const replies: SourceDiscussionDetail['replies'] = []
+    let after: number | null = null
+    do {
+      const pagePath: string = after === null ? path : `${path}?after=${after}`
+      const page = (await client.rest(
+        'GET',
+        pagePath,
+      )) as SourceDiscussionDetail
+      replies.push(...page.replies)
+      after = page.next
+    } while (after !== null)
+    return replies
+  }
+
+  // The assignee picker needs triage. Only a 403 (the scorecard token) leaves
+  // membership unknown. Any other failure still throws.
+  let members = new Set<string>()
+  let membersKnown = true
+  try {
+    const assignees = (await client.rest('GET', `${base}/assignees`)) as Array<{
+      username: string
+    }>
+    members = new Set(assignees.map((a) => a.username.toLowerCase()))
+  } catch (error) {
+    const status =
+      error instanceof Error
+        ? Number(/-> HTTP (\d{3})/.exec(error.message)?.[1])
+        : NaN
+    if (status !== 403) throw error
+    membersKnown = false
+    console.warn(
+      `Cannot read the assignees, so membership is unknown and no author is first-time: ${String(error)}`,
+    )
+  }
+
+  const associations = new Map<string, Promise<string>>()
+  async function hasMergedPull(author: string) {
+    let merged = false
+    await client.paginate<SourceItem>(
+      `${base}/pulls?state=closed&author=${encodeURIComponent(author)}`,
+      {
+        until: (pull) => {
+          merged = pull.state === 'merged'
+          return merged
+        },
+      },
+    )
+    return merged
+  }
+  /** Cached per author: one closed-PR read per author that is not a member. */
+  function associationOf(author: string | null, authorIsBot: boolean) {
+    if (author === null || authorIsBot) return Promise.resolve('NONE')
+    if (members.has(author.toLowerCase())) return Promise.resolve('MEMBER')
+    const cached = associations.get(author)
+    if (cached) return cached
+    const association = hasMergedPull(author).then((merged) => {
+      if (merged) return 'CONTRIBUTOR'
+      // Unknown membership must not become the first-time spam signal.
+      return membersKnown ? 'FIRST_TIME_CONTRIBUTOR' : 'NONE'
+    })
+    associations.set(author, association)
+    return association
+  }
+
+  const ownership = (await client.rest(
+    'GET',
+    `${base}/codeowners`,
+  )) as SourceCodeowners
+  if (ownership.path === null) {
     throw new Error('Default-branch CODEOWNERS is missing')
+  }
+  // route.ts reads CODEOWNERS text, so write the parsed rules back as lines.
+  const codeowners = ownership.rules
+    .map((rule) => [rule.pattern, ...rule.owners.map((o) => o.name)].join(' '))
+    .join('\n')
+  const coreReviewers = coreReviewersOf(ownership.rules)
 
-  const prNodes = await paginate((cursor) =>
-    client
-      .graphql<{ repository: { pullRequests: Connection } }>(OPEN_PRS_QUERY, {
-        ...vars,
-        cursor,
-      })
-      .then((d) => d.repository.pullRequests),
+  const openPulls = await client.paginate<SourcePull>(
+    `${base}/pulls?state=open`,
   )
-
-  const issueNodes = await paginate((cursor) =>
-    client
-      .graphql<{ repository: { issues: Connection } }>(OPEN_ISSUES_QUERY, {
-        ...vars,
-        cursor,
-      })
-      .then((d) => d.repository.issues),
-  )
-
-  const discussionNodes = await paginate(
-    (cursor) =>
-      client
-        .graphql<{
-          repository: { discussions: Connection }
-        }>(DISCUSSIONS_QUERY, { ...vars, cursor })
-        .then((d) => d.repository.discussions),
-    4,
-  )
-
-  const sinceDate = new Date(
-    now.getTime() - CLOSED_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
-  )
-    .toISOString()
-    .slice(0, 10)
-  const closedNodes = await paginate((cursor) =>
-    client
-      .graphql<{ search: Connection }>(CLOSED_SEARCH_QUERY, {
-        query: `repo:${config.repo} closed:>=${sinceDate}`,
-        cursor,
-      })
-      .then((d) => d.search),
-  )
-
-  // Page nested connections too: a core-owned path or review may be beyond page one.
-  for (const node of [
-    ...prNodes,
-    ...closedNodes.filter((n) => n.__typename === 'PullRequest'),
-  ]) {
-    for (const [field, selection] of [
-      ['files', 'nodes { path }'],
-      [
-        'reviewRequests',
-        'nodes { requestedReviewer { ... on User { login } } }',
-      ],
-      ['timelineItems', `nodes { ${PR_TIMELINE_FRAGMENT} }`],
-    ]) {
-      const connection = node[field!]
-      if (!connection?.pageInfo?.hasNextPage) continue
-      const remaining = await paginate((cursor) =>
-        client
-          .graphql<{
-            repository: { pullRequest: Record<string, Connection> }
-          }>(
-            `
-        query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
-          repository(owner: $owner, name: $name) {
-            pullRequest(number: $number) {
-              ${field}(first: 100, after: $cursor${field === 'timelineItems' ? ', itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW, PULL_REQUEST_COMMIT, ASSIGNED_EVENT, REVIEW_REQUESTED_EVENT]' : ''}) {
-                ${selection}
-                pageInfo { hasNextPage endCursor }
-              }
-            }
-          }
-        }`,
-            {
-              ...vars,
-              number: node.number,
-              cursor: cursor ?? connection.pageInfo.endCursor,
-            },
-          )
-          .then((d) => d.repository.pullRequest[field!]!),
-      )
-      connection.nodes.push(...remaining)
-    }
+  const prs: Array<PRItem> = []
+  for (const pull of openPulls) {
+    const authorIsBot = isBot(pull.author, pull.agent, config)
+    const [item, detail, diff, runs, authorAssociation] = await Promise.all([
+      fetchItem(pull.number),
+      client.rest(
+        'GET',
+        `${base}/pulls/${pull.number}`,
+      ) as Promise<SourcePullDetail>,
+      fetchFiles(pull.number),
+      client.rest('GET', `${base}/check-runs?sha=${pull.headSha}`) as Promise<
+        Array<SourceCheckRun>
+      >,
+      associationOf(pull.author, authorIsBot),
+    ])
+    const timeline = toTimeline(
+      item.timeline,
+      { login: pull.author, isBot: authorIsBot },
+      config,
+    )
+    prs.push({
+      type: 'pr',
+      number: pull.number,
+      title: pull.title,
+      url: item.htmlUrl,
+      author: pull.author,
+      authorIsBot,
+      // ponytail: Source has no user route with an account creation time.
+      authorAccountCreatedAt: null,
+      authorAssociation,
+      createdAt: iso(pull.createdAt),
+      updatedAt: iso(pull.updatedAt),
+      isDraft: pull.draft,
+      mergeable: mergeableOf(detail.mergeable, pull.buckets?.conflicts),
+      reviewDecision: reviewDecisionOf(timeline),
+      // The PR summary's changedLines is null while its facts are stale, so count the diff.
+      // A missing or cut diff is not a 0-line change. Its returned paths still route.
+      additions: diff.complete
+        ? diff.files.reduce((sum, file) => sum + file.additions, 0)
+        : null,
+      deletions: diff.complete
+        ? diff.files.reduce((sum, file) => sum + file.deletions, 0)
+        : null,
+      changedFiles: diff.files.length,
+      files: diff.files.map((file) => file.path),
+      labels: pull.labels,
+      assignees: pull.assignees,
+      requestedReviewers: detail.reviewRequests,
+      ciState: ciStateOf(runs),
+      linkedIssues: (item.fixes ?? []).map((fixed) => fixed.number),
+      timeline,
+    })
   }
 
-  const prs: Array<PRItem> = prNodes.map((n) => {
-    const author = actorLogin(n.author)
-    return {
-      type: 'pr',
-      number: n.number,
-      title: n.title,
-      url: n.url,
-      author,
-      authorIsBot: actorIsBot(n.author, config),
-      authorAccountCreatedAt: n.author?.createdAt ?? null,
-      authorAssociation: n.authorAssociation ?? 'NONE',
-      createdAt: n.createdAt,
-      updatedAt: n.updatedAt,
-      isDraft: Boolean(n.isDraft),
-      mergeable: n.mergeable ?? 'UNKNOWN',
-      reviewDecision: n.reviewDecision ?? '',
-      additions: n.additions ?? 0,
-      deletions: n.deletions ?? 0,
-      changedFiles: n.changedFiles ?? 0,
-      files: (n.files?.nodes ?? [])
-        .filter(Boolean)
-        .map((f: { path: string }) => f.path),
-      labels: (n.labels?.nodes ?? [])
-        .filter(Boolean)
-        .map((l: { name: string }) => l.name),
-      assignees: (n.assignees?.nodes ?? [])
-        .filter(Boolean)
-        .map((a: { login: string }) => a.login),
-      requestedReviewers: (n.reviewRequests?.nodes ?? []).flatMap(
-        (r: { requestedReviewer?: { login?: string } | null }) =>
-          r?.requestedReviewer?.login ? [r.requestedReviewer.login] : [],
-      ),
-      ciState: normalizeCIState(
-        n.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state,
-      ),
-      linkedIssues: (n.closingIssuesReferences?.nodes ?? [])
-        .filter(Boolean)
-        .map((i: { number: number }) => i.number),
-      timeline: normalizeTimeline(n.timelineItems?.nodes ?? [], author, config),
-    }
-  })
-
-  const issues: Array<IssueItem> = issueNodes.map((n) => ({
-    type: 'issue',
-    number: n.number,
-    title: n.title,
-    url: n.url,
-    author: actorLogin(n.author),
-    authorIsBot: actorIsBot(n.author, config),
-    authorAssociation: n.authorAssociation ?? 'NONE',
-    createdAt: n.createdAt,
-    updatedAt: n.updatedAt,
-    body: n.body ?? '',
-    labels: (n.labels?.nodes ?? [])
-      .filter(Boolean)
-      .map((l: { name: string }) => l.name),
-    assignees: (n.assignees?.nodes ?? [])
-      .filter(Boolean)
-      .map((a: { login: string }) => a.login),
-    timeline: normalizeTimeline(
-      n.timelineItems?.nodes ?? [],
-      actorLogin(n.author),
-      config,
-    ),
-  }))
-
-  const discussions: Array<DiscussionItem> = discussionNodes.map((n) => ({
-    type: 'discussion',
-    number: n.number,
-    title: n.title,
-    url: n.url,
-    author: actorLogin(n.author),
-    createdAt: n.createdAt,
-    updatedAt: n.updatedAt,
-    isAnswered: Boolean(n.isAnswered),
-    category: n.category?.name ?? '',
-    upvotes: n.upvoteCount ?? 0,
-    commentCount: n.comments?.totalCount ?? 0,
-    comments: (n.comments?.nodes ?? [])
-      .filter(Boolean)
-      .map((c: { author: GqlActor | null; createdAt: string }) => ({
-        actor: actorLogin(c.author),
-        isBot: actorIsBot(c.author, config),
-        at: c.createdAt,
-      })),
-  }))
-
-  const recentlyClosed: Array<ClosedItem> = closedNodes
-    .filter((n) => n.closedAt)
-    .map((n) => ({
-      type:
-        n.__typename === 'PullRequest' ? ('pr' as const) : ('issue' as const),
-      number: n.number,
-      title: n.title,
-      url: n.url,
-      author: actorLogin(n.author),
-      authorIsBot: actorIsBot(n.author, config),
-      createdAt: n.createdAt,
-      closedAt: n.closedAt,
-      mergedAt: n.mergedAt ?? null,
-      files: (n.files?.nodes ?? [])
-        .filter(Boolean)
-        .map((f: { path: string }) => f.path),
-      timeline: normalizeTimeline(
-        n.timelineItems?.nodes ?? [],
-        actorLogin(n.author),
+  // Source lists pull requests apart from issues, so this list has no PRs.
+  const openIssues = await client.paginate<SourceItem>(
+    `${base}/issues?state=open`,
+  )
+  const issues: Array<IssueItem> = []
+  for (const issue of openIssues) {
+    const authorIsBot = isBot(issue.author, issue.agent, config)
+    const item = await fetchItem(issue.number)
+    const isMember =
+      issue.author !== null && members.has(issue.author.toLowerCase())
+    issues.push({
+      type: 'issue',
+      number: issue.number,
+      title: issue.title,
+      url: item.htmlUrl,
+      author: issue.author,
+      authorIsBot,
+      // ponytail: nothing reads an issue's association, so skip the closed-PR reads.
+      authorAssociation: isMember ? 'MEMBER' : 'NONE',
+      createdAt: iso(issue.createdAt),
+      updatedAt: iso(issue.updatedAt),
+      body: item.body ?? '',
+      labels: issue.labels,
+      assignees: issue.assignees,
+      timeline: toTimeline(
+        item.timeline,
+        { login: issue.author, isBot: authorIsBot },
         config,
       ),
-    }))
+    })
+  }
+
+  const openDiscussions = [
+    ...(await client.paginate<SourceDiscussion>(
+      `${base}/discussions?category=request&state=open`,
+    )),
+    ...(await client.paginate<SourceDiscussion>(
+      `${base}/discussions?category=question`,
+    )),
+  ]
+  const discussions: Array<DiscussionItem> = []
+  for (const discussion of openDiscussions) {
+    const replies =
+      discussion.replyCount > 0 ? await fetchReplies(discussion.number) : []
+    discussions.push({
+      type: 'discussion',
+      number: discussion.number,
+      title: discussion.title,
+      url: discussion.htmlUrl,
+      author: discussion.author,
+      createdAt: iso(discussion.createdAt),
+      updatedAt: iso(discussion.updatedAt),
+      isAnswered: discussion.acceptedReplyId !== null,
+      category: discussion.category,
+      upvotes: discussion.voteCount,
+      commentCount: discussion.replyCount,
+      comments: replies
+        .toSorted((a, b) => a.createdAt - b.createdAt)
+        .map((reply) => ({
+          actor: reply.author,
+          isBot: isBot(reply.author, null, config),
+          at: iso(reply.createdAt),
+        })),
+    })
+  }
+
+  const sinceMs = now.getTime() - CLOSED_LOOKBACK_DAYS * DAY_MS
+  const scanFromMs = sinceMs - CLOSED_SCAN_DAYS * DAY_MS
+  const createdBeforeScan = (item: SourceItem) => item.createdAt < scanFromMs
+  const closedInLookback = (
+    item: SourceItem,
+  ): item is SourceItem & { closedAt: number } =>
+    item.closedAt !== null && item.closedAt >= sinceMs
+  const closedPulls = await client.paginate(`${base}/pulls?state=closed`, {
+    until: createdBeforeScan,
+  })
+  const closedIssues = await client.paginate(`${base}/issues?state=closed`, {
+    until: createdBeforeScan,
+  })
+  const closed = [
+    ...closedPulls
+      .filter(closedInLookback)
+      .map((item) => ({ type: 'pr' as const, item })),
+    ...closedIssues
+      .filter(closedInLookback)
+      .map((item) => ({ type: 'issue' as const, item })),
+  ]
+  const recentlyClosed: Array<ClosedItem> = []
+  for (const { type, item } of closed) {
+    const authorIsBot = isBot(item.author, item.agent, config)
+    const merged = type === 'pr' && item.state === 'merged'
+    // Only merged PRs by humans feed the routing history (route.ts), so only they need files.
+    const needsFiles = merged && !authorIsBot
+    const [detail, diff] = await Promise.all([
+      fetchItem(item.number),
+      needsFiles ? fetchFiles(item.number) : { files: [], complete: true },
+    ])
+    const mergedEvent = detail.timeline.find((e) => e.event === 'merged')
+    recentlyClosed.push({
+      type,
+      number: item.number,
+      title: item.title,
+      url: detail.htmlUrl,
+      author: item.author,
+      authorIsBot,
+      createdAt: iso(item.createdAt),
+      closedAt: iso(item.closedAt),
+      mergedAt: merged ? iso(mergedEvent?.at ?? item.closedAt) : null,
+      files: diff.files.map((file) => file.path),
+      timeline: toTimeline(
+        detail.timeline,
+        { login: item.author, isBot: authorIsBot },
+        config,
+      ),
+    })
+  }
 
   return {
     owner,
     repo,
-    codeowners: ownership.repository.object.text,
+    codeowners,
+    coreReviewers,
     takenAt: now.toISOString(),
     prs,
     issues,

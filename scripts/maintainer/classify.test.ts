@@ -300,6 +300,39 @@ describe('classifyPR — hygiene and flags', () => {
     expect(collaborator.suspectedSpam).toBe(false)
   })
 
+  it('flags a first-time tiny unlinked PR when account age is unknown', () => {
+    const t = classifyPR(
+      makePR({
+        authorAccountCreatedAt: null,
+        additions: 2,
+        deletions: 1,
+        linkedIssues: [],
+        authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
+      }),
+      config,
+      NOW,
+    )
+    expect(t.suspectedSpam).toBe(true)
+  })
+
+  it('does not flag a first-time unlinked PR with null line counts as spam', () => {
+    const t = classifyPR(
+      makePR({
+        authorAccountCreatedAt: null,
+        additions: null,
+        deletions: null,
+        files: ['packages/ai/src/a.ts'],
+        linkedIssues: [],
+        authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
+      }),
+      config,
+      NOW,
+    )
+    expect(t.suspectedSpam).toBe(false)
+    expect(t.missingChangeset).toBe(false)
+    expect(t.missingE2E).toBe(false)
+  })
+
   it('detects a prior ack comment via the marker', () => {
     const t = classifyPR(
       makePR({
