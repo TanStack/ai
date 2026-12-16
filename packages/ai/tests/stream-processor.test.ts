@@ -26,6 +26,7 @@ import type {
 } from '../src/types'
 import type { Message as AGUIMessage } from '@ag-ui/core'
 import { aguiSnapshotMessageToUIMessage } from '../src/activities/chat/messages'
+import { tanstackMetadata } from '../src/utilities/merge-metadata'
 import { uiMessagesToWire } from '../src/utilities/ag-ui-wire'
 
 // ============================================================================
@@ -3574,6 +3575,57 @@ describe('StreamProcessor', () => {
   // ==========================================================================
   // finalizeStream and reset
   // ==========================================================================
+  describe('STEP_FINISHED ends a model call', () => {
+    /** Two model calls in one run: a tool turn, then thinking and text. */
+    function twoCalls() {
+      const processor = new StreamProcessor()
+      const stepFinished = (finishReason: string) =>
+        chunk(EventType.STEP_FINISHED, {
+          stepName: 'call',
+          metadata: { tanstack: { finishReason } },
+        })
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent('Checking.', 'msg-1'),
+        ev.textEnd('msg-1'),
+        chunk(EventType.TOOL_CALL_START, {
+          toolCallId: 'tc-1',
+          toolCallName: 'lookup',
+          parentMessageId: 'msg-1',
+        }),
+        ev.toolEnd('tc-1'),
+        stepFinished('tool_calls'),
+        ev.reasoningContent('Hmm.', 'r-2'),
+        ev.textStart('msg-2'),
+        ev.textContent('Done.', 'msg-2'),
+        ev.textEnd('msg-2'),
+        stepFinished('stop'),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+      return processor.getMessages()
+    }
+
+    it('gives the thinking of the next call its own message', () => {
+      expect(twoCalls().map((m) => [m.id, m.parts.map((p) => p.type)])).toEqual(
+        [
+          ['msg-1', ['text', 'tool-call']],
+          ['msg-2', ['thinking', 'text']],
+        ],
+      )
+    })
+
+    it("puts each call's finish reason on that call's message", () => {
+      expect(
+        twoCalls().map((m) => [m.id, tanstackMetadata(m)?.finishReason]),
+      ).toEqual([
+        ['msg-1', 'tool_calls'],
+        ['msg-2', 'stop'],
+      ])
+    })
+  })
+
   describe('finalizeStream and reset', () => {
     it('finalizeStream should flush pending text not yet emitted', () => {
       // Use a strategy that buffers (never emits during streaming)

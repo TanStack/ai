@@ -286,6 +286,8 @@ export class StreamProcessor {
   // file its reasoning or tools onto them. A `stop` finish does not seal,
   // so a trailing reasoning delta still joins that answer.
   private readonly sealedMessageIds = new Set<string>()
+  /** The messages of the last model call that STEP_FINISHED ended. */
+  private finishedStepIds = new Set<string>()
   // Step id and reasoning message id to the assistant message that owns
   // that thinking step. A later signature names one of those ids.
   private readonly thinkingOwners = new Map<
@@ -661,6 +663,7 @@ export class StreamProcessor {
     this.structuredOutputUpdateBatches.clear()
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
+    this.finishedStepIds = new Set()
     this.thinkingOwners.clear()
     this.reasoningStarts.clear()
     this.openChunk = null
@@ -806,6 +809,12 @@ export class StreamProcessor {
       case 'RUN_STARTED':
         this.handleRunStartedEvent(
           chunk as Extract<StreamChunk, { type: 'RUN_STARTED' }>,
+        )
+        break
+
+      case 'STEP_FINISHED':
+        this.handleStepFinishedEvent(
+          chunk as Extract<StreamChunk, { type: 'STEP_FINISHED' }>,
         )
         break
 
@@ -2831,6 +2840,32 @@ export class StreamProcessor {
   }
 
   /**
+   * Handle STEP_FINISHED: a model call ended. Its messages take the call's
+   * metadata (finish reason, model, response id) and then take no event
+   * that names no message, so the next call's thinking or structured output
+   * opens a message of its own. Reasoning that no message named yet stays
+   * open: the next named message takes it, as within one call.
+   */
+  private handleStepFinishedEvent(
+    chunk: Extract<StreamChunk, { type: 'STEP_FINISHED' }>,
+  ): void {
+    // An AG-UI step names no run: it belongs to the one active run.
+    const runId =
+      this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined
+    const ids = new Set(
+      (runId !== undefined ? this.callMessageIds.get(runId) : undefined) ??
+        this.unassignedCallMessageIds,
+    )
+    for (const id of ids) {
+      this.mergeMessageMetadata(id, chunk.metadata)
+      if (id !== this.pendingManualMessageId) this.sealedMessageIds.add(id)
+    }
+    if (runId !== undefined) this.callMessageIds.delete(runId)
+    for (const id of ids) this.unassignedCallMessageIds.delete(id)
+    this.finishedStepIds = ids
+  }
+
+  /**
    * Handle RUN_FINISHED event.
    *
    * Records the finishReason and removes the run from activeRuns.
@@ -2848,11 +2883,15 @@ export class StreamProcessor {
     const incoming = tanstackMetadata(chunk)
     const model = chunk.model ?? incoming?.model
     const responseId = chunk.responseId ?? incoming?.responseId
-    const ids =
+    const callIds =
       this.callMessageIds.get(chunk.runId) ??
       (this.activeRuns.has(chunk.runId)
         ? new Set<string>()
         : new Set(this.unassignedCallMessageIds))
+    // STEP_FINISHED took the last call's messages out of its bucket. This
+    // RUN_FINISHED (a tool turn, a loop stop) is still about them.
+    const ids = callIds.size > 0 ? callIds : this.finishedStepIds
+    this.finishedStepIds = new Set()
     for (const messageId of ids) {
       this.mergeMessageMetadata(
         messageId,
@@ -3836,6 +3875,7 @@ export class StreamProcessor {
     this.structuredOutputUpdateBatches.clear()
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
+    this.finishedStepIds = new Set()
     this.thinkingOwners.clear()
     this.reasoningStarts.clear()
     this.openChunk = null

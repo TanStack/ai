@@ -246,13 +246,17 @@ describe('chat()', () => {
 
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      expect(chunks.length).toBe(6)
-      expect(chunks[0]!.type).toBe('RUN_STARTED')
-      expect(chunks[1]!.type).toBe('TEXT_MESSAGE_START')
-      expect(chunks[2]!.type).toBe('TEXT_MESSAGE_CONTENT')
-      expect(chunks[3]!.type).toBe('TEXT_MESSAGE_CONTENT')
-      expect(chunks[4]!.type).toBe('TEXT_MESSAGE_END')
-      expect(chunks[5]!.type).toBe('RUN_FINISHED')
+      // The model call is an AG-UI step.
+      expect(chunks.map((c) => c.type)).toEqual([
+        'RUN_STARTED',
+        'STEP_STARTED',
+        'TEXT_MESSAGE_START',
+        'TEXT_MESSAGE_CONTENT',
+        'TEXT_MESSAGE_CONTENT',
+        'TEXT_MESSAGE_END',
+        'STEP_FINISHED',
+        'RUN_FINISHED',
+      ])
     })
 
     it('should pass messages to the adapter', async () => {
@@ -348,10 +352,12 @@ describe('chat()', () => {
       expect(result.text).toBe('Hello world!')
       expect(result.chunks.map((c) => c.type)).toEqual([
         'RUN_STARTED',
+        'STEP_STARTED',
         'TEXT_MESSAGE_START',
         'TEXT_MESSAGE_CONTENT',
         'TEXT_MESSAGE_CONTENT',
         'TEXT_MESSAGE_END',
+        'STEP_FINISHED',
         'RUN_FINISHED',
       ])
     })
@@ -4498,9 +4504,20 @@ describe('chat()', () => {
           }) as AsyncIterable<StreamChunk>,
         )
 
-        const finished = expectSingleRunFinished(chunks)
-        expect(chunks.at(-1)).toBe(finished)
-        expect(tanstackMetadata(finished)?.loopStopped).toBe(true)
+        // Each tool turn sends its RUN_FINISHED, as a run without a schema
+        // does. The finalization sends the one that ends the run.
+        const finishes = chunks.filter((c) => c.type === EventType.RUN_FINISHED)
+        expect(
+          finishes.map((c) => [
+            tanstackMetadata(c)?.finishReason,
+            tanstackMetadata(c)?.loopStopped,
+          ]),
+        ).toEqual([
+          ['tool_calls', undefined],
+          ['tool_calls', undefined],
+          ['stop', true],
+        ])
+        expect(chunks.at(-1)).toBe(finishes.at(-1))
         const lastAssistant = transcript.findLast((m) => m.role === 'assistant')
         expect(tanstackMetadata(lastAssistant)?.loopStopped).toBe(true)
       })
@@ -5047,12 +5064,12 @@ describe('chat()', () => {
 
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      const stepChunks = chunks.filter((c) => c.type === 'STEP_FINISHED')
-      expect(stepChunks).toHaveLength(2)
-      // After strip-to-spec middleware, delta is removed from STEP_FINISHED (internal extension)
-      // Verify the events pass through with spec fields
-      expect((stepChunks[0] as any).stepName).toBeDefined()
-      expect((stepChunks[1] as any).stepName).toBeDefined()
+      // The adapter's steps pass through, then chat() ends the model call's
+      // own step.
+      const stepNames = chunks.flatMap((c) =>
+        c.type === EventType.STEP_FINISHED ? [c.stepName] : [],
+      )
+      expect(stepNames).toEqual(['step-1', 'step-1', 'model-call-1'])
     })
 
     it('should preserve REASONING content in terminal message history', async () => {

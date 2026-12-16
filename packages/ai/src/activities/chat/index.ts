@@ -1208,6 +1208,8 @@ class TextEngine<
   private readonly lazyToolManager: LazyToolManager
   /** A public interruption terminal must always have this run's start event. */
   private hasPublicRunStarted = false
+  /** Model calls so far, for the AG-UI step names. */
+  private modelCallCount = 0
   private readonly initialMessageCount: number
   private readonly requestId: string
   private readonly streamId: string
@@ -1938,6 +1940,9 @@ class TextEngine<
                 ...this.deferredModelRunFinishedChunks,
               )
               this.deferredModelRunFinishedChunks = []
+            } else if (this.finalizationOwnsLifecycle()) {
+              // The finalization sends the RUN_FINISHED that ends the run.
+              this.deferredModelRunFinishedChunks = []
             } else if (!this.finalStructuredOutput?.nativeCombined) {
               yield* this.flushDeferredModelRunFinishedChunks()
             }
@@ -2391,6 +2396,7 @@ class TextEngine<
     const modelScope = this.middlewareRunner.modelExecutionScope(
       this.middlewareCtx,
     )
+    const step = this.modelStep()
     for await (const adapterChunk of this.retryRateLimited(() =>
       withExecutionScope(modelScope, () =>
         this.adapter.chatStream(streamOptions),
@@ -2408,6 +2414,8 @@ class TextEngine<
       // A delta that changes no row is not sent and not saved again.
       if (isUnchangedActivityDelta(this.activities, raw)) continue
 
+      yield* step.started(raw)
+      yield* step.finished(raw)
       this.handleStreamChunk(raw)
 
       // Native combined mode: synthesize `structured-output.start` BEFORE
@@ -2497,27 +2505,12 @@ class TextEngine<
       if (raw.type === EventType.RUN_ERROR) {
         await this.runOnUsageFromChunk(raw)
       }
-      // When a streaming structured-output finalization step will run after
-      // the agent loop, suppress the agent-loop's RUN_STARTED/RUN_FINISHED
-      // here — the finalization step emits the single outer lifecycle pair
-      // that reaches the consumer.
-      //
-      // Native combined mode does NOT issue a second adapter stream — the
-      // agent loop's lifecycle IS the outer pair the consumer sees.
-      const suppressAgentLifecycle = this.finalizationOwnsLifecycle()
       for (const outputChunk of outputChunks) {
         this.recordPublicActivity(outputChunk, raw)
         for (const spec of normalizeStreamChunk(
           outputChunk as AdapterYieldChunk,
         )) {
           restorePublicUsage(spec)
-          if (
-            suppressAgentLifecycle &&
-            (spec.type === EventType.RUN_STARTED ||
-              spec.type === EventType.RUN_FINISHED)
-          ) {
-            continue
-          }
           if (spec.type === EventType.RUN_FINISHED) {
             this.deferredModelRunFinishedChunks.push(spec)
             continue
@@ -2559,6 +2552,47 @@ class TextEngine<
     // Drain any remaining sandbox.file events emitted after the stream ended.
     yield* this.drainSandboxFileQueue()
     yield* this.drainMiddlewareCustomQueue()
+  }
+
+  /**
+   * The AG-UI step of one model call. STEP_STARTED goes out before the
+   * call's first output event, so a call that only fails has no step.
+   * STEP_FINISHED goes out when the call's RUN_FINISHED arrives, before
+   * middleware sees it, and carries its metadata (finish reason, model,
+   * response id): a client puts that on the call's messages and starts the
+   * next call on a new message.
+   */
+  private modelStep() {
+    const engine = this
+    const stepName = `model-call-${++this.modelCallCount}`
+    let open = false
+    return {
+      async *started(chunk: AdapterYieldChunk) {
+        const isLifecycle =
+          chunk.type === EventType.RUN_STARTED ||
+          chunk.type === EventType.RUN_FINISHED ||
+          chunk.type === EventType.RUN_ERROR
+        if (open || isLifecycle) return
+        open = true
+        yield* engine.pipeThroughMiddleware({
+          type: EventType.STEP_STARTED,
+          stepName,
+        })
+      },
+      async *finished(chunk: AdapterYieldChunk) {
+        // A harness passes its child runs through: their RUN_FINISHED does
+        // not end this call.
+        const endsCall =
+          chunk.type === EventType.RUN_FINISHED && !isSubagentChunk(chunk)
+        // One model call has one RUN_FINISHED of its own.
+        if (!open || !endsCall) return
+        yield* engine.pipeThroughMiddleware({
+          type: EventType.STEP_FINISHED,
+          stepName,
+          ...(chunk.metadata !== undefined && { metadata: chunk.metadata }),
+        })
+      },
+    }
   }
 
   private handleStreamChunk(chunk: AdapterYieldChunk): void {
@@ -2697,8 +2731,7 @@ class TextEngine<
     chunk: AdapterYieldChunk,
     metadata: TanStackMessageMetadata,
   ) {
-    if ('subagentRunId' in chunk && typeof chunk.subagentRunId === 'string')
-      return chunk
+    if (isSubagentChunk(chunk)) return chunk
     // Activity records keep their own metadata. The call metadata is for the
     // assistant message.
     if (isActivityChunk(chunk)) return chunk
@@ -3394,7 +3427,11 @@ class TextEngine<
         this.deferredToolCallRunFinishedChunks = []
       } else if (!continues) {
         this.loopStoppedFinishSent = true
-        yield* this.flushDeferredToolCallRunFinishedChunks()
+        // A streamed finalization sends the RUN_FINISHED that ends the run,
+        // with the loop stop on it.
+        if (this.finalizationOwnsLifecycle())
+          this.discardDeferredToolCallRunFinishedChunks()
+        else yield* this.flushDeferredToolCallRunFinishedChunks()
       }
       this.toolCallManager.clear()
       this.setToolPhase(continues ? 'continue' : 'stop')
@@ -5109,8 +5146,9 @@ class TextEngine<
   }
 
   /**
-   * A streamed structured-output finalization sends the one outer
-   * RUN_STARTED / RUN_FINISHED pair, not the agent loop.
+   * A streamed structured-output finalization sends the RUN_FINISHED that
+   * ends the run. The agent loop sends RUN_STARTED first, and the
+   * RUN_FINISHED of each tool turn, as a run without a schema does.
    */
   private finalizationOwnsLifecycle(): boolean {
     return (
@@ -5419,6 +5457,7 @@ class TextEngine<
     // an errored structured-output placeholder).
     let startEmitted = false
     let structuredMessageId: string | null = null
+    const step = this.modelStep()
 
     const extractMessageId = (c: StreamChunk): string | null => {
       if (
@@ -5520,6 +5559,9 @@ class TextEngine<
         // Promise path consumes chunks internally and returns a Promise, so
         // there's no client-side StreamProcessor to route deltas for.
         if (this.finalStructuredOutput.yieldChunks) {
+          // The structured call is a model call, so it is a step too.
+          yield* step.started(chunk)
+          yield* step.finished(chunk)
           // Synthesize start before the FIRST TEXT_MESSAGE_* event
           if (
             !startEmitted &&
@@ -5643,10 +5685,8 @@ class TextEngine<
         )
 
         // 7c. Decide consumer visibility — only yieldChunks=true callers get them.
-        // We do NOT strip the finalization stream's RUN_STARTED/RUN_FINISHED:
-        // they are the single outer lifecycle pair the consumer sees (the
-        // agent-loop's pair was suppressed in streamModelResponse when
-        // finalStructuredOutput.yieldChunks is true).
+        // The run already started, so emitPublicChunks drops this stream's
+        // RUN_STARTED. Its RUN_FINISHED is the one that ends the run.
         if (this.finalStructuredOutput.yieldChunks) {
           for (const spec of this.emitPublicChunks(outputChunks)) {
             if (spec.type === EventType.RUN_ERROR) {
@@ -8028,6 +8068,11 @@ function readStructuredOutputCompleteValue(
  * `finalizationError.cause`. The synthesized `RUN_ERROR` also carries the
  * provider code, raw body, `retryAfterMs`, and HTTP `status`.
  */
+/** A chunk a subagent sent, which belongs to its card. */
+function isSubagentChunk(chunk: object): boolean {
+  return 'subagentRunId' in chunk && typeof chunk.subagentRunId === 'string'
+}
+
 async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
   options: StructuredOutputOptions<Record<string, unknown>>,

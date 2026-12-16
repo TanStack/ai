@@ -708,6 +708,46 @@ describe('chat({ outputSchema, stream: true })', () => {
   })
 
   describe('lifecycle ordering', () => {
+    it('starts the run before the agent loop and wraps each model call in a step', async () => {
+      const adapter = fakeText()
+      adapter.setResponses([
+        { text: 'Looking.' },
+        { text: JSON.stringify(validPerson) },
+      ])
+      const chunks = await collectChunks(
+        chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'extract' }],
+          tools: [serverTool('echo', () => 'ok')],
+          outputSchema: PersonSchema,
+          stream: true,
+        }),
+      )
+
+      expect(
+        chunks
+          .filter(
+            (c) =>
+              /^(RUN|STEP)_/.test(c.type) || c.type === 'TEXT_MESSAGE_START',
+          )
+          .map((c) =>
+            c.type === EventType.STEP_FINISHED
+              ? `${c.type}:${tanstackMetadata(c)?.finishReason}`
+              : c.type,
+          ),
+      ).toEqual([
+        'RUN_STARTED',
+        'STEP_STARTED',
+        'TEXT_MESSAGE_START',
+        'STEP_FINISHED:stop',
+        'STEP_STARTED',
+        'TEXT_MESSAGE_START',
+        'STEP_FINISHED:stop',
+        'RUN_FINISHED',
+      ])
+    })
+
     it('emits structured-output.start before the first TEXT_MESSAGE_CONTENT', async () => {
       // Client-side routing (PR #577) requires `structured-output.start`
       // BEFORE any TEXT_MESSAGE_CONTENT. Without it, JSON deltas would land
