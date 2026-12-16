@@ -104,11 +104,15 @@ interface SourceCheckRun {
   superseded?: boolean
 }
 
+interface SourcePerson {
+  username: string
+  /** False when the person is below the triage role. */
+  active?: boolean
+}
+
 interface SourceOwner {
   name: string
-  people?: Array<
-    string | { login?: string; username?: string; name?: string }
-  > | null
+  people?: Array<SourcePerson> | null
 }
 
 interface SourceCodeowners {
@@ -118,16 +122,6 @@ interface SourceCodeowners {
 
 const CORE_TEAM = '@tanstack/tanstack-core'
 
-function personLogin(
-  person: string | { login?: string; username?: string; name?: string },
-) {
-  const raw =
-    typeof person === 'string'
-      ? person
-      : (person.login ?? person.username ?? person.name ?? '')
-  return raw.replace(/^@/, '')
-}
-
 /** People of `@TanStack/tanstack-core`. `people` is null unless the token is in the org. */
 function coreReviewersOf(rules: SourceCodeowners['rules']) {
   const logins: Array<string> = []
@@ -136,7 +130,8 @@ function coreReviewersOf(rules: SourceCodeowners['rules']) {
     for (const owner of rule.owners) {
       if (owner.name.toLowerCase() !== CORE_TEAM) continue
       for (const person of owner.people ?? []) {
-        const login = personLogin(person)
+        if (person.active === false) continue
+        const login = person.username.replace(/^@/, '')
         const key = login.toLowerCase()
         if (login === '' || seen.has(key)) continue
         seen.add(key)
