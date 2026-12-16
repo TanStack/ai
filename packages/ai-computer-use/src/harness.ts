@@ -286,9 +286,7 @@ export function computerUse({
                 isRecord(checked) &&
                 checked.action === 'zoom'
               const onStored =
-                options.actionResolver &&
-                threadId !== undefined &&
-                !isZoomCrop
+                options.actionResolver && threadId !== undefined && !isZoomCrop
                   ? (frame: StoredFrame) =>
                       keepFrame(threadId, { ...frame, seq })
                   : undefined
