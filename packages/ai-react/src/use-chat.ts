@@ -118,16 +118,6 @@ export function useChat<
             }
           : undefined
         : initialOptions.initialResumeSnapshot
-      const initialState = {
-        initialMessages: messagesToUse,
-        ...(resumeSnapshotToUse !== undefined && {
-          initialResumeSnapshot: resumeSnapshotToUse,
-        }),
-      }
-      // A same-thread client already has newer state than the loader seed.
-      const initialHydration = sameThreadDisposed
-        ? undefined
-        : initialOptions.initialHydration
       const { persistence, release: releasePersistenceHydration } =
         gatePersistence(initialOptions.persistence)
       const transport = initialOptions.connection
@@ -172,6 +162,7 @@ export function useChat<
       >({
         devtoolsBridgeFactory: createChatDevtoolsBridge,
         ...transport,
+        initialMessages: messagesToUse,
         threadId: initialOptions.threadId,
         ...(initialOptions.outputSchema !== undefined && {
           outputSchema: initialOptions.outputSchema,
@@ -182,16 +173,16 @@ export function useChat<
               ...(initialOptions.history !== undefined && {
                 history: initialOptions.history,
               }),
-              ...(initialHydration !== undefined
-                ? { initialHydration }
-                : initialState),
             }
-          : { persistence, ...initialState }),
+          : { persistence }),
         ...(initialOptions.forwardedProps !== undefined && {
           forwardedProps: initialOptions.forwardedProps,
         }),
         ...(initialOptions.byok !== undefined && { byok: initialOptions.byok }),
         byokProvider: () => optionsRef.current.byokProvider?.(),
+        ...(resumeSnapshotToUse !== undefined && {
+          initialResumeSnapshot: resumeSnapshotToUse,
+        }),
         ...(initialOptions.context !== undefined && {
           context: initialOptions.context,
         }),

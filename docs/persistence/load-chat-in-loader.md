@@ -3,9 +3,9 @@ title: Load a Chat in a Route Loader
 id: load-chat-in-loader
 ---
 
-Call `loadChat` in your route loader. Pass the result to `useChat` as `initialHydration`. The first render, server-side rendering included, shows the chat, and the client sends no load request on mount.
+Call `loadChat` in your route loader. Pass its `messages` to `useChat` as `initialMessages`. The first render, server-side rendering included, shows the chat. On mount, the client still loads the thread from the server, so it finds a run that started after the loader ran.
 
-`initialHydration` works only with `persistence: true`, where the server stores the chat.
+This guide is for `persistence: true`, where the server stores the chat.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ Your chat route must already work with `persistence: true`:
 - The `POST` uses `withPersistence`. See [Chat persistence](./chat-persistence).
 - The `GET` returns the thread with `reconstructChat`. See [The server owns the chat](./client-persistence#the-server-owns-the-chat).
 
-Keep the `GET`. The client still uses it to load older messages, and to load the thread again after a remount.
+Keep the `GET`. On mount, the client uses it to load the newest thread, rejoin a live run, and show pending interrupts. It also loads older messages with it.
 
 ## 1. Load the thread in a server function
 
@@ -52,18 +52,13 @@ async function ownsThread(request: Request, threadId: string): Promise<boolean> 
 > [!WARNING]
 > `loadChat` does not check access. It returns the full transcript of any `threadId` that you give it. Check that the current user owns the thread before you call it.
 
-`loadChat(persistence, threadId, options)` returns the same data as the `GET`:
-
-- `messages`: the transcript.
-- `activeRun`: the run that still generates, or `null`.
-- `interrupts`: the pending interrupts, or `null`.
-- `page`: only when you pass `limit`.
+`loadChat(persistence, threadId, options)` returns the same data as the `GET`, as a plain object. The page needs only its `messages`.
 
 The options are `limit`, `before`, and `includeRuns`. They work the same as the `limit` and `before` query params and the `includeRuns` option of `reconstructChat`.
 
-## 2. Seed `useChat` from the route loader
+## 2. Start `useChat` with the loaded messages
 
-Return the thread from the loader. Then pass it to `useChat` as `initialHydration`:
+Return the thread from the loader. Then pass its `messages` to `useChat` as `initialMessages`:
 
 ```tsx ignore
 // src/routes/chat.$threadId.tsx
@@ -78,14 +73,14 @@ export const Route = createFileRoute('/chat/$threadId')({
 
 function ChatPage() {
   const { threadId } = Route.useParams()
-  const initialHydration = Route.useLoaderData()
+  const chat = Route.useLoaderData()
   const { messages, hasOlderMessages, loadOlderMessages, sendMessage } =
     useChat({
       threadId,
       connection: fetchServerSentEvents('/api/chat'),
       persistence: true,
       history: { pageSize: 50 },
-      initialHydration,
+      initialMessages: chat.messages,
     })
   return (
     <div>
@@ -112,25 +107,20 @@ function ChatPage() {
 }
 ```
 
-You do not need an `isHydrating` check. `isHydrating` is `false` from the first render, because the client already has the thread.
-
 The rules:
 
-- `initialHydration` works only with `persistence: true`.
-- `initialHydration` replaces `initialMessages` and `initialResumeSnapshot`. When it is set, the client ignores those two.
-- Set `history.pageSize` to the same number as the `limit` of `loadChat`. Then "Load older" continues from the page that the loader loaded, and a send posts only the new turn.
+- `isHydrating` is `true` until the mount load ends. Do not hide `messages` while it is `true`, or the first paint shows a loading state.
+- When the mount load ends, the thread from the server replaces `initialMessages`.
+- Set `history.pageSize` to the same number as the `limit` of `loadChat`. Then the mount load returns the same window, and "Load older" continues from it.
 - If you do not page the thread, leave out both `limit` and `history`.
 
-The client trusts a seed one time. The router can give the same loader data to a later `useChat`, for example when the user opens another chat and comes back. That data can be old. So the chat shows it at once, and then loads the newest thread from the server. During that load, `isHydrating` is `true`.
+The router can give old loader data to a later `useChat`, for example when the user opens another chat and comes back. The chat shows that data at once. The mount load then replaces it with the newest thread.
 
-Other SSR frameworks work the same way. Call `loadChat` in server-only code, for example a Next.js server component or a Remix `loader`. Check the owner first. Then pass the result to `initialHydration`.
+Other SSR frameworks work the same way. Call `loadChat` in server-only code, for example a Next.js server component or a Remix `loader`. Check the owner first. Then pass its `messages` to `initialMessages`.
 
 ## Keep a live run streaming
 
-If a run still generates when the page loads, `loadChat` returns it in `activeRun`. Then:
-
-- `isLoading` is `true` on the first render.
-- On mount, the client rejoins the run, and the reply continues to stream.
+If a run generates when the page mounts, the mount load finds it. The client rejoins the run, and the reply continues to stream. This is also true for a run that started after the loader ran.
 
 This needs a resumable route:
 
@@ -146,7 +136,7 @@ Each persistence mode has its own way to start the chat with messages:
 | `persistence` | Who stores the chat | Seed it with |
 | --- | --- | --- |
 | `false` or omitted | Your app | `initialMessages` and `initialResumeSnapshot` |
-| `true` | The server | `initialHydration`, from `loadChat` |
+| `true` | The server | `initialMessages`, from `loadChat` in a route loader. The client then loads the thread on mount. |
 | A storage adapter | The browser | Nothing. The adapter restores the chat. |
 
 ## Check it
@@ -154,7 +144,6 @@ Each persistence mode has its own way to start the chat with messages:
 Open `/chat/<threadId>` for a thread that has messages:
 
 1. View the page source. The messages are in the server HTML.
-2. Open the network panel. On the first load, the page sends no `GET /api/chat?threadId=...` request. This is also true in React Strict Mode.
-3. Reload while a reply streams. The reply shows at once, then continues to stream.
+2. Reload while a reply streams. The messages show at once, and the reply continues to stream after the mount load.
 
-Your chat now shows on the first paint, with no loading state.
+Your chat now shows on the first paint.

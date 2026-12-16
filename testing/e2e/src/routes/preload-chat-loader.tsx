@@ -4,9 +4,9 @@ import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
 import { PRELOAD_THREAD_ID, getPreloadedChat } from './api.preload-chat-loader'
 
 /**
- * A server-authoritative chat (`persistence: true`) seeded from the route
- * loader with `initialHydration`, like `docs/persistence/load-chat-in-loader.md`.
- * The server render shows the messages, and the client sends no hydrate GET.
+ * A server-authoritative chat (`persistence: true`) with messages from the
+ * route loader, like `docs/persistence/load-chat-in-loader.md`. The server
+ * render shows the messages. The client then sends its usual hydrate GET.
  */
 const connection = fetchServerSentEvents('/api/preload-chat-loader')
 
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/preload-chat-loader')({
 })
 
 function PreloadChatLoaderPage() {
-  const initialHydration = Route.useLoaderData()
+  const preloaded = Route.useLoaderData()
   // `true` only after React hydrates the server HTML on the client.
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => setHydrated(true), [])
@@ -24,7 +24,7 @@ function PreloadChatLoaderPage() {
     threadId: PRELOAD_THREAD_ID,
     connection,
     persistence: true,
-    initialHydration,
+    initialMessages: preloaded.messages,
   })
   return (
     <div

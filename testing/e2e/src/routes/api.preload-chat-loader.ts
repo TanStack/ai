@@ -10,8 +10,7 @@ import {
  * Provider-free server half of `/preload-chat-loader`. It mirrors the
  * `docs/persistence/load-chat-in-loader.md` pattern: a server function checks
  * that the caller owns the thread and returns `loadChat`. The route loader
- * calls it. The hydrate GET stays, as the docs say, but the spec expects the
- * page to send none.
+ * calls it. The page still sends its hydrate GET to the handler below.
  */
 
 export const PRELOAD_THREAD_ID = 'preload-chat-loader'

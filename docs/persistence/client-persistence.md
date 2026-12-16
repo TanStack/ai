@@ -222,7 +222,6 @@ The library does not watch the scrollbar. Call `loadOlderMessages()` from your o
 `isHydrating` is `true` while the client loads the saved chat. It turns `false` even if the load fails.
 
 - If a run still generates, `isLoading` is already `true` when `isHydrating` turns `false`.
-- With `initialHydration`, `isHydrating` is `false` from the first render, because the client already has the thread. If another client already used the same seed object, the client loads the thread again, and `isHydrating` is `true` during that load. See [Load a chat in a route loader](./load-chat-in-loader).
 - If the server load fails (`persistence: true`), the client sets `error`.
 - If a storage adapter fails to read the chat, the client treats the result as if no chat was saved. It does not set `error`.
 

@@ -3,12 +3,7 @@ import {
   isTerminalRunStatus,
   modelMessagesToUIMessages,
 } from '@tanstack/ai'
-import type {
-  Interrupt,
-  ModelMessage,
-  TerminalRunStatus,
-  UIMessage,
-} from '@tanstack/ai'
+import type { ModelMessage, TerminalRunStatus, UIMessage } from '@tanstack/ai'
 import { isChatOwnedPendingInterrupt } from './interrupt-ownership'
 import { attachSubagentCards } from './subagent-runs'
 import { validateReconstructChatStores } from './types'
@@ -42,7 +37,7 @@ export interface ReconstructedChat {
   activeRun: { runId: string } | null
   interrupts: {
     runId: string
-    pending: Array<Interrupt>
+    pending: Array<Record<string, unknown>>
   } | null
   page?: { truncated: false } | { truncated: true; cursor: string }
   /**
@@ -338,9 +333,7 @@ export async function loadChat(
     interrupts: firstPending
       ? {
           runId: firstPending.runId,
-          // Each stored payload is the interrupt descriptor that the chat
-          // saved. The client trusts the same JSON from the hydrate GET.
-          pending: activePending.map((record) => record.payload as Interrupt),
+          pending: activePending.map((record) => record.payload),
         }
       : null,
     ...('page' in transcript ? { page: transcript.page } : {}),

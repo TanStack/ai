@@ -97,7 +97,6 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `initialMessages` | The messages to show first. |
 | `forwardedProps` | JSON sent to the server in the AG-UI `forwardedProps` field, for example `{ model: "gpt-6.1-sol" }`. Reactive. |
 | `persistence` | `true` to load the thread from the server, or a storage adapter. See [Chat Persistence](../persistence/chat-persistence). |
-| `initialHydration` | The thread that the server already loaded with `loadChat`, for example in a route loader. The first render shows its messages, and the first mount sends no load request. If `activeRun` is set, the client rejoins that run. Only with `persistence: true`. When it is set, `initialMessages` and `initialResumeSnapshot` are ignored. See [Load a chat in a route loader](../persistence/load-chat-in-loader). |
 | `outputSchema` | A Standard Schema. Adds typed `partial` and `final` signals to the return value. See [Streaming structured output](../structured-outputs/streaming). |
 | `context` | Client-only runtime context for client tools. It is not sent to the server. Reactive. |
 | `live` | Subscribe while `live` is `true`. Reactive. |

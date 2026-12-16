@@ -71,12 +71,6 @@ export function useChat<
     const transport = initialOptions.connection
       ? { connection: initialOptions.connection }
       : { fetcher: initialOptions.fetcher }
-    const initialState = {
-      initialMessages: messagesToUse,
-      ...(initialOptions.initialResumeSnapshot !== undefined && {
-        initialResumeSnapshot: initialOptions.initialResumeSnapshot,
-      }),
-    }
 
     const instanceHolder: {
       current:
@@ -116,6 +110,7 @@ export function useChat<
     >({
       devtoolsBridgeFactory: createChatDevtoolsBridge,
       ...transport,
+      initialMessages: messagesToUse,
       threadId: initialOptions.threadId,
       ...(initialOptions.outputSchema !== undefined && {
         outputSchema: initialOptions.outputSchema,
@@ -126,13 +121,13 @@ export function useChat<
             ...(initialOptions.history !== undefined && {
               history: initialOptions.history,
             }),
-            ...(initialOptions.initialHydration !== undefined
-              ? { initialHydration: initialOptions.initialHydration }
-              : initialState),
           }
-        : { persistence: initialOptions.persistence, ...initialState }),
+        : { persistence: initialOptions.persistence }),
       ...(initialOptions.forwardedProps !== undefined && {
         forwardedProps: initialOptions.forwardedProps,
+      }),
+      ...(initialOptions.initialResumeSnapshot !== undefined && {
+        initialResumeSnapshot: initialOptions.initialResumeSnapshot,
       }),
       ...(initialOptions.context !== undefined && {
         context: initialOptions.context,

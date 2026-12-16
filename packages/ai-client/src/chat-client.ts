@@ -721,22 +721,16 @@ function syncApprovalToolCallParts(
 type SubagentCard = Extract<UIMessage['parts'][number], { type: 'subagent' }>
 
 /**
- * `initialHydration` seeds that a client already used in place of the hydrate
- * GET. A router can give the same cached loader object to a later client, and
- * that data can be old. So a later client shows it, then loads from the server.
- */
-const consumedSeeds = new WeakSet<ChatHydrationResult>()
-
-/**
- * Snapshot messages and loader seeds can be passed back in
- * (`setMessagesManually(snapshot.messages)`, `initialMessages`,
- * `initialHydration`). The client writes subagent handles into message parts,
- * nested cards included, so copy each part down through subagent transcripts.
+ * Snapshot messages are frozen, and a host can pass them back in
+ * (`setMessagesManually(snapshot.messages)`, `initialMessages`). The client
+ * writes subagent handles into message parts, nested cards included, so copy
+ * each frozen part down through subagent transcripts.
  */
 function thawMessages(messages: ReadonlyArray<UIMessage>): Array<UIMessage> {
   return messages.map((message) => ({
     ...message,
     parts: message.parts.map((part) => {
+      if (!Object.isFrozen(part)) return part
       if (part.type === 'subagent') {
         return {
           ...part,
@@ -995,20 +989,6 @@ export class ChatClient<
   private storeHydrating = false
   /** Constructor inputs `attach()` needs on every re-attach, not just the first. */
   private rejoinRunId: string | null = null
-  /**
-   * The `initialHydration` seed, until an `attach()` uses it. A seed object
-   * replaces the hydrate GET only one time (see `consumedSeeds`).
-   */
-  private seed: ChatHydrationResult | undefined
-  /** The run to rejoin from {@link seed}, or `null` when there is none. */
-  private seedRejoin: {
-    runId: string
-    fallbackInterrupts:
-      | NonNullable<ChatHydrationResult['interrupts']>
-      | undefined
-  } | null = null
-  /** True until the task ends in which this client first used its seed. */
-  private seedReuseOpen = false
   /** Run id `stop()` cancelled. Skip rejoin of this id until a new send. */
   private cancelledRunId: string | null = null
   private detachGeneration = 0
@@ -1152,19 +1132,13 @@ export class ChatClient<
     const persistedState = this.persistor?.readInitial()
     const syncPersistedState =
       persistedState instanceof Promise ? undefined : persistedState
-    // A thread the server already loaded (`initialHydration`, only with
-    // `persistence: true`). It replaces `initialMessages` and
-    // `initialResumeSnapshot`, and the first `attach()` sends no GET.
-    const seed = cachesMessages ? undefined : options.initialHydration
     // A persistor exists only in client-authoritative mode, so a synchronously
     // read record's transcript is the conversation; adopt it over host
     // `initialMessages`. (Server-authoritative mode has no persistor and instead
     // hydrates from the server on mount, keyed by threadId.)
-    const initialMessages = seed
-      ? thawMessages(normalizeMessagesDates(seed.messages))
-      : syncPersistedState
-        ? syncPersistedState.messages
-        : options.initialMessages && thawMessages(options.initialMessages)
+    const initialMessages = syncPersistedState
+      ? syncPersistedState.messages
+      : options.initialMessages && thawMessages(options.initialMessages)
     // A durable snapshot read synchronously from storage wins over the
     // in-memory `initialResumeSnapshot` fallback. A snapshot with pending
     // interrupts rehydrates the interrupt UI; a bare in-flight run is rejoined
@@ -1173,13 +1147,7 @@ export class ChatClient<
     const initialSnapshot = syncPersistedState
       ? syncPersistedState.resume
       : options.initialResumeSnapshot
-    if (seed) {
-      this.applyHydrationPage(seed.page)
-      if (initialMessages) this.rememberServerMessageIds(initialMessages)
-      this.seed = seed
-      this.seedRejoin = this.applyHydratedRunState(seed)
-      rejoinRunId = this.seedRejoin?.runId ?? null
-    } else if (initialSnapshot) {
+    if (initialSnapshot) {
       const hasPendingInterrupts =
         Array.isArray(initialSnapshot.pendingInterrupts) &&
         initialSnapshot.pendingInterrupts.length > 0
@@ -1420,11 +1388,9 @@ export class ChatClient<
     this.cachesMessages = cachesMessages
     // Server-authoritative mode loads the thread on the first `attach()`.
     // Start as hydrating so the first render shows loading, not an empty thread.
-    // A seed already has the thread, so it does not hydrate.
     this.snapshotAtom.set(
       this.readSnapshot(
-        this.storeHydrating ||
-          (!cachesMessages && !!this.connection.hydrate && !seed),
+        this.storeHydrating || (!cachesMessages && !!this.connection.hydrate),
       ),
     )
     // A seeded in-flight run counts as loading from the first snapshot. The
@@ -1489,53 +1455,17 @@ export class ChatClient<
       this.maybeRejoinInFlight(this.rejoinRunId)
     }
 
+    // Reconcile any hydrated client-tool-execution interrupts once a view attaches.
+    this.reconcileHydratedClientTools()
+
     // Server-authoritative (`persistence: true`): the client caches no transcript
     // and no run pointer — it re-hydrates from the server on mount, keyed by the
     // stable threadId. `hydrate` returns the stored transcript plus a cursor to
     // any in-flight run, which is tailed via the same joinRun path. This is what
-    // makes reload AND a fresh device work with zero app glue. A route loader
-    // can skip the first GET with `initialHydration`.
-    if (!hydratesFromServer) {
-      // Reconcile any hydrated client-tool-execution interrupts once a view attaches.
-      this.reconcileHydratedClientTools()
-      return
+    // makes reload AND a fresh device work with zero app glue (no loader/prop).
+    if (hydratesFromServer) {
+      this.hydrateFromServer()
     }
-    // An `initialHydration` seed replaces the GET on the first attach. It only
-    // rejoins the active run, because that opens a stream and only an attached
-    // view may own one.
-    const seed = this.seed
-    if (
-      !seed ||
-      this.cancelledRunId ||
-      (consumedSeeds.has(seed) && !this.seedReuseOpen)
-    ) {
-      // No seed, or a seed that can be old: `stop()` cancelled its run,
-      // another client used this object before (a router gives cached loader
-      // data on a revisit), or this client used it in an earlier task. Load
-      // the thread from the server. A consumed or cancelled seed is a
-      // refresh: apply even an empty GET so the old transcript is not kept.
-      const refresh = seed !== undefined
-      this.seed = undefined
-      this.hydrateFromServer(refresh)
-      return
-    }
-    if (!this.seedReuseOpen) {
-      consumedSeeds.add(seed)
-      // React Strict Mode runs attach, detach, attach in one task. Keep the
-      // seed usable until this task ends, so that second attach sends no GET.
-      this.seedReuseOpen = true
-      queueMicrotask(() => {
-        this.seedReuseOpen = false
-      })
-    }
-    if (this.seedRejoin) {
-      this.maybeRejoinInFlight(
-        this.seedRejoin.runId,
-        this.seedRejoin.fallbackInterrupts,
-      )
-    }
-    this.reconcileHydratedClientTools()
-    this.settleSeededRun()
   }
 
   /**
@@ -1744,7 +1674,7 @@ export class ChatClient<
    * non-blocking: a failure leaves the client empty rather than throwing, and a
    * send that starts first owns the client (hydration then backs off).
    */
-  private hydrateFromServer(refresh = false): void {
+  private hydrateFromServer(): void {
     const hydrate = this.connection.hydrate
     if (!hydrate || this.abortController || this.disposed) {
       this.syncIsHydrating()
@@ -1804,78 +1734,56 @@ export class ChatClient<
       }
       this.hydrationError = undefined
       this.applyHydrationPage(result.page)
-      if (result.messages.length > 0 || refresh) {
+      if (result.messages.length > 0) {
         const windowMessages = normalizeMessagesDates(result.messages)
         this.processor.setMessages(windowMessages)
-        if (windowMessages.length === 0) {
-          this.knownServerMessageIds.clear()
-        } else {
-          this.rememberServerMessageIds(windowMessages)
-        }
+        this.rememberServerMessageIds(windowMessages)
       }
-      const rejoin = this.applyHydratedRunState(result)
-      if (rejoin) {
-        this.maybeRejoinInFlight(rejoin.runId, rejoin.fallbackInterrupts)
+      if (
+        result.interrupts &&
+        result.interrupts.pending.length > 0 &&
+        (!result.activeRun?.runId ||
+          result.activeRun.runId === result.interrupts.runId)
+      ) {
+        this.rejoinRunId = null
+        this.localApprovals = null
+        this.pendingLocalApprovals = []
+        this.applyResumeSnapshot({
+          resumeState: {
+            threadId: this.threadId,
+            runId: result.interrupts.runId,
+          },
+          pendingInterrupts: result.interrupts.pending,
+        })
+      } else if (result.activeRun?.runId) {
+        const fallbackInterrupts =
+          result.interrupts && result.interrupts.pending.length > 0
+            ? result.interrupts
+            : undefined
+        this.localApprovals = null
+        this.pendingLocalApprovals = []
+        this.hydratedClientToolCallIds.clear()
+        this.rejoinRunId = result.activeRun.runId
+        this.maybeRejoinInFlight(result.activeRun.runId, fallbackInterrupts)
+      } else {
+        // Server reported no active run and no pending interrupts: clear any
+        // stale interrupt or resume state left from an earlier mount or SSR.
+        this.lastResume = null
+        this.rejoinRunId = null
+        this.localApprovals = null
+        this.pendingLocalApprovals = []
+        this.hydratedClientToolCallIds.clear()
+        if (
+          this.interruptManager.getDescriptors().length > 0 ||
+          this.interruptManager.getInterrupts().length > 0
+        ) {
+          this.interruptManager.reset({ source: 'hydrate' })
+        }
       }
     })().finally(() => {
       this.syncIsHydrating()
       this.settleSeededRun()
     })
-  }
-
-  /**
-   * Apply the interrupts and the active run of a hydrate result (a GET or the
-   * `initialHydration` seed). Pending interrupts win when they belong to the
-   * active run or there is no active run. With no interrupts and no run, stale
-   * interrupt and resume state is cleared.
-   *
-   * Opens no stream. Returns the run to rejoin, or `null`. The caller rejoins
-   * it only while a view is attached.
-   */
-  private applyHydratedRunState(result: ChatHydrationResult) {
-    if (
-      result.interrupts &&
-      result.interrupts.pending.length > 0 &&
-      (!result.activeRun?.runId ||
-        result.activeRun.runId === result.interrupts.runId)
-    ) {
-      this.rejoinRunId = null
-      this.localApprovals = null
-      this.pendingLocalApprovals = []
-      this.applyResumeSnapshot({
-        resumeState: {
-          threadId: this.threadId,
-          runId: result.interrupts.runId,
-        },
-        pendingInterrupts: result.interrupts.pending,
-      })
-      return null
-    }
-    if (result.activeRun?.runId) {
-      const fallbackInterrupts =
-        result.interrupts && result.interrupts.pending.length > 0
-          ? result.interrupts
-          : undefined
-      this.localApprovals = null
-      this.pendingLocalApprovals = []
-      this.hydratedClientToolCallIds.clear()
-      this.rejoinRunId = result.activeRun.runId
-      return { runId: result.activeRun.runId, fallbackInterrupts }
-    }
-    // Server reported no active run and no pending interrupts: clear any
-    // stale interrupt or resume state left from an earlier mount or SSR.
-    this.lastResume = null
-    this.rejoinRunId = null
-    this.localApprovals = null
-    this.pendingLocalApprovals = []
-    this.hydratedClientToolCallIds.clear()
-    if (
-      this.interruptManager.getDescriptors().length > 0 ||
-      this.interruptManager.getInterrupts().length > 0
-    ) {
-      this.interruptManager.reset({ source: 'hydrate' })
-    }
-    return null
   }
 
   /**
@@ -3845,7 +3753,6 @@ export class ChatClient<
     // auto-send messages that were typed during the previous stream.
     this.discardPendingSends()
     this.rejoinRunId = null
-    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
@@ -3907,7 +3814,6 @@ export class ChatClient<
     this.discardPendingSends()
     this.lastResume = null
     this.rejoinRunId = null
-    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
@@ -3954,7 +3860,6 @@ export class ChatClient<
     this.stoppedSubagentIds.clear()
     this.lastResume = null
     this.rejoinRunId = null
-    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
@@ -4776,7 +4681,6 @@ export class ChatClient<
       this.localApprovals !== null ||
       this.interruptManager.getDescriptors().length > 0
     this.rejoinRunId = null
-    this.seedRejoin = null
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
