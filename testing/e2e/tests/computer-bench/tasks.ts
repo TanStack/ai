@@ -66,7 +66,7 @@ export async function loadTask(page: Page, task: Task, trial: number) {
         area.innerHTML =
           '<span class="note">Note</span><button class="right">Save</button>'
         let noted = false
-        area.querySelector('.note')!.onclick = () => {
+        area.querySelector<HTMLElement>('.note')!.onclick = () => {
           noted = true
         }
         area.querySelector('button')!.onclick = () => {
