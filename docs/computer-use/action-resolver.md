@@ -12,20 +12,20 @@ keywords:
   - latency
 ---
 
-Each step of a computer-use agent waits for the model, often for one or more seconds. That wait also comes before the simple steps: a wait for a page to load, or a click on the one button that matters.
+Use `actionResolver` when you can pick the next click from a screenshot faster than the main model can. Return `undefined` when you need the main model to decide.
 
-An action resolver answers those routine turns with your own code. It looks at the latest screenshot and returns one action, or it gives the turn to the model.
-
-This page adds a resolver to your [computer use](./computer-use) app. The resolver asks a small, fast model to pick from a short list of actions.
+If you already know the actions, [run typed steps](#stream-a-plan-to-native-controls) with `computer.runPlan()`. A fixed sequence needs no model. You can also let a text model propose actions within the same limits.
 
 ## 1. Write the resolver
 
-The resolver gets the latest screenshot as PNG bytes. Return an action to run it. Return `undefined` to let the model take the turn:
+The resolver gets the latest screenshot as PNG bytes. Return an action to run it. Return `undefined` to let the model take the turn.
+
+Export a [text adapter](../getting-started/overview#provider-adapters) as `fastAdapter` from `computer/models.ts`. Choose a model that accepts images and supports structured output.
 
 ```ts
 // computer/resolver.ts
 import { chat } from '@tanstack/ai'
-import { anthropicText } from '@tanstack/ai-anthropic'
+import { fastAdapter } from './models'
 import { z } from 'zod'
 import type { ActionResolver } from '@tanstack/ai-computer-use'
 
@@ -41,7 +41,7 @@ const ChoiceSchema = z.object({
 /** Asks the small model for the next step on one screenshot. */
 export function pickStep(frame: Uint8Array, threadId: string) {
   return chat({
-    adapter: anthropicText('claude-haiku-5-5'),
+    adapter: fastAdapter,
     threadId: `${threadId}-resolver`,
     messages: [
       {
@@ -93,7 +93,7 @@ const computerUse = createComputerUse({
 })
 ```
 
-Keep `anthropicText('claude-opus-5-5')`, or `openaiText('gpt-6.3-astra')`, as the adapter of `chat()`. That model takes every turn that the resolver gives back.
+Use a [computer-capable adapter](./computer-use#model-support) for the main `chat()` call. That model takes the turns the resolver gives back.
 
 ## 3. Try it
 
@@ -117,73 +117,62 @@ A resolved turn reaches the model as an ordinary computer tool call in the histo
 
 ### Stream a plan to native controls
 
-Pass `openaiControlPlan` to `computer.runPlan` to start with Luna. If Luna cannot finish, Terra can propose the remaining actions from a fresh list of controls.
+Pass `steps` to `computer.runPlan()` when the user approves a known sequence. The runner checks the order, control names, arguments and results. You can use the same steps with [browser controls](./drivers#use-named-browser-controls) or [desktop controls](./drivers#choose-controls-for-macos-and-windows).
 
-**Limit access before you start.** Plans run outside the chat tool approval system. Your app must supply the checks. Control names can contain private information.
+**Get approval in your app first.** A direct call runs outside chat approvals. Only use controls and text the user agreed to share.
 
-1. Install `@tanstack/ai-openai` with the [local driver](./drivers#your-own-computer).
-2. Set `OPENAI_API_KEY` in the process that runs the driver.
-3. Bring a window with one Wrap checkbox to the front.
-4. On a [Mac](./drivers#read-controls-in-one-mac-window), call `enableWrap({ pid })`. On [Windows](./drivers#choose-one-window-on-windows), call `enableWrap({ pid, hwnd })`. For a Windows web page, include its exact `url`.
+This function turns on a checkbox named Wrap. Call it with your Mac and Windows targets. Omit `planner` to run it locally.
 
 ```ts
-import {
-  localComputer,
-  macControls,
-  windowsControls,
-} from '@tanstack/ai-computer-local'
+import { localComputer } from '@tanstack/ai-computer-local'
 import { createComputerUse } from '@tanstack/ai-computer-use'
-import { openaiControlPlan } from '@tanstack/ai-computer-use/openai'
-import type { ComputerControl } from '@tanstack/ai-computer-use'
+import type { PlatformControls } from '@tanstack/ai-computer-local'
+import type { ControlPlanner } from '@tanstack/ai-computer-use'
 
-export async function enableWrap(
-  app: { pid: number } | { pid: number; hwnd: number; url?: string },
-) {
-  const controls = 'hwnd' in app ? windowsControls(app) : macControls(app)
-  const role = 'hwnd' in app ? 'CheckBox' : 'AXCheckBox'
-  const computer = createComputerUse({ driver: localComputer({ controls }) })
-  const wrap = (c: ComputerControl) => c.role === role && c.name === 'Wrap'
+export async function enableWrap(controls: PlatformControls, planner?: ControlPlanner) {
+  const driver = localComputer({ controls })
+  const computer = createComputerUse({ driver })
   try {
-    return await computer.runPlan(
-      openaiControlPlan({
-        task: 'Turn on Wrap.',
-        maxActions: 1,
-        include: wrap,
-        allow: (step, target, list) =>
-          list.filter(wrap).length === 1 &&
-          target.selected === false &&
-          step.type === 'select' &&
-          step.selected,
-        verifyStep: (step, before, after) =>
-          before.some((c) => c.id === step.id && c.selected === false) &&
-          after.some((c) => c.id === step.id && wrap(c) && c.selected === true),
-        verify: (list) => {
-          const matches = list.filter(wrap)
-          return matches.length === 1 && matches[0]?.selected === true
-        },
-      }),
-    )
+    return await computer.runPlan({
+      steps: [{ type: 'select', name: 'Wrap', selected: true }],
+      planner: planner && { ...planner, task: 'Turn on Wrap.' },
+      maxActions: 1,
+    })
   } finally {
-    controls.close()
+    driver.controls?.close()
     await computer.close()
   }
 }
 ```
 
-The runner shares the queue with computer tool calls. Each complete action can run while the model writes the next one.
+Each step needs a unique accessible name. Add `role` to require an exact role too. The runner reads the controls again before each action.
 
-The model can predict up to eight actions in one group. For example, it can send three digit buttons and Delete together. If the next step depends on a result, the model can stop for a fresh observation.
+| Step | What the runner checks |
+| --- | --- |
+| `focus` | The same control gets focus. |
+| `select` | The control has a boolean state and ends in the requested state. |
+| `fill` | The field starts empty and ends with the requested text. Set `from` to replace a known value. Native fields need `readText: true`. |
+| `press`, `confirm`, `insert` | Supply `verify(step, before, after)` on that step. Check the effect in the app, such as the saved draft in [TanDive](../tutorials/tandive). |
 
-The runner checks the format of the whole group first. Each action counts toward `maxActions`. If a check fails, the runner skips the rest of the group.
+The runner checks earlier fills and selections before the next action and at the end. Use these steps for forms that keep their fields visible. If a save changes screens, [supply your own plan](#supply-your-own-plan) and check the destination.
 
-- `include` limits which controls the models see and use. The helper omits field values from both prompts.
-- The runner reads the controls again before it calls `allow` for each action. On Windows and Mac, approval applies only to that observation. If you call `observe()` on the same session during approval, the runner stops with `changed`.
-- `verifyStep` checks the controls before and after each action. For a button, check the effect of the press.
-- `verify` checks the final state. Its second argument can request a screenshot of the whole main display.
+- Add `allow` to restrict each action further. Add `verify` on the plan to check the final result.
+- Use `onStep` to report progress after each successful check. Pass `signal` to stop a run.
+- Set `maxActions` to limit the whole run. The default is eight. When you set two limits, the smaller one wins.
 
-If Luna stops or the final check fails, the runner can ask Terra once. Both models share `maxActions`, which defaults to eight. A denial, a target change or a failed step check stops the run.
+### Choose a planner
 
-After any action, the runner needs your permission to continue with Terra. Only supply `allowResume(controls, completed)` for tasks that you can safely resume. Check the fresh controls against the completed actions. In `allow`, reject any action that can duplicate a previous change.
+Pass a [streaming text adapter](../getting-started/overview#provider-adapters) as `planner.adapter`. The model must produce JSON as text. It needs no computer tool. The prompt includes the task and matching controls. It omits field values. Names and the task itself can contain private data.
+
+- Use `fallbackAdapter` for one more attempt if the first model stops before acting. Set `reasoning` and `fallbackReasoning` only when your models support them.
+- Use `onPlan` to count `primary` and `fallback` requests. A failed check stops the sequence. The runner never retries a write on its own.
+- The model can group up to eight actions. The runner validates the group first and checks each action separately. A failed check skips the rest.
+
+For tasks where the order depends on the result, pass `modelControlPlan({ task, adapter, include, allow, verify })` to `runPlan`. Limit the controls with `include`. Check each action with `allow`. Use `verifyStep` for effects the runner cannot see, such as a button saving a file.
+
+After any action, this lower-level API needs `allowResume(controls, completed)` before it can ask the fallback model. Only permit a retry if you can rule out duplicate changes.
+
+A call to `observe()` on the same native session during approval invalidates that observation. The runner stops with `changed`.
 
 ### Check a Windows control
 
@@ -200,49 +189,35 @@ Windows controls do not offer `insert` or `confirm`. If a check fails, stop. Do 
 
 ### Give chat a restricted task
 
-Pass `planner` and `permissions` to `createComputerUse`. The model gets one tool, `computer_plan`. It can request a task. Your app decides which actions to allow.
+Pass `planner` and `permissions` to `createComputerUse`. The chat model gets one tool, `computer_plan`. Your app decides which tasks it can request. The planner gets only the controls that match the approved steps.
 
-In this example, the host allows one task on one checkbox. The chat model can ask for the task. The quick model chooses an action. If the quick model stops before acting, the second model gets one attempt.
+Here the app has permission to turn on Wrap for one thread. The chat adapter must support tool calls. The planner can use a different text adapter.
 
 ```ts
 import { chat } from '@tanstack/ai'
-import { localComputer, macControls } from '@tanstack/ai-computer-local'
 import { createComputerUse } from '@tanstack/ai-computer-use'
-import { openaiText } from '@tanstack/ai-openai'
+import type { AnyTextAdapter } from '@tanstack/ai'
+import type { ComputerDriver, ControlPlanner } from '@tanstack/ai-computer-use'
 
-export async function wrapWithChat(pid: number) {
-  const controls = macControls({ pid })
+export async function wrapWithChat(
+  driver: ComputerDriver,
+  adapter: AnyTextAdapter,
+  planner: ControlPlanner,
+  threadId: string,
+) {
   const task = 'Turn on Wrap.'
   const computer = createComputerUse({
-    driver: localComputer({ controls }),
-    planner: {
-      adapter: openaiText('gpt-6-luna'),
-      reasoning: 'off',
-      fallbackAdapter: openaiText('gpt-6.3-astra'),
-      fallbackReasoning: 'low',
-      maxActions: 1,
-    },
-    permissions: (request: string) => {
-      if (request !== task) return
-      return {
-        include: (c) => c.role === 'AXCheckBox' && c.name === 'Wrap',
-        allow: (step, target, list) =>
-          list.filter((c) => c.name === 'Wrap').length === 1 &&
-          target.selected === false &&
-          step.type === 'select' &&
-          step.selected,
-        verify: (list) => {
-          const matches = list.filter((c) => c.name === 'Wrap')
-          return matches.length === 1 &&
-            matches[0]?.role === 'AXCheckBox' && matches[0].selected === true
-        },
-      }
+    driver,
+    planner,
+    permissions(request, context) {
+      if (request !== task || context.threadId !== threadId) return
+      return { steps: [{ type: 'select', name: 'Wrap', selected: true }] }
     },
   })
   try {
     return await chat({
-      adapter: openaiText('gpt-6.3-astra'),
-      threadId: 'wrap',
+      adapter,
+      threadId,
       messages: [{ role: 'user', content: task }],
       tools: computer.tools,
       middleware: [computer.middleware],
@@ -251,21 +226,19 @@ export async function wrapWithChat(pid: number) {
     })
   } finally {
     await computer.close()
-    controls.close()
   }
 }
 ```
 
-- `permissions(task, context)` gets the requested task, thread ID and abort signal. Return `undefined` to deny the task before the planner sees any controls.
-- Keep the user's approval in your app. Treat the task string as model input. Check the target and arguments in `allow`.
-- By default, the runner checks focus, selection and visible field values. For `press`, `confirm` or `insert`, provide `verifyStep`. A `fill` also needs this check unless the field value is visible.
-- For a direct call with your own text adapters, pass `modelControlPlan` to `computer.runPlan`. Supply the planner options, your checks and the `task` in one object.
+Keep the user's approval in your app. Treat the task as model input. Return `undefined` to deny it before the planner sees any controls. Close the shared driver session when you finish using it.
 
-The tool returns `status` and `completed`. Only `verified` means the task passed your final check. To request approval through the harness, see [Give your agent a computer](../harness/computer-use#restrict-the-agent-to-approved-tasks).
+For custom checks, return `include`, `allow` and `verify` from `permissions`. Add `verifyStep` for a button, a submission or text that the driver cannot read.
+
+The tool returns `status` and `completed`. Only `verified` means the task passed the final check. To request approval through the harness, see [Give your agent a computer](../harness/computer-use#restrict-the-agent-to-approved-tasks).
 
 ### Supply your own plan
 
-For a known sequence, return an array from `plan(controls)`. Use an exact, unique name or a control ID. For example, `{ type: 'press', name: '8' }` presses the button labeled 8.
+For full control, pass `plan(controls)`, `allow` and `verify` to `runPlan`. Return an array of actions from `plan`. Use an exact, unique name or a control ID. For example, `{ type: 'press', name: '8' }` presses the button labeled 8.
 
 | Action | Effect |
 | --- | --- |

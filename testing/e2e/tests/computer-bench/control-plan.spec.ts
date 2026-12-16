@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test'
 import { chat } from '@tanstack/ai'
 import { createComputerUse, streamControlPlan } from '@tanstack/ai-computer-use'
 import { openaiControlPlan } from '@tanstack/ai-computer-use/openai'
-import { createPlaywrightComputerDriver } from '@tanstack/ai-computer-playwright'
+import {
+  createPlaywrightComputerDriver,
+  playwrightComputer,
+} from '@tanstack/ai-computer-playwright'
 import { createOpenaiChat } from '@tanstack/ai-openai'
 import { OPENAI_ANSWER, openaiStream } from '../computer-stream.ts'
 import type { Page } from '@playwright/test'
@@ -12,7 +15,6 @@ async function runDraftPlan(page: Page, row: unknown) {
   await page.setContent(
     '<input aria-label="Title"><button onclick="this.remove()">Send</button>',
   )
-  const title = page.getByRole('textbox')
   const output = JSON.stringify(row) + '\n{"type":"done"}'
   const adapter = createOpenaiChat('gpt-6.1-terra', 'test', {
     fetch: async () =>
@@ -26,36 +28,11 @@ async function runDraftPlan(page: Page, row: unknown) {
         { headers: { 'content-type': 'text/event-stream' } },
       ),
   })
-  const computer = createComputerUse({
-    driver: {
-      ...createPlaywrightComputerDriver({ page }),
-      controls: {
-        observe: async () => [
-          {
-            id: 1,
-            role: 'textbox',
-            name: 'Title',
-            focused: false,
-            actions: ['fill'],
-            value: await title.inputValue(),
-          },
-          {
-            id: 2,
-            role: 'button',
-            name: 'Send',
-            focused: false,
-            actions: ['press'],
-          },
-        ],
-        async perform(action) {
-          if (action.type === 'fill') await title.fill(action.text)
-          if (action.type === 'press') await page.getByRole('button').click()
-          return true
-        },
-        close() {},
-      },
-    },
+  const driver = createPlaywrightComputerDriver({
+    page,
+    controls: { Title: 'textbox', Send: 'button' },
   })
+  const computer = createComputerUse({ driver })
   try {
     return await computer.runPlan({
       plan: streamControlPlan('Prepare a draft', (prompt) =>
@@ -70,6 +47,7 @@ async function runDraftPlan(page: Page, row: unknown) {
       verify: () => false,
     })
   } finally {
+    driver.controls?.close()
     await computer.close()
   }
 }
@@ -245,5 +223,116 @@ test('chat only exposes the task tool and rejects an unapproved task before open
     )
   } finally {
     await computer.close()
+  }
+})
+
+test('a fixed plan can use a browser factory without a page, adapter or session', async () => {
+  const computer = createComputerUse({
+    driver: playwrightComputer({
+      startUrl: 'data:text/html,<label>Post<textarea></textarea></label>',
+      controls: { Post: 'textbox' },
+    }),
+  })
+  try {
+    const result = await computer.runPlan({
+      steps: [{ type: 'fill', name: 'Post', text: 'Hello from TanStack AI' }],
+    })
+    expect(result).toEqual({ status: 'verified', completed: 1 })
+  } finally {
+    await computer.close()
+  }
+})
+
+test('a local sequence fills, checks and saves only the named form controls', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <label>Title <input></label>
+    <label><input type="checkbox"> Reviewed</label>
+    <button onclick="document.querySelector('output').value++"><span>Save draft</span></button>
+    <output>0</output><button>Publish</button>`)
+  const driver = createPlaywrightComputerDriver({
+    page,
+    controls: {
+      Title: 'textbox',
+      Reviewed: 'checkbox',
+      'Save draft': 'button',
+    },
+  })
+  const computer = createComputerUse({ driver })
+  try {
+    const saves = page.locator('output')
+    const result = await computer.runPlan({
+      steps: [
+        { type: 'fill', name: 'Title', text: 'Draft' },
+        { type: 'select', name: 'Reviewed', selected: true },
+        {
+          type: 'press',
+          name: 'Save draft',
+          verify: async () => (await saves.textContent()) === '1',
+        },
+      ],
+    })
+    expect(result).toEqual({ status: 'verified', completed: 3 })
+    await expect(page.getByRole('textbox')).toHaveValue('Draft')
+    await expect(page.getByRole('checkbox')).toBeChecked()
+    await expect(saves).toHaveText('1')
+    expect((await driver.controls?.observe())?.map((c) => c.name)).toEqual([
+      'Title',
+      'Reviewed',
+      'Save draft',
+    ])
+  } finally {
+    await computer.close()
+    driver.controls?.close()
+  }
+})
+
+test('a change during approval never reaches a browser button', async ({
+  page,
+}) => {
+  for (const change of [
+    'replace',
+    'edit',
+    'duplicate',
+    'cover',
+    'disable',
+    'refresh',
+  ]) {
+    await page.setContent(
+      '<label>Title <input value="Draft"></label><button onclick="document.querySelector(\'output\').value++">Save</button><output>0</output>',
+    )
+    const driver = createPlaywrightComputerDriver({
+      page,
+      controls: { Title: 'textbox', Save: 'button' },
+    })
+    const computer = createComputerUse({ driver })
+    try {
+      const result = await computer.runPlan({
+        steps: [{ type: 'press', name: 'Save', verify: () => true }],
+        async allow() {
+          if (change === 'refresh') await driver.controls?.observe()
+          else
+            await page.getByRole('button').evaluate((button, kind) => {
+              if (kind === 'replace') button.replaceWith(button.cloneNode(true))
+              if (kind === 'edit')
+                document.querySelector('input')!.value = 'Other'
+              if (kind === 'duplicate') button.after(button.cloneNode(true))
+              if (kind === 'disable') button.setAttribute('disabled', '')
+              if (kind === 'cover') {
+                const cover = document.createElement('div')
+                cover.style.cssText = 'position:fixed;inset:0'
+                document.body.append(cover)
+              }
+            }, change)
+          return true
+        },
+      })
+      expect(result, change).toEqual({ status: 'changed', completed: 0 })
+      await expect(page.locator('output')).toHaveText('0')
+    } finally {
+      await computer.close()
+      driver.controls?.close()
+    }
   }
 })

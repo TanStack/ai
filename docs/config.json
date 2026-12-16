@@ -113,13 +113,14 @@
         {
           "label": "TanDive - SkyDive with TanStack AI",
           "to": "tutorials/tandive",
-          "addedAt": "2026-12-16"
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Sign In Without the Model",
           "to": "tutorials/computer-use-login",
           "addedAt": "2026-11-03",
-          "updatedAt": "2026-11-06"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subscribe to MCP Events",
@@ -1239,7 +1240,7 @@
           "label": "Safety Checks",
           "to": "computer-use/safety-checks",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Custom Driver",

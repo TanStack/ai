@@ -7,6 +7,8 @@ import type { AdaptiveScreenshotDelay } from './screenshot'
 import { runControlPlan } from './control-plan'
 import { modelControlPlan } from './model-plan'
 import type { ControlPlanner, ControlPermissions } from './model-plan'
+import { sequencePlan } from './sequence'
+import type { ControlSequence, StepPermissions } from './sequence'
 import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
@@ -295,6 +297,7 @@ const planDefinition = toolDefinition({
 type PlanTools = [ReturnType<typeof planDefinition.server>]
 type ComputerTools = [ComputerTool] | [ComputerTool, NavigateTool]
 type PlanContext = Pick<ToolExecutionContext, 'threadId' | 'abortSignal'>
+type TaskPermissions = ControlPermissions | StepPermissions | undefined
 
 /** Expose only the task tool. The host must grant access for each request. */
 export interface PlannedComputerUseOptions extends Pick<
@@ -305,7 +308,7 @@ export interface PlannedComputerUseOptions extends Pick<
   permissions: (
     task: string,
     context: PlanContext,
-  ) => ControlPermissions | undefined | Promise<ControlPermissions | undefined>
+  ) => TaskPermissions | Promise<TaskPermissions>
   actionResolver?: never
 }
 
@@ -314,7 +317,9 @@ interface ComputerUse<T> {
   middleware: ChatMiddleware<unknown, typeof computerSafetyCheck>
   interrupt: typeof computerSafetyCheck
   /** Run host-authorized actions in the same queue as computer tool calls. */
-  runPlan: (options: ControlPlan) => Promise<ControlPlanResult>
+  runPlan: (
+    options: ControlPlan | ControlSequence,
+  ) => Promise<ControlPlanResult>
   close: (threadId?: string) => Promise<void>
 }
 
@@ -774,10 +779,11 @@ export function openComputer(
   const tools: [ComputerTool] | [ComputerTool, NavigateTool] =
     capabilities.navigate ? [computer, navigate] : [computer]
 
-  function runPlan(request: ControlPlan) {
+  function runPlan(request: ControlPlan | ControlSequence) {
+    const plan = 'steps' in request ? sequencePlan(request) : request
     const thread = threadOf(request.threadId ?? SHARED_THREAD)
     return queueInThread(thread, request.signal, async () =>
-      runControlPlan(await machineOf(thread, request.signal), request),
+      runControlPlan(await machineOf(thread, request.signal), plan),
     )
   }
 
@@ -795,13 +801,20 @@ export function openComputer(
           thread.turnFailed = true
           return { status: 'denied', completed: 0 }
         }
-        const request = modelControlPlan({
-          ...options.planner,
-          ...permissions,
-          task,
-          threadId: thread.id,
-          signal,
-        })
+        const run = { threadId: thread.id, signal }
+        const request =
+          'steps' in permissions
+            ? sequencePlan({
+                ...permissions,
+                ...run,
+                planner: { ...options.planner, task },
+              })
+            : modelControlPlan({
+                ...options.planner,
+                ...permissions,
+                task,
+                ...run,
+              })
         const result = await runControlPlan(
           await machineOf(thread, signal),
           request,

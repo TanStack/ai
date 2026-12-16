@@ -10,6 +10,8 @@ export interface ControlPlanner {
   fallbackAdapter?: AnyTextAdapter
   fallbackReasoning?: 'low' | 'off'
   maxActions?: number
+  /** Called once before each request to a planner, including a fallback. */
+  onPlan?: (attempt: 'primary' | 'fallback') => void
 }
 
 export interface ControlPermissions extends Pick<
@@ -21,7 +23,7 @@ export interface ControlPermissions extends Pick<
 }
 
 /** Only effects visible in the next observation have a default check. */
-const checkState: NonNullable<ControlPlan['verifyStep']> = (
+export const checkState: NonNullable<ControlPlan['verifyStep']> = (
   step,
   before,
   after,
@@ -62,6 +64,7 @@ export function modelControlPlan({
   fallbackAdapter,
   reasoning,
   fallbackReasoning,
+  onPlan,
   include,
   allow,
   verifyStep,
@@ -77,6 +80,7 @@ export function modelControlPlan({
     )
 
   function planner(
+    attempt: 'primary' | 'fallback',
     model: AnyTextAdapter,
     effort?: 'low' | 'off',
   ): NonNullable<ControlPlan['fallback']> {
@@ -101,6 +105,7 @@ export function modelControlPlan({
         const abort = () => abortController.abort(signal?.reason)
         signal?.addEventListener('abort', abort, { once: true })
         try {
+          onPlan?.(attempt)
           yield* chat({
             adapter: model,
             abortController,
@@ -116,11 +121,13 @@ export function modelControlPlan({
     }
   }
 
-  const first = planner(adapter, reasoning)
+  const first = planner('primary', adapter, reasoning)
   return {
     ...options,
     plan: (controls, signal) => first(controls, [], signal),
-    fallback: fallbackAdapter && planner(fallbackAdapter, fallbackReasoning),
+    fallback:
+      fallbackAdapter &&
+      planner('fallback', fallbackAdapter, fallbackReasoning),
     allow: (step, target, controls) => {
       if (include(target) !== true) return false
       if (

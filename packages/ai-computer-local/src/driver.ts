@@ -1,5 +1,9 @@
 import { createRequire } from 'node:module'
+import { listMacApplications, macControls } from './mac-control'
 import { toPng } from './png'
+import { listWindowsApplications, windowsControls } from './windows-control'
+import type { MacApplication } from './mac-control'
+import type { WindowsApplication } from './windows-control'
 import type {
   ComputerDriver,
   ControlSession,
@@ -22,10 +26,21 @@ export interface RobotLike {
   }
 }
 
+type Target<App, Options> =
+  | ControlSession
+  | Options
+  | ((apps: ReadonlyArray<App>) => Options | undefined)
+
+/** Pass sessions, native options or a selector called on the first observation. */
+export interface PlatformControls {
+  mac?: Target<MacApplication, Parameters<typeof macControls>[0]>
+  windows?: Target<WindowsApplication, Parameters<typeof windowsControls>[0]>
+}
+
 /** Options for {@link localComputer}. */
 export interface LocalComputerOptions {
-  /** Optional control session for runPlan. The caller closes the session. */
-  controls?: ControlSession
+  /** A session or per-platform targets. Close driver.controls after use. */
+  controls?: ControlSession | PlatformControls
   /**
    * The size of the screenshots that the model sees. The driver scales each
    * screenshot down to this size, and scales each point from the model up to
@@ -66,6 +81,58 @@ function currentEnvironment() {
   if (process.platform === 'win32') return 'windows'
   if (process.platform === 'darwin') return 'mac'
   return 'linux'
+}
+
+function nativeControls<App, Options extends object>(
+  target: Target<App, Options> | undefined,
+  list: (signal?: AbortSignal) => Promise<Array<App>>,
+  open: (options: Options) => ControlSession,
+): ControlSession | undefined {
+  if (!target || 'observe' in target) return target
+  if (typeof target !== 'function') return open(target)
+  let session: ControlSession | undefined
+  let started = false
+  let closed = false
+  return {
+    async observe(signal) {
+      signal?.throwIfAborted()
+      if (closed) return
+      // Bind once. Never switch windows after a failed lookup or a focus change.
+      if (!started) {
+        started = true
+        const apps = await list(signal)
+        signal?.throwIfAborted()
+        if (closed) return
+        const selected = target(apps)
+        if (selected) session = open(selected)
+      }
+      return session?.observe(signal)
+    },
+    async perform(step, signal, observation) {
+      signal?.throwIfAborted()
+      if (!session || closed) return false
+      return session.perform(step, signal, observation)
+    },
+    close() {
+      closed = true
+      session?.close()
+    },
+  }
+}
+
+function selectControls(controls: LocalComputerOptions['controls']) {
+  if (!controls || 'observe' in controls) return controls
+  if (process.platform === 'darwin') {
+    return nativeControls(controls.mac, listMacApplications, macControls)
+  }
+  if (process.platform === 'win32') {
+    return nativeControls(
+      controls.windows,
+      listWindowsApplications,
+      windowsControls,
+    )
+  }
+  return undefined
 }
 
 /** robotjs scrolls in pixels on macOS, in wheel clicks on Linux, and in 120 units for each wheel notch on Windows. */
@@ -113,6 +180,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
   const robot: RobotLike = options.robot ?? loadRobot()
   const screen = robot.getScreenSize()
   const display = options.display ?? fitDisplay(screen)
+  const controls = selectControls(options.controls)
 
   /** Scale a point or a size from the display to the screen. */
   const toScreen = (x: number, y: number) => ({
@@ -127,7 +195,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
   return {
     display,
     environment: currentEnvironment(),
-    ...(options.controls && { controls: options.controls }),
+    ...(controls && { controls }),
     screenshot: async () =>
       toPng(robot.screen.capture(), display.width, display.height),
     async click(x, y, { button, count }) {

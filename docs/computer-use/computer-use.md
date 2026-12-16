@@ -2,7 +2,7 @@
 title: Computer Use
 id: computer-use
 order: 1
-description: "Let the model use a web page for the user. It sees screenshots and sends clicks and key presses. Each conversation gets its own browser page, and the same code runs on OpenAI and Anthropic."
+description: "Run typed steps in a browser or desktop app. Add a streaming text model to plan actions, or let a model with a computer tool use screenshots."
 keywords:
   - tanstack ai
   - computer use
@@ -10,30 +10,28 @@ keywords:
   - playwrightComputer
   - browser agent
   - playwright
-  - openai
-  - anthropic
 ---
 
-`createComputerUse` gives `chat()` tools that click, type, and read a web page. The driver runs those actions in a browser.
+Use `createComputerUse` to run a task in a browser or a desktop app. Choose how much the model decides.
 
-Computer use gives the model a screen, a mouse, and a keyboard. The model reads screenshots and sends clicks and key presses. Each conversation gets its own browser page, and the same code runs on OpenAI and on Anthropic.
+- **You know the steps.** [Name the controls](./drivers#use-named-browser-controls) and pass `steps` to `computer.runPlan()`. [Build TanDive](../tutorials/tandive) to try it locally with no API key.
+- **You want a model to plan.** Give a [streaming text adapter](./action-resolver#choose-a-planner) the task and the controls it can use. Your app checks each action.
+- **You need the model to explore.** Give `chat()` a browser and a model with a native computer tool. It sees screenshots and chooses where to click or type.
 
-To build a full app step by step, with the screenshots in the chat, open the [Computer Use tutorial](../tutorials/computer-use).
-
-To run a plan in Chromium and check each step, build [TanDive](../tutorials/tandive). Start with a local plan that needs no API key.
+This guide sets up the third option. Each chat thread gets its own browser page. For the full React app, follow the [Computer Use tutorial](../tutorials/computer-use).
 
 ## 1. Install
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-react @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vue: @tanstack/ai @tanstack/ai-vue @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-solid: @tanstack/ai @tanstack/ai-solid @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-svelte: @tanstack/ai @tanstack/ai-svelte @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-preact: @tanstack/ai @tanstack/ai-preact @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-angular: @tanstack/ai @tanstack/ai-angular @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-octane: @tanstack/ai @tanstack/ai-octane @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod octane
+react: @tanstack/ai @tanstack/ai-react @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vue: @tanstack/ai @tanstack/ai-vue @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+solid: @tanstack/ai @tanstack/ai-solid @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+svelte: @tanstack/ai @tanstack/ai-svelte @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+preact: @tanstack/ai @tanstack/ai-preact @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+angular: @tanstack/ai @tanstack/ai-angular @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+octane: @tanstack/ai @tanstack/ai-octane @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod octane
 
 <!-- ::end:tabs -->
 
@@ -45,12 +43,14 @@ npx playwright-core install chromium
 
 ## 2. Give the model a browser
 
-Create the computer one time, at module scope. Then give its `tools`, `middleware`, and `interrupt` to `chat()`, together with the `threadId` of the request:
+Choose a [provider adapter](../getting-started/overview#provider-adapters) with [native computer support](#model-support). Install its package and configure its credentials on the server. Export the configured `adapter` from `model.server.ts` next to your route.
+
+Create the computer once at module scope. Pass its `tools`, `middleware` and `interrupt` to `chat()` with each request's `threadId`.
 
 ```ts
 // app/api/chat/route.ts
 import { chat, chatParamsFromRequest, toServerSentEventsResponse } from '@tanstack/ai'
-import { openaiText } from '@tanstack/ai-openai'
+import { adapter } from './model.server'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -61,7 +61,7 @@ const computerUse = createComputerUse({
 export async function POST(request: Request) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter: openaiText('gpt-6.1-sol'),
+    adapter,
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,
@@ -134,20 +134,12 @@ Go to https://tanstack.com/ai and tell me the title of the page.
 
 The model calls `navigate`, reads the screenshot, and answers in the chat. You now have a browser agent.
 
-To use Anthropic, change only the adapter:
-
-```ts
-import { anthropicText } from '@tanstack/ai-anthropic'
-
-const adapter = anthropicText('claude-opus-5-5')
-```
-
 ## How it works
 
 `createComputerUse` gives you three things:
 
 - `tools`: the `computer` tool and the `navigate` tool. With `computer`, the model clicks, types, and takes screenshots. With `navigate`, it opens a URL.
-- `middleware`: stops the rest of a turn after a failed action. It also runs the OpenAI safety checks.
+- `middleware`: stops the rest of a turn after a failed action. It also handles [safety checks](./safety-checks) when the provider sends them.
 - `interrupt`: asks a person to approve an action that has a safety check.
 
 Chromium starts on the first action. Each thread gets a new page on its own first action, and that page opens `startUrl`. After each action, the model gets a new screenshot.
@@ -305,6 +297,8 @@ The next model turn starts clean. The model sees the error and can try again.
 
 ### Model support
 
-- A model with no computer use is a type error at `chat()`.
-- The Anthropic adapter picks the newest computer tool version that the model supports. If the model supports no version, the adapter throws an error.
-- `openaiText` uses the Responses API, which has the computer tool. The Chat Completions adapters throw an error, because that API has no computer tool.
+The screenshot examples require a model with a native computer tool. The following limits apply to that tool. A [text planner](./action-resolver#choose-a-planner) can use any adapter that streams the required JSON as text.
+
+- With a typed adapter, `chat()` rejects models that lack the computer tool.
+- The [Anthropic adapter](../adapters/anthropic) picks the newest computer tool version that the model supports. If the model supports no version, the adapter throws an error.
+- The [OpenAI adapter](../adapters/openai) uses the Responses API with `openaiText` to call the computer tool. The Chat Completions adapters throw an error, because that API has no computer tool.

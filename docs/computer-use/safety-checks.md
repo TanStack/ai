@@ -2,7 +2,7 @@
 title: Computer Use Safety Checks
 id: computer-use-safety-checks
 order: 3
-description: "Pause a computer action until a person approves it. OpenAI attaches safety checks to risky actions, and TanStack AI turns each one into an interrupt."
+description: "Pause a computer action until a person approves it. TanStack AI turns provider safety checks into interrupts for your app."
 keywords:
   - tanstack ai
   - computer use
@@ -13,18 +13,18 @@ keywords:
   - approval
 ---
 
-A safety check runs before a computer action. It blocks an action the user did not ask for, or an action that sends data.
+Register `computerSafetyCheck` to ask a person before a flagged action runs. The provider decides when to send a check. An unflagged action can still send data.
 
-OpenAI attaches safety checks to these actions. TanStack AI pauses the run, and a person approves or declines the action. This page adds the approval card to your [computer use](./computer-use) app.
+**Check adapter support first.** OpenAI Responses can send `pending_safety_checks`. Anthropic does not send these checks. For approval across providers, [restrict the agent to approved tasks](../harness/computer-use#restrict-the-agent-to-approved-tasks).
 
 ## 1. Add the server route
 
-Give `tools`, `middleware`, and `interrupt` to `chat()`. Also give `parentRunId` and `resume`, so that the approval can continue the run.
+Use the server adapter from [Computer Use](./computer-use#model-support) with support for safety checks. Give `tools`, `middleware`, and `interrupt` to `chat()`. Also give `parentRunId` and `resume`, so that the approval can continue the run.
 
 ```ts
 // app/api/chat/route.ts
 import { chat, chatParamsFromRequest, toServerSentEventsResponse } from '@tanstack/ai'
-import { openaiText } from '@tanstack/ai-openai'
+import { adapter } from './model.server'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -37,7 +37,7 @@ const computerUse = createComputerUse({
 export async function POST(request: Request) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter: openaiText('gpt-6.1-sol'),
+    adapter,
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,
@@ -113,7 +113,7 @@ export function Chat() {
 
 ## 3. Try it
 
-Ask the model to do a task that sends data, for example a form submit. When OpenAI adds a safety check, the card shows.
+Try a test form with sample data. The card appears only when the provider sends a safety check.
 
 - Click **Approve**, and the action runs.
 - Click **Decline**, and the page stays as it was.
@@ -126,11 +126,9 @@ Ask the model to do a task that sends data, for example a form submit. When Open
 
 After the answer:
 
-- If the person approves all calls, the calls run. The checks go back to OpenAI as acknowledged.
+- If the person approves all calls, the calls run. The provider receives an acknowledgement.
 - If the person declines one call, no call of that turn runs.
 - A call with checks that nobody approved does not run. The tool refuses it.
-
-Safety checks are an OpenAI feature. Anthropic models do not send them, so this code does nothing on Anthropic.
 
 ## Advanced
 

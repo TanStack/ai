@@ -7,4 +7,5 @@ export type {
   PlaywrightPageLike,
 } from './driver'
 export { findBrowserControl } from './control'
+export type { BrowserControls } from './session'
 export { watchBrowserFrames } from './frames'

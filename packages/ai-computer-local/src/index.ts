@@ -1,6 +1,7 @@
 export {
   localComputer,
   type LocalComputerOptions,
+  type PlatformControls,
   type RobotLike,
 } from './driver'
 export {

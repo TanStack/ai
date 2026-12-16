@@ -840,6 +840,66 @@ function screenshotSize(body: unknown) {
 }
 
 test.describe('computer use with localComputer', () => {
+  test('chat requests an approved sequence through the selected driver', async ({
+    page,
+  }) => {
+    const { fakeText } = await import('@tanstack/ai/testing')
+    await page.setContent('<label><input type="checkbox"> Wrap</label>')
+    const browser = createPlaywrightComputerDriver({
+      page,
+      controls: { Wrap: 'checkbox' },
+    })
+    if (!browser.controls) throw new Error('No controls')
+    const session = browser.controls
+    const { robot, calls } = fakeRobot()
+    const driver = localComputer({
+      robot,
+      controls: { mac: session, windows: session },
+    })
+    const planner = fakeText()
+    planner.setResponses([{ text: '["select","Wrap",true]\n{"type":"done"}' }])
+    const agent = fakeText()
+    agent.setResponses([
+      {
+        toolCalls: [{ name: 'computer_plan', input: { task: 'Turn on Wrap' } }],
+      },
+      { text: 'Done' },
+    ])
+    const computer = createComputerUse({
+      driver: driver.environment === 'linux' ? browser : driver,
+      planner: { adapter: planner },
+      permissions: (task) =>
+        task === 'Turn on Wrap'
+          ? { steps: [{ type: 'select', name: 'Wrap', selected: true }] }
+          : undefined,
+    })
+    try {
+      expect(driver.controls).toBe(
+        driver.environment === 'linux' ? undefined : session,
+      )
+      const run = await chat({
+        adapter: agent,
+        threadId: 'wrap',
+        stream: false,
+        tools: computer.tools,
+        middleware: [computer.middleware],
+        interrupts: [computer.interrupt],
+        messages: [{ role: 'user', content: 'Turn on Wrap' }],
+      })
+      expect(run.chunks).toContainEqual(
+        expect.objectContaining({
+          type: 'TOOL_CALL_RESULT',
+          content: JSON.stringify({ status: 'verified', completed: 1 }),
+        }),
+      )
+      await expect(page.getByRole('checkbox')).toBeChecked()
+      expect(calls).toEqual([])
+    } finally {
+      await computer.close()
+      session.close()
+    }
+  })
+
   test('localComputer clicks on the screen and sends a display-size screenshot', async () => {
     const { robot, calls } = fakeRobot()
     const computerUse = createComputerUse({

@@ -127,7 +127,7 @@ function TanDive() {
           <p>
             {mode === 'local'
               ? 'A fixed plan runs without a key.'
-              : 'Sends your text and control labels to OpenAI.'}
+              : 'Sends the draft and control labels to the configured model.'}
           </p>
           {isLoading ? (
             <button className="primary" onClick={cancel}>

@@ -10,15 +10,14 @@ keywords:
   - createComputerUse
   - playwrightComputer
   - useChat
-  - openai
   - tanstack start
 ---
 
-This tutorial adds `computerUse()` to a chat so the model can complete a task on a web page.
+This tutorial adds `createComputerUse()` to a chat so the model can complete a task on a web page.
 
 With computer use, the model sees only screenshots. It clicks, types, and scrolls on what it sees. In this tutorial, the model opens tanstack.com and finds the TanStack AI computer use docs. Each screenshot shows in your chat.
 
-This tutorial uses React, TanStack Start, and OpenAI. It takes about 15 minutes.
+Use React, TanStack Start and a model with a native computer tool. It takes about 15 minutes.
 
 ## 1. Create a Start app
 
@@ -30,7 +29,7 @@ Pick React. Then install the packages:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-react @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+react: @tanstack/ai @tanstack/ai-react @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
 
 <!-- ::end:tabs -->
 
@@ -40,11 +39,7 @@ Download Chromium one time:
 npx playwright-core install chromium
 ```
 
-Put your OpenAI key in `.env.local`:
-
-```bash
-OPENAI_API_KEY=sk-...
-```
+Choose a [text adapter](../getting-started/overview#provider-adapters) that supports [native computer use](../computer-use/computer-use#model-support). Install its package and keep its credentials in `.env.local`. In `src/lib/model.server.ts`, export the configured adapter as `adapter`.
 
 ## Client and server
 
@@ -66,7 +61,7 @@ import {
   maxIterations,
   toServerSentEventsResponse,
 } from '@tanstack/ai'
-import { openaiText } from '@tanstack/ai-openai'
+import { adapter } from '../lib/model.server'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -84,7 +79,7 @@ const computerUse = createComputerUse({
 export async function POST({ request }: { request: Request }) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter: openaiText('gpt-6.1-sol'),
+    adapter,
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,
@@ -111,7 +106,7 @@ export const Route = createFileRoute('/api/chat')({
 - `createComputerUse` is at module scope. Every request uses the same browser.
 - `threadId` gives each chat its own page. The page stays open between requests of the same chat.
 - `tools` gives the model the `computer` tool and the `navigate` tool.
-- `middleware` and `interrupts` pause a risky action until a person approves it.
+- `middleware` and `interrupts` pause an action when the provider sends a safety check.
 - `maxIterations(20)` lets the model take up to 20 actions in one reply.
 
 > [!WARNING]
@@ -197,7 +192,7 @@ export const Route = createFileRoute('/')({
 
 ## 4. Approve risky actions
 
-OpenAI can mark an action as risky, for example a form submit. The run then pauses until a person answers.
+A provider can send a [safety check](../computer-use/safety-checks) for an action, such as a form submission. Only flagged actions pause for approval. Some providers never send these checks.
 
 1. Add these imports to the top of `src/routes/index.tsx`:
 
@@ -307,7 +302,7 @@ A Chromium window opens on tanstack.com. The model clicks through the site, and 
 
 The full example is on GitHub: [TanStack/ai `examples/react/computer-use`](https://github.com/TanStack/ai/tree/main/examples/react/computer-use). It has the same task in the input box.
 
-To use Anthropic, change only the adapter. To run a full desktop in a sandbox, see [Drivers](../computer-use/drivers).
+To run a full desktop in a sandbox, see [Drivers](../computer-use/drivers).
 
 To let the model sign in to a site without seeing the password, open [Sign In Without the Model](./computer-use-login).
 

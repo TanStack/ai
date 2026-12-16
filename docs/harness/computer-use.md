@@ -2,7 +2,7 @@
 title: Give your agent a computer
 id: harness-computer-use
 order: 8
-description: "Let a harness agent use a web page. Each thread gets its own browser page. Screenshots go to the media store of the session, and OpenAI safety checks ask the user."
+description: "Let a harness agent use a web page. Each thread gets its own browser page. Store screenshots in the session and ask the user before approved tasks run."
 keywords:
   - tanstack ai
   - harness
@@ -21,14 +21,14 @@ To use computer use in a `chat()` route with no harness, read [Computer Use](../
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vue: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-solid: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-svelte: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-preact: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-angular: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-octane: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vanilla: @tanstack/ai-harness @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+react: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vue: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+solid: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+svelte: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+preact: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+angular: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+octane: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vanilla: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
 
 <!-- ::end:tabs -->
 
@@ -38,12 +38,14 @@ Then download Chromium one time:
 npx playwright-core install chromium
 ```
 
+Install a [compatible adapter](../computer-use/computer-use#model-support). Export it as `adapter` from `model.server.ts` alongside the agent. Keep the credentials on the server.
+
 ```ts group=harness-computer-use
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { permissions } from '@tanstack/ai-harness/plugins'
 import { computerUse } from '@tanstack/ai-computer-use/harness'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
-import { openaiText } from '@tanstack/ai-openai'
+import { adapter } from './model.server'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 
 // One time, outside `plugins`, so the sessions share one Chromium.
@@ -53,7 +55,7 @@ const browser = computerUse({
 
 export const agent = defineHarness({
   name: 'acme/browser-agent',
-  adapter: openaiText('gpt-6.1-sol'),
+  adapter,
   plugins: () => [permissions(), browser],
 })
 
@@ -66,11 +68,11 @@ await session.send('Go to https://tanstack.com/ai and tell me the title of the p
 - The model also gets the `navigate` tool when the driver can open a URL. `playwrightComputer()` can.
 - Chromium starts on the first action. Each thread gets a new page, and the page opens `startUrl`.
 
-To use Anthropic, change only the adapter, for example to `anthropicText('claude-opus-5-5')`.
+To use a text model without a native computer tool, [restrict the agent to approved tasks](#restrict-the-agent-to-approved-tasks).
 
 ## 2. Answer a safety check
 
-OpenAI can mark an action as risky, for example when the page tells the model to do something else. Before that action runs, `permissions()` asks the user. The turn stops, and you answer the approval:
+If the provider sends a [safety check](../computer-use/safety-checks), `permissions()` asks the user before the action runs. After the user approves the pending actions, resume the turn.
 
 ```ts group=harness-computer-use
 // wait.message is, for example: Allow computer {"action":{"type":"click",...},"pending_safety_checks":[...]}?
@@ -86,11 +88,11 @@ await session.resolve({
 await session.settled({ inputId: 'approve-1' })
 ```
 
-- `once` runs the action. The model gets the screenshot, and OpenAI gets the acknowledged check.
+- `once` runs the action. The model gets the screenshot, and the provider gets the acknowledged check.
 - `always` runs the action too, but it saves no rule. The next safety check asks again.
 - `reject` does not run the action. The model gets an error result.
 
-The other actions run with no question. Anthropic sends no safety checks, so its actions never ask.
+Without a rule, actions that have no safety check run without a question. Some providers never send checks.
 
 In the `plan` mode, the `computer` tool does not run. To ask before every action, add a rule: `permissions({ rules: [{ tool: 'computer', decision: 'ask' }] })`.
 
@@ -117,7 +119,26 @@ Pass the [planner and permissions options](../computer-use/action-resolver#give-
 
 1. Include `permissions()` in the plugins. By default, it asks the user before each task. An `always` answer applies only to that request. Plan mode blocks the task.
 2. Use `permissions(task, context)` on `computerUse` to check which task the host authorized for that thread.
-3. Check each proposed step with `allow` and the result with `verify`.
+3. Return `{ steps }` to require a specific sequence. For tasks where the next step depends on the page, supply `include`, `allow` and `verify`.
+
+For example, this plugin lets the agent turn on one checkbox in a trusted form. The host still asks the user to approve the request.
+
+```ts
+import { computerUse } from '@tanstack/ai-computer-use/harness'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+import type { ControlPlanner } from '@tanstack/ai-computer-use'
+
+export function wrapPlugin(startUrl: string, planner: ControlPlanner) {
+  return computerUse({
+    driver: playwrightComputer({ startUrl, controls: { Wrap: 'checkbox' } }),
+    planner,
+    permissions(task) {
+      if (task !== 'Turn on Wrap.') return
+      return { steps: [{ type: 'select', name: 'Wrap', selected: true }] }
+    },
+  })
+}
+```
 
 If middleware changes the task from "Read the name" to "Change the name", the harness refuses the call. The agent must request the new task in a separate call. The check ignores spaces at the start and end of the task.
 

@@ -1,8 +1,4 @@
-import {
-  createPlaywrightComputerDriver,
-  findBrowserControl,
-} from '@tanstack/ai-computer-playwright'
-import type { ControlSession } from '@tanstack/ai-computer-use'
+import { createPlaywrightComputerDriver } from '@tanstack/ai-computer-playwright'
 import type { Page } from 'playwright-core'
 
 export async function openEditor(page: Page) {
@@ -28,56 +24,12 @@ export async function openEditor(page: Page) {
       }
     </script>
   `)
-  const driver = createPlaywrightComputerDriver({ page })
+  const driver = createPlaywrightComputerDriver({
+    page,
+    controls: { Post: 'textbox', 'Save draft': 'button' },
+  })
   const field = page.getByRole('textbox', { name: 'Post', exact: true })
-  const saved = async () =>
-    (await field.getAttribute('data-saved')) === (await field.inputValue())
-  const controls: ControlSession = {
-    async observe() {
-      const active = await page.evaluate(() => document.activeElement?.tagName)
-      return [
-        {
-          id: 1,
-          role: 'textbox',
-          name: 'Post',
-          actions: ['fill'],
-          focused: active === 'TEXTAREA',
-          value: await field.inputValue(),
-        },
-        {
-          id: 2,
-          role: 'button',
-          name: 'Save draft',
-          actions: ['press'],
-          focused: active === 'BUTTON',
-        },
-      ]
-    },
-    async perform(step, signal) {
-      signal?.throwIfAborted()
-      if (await saved()) return false
-      if (
-        step.id === 1 &&
-        step.type === 'fill' &&
-        !(await field.inputValue())
-      ) {
-        signal?.throwIfAborted()
-        await field.fill(step.text)
-        return true
-      }
-      if (step.id !== 2 || step.type !== 'press') return false
-      const point = await findBrowserControl({
-        page,
-        role: 'button',
-        name: 'Save draft',
-        signal,
-      })
-      if (!point) return false
-      signal?.throwIfAborted()
-      await driver.click(point.x, point.y, { button: 'left', count: 1, signal })
-      return true
-    },
-    close() {},
-  }
-  return { driver: { ...driver, controls }, saved }
+  const saved = async (text: string) =>
+    (await field.getAttribute('data-saved')) === text
+  return { driver, saved }
 }

@@ -43,14 +43,14 @@ Install the packages:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vue: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-solid: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-svelte: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-preact: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-angular: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vanilla: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-octane: @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+react: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vue: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+solid: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+svelte: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+preact: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+angular: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vanilla: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+octane: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
 
 <!-- ::end:tabs -->
 
@@ -76,6 +76,7 @@ const computerUse = createComputerUse({
 
 `playwrightComputer()` takes these options. All of them are optional:
 
+- `controls` maps exact accessible names to HTML roles for [named steps](#use-named-browser-controls).
 - `startUrl`: the URL that each new page opens. Without it, the page stays blank.
 - `display`: the viewport of each page in pixels. The default is 1280 x 800.
 - `browser`: a Playwright `Browser` that makes the pages. `createComputerUse` never closes it.
@@ -86,6 +87,40 @@ Without `browser`, Chromium starts on the first action. `computerUse.close()` cl
 The `back` and `forward` mouse buttons go back and forward in the page history.
 
 Do you already have a Playwright page, for example in a test? See [Share one page](#share-one-page).
+
+### Use named browser controls
+
+Give `controls` to `playwrightComputer` or `createPlaywrightComputerDriver`. You can then call `runPlan` with [typed steps](./action-resolver#stream-a-plan-to-native-controls). You need no model or API key for a fixed task.
+
+This example fills a local form. The runner checks that the field starts empty and ends with the exact text.
+
+```ts
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+
+const computer = createComputerUse({
+  driver: playwrightComputer({
+    startUrl: 'data:text/html,<label>Post<textarea></textarea></label>',
+    controls: { Post: 'textbox' },
+  }),
+})
+try {
+  const result = await computer.runPlan({
+    steps: [{ type: 'fill', name: 'Post', text: 'Hello from TanStack AI' }],
+  })
+  console.log(result.status) // verified
+} finally {
+  await computer.close()
+}
+```
+
+- Use `textbox` for a `textarea` or a text, email, URL or telephone input. Your app can read the field value. Password fields are unavailable.
+- Use `button` for a `button` element. A `press` step needs a check for the result.
+- Use `checkbox` or `radio` for the matching input type. A radio button can only be selected.
+
+Each name must identify one element of that role. The driver keeps the original elements and rechecks the listed controls before each action. If the page replaces an element, start a new session after you check the page.
+
+**The list applies only to plans.** To keep chat from using the mouse or keyboard directly, [restrict the agent to approved tasks](./action-resolver#give-chat-a-restricted-task).
 
 ## Linux desktop in a sandbox
 
@@ -269,14 +304,14 @@ Install the packages:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
-vue: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
-solid: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
-svelte: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
-preact: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
-angular: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
-vanilla: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
-octane: @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+react: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+vue: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+solid: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+svelte: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+preact: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+angular: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+vanilla: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
+octane: @tanstack/ai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs zod
 
 <!-- ::end:tabs -->
 
@@ -297,8 +332,9 @@ const computerUse = createComputerUse({
 })
 ```
 
-`localComputer()` takes these options. Both are optional:
+`localComputer()` accepts three optional settings.
 
+- `controls` takes a session or [targets for both platforms](#choose-controls-for-macos-and-windows).
 - `display`: the size of the screenshots that the model sees. The driver scales each screenshot down to this size, and scales each click up to the screen. The default is your screen size, scaled down to fit in 1280 x 800. Keep the aspect ratio of your screen.
 - `robot`: the object that moves the mouse and presses the keys. The default is `@jitsi/robotjs`. A test can give a fake with the same methods.
 
@@ -309,18 +345,52 @@ Your computer is one machine:
 - There is no `navigate` tool. The model opens the browser on your desktop.
 - There are no `back` and `forward` mouse buttons.
 
+### Choose controls for macOS and Windows
+
+Pass both targets in `controls`. The machine running Node selects its own entry. Only that selector runs, once, on the first observation. You can ship one configuration without checking the operating system yourself.
+
+This example uses the foreground Chrome window. Pass a trusted URL from your app. Turn on `readText` only when the user allows the app to read fields on that page.
+
+```ts
+import { localComputer } from '@tanstack/ai-computer-local'
+import type { PlatformControls } from '@tanstack/ai-computer-local'
+
+export function editor(url: string) {
+  const controls = {
+    mac(apps) {
+      const app = apps.find((a) => a.frontmost && a.bundleId === 'com.google.Chrome')
+      if (app) return { pid: app.pid, document: url, readText: true }
+    },
+    windows(apps) {
+      const app = apps.find((a) => a.frontmost && a.name === 'chrome')
+      if (app) return { pid: app.pid, hwnd: app.hwnd, url, readText: true }
+    },
+  } satisfies PlatformControls
+
+  return localComputer({ controls })
+}
+```
+
+Already know the targets? Each entry also accepts native options or a session from [`macControls`](#read-controls-in-one-mac-window) or [`windowsControls`](#choose-one-window-on-windows). You can still pass a single session directly.
+
+- If the platform has no entry or the selector finds no match, `runPlan` returns `unavailable`. It never tries the other platform.
+- A session stays with the chosen window. To choose another one, close the session and create a new driver.
+- Call `driver.controls?.close()` in `finally`. You own the shared desktop session. `computer.close()` closes the resources that the computer created.
+
+Use [typed steps](./action-resolver#stream-a-plan-to-native-controls) for actions on the selected controls. Screenshots and pointer actions still use the main display.
+
 ## Use it in chat
 
-With every driver, `createComputerUse` gives `tools`, `middleware`, and `interrupt`. Give them to `chat()` with the thread id:
+With every driver, `createComputerUse` gives `tools`, `middleware`, and `interrupt`. Give them to `chat()` with the thread ID and a [compatible adapter](./computer-use#model-support).
 
 ```ts
 import { chat } from '@tanstack/ai'
-import type { ModelMessage } from '@tanstack/ai'
-import { anthropicText } from '@tanstack/ai-anthropic'
+import type { AnyTextAdapter, ModelMessage } from '@tanstack/ai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { sandboxComputer } from '@tanstack/ai-computer-sandbox'
 import { e2bSandbox } from '@tanstack/ai-sandbox-e2b'
 
+declare const adapter: AnyTextAdapter
 declare const messages: Array<ModelMessage>
 declare const threadId: string
 
@@ -331,7 +401,7 @@ const computerUse = createComputerUse({
 })
 
 const stream = chat({
-  adapter: anthropicText('claude-opus-5-5'),
+  adapter,
   messages,
   threadId,
   tools: computerUse.tools,

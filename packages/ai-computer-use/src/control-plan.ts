@@ -12,7 +12,7 @@ function targeted<T extends z.ZodRawShape>(fields: T) {
     z.object({ ...fields, name: controlName }).strict(),
   ])
 }
-const action = z.union([
+export const action = z.union([
   targeted({ type: z.enum(['press', 'focus', 'confirm']) }),
   targeted({ type: z.literal('select'), selected: z.boolean() }),
   targeted({ type: z.literal('fill'), text: z.string().max(16384) }),

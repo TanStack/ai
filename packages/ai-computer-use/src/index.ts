@@ -9,6 +9,7 @@ export type {
   ControlSession,
 } from './control-plan'
 export { modelControlPlan } from './model-plan'
+export type { ControlSequence, ControlStep, StepPermissions } from './sequence'
 export type {
   ControlPlanner,
   ControlPermissions,

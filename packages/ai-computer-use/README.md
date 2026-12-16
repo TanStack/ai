@@ -20,14 +20,12 @@
 
 # @tanstack/ai-computer-use
 
-Computer use for TanStack AI. The model sees a screen and uses a mouse and a keyboard.
-
-You write the code one time. The same code runs on OpenAI and on Anthropic. A driver controls the machine: a Playwright browser, a Linux desktop in a sandbox, or your own. A driver factory gives each thread its own machine. A driver that you pass in is one machine.
+Run typed actions on a browser or desktop. You can run a known sequence locally, stream actions from a text adapter or let a model with a computer tool use screenshots.
 
 ## Installation
 
 ```bash
-pnpm add @tanstack/ai-computer-use zod
+pnpm add @tanstack/ai @tanstack/ai-computer-use zod
 ```
 
 You also need a driver:
@@ -41,7 +39,35 @@ npx playwright-core install chromium
 pnpm add @tanstack/ai-computer-sandbox @tanstack/ai-sandbox-e2b
 ```
 
-## Usage
+## Run a local task
+
+Name the controls and pass the steps to `runPlan`. This example checks the starting value and the resulting text without a model or API key.
+
+```ts
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+
+const computer = createComputerUse({
+  driver: playwrightComputer({
+    startUrl: 'data:text/html,<label>Post<textarea></textarea></label>',
+    controls: { Post: 'textbox' },
+  }),
+})
+try {
+  const result = await computer.runPlan({
+    steps: [{ type: 'fill', name: 'Post', text: 'Hello from TanStack AI' }],
+  })
+  console.log(result.status) // verified
+} finally {
+  await computer.close()
+}
+```
+
+For a button press, add a `verify` function to the step to check its effect. See [TanDive](https://tanstack.com/ai/latest/docs/tutorials/tandive) for a draft with an optional text planner.
+
+## Use screenshots in chat
+
+Choose a [model with a computer tool](https://tanstack.com/ai/latest/docs/computer-use/computer-use#model-support). Export its adapter from `model.server.ts`.
 
 1. Create the computer from a driver, one time, at module scope.
 2. Give `tools`, `middleware`, `interrupt`, and the thread id to `chat()`:
@@ -49,7 +75,7 @@ pnpm add @tanstack/ai-computer-sandbox @tanstack/ai-sandbox-e2b
 ```typescript group=computer-use
 import { chat } from '@tanstack/ai'
 import type { ModelMessage } from '@tanstack/ai'
-import { openaiText } from '@tanstack/ai-openai'
+import { adapter } from './model.server'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -61,7 +87,7 @@ const computerUse = createComputerUse({
 })
 
 const stream = chat({
-  adapter: openaiText('gpt-6.1-sol'),
+  adapter,
   messages,
   threadId, // the thread id of the client
   tools: computerUse.tools,

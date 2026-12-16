@@ -1,0 +1,101 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { localComputer } from '../src/driver'
+import { listMacApplications, macControls } from '../src/mac-control'
+import {
+  listWindowsApplications,
+  windowsControls,
+} from '../src/windows-control'
+import type { RobotLike } from '../src/driver'
+import type { ControlSession } from '@tanstack/ai-computer-use'
+
+vi.mock('../src/mac-control', () => ({
+  listMacApplications: vi.fn(),
+  macControls: vi.fn(),
+}))
+vi.mock('../src/windows-control', () => ({
+  listWindowsApplications: vi.fn(),
+  windowsControls: vi.fn(),
+}))
+
+const robot = {
+  getScreenSize: () => ({ width: 800, height: 500 }),
+} as RobotLike
+const mac = { pid: 1, bundleId: 'editor.app', name: 'Editor', frontmost: true }
+const windows = { pid: 2, hwnd: 4, name: 'Editor', frontmost: true }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.resetAllMocks()
+})
+
+it.each(['win32', 'darwin'] as const)(
+  'selects once on %s and forwards the exact approval',
+  async (platform) => {
+    vi.stubGlobal(
+      'process',
+      Object.create(process, { platform: { value: platform } }),
+    )
+    const native: ControlSession = {
+      observe: vi.fn(async () => []),
+      perform: vi.fn(async () => true),
+      close: vi.fn(),
+    }
+    vi.mocked(listMacApplications).mockResolvedValue([mac])
+    vi.mocked(listWindowsApplications).mockResolvedValue([windows])
+    vi.mocked(macControls).mockReturnValue(native)
+    vi.mocked(windowsControls).mockReturnValue(native)
+    const { controls } = localComputer({
+      robot,
+      controls: {
+        mac: (apps) => apps.find((app) => app.bundleId === 'editor.app'),
+        windows: (apps) => apps.find((app) => app.hwnd === 4),
+      },
+    })
+    expect(listMacApplications).not.toHaveBeenCalled()
+    expect(listWindowsApplications).not.toHaveBeenCalled()
+    const step = { type: 'press', id: 7 } as const
+    expect(await controls?.perform(step)).toBe(false)
+    const signal = new AbortController().signal
+    const observation = await controls?.observe(signal)
+    await controls?.perform(step, signal, observation)
+    expect(native.perform).toHaveBeenCalledExactlyOnceWith(
+      step,
+      signal,
+      observation,
+    )
+    expect(vi.mocked(native.perform).mock.calls[0]?.[2]).toBe(observation)
+    await controls?.observe(signal)
+    if (platform === 'darwin') {
+      expect(listMacApplications).toHaveBeenCalledExactlyOnceWith(signal)
+      expect(macControls).toHaveBeenCalledExactlyOnceWith(mac)
+      expect(listWindowsApplications).not.toHaveBeenCalled()
+    } else {
+      expect(listWindowsApplications).toHaveBeenCalledExactlyOnceWith(signal)
+      expect(windowsControls).toHaveBeenCalledExactlyOnceWith(windows)
+      expect(listMacApplications).not.toHaveBeenCalled()
+    }
+    controls?.close()
+    expect(native.close).toHaveBeenCalledTimes(1)
+    expect(await controls?.observe()).toBeUndefined()
+  },
+)
+
+it('does not pick a window later if selection failed or the session closed', async () => {
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'darwin' } }),
+  )
+  vi.mocked(listMacApplications)
+    .mockResolvedValueOnce([])
+    .mockResolvedValue([mac])
+  const setup = () =>
+    localComputer({ robot, controls: { mac: (apps) => apps[0] } }).controls
+  const controls = setup()
+  expect(await controls?.observe()).toBeUndefined()
+  expect(await controls?.observe()).toBeUndefined()
+  const closed = setup()
+  const pending = closed?.observe()
+  closed?.close()
+  expect(await pending).toBeUndefined()
+  expect(macControls).not.toHaveBeenCalled()
+})

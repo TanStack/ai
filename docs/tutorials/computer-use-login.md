@@ -17,7 +17,7 @@ keywords:
 
 Give the model a `requestLogin` tool with `needsApproval: true`. When a page asks for a password, the run stops and your chat shows a login card. The server fills the form in the browser, so the model never sees the password.
 
-This tutorial uses React, TanStack Start, the harness, OpenAI, and a Docker desktop with Chromium. It takes about 30 minutes. Start Docker before you begin.
+This tutorial uses React, TanStack Start, the harness, a model with a computer tool and a Docker desktop with Chromium. It takes about 30 minutes. Start Docker before you begin.
 
 ## 1. Create a Start app
 
@@ -29,15 +29,11 @@ Pick React. Then install the packages:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-react @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-sandbox @tanstack/ai-sandbox @tanstack/ai-sandbox-docker zod
+react: @tanstack/ai @tanstack/ai-react @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-sandbox @tanstack/ai-sandbox @tanstack/ai-sandbox-docker zod
 
 <!-- ::end:tabs -->
 
-Put your OpenAI key in `.env.local`:
-
-```bash
-OPENAI_API_KEY=sk-...
-```
+Choose a [text adapter](../getting-started/overview#provider-adapters) that supports [native computer use](../computer-use/computer-use#model-support). Install its package and keep its credentials in `.env.local`. In `src/lib/model.server.ts`, export the configured adapter as `adapter`.
 
 ## Client and server
 
@@ -175,7 +171,7 @@ import {
 import { memorySandboxSnapshots } from '@tanstack/ai-sandbox'
 import type { SandboxHandle } from '@tanstack/ai-sandbox'
 import { dockerSandbox } from '@tanstack/ai-sandbox-docker'
-import { openaiText } from '@tanstack/ai-openai'
+import { adapter } from './lib/model.server'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { z } from 'zod'
 import { requestLoginTool } from './request-login'
@@ -392,7 +388,7 @@ const computer = computerUse({
 
 const agent = defineHarness({
   name: 'computer-use-login',
-  adapter: openaiText('gpt-6.1-sol'),
+  adapter,
   systemPrompts: [
     'You use a Linux desktop with Chromium on it. When a page asks you to sign in, call requestLogin with the address of the sign-in page. Never ask for a password in the chat, and never type one.',
     'When requestLogin says that the page still asks for a password, call requestLogin again. When it fails for another reason, do not call it again: tell the user the error.',
@@ -572,7 +568,7 @@ The harness keeps each screenshot in its media store. A tool result has a `harne
 const src = `/api/harness/media?${new URLSearchParams({ threadId: THREAD_ID, id })}`
 ```
 
-The example has the full page, with the screenshots and the card for OpenAI safety checks.
+The example has the full page, with the screenshots and the card for [provider safety checks](../computer-use/safety-checks).
 
 ## 7. Sign in
 

@@ -109,6 +109,52 @@ describe('localComputer display', () => {
     expect(localComputer({ robot }).controls).toBeUndefined()
   })
 
+  it.each([
+    ['darwin', 'mac'],
+    ['win32', 'windows'],
+    ['linux', undefined],
+  ] as const)('only reads the controls for %s', (platform, expected) => {
+    setPlatform(platform)
+    const { robot } = fakeRobot()
+    const session = {
+      observe: async () => undefined,
+      perform: async () => false,
+      close() {},
+    }
+    const reads: Array<string> = []
+    const driver = localComputer({
+      robot,
+      controls: {
+        get mac() {
+          reads.push('mac')
+          return session
+        },
+        get windows() {
+          reads.push('windows')
+          return session
+        },
+      },
+    })
+    expect(reads).toEqual(expected ? [expected] : [])
+    expect(driver.controls).toBe(expected ? session : undefined)
+  })
+
+  it.each(['darwin', 'win32'] as const)(
+    'accepts native targets on %s and never falls back to another OS',
+    async (platform) => {
+      setPlatform(platform)
+      const { robot } = fakeRobot()
+      const mac = { pid: 12, document: 'file:///draft' }
+      const windows = { pid: 34, hwnd: 56, url: 'https://example.org' }
+      const { controls } = localComputer({ robot, controls: { mac, windows } })
+      expect(controls).toBeDefined()
+      controls?.close()
+      expect(await controls?.observe()).toBeUndefined()
+      const other = platform === 'darwin' ? { windows } : { mac }
+      expect(localComputer({ robot, controls: other }).controls).toBeUndefined()
+    },
+  )
+
   it('scales a big screen down to fit in 1280 x 800', () => {
     const { robot } = fakeRobot({ width: 2560, height: 1440 })
     expect(localComputer({ robot }).display).toEqual({
