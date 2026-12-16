@@ -1509,7 +1509,8 @@
         {
           "label": "Give your agent a computer",
           "to": "harness/computer-use",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Use from any MCP client",
@@ -1907,7 +1908,7 @@
           "label": "OpenAI",
           "to": "adapters/openai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "OpenAI: Advanced",

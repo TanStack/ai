@@ -450,13 +450,18 @@ Use `macControls({ pid })` to list controls in the focused window of the foregro
 
 1. Install the Xcode Command Line Tools.
 2. Grant Accessibility access to the app that runs Node.
-3. Bring the target window to the front. Pass its process ID to `listControls`.
+3. Bring the target window to the front. Call `listControls` with a bundle ID that your app trusts.
+
+`listMacApplications()` returns the name, bundle ID, process ID and foreground status of each running Mac app. Keep this list in your app. Only pass the selected process ID to `macControls`.
 
 ```ts
-import { macControls } from '@tanstack/ai-computer-local'
+import { listMacApplications, macControls } from '@tanstack/ai-computer-local'
 
-export async function listControls(pid: number) {
-  const session = macControls({ pid })
+export async function listControls(bundleId: string) {
+  const apps = await listMacApplications()
+  const app = apps.find((a) => a.frontmost && a.bundleId === bundleId)
+  if (!app) return
+  const session = macControls({ pid: app.pid })
   try {
     return await session.observe()
   } finally {

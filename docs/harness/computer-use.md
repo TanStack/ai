@@ -111,6 +111,16 @@ export const browserWithHistory = computerUse({
 
 The media store keeps every screenshot, so a client can still show all of them. To keep the files after a restart, give the host a blob store. See [Keep media across restarts](./media#keep-media-across-restarts).
 
+## Restrict the agent to approved tasks
+
+Pass the [planner and permissions options](../computer-use/action-resolver#give-chat-a-restricted-task) to `computerUse`. The plugin registers only `computer_plan`.
+
+1. Include `permissions()` in the plugins. By default, it asks the user before each task. Plan mode blocks the task.
+2. Use `permissions(task, context)` on `computerUse` to check which task the host authorized for that thread.
+3. Check each proposed step with `allow` and the result with `verify`.
+
+If the harness has no permissions plugin, the task stops before the planner runs. A rejected task sends no controls to the planner.
+
 ## When the pages close
 
 - All the sessions of a host that use the same `computerUse()` object share one Chromium.

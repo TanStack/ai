@@ -178,6 +178,71 @@ If Luna stops or the final check fails, the runner can ask Terra once. Both mode
 
 After any action, the runner needs your permission to continue with Terra. Only supply `allowResume(controls, completed)` for tasks that you can safely resume. Check the fresh controls against the completed actions. In `allow`, reject any action that can duplicate a previous change.
 
+### Give chat a restricted task
+
+Pass `planner` and `permissions` to `createComputerUse`. The model gets one tool, `computer_plan`. It can request a task. Your app decides which actions to allow.
+
+In this example, the host allows one task on one checkbox. The chat model can ask for the task. The quick model chooses an action. If the quick model stops before acting, the second model gets one attempt.
+
+```ts
+import { chat } from '@tanstack/ai'
+import { localComputer, macControls } from '@tanstack/ai-computer-local'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { openaiText } from '@tanstack/ai-openai'
+
+export async function wrapWithChat(pid: number) {
+  const controls = macControls({ pid })
+  const task = 'Turn on Wrap.'
+  const computer = createComputerUse({
+    driver: localComputer({ controls }),
+    planner: {
+      adapter: openaiText('gpt-6-luna'),
+      reasoning: 'off',
+      fallbackAdapter: openaiText('gpt-6.3-astra'),
+      fallbackReasoning: 'low',
+      maxActions: 1,
+    },
+    permissions: (request: string) => {
+      if (request !== task) return
+      return {
+        include: (c) => c.role === 'AXCheckBox' && c.name === 'Wrap',
+        allow: (step, target, list) =>
+          list.filter((c) => c.name === 'Wrap').length === 1 &&
+          target.selected === false &&
+          step.type === 'select' &&
+          step.selected,
+        verify: (list) => {
+          const matches = list.filter((c) => c.name === 'Wrap')
+          return matches.length === 1 &&
+            matches[0]?.role === 'AXCheckBox' && matches[0].selected === true
+        },
+      }
+    },
+  })
+  try {
+    return await chat({
+      adapter: openaiText('gpt-6.3-astra'),
+      threadId: 'wrap',
+      messages: [{ role: 'user', content: task }],
+      tools: computer.tools,
+      middleware: [computer.middleware],
+      interrupts: [computer.interrupt],
+      stream: false,
+    })
+  } finally {
+    await computer.close()
+    controls.close()
+  }
+}
+```
+
+- `permissions(task, context)` gets the requested task, thread ID and abort signal. Return `undefined` to deny the task before the planner sees any controls.
+- Keep the user's approval in your app. Treat the task string as model input. Check the target and arguments in `allow`.
+- By default, the runner checks focus, selection and visible field values. For `press`, `confirm` or `insert`, provide `verifyStep`. A `fill` also needs this check unless the field value is visible.
+- For a direct call with your own text adapters, pass `modelControlPlan` to `computer.runPlan`. Supply the planner options, your checks and the `task` in one object.
+
+The tool returns `status` and `completed`. Only `verified` means the task passed your final check. To request approval through the harness, see [Give your agent a computer](../harness/computer-use#restrict-the-agent-to-approved-tasks).
+
 ### Supply your own plan
 
 For a known sequence, return an array from `plan(controls)`. Use an exact, unique name or a control ID. For example, `{ type: 'press', name: '8' }` presses the button labeled 8.

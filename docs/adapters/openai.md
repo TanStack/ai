@@ -311,6 +311,96 @@ console.log(result.meta.usage);
 
 See the [Evaluate guide](../evaluate/evaluate) for the question helpers, the result shape, abort, and middleware.
 
+### Ask a question about a screenshot
+
+Pass inline images in `modelOptions.images`. OpenAI receives the state first, followed by the images in order. Check the screenshot for private data before you send it.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { boolean, decide } from '@tanstack/ai'
+import { openaiDecider } from '@tanstack/ai-openai'
+
+const png = await readFile('screen.png')
+const result = await decide({
+  adapter: openaiDecider('gpt-6-luna'),
+  state: 'The current checkout screen.',
+  modelOptions: {
+    images: [{ image_url: 'data:image/png;base64,' + png.toString('base64') }],
+  },
+  questions: {
+    ready: boolean({ instructions: 'Is the order summary visible?' }),
+  },
+})
+console.log(result.ready.value)
+```
+
+Use base64 data URLs for PNG, JPEG, WebP or GIF images. You can set `detail` on each image.
+
+### Reuse a connection for computer tasks
+
+On Node.js, install the optional `ws` package. Use one `openaiResponsesSocket` connection per user. Keep the connection on the server.
+
+<!-- ::start:tabs variant="package-manager" mode="install" -->
+
+react: ws
+vue: ws
+solid: ws
+svelte: ws
+preact: ws
+angular: ws
+octane: ws
+vanilla: ws
+
+<!-- ::end:tabs -->
+
+```ts
+import { chat } from '@tanstack/ai'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+import { openaiText } from '@tanstack/ai-openai'
+import { openaiResponsesSocket } from '@tanstack/ai-openai/responses-socket'
+
+const controller = new AbortController()
+const socket = await openaiResponsesSocket({ signal: controller.signal })
+const adapter = openaiText('gpt-6.3-astra', {
+  fetch: socket.fetch,
+  maxRetries: 0,
+})
+const computer = createComputerUse({
+  driver: playwrightComputer({ startUrl: 'https://tanstack.com' }),
+})
+try {
+  for (const task of ['Read the page title.', 'List the visible links.']) {
+    if (!socket.nextTask()) throw new Error('Connection closed')
+    const threadId = crypto.randomUUID()
+    const stream = chat({
+      adapter,
+      threadId,
+      messages: [{ role: 'user', content: task }],
+      tools: computer.tools,
+      middleware: [computer.middleware],
+      interrupts: [computer.interrupt],
+      abortController: controller,
+    })
+    for await (const event of stream) {
+      if (event.type === 'RUN_ERROR') throw new Error(event.message)
+      if (event.type === 'TEXT_MESSAGE_CONTENT') console.log(event.delta)
+    }
+    await computer.close(threadId)
+  }
+} finally {
+  socket.close()
+  await computer.close()
+}
+```
+
+- Finish one stream before you start the next. `nextTask()` clears the previous response ID and timings. The connection stays open.
+- Within a task, the transport sends the new computer results with `previous_response_id`. It sets `store: false`.
+- Read `socket.requests` after each task for request sizes and timings. Read `socket.connectMs` before the first reset.
+- To cancel, abort the controller. Cancellation closes the connection. Check the screen before you retry an interrupted action.
+
+The transport supports streaming requests to the OpenAI Responses endpoint. Use it for a [computer session](../computer-use/computer-use) that continues with computer results.
+
 ## Provider tools
 
 OpenAI runs some tools itself, such as web search and a code sandbox. Import them from `@tanstack/ai-openai/tools` and add them to `tools`:

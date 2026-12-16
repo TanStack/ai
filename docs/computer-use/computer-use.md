@@ -225,6 +225,31 @@ const computerUse = createComputerUse({
 })
 ```
 
+### Wait for a stable screen
+
+Give `screenshotDelay` a time limit and a polling interval. The driver takes the first screenshot immediately.
+
+```ts
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+
+const computer = createComputerUse({
+  driver: playwrightComputer({ startUrl: 'https://tanstack.com' }),
+  screenshotDelay: { quietMs: 60, pollMs: 20, maxMs: 400 },
+  guardScreenshots: true,
+})
+```
+
+1. The driver checks the screen every `pollMs` milliseconds.
+2. After a change, the driver waits for `quietMs` milliseconds with identical PNG bytes. The first screenshot needs only the quiet period.
+3. At `maxMs`, the driver returns the latest frame. A blinking cursor or a page that stays unchanged can use the full wait.
+
+Use `settleScreenshot(capture, options)` for the same timing outside chat. Pass the previous frame as `options.seen`. The result includes the `frame` and an `idle` flag for an unchanged screen.
+
+**With `guardScreenshots: true`, start with a full screenshot.** Before each mouse or keyboard call, the driver compares the live screen with the last full screenshot for that thread. If the frame is missing or different, the call fails. Ask the model to take another screenshot.
+
+The check runs once per provider call. An OpenAI batch counts as one call. This option disables screenshot batching across Anthropic calls. For checks on each action, use a [control plan](./action-resolver#stream-a-plan-to-native-controls).
+
 ### One screenshot per turn
 
 Claude can send several computer calls in one turn, for example a click on a field and then the text to type. Claude picks all of these actions before it sees a screenshot. A screenshot after each call adds time and input tokens, but the model does not use it in that turn.
