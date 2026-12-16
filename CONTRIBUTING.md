@@ -51,7 +51,7 @@ For deeper architecture details (adapter system, isomorphic tools, framework int
 
 ## Syncing model metadata
 
-`pnpm generate:models` is the maintainer command behind the daily **Sync Model Metadata** workflow (branch `automated/sync-models`). It:
+`pnpm generate:models` is the maintainer command behind the daily `sync-models` workflow on TanStack Source (`.source/workflows/sync-models.ts`, branch `automated/sync-models`). It:
 
 1. Fetches OpenRouter, Vercel AI Gateway, Lovable AI Gateway, and Neon AI Gateway catalogs.
 2. Regenerates `packages/ai-openrouter/src/model-meta.ts` and the Vercel Gateway and Neon model lists.
@@ -61,7 +61,7 @@ For deeper architecture details (adapter system, isomorphic tools, framework int
 
 The sync builds every file before it writes one, so a run that stops leaves no partial change. It stops with an error when modelschemas is down, when a catalog is empty, when one row does not have a field the sync reads in the shape it reads it (a missing `rawId`, a renamed `modalities`, a capability flag that is not a boolean), or when an array or type map it must update is missing from a `model-meta.ts`.
 
-Reads against modelschemas work without a key (60 req/h per IP). Set `MODELSCHEMAS_API_KEY` on the workflow when you want the higher limit.
+Reads against modelschemas work without a key (60 req/h per IP). For the higher limit, an admin sets the `MODELSCHEMAS_API_KEY` CI secret: `src secret set MODELSCHEMAS_API_KEY --env development --host modelschemas.com --header Authorization < key.txt`.
 
 Rules the generator follows:
 
@@ -77,7 +77,7 @@ Rules the generator follows:
 
 Do not rebase or hand-edit `automated/sync-models`. The next scheduled run force-pushes that branch from `main`. Merge generator fixes to `main` first, then let the workflow rebuild the sync PR.
 
-The workflow pushes with `GITHUB_TOKEN`, so GitHub does not start Test / E2E on that push. After a sync, a maintainer with write access can run the PR checks from the Actions tab, or push an empty commit to `automated/sync-models`.
+The workflow opens the sync PR on TanStack Source only, and `main` merges on GitHub. A maintainer clicks **Open on GitHub** on that PR (or runs `src github-sync open <number>`) once. After that, each daily force-push goes on to the GitHub PR, and its checks run there.
 
 ## Day-to-day commands
 
