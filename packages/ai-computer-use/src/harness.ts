@@ -164,6 +164,8 @@ export function computerUse({
           const kept = keepNewestScreenshots(messages, names, keepScreenshots)
           return kept === messages ? undefined : { providerMessages: kept }
         },
+        onBeforeToolCall: (ctx, hookCtx) =>
+          computer.middleware.onBeforeToolCall?.(ctx, hookCtx),
       } satisfies AnyChatMiddleware
       return {
         middleware: [middleware],

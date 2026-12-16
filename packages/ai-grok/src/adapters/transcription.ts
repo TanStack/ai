@@ -107,7 +107,8 @@ export class GrokTranscriptionAdapter<
     const form = buildTranscriptionFormData({ file, language, modelOptions })
 
     try {
-      const response = await fetch(`${this.baseURL}/stt`, {
+      const send = options.wrapFetch ? options.wrapFetch(fetch) : fetch
+      const response = await send(`${this.baseURL}/stt`, {
         method: 'POST',
         headers: {
           // `defaultHeaders` first so Authorization always wins.

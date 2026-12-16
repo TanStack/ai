@@ -1,5 +1,12 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import { OPENAI_ANSWER, openaiStream } from '../computer-stream'
+import {
+  ANTHROPIC_START,
+  OPENAI_ANSWER,
+  anthropicEnd,
+  anthropicStream,
+  openaiStream,
+  toolsetCall,
+} from '../computer-stream'
 import type { Page } from '@playwright/test'
 
 const choose = 'Click Start. Wait for the green button, then click it.'
@@ -85,8 +92,23 @@ export async function loadTask(page: Page, task: Task, trial: number) {
   )
 }
 
+/**
+ * How the scripted model sends its actions:
+ * - `single`: OpenAI, one action per turn.
+ * - `actions`: OpenAI, the predictable actions of a turn in one `actions` array.
+ * - `calls`: the Anthropic computer toolset, the predictable actions of a turn
+ *   as separate tool calls.
+ */
+export const plans = ['single', 'actions', 'calls'] as const
+export type Plan = (typeof plans)[number]
+
+type Action =
+  | { type: 'screenshot' }
+  | { type: 'click'; button: 'left'; x: number; y: number }
+  | { type: 'type'; text: string }
+
 function click(x: number) {
-  return { type: 'click', button: 'left', x, y: 150 }
+  return { type: 'click', button: 'left', x, y: 150 } as const
 }
 
 // Decode the last frame the model received. Reading the live DOM here would
@@ -109,45 +131,122 @@ async function greenButton(page: Page, image: string) {
   }, image)
 }
 
-// A repeatable Responses endpoint. Each baseline call asks for one action.
+/**
+ * The next actions of the script, or `undefined` for the final answer.
+ * With `batch`, a turn groups the actions whose result the script can predict
+ * from the last frame. An action with a result it cannot predict ends the
+ * turn, so the next turn sees a new screenshot: a checkpoint. These are
+ * scripted predictions. A live model picks its own batches.
+ */
+function script(page: Page, task: Task, batch: boolean) {
+  // The form does not change until Save, so its three actions are predictable.
+  const form: Array<Action> = [
+    click(120),
+    { type: 'type', text: 'TanStack' },
+    click(320),
+  ]
+  // The Note click changes nothing, so both clicks are predictable.
+  const noChange: Array<Action> = [click(120), click(320)]
+  const shot: Array<Action> = [{ type: 'screenshot' }]
+  let selected = false
+  return async (turn: number, image: string | undefined) => {
+    if (turn === 1) return shot
+    if (image === undefined) throw new Error('Missing screenshot')
+    if (task.name === 'form') {
+      const actions = batch ? form.splice(0) : form.splice(0, 1)
+      return actions.length ? actions : undefined
+    }
+    if (task.name === 'no-change') {
+      const actions = batch ? noChange.splice(0) : noChange.splice(0, 1)
+      return actions.length ? actions : undefined
+    }
+    // Checkpoint: Start shows the buttons after a delay that the script
+    // does not know, and the green side changes between trials.
+    if (turn === 2) return [click(120)]
+    if (selected) return undefined
+    const x = await greenButton(page, image)
+    if (x === null) return shot
+    selected = true
+    return [click(x)]
+  }
+}
+
+interface AnthropicBlock {
+  type: string
+  content?: string | Array<AnthropicBlock>
+  source?: { type: string; media_type: string; data: string }
+}
+
+/** The last image in the messages of an Anthropic request, as a data URL. */
+function lastAnthropicImage(
+  messages: Array<{ content: string | Array<AnthropicBlock> }>,
+) {
+  const blocks = messages.flatMap((message) =>
+    typeof message.content === 'string' ? [] : message.content,
+  )
+  // A screenshot sits inside the tool_result of its call.
+  const parts = blocks.flatMap((block) =>
+    Array.isArray(block.content) ? block.content : [block],
+  )
+  const source = parts
+    .filter((part) => part.source?.type === 'base64')
+    .at(-1)?.source
+  return source ? `data:${source.media_type};base64,${source.data}` : undefined
+}
+
+/** One Anthropic computer toolset call for a scripted action. */
+function anthropicCall(action: Action, index: number, id: string) {
+  switch (action.type) {
+    case 'screenshot':
+      return toolsetCall(index, id, 'screenshot', {})
+    case 'click':
+      return toolsetCall(index, id, 'left_click', {
+        coordinate: [action.x, action.y],
+      })
+    case 'type':
+      return toolsetCall(index, id, 'type', { text: action.text })
+  }
+}
+
+/**
+ * A repeatable model endpoint: OpenAI Responses for `single` and `actions`,
+ * Anthropic Messages for `calls`.
+ */
 export function scriptedModel(
   page: Page,
   task: Task,
   modelMs: number,
+  plan: Plan,
 ): typeof fetch {
   let turn = 0
-  const scripts: Partial<Record<Task['name'], Array<object>>> = {
-    form: [click(120), { type: 'type', text: 'TanStack' }, click(320)],
-    'no-change': [click(120), click(320)],
-  }
-  const script = scripts[task.name]
-  let selected = false
+  const next = script(page, task, plan !== 'single')
   return async (input, init) => {
     const request = new Request(input, init)
-    const { input: items } = await request.json()
+    const body = await request.json()
     const id = String(++turn)
     if (modelMs) await sleep(modelMs, undefined, { signal: request.signal })
-    const shot = { type: 'screenshot' }
-    async function next() {
-      if (turn === 1) return shot
-      const image = items.at(-1)?.output?.image_url
-      if (typeof image !== 'string') throw new Error('Missing screenshot')
-      if (script) return script.shift()
-      if (turn === 2) return click(120)
-      if (selected) return undefined
-      const x = await greenButton(page, image)
-      if (x === null) return shot
-      selected = true
-      return click(x)
+    if (plan === 'calls') {
+      const actions = await next(turn, lastAnthropicImage(body.messages))
+      const calls = (actions ?? []).flatMap((action, index) =>
+        anthropicCall(action, index, `toolu_${id}_${index}`),
+      )
+      const stream = anthropicStream([
+        ANTHROPIC_START,
+        ...calls,
+        ...anthropicEnd(actions ? 'tool_use' : 'end_turn'),
+      ])
+      return new Response(stream(), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
     }
-    const action = await next()
-    const output = action
+    const actions = await next(turn, body.input.at(-1)?.output?.image_url)
+    const output = actions
       ? {
           type: 'computer_call',
           id: 'cu_' + id,
           call_id: 'call_' + id,
           status: 'completed',
-          actions: [action],
+          actions,
           pending_safety_checks: [],
         }
       : OPENAI_ANSWER

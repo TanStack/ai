@@ -23,6 +23,9 @@ const CHECKED_CLICK = { ...CLICK, pending_safety_checks: [CHECK] }
 const NOT_EXECUTED =
   'Not executed: an earlier computer action in this turn failed.'
 const FULL_URL = 'a full URL that starts with https:// or http://'
+const LEFT_CLICK = { action: 'left_click', coordinate: [10, 20] }
+const TYPE_HI = { action: 'type', text: 'hi' }
+const BATCHED = 'Done. The screenshot comes after the last action of this turn.'
 
 function screenshotOf(base64: string) {
   return [
@@ -134,6 +137,7 @@ function createFactory(options: FactoryOptions = {}) {
 interface SetupOptions {
   screenshotDelay?: number
   idleTimeout?: number | false
+  batchScreenshots?: boolean
 }
 
 /** `createComputerUse`, plus helpers that call its tools as `chat()` does. */
@@ -145,6 +149,7 @@ function setupWith(
     driver,
     screenshotDelay: options.screenshotDelay ?? 0,
     idleTimeout: options.idleTimeout,
+    batchScreenshots: options.batchScreenshots,
   })
   const [computerTool, navigateTool] = computer.tools
   const execute = (
@@ -239,6 +244,28 @@ function boundary(
     ...createContext('beforeTools', messages, threadId),
     phase: 'beforeTools',
   })
+}
+
+/** Run `onBeforeToolCall` for one call of a turn, as `chat()` does before the tool runs. */
+function beforeToolCall(
+  computer: Computer,
+  toolCalls: Array<ReturnType<typeof toolCall>>,
+  call: ReturnType<typeof toolCall>,
+) {
+  const messages: Array<ModelMessage> = [
+    { role: 'user', content: 'Fill the form.' },
+    { role: 'assistant', content: null, toolCalls },
+  ]
+  return computer.middleware.onBeforeToolCall?.(
+    createContext('beforeTools', messages),
+    {
+      toolCall: call,
+      tool: undefined,
+      args: JSON.parse(call.function.arguments),
+      toolName: call.function.name,
+      toolCallId: call.id,
+    },
+  )
 }
 
 function beforeModel(computer: Computer, threadId = THREAD) {
@@ -418,6 +445,113 @@ describe('createComputerUse tool', () => {
   })
 })
 
+describe('createComputerUse batched screenshots', () => {
+  /** The tool calls of one model turn, `call_1` to `call_n`. */
+  function turnOf(...inputs: Array<unknown>) {
+    return inputs.map((input, index) => toolCall(`call_${index + 1}`, input))
+  }
+
+  /** Run the before hook, then the tool, for each call of the turn in order. */
+  async function runTurn(
+    computer: ReturnType<typeof setup>,
+    ...inputs: Array<unknown>
+  ) {
+    const calls = turnOf(...inputs)
+    const results = []
+    for (const call of calls) {
+      await beforeToolCall(computer, calls, call)
+      results.push(
+        await computer.execute(JSON.parse(call.function.arguments), call.id),
+      )
+    }
+    return results
+  }
+
+  it('takes one screenshot after the last Anthropic call of a turn', async () => {
+    const computer = setup()
+
+    expect(await runTurn(computer, LEFT_CLICK, TYPE_HI)).toEqual([
+      BATCHED,
+      screenshotOf(PNG_BASE64),
+    ])
+    expect(computer.calls).toEqual([
+      'click:start',
+      'click:end',
+      'type',
+      'screenshot',
+    ])
+  })
+
+  it('skips the screenshot delay of a batched call', async () => {
+    vi.useFakeTimers()
+    const computer = setup({ screenshotDelay: 10_000 })
+    const [click, type] = [
+      toolCall('call_1', LEFT_CLICK),
+      toolCall('call_2', TYPE_HI),
+    ]
+    await beforeToolCall(computer, [click, type], click)
+
+    // No timer runs: the call returns before any delay ends.
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toBe(BATCHED)
+  })
+
+  it('keeps the screenshot when only zoom follows', async () => {
+    const computer = setup({ zoom: true })
+
+    const [click] = await runTurn(computer, LEFT_CLICK, {
+      action: 'zoom',
+      region: [0, 0, 10, 10],
+    })
+
+    expect(click).toEqual(screenshotOf(PNG_BASE64))
+  })
+
+  it('lets a later navigate take the screenshot', async () => {
+    const computer = setup({ navigate: true })
+    const click = toolCall('call_1', LEFT_CLICK)
+    const navigate = toolCall(
+      'call_nav',
+      { url: 'https://tanstack.com' },
+      'navigate',
+    )
+    await beforeToolCall(computer, [click, navigate], click)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toBe(BATCHED)
+  })
+
+  it('takes a screenshot for each OpenAI call of a turn', async () => {
+    const computer = setup()
+
+    expect(await runTurn(computer, CLICK, TYPE)).toEqual([
+      screenshotOf(PNG_BASE64),
+      screenshotOf(PNG_BASE64),
+    ])
+  })
+
+  it('takes a screenshot for each call with batchScreenshots false', async () => {
+    const computer = setup({ batchScreenshots: false })
+
+    expect(await runTurn(computer, LEFT_CLICK, TYPE_HI)).toEqual([
+      screenshotOf(PNG_BASE64),
+      screenshotOf(PNG_BASE64),
+    ])
+  })
+
+  it('forgets a batched call at the next model call', async () => {
+    const computer = setup()
+    const [click, type] = [
+      toolCall('call_1', LEFT_CLICK),
+      toolCall('call_2', TYPE_HI),
+    ]
+    await beforeToolCall(computer, [click, type], click)
+    await beforeModel(computer)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
+  })
+})
+
 describe('createComputerUse failed turn', () => {
   it('stops the turn after a failed action until the next model call', async () => {
     let isBroken = true
@@ -548,6 +682,17 @@ describe('createComputerUse safety checks', () => {
     await expect(computer.execute(CHECKED_CLICK, 'call_1')).rejects.toThrow(
       'Refused',
     )
+  })
+
+  it('runs no action of a batch that nobody approved', async () => {
+    const computer = setup()
+    const batch = {
+      actions: [CLICK.action, TYPE.action],
+      pending_safety_checks: [CHECK],
+    }
+
+    await expect(computer.execute(batch, 'call_1')).rejects.toThrow('Refused')
+    expect(computer.calls).toEqual([])
   })
 
   it('does not unlock a call with an approval for another call', async () => {
