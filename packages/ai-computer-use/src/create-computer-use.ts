@@ -1,17 +1,20 @@
 import { brandProviderTool, toolDefinition } from '@tanstack/ai'
-import { arrayBufferToBase64 } from '@tanstack/ai-utils'
+import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { z } from 'zod'
 import { runComputerAction, sleep, withSignal } from './actions'
+import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
   ChatMiddleware,
   ChatMiddlewareContext,
   ImagePart,
+  ModelMessage,
   ProviderTool,
   ToolExecutionContext,
 } from '@tanstack/ai'
 import type { ComputerUseToolMetadata } from '@tanstack/ai/adapter-internals'
 import type { ComputerDriver, ComputerDriverFactory } from './types'
+import type { ActionResolver } from './resolve-action'
 
 /** Options for `createComputerUse`. */
 export interface CreateComputerUseOptions {
@@ -37,6 +40,20 @@ export interface CreateComputerUseOptions {
    * until `close`. The default is 600000 (10 minutes).
    */
   idleTimeout?: number | false
+  /**
+   * Your own code that answers routine turns before the model is called. It
+   * gets the latest screenshot and returns one action, or `undefined` to let
+   * the model take the turn. Works with the OpenAI and Anthropic adapters.
+   *
+   * After an action that changes the page (any action except `screenshot`
+   * and `wait`), the model takes the next turn to check the result.
+   */
+  actionResolver?: ActionResolver
+  /**
+   * The most turns in a row that `actionResolver` answers. Then the model
+   * takes the next turn. The default is 3.
+   */
+  maxResolvedTurns?: number
 }
 
 const TOOL_NAME = 'computer'
@@ -57,6 +74,10 @@ interface ThreadState {
   approved: Set<string>
   declined: Set<string>
   timer: ReturnType<typeof setTimeout> | undefined
+  /** Turns in a row that the action resolver answered. */
+  resolvedTurns: number
+  /** The model takes the next turn to check a resolved action. */
+  review: boolean
 }
 
 const navigateDefinition = toolDefinition({
@@ -121,6 +142,20 @@ function imageResult(bytes: Uint8Array) {
   return [part]
 }
 
+/** The PNG of the latest screenshot in a tool result, if there is one. */
+function latestFrame(messages: ReadonlyArray<ModelMessage>) {
+  for (const message of messages.toReversed()) {
+    if (message.role !== 'tool' || !Array.isArray(message.content)) continue
+    const image = message.content.findLast(
+      (part) => part.type === 'image' && part.source.type === 'data',
+    )
+    if (image?.type === 'image' && image.source.type === 'data') {
+      return base64ToUint8Array(image.source.value)
+    }
+  }
+  return undefined
+}
+
 /** The computer tool calls in the last assistant message. */
 function computerToolCalls(ctx: ChatMiddlewareContext) {
   const message = ctx.messages.findLast((item) => item.role === 'assistant')
@@ -178,6 +213,8 @@ export function createComputerUse({
   driver,
   screenshotDelay = 500,
   idleTimeout = 600_000,
+  actionResolver,
+  maxResolvedTurns = 3,
 }: CreateComputerUseOptions): {
   tools: [ComputerTool] | [ComputerTool, NavigateTool]
   // The .d.ts names typeof computerSafetyCheck here, not a copy of its type.
@@ -224,6 +261,8 @@ export function createComputerUse({
       approved: new Set(),
       declined: new Set(),
       timer: undefined,
+      resolvedTurns: 0,
+      review: false,
     }
     threads.set(threadId, thread)
     startTimer(thread)
@@ -253,7 +292,7 @@ export function createComputerUse({
 
   /** Run `work` in the queue of the thread, with the failed-turn rule. */
   function runInThread<T>(
-    context: ToolExecutionContext | undefined,
+    context: Pick<ToolExecutionContext, 'threadId' | 'abortSignal'> | undefined,
     work: (thread: ThreadState) => Promise<T>,
   ) {
     const thread = threadOf(context?.threadId ?? SHARED_THREAD)
@@ -358,8 +397,49 @@ export function createComputerUse({
     }),
   )
 
+  // ponytail: the resolver counters live in the thread state of this
+  // process, like the approvals. Another server starts them at zero.
+  async function resolveTurn(
+    ctx: ChatMiddlewareContext,
+    messages: ReadonlyArray<ModelMessage>,
+  ) {
+    if (!actionResolver) return undefined
+    const thread = threadOf(ctx.threadId)
+    const isModelTurn =
+      thread.review || thread.resolvedTurns >= maxResolvedTurns
+    thread.review = false
+    if (isModelTurn) {
+      thread.resolvedTurns = 0
+      return undefined
+    }
+    const signal = ctx.signal ?? new AbortController().signal
+    const action = await actionResolver({
+      frame: latestFrame(messages),
+      messages,
+      screenshot: () =>
+        runInThread(
+          { threadId: ctx.threadId, abortSignal: signal },
+          async () => {
+            const machine = withSignal(await machineOf(thread, signal), signal)
+            return machine.screenshot()
+          },
+        ),
+      threadId: ctx.threadId,
+      signal,
+    })
+    if (action === undefined) {
+      thread.resolvedTurns = 0
+      return undefined
+    }
+    const call = toProviderCall(ctx.provider, action)
+    thread.resolvedTurns += 1
+    thread.review = action.type !== 'screenshot' && action.type !== 'wait'
+    return { toolCalls: [{ name: TOOL_NAME, ...call }] }
+  }
+
   const middleware: ChatMiddleware<unknown, typeof computerSafetyCheck> = {
     name: 'computer-use',
+    onModelCall: (ctx, { messages }) => resolveTurn(ctx, messages),
     onConfig(ctx) {
       const thread = threads.get(ctx.threadId)
       if (ctx.phase === 'beforeModel' && thread) thread.turnFailed = false

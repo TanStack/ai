@@ -9,6 +9,7 @@ import type {
   ModelMessage,
 } from '@tanstack/ai'
 import type { ComputerDriver, ComputerDriverFactory } from '../src/types'
+import type { ActionResolver, ResolvedAction } from '../src/resolve-action'
 
 const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
 const PNG_BASE64 = 'iVBORw=='
@@ -134,6 +135,8 @@ function createFactory(options: FactoryOptions = {}) {
 interface SetupOptions {
   screenshotDelay?: number
   idleTimeout?: number | false
+  actionResolver?: ActionResolver
+  maxResolvedTurns?: number
 }
 
 /** `createComputerUse`, plus helpers that call its tools as `chat()` does. */
@@ -145,6 +148,8 @@ function setupWith(
     driver,
     screenshotDelay: options.screenshotDelay ?? 0,
     idleTimeout: options.idleTimeout,
+    actionResolver: options.actionResolver,
+    maxResolvedTurns: options.maxResolvedTurns,
   })
   const [computerTool, navigateTool] = computer.tools
   const execute = (
@@ -1110,5 +1115,124 @@ describe('the abort signal of a computer action', () => {
     await expect(running).rejects.toThrow()
     expect(Date.now() - started).toBeLessThan(1000)
     expect(calls).not.toContain('screenshot')
+  })
+})
+
+describe('createComputerUse actionResolver', () => {
+  /** The conversation after one screenshot of the computer tool. */
+  const afterScreenshot: Array<ModelMessage> = [
+    { role: 'user', content: 'Click the button.' },
+    { role: 'assistant', content: null, toolCalls: [toolCall('call_1', TYPE)] },
+    {
+      role: 'tool',
+      toolCallId: 'call_1',
+      content: [
+        {
+          type: 'image',
+          source: { type: 'data', value: PNG_BASE64, mimeType: 'image/png' },
+        },
+      ],
+    },
+  ]
+
+  /** A resolver that always returns `action` and counts its calls. */
+  function resolverOf(action: ResolvedAction | undefined) {
+    const frames: Array<Uint8Array | undefined> = []
+    const resolver: ActionResolver = ({ frame }) => {
+      frames.push(frame)
+      return action
+    }
+    return { resolver, frames }
+  }
+
+  function modelCall(
+    computer: Computer,
+    messages: Array<ModelMessage> = afterScreenshot,
+  ) {
+    return computer.middleware.onModelCall?.(
+      createContext('modelStream', messages),
+      { messages, tools: computer.tools },
+    )
+  }
+
+  it('answers a turn with the action as an OpenAI computer call', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 10, y: 20 })
+    const computer = setup({ actionResolver: resolver })
+
+    expect(await modelCall(computer)).toEqual({
+      toolCalls: [
+        {
+          name: 'computer',
+          input: {
+            actions: [{ type: 'click', button: 'left', x: 10, y: 20 }],
+            pending_safety_checks: [],
+          },
+          metadata: {
+            openaiUserTool: 'computer',
+            itemId: expect.stringMatching(/^cu_/),
+          },
+        },
+      ],
+    })
+  })
+
+  it('gives no frame on the first turn, then the latest screenshot', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+
+    await modelCall(computer, [{ role: 'user', content: 'Start.' }])
+    await modelCall(computer)
+    expect(frames).toEqual([undefined, PNG_BYTES])
+  })
+
+  it('gives the turn after a page change to the model', async () => {
+    const { resolver, frames } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver })
+
+    const turns = [
+      await modelCall(computer),
+      await modelCall(computer),
+      await modelCall(computer),
+    ]
+    expect(turns.map(Boolean)).toEqual([true, false, true])
+    expect(frames).toHaveLength(2)
+  })
+
+  it('lets the model take a turn after maxResolvedTurns in a row', async () => {
+    const { resolver } = resolverOf({ type: 'screenshot' })
+    const computer = setup({ actionResolver: resolver, maxResolvedTurns: 2 })
+
+    const turns = []
+    for (let turn = 0; turn < 4; turn++) turns.push(await modelCall(computer))
+    expect(turns.map(Boolean)).toEqual([true, true, false, true])
+  })
+
+  it('takes a fresh screenshot on the machine of the thread', async () => {
+    let fresh: Uint8Array | undefined
+    const { driver, calls } = createDriver({ screenshot: ZOOM_BYTES })
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        fresh = await screenshot()
+        return undefined
+      },
+    })
+
+    expect(await modelCall(computer)).toBe(undefined)
+    expect(fresh).toEqual(ZOOM_BYTES)
+    expect(calls).toEqual(['screenshot'])
+  })
+
+  it('fails the model call when the resolver throws', async () => {
+    const computer = setup({
+      actionResolver: () => {
+        throw new Error('resolver failed')
+      },
+    })
+
+    await expect(modelCall(computer)).rejects.toThrow('resolver failed')
+  })
+
+  it('lets the model take every turn without a resolver', async () => {
+    expect(await modelCall(setup())).toBe(undefined)
   })
 })
