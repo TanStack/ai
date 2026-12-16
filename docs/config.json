@@ -13,13 +13,13 @@
           "label": "Overview",
           "to": "getting-started/overview",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start",
           "to": "getting-started/quick-start",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start: React Native",
@@ -108,7 +108,12 @@
           "label": "Computer Use",
           "to": "tutorials/computer-use",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-16"
+        },
+        {
+          "label": "TanDive - SkyDive with TanStack AI",
+          "to": "tutorials/tandive",
+          "addedAt": "2026-12-16"
         },
         {
           "label": "Sign In Without the Model",
@@ -191,6 +196,11 @@
           "label": "Computer Use",
           "to": "framework/react/examples/computer-use",
           "addedAt": "2026-10-21"
+        },
+        {
+          "label": "TanDive",
+          "to": "framework/react/examples/tandive",
+          "addedAt": "2026-12-16"
         },
         {
           "label": "Computer Use Login",

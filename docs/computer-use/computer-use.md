@@ -20,6 +20,8 @@ Computer use gives the model a screen, a mouse, and a keyboard. The model reads 
 
 To build a full app step by step, with the screenshots in the chat, open the [Computer Use tutorial](../tutorials/computer-use).
 
+To run a plan in Chromium and check each step, build [TanDive](../tutorials/tandive). Start with a local plan that needs no API key.
+
 ## 1. Install
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->

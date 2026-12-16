@@ -310,3 +310,5 @@ The full example is on GitHub: [TanStack/ai `examples/react/computer-use`](https
 To use Anthropic, change only the adapter. To run a full desktop in a sandbox, see [Drivers](../computer-use/drivers).
 
 To let the model sign in to a site without seeing the password, open [Sign In Without the Model](./computer-use-login).
+
+To plan two actions in one model call and check each result, build [TanDive](./tandive).

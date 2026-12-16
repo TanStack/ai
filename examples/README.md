@@ -20,6 +20,7 @@ Choose an example based on your use case:
 - **Want an agent in the terminal?** → [Harness CLI](#harness-cli)
 - **Want a signed MCP webhook?** → [MCP Events](#mcp-events)
 - **Want the model to use a web page?** → [Computer Use](#computer-use)
+- **Want to watch an agent save a draft?** → [TanDive](#tandive)
 - **Want the model to sign in without seeing the password?** → [Computer Use Login](#computer-use-login)
 - **Want a full-stack TypeScript app?** → [TanStack Chat (ts-react-chat)](#tanstack-chat-ts-react-chat)
 - **Need a live world stream?** → [World generation (ts-react-media)](#world-generation-ts-react-media)
@@ -279,6 +280,20 @@ pnpm --filter computer-use dev
 Set `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Send.
 
 📖 [Full Documentation](react/computer-use/README.md)
+
+---
+
+### TanDive
+
+Run a draft task on a temporary Chromium page. Inspect a screenshot and the elapsed time for each step. Local mode needs no key.
+
+```bash
+pnpm --filter tandive exec playwright-core install chromium
+pnpm --filter tandive dev
+```
+
+[Example setup](react/tandive/README.md) and [TanDive tutorial](../docs/tutorials/tandive.md)
+
 
 ---
 
