@@ -614,7 +614,8 @@
         {
           "label": "Artifacts",
           "to": "generative-ui/artifacts",
-          "addedAt": "2026-10-20"
+          "addedAt": "2026-10-20",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Live data",
