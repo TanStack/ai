@@ -601,6 +601,34 @@
       ]
     },
     {
+      "label": "Generative UI",
+      "tab": "guides",
+      "children": [
+        {
+          "label": "Overview",
+          "to": "generative-ui/index",
+          "tab": "guides",
+          "addedAt": "2026-10-20",
+          "updatedAt": "2026-12-15"
+        },
+        {
+          "label": "Artifacts",
+          "to": "generative-ui/artifacts",
+          "addedAt": "2026-10-20"
+        },
+        {
+          "label": "Live data",
+          "to": "generative-ui/live-data",
+          "addedAt": "2026-10-20"
+        },
+        {
+          "label": "UI protocol adapters",
+          "to": "generative-ui/protocol-adapters",
+          "addedAt": "2026-12-15"
+        }
+      ]
+    },
+    {
       "label": "Chat UI Recipes",
       "tab": "guides",
       "children": [
@@ -761,7 +789,7 @@
           "label": "MCP Apps",
           "to": "mcp/apps",
           "addedAt": "2026-06-24",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-11-19"
         },
         {
           "label": "Serve Tools over HTTP",
@@ -1039,7 +1067,7 @@
           "label": "Image Generation",
           "to": "media/image-generation",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Image Generation: Advanced",
@@ -1134,7 +1162,7 @@
           "label": "Evaluate",
           "to": "evaluate/evaluate",
           "addedAt": "2026-09-18",
-          "updatedAt": "2026-11-13"
+          "updatedAt": "2026-12-14"
         }
       ],
       "tab": "guides"
@@ -1368,7 +1396,7 @@
           "label": "Give your agent coding tools",
           "to": "harness/coding-tools",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-12-10"
         },
         {
           "label": "Sandbox and extend the coding tools",
@@ -1380,7 +1408,7 @@
           "label": "Run the coding tools for many threads",
           "to": "harness/coding-workspaces",
           "addedAt": "2026-10-18",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Undo a turn",
@@ -2027,7 +2055,7 @@
           "label": "Vercel AI Gateway",
           "to": "adapters/vercel-gateway",
           "addedAt": "2026-08-12",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Lovable AI Gateway",
@@ -2045,7 +2073,7 @@
           "label": "OpenAI-Compatible: Advanced",
           "to": "adapters/openai-compatible-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-04"
         },
         {
           "label": "LLM Gateway",
@@ -2062,7 +2090,8 @@
         {
           "label": "Neon AI Gateway",
           "to": "adapters/neon",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-14"
         },
         {
           "label": "Claude Code",
