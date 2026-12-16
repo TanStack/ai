@@ -8,6 +8,7 @@ import type {
   ChatMiddlewareContext,
   ImagePart,
   ProviderTool,
+  ToolCall,
   ToolExecutionContext,
 } from '@tanstack/ai'
 import type { ComputerUseToolMetadata } from '@tanstack/ai/adapter-internals'
@@ -37,9 +38,25 @@ export interface CreateComputerUseOptions {
    * until `close`. The default is 600000 (10 minutes).
    */
   idleTimeout?: number | false
+  /**
+   * One screenshot for each model turn. When a turn has several Anthropic
+   * computer calls, a call skips its `screenshotDelay` and its screenshot if a
+   * later call of the turn takes a screenshot. The model chose those actions
+   * before it saw any of the screenshots. The call returns a short text. The
+   * actions then run with no wait between them. `false` gives each call its
+   * own wait and screenshot. OpenAI calls always take their screenshot, and
+   * an OpenAI `actions` batch always takes one. The default is `true`.
+   *
+   * This needs the `middleware` in `chat({ middleware })`.
+   */
+  batchScreenshots?: boolean
 }
 
 const TOOL_NAME = 'computer'
+
+/** The result of a call that skips its screenshot for a later call of its turn. */
+const BATCHED_RESULT =
+  'Done. The screenshot comes after the last action of this turn.'
 
 /** The thread of a direct `execute()` call with no context. */
 const SHARED_THREAD = 'computer-use:shared'
@@ -56,6 +73,8 @@ interface ThreadState {
   turnFailed: boolean
   approved: Set<string>
   declined: Set<string>
+  /** The calls of this turn that skip their wait and screenshot. */
+  batched: Set<string>
   timer: ReturnType<typeof setTimeout> | undefined
 }
 
@@ -121,11 +140,30 @@ function imageResult(bytes: Uint8Array) {
   return [part]
 }
 
+/** The tool calls in the last assistant message: the calls of this turn. */
+function turnToolCalls(ctx: ChatMiddlewareContext) {
+  const message = ctx.messages.findLast((item) => item.role === 'assistant')
+  return message?.toolCalls ?? []
+}
+
 /** The computer tool calls in the last assistant message. */
 function computerToolCalls(ctx: ChatMiddlewareContext) {
-  const message = ctx.messages.findLast((item) => item.role === 'assistant')
-  const toolCalls = message?.toolCalls ?? []
-  return toolCalls.filter((call) => call.function.name === TOOL_NAME)
+  return turnToolCalls(ctx).filter((call) => call.function.name === TOOL_NAME)
+}
+
+/** The Anthropic action of a computer call, or `undefined` for another shape. */
+function anthropicAction(call: ToolCall) {
+  const input = parseArguments(call.function.arguments)
+  const action: unknown = input?.action
+  return typeof action === 'string' ? action : undefined
+}
+
+/** True for a call whose result is a screenshot. */
+function takesScreenshot(call: ToolCall) {
+  if (call.function.name === 'navigate') return true
+  if (call.function.name !== TOOL_NAME) return false
+  const action = anthropicAction(call)
+  return action !== 'zoom' && action !== 'cursor_position'
 }
 
 /**
@@ -178,6 +216,7 @@ export function createComputerUse({
   driver,
   screenshotDelay = 500,
   idleTimeout = 600_000,
+  batchScreenshots = true,
 }: CreateComputerUseOptions): {
   tools: [ComputerTool] | [ComputerTool, NavigateTool]
   // The .d.ts names typeof computerSafetyCheck here, not a copy of its type.
@@ -223,6 +262,7 @@ export function createComputerUse({
       turnFailed: false,
       approved: new Set(),
       declined: new Set(),
+      batched: new Set(),
       timer: undefined,
     }
     threads.set(threadId, thread)
@@ -329,6 +369,9 @@ export function createComputerUse({
         const signal = context?.abortSignal
         const machine = withSignal(await machineOf(thread, signal), signal)
         const result = await runComputerAction(machine, input, signal)
+        const isBatched =
+          toolCallId !== undefined && thread.batched.delete(toolCallId)
+        if (result === undefined && isBatched) return BATCHED_RESULT
         if (result === undefined) {
           await sleep(screenshotDelay, signal)
           return imageResult(await machine.screenshot())
@@ -362,7 +405,21 @@ export function createComputerUse({
     name: 'computer-use',
     onConfig(ctx) {
       const thread = threads.get(ctx.threadId)
-      if (ctx.phase === 'beforeModel' && thread) thread.turnFailed = false
+      if (ctx.phase !== 'beforeModel' || !thread) return
+      thread.turnFailed = false
+      thread.batched.clear()
+    },
+    onBeforeToolCall(ctx, { toolCall }) {
+      // OpenAI needs a screenshot in each computer result.
+      const isAnthropicCall =
+        toolCall.function.name === TOOL_NAME &&
+        anthropicAction(toolCall) !== undefined
+      if (!batchScreenshots || !isAnthropicCall) return
+      const calls = turnToolCalls(ctx)
+      const index = calls.findIndex((call) => call.id === toolCall.id)
+      const hasLaterScreenshot =
+        index !== -1 && calls.slice(index + 1).some(takesScreenshot)
+      if (hasLaterScreenshot) threadOf(ctx.threadId).batched.add(toolCall.id)
     },
     onInterruptBoundary(ctx) {
       if (ctx.phase !== 'beforeTools') return undefined

@@ -10,6 +10,43 @@ End-to-end tests for TanStack AI using Playwright and [aimock](https://github.co
 
 > **Claude Code (`@tanstack/ai-claude-code`) is excluded from the standard matrix.** It's a harness adapter that spawns the Claude Code runtime as a subprocess, so aimock's per-test `X-Test-Id` header isolation can't be injected into its requests. It's covered by unit tests in the package plus a gated live smoke test in `tests/claude-code.spec.ts` — run it with `CLAUDE_CODE_E2E=1` and an `ANTHROPIC_API_KEY` (or a local `claude login`).
 
+## Measure computer use
+
+Run `bench:computer` to time a form and two button tasks in Chromium. The button appears after 180 or 700 ms and changes sides between trials.
+
+1. From the repo root, build the packages.
+
+   ```sh
+   pnpm nx run-many -t build --projects=@tanstack/ai-computer-playwright,@tanstack/ai-computer-use,@tanstack/ai-openai,@tanstack/ai-anthropic
+   ```
+
+2. Save four trials per task with the default 500 ms screenshot delay.
+
+   ```sh
+   pnpm --filter @tanstack/ai-e2e bench:computer --out before.json
+   ```
+
+3. If you edit a package, repeat step 1. Run the comparison on the same machine.
+
+   ```sh
+   pnpm --filter @tanstack/ai-e2e bench:computer --compare before.json --out after.json
+   ```
+
+Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, `--runs 10` for more trials, or `--delay 100` to try a shorter wait.
+
+The default run uses a scripted OpenAI response for each turn. It reads the green button from the latest screenshot. Use `--model-ms 200` to simulate a delay per turn.
+
+The default script sends one action per turn. Use `--plan` to group the form actions in one turn:
+
+- `--plan actions` sends one OpenAI `actions` array.
+- `--plan calls` sends separate Anthropic computer toolset calls.
+
+The click on Start stays alone, because the script cannot predict when the buttons appear. The next turn reads a new screenshot. These are scripted predictions, not model behavior, so `--plan` works only without `--live`. `actions` counts the actions in each task. `predicted` counts the actions that ran with no new screenshot before them.
+
+**Live runs cost money.** With `OPENAI_API_KEY` set, `--live` sends the task and screenshots to OpenAI. The page stays offline in both modes.
+
+The table shows medians for successful trials. `reactionMs` starts when the page adds the buttons and ends at the click. `toolMs` is the time that at least one tool runs, with the screenshot delay and capture time. `nonToolMs` includes the model and chat loop. A failed task sets a nonzero exit code. If both runs pass every trial for a task, a negative `deltaMs` shows how much time you saved.
+
 ## What's tested
 
 ### Provider-coverage tests
