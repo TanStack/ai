@@ -334,29 +334,74 @@ describe('createChatUI', () => {
     expect(markup).toContain('writer:running')
   })
 
-  it('throws when a subagent name has no component', () => {
-    const handle = {
-      id: 'sub-1',
-      name: 'researcher',
+  it('warns once and skips a subagent card with no component', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const card = (id: string, name: string) => ({
+      id,
+      name,
+      status: 'finished' as const,
+      messages: [],
+    })
+    const UI = makeUI({
+      partsComponents: { text: ({ part }) => <p>{part.content}</p> },
+      subagentsComponents: {
+        writer: ({ subagent }: SubagentProps<typeof chatOptions>) => (
+          <section>{subagent.name}</section>
+        ),
+      },
+    })
+    const chat = host({
+      messages: [
+        {
+          id: 'parent-1',
+          role: 'assistant',
+          parts: [
+            { type: 'subagent', subagent: card('sub-1', 'researcher') },
+            { type: 'subagent', subagent: card('sub-2', 'writer') },
+            { type: 'text', content: 'Saved reply' },
+          ],
+        },
+      ],
+    })
+    renderToStaticMarkup(<UI.Chat chat={chat} />)
+    const markup = renderToStaticMarkup(<UI.Chat chat={chat} />)
+    expect(markup).toBe(
+      '<article><section>writer</section><p>Saved reply</p></article>',
+    )
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      '[tanstack-ai-ui] Missing subagentsComponents.researcher component',
+    )
+    warn.mockRestore()
+  })
+
+  it('warns once and skips a listed subagent with no component', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const handle = (id: string, name: string) => ({
+      id,
+      name,
       status: 'running' as const,
       messages: [],
-    }
-    const UI = makeUI()
-    expect(() =>
-      renderToStaticMarkup(
-        <UI.Chat
-          chat={host({
-            messages: [
-              {
-                id: 'parent-1',
-                role: 'assistant',
-                parts: [{ type: 'subagent', subagent: handle }],
-              },
-            ],
-          })}
-        />,
-      ),
-    ).toThrow('Missing subagentsComponents.researcher')
+    })
+    const UI = makeUI({
+      layout: ({ Subagents }) => <Subagents />,
+      subagentsComponents: {
+        writer: ({ subagent }: SubagentProps<typeof chatOptions>) => (
+          <p>{subagent.name}</p>
+        ),
+      },
+    })
+    const chat = host({
+      subagents: [handle('sub-1', 'researcher'), handle('sub-2', 'writer')],
+    })
+    renderToStaticMarkup(<UI.Chat chat={chat} />)
+    const markup = renderToStaticMarkup(<UI.Chat chat={chat} />)
+    expect(markup).toBe('<p>writer</p>')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      '[tanstack-ai-ui] Missing subagentsComponents.researcher component',
+    )
+    warn.mockRestore()
   })
 
   it('renders the activitiesComponents entry for the activity type', () => {

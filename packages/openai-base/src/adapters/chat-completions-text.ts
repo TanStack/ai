@@ -415,6 +415,13 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       // the tokens it used.
       const usage = this.chatCompletionsTokenUsage(response.usage, response)
 
+      if (choice?.message.refusal) {
+        throw Object.assign(
+          new Error(`Model refused to respond: ${choice.message.refusal}`),
+          { code: 'refusal', usage },
+        )
+      }
+
       // A response cut off at the output cap is a truncated JSON document —
       // or, for reasoning models, no content at all once the budget went to
       // reasoning. Report it as truncation before the empty-content and
@@ -512,6 +519,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     }
 
     let accumulatedContent = ''
+    let refusal = ''
     let accumulatedReasoning = ''
     let hasEmittedTextMessageStart = false
     let reasoningMessageId: string | undefined
@@ -641,6 +649,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         if (!choice) continue
         if (choice.finish_reason) finishReason = choice.finish_reason
 
+        if (choice.delta.refusal) refusal += choice.delta.refusal
+
         const deltaContent = choice.delta.content
         if (deltaContent) {
           yield* closeReasoningLifecycle()
@@ -681,6 +691,22 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
           model: lastModel || chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (refusal) {
+        const message = `Model refused: ${refusal}`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId: aguiState.runId,
+          model: lastModel || chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: 'refusal',
+          error: { message, code: 'refusal' },
+          ...(lastUsage && { usage: lastUsage }),
+        }
+        return
       }
 
       // Same truncation check as `structuredOutput()`: report the token limit
@@ -1046,6 +1072,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         ),
     )
     let accumulatedContent = ''
+    let refusal = ''
     let hasEmittedTextMessageStart = false
     let lastModel: string | undefined
     let lastResponseId: string | undefined
@@ -1161,6 +1188,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         if (!choice) continue
 
         const delta = choice.delta
+        if (delta.refusal) refusal += delta.refusal
         const deltaContent: unknown = delta.content
         const deltaToolCalls = delta.tool_calls
 
@@ -1467,6 +1495,21 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
             model: lastModel || options.model,
             timestamp: Date.now(),
           }
+        }
+
+        if (refusal) {
+          yield {
+            type: EventType.RUN_ERROR,
+            metadata: this.sourceMetadata(options.model),
+            runId: aguiState.runId,
+            model: lastModel || options.model,
+            timestamp: Date.now(),
+            message: refusal,
+            code: 'refusal',
+            error: { message: refusal, code: 'refusal' },
+            ...(lastUsage && { usage: lastUsage }),
+          }
+          return
         }
 
         // Preserve the historical usage-only tail fallback. The SDK consumes

@@ -111,6 +111,33 @@ describe('Chat Completions completion policy with the real SDK', () => {
     },
   )
 
+  it('ends a refused answer with the refusal instead of an empty success', async () => {
+    const refusalChunk = (refusal: string) => ({
+      ...envelope,
+      choices: [{ index: 0, delta: { refusal }, finish_reason: null }],
+    })
+    const result = await observe(
+      [
+        refusalChunk("I'm sorry, "),
+        refusalChunk("I can't help with that."),
+        {
+          ...envelope,
+          choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+        },
+        usageChunk,
+      ],
+      { done: true },
+    )
+    expect(result.events.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      code: 'refusal',
+      message: "I'm sorry, I can't help with that.",
+      usage: { promptTokens: 10, completionTokens: 2, totalTokens: 12 },
+    })
+    expect(result.onError).toHaveBeenCalledTimes(1)
+    expect(result.onFinish).not.toHaveBeenCalled()
+  })
+
   it('retains normal trailing usage', async () => {
     const result = await observe(
       [

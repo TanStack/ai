@@ -1,8 +1,10 @@
-import { chat, summarize } from '@tanstack/ai'
+import { chat, generateImage, summarize } from '@tanstack/ai'
 import { expectTypeOf } from 'vitest'
 import {
   createNeonText,
   createNeonSummarize,
+  neonDecider,
+  neonImage,
   neonText,
   neonSummarize,
   NEON_CHAT_MODELS,
@@ -16,8 +18,8 @@ import type {
 const messages = [{ role: 'user' as const, content: 'hi' }]
 
 // Each model gets the adapter of its route.
-expectTypeOf(createNeonText('claude-sonnet-5-5', 'k')).toEqualTypeOf<
-  NeonAnthropicTextAdapter<'claude-sonnet-5-5'>
+expectTypeOf(createNeonText('claude-fable-5-2', 'k')).toEqualTypeOf<
+  NeonAnthropicTextAdapter<'claude-fable-5-2'>
 >()
 expectTypeOf(createNeonText('gpt-5-3-codex', 'k')).toEqualTypeOf<
   NeonResponsesTextAdapter<'gpt-5-3-codex'>
@@ -162,4 +164,21 @@ void summarize({
   text: 'A long text.',
   // @ts-expect-error Chat Completions uses max_tokens
   modelOptions: { max_output_tokens: 100 },
+})
+
+expectTypeOf(
+  neonDecider('openjev-qwen35-4b').model,
+).toEqualTypeOf<'openjev-qwen35-4b'>()
+// @ts-expect-error Decision models require System One.
+neonText('typesafeai-jev-1-14-0')
+// @ts-expect-error Chat models cannot answer System One questions.
+neonDecider('gemini-4-neon')
+// @ts-expect-error A Responses image tool does not make this an image model.
+neonImage('gpt-6-1-terra')
+void generateImage({
+  adapter: neonImage('gemini-nano-banana-2-1'),
+  threadId: 'thread-1',
+  prompt: 'A robin',
+  // @ts-expect-error Neon Chat Completions has a fixed image size.
+  size: '1024x1024',
 })

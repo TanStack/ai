@@ -489,6 +489,21 @@ export type {
   LogRecord,
   LogRecordsWriter,
 } from './activities/chat/middleware/index'
+export {
+  genUI,
+  defineGenUIAdapter,
+  type GenUIAdapter,
+  type GenUIClientAdapter,
+  type GenUIMessageLike,
+  type GenUIOptions,
+  type GenUIServerAdapter,
+  type GenUIServerSession,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
+  type GenUIToolConfig,
+  type InferGenUISurface,
+} from './middlewares/gen-ui'
 // A persistence store gives the agent tools the stored children.
 export {
   LoadChildCapability,

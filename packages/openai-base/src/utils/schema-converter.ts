@@ -122,12 +122,15 @@ export function makeStructuredOutputCompatibleWithMap(
       recordMap: undefined,
     }
   }
-  const records = options?.records === true
+  const strictOptions = options ?? {}
+  const input = strictOptions.discriminatedUnions
+    ? discriminatedOneOfToAnyOf(schema)
+    : schema
   const {
     schema: strictSchema,
     nullWideningMap,
     recordMap,
-  } = coerceStrictSchema(schema, originalRequired, schema, records)
+  } = coerceStrictSchema(input, originalRequired, input, strictOptions)
   return {
     schema: stripUnsupportedFormats(strictSchema),
     nullWideningMap,
@@ -217,11 +220,17 @@ export function strictModeFallbackReason(
   schema: unknown,
   options?: StrictSchemaOptions,
 ): string | undefined {
+  if (options?.discriminatedUnions) {
+    schema = discriminatedOneOfToAnyOf(schema)
+  }
   // A record root has to become an array on the wire, and a strict function
   // `parameters` root must stay an object. Nested records convert; a root one
   // keeps the tool non-strict.
   if (isSchemaObject(schema) && isRecordSchema(schema)) {
     return 'schema root is a record, which strict mode cannot express as an object'
+  }
+  if (isSchemaObject(schema) && Array.isArray(schema.anyOf)) {
+    return 'schema root is anyOf, and strict mode needs an object root'
   }
   const keyword = findStrictUnsupportedKeyword(schema)
   if (keyword !== undefined) {
@@ -233,7 +242,7 @@ export function strictModeFallbackReason(
   if (containsOpenObject(schema, options?.records === true)) {
     return 'schema has an open object (for example z.record())'
   }
-  if (containsUntrackableAnyOfWidening(schema, options?.records === true)) {
+  if (containsUntrackableAnyOfWidening(schema, options ?? {})) {
     return 'schema has an optional field or a record inside an anyOf variant'
   }
   return undefined
@@ -247,6 +256,18 @@ export function strictModeFallbackReason(
  */
 export interface StrictSchemaOptions {
   records?: boolean
+  /**
+   * Send a discriminated `oneOf` as `anyOf` and record per-variant null
+   * widening, keyed by the discriminator's `const`. Only for tool inputs,
+   * which `createToolInputNormalizer` restores with that map.
+   */
+  discriminatedUnions?: boolean
+}
+
+/** Options for tool input schemas, which the tool input normalizer restores. */
+export const TOOL_SCHEMA_OPTIONS: StrictSchemaOptions = {
+  records: true,
+  discriminatedUnions: true,
 }
 
 /**
@@ -290,9 +311,10 @@ export function warnStrictFallback(
     return
   for (const tool of tools ?? []) {
     if (!tool.inputSchema || warnedStrictFallback.has(tool)) continue
-    const reason = strictModeFallbackReason(tool.inputSchema, {
-      records: true,
-    })
+    const reason = strictModeFallbackReason(
+      tool.inputSchema,
+      TOOL_SCHEMA_OPTIONS,
+    )
     if (reason === undefined) continue
     warnedStrictFallback.add(tool)
     logger.warn(`tool "${tool.name}" sent with strict: false: ${reason}`, {
@@ -308,7 +330,7 @@ export function warnStrictFallback(
  */
 function containsUntrackableAnyOfWidening(
   schema: unknown,
-  records: boolean,
+  options: StrictSchemaOptions,
 ): boolean {
   if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) {
     return false
@@ -317,7 +339,7 @@ function containsUntrackableAnyOfWidening(
     schema as Record<string, any>,
     undefined,
     schema as Record<string, any>,
-    records,
+    options,
   ).hasUntrackableAnyOfWidening
 }
 
@@ -525,7 +547,7 @@ function pruneRecordMap(map: StrictRecordMap): StrictRecordMap | undefined {
 function coerceRecordSchema(
   result: Record<string, any>,
   root: Record<string, any>,
-  records: boolean,
+  options: StrictSchemaOptions = {},
 ): CoercedStrictSchema {
   const { additionalProperties, minProperties, maxProperties, ...rest } = result
   delete rest.properties
@@ -536,7 +558,7 @@ function coerceRecordSchema(
     valueSchema,
     valueSchema.required || [],
     root,
-    records,
+    options,
   )
 
   const recordMap: StrictRecordMap = { record: true }
@@ -575,6 +597,104 @@ function coerceRecordSchema(
     recordMap,
     hasUntrackableAnyOfWidening: nestedValue.hasUntrackableAnyOfWidening,
   }
+}
+
+type DiscriminatorValue = string | number | boolean
+
+/** The single non-null literal a discriminator property allows, if any. */
+function literalValue(
+  schema: unknown,
+): { value: DiscriminatorValue } | undefined {
+  if (!isSchemaObject(schema)) return undefined
+  const values =
+    'const' in schema
+      ? [schema.const]
+      : Array.isArray(schema.enum) && schema.enum.length === 1
+        ? schema.enum
+        : []
+  const [value] = values
+  return typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+    ? { value }
+    : undefined
+}
+
+/**
+ * The property that tells the variants of a union apart: every variant is an
+ * object that requires it and gives it a distinct literal. The inverse map
+ * picks a variant by this value, so it never has to guess.
+ */
+function unionDiscriminator(variants: Array<unknown>): string | undefined {
+  if (variants.length < 2) return undefined
+  const objects = variants.filter(
+    (variant): variant is Record<string, any> =>
+      isSchemaObject(variant) &&
+      variant.type === 'object' &&
+      isSchemaObject(variant.properties),
+  )
+  const [first] = objects
+  if (!first || objects.length !== variants.length) return undefined
+  return Object.keys(first.properties).find((key) => {
+    const values = objects.map((variant) =>
+      Array.isArray(variant.required) && variant.required.includes(key)
+        ? literalValue(variant.properties[key])
+        : undefined,
+    )
+    return (
+      values.every((value) => value !== undefined) &&
+      new Set(values.map((value) => value?.value)).size === values.length
+    )
+  })
+}
+
+/**
+ * A discriminated union's variants never overlap, so its `oneOf` means the
+ * same as `anyOf`, which strict mode accepts. Other `oneOf`s are left as they
+ * are and keep the tool non-strict. The root keeps its `oneOf`: strict mode
+ * needs an object root, so a union root still falls back.
+ */
+const LITERAL_KEYWORDS = new Set(['const', 'enum', 'default', 'examples'])
+// The keys under these keywords are names (a property named `const`), not
+// keywords, so each value is a schema.
+const SCHEMA_MAP_KEYWORDS = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  '$defs',
+  'definitions',
+])
+
+function discriminatedOneOfToAnyOf(
+  node: unknown,
+  isRoot = true,
+  isSchemaMap = false,
+): any {
+  if (Array.isArray(node)) {
+    return node.map((item) => discriminatedOneOfToAnyOf(item, false))
+  }
+  if (node === null || typeof node !== 'object') return node
+  const entries = Object.entries(node).map(([key, value]) => [
+    key,
+    !isSchemaMap && LITERAL_KEYWORDS.has(key)
+      ? value
+      : discriminatedOneOfToAnyOf(
+          value,
+          false,
+          !isSchemaMap && SCHEMA_MAP_KEYWORDS.has(key),
+        ),
+  ])
+  const schema = Object.fromEntries(entries) as Record<string, any>
+  if (
+    !isRoot &&
+    Array.isArray(schema.oneOf) &&
+    !('anyOf' in schema) &&
+    unionDiscriminator(schema.oneOf) !== undefined
+  ) {
+    const { oneOf, ...rest } = schema
+    return { ...rest, anyOf: oneOf }
+  }
+  return schema
 }
 
 /** Target of a `$ref` to the root or to a root definition pool entry. */
@@ -624,7 +744,7 @@ function coerceStrictSchema(
   schema: Record<string, any>,
   originalRequired?: Array<string>,
   root: Record<string, any> = schema,
-  records: boolean = false,
+  options: StrictSchemaOptions = {},
 ): CoercedStrictSchema {
   const result = { ...schema }
   const nullWideningMap: NullWideningMap = {}
@@ -634,8 +754,8 @@ function coerceStrictSchema(
     originalRequired ??
     (Array.isArray(result['required']) ? result['required'] : [])
 
-  if (records && isRecordSchema(result)) {
-    return coerceRecordSchema(result, root, records)
+  if (options.records && isRecordSchema(result)) {
+    return coerceRecordSchema(result, root, options)
   }
 
   if (hasType(result, 'object') && result.properties) {
@@ -671,7 +791,7 @@ function coerceStrictSchema(
           prop,
           prop.required || [],
           root,
-          records,
+          options,
         )
         prop = nested.schema
         childMap = nested.nullWideningMap
@@ -686,14 +806,14 @@ function coerceStrictSchema(
           prop,
           prop.required || [],
           root,
-          records,
+          options,
         )
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
       } else if (isSchemaObject(prop) && hasType(prop, 'array')) {
-        const nested = coerceStrictSchema(prop, [], root, records)
+        const nested = coerceStrictSchema(prop, [], root, options)
         prop = nested.schema
         childMap = nested.nullWideningMap
         childRecordMap = nested.recordMap
@@ -703,7 +823,7 @@ function coerceStrictSchema(
           prop,
           prop.required || [],
           root,
-          records,
+          options,
         )
         prop = nested.schema
         childMap = nested.nullWideningMap
@@ -802,7 +922,7 @@ function coerceStrictSchema(
           item,
           item.required || [],
           root,
-          records,
+          options,
         )
         itemMaps.push(nested.nullWideningMap ?? {})
         itemRecordMaps.push(nested.recordMap ?? {})
@@ -820,7 +940,7 @@ function coerceStrictSchema(
         result.items,
         result.items.required || [],
         root,
-        records,
+        options,
       )
       result.items = nested.schema
       if (nested.nullWideningMap) {
@@ -834,16 +954,35 @@ function coerceStrictSchema(
   }
 
   if (result.anyOf && Array.isArray(result.anyOf)) {
-    const variants = result.anyOf.map((variant) =>
-      coerceStrictSchema(variant, variant.required || [], root, records),
+    const original = result.anyOf
+    const variants = original.map((variant) =>
+      coerceStrictSchema(variant, variant.required || [], root, options),
     )
     result.anyOf = variants.map((variant) => variant.schema)
+    const discriminator = options.discriminatedUnions
+      ? unionDiscriminator(original)
+      : undefined
     hasUntrackableAnyOfWidening ||= variants.some(
       (variant) =>
         variant.recordMap !== undefined ||
-        variant.nullWideningMap !== undefined ||
+        (discriminator === undefined &&
+          variant.nullWideningMap !== undefined) ||
         variant.hasUntrackableAnyOfWidening,
     )
+    if (discriminator !== undefined) {
+      const maps = variants.flatMap(
+        (
+          { nullWideningMap: map },
+          index,
+        ): Array<[DiscriminatorValue, NullWideningMap]> => {
+          const literal = literalValue(
+            original[index].properties[discriminator],
+          )
+          return map && literal ? [[literal.value, map]] : []
+        },
+      )
+      if (maps.length > 0) nullWideningMap.variants = { discriminator, maps }
+    }
   }
 
   if (result.oneOf) {
@@ -867,7 +1006,7 @@ function coerceStrictSchema(
           def,
           def.required || [],
           root,
-          records,
+          options,
         )
         hasUntrackableAnyOfWidening ||= nested.hasUntrackableAnyOfWidening
         return [name, nested.schema]
