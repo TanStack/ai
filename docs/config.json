@@ -249,7 +249,7 @@
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subagents",
@@ -375,7 +375,7 @@
           "label": "Streaming UIs",
           "to": "structured-outputs/streaming",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Multi-Turn Chat",
@@ -387,7 +387,7 @@
           "label": "With Tools",
           "to": "structured-outputs/with-tools",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Harness Agents",
@@ -493,7 +493,7 @@
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Built-in Middleware",
@@ -2128,7 +2128,7 @@
           "label": "Community Adapters Guide",
           "to": "community-adapters/guide",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Decart",
@@ -2175,7 +2175,7 @@
           "label": "Upgrade to 1.0",
           "to": "migration/v1",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Migration Guide",
@@ -2208,7 +2208,8 @@
         {
           "label": "AI SDK bridge compatibility",
           "to": "migration/ai-sdk-compatibility",
-          "addedAt": "2026-10-23"
+          "addedAt": "2026-10-23",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "AG-UI Client Compliance",

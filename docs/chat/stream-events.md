@@ -88,7 +88,7 @@ Later, as you need them:
 
 - `REASONING_*` and `REASONING_ENCRYPTED_VALUE`: thinking content. See [Thinking and Reasoning](./thinking-content).
 - `TEXT_MESSAGE_CHUNK`, `TOOL_CALL_CHUNK`, and `REASONING_MESSAGE_CHUNK`: other forms of START / CONTENT / END. See [Chunk events](#chunk-events).
-- `STEP_STARTED` and `STEP_FINISHED`: `stepName` only.
+- `STEP_STARTED` and `STEP_FINISHED`: one model call. See [Model call steps](#model-call-steps).
 - `CUSTOM`: `name` and `value`. See [Custom Events](../protocol/custom-events).
 - `SUBAGENT_STARTED`, `SUBAGENT_FINISHED`, and `SUBAGENT_ERROR`: a child agent. See [Subagent events](#subagent-events).
 
@@ -233,6 +233,71 @@ Other AG-UI servers can send `TEXT_MESSAGE_CHUNK`, `TOOL_CALL_CHUNK`, or `REASON
 - A chunk of a different kind closes that stream.
 
 The client builds the same message from both forms.
+
+### Model call steps
+
+`chat()` puts each model call in an AG-UI step. A run with tools calls the model more than once, so it has more than one step. A run with `outputSchema` has a step for the structured-output call too.
+
+A run with one server tool sends the events in this order:
+
+```text
+RUN_STARTED
+STEP_STARTED          stepName "model-call-1"
+TOOL_CALL_START / ARGS / END
+STEP_FINISHED         finishReason "tool_calls"
+RUN_FINISHED          finishReason "tool_calls"
+TOOL_CALL_RESULT
+STEP_STARTED          stepName "model-call-2"
+TEXT_MESSAGE_START / CONTENT / END
+STEP_FINISHED         finishReason "stop"
+RUN_FINISHED          finishReason "stop"
+```
+
+The rules:
+
+- The stream starts with one `RUN_STARTED`, before any message event. This is also true with `outputSchema`.
+- `STEP_STARTED` comes before the first output event of a model call. A model call that fails before any output has no step.
+- `STEP_FINISHED` comes when the model call ends. Its `metadata.tanstack` has the `finishReason`, `model`, and `responseId` of that call.
+- The `RUN_FINISHED` of a subagent run does not end the step of the parent.
+- `chat()` owns the step boundaries. It drops `STEP_STARTED` and `STEP_FINISHED` events that an adapter sends.
+
+`StreamProcessor` and `useChat` end the assistant message on `STEP_FINISHED`. The text or thinking of the next model call goes into a new message.
+
+On the server, read the result of each model call:
+
+```typescript
+import { chat } from "@tanstack/ai";
+import { openaiText } from "@tanstack/ai-openai";
+
+const stream = chat({
+  adapter: openaiText("gpt-6.1-sol"),
+  messages: [{ role: "user", content: "Hello!" }],
+  threadId: "thread-1",
+});
+
+for await (const chunk of stream) {
+  if (chunk.type === "STEP_FINISHED") {
+    const tanstack = chunk.metadata?.tanstack;
+    console.log(chunk.stepName, tanstack?.finishReason, tanstack?.model);
+  }
+}
+```
+
+On the client, the same events reach `onChunk`:
+
+```typescript
+import { useChat, fetchServerSentEvents } from "@tanstack/ai-react";
+
+const { messages } = useChat({
+  connection: fetchServerSentEvents("/api/chat"),
+  threadId: "support-chat",
+  onChunk: (chunk) => {
+    if (chunk.type === "STEP_STARTED") {
+      console.log("Model call started:", chunk.stepName);
+    }
+  },
+});
+```
 
 ### Subagent events
 

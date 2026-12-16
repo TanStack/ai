@@ -256,6 +256,7 @@ When more than one middleware has `onChunk`, chunks flow through them in order. 
 | `chunk.type` | Meaning | Key fields |
 | --- | --- | --- |
 | `RUN_STARTED` / `RUN_FINISHED` / `RUN_ERROR` | Start and end of the run | `runId`, `finishReason`, `usage` (on finish, and on error when the provider billed the call), `message` (on error) |
+| `STEP_STARTED` / `STEP_FINISHED` | Start and end of one model call. See [Model call steps](../chat/stream-events#model-call-steps). | `stepName`, `metadata.tanstack` (on finish: `finishReason`, `model`, `responseId`) |
 | `TEXT_MESSAGE_START` / `TEXT_MESSAGE_CONTENT` / `TEXT_MESSAGE_END` | Assistant text | `messageId`, `delta` (content) |
 | `TOOL_CALL_START` / `TOOL_CALL_ARGS` / `TOOL_CALL_END` | Tool calls | `toolCallId`, `toolCallName`, `delta` (args), result on end |
 | `REASONING_START` / `REASONING_MESSAGE_CONTENT` / `REASONING_END` | Thinking or reasoning | `messageId`, `delta`. The signature comes on `REASONING_ENCRYPTED_VALUE` |

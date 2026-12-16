@@ -199,6 +199,8 @@ The `structured-output` part has these fields:
 
 If the parse fails, the stream emits `RUN_ERROR` in place of `RUN_FINISHED`.
 
+The stream starts with one `RUN_STARTED`. The structured-output call is a model call, so `STEP_STARTED` and `STEP_FINISHED` wrap its events. See [Model call steps](../chat/stream-events#model-call-steps).
+
 At runtime, `value` on the complete event also holds the same `messageId`. The client uses it to find the right message. This field is not on the public `StructuredOutputCompleteEvent<T>` type, but you can read it from `value` if you need it.
 
 ### Adapter coverage
