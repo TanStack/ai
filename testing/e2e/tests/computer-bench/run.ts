@@ -8,6 +8,7 @@ import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createOpenaiChat, openaiText } from '@tanstack/ai-openai'
 import { z } from 'zod'
 import { fastResolver } from './fast.ts'
+import { settle } from './settle.ts'
 import { loadTask, plans, scriptedModel, tasks } from './tasks.ts'
 import type { FastDecision } from './fast.ts'
 import type { Task } from './tasks.ts'
@@ -16,7 +17,10 @@ import type { Browser } from '@playwright/test'
 const { values } = parseArgs({
   options: {
     runs: { type: 'string', default: '4' },
-    delay: { type: 'string', default: '500' },
+    delay: { type: 'string', default: '250' },
+    wait: { type: 'string', default: 'fixed' },
+    quiet: { type: 'string', default: '150' },
+    'max-wait': { type: 'string', default: '1500' },
     'model-ms': { type: 'string', default: '0' },
     out: { type: 'string' },
     compare: { type: 'string' },
@@ -32,6 +36,15 @@ const runs = z.coerce.number().int().min(1).max(100).parse(values.runs)
 const screenshotDelay = ms.parse(values.delay)
 const modelMs = ms.parse(values['model-ms'])
 const fastMs = ms.parse(values['fast-ms'])
+// `fixed` sleeps `--delay` after each action. `adaptive` captures until the
+// frame differs from the last one the model saw and holds still for
+// `--quiet` ms, up to `--max-wait` ms.
+const wait = z.enum(['fixed', 'adaptive']).parse(values.wait)
+const adaptive = {
+  quietMs: ms.parse(values.quiet),
+  maxMs: ms.parse(values['max-wait']),
+  pollMs: 30,
+}
 const model = 'gpt-6.3-astra'
 if (values.live && (modelMs || !process.env.OPENAI_API_KEY)) {
   throw new Error(
@@ -78,22 +91,36 @@ async function run(browser: Browser, task: Task, trial: number) {
   const driver = createPlaywrightComputerDriver({ page })
   const captures: Array<{ ms: number; bytes: number }> = []
   const tools: Array<{ start: number; end: number; ok: boolean }> = []
+  // Frames sent to the model, and adaptive waits that ended with no change.
+  const frames: Array<{ waitMs: number; idle: boolean }> = []
   // The actions of each model turn.
   const batches: Array<number> = []
   const decisions: Array<FastDecision> = []
+  let seen: Uint8Array | undefined
   let turns = 0
+  async function capture(options?: { signal?: AbortSignal }) {
+    const start = performance.now()
+    const frame = await driver.screenshot(options)
+    captures.push({ ms: performance.now() - start, bytes: frame.byteLength })
+    return frame
+  }
   const computer = createComputerUse({
-    screenshotDelay,
+    screenshotDelay: wait === 'fixed' ? screenshotDelay : 0,
     driver: {
       ...driver,
       navigate: undefined,
       async screenshot(options) {
         const start = performance.now()
-        const frame = await driver.screenshot(options)
-        captures.push({
-          ms: performance.now() - start,
-          bytes: frame.byteLength,
-        })
+        const { frame, idle } =
+          wait === 'fixed'
+            ? { frame: await capture(options), idle: false }
+            : await settle(() => capture(options), {
+                ...adaptive,
+                seen,
+                signal: options?.signal,
+              })
+        seen = frame
+        frames.push({ waitMs: performance.now() - start, idle })
         return frame
       },
     },
@@ -176,6 +203,7 @@ async function run(browser: Browser, task: Task, trial: number) {
       batches,
       decisions,
       tools,
+      frames,
       captures,
     }
   } finally {
@@ -213,7 +241,9 @@ try {
   console.log({
     ...settings,
     screenshotDelay,
+    wait,
     plan,
+    ...(wait === 'adaptive' && adaptive),
     ...(values.fast && { fastMs }),
   })
   for (let i = 0; i < runs; i++) {
@@ -252,6 +282,8 @@ const results = tasks.map(({ name }) => {
     ),
     fastCalls: median(passed.map((s) => resolvedCount(s.decisions, true))),
     handedOver: median(passed.map((s) => resolvedCount(s.decisions, false))),
+    frames: median(passed.map((s) => s.frames.length)),
+    idle: median(passed.map((s) => s.frames.filter((f) => f.idle).length)),
     shots: median(passed.map((s) => s.captures.length)),
     actions: median(passed.map((s) => s.batches.reduce((a, n) => a + n, 0))),
     // Actions that ran with no new screenshot before them.
@@ -311,6 +343,8 @@ if (values.out) {
       {
         settings,
         screenshotDelay,
+        wait,
+        adaptive,
         plan,
         decider: values.fast ? { mode: 'fast', fastMs } : { mode: 'reasoning' },
         summary: results,

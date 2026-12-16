@@ -29,6 +29,9 @@ importers:
       '@faker-js/faker':
         specifier: ^10.1.0
         version: 10.1.0
+      '@modelschemas/client':
+        specifier: ^0.2.8
+        version: 0.2.8
       '@stylistic/eslint-plugin':
         specifier: ^5.10.0
         version: 5.10.0(eslint@9.39.4(jiti@2.7.0))
@@ -8141,6 +8144,9 @@ packages:
   '@modelcontextprotocol/server@2.1.0':
     resolution: {integrity: sha512-FdvwZU5N03O77Suh35JqjAqq5R1ZTEPFtwu6N4BgBq28qrQtrCnpbLL5U2pwYCuE194jAw0xnlOVmIqhfoYuUQ==}
     engines: {node: '>=20'}
+
+  '@modelschemas/client@0.2.8':
+    resolution: {integrity: sha512-OksRicYXquXq7EoimW1kIIb2thpCrh8FImVigWlElMKqfY4twix/FrCBUnzwX0v5VhS7HnUnoaIp0QBzV7dhrg==}
 
   '@monogrid/gainmap-js@3.7.3':
     resolution: {integrity: sha512-YjgdH65wZ9lQnzkVWerrR9FJR0JYhn3ahV7DJqDZVtIvR/kWv7XzFbMSIOFS/47+nWbZ5zFTRxsFhq0OX//SuA==}
@@ -25210,6 +25216,8 @@ snapshots:
     dependencies:
       '@modelcontextprotocol/core': 2.1.0
       zod: 4.6.5
+
+  '@modelschemas/client@0.2.8': {}
 
   '@monogrid/gainmap-js@3.7.3(three@0.183.2)':
     dependencies:

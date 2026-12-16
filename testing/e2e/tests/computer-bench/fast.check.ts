@@ -1,9 +1,9 @@
 // Checks the choices of the fast resolver, also the ones the bench tasks do
-// not reach. Run from testing/e2e: node --import tsx/esm tests/computer-bench/fast.check.ts
+// not reach. Run from testing/e2e: node tests/computer-bench/fast.check.ts
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { fastResolver } from './fast'
-import type { FastDecision } from './fast'
+import { fastResolver } from './fast.ts'
+import type { FastDecision } from './fast.ts'
 
 const browser = await chromium.launch()
 try {
