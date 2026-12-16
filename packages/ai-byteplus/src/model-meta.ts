@@ -66,6 +66,7 @@ const DEEPSEEK_V4_1_FLASH_261017 = {
     capabilities: ['reasoning', 'tool_calling'],
     tools: [] as const,
   },
+  reasoning: EFFORT_DISABLED_HIGH_MAX,
 } as const satisfies ModelMeta
 
 const DEEPSEEK_V4_1_FLASH_ECONOMY_261017 = {
@@ -78,6 +79,7 @@ const DEEPSEEK_V4_1_FLASH_ECONOMY_261017 = {
     capabilities: ['reasoning', 'tool_calling'],
     tools: [] as const,
   },
+  reasoning: EFFORT_DISABLED_HIGH_MAX,
 } as const satisfies ModelMeta
 
 /**
@@ -1165,6 +1167,9 @@ const BYTEPLUS_REASONING = {
   [GLM_4_7_251222.name]: GLM_4_7_251222.reasoning,
   [DEEPSEEK_V4_PRO_260425.name]: DEEPSEEK_V4_PRO_260425.reasoning,
   [DEEPSEEK_V4_FLASH_260425.name]: DEEPSEEK_V4_FLASH_260425.reasoning,
+  [DEEPSEEK_V4_1_FLASH_261017.name]: DEEPSEEK_V4_1_FLASH_261017.reasoning,
+  [DEEPSEEK_V4_1_FLASH_ECONOMY_261017.name]:
+    DEEPSEEK_V4_1_FLASH_ECONOMY_261017.reasoning,
   [DEEPSEEK_V3_2_251201.name]: DEEPSEEK_V3_2_251201.reasoning,
   [GPT_OSS_120B_250805.name]: GPT_OSS_120B_250805.reasoning,
 }
