@@ -508,6 +508,29 @@ describe('abort signal', () => {
     expect(calls).toEqual([])
   })
 
+  it('stops a batch before its next action when the signal aborts', async () => {
+    const { driver, calls } = createDriver()
+    const controller = new AbortController()
+    const click = driver.click
+    driver.click = async (...args) => {
+      await click(...args)
+      controller.abort(new Error('stop'))
+    }
+    await expect(
+      runComputerAction(
+        driver,
+        {
+          actions: [
+            { type: 'click', button: 'left', x: 1, y: 2 },
+            { type: 'type', text: 'abc' },
+          ],
+        },
+        controller.signal,
+      ),
+    ).rejects.toThrow('stop')
+    expect(calls.map(([name]) => name)).toEqual(['click'])
+  })
+
   it('returns the driver as it is without a signal', () => {
     const { driver } = createDriver()
     expect(withSignal(driver, undefined)).toBe(driver)

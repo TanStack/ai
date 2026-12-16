@@ -225,6 +225,8 @@ export function computerUse({
               newestFrames.get(ctx.threadId),
             ),
           }),
+        onBeforeToolCall: (ctx, hookCtx) =>
+          computer.middleware.onBeforeToolCall?.(ctx, hookCtx),
       } satisfies AnyChatMiddleware
       return {
         middleware: [middleware],

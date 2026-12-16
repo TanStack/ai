@@ -209,6 +209,7 @@ To keep the machine off your network, use a [sandbox driver](./drivers#linux-des
 The model clicks, double-clicks, drags, moves the mouse, scrolls, types text, and presses key combos. It can also wait.
 
 - A normal action returns a screenshot 500 ms later, so the page can settle. An OpenAI batch returns one screenshot after the last action.
+- When one model turn has several Anthropic computer calls, only the last call returns a screenshot. See [One screenshot per turn](#one-screenshot-per-turn).
 - `zoom` returns an image of one region. `cursor_position` returns the mouse position as text. Neither takes another screenshot.
 - `navigate` opens a URL, then returns a screenshot.
 
@@ -223,6 +224,37 @@ const computerUse = createComputerUse({
   screenshotDelay: 1000,
 })
 ```
+
+### One screenshot per turn
+
+Claude can send several computer calls in one turn, for example a click on a field and then the text to type. Claude picks all of these actions before it sees a screenshot. A screenshot after each call adds time and input tokens, but the model does not use it in that turn.
+
+By default, the calls of one turn share one screenshot:
+
+- The last call that takes a screenshot waits `screenshotDelay`, then returns the screenshot.
+- Each earlier call runs with no wait and returns this text:
+
+```text
+Done. The screenshot comes after the last action of this turn.
+```
+
+In the computer-use benchmark, a form with three actions in one turn takes 1.7 s. With `batchScreenshots: false`, it takes 2.7 s.
+
+This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI calls always return a screenshot, because OpenAI batches its actions in one call.
+
+The calls of a turn run with no wait between them. If your page changes after each action, for example a click that loads a new view, turn this off. Then each call waits and returns its own screenshot:
+
+```ts
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+
+const computerUse = createComputerUse({
+  driver: playwrightComputer({ startUrl: 'https://tanstack.com' }),
+  batchScreenshots: false,
+})
+```
+
+If the last call of a turn fails, the turn returns no screenshot. The model gets the error and can ask for a screenshot in the next turn.
 
 ### Order and failures
 
