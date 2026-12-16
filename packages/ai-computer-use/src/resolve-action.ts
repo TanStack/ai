@@ -146,7 +146,12 @@ function anthropicAction(action: Record<string, unknown>) {
     case 'type':
       return { action: type, text: readString(action, 'text') }
     case 'keypress':
-      return { action: 'key', text: readKeys(action).join('+') }
+      return {
+        action: 'key',
+        text: readKeys(action)
+          .map((key) => (key === ' ' ? 'space' : key === '+' ? 'plus' : key))
+          .join('+'),
+      }
     case 'scroll':
       return { action: type, coordinate: coordinate(), ...scrollOf(action) }
     case 'drag': {

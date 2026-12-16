@@ -27,6 +27,8 @@ const cases: Array<[ResolvedAction, Array<[string, ...Array<unknown>]>]> = [
   ],
   [{ type: 'type', text: 'TanStack' }, [['type', 'TanStack']]],
   [{ type: 'keypress', keys: ['CTRL', 'S'] }, [['press', ['Control', 's']]]],
+  [{ type: 'keypress', keys: [' '] }, [['press', [' ']]]],
+  [{ type: 'keypress', keys: ['+'] }, [['press', ['+']]]],
   [
     { type: 'scroll', x: 100, y: 200, scrollX: 0, scrollY: 300 },
     [['scroll', 100, 200, 0, 300]],

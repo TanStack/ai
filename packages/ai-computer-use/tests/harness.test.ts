@@ -13,6 +13,7 @@ import type { ComputerDriver } from '../src/types'
 
 const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
 const PNG_BASE64 = 'iVBORw=='
+const ZOOM_BYTES = new Uint8Array([1, 2, 3])
 const CLICK = { action: { type: 'click', x: 10, y: 20, button: 'left' } }
 const CHECK = { id: 'sc_1', code: 'malicious_instructions', message: 'Look.' }
 const BATCHED =
@@ -42,6 +43,7 @@ function createDriver() {
     keyUp: noop,
     press: noop,
     type: noop,
+    zoom: async () => ZOOM_BYTES,
   }
   return { driver, clicks }
 }
@@ -165,6 +167,33 @@ describe('computerUse', () => {
     await session.send('click')
 
     expect(frames).toEqual([undefined, PNG_BYTES])
+  })
+
+  it('gives actionResolver the full screenshot after a zoom', async () => {
+    const frames: Array<Uint8Array | undefined> = []
+    const { session } = await open(
+      [
+        { toolCalls: [{ name: 'computer', input: { action: 'screenshot' } }] },
+        {
+          toolCalls: [
+            {
+              name: 'computer',
+              input: { action: 'zoom', region: [0, 0, 10, 10] },
+            },
+          ],
+        },
+      ],
+      {
+        actionResolver: ({ frame }) => {
+          frames.push(frame)
+          return undefined
+        },
+      },
+    )
+
+    await session.send('zoom')
+
+    expect(frames).toEqual([undefined, PNG_BYTES, PNG_BYTES])
   })
 
   it('asks before a call with safety checks, and runs it after a yes', async () => {

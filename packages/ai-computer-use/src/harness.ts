@@ -94,6 +94,9 @@ export function keepNewestScreenshots(
 /** A stored screenshot: its media id and its PNG bytes. */
 type StoredFrame = { id: string; bytes: Uint8Array }
 
+/** A cached screenshot with its capture-order token. */
+type CachedFrame = StoredFrame & { seq: number }
+
 /** The most threads whose newest screenshot the resolver cache keeps. */
 const MAX_FRAME_THREADS = 50
 
@@ -199,8 +202,11 @@ export function computerUse({
       // newest screenshot of each thread for the action resolver. Only with a
       // resolver, and for 50 threads at most. A thread that falls out gets
       // `frame: undefined`. Read the store instead if the harness adds that.
-      const newestFrames = new Map<string, StoredFrame>()
-      function keepFrame(threadId: string, frame: StoredFrame) {
+      const newestFrames = new Map<string, CachedFrame>()
+      let nextCapture = 0
+      function keepFrame(threadId: string, frame: CachedFrame) {
+        const current = newestFrames.get(threadId)
+        if (current !== undefined && current.seq >= frame.seq) return
         newestFrames.delete(threadId)
         newestFrames.set(threadId, frame)
         const oldest = newestFrames.keys().next()
@@ -274,9 +280,17 @@ export function computerUse({
                 isRecord(context) && typeof context.threadId === 'string'
                   ? context.threadId
                   : undefined
+              const seq = ++nextCapture
+              const isZoomCrop =
+                tool.name === 'computer' &&
+                isRecord(checked) &&
+                checked.action === 'zoom'
               const onStored =
-                options.actionResolver && threadId !== undefined
-                  ? (frame: StoredFrame) => keepFrame(threadId, frame)
+                options.actionResolver &&
+                threadId !== undefined &&
+                !isZoomCrop
+                  ? (frame: StoredFrame) =>
+                      keepFrame(threadId, { ...frame, seq })
                   : undefined
               return storeImages(result, ctx.session.putMedia, onStored)
             }
