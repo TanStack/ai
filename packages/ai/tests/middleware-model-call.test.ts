@@ -121,7 +121,9 @@ describe('onBeforeModelCall', () => {
     })
 
     const chunks = await run.chunks
-    const start = chunks.find((chunk) => chunk.type === EventType.TOOL_CALL_START)
+    const start = chunks.find(
+      (chunk) => chunk.type === EventType.TOOL_CALL_START,
+    )
     expect(start?.type).toBe(EventType.TOOL_CALL_START)
     if (start?.type !== EventType.TOOL_CALL_START) return
     const assistant = run.calls[0]!.messages.find(

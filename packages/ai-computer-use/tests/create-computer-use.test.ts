@@ -1480,7 +1480,10 @@ describe('createComputerUse actionResolver', () => {
   it('skips zoom crops and images from other tools', async () => {
     const { resolver, frames } = resolverOf(undefined)
     const computer = setup({ actionResolver: resolver })
-    const zoom = toolCall('call_zoom', { action: 'zoom', region: [0, 0, 10, 10] })
+    const zoom = toolCall('call_zoom', {
+      action: 'zoom',
+      region: [0, 0, 10, 10],
+    })
     const other = toolCall('call_other', {}, 'search')
 
     await modelCall(computer, [
