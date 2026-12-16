@@ -44,16 +44,33 @@ const client = createModelschemasClient({ baseUrl: "https://modelschemas.com" })
 // Keep each rate card for one hour.
 const cards = new Map<string, { at: number; card: Promise<RateCard | undefined> }>();
 
+// modelschemas answers a model it does not know with the code `unknown_model`.
+function isUnknownModel(error: unknown) {
+  return (
+    typeof error === "object" && error !== null && "error" in error &&
+    typeof error.error === "object" && error.error !== null &&
+    "code" in error.error && error.error.code === "unknown_model"
+  );
+}
+
+async function fetchRateCard(provider: string, modelId: string) {
+  const { data, error } = await getModel({ client, path: { provider, modelId } });
+  if (isUnknownModel(error)) return undefined;
+  // A rate limit, a server error, or a network error is not "no price".
+  if (data === undefined) throw new Error("modelschemas request failed", { cause: error });
+  // A model with no rate card, or only a price summary, fails the check.
+  const parsed = rateCardSchema.safeParse(data.pricing);
+  return parsed.success ? parsed.data : undefined;
+}
+
 function rateCard(provider: string, modelId: string) {
   const key = `${provider}/${modelId}`;
   const hit = cards.get(key);
   if (hit && Date.now() - hit.at < 60 * 60 * 1000) return hit.card;
-  // A model with no rate card, or only a price summary, fails the check.
-  const card = getModel({ client, path: { provider, modelId } }).then(({ data }) => {
-    const parsed = rateCardSchema.safeParse(data?.pricing);
-    return parsed.success ? parsed.data : undefined;
-  });
+  const card = fetchRateCard(provider, modelId);
   cards.set(key, { at: Date.now(), card });
+  // Do not keep a failed request. The next call tries again.
+  card.catch(() => cards.delete(key));
   return card;
 }
 
@@ -78,15 +95,18 @@ function cardUsage(usage: TokenUsage) {
 const costLog: ChatMiddleware = {
   name: "cost-log",
   onUsage: async (ctx, usage) => {
-    const card = await rateCard("anthropic", ctx.model);
-    if (!card) return console.log(`${ctx.model}: no price on modelschemas`);
     try {
+      const card = await rateCard("anthropic", ctx.model);
+      if (!card) return console.log(`${ctx.model}: no price on modelschemas`);
       const { amount, currency } = evaluateCard(card, { usage: cardUsage(usage) });
       const price = new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 6 });
       console.log(`${ctx.model}: ${price.format(amount)}`);
     } catch (error) {
-      if (!(error instanceof RateCardError)) throw error;
-      console.log(`${ctx.model}: price not known (${error.message})`);
+      if (error instanceof RateCardError) {
+        return console.log(`${ctx.model}: price not known (${error.message})`);
+      }
+      // An error thrown from onUsage stops the chat. Log it instead.
+      console.error(`${ctx.model}: price lookup failed`, error);
     }
   },
 };
@@ -106,6 +126,7 @@ The log shows the cost of each model call, for example `claude-sonnet-5-5: $0.01
 The rate card does not guess:
 
 - `rateCardSchema.safeParse` fails when modelschemas has no rate card for the model.
+- `fetchRateCard` throws when the request fails, for example on a rate limit. A failed request is not cached.
 - `evaluateCard` throws `RateCardError` when the call used tokens that the card has no price for.
 - `currency` is the card's own currency, for example `USD` or `CNY`. Do not add amounts in two currencies.
 
@@ -122,11 +143,12 @@ import { rateCardSchema } from "@modelschemas/rate-card/schema";
 
 const client = createModelschemasClient({ baseUrl: "https://modelschemas.com" });
 
-const { data } = await getModel({
+const { data, error } = await getModel({
   client,
   path: { provider: "fal", modelId: "alibaba/qwen-image-3/edit" },
 });
-const parsed = rateCardSchema.safeParse(data?.pricing);
+if (data === undefined) throw new Error("modelschemas request failed", { cause: error });
+const parsed = rateCardSchema.safeParse(data.pricing);
 if (parsed.success) {
   const { amount, currency } = evaluateCard(parsed.data, {
     request: { num_images: 2 },
