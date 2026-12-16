@@ -36,6 +36,8 @@ Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, 
 
 The default run uses a scripted OpenAI response for each turn. It reads the green button from the latest screenshot. Use `--model-ms 200` to simulate a delay per turn.
 
+Add `--fast` to pass a local double of a fast vision model as the `actionResolver` of `createComputerUse`. It reads only the screenshots and the prompt. It takes the first screenshot, clicks a single green button after a new frame agrees, and waits while no button shows. It gives every other turn to the scripted model. `--fast-ms 30` sets its simulated delay. The tables show the calls of each path and an estimate of the model delay at which the resolver saves time.
+
 **Live runs cost money.** With `OPENAI_API_KEY` set, `--live` sends the task and screenshots to OpenAI. The page stays offline in both modes.
 
 The table shows medians for successful trials. `reactionMs` starts when the page adds the buttons and ends at the click. `toolMs` includes the screenshot delay and capture time. `nonToolMs` includes the model and chat loop. A failed task sets a nonzero exit code. If both runs pass every trial for a task, a negative `deltaMs` shows how much time you saved.

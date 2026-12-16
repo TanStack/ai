@@ -87,34 +87,45 @@ async function greenButton(page: Page, image: string) {
   }, image)
 }
 
-// A repeatable Responses endpoint. Each baseline call asks for one action.
+type Action = Record<string, unknown>
+
+// The reasoning double. It reads its step from the conversation, so it gives
+// the baseline answers and also works after an action resolver took turns.
+async function reason(page: Page, task: Task, items: Array<any>) {
+  const done: Array<Action> = items.flatMap((item) =>
+    item.type === 'computer_call' ? (item.actions ?? [item.action]) : [],
+  )
+  if (!done.length) return { type: 'screenshot' }
+  const image = items.at(-1)?.output?.image_url
+  if (typeof image !== 'string') throw new Error('Missing screenshot')
+  if (task.name === 'form') {
+    const form = [click(120), { type: 'type', text: 'TanStack' }, click(320)]
+    return form[done.filter((a) => a.type !== 'screenshot').length]
+  }
+  const clicks = done.filter((a) => a.type === 'click').length
+  if (clicks === 0) return click(120)
+  if (clicks > 1) return undefined
+  const x = await greenButton(page, image)
+  return x === null ? { type: 'screenshot' } : click(x)
+}
+
+// A repeatable Responses endpoint. Each call asks for one action. `calls`
+// gets the time of each reasoning call.
 export function scriptedModel(
   page: Page,
   task: Task,
   modelMs: number,
+  calls: Array<number> = [],
 ): typeof fetch {
   let turn = 0
-  const form = [click(120), { type: 'type', text: 'TanStack' }, click(320)]
-  let selected = false
   return async (input, init) => {
     const request = new Request(input, init)
     const { input: items } = await request.json()
     const id = String(++turn)
+    const start = performance.now()
     if (modelMs) await sleep(modelMs, undefined, { signal: request.signal })
-    const shot = { type: 'screenshot' }
-    async function next() {
-      if (turn === 1) return shot
-      const image = items.at(-1)?.output?.image_url
-      if (typeof image !== 'string') throw new Error('Missing screenshot')
-      if (task.name === 'form') return form.shift()
-      if (turn === 2) return click(120)
-      if (selected) return undefined
-      const x = await greenButton(page, image)
-      if (x === null) return shot
-      selected = true
-      return click(x)
-    }
-    const action = await next()
+    const action = await reason(page, task, items)
+    calls.push(performance.now() - start)
     const output = action
       ? {
           type: 'computer_call',

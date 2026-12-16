@@ -22,6 +22,7 @@ import { OPENAI_ANSWER, openaiStream, sse } from './computer-stream'
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test'
 import type { ModelMessage, StreamChunk } from '@tanstack/ai'
 import type { RobotLike } from '@tanstack/ai-computer-local'
+import type { ActionResolver } from '@tanstack/ai-computer-use'
 
 /**
  * Computer use from end to end. A real Playwright page is the computer.
@@ -163,11 +164,26 @@ async function centerOf(locator: Locator) {
   }
 }
 
-function computerUseFor(page: Page) {
+function computerUseFor(page: Page, actionResolver?: ActionResolver) {
   return createComputerUse({
     driver: createPlaywrightComputerDriver({ page }),
     screenshotDelay: 0,
+    actionResolver,
   })
+}
+
+/**
+ * A resolver that takes the first screenshot, then clicks `target` once, then
+ * gives every turn to the model.
+ */
+function clickOnce(target: { x: number; y: number }): ActionResolver {
+  let clicked = false
+  return ({ frame }) => {
+    if (!frame) return { type: 'screenshot' }
+    if (clicked) return undefined
+    clicked = true
+    return { type: 'click', ...target }
+  }
 }
 
 /**
@@ -781,6 +797,89 @@ test.describe('computer use with localComputer', () => {
     expect(screenshotSize(model.bodies[1])).toEqual({
       width: 1280,
       height: 800,
+    })
+  })
+})
+
+test.describe('computer use with an action resolver', () => {
+  test('openai: the resolver clicks, then the model checks the page', async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    const computerUse = computerUseFor(page, clickOnce(button))
+    const model = mockModel([openaiStream('resp_review', [OPENAI_ANSWER])])
+
+    await drain(
+      chat({
+        adapter: createOpenaiChat('gpt-6.1-sol', 'sk-e2e-dummy', {
+          fetch: model.fetch,
+        }),
+        messages: [USER_MESSAGE],
+        threadId: 'thread-resolver-openai',
+        tools: computerUse.tools,
+        middleware: [computerUse.middleware],
+        interrupts: [computerUse.interrupt],
+      }),
+    )
+
+    await expect(page.locator('#status')).toHaveText('clicked')
+    // The model is called once, for the review turn. Its request has both
+    // resolved calls, as OpenAI computer calls with `cu` item ids.
+    expect(model.bodies).toHaveLength(1)
+    expect(model.bodies[0]).toMatchObject({
+      input: expect.arrayContaining([
+        expect.objectContaining({
+          type: 'computer_call',
+          id: expect.stringMatching(/^cu_/),
+          actions: [{ type: 'screenshot' }],
+        }),
+        expect.objectContaining({
+          type: 'computer_call',
+          id: expect.stringMatching(/^cu_/),
+          actions: [{ type: 'click', button: 'left', ...button }],
+        }),
+      ]),
+    })
+  })
+
+  test('anthropic: the resolver clicks, then the model checks the page', async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    const computerUse = computerUseFor(page, clickOnce(button))
+    const model = mockModel([
+      anthropicStream([ANTHROPIC_START, ...anthropicEnd('end_turn')]),
+    ])
+
+    await drain(
+      chat({
+        adapter: createAnthropicChat('claude-opus-5-5', 'sk-ant-e2e-dummy', {
+          fetch: model.fetch,
+        }),
+        messages: [USER_MESSAGE],
+        threadId: 'thread-resolver-anthropic',
+        tools: computerUse.tools,
+        middleware: [computerUse.middleware],
+        interrupts: [computerUse.interrupt],
+      }),
+    )
+
+    await expect(page.locator('#status')).toHaveText('clicked')
+    expect(model.bodies).toHaveLength(1)
+    expect(model.bodies[0]).toMatchObject({
+      messages: expect.arrayContaining([
+        expect.objectContaining({
+          role: 'assistant',
+          content: expect.arrayContaining([
+            expect.objectContaining({
+              type: 'tool_use',
+              name: 'left_click',
+              toolset_name: 'computer',
+              input: { coordinate: [button.x, button.y] },
+            }),
+          ]),
+        }),
+      ]),
     })
   })
 })

@@ -6,7 +6,9 @@ import { createPlaywrightComputerDriver } from '@tanstack/ai-computer-playwright
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { createOpenaiChat, openaiText } from '@tanstack/ai-openai'
 import { z } from 'zod'
+import { fastResolver } from './fast'
 import { loadTask, scriptedModel, tasks } from './tasks'
+import type { FastDecision } from './fast'
 import type { Task } from './tasks'
 import type { Browser } from '@playwright/test'
 
@@ -19,12 +21,15 @@ const { values } = parseArgs({
     compare: { type: 'string' },
     headed: { type: 'boolean', default: false },
     live: { type: 'boolean', default: false },
+    fast: { type: 'boolean', default: false },
+    'fast-ms': { type: 'string', default: '30' },
   },
 })
 const ms = z.coerce.number().int().min(0).max(10000)
 const runs = z.coerce.number().int().min(1).max(100).parse(values.runs)
 const screenshotDelay = ms.parse(values.delay)
 const modelMs = ms.parse(values['model-ms'])
+const fastMs = ms.parse(values['fast-ms'])
 const model = 'gpt-6.3-astra'
 if (values.live && (modelMs || !process.env.OPENAI_API_KEY)) {
   throw new Error(
@@ -40,6 +45,8 @@ async function run(browser: Browser, task: Task, trial: number) {
   const driver = createPlaywrightComputerDriver({ page })
   const captures: Array<{ ms: number; bytes: number }> = []
   const tools: Array<{ ms: number; ok: boolean }> = []
+  const reasoningCalls: Array<number> = []
+  const decisions: Array<FastDecision> = []
   let turns = 0
   const computer = createComputerUse({
     screenshotDelay,
@@ -56,13 +63,16 @@ async function run(browser: Browser, task: Task, trial: number) {
         return frame
       },
     },
+    actionResolver: values.fast
+      ? fastResolver({ page, prompt: task.prompt, fastMs, decisions })
+      : undefined,
   })
   try {
     await loadTask(page, task, trial)
     const adapter = values.live
       ? openaiText(model)
       : createOpenaiChat(model, 'scripted', {
-          fetch: scriptedModel(page, task, modelMs),
+          fetch: scriptedModel(page, task, modelMs, reasoningCalls),
         })
     const start = performance.now()
     let error: string | undefined
@@ -121,6 +131,8 @@ async function run(browser: Browser, task: Task, trial: number) {
       reactionMs,
       nonToolMs: totalMs - tools.reduce((sum, t) => sum + t.ms, 0),
       turns,
+      reasoningCalls,
+      decisions,
       tools,
       captures,
     }
@@ -156,7 +168,11 @@ try {
     }
     before = summary.array().parse(report.summary)
   }
-  console.log({ ...settings, screenshotDelay })
+  console.log({
+    ...settings,
+    screenshotDelay,
+    ...(values.fast && { fastMs }),
+  })
   for (let i = 0; i < runs; i++) {
     for (const task of tasks) samples.push(await run(browser, task, i))
   }
@@ -173,6 +189,8 @@ function median(numbers: Array<number>) {
   )
 }
 
+const resolvedCount = (decisions: Array<FastDecision>, resolved: boolean) =>
+  decisions.filter((d) => d.resolved === resolved).length
 const results = tasks.map(({ name }) => {
   const passed = samples.filter((s) => s.task === name && s.ok)
   const previous = before.find((r) => r.task === name)
@@ -185,6 +203,9 @@ const results = tasks.map(({ name }) => {
     reactionMs: median(passed.flatMap((s) => s.reactionMs ?? [])),
     nonToolMs: median(passed.map((s) => s.nonToolMs)),
     turns: median(passed.map((s) => s.turns)),
+    reasoningCalls: median(passed.map((s) => s.reasoningCalls.length)),
+    fastCalls: median(passed.map((s) => resolvedCount(s.decisions, true))),
+    handedOver: median(passed.map((s) => resolvedCount(s.decisions, false))),
     shots: median(passed.map((s) => s.captures.length)),
     captureMs: median(
       passed.map((s) => s.captures.reduce((sum, c) => sum + c.ms, 0)),
@@ -203,11 +224,44 @@ const results = tasks.map(({ name }) => {
   }
 })
 console.table(results)
+
+// An estimate, not a measurement: each fast answer saves one reasoning call
+// and costs the time measured in the fast model. Polling and frame timing can
+// differ between runs, and this table leaves them out.
+const breakEven = values.fast
+  ? tasks.map(({ name }) => {
+      const passed = samples.filter((s) => s.task === name && s.ok)
+      const hits = median(passed.map((s) => resolvedCount(s.decisions, true)))
+      const costMs = median(
+        passed.map((s) => s.decisions.reduce((sum, d) => sum + d.ms, 0)),
+      )
+      if (!hits || costMs === null)
+        return { task: name, breakEvenModelMs: null }
+      const savedMs = (reasoningMs: number) => hits * reasoningMs - costMs
+      return {
+        task: name,
+        fastCostMs: costMs,
+        breakEvenModelMs: Math.round(costMs / hits),
+        savedAt50: savedMs(50),
+        savedAt200: savedMs(200),
+        savedAt1000: savedMs(1000),
+        savedAt3000: savedMs(3000),
+      }
+    })
+  : undefined
+if (breakEven) console.table(breakEven)
 if (values.out) {
   writeFileSync(
     values.out,
     JSON.stringify(
-      { settings, screenshotDelay, summary: results, samples },
+      {
+        settings,
+        screenshotDelay,
+        decider: values.fast ? { mode: 'fast', fastMs } : { mode: 'reasoning' },
+        summary: results,
+        breakEven,
+        samples,
+      },
       null,
       2,
     ) + '\n',
