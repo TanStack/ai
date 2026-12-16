@@ -233,7 +233,7 @@ class WindowsControl
                 { "id", id }, { "role", role }, { "name", name },
                 { "focused", focused }, { "actions", actions }
             };
-            if (selected.HasValue) result.Add("selected", selected.Value);
+            if (selected.HasValue || role == "CheckBox") result.Add("selected", selected);
             if (readText && value != null) result.Add("value", value);
             return result;
         }
@@ -298,9 +298,13 @@ class WindowsControl
         {
             if (!item.TryGetCurrentPattern(TogglePattern.Pattern, out pattern)) return null;
             var state = ((TogglePattern)pattern).Current.ToggleState;
-            if (state == ToggleState.Indeterminate) return null;
-            target.selected = state == ToggleState.On;
-            target.actions.Add("select");
+            // A toggle can leave a three-state checkbox mixed. Report it
+            // without offering another write or retrying the first one.
+            if (state != ToggleState.Indeterminate)
+            {
+                target.selected = state == ToggleState.On;
+                target.actions.Add("select");
+            }
         }
         else if (type == ControlType.RadioButton)
         {
@@ -426,7 +430,8 @@ class WindowsControl
         var match = Controls().Single(item => item.Cached.ControlType.ProgrammaticName == "ControlType." + scope.role
             && item.Current.Name == scope.name);
         var target = Read(match);
-        Require(target != null && target.name == scope.name);
+        Require(target != null && target.name == scope.name
+            && (target.role != "CheckBox" || target.selected.HasValue));
         return CheckPoint(target, scope.width, scope.height);
     }
 

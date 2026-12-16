@@ -301,6 +301,20 @@ it('reads split UTF-8 replies and requires a new observation after a selection',
   expect(helpers[0]?.kill).toHaveBeenCalledOnce()
 })
 
+it('accepts a mixed state only on a read-only checkbox', async () => {
+  const mixed = { ...field, role: 'CheckBox', selected: null, actions: [] }
+  answer(
+    [mixed],
+    [{ ...mixed, actions: ['select'] }],
+    [{ ...mixed, role: 'RadioButton' }],
+  )
+  const session = windowsControls(target)
+  expect(await session.observe()).toEqual([mixed])
+  session.close()
+  expect(await windowsControls(target).observe()).toBeUndefined()
+  expect(await windowsControls(target).observe()).toBeUndefined()
+})
+
 it('never sends unsupported input to the helper', async () => {
   const session = await activeSession()
   expect(

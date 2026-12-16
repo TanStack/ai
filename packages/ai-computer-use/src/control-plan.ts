@@ -34,7 +34,8 @@ export interface ComputerControl {
   readonly name: string
   readonly actions: ReadonlyArray<ControlAction['type']>
   readonly focused: boolean
-  readonly selected?: boolean
+  /** A mixed checkbox has a null state and offers no select action. */
+  readonly selected?: boolean | null
   readonly value?: string
 }
 

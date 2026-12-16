@@ -190,8 +190,11 @@ After any action, the runner needs your permission to continue with Terra. Only 
 Match the exact role and accessible name in the current observation. Require one match. Use only actions in its `actions` list. IDs belong to one session.
 
 - For a `Button` or `Hyperlink`, use `press`. Check the expected change in the app.
-- For a `CheckBox` or `RadioButton`, use `select`. Check `selected` on the same ID.
+- For a `CheckBox`, use `select` with `selected: true` or `selected: false`. Check `selected` on the same ID.
+- For a `RadioButton`, use `select` with `selected: true`. Check `selected` on the same ID. To clear that choice, select another button in the group.
 - For an `Edit` field, use `focus` or `fill`. A fill replaces the field value. To check the value yourself, enable `readText` only for a trusted window.
+
+A mixed checkbox has `selected: null` and offers no actions. If a toggle leaves the box in this state, `runPlan` stops with `changed`. Open a new session to check the result. The helper never toggles the box twice for one action.
 
 Windows controls do not offer `insert` or `confirm`. If a check fails, stop. Do not repeat the write. The first attempt can change the app even when the check fails.
 
@@ -267,7 +270,7 @@ For a known sequence, return an array from `plan(controls)`. Use an exact, uniqu
 | Action | Effect |
 | --- | --- |
 | `press` | Press a button. |
-| `select` | Set a checkbox or radio button to the requested state. |
+| `select` | Set a checkbox or select a radio button. On Windows, you cannot clear a radio button directly. |
 | `focus` | Move focus to a field. |
 | `fill` or `insert` | Replace the field value or add text at the selection. |
 | `confirm` | Submit a focused field that supports this action. |

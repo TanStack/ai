@@ -110,7 +110,13 @@ export async function fillForm(pid: number, url: string, signal: AbortSignal) {
           current.name === button.name),
       verify: async (list) => {
         // Chrome can publish the output after Invoke returns. Only repeat reads.
-        for (let i = 0; i < 15; i++) {
+        for (let i = 0; i <= 15; i++) {
+          if (i > 0) {
+            await delay(100, undefined, { signal })
+            const next = await controls.observe(signal)
+            if (!next) return false
+            list = next
+          }
           if (
             list.some(
               (c) => c.role === 'Text' && c.value === 'Draft saved locally',
@@ -121,10 +127,6 @@ export async function fillForm(pid: number, url: string, signal: AbortSignal) {
               list.some((c) => c.id === checkbox.id && c.selected)
             )
           }
-          await delay(100, undefined, { signal })
-          const next = await controls.observe(signal)
-          if (!next) return false
-          list = next
         }
         return false
       },

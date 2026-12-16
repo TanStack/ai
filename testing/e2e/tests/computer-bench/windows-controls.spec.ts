@@ -38,19 +38,26 @@ test('Windows controls stay in the chosen document and refuse stale targets', as
     await page.bringToFront()
     await page.waitForFunction(() => document.hasFocus())
     const target = await fillForm(pid, page.url(), AbortSignal.timeout(30000))
-    await expect(page.getByRole('textbox')).toHaveValue('Draft')
+    const titleField = page.getByRole('textbox', { name: 'Title', exact: true })
+    await expect(titleField).toHaveValue('Draft')
     await expect(page.getByRole('checkbox', { name: 'Reviewed' })).toBeChecked()
     await expect(page.locator('output')).toHaveText('Draft saved locally')
     await expect(page.getByRole('checkbox', { name: 'Duplicate' })).toHaveCount(
       2,
     )
+    const checkboxLookup = {
+      ...target,
+      role: 'CheckBox',
+      name: 'Duplicate',
+      display: localComputer().display,
+    } as const
+    expect(await findWindowsControl(checkboxLookup)).toBeUndefined()
+    await page
+      .locator('#mixed')
+      .evaluate((box) => box.setAttribute('aria-label', 'Mixed'))
+    await expect.poll(() => findWindowsControl(checkboxLookup)).toBeDefined()
     expect(
-      await findWindowsControl({
-        ...target,
-        role: 'CheckBox',
-        name: 'Duplicate',
-        display: localComputer().display,
-      }),
+      await findWindowsControl({ ...checkboxLookup, name: 'Mixed' }),
     ).toBeUndefined()
 
     const wrong = windowsControls({ ...target, url: page.url() + '#wrong' })
@@ -70,26 +77,55 @@ test('Windows controls stay in the chosen document and refuse stale targets', as
       ).toBe(false)
       expect(summary.map((c) => c.name)).not.toContain('Unavailable')
 
+      // A three-state checkbox can go from checked to mixed in one click.
+      const reviewed = summary.find(
+        (c) => c.role === 'CheckBox' && c.name === 'Reviewed',
+      )
+      assert.ok(reviewed && reviewed.selected === true)
+      const checkbox = page.locator('#check')
+      await checkbox.evaluate((box: HTMLInputElement) => {
+        let clicks = 0
+        box.onclick = () => {
+          box.indeterminate = true
+          box.dataset.clicks = String(++clicks)
+        }
+      })
+      expect(
+        await hidden.perform({
+          type: 'select',
+          id: reviewed.id,
+          selected: false,
+        }),
+      ).toBe(false)
+      await expect(checkbox).toHaveAttribute('data-clicks', '1')
+
       const visible = await editor.observe()
       assert.ok(visible)
+      expect(visible).toContainEqual(
+        expect.objectContaining({
+          role: 'CheckBox',
+          name: 'Reviewed',
+          selected: null,
+          actions: [],
+        }),
+      )
       expect(JSON.stringify(visible)).not.toMatch(
         /Secret|hidden-password|private-destination/,
       )
       const field = visible.find((c) => c.role === 'Edit' && c.name === 'Title')
       assert.ok(field)
-      await page
-        .getByRole('textbox')
-        .evaluate((input) => input.replaceWith(input.cloneNode(true)))
+      await titleField.evaluate((input) =>
+        input.replaceWith(input.cloneNode(true)),
+      )
       expect(
         await editor.perform({ type: 'fill', id: field.id, text: 'Overwrite' }),
       ).toBe(false)
-      await expect(page.getByRole('textbox')).toHaveValue('Draft')
+      await expect(titleField).toHaveValue('Draft')
       await expect(page.getByLabel('Secret')).toHaveValue('hidden-password')
 
       // Attach the handler to the replacement. The clone lost the original handler.
-      const title = page.getByRole('textbox', { name: 'Title', exact: true })
-      await expect(title).toHaveAttribute('id', 'titleField')
-      await title.evaluate((input) => {
+      await expect(titleField).toHaveAttribute('id', 'titleField')
+      await titleField.evaluate((input) => {
         let edits = 0
         input.addEventListener('input', () => {
           input.id = 'renamedTitle'
@@ -107,9 +143,9 @@ test('Windows controls stay in the chosen document and refuse stale targets', as
           text: 'Updated',
         }),
       ).toBe(false)
-      await expect(title).toHaveAttribute('id', 'renamedTitle')
-      await expect(title).toHaveValue('Updated')
-      await expect(title).toHaveAttribute('data-edits', '1')
+      await expect(titleField).toHaveAttribute('id', 'renamedTitle')
+      await expect(titleField).toHaveValue('Updated')
+      await expect(titleField).toHaveAttribute('data-edits', '1')
       expect(await renamed.observe()).toBeUndefined()
 
       const link = (await links.observe())?.find(

@@ -308,8 +308,10 @@ function validControls(
     )
       return false
     if (role === 'CheckBox' || role === 'RadioButton') {
+      if (!('selected' in row)) return false
+      if (row.selected === null)
+        return role === 'CheckBox' && actions.length === 0
       return (
-        'selected' in row &&
         typeof row.selected === 'boolean' &&
         actions.every((a) => a === 'select')
       )
