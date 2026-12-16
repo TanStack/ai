@@ -115,18 +115,12 @@ async function centerOf(locator: Locator) {
 
 function computerUseFor(
   page: Page,
-  options?:
-    | ActionResolver
-    | { actionResolver?: ActionResolver; batchScreenshots?: boolean },
+  options: { batchScreenshots?: boolean; actionResolver?: ActionResolver } = {},
 ) {
-  const resolved =
-    typeof options === 'function'
-      ? { actionResolver: options }
-      : (options ?? {})
   return createComputerUse({
     driver: createPlaywrightComputerDriver({ page }),
     screenshotDelay: 0,
-    ...resolved,
+    ...options,
   })
 }
 
@@ -805,7 +799,9 @@ test.describe('computer use with an action resolver', () => {
     page,
   }) => {
     const { button } = await openForm(page)
-    const computerUse = computerUseFor(page, clickOnce(button))
+    const computerUse = computerUseFor(page, {
+      actionResolver: clickOnce(button),
+    })
     const model = mockModel([openaiStream('resp_review', [OPENAI_ANSWER])])
 
     await drain(
@@ -845,7 +841,9 @@ test.describe('computer use with an action resolver', () => {
     page,
   }) => {
     const { button } = await openForm(page)
-    const computerUse = computerUseFor(page, clickOnce(button))
+    const computerUse = computerUseFor(page, {
+      actionResolver: clickOnce(button),
+    })
     const model = mockModel([
       anthropicStream([ANTHROPIC_START, ...anthropicEnd('end_turn')]),
     ])

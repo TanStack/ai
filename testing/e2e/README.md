@@ -36,14 +36,14 @@ Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, 
 
 The default run uses a scripted OpenAI response for each turn. It reads the green button from the latest screenshot. Use `--model-ms 200` to simulate a delay per turn.
 
-Add `--fast` to pass a local double of a fast vision model as the `actionResolver` of `createComputerUse`. It reads only the screenshots and the prompt. It takes the first screenshot, clicks a single green button after a new frame agrees, and waits while no button shows. It gives every other turn to the scripted model. `--fast-ms 30` sets its simulated delay. The tables show the calls of each path and an estimate of the model delay at which the resolver saves time.
-
 The default script sends one action per turn. Use `--plan` to group the form actions in one turn:
 
 - `--plan actions` sends one OpenAI `actions` array.
 - `--plan calls` sends separate Anthropic computer toolset calls.
 
 The click on Start stays alone, because the script cannot predict when the buttons appear. The next turn reads a new screenshot. These are scripted predictions, not model behavior, so `--plan` works only without `--live`. `actions` counts the actions in each task. `predicted` counts the actions that ran with no new screenshot before them.
+
+Add `--fast` to pass a local double of a fast vision model as the `actionResolver` of `createComputerUse`. It reads only the screenshots and the prompt. It takes the first screenshot, clicks a single green button after a new frame agrees, and waits while no button shows. It gives every other turn to the scripted model. `--fast-ms 30` sets its simulated delay. The tables show the calls of each path and an estimate of the model delay at which the resolver saves time.
 
 **Live runs cost money.** With `OPENAI_API_KEY` set, `--live` sends the task and screenshots to OpenAI. The page stays offline in both modes.
 

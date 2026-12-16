@@ -22,9 +22,9 @@ const { values } = parseArgs({
     compare: { type: 'string' },
     headed: { type: 'boolean', default: false },
     live: { type: 'boolean', default: false },
+    plan: { type: 'string', default: 'single' },
     fast: { type: 'boolean', default: false },
     'fast-ms': { type: 'string', default: '30' },
-    plan: { type: 'string', default: 'single' },
   },
 })
 const ms = z.coerce.number().int().min(0).max(10000)
@@ -78,10 +78,10 @@ async function run(browser: Browser, task: Task, trial: number) {
   const driver = createPlaywrightComputerDriver({ page })
   const captures: Array<{ ms: number; bytes: number }> = []
   const tools: Array<{ start: number; end: number; ok: boolean }> = []
-  const reasoningCalls: Array<number> = []
-  const decisions: Array<FastDecision> = []
   // The actions of each model turn.
   const batches: Array<number> = []
+  const reasoningCalls: Array<number> = []
+  const decisions: Array<FastDecision> = []
   let turns = 0
   const computer = createComputerUse({
     screenshotDelay,
@@ -180,9 +180,9 @@ async function run(browser: Browser, task: Task, trial: number) {
       reactionMs,
       nonToolMs: totalMs - busyMs(tools),
       turns,
+      batches,
       reasoningCalls,
       decisions,
-      batches,
       tools,
       captures,
     }
