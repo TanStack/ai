@@ -187,7 +187,8 @@ function batchedResult(toolUseId: string) {
   return expect.objectContaining({
     type: 'tool_result',
     tool_use_id: toolUseId,
-    content: 'Done. The screenshot comes after the last action of this turn.',
+    content:
+      'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.',
   })
 }
 
