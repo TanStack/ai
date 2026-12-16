@@ -388,6 +388,8 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     expect(chunks.at(-1)).toMatchObject({
       code: 'incomplete-stream',
       message: 'Ollama stream ended before a done chunk',
+      runId: (chunks[0] as { runId?: string }).runId,
+      threadId: 'thread-1',
     })
   })
 

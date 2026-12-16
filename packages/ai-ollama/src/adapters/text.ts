@@ -287,6 +287,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const mappedOptions = this.mapCommonOptionsToOllama(options)
     const { logger } = options
     const source = { provider: 'ollama', api: this.api, model: options.model }
+    const runId = options.runId ?? generateId('run')
     try {
       logger.request(
         `activity=chat provider=ollama model=${this.model} messages=${options.messages.length} tools=${options.tools?.length ?? 0} stream=true`,
@@ -307,6 +308,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         for await (const chunk of this.processOllamaStreamChunks(
           response,
           options,
+          runId,
           logger,
         )) {
           yield {
@@ -341,6 +343,8 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       yield {
         type: EventType.RUN_ERROR,
         metadata: { tanstack: { source } },
+        runId,
+        threadId: options.threadId,
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
@@ -427,13 +431,13 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private async *processOllamaStreamChunks(
     stream: AbortableAsyncIterator<ChatResponse>,
     options: TextOptions,
+    runId: string,
     logger: InternalLogger,
   ): AsyncIterable<AdapterYieldChunk> {
     let accumulatedContent = ''
     const toolCallsEmitted = new Set<string>()
 
     // AG-UI lifecycle tracking
-    const runId = options.runId ?? generateId('run')
     const threadId = options.threadId
     const messageId = generateId('msg')
     let reasoningMessageId: string | null = null
