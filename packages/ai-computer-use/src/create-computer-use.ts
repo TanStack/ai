@@ -97,6 +97,11 @@ interface ThreadState {
   resolvedTurns: number
   /** The model takes the next turn to check a resolved action. */
   review: boolean
+  /**
+   * The run and iteration of a model call that must finish before the
+   * resolver runs again. The same pair is a retry of that call.
+   */
+  heldModelTurn: { runId: string; iteration: number } | undefined
 }
 
 const navigateDefinition = toolDefinition({
@@ -315,6 +320,7 @@ export function createComputerUse({
       timer: undefined,
       resolvedTurns: 0,
       review: false,
+      heldModelTurn: undefined,
     }
     threads.set(threadId, thread)
     startTimer(thread)
@@ -471,11 +477,17 @@ export function createComputerUse({
   ) {
     if (!actionResolver) return undefined
     const thread = threadOf(ctx.threadId)
-    const isModelTurn =
-      thread.review || thread.resolvedTurns >= maxResolvedTurns
-    thread.review = false
-    if (isModelTurn) {
+    const held = thread.heldModelTurn
+    if (held?.runId === ctx.runId && held.iteration === ctx.iteration) {
+      return undefined
+    }
+    if (held) {
+      thread.heldModelTurn = undefined
+      thread.review = false
       thread.resolvedTurns = 0
+    }
+    if (thread.review || thread.resolvedTurns >= maxResolvedTurns) {
+      thread.heldModelTurn = { runId: ctx.runId, iteration: ctx.iteration }
       return undefined
     }
     const signal = ctx.signal ?? new AbortController().signal

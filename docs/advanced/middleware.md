@@ -104,6 +104,7 @@ The middleware run in array order:
 
 - `onConfig` and `onChunk` pipe. Each middleware gets the output of the one before it.
 - `onBeforeToolCall` stops at the first middleware that returns a decision.
+- `onBeforeModelCall` stops at the first middleware that returns a turn.
 - The other hooks run one after another, in order.
 
 Each hook gets a context object (`ctx`) as its first argument. It has the IDs of the run, the current phase and iteration, and helpers like `ctx.abort()` and `ctx.defer()`.

@@ -99,7 +99,7 @@ Keep `anthropicText('claude-opus-5-5')`, or `openaiText('gpt-6.3-astra')`, as th
 
 Send a task that needs a click on the Continue button. The click comes from the resolver, without a wait for the large model. Then the large model takes the next turn and checks the page.
 
-To see which turns the resolver answered, read `RUN_FINISHED` in `onChunk`. A resolved turn has `metadata.tanstack.answeredBy` set to `'computer-use'`.
+To see which turns the resolver answered, read `RUN_FINISHED` in `onChunk`. A resolved turn has `metadata.tanstack.answeredBy` set to the middleware name. `createComputerUse` uses `'computer-use'`. The `computerUse()` plugin uses `'tanstack/computer-use'`.
 
 ## How it works
 

@@ -145,6 +145,15 @@ describe('onBeforeModelCall', () => {
     expect(laterCalls).toBe(0)
   })
 
+  it('rejects a tool turn with no calls', async () => {
+    const run = runChat({
+      middleware: [answerOnce('rules', { toolCalls: [] })],
+      iterations: [modelAnswer('From the model.')],
+    })
+
+    await expect(run.chunks).rejects.toThrow('returned no tool calls')
+  })
+
   it('calls the model when every middleware returns nothing', async () => {
     const run = runChat({
       middleware: [{ name: 'pass', onBeforeModelCall: () => undefined }],

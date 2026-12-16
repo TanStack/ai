@@ -1067,6 +1067,7 @@ const stream = chat({
 | `onStart` | Sequential | All run in order. |
 | `onChunk` | **Piped.** Chunks flow through each middleware. | If the first one drops a chunk, the later ones never see it. |
 | `onBeforeToolCall` | **First wins.** The first decision wins. | The earlier middleware has priority. |
+| `onBeforeModelCall` | **First wins.** The first turn wins. | Later middleware is not called for that call. |
 | `onGuardToolCall` | Sequential. Every guard runs until one returns a decision. | An earlier `onBeforeToolCall` decision never skips a guard. |
 | `onShouldContinue` | **AND.** One `false` stops the loop. | The order changes only which middleware runs first. |
 | `onModelError` | Sequential. If any middleware calls `ctx.retry()` and the call has retries left, the model is called again. | All run in order, so each one sees the error. |

@@ -1319,9 +1319,11 @@ describe('createComputerUse actionResolver', () => {
   function modelCall(
     computer: Computer,
     messages: Array<ModelMessage> = afterScreenshot,
+    iteration = 0,
+    runId = 'run',
   ) {
     return computer.middleware.onBeforeModelCall?.(
-      createContext('modelStream', messages),
+      { ...createContext('modelStream', messages), iteration, runId },
       { messages, tools: computer.tools },
     )
   }
@@ -1361,12 +1363,22 @@ describe('createComputerUse actionResolver', () => {
     const computer = setup({ actionResolver: resolver })
 
     const turns = [
-      await modelCall(computer),
-      await modelCall(computer),
-      await modelCall(computer),
+      await modelCall(computer, afterScreenshot, 0),
+      await modelCall(computer, afterScreenshot, 1),
+      await modelCall(computer, afterScreenshot, 2),
     ]
     expect(turns.map(Boolean)).toEqual([true, false, true])
     expect(frames).toHaveLength(2)
+  })
+
+  it('keeps a failed model review for a retry, then releases it', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver })
+
+    expect(await modelCall(computer, afterScreenshot, 0)).toBeTruthy()
+    expect(await modelCall(computer, afterScreenshot, 1)).toBeUndefined()
+    expect(await modelCall(computer, afterScreenshot, 1)).toBeUndefined()
+    expect(await modelCall(computer, afterScreenshot, 0, 'run-2')).toBeTruthy()
   })
 
   it('lets the model take a turn after maxResolvedTurns in a row', async () => {
@@ -1374,7 +1386,9 @@ describe('createComputerUse actionResolver', () => {
     const computer = setup({ actionResolver: resolver, maxResolvedTurns: 2 })
 
     const turns = []
-    for (let turn = 0; turn < 4; turn++) turns.push(await modelCall(computer))
+    for (let turn = 0; turn < 4; turn++) {
+      turns.push(await modelCall(computer, afterScreenshot, turn))
+    }
     expect(turns.map(Boolean)).toEqual([true, true, false, true])
   })
 

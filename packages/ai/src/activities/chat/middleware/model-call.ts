@@ -19,6 +19,11 @@ export function modelCallChunks(
     createId: (prefix: string) => string
   },
 ) {
+  if (!('text' in turn) && turn.toolCalls.length === 0) {
+    throw new Error(
+      'onBeforeModelCall returned no tool calls. Return a text turn, or return nothing to call the model.',
+    )
+  }
   const { runId, threadId, model } = call
   const timestamp = Date.now()
   const chunks: Array<AdapterYieldChunk> = [
