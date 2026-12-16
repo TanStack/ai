@@ -1136,9 +1136,15 @@ importers:
 
   examples/react/tandive:
     dependencies:
+      '@jitsi/robotjs':
+        specifier: ^0.6.24
+        version: 0.6.24
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../../../packages/ai
+      '@tanstack/ai-computer-local':
+        specifier: workspace:*
+        version: link:../../../packages/ai-computer-local
       '@tanstack/ai-computer-playwright':
         specifier: workspace:*
         version: link:../../../packages/ai-computer-playwright

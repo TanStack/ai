@@ -63,11 +63,11 @@ try {
 }
 ```
 
-For a button press, add a `verify` function to the step to check its effect. See [TanDive](https://tanstack.com/ai/latest/docs/tutorials/tandive) for a draft with an optional text planner.
+For a button press, add a `verify` function to the step to check its effect. See [TanDive](https://tanstack.com/ai/latest/docs/tutorials/tandive) to give the model desktop and browser tasks in your own words.
 
 ## Use screenshots in chat
 
-Choose a [model with a computer tool](https://tanstack.com/ai/latest/docs/computer-use/computer-use#model-support). Export its adapter from `model.server.ts`.
+Install `@tanstack/ai-openai` and set `OPENAI_API_KEY` on the server. For other [compatible models](https://tanstack.com/ai/latest/docs/computer-use/computer-use#model-support), use the matching adapter.
 
 1. Create the computer from a driver, one time, at module scope.
 2. Give `tools`, `middleware`, `interrupt`, and the thread id to `chat()`:
@@ -75,7 +75,7 @@ Choose a [model with a computer tool](https://tanstack.com/ai/latest/docs/comput
 ```typescript group=computer-use
 import { chat } from '@tanstack/ai'
 import type { ModelMessage } from '@tanstack/ai'
-import { adapter } from './model.server'
+import { openaiText } from '@tanstack/ai-openai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -87,7 +87,7 @@ const computerUse = createComputerUse({
 })
 
 const stream = chat({
-  adapter,
+  adapter: openaiText('gpt-6.3-astra'),
   messages,
   threadId, // the thread id of the client
   tools: computerUse.tools,
@@ -124,7 +124,7 @@ await computerUse.close() // every thread, then the browser
 - A driver factory gives each `threadId` its own machine and action queue.
 - A driver that you pass in is one machine. Its actions run one at a time, across all threads.
 - Safety-check approvals belong to one thread.
-- `tools` is `[computer]`. When the driver can navigate, it is `[computer, navigate]`. `navigate` opens only `http:` and `https:` URLs.
+- The default tool is `computer`. Automatic foreground controls add `accessibility`. A driver with navigation adds `navigate`. `navigate` opens only `http:` and `https:` URLs.
 - A normal action returns a screenshot 250 ms later. Set `screenshotDelay` to change that wait.
 - An OpenAI batch returns one screenshot, after the last action.
 - `zoom` returns a region image, and `cursor_position` returns text. Neither takes another screenshot.

@@ -13,7 +13,7 @@ Use `runPlan({ steps })` for an approved sequence. The runner checks names, orde
 
 On Windows, choose a window with `listWindowsApplications()`. Pass its `pid` and `hwnd` to `windowsControls`. For a web page, you can require an exact URL. A mixed checkbox reports `selected: null` and offers no actions.
 
-For custom policies, check each action with `allow` and its effect with `verifyStep`. The Mac driver batches accessibility reads and supports `confirm` on focused fields.
+For custom policies, check each action with `allow` and its effect with `verifyStep`. On macOS, button lookups and presses accept a hit on the button’s own passive label. The Mac driver batches accessibility reads and supports `confirm` on focused fields.
 
 In Chromium on a Mac, `insert` writes directly to an empty or fully selected plain text area. It sends no keystrokes and leaves the clipboard alone.
 

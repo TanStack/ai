@@ -338,7 +338,7 @@ Use base64 data URLs for PNG, JPEG, WebP or GIF images. You can set `detail` on 
 
 ### Plan actions on named controls
 
-Pass `openaiText` as the adapter for a [control plan](../computer-use/action-resolver#choose-a-planner). For a fixed sequence, start with [TanDive](../tutorials/tandive) and add the adapter when you want to compare model calls.
+Pass `openaiText` as the adapter for a [control plan](../computer-use/action-resolver#choose-a-planner). To control your desktop and a separate browser with `openaiText`, build [TanDive](../tutorials/tandive).
 
 For a custom policy, `openaiControlPlan` from `@tanstack/ai-computer-use/openai` sets up a primary model and one fallback. Pass it your `task`, `include`, `allow` and `verify` checks. Add `verifyStep` for a button press. The fallback needs your explicit `allowResume` check after any completed action.
 

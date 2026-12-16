@@ -11,7 +11,11 @@ for (const name of ['.env.local', '.env']) {
   if (existsSync(path)) process.loadEnvFile(path)
 }
 
-export default defineConfig({
+export default defineConfig(async ({ mode }) => ({
   server: { port: 3100 },
-  plugins: [tanstackStart(), viteReact()],
-})
+  plugins: [
+    mode === 'agent' && (await import('./commands.ts')).commands(),
+    tanstackStart(),
+    viteReact(),
+  ],
+}))

@@ -29,7 +29,7 @@ Pick React. Then install the packages:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-react @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+react: @tanstack/ai @tanstack/ai-openai @tanstack/ai-react @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
 
 <!-- ::end:tabs -->
 
@@ -39,7 +39,11 @@ Download Chromium one time:
 npx playwright-core install chromium
 ```
 
-Choose a [text adapter](../getting-started/overview#provider-adapters) that supports [native computer use](../computer-use/computer-use#model-support). Install its package and keep its credentials in `.env.local`. In `src/lib/model.server.ts`, export the configured adapter as `adapter`.
+Set `OPENAI_API_KEY` in `.env.local`. Keep this file out of source control.
+
+```bash
+OPENAI_API_KEY=your-key-here
+```
 
 ## Client and server
 
@@ -61,7 +65,7 @@ import {
   maxIterations,
   toServerSentEventsResponse,
 } from '@tanstack/ai'
-import { adapter } from '../lib/model.server'
+import { openaiText } from '@tanstack/ai-openai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -79,7 +83,7 @@ const computerUse = createComputerUse({
 export async function POST({ request }: { request: Request }) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter,
+    adapter: openaiText('gpt-6.3-astra'),
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,
@@ -306,4 +310,4 @@ To run a full desktop in a sandbox, see [Drivers](../computer-use/drivers).
 
 To let the model sign in to a site without seeing the password, open [Sign In Without the Model](./computer-use-login).
 
-To plan two actions in one model call and check each result, build [TanDive](./tandive).
+To control your desktop and a separate browser from the same prompt, build [TanDive](./tandive).

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
-import { macControls } from '@tanstack/ai-computer-local'
+import { findMacControl, macControls } from '@tanstack/ai-computer-local'
 
 // Playwright owns a temporary browser and checks the page. Only macControls
 // writes to the editor, through the same Mac APIs as a live session.
@@ -17,6 +17,11 @@ try {
   const page = await browser.newPage({ viewport: null })
   await page.setContent(`
     <style>textarea, #nested > div { display: block; width: 500px; height: 80px }</style>
+    <button onclick="this.dataset.pressed = 'yes'"><span>Preview draft</span></button>
+    <span style="display:inline-grid">
+      <button style="grid-area:1/1" onclick="document.title='Wrong button'">Covered draft</button>
+      <button style="grid-area:1/1;z-index:1">Overlay</button>
+    </span>
     <textarea aria-label="Draft"></textarea>
     <textarea aria-label="Break"></textarea>
     <div id="nested" role="textbox" aria-multiline="true" aria-label="Nested"
@@ -58,6 +63,33 @@ try {
   const blockedField = page.getByRole('textbox', { name: 'Blocked' })
   const session = macControls({ pid })
   try {
+    const display = await page.evaluate(() => ({
+      width: screen.width,
+      height: screen.height,
+    }))
+    const find = (name: string) =>
+      findMacControl({ pid, role: 'AXButton', name, display })
+    await page.getByRole('textbox', { name: 'Draft' }).focus()
+    await focused(session, 'Draft')
+    assert.ok(await find('Preview draft'))
+    assert.equal(await find('Covered draft'), undefined)
+    for (const name of ['Preview draft', 'Covered draft']) {
+      const controls = await session.observe()
+      const button = controls?.find(
+        (control) => control.role === 'AXButton' && control.name === name,
+      )
+      assert.ok(button)
+      assert.equal(
+        await session.perform(
+          { type: 'press', id: button.id },
+          undefined,
+          controls,
+        ),
+        name === 'Preview draft',
+      )
+    }
+    await page.waitForSelector('button[data-pressed=yes]', { timeout: 2000 })
+    assert.notEqual(await page.title(), 'Wrong button')
     for (const name of ['Draft', 'Break']) {
       const editor = page.getByRole('textbox', { name })
       await editor.focus()

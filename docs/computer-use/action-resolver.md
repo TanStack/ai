@@ -20,12 +20,12 @@ If you already know the actions, [run typed steps](#stream-a-plan-to-native-cont
 
 The resolver gets the latest screenshot as PNG bytes. Return an action to run it. Return `undefined` to let the model take the turn.
 
-Export a [text adapter](../getting-started/overview#provider-adapters) as `fastAdapter` from `computer/models.ts`. Choose a model that accepts images and supports structured output.
+Install `@tanstack/ai-anthropic` and set `ANTHROPIC_API_KEY` on the server. This example uses Haiku to pick the next action.
 
 ```ts
 // computer/resolver.ts
 import { chat } from '@tanstack/ai'
-import { fastAdapter } from './models'
+import { anthropicText } from '@tanstack/ai-anthropic'
 import { z } from 'zod'
 import type { ActionResolver } from '@tanstack/ai-computer-use'
 
@@ -41,7 +41,7 @@ const ChoiceSchema = z.object({
 /** Asks the small model for the next step on one screenshot. */
 export function pickStep(frame: Uint8Array, threadId: string) {
   return chat({
-    adapter: fastAdapter,
+    adapter: anthropicText('claude-haiku-5-5'),
     threadId: `${threadId}-resolver`,
     messages: [
       {
@@ -151,7 +151,7 @@ Each step needs a unique accessible name. Add `role` to require an exact role to
 | `focus` | The same control gets focus. |
 | `select` | The control has a boolean state and ends in the requested state. |
 | `fill` | The field starts empty and ends with the requested text. Set `from` to replace a known value. Native fields need `readText: true`. |
-| `press`, `confirm`, `insert` | Supply `verify(step, before, after)` on that step. Check the effect in the app, such as the saved draft in [TanDive](../tutorials/tandive). |
+| `press`, `confirm`, `insert` | Supply `verify(step, before, after)` on that step. Check the effect in the app, such as a saved draft. |
 
 The runner checks earlier fills and selections before the next action and at the end. Use these steps for forms that keep their fields visible. If a save changes screens, [supply your own plan](#supply-your-own-plan) and check the destination.
 
@@ -195,12 +195,11 @@ Here the app has permission to turn on Wrap for one thread. The chat adapter mus
 ```ts
 import { chat } from '@tanstack/ai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
-import type { AnyTextAdapter } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
 import type { ComputerDriver, ControlPlanner } from '@tanstack/ai-computer-use'
 
 export async function wrapWithChat(
   driver: ComputerDriver,
-  adapter: AnyTextAdapter,
   planner: ControlPlanner,
   threadId: string,
 ) {
@@ -215,7 +214,7 @@ export async function wrapWithChat(
   })
   try {
     return await chat({
-      adapter,
+      adapter: openaiText('gpt-6.3-astra'),
       threadId,
       messages: [{ role: 'user', content: task }],
       tools: computer.tools,

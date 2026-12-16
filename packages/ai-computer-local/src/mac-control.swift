@@ -61,6 +61,27 @@ func find(_ window: AXUIElement, _ role: String, _ name: String) -> AXUIElement?
   return found
 }
 
+// Chromium may hit the label inside a button. Never cross another control.
+func hitsControl(_ hit: AXUIElement, _ target: AXUIElement, _ role: String) -> Bool {
+  if CFEqual(hit, target) { return true }
+  guard role == "AXButton" else { return false }
+  var node = hit
+  for _ in 0..<8 {
+    var names: CFArray?
+    guard let childRole = attribute(node, kAXRoleAttribute) as? String,
+      childRole == "AXStaticText" || childRole == "AXGroup",
+      !writable(node, kAXFocusedAttribute),
+      AXUIElementCopyActionNames(node, &names) == .success,
+      let actions = names as? [String], !actions.contains(kAXPressAction),
+      let parent = attribute(node, kAXParentAttribute),
+      CFGetTypeID(parent) == AXUIElementGetTypeID()
+    else { return false }
+    if CFEqual(parent, target) { return true }
+    node = parent as! AXUIElement
+  }
+  return false
+}
+
 func locate() -> [String: Int]? {
   guard AXIsProcessTrusted(),
     let data = readLine()?.data(using: .utf8),
@@ -86,7 +107,7 @@ func locate() -> [String: Int]? {
   guard rect.contains(point),
     AXUIElementCopyElementAtPosition(
       AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
-    let hit, CFEqual(hit, target), bounds(target) == rect,
+    let hit, hitsControl(hit, target, query.role), bounds(target) == rect,
     matches(target, query.role, query.name)
   else { return nil }
   return ["x": Int(x), "y": Int(y)]
@@ -348,9 +369,9 @@ final class Session {
     guard
       AXUIElementCopyElementAtPosition(
         AXUIElementCreateSystemWide(), Float(frame.midX), Float(frame.midY), &hit) == .success,
-      let hit, active()
+      let hit
     else { return false }
-    if !CFEqual(hit, item) {
+    if !hitsControl(hit, item, current.control.role) {
       // Chromium can hit the editor's own empty paragraph.
       guard current.chromium, step.type == "fill", current.control.role == "AXTextArea",
         attribute(hit, kAXSubroleAttribute) as? String == "AXEmptyGroup",
@@ -358,6 +379,7 @@ final class Session {
         let editor = attribute(hit, "AXEditableAncestor"), CFEqual(editor, item)
       else { return false }
     }
+    guard active() else { return false }
     func set(_ key: String, _ value: CFTypeRef) -> Bool {
       AXUIElementSetAttributeValue(item, key as CFString, value) == .success
     }

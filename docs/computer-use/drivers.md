@@ -351,15 +351,17 @@ Your computer is one machine:
 
 ### Run desktop and browser tasks
 
-Use `computer.run()` to give a model one task. For both targets, install the [Playwright packages and Chromium](#playwright) alongside the local driver. Pass two [compatible adapters](./computer-use#model-support) to this function.
+Use `computer.run()` to give a model one task. For both targets, install the [Playwright packages and Chromium](#playwright) alongside the local driver. Install `@tanstack/ai-openai` and set `OPENAI_API_KEY`. For an interactive prompt, follow [TanDive](../tutorials/tandive).
 
 ```ts
-import type { AnyTextAdapter } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { localComputer } from '@tanstack/ai-computer-local'
 import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
 
-export async function inspect(adapter: AnyTextAdapter, fallbackAdapter: AnyTextAdapter) {
+export async function inspect() {
+  const adapter = openaiText('gpt-6-luna')
+  const fallbackAdapter = openaiText('gpt-6.3-astra')
   const computer = createComputerUse({
     driver: localComputer({
       accessibility: true,
@@ -442,12 +444,12 @@ With every driver, `createComputerUse` gives `tools`, `middleware`, and `interru
 
 ```ts
 import { chat } from '@tanstack/ai'
-import type { AnyTextAdapter, ModelMessage } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+import type { ModelMessage } from '@tanstack/ai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { sandboxComputer } from '@tanstack/ai-computer-sandbox'
 import { e2bSandbox } from '@tanstack/ai-sandbox-e2b'
 
-declare const adapter: AnyTextAdapter
 declare const messages: Array<ModelMessage>
 declare const threadId: string
 
@@ -458,7 +460,7 @@ const computerUse = createComputerUse({
 })
 
 const stream = chat({
-  adapter,
+  adapter: openaiText('gpt-6.3-astra'),
   messages,
   threadId,
   tools: computerUse.tools,
@@ -606,7 +608,7 @@ Each control has an ID, a role, a name, a focus state and a list of actions. IDs
 
 Before each action, the Mac helper reads the controls in the window again. If the list or the recorded state of a control differs, the plan stops with `changed`. For example, an edit to an observed draft field during approval stops a press on Save.
 
-The helper also checks the target and the hit point. For text edits and selection changes, it waits up to 400 ms for the expected state.
+The helper also checks the target and the hit point. A hit on a passive label inside a button can reach that button. A nested link or an unrelated overlay blocks the press. For text edits and selection changes, it waits up to 400 ms for the expected state.
 
 **Keep irreversible submissions outside the plan.** The app can still change between the last check and the press. Use an app operation that checks the approved data as it saves, or let the user submit the form.
 

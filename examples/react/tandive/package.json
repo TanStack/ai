@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "cli": "node --env-file-if-exists=.env.local cli.ts",
+    "web": "vite dev --mode agent --host 127.0.0.1 --port 3100 --strictPort",
     "dev": "vite dev --port 3100",
     "build": "vite build",
     "test:types": "tsc"
   },
   "dependencies": {
+    "@jitsi/robotjs": "^0.6.24",
     "@tanstack/ai": "workspace:*",
+    "@tanstack/ai-computer-local": "workspace:*",
     "@tanstack/ai-computer-playwright": "workspace:*",
     "@tanstack/ai-computer-use": "workspace:*",
     "@tanstack/ai-openai": "workspace:*",

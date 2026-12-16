@@ -19,12 +19,12 @@ Register `computerSafetyCheck` to ask a person before a flagged action runs. The
 
 ## 1. Add the server route
 
-Use the server adapter from [Computer Use](./computer-use#model-support) with support for safety checks. Give `tools`, `middleware`, and `interrupt` to `chat()`. Also give `parentRunId` and `resume`, so that the approval can continue the run.
+Set `OPENAI_API_KEY` on the server for `openaiText`. Give `tools`, `middleware`, and `interrupt` to `chat()`. Also give `parentRunId` and `resume`, so that the approval can continue the run.
 
 ```ts
 // app/api/chat/route.ts
 import { chat, chatParamsFromRequest, toServerSentEventsResponse } from '@tanstack/ai'
-import { adapter } from './model.server'
+import { openaiText } from '@tanstack/ai-openai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -37,7 +37,7 @@ const computerUse = createComputerUse({
 export async function POST(request: Request) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter,
+    adapter: openaiText('gpt-6.3-astra'),
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,

@@ -29,11 +29,15 @@ Pick React. Then install the packages:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-react @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-sandbox @tanstack/ai-sandbox @tanstack/ai-sandbox-docker zod
+react: @tanstack/ai @tanstack/ai-openai @tanstack/ai-react @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-sandbox @tanstack/ai-sandbox @tanstack/ai-sandbox-docker zod
 
 <!-- ::end:tabs -->
 
-Choose a [text adapter](../getting-started/overview#provider-adapters) that supports [native computer use](../computer-use/computer-use#model-support). Install its package and keep its credentials in `.env.local`. In `src/lib/model.server.ts`, export the configured adapter as `adapter`.
+Set `OPENAI_API_KEY` in `.env.local`. Keep this file out of source control.
+
+```bash
+OPENAI_API_KEY=your-key-here
+```
 
 ## Client and server
 
@@ -171,7 +175,7 @@ import {
 import { memorySandboxSnapshots } from '@tanstack/ai-sandbox'
 import type { SandboxHandle } from '@tanstack/ai-sandbox'
 import { dockerSandbox } from '@tanstack/ai-sandbox-docker'
-import { adapter } from './lib/model.server'
+import { openaiText } from '@tanstack/ai-openai'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { z } from 'zod'
 import { requestLoginTool } from './request-login'
@@ -388,7 +392,7 @@ const computer = computerUse({
 
 const agent = defineHarness({
   name: 'computer-use-login',
-  adapter,
+  adapter: openaiText('gpt-6.3-astra'),
   systemPrompts: [
     'You use a Linux desktop with Chromium on it. When a page asks you to sign in, call requestLogin with the address of the sign-in page. Never ask for a password in the chat, and never type one.',
     'When requestLogin says that the page still asks for a password, call requestLogin again. When it fails for another reason, do not call it again: tell the user the error.',

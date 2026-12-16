@@ -14,9 +14,9 @@ keywords:
 
 Use `createComputerUse` to run a task in a browser or a desktop app. Choose how much the model decides.
 
-- **You know the steps.** [Name the controls](./drivers#use-named-browser-controls) and pass `steps` to `computer.runPlan()`. [Build TanDive](../tutorials/tandive) to try it locally with no API key.
+- **You know the steps.** [Name the controls](./drivers#use-named-browser-controls) and pass `steps` to `computer.runPlan()`.
 - **You want a model to plan.** Give a [streaming text adapter](./action-resolver#choose-a-planner) the task and the controls it can use. Your app checks each action.
-- **You need the model to explore.** Give `chat()` a browser and a model with a native computer tool. It sees screenshots and chooses where to click or type.
+- **You need the model to explore.** Give `chat()` a browser and a model with a native computer tool. It sees screenshots and chooses where to click or type. For desktop and browser commands, [build TanDive](../tutorials/tandive).
 
 This guide sets up the third option. Each chat thread gets its own browser page. For the full React app, follow the [Computer Use tutorial](../tutorials/computer-use).
 
@@ -24,14 +24,14 @@ This guide sets up the third option. Each chat thread gets its own browser page.
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-react @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vue: @tanstack/ai @tanstack/ai-vue @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-solid: @tanstack/ai @tanstack/ai-solid @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-svelte: @tanstack/ai @tanstack/ai-svelte @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-preact: @tanstack/ai @tanstack/ai-preact @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-angular: @tanstack/ai @tanstack/ai-angular @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-octane: @tanstack/ai @tanstack/ai-octane @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod octane
+react: @tanstack/ai @tanstack/ai-openai @tanstack/ai-react @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vue: @tanstack/ai @tanstack/ai-openai @tanstack/ai-vue @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+solid: @tanstack/ai @tanstack/ai-openai @tanstack/ai-solid @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+svelte: @tanstack/ai @tanstack/ai-openai @tanstack/ai-svelte @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+preact: @tanstack/ai @tanstack/ai-openai @tanstack/ai-preact @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+angular: @tanstack/ai @tanstack/ai-openai @tanstack/ai-angular @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vanilla: @tanstack/ai @tanstack/ai-openai @tanstack/ai-client @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+octane: @tanstack/ai @tanstack/ai-openai @tanstack/ai-octane @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod octane
 
 <!-- ::end:tabs -->
 
@@ -43,14 +43,14 @@ npx playwright-core install chromium
 
 ## 2. Give the model a browser
 
-Choose a [provider adapter](../getting-started/overview#provider-adapters) with [native computer support](#model-support). Install its package and configure its credentials on the server. Export the configured `adapter` from `model.server.ts` next to your route.
+Set `OPENAI_API_KEY` on the server. This example uses `openaiText`. To use Anthropic, install `@tanstack/ai-anthropic` and pass `anthropicText('claude-opus-5-5')` with `ANTHROPIC_API_KEY` set.
 
 Create the computer once at module scope. Pass its `tools`, `middleware` and `interrupt` to `chat()` with each request's `threadId`.
 
 ```ts
 // app/api/chat/route.ts
 import { chat, chatParamsFromRequest, toServerSentEventsResponse } from '@tanstack/ai'
-import { adapter } from './model.server'
+import { openaiText } from '@tanstack/ai-openai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
 
@@ -61,7 +61,7 @@ const computerUse = createComputerUse({
 export async function POST(request: Request) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter,
+    adapter: openaiText('gpt-6.3-astra'),
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,

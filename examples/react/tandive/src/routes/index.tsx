@@ -2,8 +2,11 @@ import { useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
 import { z } from 'zod'
+import { Commands } from '../commands'
 
-export const Route = createFileRoute('/')({ component: TanDive })
+export const Route = createFileRoute('/')({
+  component: import.meta.env.MODE === 'agent' ? Commands : TanDive,
+})
 
 const frame = z.object({
   token: z.uuid(),

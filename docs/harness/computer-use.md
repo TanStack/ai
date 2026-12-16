@@ -21,14 +21,14 @@ To use computer use in a `chat()` route with no harness, read [Computer Use](../
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vue: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-solid: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-svelte: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-preact: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-angular: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-octane: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vanilla: @tanstack/ai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+react: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vue: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+solid: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+svelte: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+preact: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+angular: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+octane: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vanilla: @tanstack/ai @tanstack/ai-openai @tanstack/ai-harness @tanstack/ai-persistence @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
 
 <!-- ::end:tabs -->
 
@@ -38,14 +38,14 @@ Then download Chromium one time:
 npx playwright-core install chromium
 ```
 
-Install a [compatible adapter](../computer-use/computer-use#model-support). Export it as `adapter` from `model.server.ts` alongside the agent. Keep the credentials on the server.
+Set `OPENAI_API_KEY` on the server. To use Anthropic, pass `anthropicText('claude-opus-5-5')` from `@tanstack/ai-anthropic` and set `ANTHROPIC_API_KEY`.
 
 ```ts group=harness-computer-use
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'
 import { permissions } from '@tanstack/ai-harness/plugins'
 import { computerUse } from '@tanstack/ai-computer-use/harness'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
-import { adapter } from './model.server'
+import { openaiText } from '@tanstack/ai-openai'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 
 // One time, outside `plugins`, so the sessions share one Chromium.
@@ -55,7 +55,7 @@ const browser = computerUse({
 
 export const agent = defineHarness({
   name: 'acme/browser-agent',
-  adapter,
+  adapter: openaiText('gpt-6.3-astra'),
   plugins: () => [permissions(), browser],
 })
 

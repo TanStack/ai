@@ -1,15 +1,33 @@
 # TanDive - SkyDive with TanStack AI
 
-Run a two-step computer task from React. TanDive fills an editor, checks the text and saves a draft. The temporary Chromium page has no publish button. When the run ends, the page closes and the draft disappears.
+Give TanDive a task in the local web app or your terminal. Both use [the same agent](agent.ts) with `openaiText`, automatic accessibility and a separate Playwright browser.
 
-## Run locally
+## Set up
 
-From the repository root, install the workspace dependencies and build the packages.
+Use Node 24 on your unlocked desktop. On macOS, install Xcode Command Line Tools and grant your terminal Accessibility and Screen Recording permissions. On Windows, the helper needs the .NET Framework 4.x C# compiler.
+
+From the repository root, run the following commands.
 
 ```sh
 pnpm install
-pnpm nx run-many -t build -p @tanstack/ai-computer-use @tanstack/ai-computer-playwright @tanstack/ai-openai @tanstack/ai-react
+pnpm --filter tandive... build
 pnpm --filter tandive exec playwright-core install chromium
+```
+
+Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Model calls can cost money. Close sensitive windows. Screenshots and control names can reach the model.
+
+## Run your own commands
+
+- **Web app**. Run `pnpm --filter tandive web`. Open the private link in the terminal. Never share it. Choose **Browser** or **Desktop**, enter a task and press **Run**. Select **Stop** to cancel.
+- **Terminal**. Run `pnpm --filter tandive cli`. Type `/browser` or `/desktop` to switch targets. Type `/quit` to exit.
+
+For a browser task, try “Open tanstack.com/ai and find the Computer Use guide.” Chromium opens with a separate profile. It keeps the page between commands.
+
+For a desktop task, try “Open Calculator and calculate 128 times 37.” You have three seconds to bring an app to the front. The model can use your real mouse, keyboard and signed-in accounts. Watch each task. Press **Ctrl+C** in the terminal to end the session. Check for partial changes before you retry.
+
+## Run the optional draft demo without a key
+
+```sh
 pnpm --filter tandive dev
 ```
 

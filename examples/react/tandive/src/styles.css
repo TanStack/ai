@@ -161,3 +161,24 @@ img {
     font-size: 12px;
   }
 }
+.commands {
+  max-width: 720px;
+}
+.commands h1 {
+  font-size: clamp(30px, 5vw, 44px);
+}
+.commands section {
+  margin-top: 28px;
+}
+.commands .modes {
+  margin: 0;
+}
+.commands textarea {
+  margin: 20px 0 8px;
+  min-height: 112px;
+}
+.commands .output {
+  margin: 24px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
