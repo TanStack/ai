@@ -233,12 +233,12 @@ By default, the calls of one turn share one screenshot:
 - Each earlier call runs with no wait and returns this text:
 
 ```text
-Done. The screenshot comes after the last action of this turn.
+Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.
 ```
 
 In the computer-use benchmark, a form with three actions in one turn takes 1.7 s. With `batchScreenshots: false`, it takes 2.7 s.
 
-This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI calls always return a screenshot, because OpenAI batches its actions in one call.
+This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI calls always return a screenshot, because OpenAI needs one in each computer result.
 
 The calls of a turn run with no wait between them. If your page changes after each action, for example a click that loads a new view, turn this off. Then each call waits and returns its own screenshot:
 
@@ -252,7 +252,7 @@ const computerUse = createComputerUse({
 })
 ```
 
-If the last call of a turn fails, the turn returns no screenshot. The model gets the error and can ask for a screenshot in the next turn.
+If a call of the turn fails, the calls after it do not run, and the turn returns no screenshot. The same happens when a later call is declined or skipped. The model gets the error and can ask for a screenshot in the next turn.
 
 ### Order and failures
 
