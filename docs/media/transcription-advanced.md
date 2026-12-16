@@ -451,6 +451,7 @@ These transcription adapters support `wrapFetch`:
 - Groq and Grok (xAI).
 - BytePlus and OpenRouter. With an OpenRouter `httpClient`, each wrapped request still goes through it.
 - Cloudflare, on the REST path. In binding mode, the adapter sends no HTTP request, so it ignores `wrapFetch`.
+- Vercel AI Gateway.
 
 ElevenLabs, Cartesia, and fal.ai ignore `wrapFetch`.
 

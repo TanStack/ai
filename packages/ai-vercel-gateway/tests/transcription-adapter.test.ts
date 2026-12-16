@@ -101,6 +101,20 @@ describe('vercelGatewayTranscription', () => {
     expect(result.id).toMatch(/^vercel-gateway-/)
   })
 
+  it('sends the header that wrapFetch adds', async () => {
+    await transcribe({
+      wrapFetch: (next) => (input, init) => {
+        const headers = new Headers(init?.headers)
+        headers.set('x-trace-id', 'trace-1')
+        return next(input, { ...init, headers })
+      },
+    })
+
+    const request = sent()
+    expect(request.headers.get('x-trace-id')).toBe('trace-1')
+    expect(request.headers.get('authorization')).toBe('Bearer gw_key')
+  })
+
   it('maps gateway words onto result.words', async () => {
     fetchMock.mockResolvedValue(
       Response.json({
