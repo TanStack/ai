@@ -206,11 +206,11 @@ To keep the machine off your network, use a [sandbox driver](./drivers#linux-des
 
 The model clicks, double-clicks, drags, moves the mouse, scrolls, types text, and presses key combos. It can also wait.
 
-- A normal action returns a screenshot 500 ms later, so the page can settle. An OpenAI batch returns one screenshot after the last action.
+- A normal action returns a screenshot 250 ms later, so the page can settle. An OpenAI batch returns one screenshot after the last action.
 - `zoom` returns an image of one region. `cursor_position` returns the mouse position as text. Neither takes another screenshot.
 - `navigate` opens a URL, then returns a screenshot.
 
-To change the delay, set `screenshotDelay` in ms:
+If a page updates slowly or animates for a long time, set a longer `screenshotDelay` in ms:
 
 ```ts
 import { createComputerUse } from '@tanstack/ai-computer-use'
