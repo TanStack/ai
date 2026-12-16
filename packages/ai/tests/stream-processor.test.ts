@@ -3575,6 +3575,48 @@ describe('StreamProcessor', () => {
   // ==========================================================================
   // finalizeStream and reset
   // ==========================================================================
+  describe('stream end contract', () => {
+    it('names a message that only reasoning opens after its reasoning message', () => {
+      const processor = new StreamProcessor()
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.reasoningContent('Hmm.', 'r-7'))
+      processor.processChunk(ev.runFinished('stop'))
+
+      expect(processor.getMessages().map((m) => m.id)).toEqual(['r-7'])
+    })
+
+    it('fires onMessagesChange only when the messages change', () => {
+      const shown: Array<string> = []
+      const processor = new StreamProcessor({
+        events: {
+          onMessagesChange: (messages) => shown.push(JSON.stringify(messages)),
+        },
+      })
+      // chat() puts the call's metadata on every chunk: merging it again is
+      // no change.
+      const metadata = { tanstack: { model: 'fake-model' } }
+      for (const event of [
+        ev.runStarted(),
+        chunk(EventType.TEXT_MESSAGE_START, {
+          messageId: 'msg-1',
+          role: 'assistant',
+          metadata,
+        }),
+        chunk(EventType.TEXT_MESSAGE_CONTENT, {
+          messageId: 'msg-1',
+          delta: 'Hi',
+          metadata,
+        }),
+        chunk(EventType.TEXT_MESSAGE_END, { messageId: 'msg-1', metadata }),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      const repeats = shown.filter((text, i) => i > 0 && text === shown[i - 1])
+      expect(repeats).toEqual([])
+    })
+  })
+
   describe('STEP_FINISHED ends a model call', () => {
     /** Two model calls in one run: a tool turn, then thinking and text. */
     function twoCalls() {
@@ -3614,6 +3656,76 @@ describe('StreamProcessor', () => {
           ['msg-2', ['thinking', 'text']],
         ],
       )
+    })
+
+    /** One tool turn, then the RUN_FINISHED events chat() sends after it. */
+    function toolTurnThen(
+      stepReason: string,
+      finishes: Array<Record<string, unknown>>,
+    ) {
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent('Checking.', 'msg-1'),
+        ev.textEnd('msg-1'),
+        chunk(EventType.TOOL_CALL_START, {
+          toolCallId: 'tc-1',
+          toolCallName: 'lookup',
+          parentMessageId: 'msg-1',
+        }),
+        ev.toolEnd('tc-1'),
+        chunk(EventType.STEP_FINISHED, {
+          stepName: 'call',
+          metadata: { tanstack: { finishReason: stepReason } },
+        }),
+        ...finishes.map((tanstack) =>
+          chunk(EventType.RUN_FINISHED, {
+            runId: 'run-1',
+            threadId: 'thread-1',
+            metadata: { tanstack },
+          }),
+        ),
+      ])
+        processor.processChunk(event)
+      return tanstackMetadata(processor.getMessages()[0])
+    }
+
+    it('keeps reasoning that no message named open for the next call', () => {
+      // Thinking with no text, then a structured call that thinks first:
+      // one message, as the transcript stores it.
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.reasoningStart('r-1'),
+        ev.reasoningContent('Hmm.', 'r-1'),
+        chunk(EventType.STEP_FINISHED, { stepName: 'call-1' }),
+        ev.reasoningStart('r-2'),
+        ev.reasoningContent('Why.', 'r-2'),
+        ev.textStart('msg-2'),
+        ev.textContent('Done.', 'msg-2'),
+        ev.textEnd('msg-2'),
+        chunk(EventType.STEP_FINISHED, { stepName: 'call-2' }),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(
+        processor.getMessages().map((m) => [m.id, m.parts.map((p) => p.type)]),
+      ).toEqual([['msg-2', ['thinking', 'thinking', 'text']]])
+    })
+
+    it('marks the tool turn that a loop stop ends', () => {
+      const tanstack = toolTurnThen('tool_calls', [
+        { finishReason: 'tool_calls' },
+        { finishReason: 'tool_calls', loopStopped: true },
+      ])
+      expect(tanstack?.loopStopped).toBe(true)
+    })
+
+    it("keeps the step's finish reason when the turn's RUN_FINISHED says tool_calls", () => {
+      const tanstack = toolTurnThen('length', [{ finishReason: 'tool_calls' }])
+      expect(tanstack?.finishReason).toBe('length')
     })
 
     it("puts each call's finish reason on that call's message", () => {

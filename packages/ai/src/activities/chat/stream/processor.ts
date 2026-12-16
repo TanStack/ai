@@ -26,6 +26,7 @@ import {
   isWhitespaceOnlyMessage,
   uiMessageToModelMessages,
   uiResourcePartFromCustomValue,
+  withoutTanstackFields,
 } from '../messages.js'
 import { runErrorEventToError } from '../../../utilities/errors'
 import {
@@ -286,6 +287,8 @@ export class StreamProcessor {
   // file its reasoning or tools onto them. A `stop` finish does not seal,
   // so a trailing reasoning delta still joins that answer.
   private readonly sealedMessageIds = new Set<string>()
+  /** The `messages` array onMessagesChange last got. */
+  private emittedMessages: Array<UIMessage> | undefined
   /** The messages of the last model call that STEP_FINISHED ended. */
   private finishedStepIds = new Set<string>()
   // Step id and reasoning message id to the assistant message that owns
@@ -848,6 +851,7 @@ export class StreamProcessor {
         const { messageId } = this.ensureAssistantMessage(
           target.id ?? undefined,
           !target.create,
+          start.messageId,
         )
         this.mergeMessageMetadata(messageId, start.metadata)
         break
@@ -1282,6 +1286,9 @@ export class StreamProcessor {
     // False when `preferredId` names its own message (a tool call's
     // `parentMessageId`), so a different active message never takes it.
     fallbackToActive = true,
+    // The reasoning message that opens a placeholder names it, as chat()
+    // names a turn that no text or tool call names.
+    reasoningId?: string,
   ): {
     messageId: string
     state: MessageStreamState
@@ -1349,7 +1356,11 @@ export class StreamProcessor {
     }
 
     // Auto-create an assistant message (content before TEXT_MESSAGE_START)
-    const id = preferredId || generateMessageId()
+    const isFreeReasoningId =
+      reasoningId !== undefined &&
+      !this.messages.some((message) => message.id === reasoningId)
+    const id =
+      preferredId || (isFreeReasoningId ? reasoningId : generateMessageId())
     const assistantMessage: UIMessage = {
       id,
       role: 'assistant',
@@ -1421,6 +1432,11 @@ export class StreamProcessor {
       tanstackMetadata(incomingRecord)?.createdAt,
     )
     const createdAtValid = createdAt !== undefined
+    // Metadata is plain JSON data.
+    const isUnchanged =
+      JSON.stringify(metadata) === JSON.stringify(message.metadata) &&
+      (!createdAtValid || message.createdAt?.getTime() === createdAt.getTime())
+    if (isUnchanged) return
     this.messages = this.messages.map((msg) =>
       msg.id === messageId
         ? {
@@ -2829,6 +2845,7 @@ export class StreamProcessor {
   ): void {
     // A run that overlaps another keeps the calls both runs started.
     if (this.activeRuns.size === 0) {
+      this.finishedStepIds = new Set()
       this.runToolCallIds = []
       this.toolCallsSentToClient.clear()
       this.handOverAtStreamEnd = false
@@ -2849,18 +2866,20 @@ export class StreamProcessor {
   private handleStepFinishedEvent(
     chunk: Extract<StreamChunk, { type: 'STEP_FINISHED' }>,
   ): void {
-    // An AG-UI step names no run: it belongs to the one active run.
-    const runId =
-      this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined
-    const ids = new Set(
-      (runId !== undefined ? this.callMessageIds.get(runId) : undefined) ??
-        this.unassignedCallMessageIds,
-    )
+    // An AG-UI step names no run: it is the open call of the active run,
+    // or, after a tool turn's RUN_FINISHED, of no run.
+    const ids = new Set(this.unassignedCallMessageIds)
+    for (const run of this.activeRuns)
+      for (const id of this.callMessageIds.get(run) ?? []) ids.add(id)
+    // Reasoning that no message named yet stays open: the next call's
+    // reasoning and named message join it.
+    const pending = this.pendingManualMessageId
     for (const id of ids) {
       this.mergeMessageMetadata(id, chunk.metadata)
-      if (id !== this.pendingManualMessageId) this.sealedMessageIds.add(id)
+      if (id !== pending) this.sealedMessageIds.add(id)
     }
-    if (runId !== undefined) this.callMessageIds.delete(runId)
+    if (pending === null)
+      for (const run of this.activeRuns) this.callMessageIds.delete(run)
     for (const id of ids) this.unassignedCallMessageIds.delete(id)
     this.finishedStepIds = ids
   }
@@ -2889,18 +2908,19 @@ export class StreamProcessor {
         ? new Set<string>()
         : new Set(this.unassignedCallMessageIds))
     // STEP_FINISHED took the last call's messages out of its bucket. This
-    // RUN_FINISHED (a tool turn, a loop stop) is still about them.
-    const ids = callIds.size > 0 ? callIds : this.finishedStepIds
-    this.finishedStepIds = new Set()
-    for (const messageId of ids) {
-      this.mergeMessageMetadata(
-        messageId,
-        withTanstackMetadata(chunk, {
-          ...(model !== undefined ? { model } : {}),
-          ...(responseId !== undefined ? { responseId } : {}),
-        }).metadata,
-      )
-    }
+    // RUN_FINISHED (a tool turn, a loop stop after it) is still about them.
+    const isAfterStep = callIds.size === 0
+    const ids = isAfterStep ? this.finishedStepIds : callIds
+    const metadata = withTanstackMetadata(chunk, {
+      ...(model !== undefined ? { model } : {}),
+      ...(responseId !== undefined ? { responseId } : {}),
+    }).metadata
+    // The step already put the call's finish reason. A tool turn's
+    // RUN_FINISHED can say 'tool_calls' for the client's loop instead.
+    const merged = isAfterStep
+      ? withoutTanstackFields(metadata, ['finishReason'])
+      : metadata
+    for (const messageId of ids) this.mergeMessageMetadata(messageId, merged)
     if (this.pendingManualMessageId && ids.has(this.pendingManualMessageId)) {
       this.pendingManualMessageId = null
     }
@@ -3204,6 +3224,7 @@ export class StreamProcessor {
     const { messageId, state } = this.ensureAssistantMessage(
       target.id ?? undefined,
       !target.create,
+      chunk.messageId,
     )
     this.mergeMessageMetadata(messageId, chunk.metadata)
 
@@ -3267,6 +3288,7 @@ export class StreamProcessor {
     const { messageId, state } = this.ensureAssistantMessage(
       target.id ?? undefined,
       !target.create,
+      chunk.entityId,
     )
     const stepId =
       state.currentThinkingStepId !== null &&
@@ -3447,9 +3469,16 @@ export class StreamProcessor {
       )
       return
     }
-    this.messages = this.messages.map((msg) =>
-      msg.id === targetId ? appendUiResources(msg, [part]) : msg,
-    )
+    // A key the message already shows is no change.
+    let isAdded = false
+    const messages = this.messages.map((msg) => {
+      if (msg.id !== targetId) return msg
+      const next = appendUiResources(msg, [part])
+      isAdded = next.parts.length > msg.parts.length
+      return next
+    })
+    if (!isAdded) return
+    this.messages = messages
     this.emitMessagesChange()
   }
 
@@ -3674,6 +3703,9 @@ export class StreamProcessor {
    * Emit messages change event
    */
   private emitMessagesChange(): void {
+    // Every change replaces `messages`: the same array is no change.
+    if (this.messages === this.emittedMessages) return
+    this.emittedMessages = this.messages
     this.events.onMessagesChange?.([...this.messages])
   }
 

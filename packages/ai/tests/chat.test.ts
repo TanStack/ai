@@ -10,6 +10,7 @@ import {
 import { defineChatMiddleware } from '../src/activities/chat/middleware/define'
 import { modelMessagesToUIMessages } from '../src/activities/chat/messages'
 import { StreamProcessor } from '../src/activities/chat/stream/processor'
+import { fakeText } from '../src/testing'
 import { DISCOVERY_TOOL_NAME } from '../src/activities/chat/tools/lazy-tool-manager'
 import { EventType } from '../src/types'
 import {
@@ -4518,8 +4519,12 @@ describe('chat()', () => {
           ['stop', true],
         ])
         expect(chunks.at(-1)).toBe(finishes.at(-1))
-        const lastAssistant = transcript.findLast((m) => m.role === 'assistant')
-        expect(tanstackMetadata(lastAssistant)?.loopStopped).toBe(true)
+        // Only the row of the RUN_FINISHED that carries the stop: the last.
+        const stopped = transcript.map(
+          (m) => m.role === 'assistant' && tanstackMetadata(m)?.loopStopped,
+        )
+        expect(stopped.lastIndexOf(true)).toBe(transcript.length - 1)
+        expect(stopped.filter((mark) => mark === true)).toHaveLength(1)
       })
     })
 
@@ -5041,7 +5046,34 @@ describe('chat()', () => {
   // Thinking/step events
   // ==========================================================================
   describe('thinking/step events', () => {
-    it('should yield STEP_FINISHED chunks through', async () => {
+    it('gives an answer that is only thinking the id of its reasoning message, live and stored', async () => {
+      // No text names the message, so both sides use the reasoning id.
+      const adapter = fakeText()
+      adapter.setResponses([{ thinking: 'Hmm.' }])
+      const processor = new StreamProcessor()
+      let stored: Array<ModelMessage> = []
+      for await (const chunk of chat({
+        threadId: 'thread-1',
+        runId: 'run-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Think' }],
+        middleware: [
+          defineChatMiddleware({
+            onFinish(ctx) {
+              stored = [...ctx.messages]
+            },
+          }),
+        ],
+      }))
+        processor.processChunk(chunk)
+
+      const id = (messages: Array<{ role: string; id?: string }>) =>
+        messages.findLast((m) => m.role === 'assistant')?.id
+      expect(id(processor.getMessages())).toBe('run-1-thinking')
+      expect(id(stored)).toBe('run-1-thinking')
+    })
+
+    it("drops the adapter's step events and sends one step for the model call", async () => {
       const { adapter } = createMockAdapter({
         iterations: [
           [
@@ -5064,12 +5096,16 @@ describe('chat()', () => {
 
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      // The adapter's steps pass through, then chat() ends the model call's
-      // own step.
-      const stepNames = chunks.flatMap((c) =>
-        c.type === EventType.STEP_FINISHED ? [c.stepName] : [],
+      // chat() owns the step boundaries: one step per model call.
+      const steps = chunks.flatMap((c) =>
+        c.type === EventType.STEP_STARTED || c.type === EventType.STEP_FINISHED
+          ? [`${c.type} ${c.stepName}`]
+          : [],
       )
-      expect(stepNames).toEqual(['step-1', 'step-1', 'model-call-1'])
+      expect(steps).toEqual([
+        'STEP_STARTED model-call-1',
+        'STEP_FINISHED model-call-1',
+      ])
     })
 
     it('should preserve REASONING content in terminal message history', async () => {

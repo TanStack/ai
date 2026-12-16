@@ -1352,7 +1352,7 @@ const WIRE_ROW_FIELDS = [
 ] as const
 
 /** `metadata` without the named `tanstack` fields. Undefined when nothing is left. */
-function withoutTanstackFields(
+export function withoutTanstackFields(
   metadata: NonNullable<UIMessage['metadata']>,
   fields: ReadonlyArray<keyof TanStackMessageMetadata>,
 ): UIMessage['metadata'] {

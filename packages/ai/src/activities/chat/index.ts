@@ -1236,6 +1236,7 @@ class TextEngine<
   private currentMessageId: string | null = null
   private currentMessageCreatedAt: Date | null = null
   private streamIdentityCaptured = false
+  private hasReasoningIdentity = false
   private accumulatedContent = ''
   private accumulatedThinking: NonNullable<ModelMessage['thinking']> = []
   private thinkingStepIds: Array<string | null> = []
@@ -1860,7 +1861,8 @@ class TextEngine<
         ))
       if (isStoppedAfterResume) {
         this.loopStopped = true
-        this.markLoopStoppedMessage()
+        // A streamed finalization marks its own row, the run's last.
+        if (!this.finalizationOwnsLifecycle()) this.markLoopStoppedMessage()
         if (!this.finalStructuredOutput) {
           this.loopStoppedFinishSent = true
           yield* this.emitSuccessfulEarlyTermination()
@@ -1968,8 +1970,8 @@ class TextEngine<
         !this.loopStoppedFinishSent &&
         !this.isCancelled()
       ) {
-        this.markLoopStoppedMessage()
         if (!this.finalizationOwnsLifecycle()) {
+          this.markLoopStoppedMessage()
           yield* this.pipeThroughMiddleware(
             withTanstackMetadata(this.createSyntheticFinishedEvent(), {
               loopStopped: true,
@@ -2151,6 +2153,7 @@ class TextEngine<
     this.currentMessageId = this.createId('msg')
     this.currentMessageCreatedAt = new Date()
     this.streamIdentityCaptured = false
+    this.hasReasoningIdentity = false
     this.accumulatedContent = ''
     this.accumulatedThinking = []
     this.thinkingStepIds = []
@@ -2413,6 +2416,7 @@ class TextEngine<
       // A harness adapter sends each decision again at the start of each run.
       // A delta that changes no row is not sent and not saved again.
       if (isUnchangedActivityDelta(this.activities, raw)) continue
+      if (isAdapterStep(raw)) continue
 
       yield* step.started(raw)
       yield* step.finished(raw)
@@ -2817,6 +2821,19 @@ class TextEngine<
     }
   }
 
+  /**
+   * A turn that no text or tool call names takes the id of its first
+   * reasoning message (AG-UI starts each with REASONING_MESSAGE_START), as
+   * StreamProcessor names its placeholder. A later text or tool-call id
+   * still replaces it.
+   */
+  private adoptReasoningIdentity(messageId: string): void {
+    if (this.streamIdentityCaptured || this.hasReasoningIdentity) return
+    this.hasReasoningIdentity = true
+    this.currentMessageId = messageId
+    this.middlewareCtx.currentMessageId = messageId
+  }
+
   private captureStructuredOutputMessageIdentity(messageId: string): void {
     this.structuredOutputMessageId = messageId
     this.structuredOutputMessageCreatedAt ??= new Date()
@@ -2982,6 +2999,7 @@ class TextEngine<
   private handleReasoningMessageStartEvent(
     chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_START' }>,
   ): void {
+    this.adoptReasoningIdentity(chunk.messageId)
     this.finalizeCurrentThinkingStep()
     this.currentThinkingMessageId = chunk.messageId
     this.noteThinkingStepPosition()
@@ -3411,7 +3429,7 @@ class TextEngine<
       // drops it when the harvest fails.
       if (!continues) {
         this.loopStopped = true
-        this.markLoopStoppedMessage()
+        if (!this.finalizationOwnsLifecycle()) this.markLoopStoppedMessage()
         this.deferredToolCallRunFinishedChunks =
           this.deferredToolCallRunFinishedChunks.map((chunk) =>
             chunk.type === EventType.RUN_FINISHED
@@ -5534,6 +5552,7 @@ class TextEngine<
         continue
       }
 
+      if (isAdapterStep(raw)) continue
       {
         const chunk = this.withCallMetadata(raw, this.structuredCallMetadata)
         // Detect adapter-emitted structured-output.start so we don't duplicate
@@ -8071,6 +8090,17 @@ function readStructuredOutputCompleteValue(
 /** A chunk a subagent sent, which belongs to its card. */
 function isSubagentChunk(chunk: object): boolean {
   return 'subagentRunId' in chunk && typeof chunk.subagentRunId === 'string'
+}
+
+/**
+ * A step event the adapter sent itself. chat() owns the step boundaries
+ * (one step per model call), so it drops these. A child run keeps its own.
+ */
+function isAdapterStep(chunk: AdapterYieldChunk): boolean {
+  const isStep =
+    chunk.type === EventType.STEP_STARTED ||
+    chunk.type === EventType.STEP_FINISHED
+  return isStep && !isSubagentChunk(chunk)
 }
 
 async function* fallbackStructuredOutputStream(

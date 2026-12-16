@@ -18,6 +18,8 @@
  * modelMessagesToUIMessages(withJunkUiResources) // → only the valid stored parts
  * processor.processChunk(foreignUiResource)        // → on the owner, else the active message, once per key
  * chat({ outputSchema, stream: true })          // → RUN_STARTED first; one STEP_STARTED … STEP_FINISHED per model call
+ * new StreamProcessor({ events })               // → onMessagesChange only on a change; onStreamEnd gets the last shown assistant message
+ * onFinish(ctx) → ctx.messages                  // → no stored row has an empty thinking list
  * ```
  *
  * Why does a tool that returns the string `'42'` show the number `42`? The
@@ -71,7 +73,14 @@
  * `STEP_STARTED` / `STEP_FINISHED` (same name, the call's finish reason)
  * wrap the call's model events; `StreamProcessor` seals an assistant message
  * at `STEP_FINISHED`, so a later call's thinking or structured output opens
- * its own message (decisions, 2026-12-15 and 2026-12-16).
+ * its own message; chat() drops the step events an adapter sends itself
+ * (decisions, 2026-12-15 and 2026-12-16). The stream end reports the chat
+ * the user sees: `onMessagesChange` fires only when the messages changed,
+ * and `onStreamEnd`, when it fires, gets the last assistant message the chat
+ * shows, never a dropped blank one, also when the last model call fails
+ * (decision, 2026-12-16). A message that only reasoning names takes the id
+ * of its first reasoning message, live and stored. No stored row has an
+ * empty `thinking` list (decision, 2026-12-16).
  *
  * The model reads the plan: the planned tool values are the expected
  * outputs, and the valid emissions, first per key, are the expected parts.
@@ -95,10 +104,12 @@
  * `chatParamsFromRequest`) is not exercised; the transcript goes in
  * process. Tool values are JSON values without `-0`, since JSON has no
  * `-0` (decision, 2026-11-12), and not the exact approval reply object,
- * which an unmarked row reads as a reply (decision, 2026-12-15). Approvals,
- * subagents, `RUN_ERROR` runs, loop stops, a failed structured output and
- * steps that an adapter sends itself are not generated. Stored junk goes
- * into the assistant row of the first server call only. Warnings are counted only on foreign streams.
+ * which an unmarked row reads as a reply (decision, 2026-12-15). Only the
+ * last model call of a run fails, and a failed run stores no transcript, so
+ * the reload laws judge runs that finish. Loop stops come from
+ * `maxIterations` and from an answer cut at the output limit. Approvals,
+ * subagents and a failed structured output are not generated. Stored junk
+ * goes into the assistant row of the first server call only. Warnings are counted only on foreign streams.
  * `Date` is frozen during a run, so every `createdAt` is the same instant.
  */
 import fc from 'fast-check'
@@ -106,6 +117,7 @@ import { vi } from 'vitest'
 import { differs, oracleProperty, pass, violation } from '@tanstack/oracles'
 import type { Observation, Verdict } from '@tanstack/oracles'
 import { chat } from '../src/activities/chat/index'
+import { maxIterations } from '../src/activities/chat/agent-loop-strategies'
 import type { AnyTextAdapter } from '../src/activities/chat/adapter'
 import {
   convertMessagesToModelMessages,
@@ -198,6 +210,9 @@ interface Blocks {
 }
 interface Round extends Blocks {
   calls: Array<ServerCall>
+  /** The model call ends at the output limit (finish reason 'length'): its
+   * tool calls never run. */
+  cut: boolean
 }
 /** The run has an `outputSchema`: after the agent loop, one more model call
  * answers with this JSON object. */
@@ -221,6 +236,9 @@ interface Ending extends Blocks {
   answered: boolean
   /** A run that waits on client calls never reaches the structured output. */
   structured: Structured | null
+  /** The last model call fails after its output: RUN_ERROR in place of
+   * RUN_FINISHED. */
+  fails: boolean
 }
 interface History {
   /** The user's message: text, or text and media parts. */
@@ -232,6 +250,11 @@ interface History {
   junk: Junk | null
   /** A foreign AG-UI stream, fed to its own StreamProcessor. */
   foreign: Array<ForeignStep>
+  /** The adapter wraps each model call in STEP events of its own. */
+  adapterSteps: boolean
+  /** `agentLoopStrategy: maxIterations(rounds)`: the loop stops after the
+   * server rounds, before the last agent call. */
+  stopsAfterRounds: boolean
 }
 /**
  * One step of a foreign AG-UI stream (a server that is not `chat()`): a new
@@ -395,6 +418,7 @@ const round: fc.Arbitrary<Round> = fc.record({
     }),
     { minLength: 1, maxLength: 2 },
   ),
+  cut: fc.boolean(),
 })
 const structuredAnswer: fc.Arbitrary<Structured> = fc.record({
   value: toolInput,
@@ -415,6 +439,7 @@ const ending: fc.Arbitrary<Ending> = fc.oneof(
     clientCalls: noClientCalls,
     answered: fc.constant(true),
     structured: fc.option(structuredAnswer, { nil: null }),
+    fails: fc.boolean(),
   }),
   fc.record({
     ...blocks,
@@ -425,6 +450,7 @@ const ending: fc.Arbitrary<Ending> = fc.oneof(
     }),
     answered: fc.boolean(),
     structured: fc.option(structuredAnswer, { nil: null }),
+    fails: fc.constant(false),
   }),
 )
 const foreignStep: fc.Arbitrary<ForeignStep> = fc.oneof(
@@ -445,6 +471,8 @@ const history: fc.Arbitrary<History> = fc.record({
   ending,
   junk,
   foreign: fc.array(foreignStep, { maxLength: 8 }),
+  adapterSteps: fc.boolean(),
+  stopsAfterRounds: fc.boolean(),
 })
 
 const serverCallId = (r: number, i: number) => `call-${r}-${i}`
@@ -454,6 +482,43 @@ const skipsAgentLoop = (plan: History) =>
   plan.ending.structured?.withoutTools === true &&
   plan.rounds.length === 0 &&
   plan.ending.clientCalls.length === 0
+/** The loop strategy stops the run after its server rounds. */
+const stopsLoop = (plan: History) =>
+  plan.stopsAfterRounds && plan.rounds.length > 0
+/** The tool calls of the round run (a cut answer's calls never run). */
+const runsTools = (r: Round) => !r.cut
+/**
+ * How many server rounds run before the loop stops early, or null when the
+ * last agent call runs too. `maxIterations(rounds)` stops after all rounds;
+ * the default strategy stops at an answer cut at the output limit.
+ */
+function roundsBeforeStop(plan: History): number | null {
+  if (stopsLoop(plan)) return plan.rounds.length
+  const cut = plan.rounds.findIndex((r) => r.cut)
+  return cut === -1 ? null : cut + 1
+}
+/**
+ * The plan as chat() runs it: when the loop stops early, the later rounds
+ * and the last agent call never happen. A structured output still follows.
+ */
+function effective(plan: History): History {
+  const stop = roundsBeforeStop(plan)
+  if (stop === null) return plan
+  return {
+    ...plan,
+    rounds: plan.rounds.slice(0, stop),
+    ending: {
+      ...noBlocks,
+      clientCalls: [],
+      answered: true,
+      structured: plan.ending.structured,
+      fails: false,
+    },
+  }
+}
+/** The last agent call runs and fails, so the run ends with RUN_ERROR. */
+const lastCallFails = (plan: History) =>
+  plan.ending.fails && !skipsAgentLoop(plan)
 
 const isJsonText = (value: Json) => {
   if (typeof value !== 'string') return false
@@ -501,6 +566,11 @@ const STATES = [
   'outputSchema run that waits on a client call',
   'outputSchema run without tools',
   'answer with only thinking',
+  'last model call fails',
+  'adapter sends its own steps',
+  'agent loop stops after the server rounds',
+  'tool turn cut off at the output limit',
+  'cut tool turn stops the loop',
 ] as const
 const isObject = (value: Json): value is { [k: string]: Json } =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -516,8 +586,9 @@ const isContentParts = (value: Json) =>
   value.length > 0 &&
   value.every((part) => MEDIA.includes(part))
 const emissionKey = (e: Emission) => `${e.toolName}\0${e.uri}`
-function reachedStates(plan: History): Array<string> {
-  const served = plan.rounds.flatMap((r) => r.calls)
+function reachedStates(planned: History): Array<string> {
+  const plan = effective(planned)
+  const served = plan.rounds.filter(runsTools).flatMap((r) => r.calls)
   const emitted = served.map((c) => c.emits.filter((e) => e.broken === null))
   const stored = plan.rounds.length > 0 ? plan.junk?.stored : undefined
   const steps: Array<Blocks & { calls: Array<unknown> }> = [
@@ -603,6 +674,12 @@ function reachedStates(plan: History): Array<string> {
     (end.thinking !== null || end.redacted !== null)
   )
     states.push(STATES[33])
+  if (lastCallFails(plan)) states.push(STATES[34])
+  if (plan.adapterSteps) states.push(STATES[35])
+  if (stopsLoop(planned)) states.push(STATES[36])
+  if (plan.rounds.some((r) => r.cut)) states.push(STATES[37])
+  if (roundsBeforeStop(planned) !== null && plan.rounds.at(-1)?.cut)
+    states.push(STATES[38])
   return [...new Set(states)]
 }
 
@@ -617,6 +694,7 @@ const answered: Round = {
   ...noBlocks,
   text: 'call',
   calls: [{ fails: false, input: {}, value: '42', meta: null, emits: [] }],
+  cut: false,
 }
 const serve = (emits: Array<Emission>, value: Json = 'ok'): ServerCall => ({
   fails: false,
@@ -651,6 +729,7 @@ const plainAnswer: Ending = {
   clientCalls: [],
   answered: true,
   structured: null,
+  fails: false,
 }
 const fallbackJson: Structured = {
   value: { a: 1 },
@@ -658,13 +737,15 @@ const fallbackJson: Structured = {
   reasoning: null,
   withoutTools: false,
 }
-const constructed = [
+const constructedHistories = [
   {
     name: 'a server tool returns the string 42',
     enters: [STATES[0]],
     build: (g: History): History => ({
       ...g,
       rounds: [answered, ...g.rounds].slice(0, 2),
+      // A run that finishes, so the reload laws and their calibrations judge it.
+      ending: { ...g.ending, fails: false },
     }),
   },
   {
@@ -674,6 +755,7 @@ const constructed = [
       ...g,
       ending: {
         ...g.ending,
+        fails: false,
         clientCalls: [{ input: {}, value: '{"a":1}' }],
         answered: true,
       },
@@ -686,6 +768,7 @@ const constructed = [
       ...g,
       ending: {
         ...g.ending,
+        fails: false,
         clientCalls: [{ input: { q: 1 }, value: 'unused' }],
         answered: false,
       },
@@ -813,6 +896,7 @@ const constructed = [
       rounds: [{ ...answered, calls: [serve([], [IMAGE_URL, TEXT_PART])] }],
       ending: {
         ...g.ending,
+        fails: false,
         clientCalls: [{ input: {}, value: [AUDIO_DATA] }],
         answered: true,
       },
@@ -826,6 +910,7 @@ const constructed = [
       user: [IMAGE_URL, TEXT_PART],
       ending: {
         ...g.ending,
+        fails: false,
         clientCalls: [{ input: {}, value: 'unused' }],
         answered: false,
       },
@@ -839,6 +924,7 @@ const constructed = [
       user: [TEXT_PART, TEXT_PART],
       ending: {
         ...g.ending,
+        fails: false,
         clientCalls: [{ input: {}, value: 'unused' }],
         answered: false,
       },
@@ -899,6 +985,7 @@ const constructed = [
       ],
       ending: {
         ...g.ending,
+        fails: false,
         clientCalls: [{ input: {}, value: 'unused' }],
         answered: false,
       },
@@ -1044,6 +1131,7 @@ const constructed = [
   ...[
     { ...noBlocks, thinking: 'hmm' },
     { ...noBlocks, redacted: 'data' },
+    { ...noBlocks, redacted: 'data', thinking: 'hmm' },
   ].map((thinkingOnly, n) => ({
     name: `the answer is only thinking ${n + 1}`,
     enters: [STATES[7], STATES[33]],
@@ -1052,6 +1140,89 @@ const constructed = [
       ending: { ...plainAnswer, ...thinkingOnly },
     }),
   })),
+  ...['partial', ' '].map((partial, n) => ({
+    name: `the last model call fails after its text ${n + 1}`,
+    enters: [STATES[34]],
+    build: (g: History): History => ({
+      ...g,
+      ending: { ...plainAnswer, text: partial, fails: true },
+    }),
+  })),
+  {
+    name: 'the adapter sends its own steps',
+    enters: [STATES[7], STATES[35]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: plainAnswer,
+      adapterSteps: true,
+    }),
+  },
+  {
+    name: 'redacted thinking with no text before native reasoning',
+    enters: [STATES[11], STATES[27], STATES[28], STATES[29]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [],
+      ending: {
+        ...plainAnswer,
+        redacted: ' ',
+        text: null,
+        structured: { ...fallbackJson, native: true, reasoning: ' ' },
+      },
+    }),
+  },
+  {
+    name: 'the adapter sends its own steps around a native structured output',
+    enters: [STATES[27], STATES[35]],
+    build: (g: History): History => ({
+      ...g,
+      ending: {
+        ...plainAnswer,
+        structured: { ...fallbackJson, native: true },
+      },
+      adapterSteps: true,
+    }),
+  },
+  {
+    name: 'the loop stops after a server round',
+    enters: [STATES[36]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: { ...plainAnswer, clientCalls: [{ input: {}, value: 'x' }] },
+      stopsAfterRounds: true,
+    }),
+  },
+  {
+    name: 'the loop stops after a server round, then a structured output',
+    enters: [STATES[27], STATES[30], STATES[36]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: { ...plainAnswer, structured: fallbackJson },
+      stopsAfterRounds: true,
+    }),
+  },
+  {
+    name: 'a cut tool turn, then an answer',
+    enters: [STATES[7], STATES[37]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [{ ...answered, cut: true }],
+      ending: plainAnswer,
+      stopsAfterRounds: false,
+    }),
+  },
+  {
+    name: 'a cut tool turn stops the loop',
+    enters: [STATES[36], STATES[37], STATES[38]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered, { ...answered, cut: true }],
+      stopsAfterRounds: true,
+    }),
+  },
   {
     name: 'an outputSchema run waits on a client call',
     enters: [STATES[6], STATES[31]],
@@ -1059,6 +1230,7 @@ const constructed = [
       ...g,
       ending: {
         ...g.ending,
+        fails: false,
         clientCalls: [{ input: {}, value: 'unused' }],
         answered: false,
         structured: fallbackJson,
@@ -1083,6 +1255,35 @@ const constructed = [
     }),
   },
 ]
+/** The histories built to stop the loop early keep their rounds. */
+const STOPS_EARLY: ReadonlySet<string> = new Set([
+  'the loop stops after a server round',
+  'the loop stops after a server round, then a structured output',
+  'a cut tool turn, then an answer',
+  'a cut tool turn stops the loop',
+])
+// Every other constructed history reaches its states through the last agent
+// call, so its rounds run in full: none is cut, and the loop does not stop.
+// Only the histories built to fail end with a failed call, so the reload laws
+// and their calibrations judge the rest.
+const constructed = constructedHistories.map((c) =>
+  STOPS_EARLY.has(c.name)
+    ? c
+    : {
+        ...c,
+        build: (g: History): History => {
+          const built = c.build(g)
+          const isBuiltToFail = c.name.startsWith('the last model call fails')
+          const fails = built.ending.fails && isBuiltToFail
+          return {
+            ...built,
+            stopsAfterRounds: false,
+            rounds: built.rounds.map((r) => ({ ...r, cut: false })),
+            ending: { ...built.ending, fails },
+          }
+        },
+      },
+)
 
 // ---------------------------------------------------------------------------
 // Model
@@ -1172,6 +1373,8 @@ interface Expected {
   foreign: { parts: { [id: string]: Array<unknown> }; dropped: number }
   /** The finish reason of each model call that sends output, in order. */
   steps: Array<string>
+  /** The errors the run reports: one when its last model call fails. */
+  runErrors: Array<string>
 }
 
 /** The model call of `blocks` sends at least one event. */
@@ -1182,7 +1385,8 @@ const sendsOutput = (end: Ending) =>
   end.after !== null ||
   end.clientCalls.length > 0
 
-function model(plan: History): Expected {
+function model(planned: History): Expected {
+  const plan = effective(planned)
   const { stored } = plan.junk ?? {}
   return {
     // Tool output keeps its value and type: the expected output of each call
@@ -1190,7 +1394,9 @@ function model(plan: History): Expected {
     outputs: [
       ...plan.rounds.flatMap((r, ri) =>
         r.calls.flatMap((c, i) =>
-          c.fails ? [] : [{ id: serverCallId(ri, i), value: c.value }],
+          c.fails || !runsTools(r)
+            ? []
+            : [{ id: serverCallId(ri, i), value: c.value }],
         ),
       ),
       // A waiting client call has no output yet.
@@ -1204,7 +1410,7 @@ function model(plan: History): Expected {
     // value without the UIResourcePart shape gives no part.
     ui: Object.fromEntries(
       plan.rounds.flatMap((r, ri) =>
-        r.calls.flatMap((c, i) => {
+        (runsTools(r) ? r.calls : []).flatMap((c, i) => {
           const id = serverCallId(ri, i)
           const valid = c.emits.filter((e) => e.broken === null)
           const parts = firstPerKey(valid, emissionKey).map((e) => ({
@@ -1234,15 +1440,21 @@ function model(plan: History): Expected {
     // Each model call that sends output is one step with the call's finish
     // reason: every server round asks for tools, the last agent call asks
     // for client tools or stops, and the structured call stops.
+    // A failed call ends the run without a finish reason.
     steps: [
-      ...plan.rounds.map(() => 'tool_calls'),
-      ...(skipsAgentLoop(plan) || !sendsOutput(plan.ending)
+      ...plan.rounds.map((r) => (r.cut ? 'length' : 'tool_calls')),
+      ...(skipsAgentLoop(plan) ||
+      !sendsOutput(plan.ending) ||
+      lastCallFails(plan)
         ? []
         : [plan.ending.clientCalls.length > 0 ? 'tool_calls' : 'stop']),
-      ...(plan.ending.structured && plan.ending.clientCalls.length === 0
+      ...(plan.ending.structured &&
+      plan.ending.clientCalls.length === 0 &&
+      !lastCallFails(plan)
         ? ['stop']
         : []),
     ],
+    runErrors: lastCallFails(plan) ? ['model failed'] : [],
   }
 }
 
@@ -1304,17 +1516,21 @@ function foreignModel(steps: Array<ForeignStep>): Expected['foreign'] {
 
 function responses(plan: History): Array<FakeResponse> {
   const step = (
-    r: { thinking: string | null; text: string | null },
+    r: { thinking: string | null; text: string | null; cut?: boolean },
     toolCalls: FakeResponse['toolCalls'],
   ): FakeResponse => ({
     ...(r.thinking !== null && { thinking: r.thinking }),
     ...(r.text !== null && { text: r.text }),
     ...(toolCalls && toolCalls.length > 0 && { toolCalls }),
+    ...(r.cut && { finishReason: 'length' as const }),
   })
-  // With no agent loop, the first model call is the structured one.
-  const loop = skipsAgentLoop(plan) ? [] : [plan.ending]
+  // With no agent loop, or when the loop stops early, the later calls never
+  // happen. The fallback structured output reads the next queued answer.
+  const run = effective(plan)
+  const loop =
+    skipsAgentLoop(plan) || roundsBeforeStop(plan) !== null ? [] : [plan.ending]
   return [
-    ...plan.rounds.map((r, ri) =>
+    ...run.rounds.map((r, ri) =>
       step(
         r,
         r.calls.map((c, i) => ({
@@ -1355,8 +1571,9 @@ function responses(plan: History): Array<FakeResponse> {
  */
 function asRealAdapter(
   fake: ReturnType<typeof fakeText>,
-  steps: ReadonlyArray<Blocks>,
+  steps: ReadonlyArray<Blocks & { fails?: boolean }>,
   structured: Structured | null,
+  adapterSteps: boolean,
 ) {
   let call = 0
   const adapter: typeof fake & Pick<AnyTextAdapter, 'structuredOutputStream'> =
@@ -1370,6 +1587,12 @@ function asRealAdapter(
       const at = { model: fake.model, timestamp: 0 }
       const raw = JSON.stringify(structured.value)
       yield { ...at, ...run, type: EventType.RUN_STARTED }
+      if (adapterSteps)
+        yield {
+          ...at,
+          type: EventType.STEP_STARTED,
+          stepName: 'adapter-structured',
+        }
       if (structured.reasoning !== null) {
         const messageId = `${run.runId}-structured-thinking`
         yield { ...at, type: EventType.REASONING_START, messageId }
@@ -1421,6 +1644,12 @@ function asRealAdapter(
           }),
         },
       }
+      if (adapterSteps)
+        yield {
+          ...at,
+          type: EventType.STEP_FINISHED,
+          stepName: 'adapter-structured',
+        }
       yield {
         ...at,
         ...run,
@@ -1431,13 +1660,19 @@ function asRealAdapter(
     }
   adapter.chatStream = async function* (options) {
     const n = ++call
-    const step = steps[n - 1] ?? noBlocks
+    const step: Blocks & { fails?: boolean } = steps[n - 1] ?? noBlocks
     // One model call's text and tool calls share its message id.
     const textMessageId = `${options.runId}-text-${n}`
     const at = { model: fake.model, timestamp: 0 }
     for await (const event of fake.chatStream(options)) {
       if (event.type === 'RUN_STARTED') {
         yield event
+        if (adapterSteps)
+          yield {
+            ...at,
+            type: EventType.STEP_STARTED,
+            stepName: `adapter-${n}`,
+          }
         if (step.redacted !== null) {
           const messageId = `${REDACTED_THINKING_ID_PREFIX}${n}`
           yield { ...at, type: EventType.REASONING_START, messageId }
@@ -1482,6 +1717,13 @@ function asRealAdapter(
           delta: step.after,
         }
         yield { ...at, type: EventType.TEXT_MESSAGE_END, messageId }
+      }
+      if (event.type === 'RUN_FINISHED' && adapterSteps)
+        yield { ...at, type: EventType.STEP_FINISHED, stepName: `adapter-${n}` }
+      if (event.type === 'RUN_FINISHED' && step.fails) {
+        const message = 'model failed'
+        yield { ...at, type: EventType.RUN_ERROR, message, error: { message } }
+        continue
       }
       if (event.type === 'TOOL_CALL_START')
         yield { ...event, parentMessageId: textMessageId }
@@ -1593,8 +1835,25 @@ async function runAndReload(
   const showUi = (id: string) => {
     shownUi[id] = uiPartsOf(data(shown ?? []) as Chat)[id] ?? []
   }
+  // onMessagesChange fires only on a change; onStreamEnd gets the last
+  // assistant message the chat shows.
+  let shownText = ''
+  let unchangedChanges = 0
+  const streamEnds: Array<{ id: string; lastShown: string | undefined }> = []
   const processor = new StreamProcessor({
-    events: { onMessagesChange: (messages) => (shown = messages) },
+    events: {
+      onMessagesChange: (messages) => {
+        const json = JSON.stringify(data(messages))
+        if (json === shownText) unchangedChanges++
+        shownText = json
+        shown = messages
+      },
+      onStreamEnd: (message) =>
+        streamEnds.push({
+          id: message.id,
+          lastShown: shown?.findLast((m) => m.role === 'assistant')?.id,
+        }),
+    },
   })
   const userId = processor.addUserMessage(plan.user, 'user-1').id
   let transcript: Array<ModelMessage> = []
@@ -1608,9 +1867,13 @@ async function runAndReload(
         fake,
         [...plan.rounds, plan.ending],
         plan.ending.structured,
+        plan.adapterSteps,
       ),
       messages: [{ role: 'user' as const, content: plan.user, id: userId }],
       tools: skipsAgentLoop(plan) ? [] : tools,
+      ...(stopsLoop(plan) && {
+        agentLoopStrategy: maxIterations(plan.rounds.length),
+      }),
       middleware: [
         {
           name: 'capture-transcript',
@@ -1649,6 +1912,9 @@ async function runAndReload(
     runErrors.push(errorText(error))
   }
   observe('run errors', runErrors)
+  observe('stored transcript', data(transcript))
+  observe('unchanged changes', unchangedChanges)
+  observe('stream ends', streamEnds)
   observe('stream lifecycle', lifecycle)
   observe('live chat', data(processor.getMessages()))
   // The chat a UI shows is the last onMessagesChange payload.
@@ -1708,6 +1974,7 @@ function lifecycleEvent(chunk: StreamChunk): string | undefined {
   switch (chunk.type) {
     case EventType.RUN_STARTED:
     case EventType.RUN_FINISHED:
+    case EventType.RUN_ERROR:
       return chunk.type
     case EventType.STEP_STARTED:
       return `${chunk.type} ${chunk.stepName}`
@@ -1837,15 +2104,15 @@ const seen = (observations: ReadonlyArray<Observation>, checkpoint: string) =>
 function setupFailure(
   observations: ReadonlyArray<Observation>,
   law: string,
+  expected: Expected,
 ): Verdict | undefined {
-  const errors = seen(observations, 'run errors')?.value
-  if (!Array.isArray(errors) || errors.length > 0)
-    return violation(
-      'run errors',
-      `the chat() run failed: ${JSON.stringify(errors)}`,
-      law,
-    )
-  return undefined
+  return differs(
+    'run errors',
+    law,
+    seen(observations, 'run errors')?.value,
+    expected.runErrors,
+    'the chat() run failed other than planned',
+  )
 }
 
 /** Drop the live-only hints that the decision leaves out of the comparison. */
@@ -1912,7 +2179,7 @@ oracleProperty<History, Expected>({
     authority:
       'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId. 2026-12-15: the domain includes multimodal user content, ContentPart[] tool results, ui-resource emissions and structured-output (outputSchema) endings; message parts are the source of truth, so metadata.tanstack.uiResources and .structuredOutput do not stay on a message once they are parts.',
     limits:
-      'In-process transcript, not the HTTP wire. No approvals, subagents, RUN_ERROR runs, failed structured outputs or outputSchema runs without tools.',
+      'In-process transcript, not the HTTP wire. A run whose last model call fails stores no transcript (chat() calls onError, not onFinish), so the reload laws judge runs that finish. No approvals, subagents or failed structured outputs.',
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -1923,9 +2190,11 @@ oracleProperty<History, Expected>({
     'src/activities/chat/index.ts#TextEngine.runStructuredFinalization',
   ],
   ...shared,
-  check: (_plan, observations) => {
-    const failed = setupFailure(observations, RELOAD_EQUALS_LIVE)
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, RELOAD_EQUALS_LIVE, expected)
     if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
     const live = seen(observations, 'live chat')?.value as Chat
     const reload = seen(observations, 'reload chat')?.value as Chat | undefined
     if (!reload)
@@ -2002,9 +2271,11 @@ oracleProperty<History, Expected>({
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleToolCallResultEvent',
   ],
   ...shared,
-  check: (_plan, observations, expected) => {
-    const failed = setupFailure(observations, OUTPUT_KEEPS_TYPE)
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, OUTPUT_KEEPS_TYPE, expected)
     if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
     for (const checkpoint of ['live chat', 'reload chat']) {
       const messages = seen(observations, checkpoint)?.value as Chat | undefined
       if (!messages)
@@ -2094,9 +2365,11 @@ oracleProperty<History, Expected>({
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleToolCallResultEvent',
   ],
   ...shared,
-  check: (_plan, observations) => {
-    const failed = setupFailure(observations, SECOND_RELOAD)
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, SECOND_RELOAD, expected)
     if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
     const once = seen(observations, 'reload chat')?.value
     const twice = seen(observations, 'reload twice')?.value
     if (twice === undefined)
@@ -2144,9 +2417,11 @@ oracleProperty<History, Expected>({
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleToolCallResultEvent',
   ],
   ...shared,
-  check: (_plan, observations) => {
-    const failed = setupFailure(observations, NO_THROW)
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, NO_THROW, expected)
     if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
     const error = seen(observations, 'reload error')
     return error
       ? violation(
@@ -2197,9 +2472,11 @@ oracleProperty<History, Expected>({
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
   ],
   ...shared,
-  check: (_plan, observations, expected) => {
-    const failed = setupFailure(observations, UI_PARTS)
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, UI_PARTS, expected)
     if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
     for (const checkpoint of ['live chat', 'reload chat']) {
       const messages = seen(observations, checkpoint)?.value as Chat | undefined
       if (!messages)
@@ -2292,9 +2569,11 @@ oracleProperty<History, Expected>({
   },
   owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
   ...shared,
-  check: (_plan, observations, expected) => {
-    const failed = setupFailure(observations, STORED_JUNK)
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, STORED_JUNK, expected)
     if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
     if (expected.junk === null) return pass
     const error = seen(observations, 'junk reload error')
     if (error)
@@ -2470,14 +2749,14 @@ oracleProperty<History, Expected>({
     statement:
       'For every chat() run, the public stream starts with its one RUN_STARTED, and each model call that sends output is one AG-UI step: STEP_STARTED before its first model event, its model events inside, and STEP_FINISHED with the same stepName and the call finish reason before the next step or RUN_FINISHED.',
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: RUN_STARTED comes first, also in outputSchema runs. 2026-12-16: chat() emits STEP_STARTED / STEP_FINISHED around each model call, with that call finishReason, model and responseId on STEP_FINISHED, and StreamProcessor seals an assistant message on STEP_FINISHED.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: this law is adopted; chat() emits STEP_STARTED / STEP_FINISHED around each model call, with that call finishReason, model and responseId on STEP_FINISHED, drops the step events an adapter sends itself, and StreamProcessor seals an assistant message on STEP_FINISHED. 2026-12-15: RUN_STARTED comes first, also in outputSchema runs.',
     limits:
-      'Same runs as reload equals live: no failed model calls, no steps that an adapter sends itself.',
+      'A failed model call ends the run with RUN_ERROR and no STEP_FINISHED; only the last model call of a run fails in these histories.',
   },
   owns: ['src/activities/chat/index.ts#TextEngine.modelStep'],
   ...shared,
   check: (_plan, observations, expected) => {
-    const failed = setupFailure(observations, STEPS)
+    const failed = setupFailure(observations, STEPS, expected)
     if (failed) return failed
     const events = seen(observations, 'stream lifecycle')
       ?.value as Array<string>
@@ -2499,6 +2778,9 @@ oracleProperty<History, Expected>({
         if (open !== name)
           return fail(`step ${name} finishes while ${open} is open`)
         reasons.push(reason)
+        open = null
+      } else if (type === 'RUN_ERROR') {
+        // A failed call ends the run with no finish reason.
         open = null
       } else if (type === 'output' && open === null) {
         return fail('a model event comes outside a step')
@@ -2531,6 +2813,131 @@ oracleProperty<History, Expected>({
           events.splice(start + 1, 0, moved ?? '')
           return { ...o, value: events }
         }),
+    },
+  ],
+})
+
+const STREAM_END = 'the stream end reports the shown chat'
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/stream-end',
+  law: {
+    statement:
+      'For every chat() run, failed or not, StreamProcessor fires onMessagesChange only when the messages changed, and onStreamEnd, when it fires, gets the last assistant message the chat shows, never a dropped one.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: onMessagesChange fires only when the messages changed; onStreamEnd never gets a dropped (blank) message: it gets the last shown assistant message, or does not fire.',
+    limits:
+      'onStreamEnd may also not fire. Only the last model call of a run fails in these histories.',
+  },
+  owns: [
+    'src/activities/chat/stream/processor.ts#StreamProcessor.finalizeStream',
+  ],
+  ...shared,
+  check: (_plan, observations, expected) => {
+    const failed = setupFailure(observations, STREAM_END, expected)
+    if (failed) return failed
+    const unchanged = seen(observations, 'unchanged changes')?.value
+    if (unchanged !== 0)
+      return violation(
+        'unchanged changes',
+        `onMessagesChange fired ${String(unchanged)} times with no change`,
+        STREAM_END,
+      )
+    const live = seen(observations, 'live chat')?.value as Chat
+    const ends = seen(observations, 'stream ends')?.value as Array<{
+      id: string
+      lastShown: string | undefined
+    }>
+    const isShown = (id: string) =>
+      live.some((m) => m.role === 'assistant' && m.id === id)
+    const wrong = ends.find(
+      (end) => end.id !== end.lastShown || !isShown(end.id),
+    )
+    return wrong
+      ? violation(
+          'stream ends',
+          `onStreamEnd got ${wrong.id}, not the last assistant message the chat shows`,
+          STREAM_END,
+        )
+      : pass
+  },
+  calibrations: [
+    {
+      name: 'onMessagesChange fires with no change',
+      law: STREAM_END,
+      history: { constructed: 'a server tool returns the string 42' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'unchanged changes' ? { ...o, value: 1 } : o,
+        ),
+    },
+    {
+      name: 'onStreamEnd gets a dropped message',
+      law: STREAM_END,
+      history: {
+        constructed: 'the model answers a blank message with only blank text',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'stream ends'
+            ? { ...o, value: [{ id: 'dropped', lastShown: 'dropped' }] }
+            : o,
+        ),
+    },
+  ],
+})
+
+const STORED_ROWS = 'a stored row has no empty thinking list'
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/stored-transcript',
+  law: {
+    statement:
+      'For every transcript chat() writes, no stored row has an empty thinking list.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: the stored transcript itself has a law, for example no empty thinking: [] on a stored row.',
+    limits: 'Rows of runs that finish: a failed run stores no transcript.',
+  },
+  owns: [
+    'src/activities/chat/index.ts#TextEngine.addTerminalAssistantMessages',
+  ],
+  ...shared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, STORED_ROWS, expected)
+    if (failed) return failed
+    if (lastCallFails(plan)) return pass
+    const rows = seen(observations, 'stored transcript')?.value as Array<{
+      id?: string
+      thinking?: Array<unknown>
+    }>
+    const empty = rows.find(
+      (row) => Array.isArray(row.thinking) && row.thinking.length === 0,
+    )
+    return empty
+      ? violation(
+          'stored transcript',
+          `stored row ${String(empty.id)} has an empty thinking list`,
+          STORED_ROWS,
+        )
+      : pass
+  },
+  calibrations: [
+    {
+      name: 'a stored row gets an empty thinking list',
+      law: STORED_ROWS,
+      history: { constructed: 'a server tool returns the string 42' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'stored transcript'
+            ? {
+                ...o,
+                value: (o.value as Array<object>).map((row) => ({
+                  ...row,
+                  thinking: [],
+                })),
+              }
+            : o,
+        ),
     },
   ],
 })
