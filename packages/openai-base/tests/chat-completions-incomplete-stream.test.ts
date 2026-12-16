@@ -96,14 +96,17 @@ describe('Chat Completions completion policy with the real SDK', () => {
     'reports %s as incomplete and retains partial text',
     async (_name, chunks, done) => {
       const result = await observe(chunks, { done })
+      // chat() wraps the model call in a step. The call fails, so no
+      // STEP_FINISHED follows.
       expect(result.events.map((event) => event.type)).toEqual([
         'RUN_STARTED',
+        'STEP_STARTED',
         'TEXT_MESSAGE_START',
         'TEXT_MESSAGE_CONTENT',
         'TEXT_MESSAGE_END',
         'RUN_ERROR',
       ])
-      expect(result.events[2]).toMatchObject({ delta: 'partial' })
+      expect(result.events[3]).toMatchObject({ delta: 'partial' })
       expect(result.events.at(-1)).toMatchObject({ code: 'incomplete-stream' })
       expect(result.onError).toHaveBeenCalledTimes(1)
       expect(result.onFinish).not.toHaveBeenCalled()
