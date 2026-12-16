@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest'
+import { chat } from '../src/activities/chat/index'
+import { maxIterations } from '../src/activities/chat/agent-loop-strategies'
+import { tanstackMetadata } from '../src/utilities/merge-metadata'
+import { EventType } from '../src/types'
+import {
+  collectChunks,
+  createMockAdapter,
+  ev,
+  getDeltas,
+  serverTool,
+} from './test-utils'
+import type { ChatMiddleware } from '../src/activities/chat/middleware/types'
+import type { AgentLoopStrategy, StreamChunk } from '../src/types'
+
+/** A model turn that answers with one text message. */
+const modelAnswer = (text: string) => [
+  ev.runStarted(),
+  ev.textStart(),
+  ev.textContent(text),
+  ev.textEnd(),
+  ev.runFinished('stop'),
+]
+
+function runChat({
+  middleware,
+  iterations,
+  executed = [],
+  agentLoopStrategy,
+}: {
+  middleware: Array<ChatMiddleware>
+  iterations: Array<ReturnType<typeof modelAnswer>>
+  executed?: Array<unknown>
+  agentLoopStrategy?: AgentLoopStrategy
+}) {
+  const { adapter, calls } = createMockAdapter({ iterations })
+  const stream = chat({
+    adapter,
+    messages: [{ role: 'user', content: 'Look it up.' }],
+    threadId: 'thread-1',
+    tools: [
+      serverTool('lookup', (args) => {
+        executed.push(args)
+        return 'found'
+      }),
+    ],
+    middleware,
+    ...(agentLoopStrategy && { agentLoopStrategy }),
+  })
+  return { chunks: collectChunks(stream), calls, executed }
+}
+
+const answerOnce = (
+  name: string,
+  turn: NonNullable<
+    Awaited<ReturnType<NonNullable<ChatMiddleware['onModelCall']>>>
+  >,
+): ChatMiddleware => {
+  let answered = false
+  return {
+    name,
+    onModelCall() {
+      if (answered) return undefined
+      answered = true
+      return turn
+    },
+  }
+}
+
+const finishedOf = (chunks: Array<StreamChunk>) =>
+  chunks.filter((chunk) => chunk.type === EventType.RUN_FINISHED)
+
+describe('onModelCall', () => {
+  it('runs the tool calls of a resolved turn, then calls the model', async () => {
+    const run = runChat({
+      middleware: [
+        answerOnce('rules', {
+          toolCalls: [
+            {
+              name: 'lookup',
+              input: { q: 'tanstack' },
+              metadata: { openaiUserTool: 'computer' },
+            },
+          ],
+        }),
+      ],
+      iterations: [modelAnswer('Found it.')],
+    })
+
+    const chunks = await run.chunks
+    expect(run.executed).toEqual([{ q: 'tanstack' }])
+    expect(run.calls).toHaveLength(1)
+    expect(getDeltas(chunks)).toEqual(['Found it.'])
+    const assistant = run.calls[0]!.messages.find(
+      (message) => message.role === 'assistant',
+    )
+    expect(assistant?.toolCalls).toEqual([
+      expect.objectContaining({
+        function: expect.objectContaining({
+          name: 'lookup',
+          arguments: '{"q":"tanstack"}',
+        }),
+        metadata: expect.objectContaining({ openaiUserTool: 'computer' }),
+      }),
+    ])
+    expect(
+      run.calls[0]!.messages.some(
+        (message) => message.role === 'tool' && message.content === 'found',
+      ),
+    ).toBe(true)
+  })
+
+  it('ends the run with a resolved text turn and names the middleware', async () => {
+    const run = runChat({
+      middleware: [answerOnce('rules', { text: 'Nothing to look up.' })],
+      iterations: [],
+    })
+
+    const chunks = await run.chunks
+    expect(run.calls).toHaveLength(0)
+    expect(getDeltas(chunks)).toEqual(['Nothing to look up.'])
+    const finished = finishedOf(chunks)
+    expect(
+      finished.map((chunk) => tanstackMetadata(chunk)?.answeredBy),
+    ).toEqual(['rules'])
+  })
+
+  it('lets the first middleware with a turn answer the call', async () => {
+    let laterCalls = 0
+    const run = runChat({
+      middleware: [
+        answerOnce('first', { text: 'First.' }),
+        {
+          name: 'later',
+          onModelCall() {
+            laterCalls++
+            return { text: 'Later.' }
+          },
+        },
+      ],
+      iterations: [],
+    })
+
+    expect(getDeltas(await run.chunks)).toEqual(['First.'])
+    expect(laterCalls).toBe(0)
+  })
+
+  it('calls the model when every middleware returns nothing', async () => {
+    const run = runChat({
+      middleware: [{ name: 'pass', onModelCall: () => undefined }],
+      iterations: [modelAnswer('From the model.')],
+    })
+
+    const chunks = await run.chunks
+    expect(run.calls).toHaveLength(1)
+    expect(getDeltas(chunks)).toEqual(['From the model.'])
+    expect(tanstackMetadata(finishedOf(chunks)[0]!)?.answeredBy).toBe(undefined)
+  })
+
+  it('counts a resolved turn as an iteration', async () => {
+    const run = runChat({
+      middleware: [
+        answerOnce('rules', {
+          toolCalls: [{ name: 'lookup', input: { q: 'tanstack' } }],
+        }),
+      ],
+      iterations: [modelAnswer('Not reached.')],
+      agentLoopStrategy: maxIterations(1),
+    })
+
+    await run.chunks
+    expect(run.executed).toEqual([{ q: 'tanstack' }])
+    expect(run.calls).toHaveLength(0)
+  })
+})

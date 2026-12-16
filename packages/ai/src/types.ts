@@ -820,6 +820,11 @@ export interface TanStackRunMetadata {
    * the reason of the last model call.
    */
   loopStopped?: boolean
+  /**
+   * The name of the middleware that answered this model call with
+   * `onModelCall`. Not set when the model answered.
+   */
+  answeredBy?: string
   /** TokenUsage fields that have no AG-UI `usage[]` equivalent. */
   usage?: TokenUsageLeftover
   interruptErrors?: ReadonlyArray<InterruptSubmissionError>

@@ -18,6 +18,7 @@ import type {
   InterruptResolutionCollection,
   InterruptToolResume,
   IterationInfo,
+  ModelCallRequest,
   SandboxFileHookEvent,
   StructuredOutputMiddlewareConfig,
   ToolCallHookContext,
@@ -1084,6 +1085,38 @@ export class MiddlewareRunner<
         }
       }
     }
+  }
+
+  /**
+   * Run onModelCall in order. The first middleware that returns a turn
+   * answers the call, and later middleware is not called.
+   */
+  async runOnModelCall(
+    ctx: ChatMiddlewareContext<TContext>,
+    request: ModelCallRequest,
+  ) {
+    for (const mw of this.middlewares) {
+      if (!mw.onModelCall) continue
+      const skip = shouldSkipInstrumentation(mw)
+      const start = Date.now()
+      const turn = await mw.onModelCall(ctx, request)
+      if (!skip) {
+        this.logger.middleware(
+          `hook=onModelCall middleware=${mw.name ?? 'unnamed'}`,
+          { middleware: mw.name ?? 'unnamed', hook: 'onModelCall' },
+        )
+        aiEventClient.emit('middleware:hook:executed', {
+          ...instrumentCtx(ctx),
+          middlewareName: mw.name || 'unnamed',
+          hookName: 'onModelCall',
+          iteration: ctx.iteration,
+          duration: Date.now() - start,
+          hasTransform: Boolean(turn),
+        })
+      }
+      if (turn) return { turn, middleware: mw.name || 'unnamed' }
+    }
+    return undefined
   }
 
   /**
