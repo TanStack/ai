@@ -1541,6 +1541,20 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           newPhase ||
           (!this.interrupted && run?.status === 'completed')
         ) {
+          if (this.interrupted && !this.interrupted.tool) {
+            const resolvedTool = await this.resolveToolOf(
+              writer,
+              records,
+              interruptedBeforeDrop,
+            )
+            if (resolvedTool) {
+              this.interrupted = {
+                ...this.interrupted,
+                tool: resolvedTool.tool,
+              }
+              await this.saveInterrupted(this.interrupted)
+            }
+          }
           await ended({
             outcome: this.interrupted ? 'interrupted' : 'completed',
           })
