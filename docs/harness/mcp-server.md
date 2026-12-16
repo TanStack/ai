@@ -105,7 +105,7 @@ To run what the harness has:
 
 - `agent_<name>`: one tool for each agent in `expose.agents`. It takes the agent input and returns the agent result.
 - `command_<name>`: one tool for each command in `expose.commands`. The command `connect:notion` becomes the tool `command_connect_notion`.
-- `tool_<name>`: one tool for each tool in `expose.tools`. It runs that one tool with no model turn. See [Run a tool without a model](./tool-runs).
+- `tool_<name>`: one tool for each tool in `expose.tools`. It runs that one tool with no model turn. It has the `metadata` (annotations) and the `outputSchema` of the tool, and it answers with the tool output. A tool that throws answers with `isError` and the error text. A call that waits for an approval answers with `isError` and the state of the turn. See [Run a tool without a model](./tool-runs).
 - `append`: add records to the thread, when `expose.records` lists record types. The next turn reads them. See [Let a client add records](./session-log#let-a-client-add-records).
 
 The harness exposes nothing by default. Add the agents, commands, tools, and record types that an MCP client can use to `expose` in `defineHarness`. See [Choose what clients can change](./connect#choose-what-clients-can-change).

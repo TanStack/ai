@@ -31,6 +31,7 @@ import type { DebugOption } from '../../logger/types'
 import type { GenerationMiddleware } from '../middleware/types'
 import type { TranscriptionAdapter } from './adapter'
 import type {
+  FetchWrapper,
   StreamChunk,
   TranscriptionResponseFormat,
   TranscriptionResult,
@@ -122,6 +123,17 @@ export interface TranscriptionActivityOptions<
    * adapter. Request-specific — not stored on global provider client config.
    */
   abortSignal?: AbortSignal
+  /**
+   * Wraps the fetch of the transcription request. It can change the base
+   * URL, the headers, the request, or the response. The adapter must
+   * support it.
+   *
+   * @example
+   * ```ts
+   * generateTranscription({ adapter, audio, threadId, wrapFetch: (next) => (input, init) => next(input, init) })
+   * ```
+   */
+  wrapFetch?: FetchWrapper
 }
 
 // ===========================

@@ -29,6 +29,9 @@ importers:
       '@faker-js/faker':
         specifier: ^10.1.0
         version: 10.1.0
+      '@modelschemas/client':
+        specifier: ^0.2.8
+        version: 0.2.8
       '@stylistic/eslint-plugin':
         specifier: ^5.10.0
         version: 5.10.0(eslint@9.39.4(jiti@2.7.0))
@@ -193,6 +196,79 @@ importers:
       dotenv:
         specifier: ^17.2.3
         version: 17.2.3
+      tailwindcss:
+        specifier: ^4.1.18
+        version: 4.1.18
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0)
+
+  examples/generative-ui:
+    dependencies:
+      '@mcp-ui/client':
+        specifier: ^7.1.1
+        version: 7.1.1(@cfworker/json-schema@4.1.1)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@modelcontextprotocol/ext-apps':
+        specifier: ^1.7.4
+        version: 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.5)
+      '@standard_ui/a2ui':
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.6.5)
+      '@tanstack/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@tanstack/ai-a2ui':
+        specifier: workspace:*
+        version: link:../../packages/ai-a2ui
+      '@tanstack/ai-anthropic':
+        specifier: workspace:*
+        version: link:../../packages/ai-anthropic
+      '@tanstack/ai-generative-ui':
+        specifier: workspace:*
+        version: link:../../packages/ai-generative-ui
+      '@tanstack/ai-mcp':
+        specifier: workspace:*
+        version: link:../../packages/ai-mcp
+      '@tanstack/ai-openai':
+        specifier: workspace:*
+        version: link:../../packages/ai-openai
+      '@tanstack/ai-persistence':
+        specifier: workspace:*
+        version: link:../../packages/ai-persistence
+      '@tanstack/ai-react':
+        specifier: workspace:*
+        version: link:../../packages/ai-react
+      '@tanstack/ai-standard-ui':
+        specifier: workspace:*
+        version: link:../../packages/ai-standard-ui
+      react:
+        specifier: ^19.2.3
+        version: 19.2.3
+      react-dom:
+        specifier: ^19.2.3
+        version: 19.2.3(react@19.2.3)
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.65.1
+        version: 1.65.1
+      '@tailwindcss/vite':
+        specifier: ^4.1.18
+        version: 4.1.18(vite@8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
+      '@types/react':
+        specifier: ^19.2.7
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: ^6.3.0
+        version: 6.3.0(babel-plugin-react-compiler@1.0.0)(vite@8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
+      concurrently:
+        specifier: ^9.1.2
+        version: 9.2.1
       tailwindcss:
         specifier: ^4.1.18
         version: 4.1.18
@@ -2612,6 +2688,27 @@ importers:
         specifier: ^4.2.0
         version: 4.2.1
 
+  packages/ai-a2ui:
+    devDependencies:
+      '@tanstack/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@tanstack/ai-client':
+        specifier: workspace:*
+        version: link:../ai-client
+      premove:
+        specifier: ^4.0.0
+        version: 4.0.0
+      publint:
+        specifier: ^0.3.15
+        version: 0.3.16
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.12)(happy-dom@20.14.6)(jsdom@27.4.0(@noble/hashes@2.3.0))(vite@8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
+
   packages/ai-acp:
     dependencies:
       '@agentclientprotocol/sdk':
@@ -3201,6 +3298,42 @@ importers:
         specifier: ^4.2.0
         version: 4.3.6
 
+  packages/ai-generative-ui:
+    devDependencies:
+      '@modelcontextprotocol/ext-apps':
+        specifier: ^1.7.4
+        version: 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.5)
+      '@tanstack/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@tanstack/ai-persistence':
+        specifier: workspace:*
+        version: link:../ai-persistence
+      '@types/react':
+        specifier: ^19.2.7
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.3.0)
+      premove:
+        specifier: ^4.0.0
+        version: 4.0.0
+      publint:
+        specifier: ^0.3.15
+        version: 0.3.16
+      react:
+        specifier: ^19.2.3
+        version: 19.2.3
+      react-dom:
+        specifier: ^19.2.3
+        version: 19.2.3(react@19.2.3)
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.12)(happy-dom@20.14.6)(jsdom@27.4.0(@noble/hashes@2.3.0))(vite@8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
+
   packages/ai-grok:
     dependencies:
       '@tanstack/ai-utils':
@@ -3642,6 +3775,9 @@ importers:
       '@tanstack/ai-anthropic':
         specifier: workspace:^
         version: link:../ai-anthropic
+      '@tanstack/ai-typesafe':
+        specifier: workspace:^
+        version: link:../ai-typesafe
       '@tanstack/ai-utils':
         specifier: workspace:^
         version: link:../ai-utils
@@ -4260,6 +4396,40 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.10.3)(@vitest/coverage-v8@4.1.12)(happy-dom@20.14.6)(jsdom@27.4.0(@noble/hashes@2.3.0))(vite@8.4.0(@types/node@24.10.3)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
 
+  packages/ai-standard-ui:
+    dependencies:
+      '@standard_ui/ag-ui':
+        specifier: ^0.7.1
+        version: 0.7.1(@ag-ui/core@1.0.0(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)
+      '@standard_ui/client':
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.6.5)
+      zod:
+        specifier: ^3.25.18 || ^4.0.0
+        version: 4.6.5
+    devDependencies:
+      '@standard_ui/a2ui':
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.6.5)
+      '@tanstack/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@tanstack/ai-client':
+        specifier: workspace:*
+        version: link:../ai-client
+      premove:
+        specifier: ^4.0.0
+        version: 4.0.0
+      publint:
+        specifier: ^0.3.15
+        version: 0.3.16
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.12)(happy-dom@20.14.6)(jsdom@27.4.0(@noble/hashes@2.3.0))(vite@8.4.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
+
   packages/ai-svelte:
     dependencies:
       '@tanstack/ai-client':
@@ -4670,12 +4840,18 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.9.1
+      '@standard_ui/a2ui':
+        specifier: ^0.7.1
+        version: 0.7.1(zod@4.3.6)
       '@tailwindcss/vite':
         specifier: ^4.1.18
         version: 4.1.18(vite@8.4.0(@types/node@24.10.3)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.15)(yaml@2.9.0))
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@tanstack/ai-a2ui':
+        specifier: workspace:*
+        version: link:../../packages/ai-a2ui
       '@tanstack/ai-anthropic':
         specifier: workspace:*
         version: link:../../packages/ai-anthropic
@@ -4799,6 +4975,9 @@ importers:
       '@tanstack/ai-solid':
         specifier: workspace:*
         version: link:../../packages/ai-solid
+      '@tanstack/ai-standard-ui':
+        specifier: workspace:*
+        version: link:../../packages/ai-standard-ui
       '@tanstack/ai-tripo':
         specifier: workspace:*
         version: link:../../packages/ai-tripo
@@ -7965,6 +8144,9 @@ packages:
   '@modelcontextprotocol/server@2.1.0':
     resolution: {integrity: sha512-FdvwZU5N03O77Suh35JqjAqq5R1ZTEPFtwu6N4BgBq28qrQtrCnpbLL5U2pwYCuE194jAw0xnlOVmIqhfoYuUQ==}
     engines: {node: '>=20'}
+
+  '@modelschemas/client@0.2.8':
+    resolution: {integrity: sha512-OksRicYXquXq7EoimW1kIIb2thpCrh8FImVigWlElMKqfY4twix/FrCBUnzwX0v5VhS7HnUnoaIp0QBzV7dhrg==}
 
   '@monogrid/gainmap-js@3.7.3':
     resolution: {integrity: sha512-YjgdH65wZ9lQnzkVWerrR9FJR0JYhn3ahV7DJqDZVtIvR/kWv7XzFbMSIOFS/47+nWbZ5zFTRxsFhq0OX//SuA==}
@@ -12055,6 +12237,39 @@ packages:
   '@standard-schema/utils@0.3.0':
     resolution: {integrity: sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g==}
 
+  '@standard_ui/a2ui@0.7.1':
+    resolution: {integrity: sha512-BBEfQq1YQ8Fa+vqDY9B7sxKZDewtqJkK7vF0qASGDY36o7ied3mmNl49Q2cce9JfAVBQxwwueqDE19Ve6eOWdw==}
+    engines: {node: '>=20'}
+
+  '@standard_ui/ag-ui@0.7.1':
+    resolution: {integrity: sha512-vvVidOVh/vvdBCPCoCl8R8PgnA+8rPFuJPvoPwXmr0JH9M7V1qYPvnXBMUgpctcjmq/EXoKAcIPh1Z6KIrZlAA==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@ag-ui/client': ^1.0.0
+      '@ag-ui/core': ^1.0.0
+      rxjs: ^7.8.0
+      zod: ^3.25.18 || ^4.0.0
+    peerDependenciesMeta:
+      '@ag-ui/client':
+        optional: true
+      rxjs:
+        optional: true
+
+  '@standard_ui/client@0.7.1':
+    resolution: {integrity: sha512-Z2QoYzhYVeNmq+0iSgLRImCDFPcdyhKtf0f8T/MX9t+OMGP6595OTIM0K70nyQRGN3RX5ze/rpBjQqOAA/sM1A==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      zod: ^3.25.18 || ^4.0.0
+
+  '@standard_ui/core@0.7.1':
+    resolution: {integrity: sha512-OdPafwmcarqY2okoIB2uOJpDad5Dr9fyY1/C1MInQG8e6/dOcMiNEnR/eUQjILYLevnrAlhi7hOo5V64uuzLLg==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      zod: ^3.25.18 || ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
   '@stylistic/eslint-plugin@5.10.0':
     resolution: {integrity: sha512-nPK52ZHvot8Ju/0A4ucSX1dcPV2/1clx0kLcH5wDmrE4naKso7TUC/voUyU1O9OTKTrR6MYip6LP0ogEMQ9jPQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
@@ -14995,6 +15210,7 @@ packages:
   dts-resolver@2.1.3:
     resolution: {integrity: sha512-bihc7jPC90VrosXNzK0LTE2cuLP6jr0Ro8jk+kMugHReJVLIpHz/xadeq3MhuwyO4TD4OA3L1Q8pBBFRc08Tsw==}
     engines: {node: '>=20.19.0'}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -15004,6 +15220,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -17487,6 +17704,7 @@ packages:
   ng-packagr@22.2.6:
     resolution: {integrity: sha512-nScWmyg2zI+nkGwURWVZQqvaDvW3VmBJJjaCnzuRz/GkwcrsVwN4FN+LnGbl2jjPrB0uStAtPiwBnK/BiZUWNw==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0}
+    deprecated: This package is deprecated. Use the Angular CLI library builder (@angular/build:library) instead.
     hasBin: true
     peerDependencies:
       '@angular/compiler-cli': ^22.0.0 || ^22.2.0-next || ^22.3.0-next
@@ -24779,7 +24997,7 @@ snapshots:
 
   '@mcp-ui/client@7.1.1(@cfworker/json-schema@4.1.1)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
     dependencies:
-      '@modelcontextprotocol/ext-apps': 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.2.1))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@3.25.76)
+      '@modelcontextprotocol/ext-apps': 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@3.25.76)
       '@modelcontextprotocol/sdk': 1.29.0(@cfworker/json-schema@4.1.1)(zod@3.25.76)
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
@@ -24880,11 +25098,20 @@ snapshots:
     dependencies:
       zod: 4.6.5
 
-  '@modelcontextprotocol/ext-apps@1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.2.1))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@3.25.76)':
+  '@modelcontextprotocol/ext-apps@1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@3.25.76)':
     dependencies:
-      '@modelcontextprotocol/sdk': 1.29.0(@cfworker/json-schema@4.1.1)(zod@4.2.1)
+      '@modelcontextprotocol/sdk': 1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5)
       '@standard-schema/spec': 1.1.0
       zod: 3.25.76
+    optionalDependencies:
+      react: 19.2.3
+      react-dom: 19.2.3(react@19.2.3)
+
+  '@modelcontextprotocol/ext-apps@1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.5)':
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.29.0(@cfworker/json-schema@4.1.1)(zod@4.6.5)
+      '@standard-schema/spec': 1.1.0
+      zod: 4.6.5
     optionalDependencies:
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
@@ -24989,6 +25216,8 @@ snapshots:
     dependencies:
       '@modelcontextprotocol/core': 2.1.0
       zod: 4.6.5
+
+  '@modelschemas/client@0.2.8': {}
 
   '@monogrid/gainmap-js@3.7.3(three@0.183.2)':
     dependencies:
@@ -29223,6 +29452,40 @@ snapshots:
   '@standard-schema/spec@1.1.0': {}
 
   '@standard-schema/utils@0.3.0': {}
+
+  '@standard_ui/a2ui@0.7.1(zod@4.3.6)':
+    dependencies:
+      '@standard_ui/core': 0.7.1(zod@4.3.6)
+    transitivePeerDependencies:
+      - zod
+
+  '@standard_ui/a2ui@0.7.1(zod@4.6.5)':
+    dependencies:
+      '@standard_ui/core': 0.7.1(zod@4.6.5)
+    transitivePeerDependencies:
+      - zod
+
+  '@standard_ui/ag-ui@0.7.1(@ag-ui/core@1.0.0(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)':
+    dependencies:
+      '@ag-ui/core': 1.0.0(zod@4.6.5)
+      '@standard_ui/client': 0.7.1(zod@4.6.5)
+      '@standard_ui/core': 0.7.1(zod@4.6.5)
+      zod: 4.6.5
+    optionalDependencies:
+      rxjs: 7.8.2
+
+  '@standard_ui/client@0.7.1(zod@4.6.5)':
+    dependencies:
+      '@standard_ui/core': 0.7.1(zod@4.6.5)
+      zod: 4.6.5
+
+  '@standard_ui/core@0.7.1(zod@4.3.6)':
+    optionalDependencies:
+      zod: 4.3.6
+
+  '@standard_ui/core@0.7.1(zod@4.6.5)':
+    optionalDependencies:
+      zod: 4.6.5
 
   '@stylistic/eslint-plugin@5.10.0(eslint@9.39.4(jiti@2.7.0))':
     dependencies:

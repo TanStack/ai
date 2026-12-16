@@ -304,6 +304,7 @@ A command, a durable tool, or an agent run can ask the user with `step.ask`. An 
 - `schema`: the JSON Schema of the answer, when the question has one. Without a schema, the answer is text.
 - `secret`: the answer is a key or a password. Hide what the user types.
 - `url`: a page that the user must open before they answer, for example a payment page.
+- `toolCallId`: the id of the tool call that asks, for a `step.ask` in a durable tool. Use it to show the question with that call. Other questions have none.
 - `answer(value)`: sends the answer.
 
 When a question has a `url`, show the link. The user opens it, then answers. The session does not open the page. This handler adds the link to the screen:

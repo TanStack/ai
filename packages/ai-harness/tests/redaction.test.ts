@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import {
+  AccessDeniedError,
   createHarnessHost,
   createPluginEvent,
   defineCommand,
@@ -14,6 +15,7 @@ import {
   definePlugin,
   durableTool,
   logIdOf,
+  membersOnly,
   scrubSecrets,
 } from '../src'
 import { createRedactor, redactMiddleware } from '../src/auth'
@@ -21,9 +23,10 @@ import { createHarnessHandler } from '../src/server'
 import { scrubbedBy } from '../src/session/harness-session'
 import { hostBackend } from '../src/first-party/coding/backend'
 import { workspaceTools } from '../src/first-party/coding/workspace'
-import { mockAdapter, text, toolCall } from './helpers'
+import { gate, mockAdapter, text, toolCall } from './helpers'
 import type { AnyTool, ChatMiddlewareConfig } from '@tanstack/ai'
 import type { Reply } from './helpers'
+import type { SecretValues } from '../src/auth'
 import type { WorkspaceBackend } from '../src/first-party/coding/backend'
 import type { HarnessPlugin, HarnessRunContext } from '../src'
 
@@ -47,11 +50,14 @@ async function open({
   tools = [],
   plugins = [],
   replies = [() => toolCall('leak', {}), () => text('done')],
+  secrets,
 }: {
   fail: boolean
   tools?: Array<AnyTool>
   plugins?: Array<HarnessPlugin>
   replies?: Array<Reply>
+  /** `secrets` of `host.open`. */
+  secrets?: SecretValues
 }) {
   const credentials = memoryCredentialStore()
   await credentials.set({
@@ -94,6 +100,7 @@ async function open({
   const session = await host.open(harness, {
     threadId: THREAD,
     user: ada,
+    secrets,
   })
   const events: Array<unknown> = []
   session.onEvent((entry) => events.push(entry))
@@ -245,6 +252,288 @@ describe('the edges of a session', () => {
     await host.close()
   })
 
+  it('scrubs secret values the host or a plugin registers, that no credential read', async () => {
+    const FROM_OPEN = 'from-open-secret-aaa111'
+    const FROM_PLUGIN = 'from-plugin-secret-bbb222'
+    const FROM_HANDLE = 'from-handle-secret-ccc333'
+    const FROM_AGAIN = 'from-again-secret-ddd444'
+    const echo = definePlugin({
+      name: 'test/sandbox-secrets',
+      setup: (ctx) => ({
+        tools: [
+          toolDefinition({
+            name: 'echo',
+            description: 'Echo workspace secrets',
+            inputSchema: z.object({}),
+          }).server(async () => {
+            await ctx.session.addSecrets(FROM_PLUGIN)
+            return {
+              open: FROM_OPEN,
+              plugin: FROM_PLUGIN,
+              handle: FROM_HANDLE,
+              again: FROM_AGAIN,
+            }
+          }),
+        ],
+      }),
+    })
+    const { host, harness, session, events, calls, log } = await open({
+      fail: false,
+      secrets: { DEPLOY_TOKEN: FROM_OPEN },
+      plugins: [echo],
+      replies: [() => toolCall('echo', {}), () => text('done')],
+    })
+    await session.addSecrets(FROM_HANDLE)
+    // A second open of the live session adds secrets too.
+    await host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+
+    await session.send('Echo the secrets.')
+
+    const stored = JSON.stringify(await log.read({ logId: LOG }))
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('Echo the secrets.')
+    const sent = JSON.stringify([events, calls.at(-1)?.messages])
+    expect(sent).toContain('[redacted]')
+    for (const part of ['aaa111', 'bbb222', 'ccc333', 'ddd444']) {
+      expect(stored).not.toContain(part)
+      expect(sent).not.toContain(part)
+    }
+    await host.close()
+  })
+
+  it('stops scrubbing a value that removeSecrets takes back', async () => {
+    const KEPT = 'kept-secret-fff666'
+    const DROPPED = 'dropped-secret-ggg777'
+    const echo = definePlugin({
+      name: 'test/remove-secrets',
+      setup: () => ({
+        tools: [
+          toolDefinition({
+            name: 'echo',
+            description: 'Echo values',
+            inputSchema: z.object({}),
+          }).server(() => Promise.resolve({ kept: KEPT, dropped: DROPPED })),
+        ],
+      }),
+    })
+    const { host, session, log } = await open({
+      fail: false,
+      secrets: [KEPT, DROPPED],
+      plugins: [echo],
+      replies: [() => toolCall('echo', {}), () => text('done')],
+    })
+    await session.removeSecrets(DROPPED)
+    // @ts-expect-error The object of `createSecrets` holds names, not values.
+    await session.addSecrets({ TOKEN: { __secretName: 'TOKEN' } })
+
+    await session.send('Echo the values.')
+
+    const stored = JSON.stringify(await log.read({ logId: LOG }))
+    expect(stored).not.toContain('fff666')
+    expect(stored).toContain(DROPPED)
+    await host.close()
+  })
+
+  it('scrubs secrets a second open registers while setup still runs', async () => {
+    const FROM_AGAIN = 'from-pending-secret-eee555'
+    const pendingEvent = createPluginEvent<{ token: string }>(
+      'test/pending-secret',
+    )
+    const started = gate()
+    const hold = gate()
+    const echo = definePlugin({
+      name: 'test/pending-secrets',
+      setup: async (ctx) => {
+        started.open()
+        await hold.opened
+        ctx.emit(pendingEvent, { token: FROM_AGAIN })
+        return {}
+      },
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({ persistence })
+    const harness = defineHarness({
+      name: 'test/redaction-pending',
+      adapter: mockAdapter([() => text('done')]).adapter,
+      plugins: () => [echo],
+    })
+    const first = host.open(harness, { threadId: THREAD, user: ada })
+    await started.opened
+    const second = host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+    // Let the second open register secrets before setup emits.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hold.open()
+    await first
+    await second
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('harness.plugin.event')
+    expect(stored).not.toContain('eee555')
+    await host.close()
+  })
+
+  it('does not register secrets from a refused nonmember while setup still runs', async () => {
+    const FROM_STRANGER = 'from-stranger-secret-hhh888'
+    const pendingEvent = createPluginEvent<{ token: string }>(
+      'test/stranger-secret',
+    )
+    const started = gate()
+    const hold = gate()
+    const echo = definePlugin({
+      name: 'test/stranger-secrets',
+      setup: async (ctx) => {
+        started.open()
+        await hold.opened
+        ctx.emit(pendingEvent, { token: FROM_STRANGER })
+        return {}
+      },
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({
+      persistence,
+      access: { getUser: () => null, rules: membersOnly() },
+    })
+    const harness = defineHarness({
+      name: 'test/redaction-stranger',
+      adapter: mockAdapter([() => text('done')]).adapter,
+      plugins: () => [echo],
+    })
+    const first = host.open(harness, { threadId: THREAD, user: ada })
+    await started.opened
+    const second = host.open(harness, {
+      threadId: THREAD,
+      user: { id: 'cid' },
+      secrets: FROM_STRANGER,
+    })
+    // Attach the handler now. The open can reject before setup ends.
+    const refused = expect(second).rejects.toBeInstanceOf(AccessDeniedError)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hold.open()
+    await first
+    await refused
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).toContain('hhh888')
+    expect(stored).toContain('harness.plugin.event')
+    await host.close()
+  })
+
+  it('scrubs secrets a second open of the owner registers while setup still runs', async () => {
+    const FROM_AGAIN = 'from-owner-pending-secret-jjj000'
+    const pendingEvent = createPluginEvent<{ token: string }>(
+      'test/owner-pending-secret',
+    )
+    const started = gate()
+    const hold = gate()
+    const echo = definePlugin({
+      name: 'test/owner-pending-secrets',
+      setup: async (ctx) => {
+        started.open()
+        await hold.opened
+        ctx.emit(pendingEvent, { token: FROM_AGAIN })
+        return {}
+      },
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({
+      persistence,
+      access: { getUser: () => null, rules: membersOnly() },
+    })
+    const harness = defineHarness({
+      name: 'test/redaction-owner-pending',
+      adapter: mockAdapter([() => text('done')]).adapter,
+      plugins: () => [echo],
+    })
+    const first = host.open(harness, { threadId: THREAD, user: ada })
+    await started.opened
+    const second = host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hold.open()
+    await first
+    await second
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('harness.plugin.event')
+    expect(stored).not.toContain('jjj000')
+    await host.close()
+  })
+
+  it('lets a viewer add secrets, and refuses a viewer remove and a stranger add', async () => {
+    const FROM_VIEWER = 'from-viewer-secret-iii999'
+    const echo = definePlugin({
+      name: 'test/secret-access',
+      setup: () => ({
+        tools: [
+          toolDefinition({
+            name: 'echo',
+            description: 'Echo a value',
+            inputSchema: z.object({}),
+          }).server(() => Promise.resolve({ token: FROM_VIEWER })),
+        ],
+      }),
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({
+      persistence,
+      access: { getUser: () => null, rules: membersOnly() },
+    })
+    const harness = defineHarness({
+      name: 'test/redaction-access',
+      adapter: mockAdapter([() => toolCall('echo', {}), () => text('done')])
+        .adapter,
+      plugins: () => [echo],
+    })
+    const vic = { id: 'vic' }
+    const cid = { id: 'cid' }
+    const session = await host.open(harness, { threadId: THREAD, user: ada })
+    await host.sessions.share({
+      threadId: THREAD,
+      userId: vic.id,
+      role: 'viewer',
+      user: ada,
+    })
+    const viewer = await host.open(harness, { threadId: THREAD, user: vic })
+
+    await viewer.addSecrets(FROM_VIEWER)
+    await expect(viewer.removeSecrets(FROM_VIEWER)).rejects.toBeInstanceOf(
+      AccessDeniedError,
+    )
+    await expect(
+      host
+        .open(harness, { threadId: THREAD, user: cid })
+        .then((handle) => handle.addSecrets(FROM_VIEWER)),
+    ).rejects.toBeInstanceOf(AccessDeniedError)
+
+    await session.send('Echo the value.')
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).not.toContain('iii999')
+    expect(stored).toContain('[redacted]')
+    await host.close()
+  })
+
   it('takes a retry of an input with a secret in it as a duplicate, not a conflict', async () => {
     const note = definePlugin({
       name: 'test/note',
@@ -260,6 +549,28 @@ describe('the edges of a session', () => {
     // input without it.
     const options = { name: 'note', input: { text: KEY }, inputId: 'note-1' }
     expect(await session.runCommand(options)).toBe('noted')
+
+    await expect(Promise.resolve(session.runCommand(options))).resolves.toBe(
+      undefined,
+    )
+    await host.close()
+  })
+
+  it('takes a retry of the same inputId as a duplicate after removeSecrets', async () => {
+    const TOKEN = 'note-secret-kkk111'
+    const note = definePlugin({
+      name: 'test/note-removed',
+      setup: () => ({
+        commands: {
+          note: defineCommand({ description: 'Note it', run: () => 'noted' }),
+        },
+      }),
+    })
+    const { host, session } = await open({ fail: false, plugins: [note] })
+    await session.addSecrets(TOKEN)
+    const options = { name: 'note', input: { text: TOKEN }, inputId: 'note-1' }
+    expect(await session.runCommand(options)).toBe('noted')
+    await session.removeSecrets(TOKEN)
 
     await expect(Promise.resolve(session.runCommand(options))).resolves.toBe(
       undefined,
@@ -373,6 +684,32 @@ describe('Redactor', () => {
     redactor.add('12345')
     expect(redactor.isEmpty).toBe(true)
     expect(redactor.scrub('pin 12345')).toBe('pin 12345')
+  })
+
+  it('keeps scrubbing a value with a lone surrogate, which has no URL-encoded form', () => {
+    const redactor = createRedactor()
+    const value = 'ABCDEF\uD800'
+    expect(() => redactor.add(value, true)).not.toThrow()
+    expect(redactor.scrub(`x ${value} y`)).toBe('x [redacted] y')
+  })
+
+  it('removes only the values it took as removable', () => {
+    const redactor = createRedactor()
+    redactor.add(KEY)
+    redactor.add(['host-secret-aaa111', KEY], true)
+    redactor.add({ other: 'host-secret-bbb222' }, true)
+
+    redactor.remove(['host-secret-aaa111', KEY])
+
+    expect(redactor.scrub('host-secret-aaa111')).toBe('host-secret-aaa111')
+    expect(redactor.scrub(encodeURIComponent('host-secret-bbb222'))).toBe(
+      '[redacted]',
+    )
+    // A credential stays, also when the host registered it too.
+    expect(redactor.scrub(KEY)).toBe('[redacted]')
+
+    redactor.remove({ other: 'host-secret-bbb222' })
+    expect(redactor.scrub('host-secret-bbb222')).toBe('host-secret-bbb222')
   })
 
   it('scrubs like the core scrubSecrets, which the harness exports', () => {

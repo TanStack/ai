@@ -1,7 +1,7 @@
 ---
 title: Vercel AI Gateway
 id: vercel-gateway-adapter
-description: "Reach many providers with one API key through Vercel AI Gateway and @tanstack/ai-vercel-gateway: chat, provider fallback, embeddings, images, summaries, and evaluate."
+description: "Reach many providers with one API key through Vercel AI Gateway and @tanstack/ai-vercel-gateway: chat, provider fallback, embeddings, reranking, images, video, speech, transcription, summaries, and evaluate."
 keywords:
   - tanstack ai
   - vercel
@@ -10,7 +10,11 @@ keywords:
   - routing
   - fallback
   - embeddings
+  - rerank
   - image generation
+  - video generation
+  - text-to-speech
+  - transcription
   - evaluate
   - jev
 ---
@@ -193,6 +197,30 @@ console.log(result.embeddings[0]?.vector);
 
 See the [Embeddings guide](../embeddings.md).
 
+## Reranking
+
+You have search results, and you want the best match first. `vercelGatewayRerank` puts documents in order of how well they match a query:
+
+```typescript
+import { rerank } from "@tanstack/ai";
+import { vercelGatewayRerank } from "@tanstack/ai-vercel-gateway";
+
+const { rerankedDocuments } = await rerank({
+  adapter: vercelGatewayRerank("cohere/rerank-v5-pro"),
+  query: "talk about rain",
+  documents: ["sunny day at the beach", "rainy afternoon in the city"],
+  topN: 2,
+});
+
+console.log(rerankedDocuments[0]); // "rainy afternoon in the city"
+```
+
+- The request goes to `POST /v4/ai/reranking-model`.
+- Gateway routing goes in `modelOptions.gateway`. Options for the upstream provider go in `modelOptions.providerOptions`.
+- The gateway sends no token counts for rerank, so the usage counts are 0.
+
+See the [Reranking guide](../rerank/rerank).
+
 ## Images
 
 The image adapter makes images from text. It calls `POST /v1/images/generations`. It does not edit images.
@@ -210,6 +238,102 @@ const result = await generateImage({
 
 See [Image Generation](../media/image-generation).
 
+## Video
+
+A video takes minutes, so one request is not enough. `vercelGatewayVideo` starts a video job, and `generateVideo()` polls it until the file is ready:
+
+```typescript
+import {
+  generateVideo,
+  generationParamsFromRequest,
+  toServerSentEventsResponse,
+} from "@tanstack/ai";
+import { vercelGatewayVideo } from "@tanstack/ai-vercel-gateway";
+
+export async function POST(request: Request) {
+  const { input, threadId } = await generationParamsFromRequest("video", request);
+  if (typeof input.prompt !== "string") {
+    return new Response("Send a text prompt.", { status: 400 });
+  }
+
+  const stream = generateVideo({
+    adapter: vercelGatewayVideo("google/veo-3.1-generate-001"),
+    prompt: input.prompt,
+    size: "16:9",
+    duration: 8,
+    modelOptions: { resolution: "1080p" },
+    threadId,
+    stream: true,
+  });
+  return toServerSentEventsResponse(stream);
+}
+```
+
+- `size` is the aspect ratio. The types accept only the values of your model for `size`, `duration` (in seconds), and `modelOptions.resolution`.
+- The job id holds the gateway operation, so any server can poll it. Do not parse it.
+- The result `url` is a link to the file. If the gateway sends the bytes, the `url` is a `data:` URL.
+- The requests go to `POST /v4/ai/video-model/start` and `POST /v4/ai/video-model/status`.
+
+On the client, use `useGenerateVideo`. See [Video Generation](../media/video-generation) for the client code and the progress events.
+
+## Speech
+
+You already use the gateway key, and you want audio from text. `vercelGatewaySpeech` turns text into speech:
+
+```typescript
+import { writeFile } from "node:fs/promises";
+import { generateSpeech } from "@tanstack/ai";
+import { vercelGatewaySpeech } from "@tanstack/ai-vercel-gateway";
+
+const result = await generateSpeech({
+  adapter: vercelGatewaySpeech("openai/tts-1-hd"),
+  text: "Your order has shipped.",
+  voice: "alloy",
+  format: "mp3",
+  threadId: "thread-1",
+});
+
+await writeFile("order.mp3", Buffer.from(result.audio, "base64"));
+```
+
+- The request goes to `POST /v4/ai/speech-model`. The adapter sends `format` as `outputFormat`.
+- If you do not set `format`, the result says `mp3`. The gateway does not tell the adapter the format.
+- `modelOptions.instructions` and `modelOptions.language` go to the model. Only some models use them.
+- Gateway routing goes in `modelOptions.gateway`. Options for the upstream provider go in `modelOptions.providerOptions`.
+
+See [Text to Speech](../media/text-to-speech).
+
+## Transcription
+
+You have recorded audio, and you want the text. `vercelGatewayTranscription` turns audio into text:
+
+```typescript
+import { readFile } from "node:fs/promises";
+import { generateTranscription } from "@tanstack/ai";
+import { vercelGatewayTranscription } from "@tanstack/ai-vercel-gateway";
+
+const audio = await readFile("recording.mp3");
+
+const result = await generateTranscription({
+  adapter: vercelGatewayTranscription("openai/gpt-transcribe"),
+  audio: audio.toString("base64"),
+  threadId: "recording",
+  modelOptions: {
+    mediaType: "audio/mpeg",
+    providerOptions: { openai: { language: "en" } },
+  },
+});
+
+console.log(result.text);
+```
+
+- Audio can be base64, a data URL, a `Blob`, a `File`, or an `ArrayBuffer`. An `http` URL throws an error, so download the file first.
+- For raw base64 or an `ArrayBuffer`, set `modelOptions.mediaType`. A data URL or a `Blob` has its own type.
+- The adapter does not send the `language`, `prompt`, or `responseFormat` options of `generateTranscription()`. Set the language and the prompt under `modelOptions.providerOptions.<provider>`.
+- Gateway routing goes in `modelOptions.providerOptions.gateway`. The request goes to `POST /v4/ai/transcription-model`.
+
+See [Transcription](../media/transcription).
+
 ## Summarization
 
 ```typescript
@@ -226,7 +350,7 @@ const result = await summarize({
 
 ## Evaluate
 
-Sometimes you need an answer that your code can branch on, not chat text: a queue name, an urgency level, or a yes or no. Use `vercelGatewayDecider` with `decide()` to ask Jev typed questions:
+Sometimes you need an answer that your code can branch on, not chat text: a queue name, an urgency level, or a yes or no. Use `vercelGatewayDecider` with `decide()` to ask a gateway decision model typed questions:
 
 ```typescript
 import { decide, choice, score, boolean } from "@tanstack/ai";
@@ -264,11 +388,14 @@ console.log(result.urgency.value); // "medium"
 console.log(result.refund.value); // true
 ```
 
-- The request goes to `POST https://ai-gateway.vercel.sh/v4/ai/evaluation-model`.
+- The request goes to `POST https://ai-gateway.vercel.sh/v4/ai/decision-model`.
+- `vercelGatewayDecider` takes any id from `VERCEL_GATEWAY_EVALUATION_MODELS`, for example `typesafe-ai/jev` or `google/gemini-decision-1`.
 - `vercelGatewayDecider` reads the same keys as chat. To pass a key yourself, use `createVercelGatewayDecider("typesafe-ai/jev", "vck_...")`.
-- Gateway routing goes in `modelOptions.gateway`, the same as for chat.
+- `modelOptions.maxOutputTokens` and `modelOptions.reasoning` go to the request body. All other keys go to the gateway `providerOptions`. So gateway routing goes in `modelOptions.gateway`, the same as for chat.
 
 See the [Evaluate guide](../evaluate/evaluate) for the question helpers, the result shape, abort, and middleware.
+
+If the model does not answer a question, `decide()` throws an `EvaluateError` with the code `"refusal"`. See [Refused questions](../evaluate/evaluate#refused-questions).
 
 When the Gateway sends an error response, the thrown error has the HTTP status code in `status`. A rate limit (429) needs a retry, but a bad key (401) does not:
 
@@ -293,7 +420,12 @@ try {
 
 ## Not in this package
 
-This package does not do video, speech, transcription, or rerank. Use a dedicated adapter for these.
+This package does not do these:
+
+- Realtime voice. `VERCEL_GATEWAY_REALTIME_MODELS` lists the realtime models, but no adapter in this package uses them.
+- Streaming speech and streaming transcription. The speech and transcription adapters send one request and get one full result.
+
+Use a dedicated adapter for these.
 
 ## Models and options
 
@@ -336,9 +468,15 @@ The catalog is a closed list from `GET /v1/models`. A daily CI job updates it. T
 | `VERCEL_GATEWAY_CHAT_MODELS` | Chat models, for example `anthropic/claude-sonnet-5.5` and `openai/gpt-6.1-sol` |
 | `VERCEL_GATEWAY_EMBEDDING_MODELS` | Embedding models, for example `openai/text-embedding-3-small` and `voyage/voyage-4` |
 | `VERCEL_GATEWAY_IMAGE_MODELS` | Image models, for example `openai/gpt-image-2.5-flare` and `bfl/flux-3-image` |
+| `VERCEL_GATEWAY_VIDEO_MODELS` | Video models, for example `google/veo-3.1-generate-001` and `bytedance/seedance-2.5` |
+| `VERCEL_GATEWAY_SPEECH_MODELS` | Speech models, for example `openai/tts-1-hd` and `elevenlabs/eleven-v4` |
+| `VERCEL_GATEWAY_TRANSCRIPTION_MODELS` | Transcription models, for example `openai/gpt-transcribe` and `elevenlabs/scribe-v2` |
+| `VERCEL_GATEWAY_RERANKING_MODELS` | Rerank models, for example `cohere/rerank-v5-pro` and `voyage/rerank-3` |
+| `VERCEL_GATEWAY_EVALUATION_MODELS` | Decision models for `decide()`, for example `typesafe-ai/jev` and `google/gemini-decision-1` |
+| `VERCEL_GATEWAY_REALTIME_MODELS` | Realtime models. No adapter in this package uses them. |
 | `VERCEL_GATEWAY_PROVIDERS` | Provider ids for `order` and `only` |
 
-The evaluate model is `typesafe-ai/jev`.
+Each catalog model is in one list only, by its catalog type. A catalog type with no list here, for example `extraction`, is not in the package.
 
 ## Advanced
 
@@ -381,4 +519,8 @@ Each short factory reads `AI_GATEWAY_API_KEY`, then `VERCEL_OIDC_TOKEN`. Each `c
 | `vercelGatewaySummarize` / `createVercelGatewaySummarize` | Summarization adapter |
 | `vercelGatewayEmbedding` / `createVercelGatewayEmbedding` | Embedding adapter |
 | `vercelGatewayImage` / `createVercelGatewayImage` | Image adapter |
+| `vercelGatewayVideo` / `createVercelGatewayVideo` | Video adapter |
+| `vercelGatewaySpeech` / `createVercelGatewaySpeech` | Speech adapter |
+| `vercelGatewayTranscription` / `createVercelGatewayTranscription` | Transcription adapter |
+| `vercelGatewayRerank` / `createVercelGatewayRerank` | Rerank adapter |
 | `vercelGatewayDecider` / `createVercelGatewayDecider` | Evaluate adapter |

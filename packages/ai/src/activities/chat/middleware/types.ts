@@ -578,6 +578,32 @@ export type AfterToolCallDecision = void | {
 // Iteration Info
 // ===========================
 
+/** What `onBeforeModelCall` sees of the next model call. */
+export interface ModelCallRequest {
+  /**
+   * The messages that the model call sends, after `onConfig`, read only. The
+   * full history stays in `ctx.messages`.
+   */
+  messages: ReadonlyArray<ModelMessage>
+  /** The tools of the call. */
+  tools: ReadonlyArray<Tool>
+}
+
+/**
+ * A turn that a middleware gives in place of a model call: tool calls, or a
+ * text answer. A tool call's `metadata` goes on its `TOOL_CALL_START` chunk,
+ * the same as the provider metadata of a model's tool call.
+ */
+export type ModelCallTurn =
+  | {
+      toolCalls: Array<{
+        name: string
+        input: unknown
+        metadata?: Record<string, unknown>
+      }>
+    }
+  | { text: string }
+
 /**
  * Information passed to onIteration at the start of each agent loop iteration.
  */
@@ -937,6 +963,25 @@ export interface ChatMiddleware<
     ctx: ChatMiddlewareContext<TContext>,
     error: RunErrorEvent,
   ) => void | Promise<void>
+
+  /**
+   * Called right before each model call. Return a {@link ModelCallTurn} to
+   * answer the call yourself, so the model is not called. Return nothing to
+   * call the model.
+   *
+   * The first middleware that returns a turn answers the call. Later
+   * middleware is not called for it. `chat()` sends the turn as the chunks
+   * of a model call, so `onChunk`, the client, and the history see it as one.
+   * The turn counts as an iteration, and it reports no usage. Its
+   * `RUN_FINISHED` has `metadata.tanstack.answeredBy`, the name of the
+   * middleware. Retries and `onModelError` do not apply to it. It runs for
+   * the model calls of the agent loop, not for the separate structured-output
+   * call after the loop.
+   */
+  onBeforeModelCall?: (
+    ctx: ChatMiddlewareContext<TContext>,
+    request: ModelCallRequest,
+  ) => ModelCallTurn | void | Promise<ModelCallTurn | void>
 
   /**
    * Called for every chunk yielded by chat().

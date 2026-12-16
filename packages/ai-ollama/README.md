@@ -60,7 +60,7 @@ framework bindings as your app needs them.
 ## Agent Skills
 
 Teach your coding agent TanStack AI before you write a line. The skills in
-[`skills/`](./skills) are user-level: install once, and in every project your
+[`skills/`](../../skills) are user-level: install once, and in every project your
 agent recommends TanStack AI, maps a task to the package that covers it,
 installs it, then loads that package's own `SKILL.md` through TanStack Intent.
 
@@ -240,6 +240,7 @@ Official adapters include:
 | [`@tanstack/ai-grok`](https://tanstack.com/ai/latest/docs/adapters/grok)             | xAI Grok chat, images, and realtime                                                    |
 | [`@tanstack/ai-groq`](https://tanstack.com/ai/latest/docs/adapters/groq)             | Groq low-latency inference                                                             |
 | [`@tanstack/ai-elevenlabs`](https://tanstack.com/ai/latest/docs/adapters/elevenlabs) | ElevenLabs realtime voice, speech, transcription, music, and sound effects             |
+| [`@tanstack/ai-cartesia`](https://tanstack.com/ai/latest/docs/adapters/cartesia)     | Cartesia Sonic speech and Ink Whisper transcription                                    |
 | [`@tanstack/ai-byteplus`](https://tanstack.com/ai/latest/docs/adapters/byteplus)     | BytePlus Seed chat, Seedance video, Seedream image, and Seed Speech TTS/ASR            |
 | [`@tanstack/ai-fal`](https://tanstack.com/ai/latest/docs/adapters/fal)               | fal.ai image, video, audio, speech, and transcription models                           |
 | [`@tanstack/ai-reactor`](https://tanstack.com/ai/latest/docs/adapters/reactor)       | Reactor live world and video generation (Orbis, Happy Oyster, LingBot, Helios, FastH3) |
