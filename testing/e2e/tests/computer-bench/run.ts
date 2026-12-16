@@ -7,8 +7,8 @@ import { createComputerUse } from '@tanstack/ai-computer-use'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createOpenaiChat, openaiText } from '@tanstack/ai-openai'
 import { z } from 'zod'
-import { loadTask, plans, scriptedModel, tasks } from './tasks'
-import type { Task } from './tasks'
+import { loadTask, plans, scriptedModel, tasks } from './tasks.ts'
+import type { Task } from './tasks.ts'
 import type { Browser } from '@playwright/test'
 
 const { values } = parseArgs({
