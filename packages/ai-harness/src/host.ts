@@ -2538,9 +2538,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
           action: 'read',
           threadId,
           entry: {
-            ...(user.tenantId !== undefined
-              ? { tenantId: user.tenantId }
-              : {}),
+            ...(user.tenantId !== undefined ? { tenantId: user.tenantId } : {}),
             threadId,
             members: opener
               ? [{ userId: opener.id, role: 'owner' as const }]

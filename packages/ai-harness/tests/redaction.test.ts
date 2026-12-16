@@ -517,9 +517,9 @@ describe('the edges of a session', () => {
       AccessDeniedError,
     )
     await expect(
-      host.open(harness, { threadId: THREAD, user: cid }).then((handle) =>
-        handle.addSecrets(FROM_VIEWER),
-      ),
+      host
+        .open(harness, { threadId: THREAD, user: cid })
+        .then((handle) => handle.addSecrets(FROM_VIEWER)),
     ).rejects.toBeInstanceOf(AccessDeniedError)
 
     await session.send('Echo the value.')
