@@ -71,7 +71,7 @@ Rules the generator follows:
 
 Do not rebase or hand-edit `automated/sync-models`. The next scheduled run force-pushes that branch from `main`. Merge generator fixes to `main` first, then let the workflow rebuild the sync PR.
 
-The workflow pushes with `GITHUB_TOKEN`, so GitHub does not start Test / E2E on that push. After a sync, a maintainer with write access can run the PR checks from the Actions tab, or push an empty commit to `automated/sync-models`.
+The workflow (`.source/workflows/sync-models.ts`) opens the PR on Source as the TanStack Source bot. On GitHub, the PR shows the GitHub account of the sync owner as its author. On Source, a bot PR is untrusted, so its CI runs wait for a maintainer. To start a run, use `src ci approve <run>`.
 
 ## Day-to-day commands
 
