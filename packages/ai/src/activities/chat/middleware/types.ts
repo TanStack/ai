@@ -580,7 +580,10 @@ export type AfterToolCallDecision = void | {
 
 /** What `onBeforeModelCall` sees of the next model call. */
 export interface ModelCallRequest {
-  /** The messages of the call, read only. */
+  /**
+   * The messages that the model call sends, after `onConfig`, read only. The
+   * full history stays in `ctx.messages`.
+   */
   messages: ReadonlyArray<ModelMessage>
   /** The tools of the call. */
   tools: ReadonlyArray<Tool>
@@ -971,7 +974,9 @@ export interface ChatMiddleware<
    * of a model call, so `onChunk`, the client, and the history see it as one.
    * The turn counts as an iteration, and it reports no usage. Its
    * `RUN_FINISHED` has `metadata.tanstack.answeredBy`, the name of the
-   * middleware. Retries and `onModelError` do not apply to it.
+   * middleware. Retries and `onModelError` do not apply to it. It runs for
+   * the model calls of the agent loop, not for the separate structured-output
+   * call after the loop.
    */
   onBeforeModelCall?: (
     ctx: ChatMiddlewareContext<TContext>,

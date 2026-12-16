@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { chat } from '../src/activities/chat/index'
 import { maxIterations } from '../src/activities/chat/agent-loop-strategies'
 import { tanstackMetadata } from '../src/utilities/merge-metadata'
@@ -203,5 +204,49 @@ describe('onBeforeModelCall', () => {
     await run.chunks
     expect(run.executed).toEqual([{ q: 'tanstack' }])
     expect(run.calls).toHaveLength(0)
+  })
+
+  it('gives the hook the messages that the model call sends', async () => {
+    let seen: unknown
+    const run = runChat({
+      middleware: [
+        {
+          name: 'short-view',
+          onConfig: (ctx) =>
+            ctx.phase === 'beforeModel'
+              ? { providerMessages: [{ role: 'user', content: 'Short view.' }] }
+              : undefined,
+        },
+        {
+          name: 'rules',
+          onBeforeModelCall: (_ctx, { messages }) => {
+            seen = messages.map((message) => message.content)
+            return { text: 'Done.' }
+          },
+        },
+      ],
+      iterations: [],
+    })
+
+    await run.chunks
+    expect(seen).toEqual(['Short view.'])
+  })
+
+  it('answers event-sourced structured output with the text as JSON', async () => {
+    const { adapter, calls } = createMockAdapter({
+      supportsCombinedToolsAndSchema: true,
+      combinedStructuredOutputSource: 'event',
+    })
+
+    const result = await chat({
+      adapter,
+      messages: [{ role: 'user', content: 'Count.' }],
+      threadId: 'thread-1',
+      outputSchema: z.object({ count: z.number() }),
+      middleware: [answerOnce('rules', { text: '{"count":3}' })],
+    })
+
+    expect(result).toEqual({ count: 3 })
+    expect(calls).toHaveLength(0)
   })
 })

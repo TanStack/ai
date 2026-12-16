@@ -80,7 +80,6 @@ async function run(browser: Browser, task: Task, trial: number) {
   const tools: Array<{ start: number; end: number; ok: boolean }> = []
   // The actions of each model turn.
   const batches: Array<number> = []
-  const reasoningCalls: Array<number> = []
   const decisions: Array<FastDecision> = []
   let turns = 0
   const computer = createComputerUse({
@@ -104,13 +103,7 @@ async function run(browser: Browser, task: Task, trial: number) {
   })
   try {
     await loadTask(page, task, trial)
-    const fetch = scriptedModel(
-      page,
-      task,
-      modelMs,
-      scriptedPlan,
-      reasoningCalls,
-    )
+    const fetch = scriptedModel(page, task, modelMs, scriptedPlan)
     const adapter = values.live
       ? openaiText(model)
       : scriptedPlan === 'calls'
@@ -181,7 +174,6 @@ async function run(browser: Browser, task: Task, trial: number) {
       nonToolMs: totalMs - busyMs(tools),
       turns,
       batches,
-      reasoningCalls,
       decisions,
       tools,
       captures,
@@ -254,7 +246,10 @@ const results = tasks.map(({ name }) => {
     reactionMs: median(passed.flatMap((s) => s.reactionMs ?? [])),
     nonToolMs: median(passed.map((s) => s.nonToolMs)),
     turns: median(passed.map((s) => s.turns)),
-    reasoningCalls: median(passed.map((s) => s.reasoningCalls.length)),
+    // Each turn is a model call or a resolved turn, also in a live run.
+    reasoningCalls: median(
+      passed.map((s) => s.turns - resolvedCount(s.decisions, true)),
+    ),
     fastCalls: median(passed.map((s) => resolvedCount(s.decisions, true))),
     handedOver: median(passed.map((s) => resolvedCount(s.decisions, false))),
     shots: median(passed.map((s) => s.captures.length)),
@@ -303,7 +298,12 @@ const breakEven = values.fast
       }
     })
   : undefined
-if (breakEven) console.table(breakEven)
+if (breakEven) {
+  console.log(
+    'Estimate with the same turns as this run, not a measured break-even. Compare runs at each model delay to measure it.',
+  )
+  console.table(breakEven)
+}
 if (values.out) {
   writeFileSync(
     values.out,

@@ -208,14 +208,13 @@ function anthropicCall(action: Action, index: number, id: string) {
 
 /**
  * A repeatable model endpoint: OpenAI Responses for `single` and `actions`,
- * Anthropic Messages for `calls`. `reasoningCalls` gets the time of each call.
+ * Anthropic Messages for `calls`.
  */
 export function scriptedModel(
   page: Page,
   task: Task,
   modelMs: number,
   plan: Plan,
-  reasoningCalls: Array<number> = [],
 ): typeof fetch {
   let turn = 0
   const next = script(page, task, plan !== 'single')
@@ -223,12 +222,10 @@ export function scriptedModel(
     const request = new Request(input, init)
     const body = await request.json()
     const id = String(++turn)
-    const start = performance.now()
     if (modelMs) await sleep(modelMs, undefined, { signal: request.signal })
     const done = doneActions(body)
     if (plan === 'calls') {
       const actions = await next(done, lastAnthropicImage(body.messages))
-      reasoningCalls.push(performance.now() - start)
       const calls = (actions ?? []).flatMap((action, index) =>
         anthropicCall(action, index, `toolu_${id}_${index}`),
       )
@@ -242,7 +239,6 @@ export function scriptedModel(
       })
     }
     const actions = await next(done, body.input.at(-1)?.output?.image_url)
-    reasoningCalls.push(performance.now() - start)
     const output = actions
       ? {
           type: 'computer_call',

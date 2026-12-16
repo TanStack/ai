@@ -45,13 +45,19 @@ try {
   assert.ok(one.action?.type === 'click' && Math.abs(one.action.x - 320) < 10)
 
   const both = button(40, true) + button(240, true)
-  assert.equal((await ask(choose, both)).reason, 'ambiguous')
+  assert.deepEqual(await ask(choose, both), {
+    action: undefined,
+    reason: 'ambiguous',
+  })
 
   // The target moves after the frame the resolver saw.
   const moved = await ask(choose, button(240, true), button(40, true))
   assert.deepEqual(moved, { action: undefined, reason: 'stale' })
 
-  assert.equal((await ask(choose, button(40, false))).reason, 'novel state')
+  assert.deepEqual(await ask(choose, button(40, false)), {
+    action: undefined,
+    reason: 'novel state',
+  })
   assert.deepEqual(await ask(choose, '<p>Loading...</p>'), {
     action: { type: 'screenshot' },
     reason: 'wait',

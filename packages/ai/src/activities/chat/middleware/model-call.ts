@@ -4,6 +4,17 @@ import type { AdapterYieldChunk } from '../../../utilities/adapter-yield-chunk'
 import type { RunFinishedEvent } from '../../../types'
 import type { ModelCallTurn } from './types'
 
+/** The JSON of a text turn for structured output. */
+function parseTurnJson(text: string) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(
+      'onBeforeModelCall returned text that is not JSON. With outputSchema, a text turn must be the JSON of the object.',
+    )
+  }
+}
+
 /**
  * The chunks of a model call that a middleware answered with `onBeforeModelCall`.
  * They have the order an adapter sends: run start, the text or the tool
@@ -18,6 +29,11 @@ export function modelCallChunks(
     answeredBy: string
     createId: (prefix: string) => string
     parentMessageId?: string
+    /**
+     * The adapter sends structured output as a `structured-output.complete`
+     * event. A text turn then sends that event too, with its text as JSON.
+     */
+    structuredOutputEvent?: boolean
   },
 ) {
   if (!('text' in turn) && turn.toolCalls.length === 0) {
@@ -49,6 +65,14 @@ export function modelCallChunks(
       },
       { type: EventType.TEXT_MESSAGE_END, messageId, model, timestamp },
     )
+    if (call.structuredOutputEvent) {
+      chunks.push({
+        type: EventType.CUSTOM,
+        name: 'structured-output.complete',
+        value: { object: parseTurnJson(turn.text), raw: turn.text, messageId },
+        timestamp,
+      })
+    }
   } else {
     for (const [index, toolCall] of turn.toolCalls.entries()) {
       const toolCallId = call.createId('call')

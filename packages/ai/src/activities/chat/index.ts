@@ -2294,9 +2294,11 @@ class TextEngine<
     this.middlewareCtx.phase = 'modelStream'
 
     // A middleware can answer this call, and then the model is not called.
-    const answered = await this.middlewareRunner.runOnBeforeModelCall(
-      this.middlewareCtx,
-      { messages: this.messages, tools },
+    const answered = yield* this.runWhileYielding(
+      this.middlewareRunner.runOnBeforeModelCall(this.middlewareCtx, {
+        messages: this.providerMessages,
+        tools,
+      }),
     )
 
     const providerName =
@@ -2402,6 +2404,7 @@ class TextEngine<
           answeredBy: answered.middleware,
           createId: (prefix) => this.createId(prefix),
           parentMessageId: this.currentMessageId ?? undefined,
+          structuredOutputEvent: this.finalStructuredOutput?.source === 'event',
         })
       : this.retryRateLimited(() =>
           withExecutionScope(modelScope, () =>

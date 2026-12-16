@@ -410,6 +410,9 @@ What `chat()` does with the turn:
 - Its `RUN_FINISHED` has `metadata.tanstack.answeredBy`, the name of the middleware.
 - The first middleware that returns a turn answers the call. Later middleware is not called for it.
 - Retries and `onModelError` do not apply to the turn.
+- `request.messages` are the messages that the model call sends, after `onConfig`. The full history is in `ctx.messages`.
+- The hook runs for the model calls of the agent loop. It does not run for the separate structured-output call after the loop.
+- With `outputSchema`, a `{ text }` turn must be the JSON of the object.
 
 The [action resolver](../computer-use/action-resolver) of computer use is built on this hook.
 

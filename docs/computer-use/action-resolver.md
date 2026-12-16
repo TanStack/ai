@@ -85,7 +85,7 @@ Pass the resolver to `createComputerUse`. The rest of the route stays the same:
 // app/api/chat/route.ts
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { playwrightComputer } from '@tanstack/ai-computer-playwright'
-import { actionResolver } from '../../computer/resolver'
+import { actionResolver } from '../../../computer/resolver'
 
 const computerUse = createComputerUse({
   driver: playwrightComputer({ startUrl: 'https://tanstack.com' }),
