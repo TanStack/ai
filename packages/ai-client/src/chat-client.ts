@@ -31,6 +31,7 @@ import {
 } from './byok/resolve'
 import { createNoOpChatDevtoolsBridge } from './devtools-noop'
 import {
+  anySignal,
   fetcherToConnectionAdapter,
   getChunkRunId,
   normalizeConnectionAdapter,
@@ -178,6 +179,7 @@ type ChatClientUpdateOptionsWithoutContext<
   byokProvider?: () => string | undefined
   tools?: TTools
   interrupts?: TInterrupts
+  genUi?: ChatClientOptions['genUi']
   queue?: QueueOption
   onResponse?: (response?: Response) => void | Promise<void>
   onChunk?: (chunk: StreamChunk) => void
@@ -591,6 +593,31 @@ function collectApprovalSnapshots(
   return snapshots
 }
 
+// Take client-tool answers off the tree: the tool-call part goes back to
+// `input-complete` with no output, and its tool-result part goes away.
+function removeToolAnswers(
+  messages: Array<UIMessage>,
+  toolCallIds: ReadonlySet<string>,
+): Array<UIMessage> {
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.flatMap((part): Array<MessagePart> => {
+      if (part.type === 'tool-result' && toolCallIds.has(part.toolCallId)) {
+        return []
+      }
+      if (part.type === 'tool-call' && toolCallIds.has(part.id)) {
+        const { output: _output, ...rest } = part
+        return [{ ...rest, state: 'input-complete' }]
+      }
+      if (part.type === 'subagent') {
+        const children = removeToolAnswers(part.subagent.messages, toolCallIds)
+        return [{ ...part, subagent: { ...part.subagent, messages: children } }]
+      }
+      return [part]
+    }),
+  }))
+}
+
 function revertApprovalParts(
   messages: Array<UIMessage>,
   snapshots: ReadonlyArray<ApprovalPartSnapshot>,
@@ -801,6 +828,7 @@ export class ChatClient<
     interruptState: {
       interrupts: Object.freeze([]),
       interruptErrors: Object.freeze([]),
+      hasPendingInterrupts: false,
       resuming: false,
     } as ChatInterruptState<TTools, TInterrupts>,
   })
@@ -906,6 +934,7 @@ export class ChatClient<
     onSkip?: () => void
   }> = []
   // Track pending client tool executions to await them before stream finalization
+  private readonly interruptToolControllers = new Map<string, AbortController>()
   private readonly pendingToolExecutions: Map<string, Promise<void>> = new Map()
   private handingOverPendingToolCalls = false
   // Handed-over calls that need approval. After the chunk, they become local
@@ -941,6 +970,12 @@ export class ChatClient<
   // Tracks whether a queued checkForContinuation was skipped because
   // continuationPending was true (chained approval scenario)
   private continuationSkipped = false
+  // Number of client tool results applied to the transcript, and the number
+  // the last continuation request carried. One continuation sends the results
+  // of one round, so a second check with the same number would resend the same
+  // messages (#2464).
+  private toolResultRevision = 0
+  private continuedToolResultRevision = -1
   private draining = false
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
@@ -965,6 +1000,8 @@ export class ChatClient<
    * `persistence === true`.
    */
   private readonly historyPageSize: number | undefined
+  /** Activity types a GenUI adapter asked to send to the server. */
+  private sentActivityTypes: ReadonlySet<string>
   private olderMessagesCursor: string | undefined
   private readonly knownServerMessageIds = new Set<string>()
   private loadOlderMessagesInFlight = false
@@ -1038,6 +1075,11 @@ export class ChatClient<
     } else {
       this.historyPageSize = undefined
     }
+    this.sentActivityTypes = new Set(
+      (options.genUi ?? []).flatMap(
+        (adapter) => adapter.client?.sendActivityTypes ?? [],
+      ),
+    )
     this.forwardedPropsOption = options.forwardedProps || {}
     this.byok = options.byok
     this.byokProvider = options.byokProvider
@@ -2114,7 +2156,12 @@ export class ChatClient<
   }
 
   cancelInterrupts(): void {
+    const running = [...this.interruptToolControllers].filter(([id]) =>
+      this.interruptManager.hasClientToolInterrupt(id),
+    )
     this.interruptManager.cancel()
+    // Release the wait after cancellation is staged, even if a tool ignores abort.
+    for (const [, controller] of running) controller.abort()
   }
 
   retryInterrupts(): void {
@@ -2220,6 +2267,36 @@ export class ChatClient<
       const approvalId = resolution.interruptId
       this.processor.addToolApprovalResponse(approvalId, approved)
     }
+    // Write the client-tool answers of this batch. A failed attempt takes them
+    // off the tree below, so a retry must put them back.
+    const answeredToolCallIds = new Set<string>()
+    for (const descriptor of this.interruptManager.getDescriptors()) {
+      const resolution = submission.resolutions.find(
+        (item) => item.interruptId === descriptor.id,
+      )
+      if (
+        descriptor.reason !== 'tanstack:client_tool_execution' ||
+        !descriptor.toolCallId ||
+        resolution?.status !== 'resolved'
+      ) {
+        continue
+      }
+      const payload = resolution.payload
+      const errorText =
+        tanstackMetadata(resolution)?.state === 'output-error' &&
+        typeof payload === 'object' &&
+        payload !== null &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : undefined
+      answeredToolCallIds.add(descriptor.toolCallId)
+      this.processor.addToolResult(
+        descriptor.toolCallId,
+        errorText === undefined ? payload : null,
+        errorText,
+      )
+    }
     const resumed = await this.resumeInterruptsUnsafeForGeneration(
       [...submission.resolutions],
       {
@@ -2262,6 +2339,11 @@ export class ChatClient<
           approvalSnapshots,
         )
         this.processor.setMessages(reverted)
+      }
+      if (answeredToolCallIds.size > 0) {
+        this.processor.setMessages(
+          removeToolAnswers(this.processor.getMessages(), answeredToolCallIds),
+        )
       }
       if (
         this.lastResume &&
@@ -3341,6 +3423,7 @@ export class ChatClient<
     const signal = this.abortController.signal
     // Reset pending tool executions for the new stream
     this.pendingToolExecutions.clear()
+    this.interruptToolControllers.clear()
     let streamCompletedSuccessfully = false
     let activeDevtoolsRunId: string | null = null
     let runTerminalEventEmitted = false
@@ -3671,6 +3754,9 @@ export class ChatClient<
     if (this.isLoading) {
       this.cancelInFlightStream()
     }
+    this.continuationGeneration++
+    this.clientToolAbortController.abort()
+    this.clientToolAbortController = new AbortController()
     // Discard pending follow-ups so "regenerate last answer" does not also
     // auto-send messages that were typed during the previous stream.
     this.discardPendingSends()
@@ -3692,6 +3778,16 @@ export class ChatClient<
     }
 
     this.events.reloaded(lastUserMessageIndex)
+
+    // Chunks the superseded run already queued must not restore the answer
+    // being removed, the same way `clear()` suppresses late chunks. Suppress by
+    // run id, not by message id: a replacement run may reuse the removed id.
+    // After `stop()`, the stopped run id is only in `cancelledRunId`.
+    this.clearedStreamTracker.snapshotClear({
+      messages: [],
+      activeRunIds: this.activeRunIds,
+      currentRunId: this.currentRunId ?? this.cancelledRunId,
+    })
 
     // Remove all messages after the last user message
     this.processor.removeMessagesAfter(lastUserMessageIndex)
@@ -3902,6 +3998,12 @@ export class ChatClient<
     // back against the originating run, not whatever run is
     // current when the result emits.
     const runEventContext = this.devtoolsBridge.getCurrentRunEventContext()
+    const controller = new AbortController()
+    const { signal, dispose } = anySignal(
+      controller.signal,
+      this.clientToolAbortController.signal,
+    )
+    this.interruptToolControllers.set(args.toolCallId, controller)
     // Create and track the execution promise
     const executionPromise = (async () => {
       try {
@@ -3911,10 +4013,11 @@ export class ChatClient<
           toolCallId: args.toolCallId,
           threadId: this.threadId,
           context: context as TContext,
-          abortSignal: this.clientToolAbortController.signal,
+          abortSignal: signal,
           emitCustomEvent: () => {},
           setResultMetadata: rejectClientResultMetadata,
         })
+        if (controller.signal.aborted) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -3925,12 +4028,14 @@ export class ChatClient<
           clientTool,
           continuationGeneration,
           runEventContext,
+          controller.signal,
         )
       } catch (error: any) {
         // A sync throw (for example setResultMetadata) runs before
         // observeInterruptState hydrates a client_tool interrupt. Yield so
         // the chunk handler can register it first.
         await Promise.resolve()
+        if (controller.signal.aborted) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -3943,14 +4048,23 @@ export class ChatClient<
           continuationGeneration,
           runEventContext,
         )
-      } finally {
-        // Remove from pending when complete
-        this.pendingToolExecutions.delete(args.toolCallId)
       }
     })()
 
-    // Track the pending execution
-    this.pendingToolExecutions.set(args.toolCallId, executionPromise)
+    // stop() signals the tool, but it can keep running. Track it across
+    // reattachment so hydration cannot start the same call twice.
+    const wait = untilAborted(executionPromise, controller.signal)
+      .catch((error) => {
+        if (!controller.signal.aborted) throw error
+      })
+      .finally(() => {
+        dispose?.()
+        if (this.interruptToolControllers.get(args.toolCallId) === controller) {
+          this.interruptToolControllers.delete(args.toolCallId)
+          this.pendingToolExecutions.delete(args.toolCallId)
+        }
+      })
+    this.pendingToolExecutions.set(args.toolCallId, wait)
   }
 
   private async addToolResultForClientTool(
@@ -3958,6 +4072,7 @@ export class ChatClient<
     clientTool: AnyClientTool | undefined,
     continuationGeneration: number,
     context?: ChatClientRunEventContext,
+    interruptSignal?: AbortSignal,
   ): Promise<void> {
     if (result.state !== 'output-error') {
       try {
@@ -3985,6 +4100,8 @@ export class ChatClient<
       }
     }
 
+    // Cancellation can arrive while the output schema validates.
+    if (interruptSignal?.aborted) return
     this.events.toolResultAdded(
       result.toolCallId,
       result.tool,
@@ -4004,6 +4121,7 @@ export class ChatClient<
         ? result.errorText || 'Tool execution failed'
         : undefined,
     )
+    this.toolResultRevision++
     this.devtoolsBridge.emitSnapshot()
 
     const resolvedViaInterrupt =
@@ -4105,6 +4223,13 @@ export class ChatClient<
     }
 
     if (this.shouldAutoSend()) {
+      // One continuation carries the tool results of one round. A run that
+      // ends with a bare `RUN_FINISHED {finishReason: 'stop'}` adds no
+      // assistant message, so the last assistant message stays the completed
+      // tool-call turn and `shouldAutoSend` stays true. Without this guard the
+      // next queued check resends the same messages (#2464).
+      if (this.toolResultRevision === this.continuedToolResultRevision) return
+      const continuedRevision = this.toolResultRevision
       this.continuationPending = true
       this.continuationSkipped = false
       let succeeded = false
@@ -4113,6 +4238,9 @@ export class ChatClient<
       } finally {
         this.continuationPending = false
       }
+      // Only a delivered continuation counts as done, so a failed request can
+      // still be retried by the next queued check.
+      if (succeeded) this.continuedToolResultRevision = continuedRevision
       // If a queued check was skipped while continuationPending was true
       // (e.g. a chained approval responded to during the stream), re-evaluate
       // now that the flag is cleared. Only replay after a successful stream —
@@ -4320,16 +4448,25 @@ export class ChatClient<
   }
 
   private messagesForSend(messages: Array<UIMessage>) {
-    // Activity is frontend-only, so it stays local. A decided
-    // `sandbox.approval` row is the exception: the server reads the user's
-    // decision from it.
+    // Activity is frontend-only, so it stays local. Two exceptions: a decided
+    // `sandbox.approval` row (the server reads the user's decision from it),
+    // and the activity types a GenUI adapter asked for (`genUi`).
     const isDecidedApproval = (message: UIMessage) =>
       message.parts.some(
         (part) =>
           sandboxApprovalActivity.is(part) && part.content.status !== 'pending',
       )
+    const isSentActivity = (message: UIMessage) =>
+      message.parts.some(
+        (part) =>
+          part.type === 'activity' &&
+          this.sentActivityTypes.has(part.activityType),
+      )
     const forModel = messages.filter(
-      (message) => message.role !== 'activity' || isDecidedApproval(message),
+      (message) =>
+        message.role !== 'activity' ||
+        isDecidedApproval(message) ||
+        isSentActivity(message),
     )
     if (this.historyPageSize === undefined) {
       return forModel
@@ -4641,6 +4778,13 @@ export class ChatClient<
     }
     if (options.interrupts !== undefined) {
       this.interruptManager.updateInterrupts(options.interrupts)
+    }
+    if (options.genUi !== undefined) {
+      this.sentActivityTypes = new Set(
+        options.genUi.flatMap(
+          (adapter) => adapter.client?.sendActivityTypes ?? [],
+        ),
+      )
     }
     if (options.queue !== undefined) {
       this.queueConfig = normalizeQueueOption(options.queue)

@@ -1,8 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
 import { chat } from '../src/activities/chat/index'
 import { contentGuardMiddleware } from '../src/middlewares/content-guard'
+import type { ChatMiddleware } from '../src/activities/chat/middleware/types'
 import type { StreamChunk } from '../src/types'
+import type { AdapterYieldChunk } from '../src/utilities/adapter-yield-chunk'
 import { ev, createMockAdapter, collectChunks, getDeltas } from './test-utils'
+
+function cumulativeTextChunks(
+  deltas: Array<string>,
+  messageId = 'msg-1',
+): Array<AdapterYieldChunk> {
+  let content = ''
+  const chunks: Array<AdapterYieldChunk> = [ev.textStart(messageId)]
+  for (const delta of deltas) {
+    content += delta
+    chunks.push({ ...ev.textContent(delta, messageId), content })
+  }
+  chunks.push(ev.textEnd(messageId))
+  return chunks
+}
 
 describe('contentGuardMiddleware', () => {
   describe('delta strategy', () => {
@@ -219,6 +235,268 @@ describe('contentGuardMiddleware', () => {
 
       await collectChunks(stream as AsyncIterable<StreamChunk>)
       expect(onFiltered).not.toHaveBeenCalled()
+    })
+
+    it('should strip cumulative content on subsequent unmatched chunks after redaction', async () => {
+      const { adapter } = createMockAdapter({
+        chatStreamFn: async function* () {
+          yield ev.runStarted()
+          for (const c of cumulativeTextChunks([
+            'SSN: 123-45-6789',
+            ' is on file.',
+          ])) {
+            yield c
+          }
+          yield ev.runFinished('stop')
+        },
+      })
+
+      const downstream: Array<{
+        delta: string
+        hasContent: boolean
+        content: unknown
+      }> = []
+      const observer: ChatMiddleware = {
+        name: 'downstream-observer',
+        onChunk(_ctx, chunk) {
+          if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
+            downstream.push({
+              delta: chunk.delta,
+              hasContent: 'content' in chunk,
+              content: Reflect.get(chunk, 'content'),
+            })
+          }
+        },
+      }
+
+      const stream = chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Hi' }],
+        middleware: [
+          contentGuardMiddleware({
+            rules: [
+              { pattern: /\d{3}-\d{2}-\d{4}/g, replacement: '[REDACTED]' },
+            ],
+            strategy: 'delta',
+          }),
+          observer,
+        ],
+      })
+
+      const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
+      expect(getDeltas(chunks)).toEqual(['SSN: [REDACTED]', ' is on file.'])
+      expect(downstream).toEqual([
+        { delta: 'SSN: [REDACTED]', hasContent: false, content: undefined },
+        { delta: ' is on file.', hasContent: false, content: undefined },
+      ])
+    })
+
+    it('should strip cumulative content on subsequent unmatched chunks after blockOnMatch drop', async () => {
+      const { adapter } = createMockAdapter({
+        chatStreamFn: async function* () {
+          yield ev.runStarted()
+          for (const c of cumulativeTextChunks([
+            'Hello ',
+            'secret-token',
+            ' world',
+          ])) {
+            yield c
+          }
+          yield ev.runFinished('stop')
+        },
+      })
+
+      const downstream: Array<{
+        delta: string
+        hasContent: boolean
+        content: unknown
+      }> = []
+      const observer: ChatMiddleware = {
+        name: 'downstream-observer',
+        onChunk(_ctx, chunk) {
+          if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
+            downstream.push({
+              delta: chunk.delta,
+              hasContent: 'content' in chunk,
+              content: Reflect.get(chunk, 'content'),
+            })
+          }
+        },
+      }
+
+      const stream = chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Hi' }],
+        middleware: [
+          contentGuardMiddleware({
+            rules: [{ pattern: /secret-token/g, replacement: '[BLOCKED]' }],
+            strategy: 'delta',
+            blockOnMatch: true,
+          }),
+          observer,
+        ],
+      })
+
+      const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
+      expect(getDeltas(chunks)).toEqual(['Hello ', ' world'])
+      expect(downstream).toEqual([
+        { delta: 'Hello ', hasContent: false, content: undefined },
+        { delta: ' world', hasContent: false, content: undefined },
+      ])
+    })
+
+    it.each([false, true])(
+      'should keep stripping cumulative content after TEXT_MESSAGE_END when a later block continues accumulating (blockOnMatch=%s)',
+      async (blockOnMatch) => {
+        const { adapter } = createMockAdapter({
+          chatStreamFn: async function* () {
+            yield ev.runStarted()
+            // Matches Anthropic multi-block / refusal-fallback streams where
+            // TEXT_MESSAGE_END closes a block while cumulative `content` keeps
+            // growing across the reopened text block.
+            yield ev.textStart('msg-1')
+            yield {
+              ...ev.textContent('Partial ', 'msg-1'),
+              content: 'Partial ',
+            }
+            yield ev.textEnd('msg-1')
+            yield ev.textStart('msg-1')
+            yield {
+              ...ev.textContent('answer.', 'msg-1'),
+              content: 'Partial answer.',
+            }
+            yield ev.textEnd('msg-1')
+            yield ev.runFinished('stop')
+          },
+        })
+
+        const downstream: Array<{
+          delta: string
+          hasContent: boolean
+          content: unknown
+        }> = []
+        const observer: ChatMiddleware = {
+          name: 'downstream-observer',
+          onChunk(_ctx, chunk) {
+            if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
+              downstream.push({
+                delta: chunk.delta,
+                hasContent: 'content' in chunk,
+                content: Reflect.get(chunk, 'content'),
+              })
+            }
+          },
+        }
+
+        const stream = chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'Hi' }],
+          middleware: [
+            contentGuardMiddleware({
+              rules: [{ pattern: /Partial/g, replacement: '[REDACTED]' }],
+              strategy: 'delta',
+              blockOnMatch,
+            }),
+            observer,
+          ],
+        })
+
+        await collectChunks(stream as AsyncIterable<StreamChunk>)
+        expect(downstream).toEqual(
+          blockOnMatch
+            ? [{ delta: 'answer.', hasContent: false, content: undefined }]
+            : [
+                {
+                  delta: '[REDACTED] ',
+                  hasContent: false,
+                  content: undefined,
+                },
+                { delta: 'answer.', hasContent: false, content: undefined },
+              ],
+        )
+      },
+    )
+
+    it('should pass through plain spec chunks by reference and skip onFiltered when only stripping content', async () => {
+      const onFiltered = vi.fn()
+      const { adapter } = createMockAdapter({
+        chatStreamFn: async function* () {
+          yield ev.runStarted()
+          yield ev.textStart('msg-1')
+          yield {
+            ...ev.textContent('safe ', 'msg-1'),
+            content: 'safe ',
+          }
+          yield ev.textContent('plain-tail', 'msg-1')
+          yield ev.textEnd('msg-1')
+          yield ev.runFinished('stop')
+        },
+      })
+
+      const inboundByDelta = new Map<string, StreamChunk>()
+      const seenChunks: Array<{
+        delta: string
+        sameRef: boolean
+        hasContent: boolean
+        content: unknown
+      }> = []
+
+      const beforeGuard: ChatMiddleware = {
+        name: 'before-guard',
+        onChunk(_ctx, chunk) {
+          if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
+            inboundByDelta.set(chunk.delta, chunk)
+          }
+        },
+      }
+      const afterGuard: ChatMiddleware = {
+        name: 'after-guard',
+        onChunk(_ctx, chunk) {
+          if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
+            seenChunks.push({
+              delta: chunk.delta,
+              sameRef: inboundByDelta.get(chunk.delta) === chunk,
+              hasContent: 'content' in chunk,
+              content: Reflect.get(chunk, 'content'),
+            })
+          }
+        },
+      }
+
+      const stream = chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Hi' }],
+        middleware: [
+          beforeGuard,
+          contentGuardMiddleware({
+            rules: [{ pattern: /secret/g, replacement: '[REDACTED]' }],
+            strategy: 'delta',
+            onFiltered,
+          }),
+          afterGuard,
+        ],
+      })
+      await collectChunks(stream as AsyncIterable<StreamChunk>)
+
+      expect(onFiltered).not.toHaveBeenCalled()
+      expect(seenChunks).toEqual([
+        {
+          delta: 'safe ',
+          sameRef: false,
+          hasContent: false,
+          content: undefined,
+        },
+        {
+          delta: 'plain-tail',
+          sameRef: true,
+          hasContent: false,
+          content: undefined,
+        },
+      ])
     })
   })
 

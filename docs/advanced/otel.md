@@ -80,8 +80,8 @@ chat gpt-6.1-sol              (root, kind: INTERNAL)
 ```
 
 - The **root span** covers the whole `chat()` call.
-- Each **iteration span** is one model call: one turn of the agent loop, or the final structured-output request. The spans are numbered (`#0`, `#1`) in the order of the model calls.
-- Each **tool span** is one tool call.
+- Each **iteration span** is one model call: one turn of the agent loop, or the final structured-output request. The spans are numbered (`#0`, `#1`) in the order of the model calls. Model calls (across adapters and custom `fetch` wrappers) run with the iteration span active on OTel context.
+- Each **tool span** is one tool call. Server tool execution runs with the tool span active on OTel context so nested database, HTTP, or custom spans inside `execute()` parent under `execute_tool`.
 
 When you give a `Meter`, the middleware also records two token and duration histograms. See [Metrics](#metrics).
 
@@ -139,9 +139,11 @@ A media call is one request and one response (or a submit and a poll, for video)
 
 | Level | Attribute | Value |
 | --- | --- | --- |
-| root / iteration | `gen_ai.system` | `openai`, `anthropic`, ... |
+| root / iteration | `gen_ai.provider.name` | `openai`, `anthropic`, ... |
+| root / iteration | `gen_ai.system` | legacy alias of `gen_ai.provider.name` |
 | iteration | `gen_ai.operation.name` | `chat` |
 | root / iteration | `gen_ai.request.model` | requested model |
+| root / iteration | `gen_ai.conversation.id` | `threadId` when provided |
 | iteration | `gen_ai.response.model` | actual model |
 | iteration | `gen_ai.request.temperature` | from config |
 | iteration | `gen_ai.request.top_p` | from config |
@@ -162,9 +164,12 @@ A media call is one request and one response (or a submit and a poll, for video)
 | root | `gen_ai.usage.input_tokens` | sum of all iterations |
 | root | `gen_ai.usage.output_tokens` | sum of all iterations |
 | root | `tanstack.ai.iterations` | iteration count |
+| tool | `gen_ai.operation.name` | `execute_tool` |
 | tool | `gen_ai.tool.name` | tool name |
 | tool | `gen_ai.tool.call.id` | tool call id |
 | tool | `gen_ai.tool.type` | `function` |
+| tool | `gen_ai.tool.call.arguments` | serialized arguments (when `captureContent` is enabled) |
+| tool | `gen_ai.tool.call.result` | serialized result (when `captureContent` is enabled) |
 | tool | `tanstack.ai.tool.outcome` | `success` / `error` |
 
 How the usage attributes work:

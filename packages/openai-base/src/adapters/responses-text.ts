@@ -734,7 +734,10 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         {
           ...(cleanParams as Omit<ResponseCreateParams, 'stream'>),
           stream: false,
+          // `mapOptionsToRequest` already moved a root `verbosity` onto `text`.
+          // Merge `format` onto that object so sibling fields survive (#2291).
           text: {
+            ...((cleanParams.text ?? {}) as ResponseCreateParams['text']),
             format: textFormat,
           },
         },
@@ -920,7 +923,10 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         {
           ...cleanParams,
           stream: true,
+          // Same merge as structuredOutput: keep `text.verbosity` from
+          // `mapOptionsToRequest` and only override `text.format` (#2291).
           text: {
+            ...(cleanParams.text ?? {}),
             format: textFormat,
           },
         },
@@ -3210,6 +3216,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       : undefined
 
     const modelOptions = options.modelOptions
+    // Responses ignores a root `verbosity` (#2291). The option type is already
+    // `low` | `medium` | `high`. An existing `text.verbosity` wins.
+    const { verbosity, ...rest } = (modelOptions ?? {}) as TProviderOptions & {
+      verbosity?: 'low' | 'medium' | 'high'
+      text?: { verbosity?: 'low' | 'medium' | 'high' }
+    }
 
     // Native combined mode (issue #605): when the engine threads
     // `outputSchema` through TextOptions, the adapter declared
@@ -3219,21 +3231,26 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     // emits the schema-constrained text on the natural final turn.
     // JSON mode is never combined (see `supportsCombinedToolsAndSchema`).
     // A caller's own `json_object` reaches the request through the
-    // `modelOptions` spread.
+    // `modelOptions` spread. Merge `format` onto `text` so `text.verbosity`
+    // survives (#2291).
     const combinedSchema = this.usesJsonObject(options)
       ? undefined
       : (options.outputSchema as Record<string, unknown> | undefined)
-    const textFormat = combinedSchema
-      ? {
-          text: {
-            format: this.responsesStructuredFormat(
-              false,
-              combinedSchema,
-              structuredOutputRecordOptions(combinedSchema),
-            ),
-          },
-        }
-      : undefined
+    const text =
+      (verbosity && rest.text?.verbosity === undefined) || combinedSchema
+        ? {
+            ...rest.text,
+            ...(verbosity &&
+              rest.text?.verbosity === undefined && { verbosity }),
+            ...(combinedSchema && {
+              format: this.responsesStructuredFormat(
+                false,
+                combinedSchema,
+                structuredOutputRecordOptions(combinedSchema),
+              ),
+            }),
+          }
+        : undefined
 
     // `chat({ toolChoice })` is sent only when the request has tools. It goes
     // before the `modelOptions` spread, so a `tool_choice` there wins.
@@ -3245,12 +3262,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     // `modelOptions` is the sole sampling surface: `temperature`, `top_p`, and
     // `max_output_tokens` live there (typed via OpenAISamplingOptions) and are
     // spread first. Engine-managed fields (`model`, `metadata`, `instructions`,
-    // `input`, `tools`, `textFormat`) are layered on top afterward so they
+    // `input`, `tools`, `text`) are layered on top afterward so they
     // always win over any same-named key a caller happened to put in
     // `modelOptions`.
     const params: Omit<ResponseCreateParams, 'stream'> = {
       ...toolChoiceField,
-      ...modelOptions,
+      ...rest,
       model: options.model,
       ...(options.metadata !== undefined && { metadata: options.metadata }),
       ...(() => {
@@ -3263,7 +3280,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       // Conditional spread: `tools: undefined` would clobber any
       // modelOptions.tools the caller set above.
       ...(tools && tools.length > 0 && { tools }),
-      ...(textFormat ?? {}),
+      ...(text !== undefined ? { text } : {}),
     }
     // `chat({ reasoning })`: the model's effort for the level, and a summary
     // so the thinking text streams back. The SDK type does not list every

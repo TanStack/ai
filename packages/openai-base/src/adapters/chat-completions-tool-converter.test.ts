@@ -101,7 +101,7 @@ const anyOfOptionalVariantTool: Tool = {
           {
             type: 'object',
             properties: {
-              kind: { const: 'optional' },
+              kind: { type: 'string' },
               note: { type: 'string' },
             },
             required: ['kind'],

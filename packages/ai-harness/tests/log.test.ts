@@ -29,6 +29,7 @@ import { emptyUsage } from '../src/usage'
 import type { ModelMessage, StreamChunk } from '@tanstack/ai'
 import type { LogRecord, LogSnapshot, LogStore } from '@tanstack/ai-persistence'
 import type {
+  KeptRecords,
   LogRecordRetention,
   LogViewHooks,
   ProjectOptions,
@@ -90,6 +91,8 @@ function newWriter(
     coalesceMs?: number
     eventBytes?: number
     project?: ProjectOptions
+    reduce?: ReduceOptions<unknown>
+    keep?: KeptRecords
     snapshot?: SnapshotTiming
     logRecords?: LogRecordRetention
     isBusy?: () => boolean
@@ -107,6 +110,8 @@ function newWriter(
     coalesceMs: options.coalesceMs ?? 0,
     eventBytes: options.eventBytes ?? EVENT_BYTES,
     ...(options.project ? { project: options.project } : {}),
+    ...(options.reduce ? { reduce: options.reduce } : {}),
+    ...(options.keep ? { keep: options.keep } : {}),
     ...(options.snapshot ? { snapshot: options.snapshot } : {}),
     ...(options.logRecords ? { logRecords: options.logRecords } : {}),
   })
@@ -1637,6 +1642,367 @@ describe('snapshots', () => {
     expect(state.reduced).toEqual(log.state.reduced)
     // The fold started at the snapshot: no record folded again.
     expect(calls).toBe(0)
+  })
+
+  it('loads a snapshot that the store holds frozen, and never changes it', async () => {
+    /** Freeze `value` and every object in it, like a store that caches it. */
+    const freezeAll = (value: unknown): unknown => {
+      if (typeof value !== 'object' || value === null) return value
+      for (const item of Object.values(value)) freezeAll(item)
+      return Object.freeze(value)
+    }
+    const activity = (
+      messageId: string,
+      activityType: string,
+      content: Record<string, unknown>,
+    ): LogRecord => ({
+      type: 'harness.event',
+      operationId: 'run-1',
+      event: {
+        type: EventType.ACTIVITY_SNAPSHOT,
+        messageId,
+        activityType,
+        content,
+        replace: true,
+      },
+    })
+    const usage = (model: string): LogRecord => ({
+      type: 'harness.usage',
+      model,
+      runId: 'run-1',
+      user: { id: 'ann' },
+      source: 'plugin:title',
+      usage: {
+        promptTokens: 10,
+        completionTokens: 5,
+        totalTokens: 15,
+        cachedTokens: 0,
+        cacheWriteTokens: 0,
+        cost: 1,
+      },
+    })
+    // A reduce that changes its state in place.
+    const reduce: ReduceOptions<unknown> = {
+      initial: { ticks: [] },
+      record: ({ state, record }) => {
+        if (record.type !== 'app.tick') return state
+        const ticks = (state as { ticks: Array<unknown> }).ticks
+        ticks.push(record.n)
+        return state
+      },
+    }
+    const keep: KeptRecords = new Map([['app.kept', 2]])
+    const store = memoryLogStore()
+    const writer = newWriter(store, {
+      reduce,
+      keep,
+      state: emptySharedLogState(reduce),
+    })
+    await writer.append([
+      {
+        type: 'harness.transcript',
+        keep: 0,
+        add: [
+          {
+            ...user('u1', 'Find the docs.'),
+            createdAt: '2026-01-01T00:00:00Z',
+          },
+          {
+            ...assistant('a1', ''),
+            toolCalls: [
+              {
+                id: 'call-1',
+                type: 'function',
+                function: { name: 'search', arguments: '{}' },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'harness.input',
+        inputId: 'in-1',
+        input: { op: 'prompt', message: 'Find the docs.' },
+        user: { id: 'ann' },
+        at: 1,
+      },
+      {
+        type: 'harness.input',
+        inputId: 'in-2',
+        input: { op: 'prompt', message: 'And the API?' },
+        at: 2,
+      },
+      {
+        type: 'harness.input',
+        inputId: 'in-3',
+        input: { op: 'prompt', message: 'Stop.' },
+        at: 3,
+      },
+      {
+        type: 'harness.run.node',
+        runId: 'run-1',
+        kind: 'turn',
+        inputId: 'in-1',
+      },
+      {
+        type: 'harness.input.applied',
+        inputId: 'in-1',
+        operationId: 'run-1',
+        attempt: 1,
+      },
+      {
+        type: 'harness.run',
+        run: { runId: 'run-1', status: 'running', kind: 'chat' },
+      },
+      usage('anthropic/claude-sonnet-5-5'),
+      {
+        type: 'harness.tool.started',
+        toolCallId: 'call-1',
+        name: 'search',
+        replay: 'safe',
+      },
+      {
+        type: 'harness.tool.step',
+        toolCallId: 'call-1',
+        name: 'fetch',
+        value: { page: 1 },
+      },
+      {
+        type: 'harness.tool.result',
+        toolCallId: 'call-1',
+        message: { role: 'tool', toolCallId: 'call-1', content: 'Found.' },
+      },
+      {
+        type: 'harness.job',
+        jobId: 'job-1',
+        ended: false,
+        backendId: 'proc-1',
+        at: 1,
+        label: 'build',
+      },
+      { type: 'harness.note', noteId: 'note-1', note: 'The build started.' },
+      { type: 'harness.revert', revert: { messageId: 'u1', files: { a: 1 } } },
+      { type: 'app.kept', n: 1 },
+      { type: 'app.kept', n: 2 },
+      { type: 'app.tick', n: 1 },
+      { type: 'harness.settings', settings: { instructions: 'Be short.' } },
+      { type: 'harness.config', key: 'tone', value: { level: 1 } },
+      {
+        type: 'harness.plugin.state',
+        plugin: 'todos',
+        delta: { path: [], value: { items: ['a'], meta: { count: 1 } } },
+      },
+      {
+        type: 'harness.state',
+        key: 'shared',
+        delta: { path: [], value: { a: 1 } },
+      },
+      {
+        type: 'harness.input.turn',
+        inputId: 'in-1',
+        overrides: { model: 'fast' },
+      },
+      { type: 'harness.schedule', scheduleId: 'later', at: 5 },
+      {
+        type: 'harness.interrupt',
+        interrupt: { interruptId: 'int-1', runId: 'run-1', kind: 'approval' },
+      },
+      {
+        type: 'harness.wait',
+        wait: { waitId: 'wait-1', kind: 'question', runId: 'run-1' },
+        at: 1,
+      },
+      activity('sandbox-1', 'sandbox.status', { status: 'starting' }),
+      activity('sandbox-2', 'sandbox.status', { status: 'ready' }),
+      activity('deploy-1', 'deploy.progress', { step: 1 }),
+    ])
+    await writer.compact()
+    await writer.append([
+      usage('anthropic/claude-sonnet-5-5'),
+      usage('openai/gpt-5'),
+      {
+        type: 'harness.transcript',
+        keep: 2,
+        add: [{ role: 'tool', toolCallId: 'call-1', content: 'Found.' }],
+      },
+      { type: 'harness.input.abort', inputId: 'in-1' },
+      {
+        type: 'harness.turn.retry',
+        inputId: 'in-1',
+        operationId: 'run-1',
+        retries: 1,
+      },
+      { type: 'harness.input.delivery', inputId: 'in-1', delivery: 'queued' },
+      { type: 'harness.job', jobId: 'job-1', ended: false, label: 'test' },
+      { type: 'harness.note', noteId: 'note-2', note: 'The tests started.' },
+      { type: 'harness.revert', revert: null },
+      { type: 'app.kept', n: 3 },
+      { type: 'app.tick', n: 2 },
+      { type: 'harness.config', key: 'tone', value: null },
+      {
+        type: 'harness.plugin.state',
+        plugin: 'todos',
+        delta: { path: ['meta', 'count'], value: 2 },
+      },
+      {
+        type: 'harness.state',
+        key: 'shared',
+        delta: { path: ['a'], value: 2 },
+      },
+      {
+        type: 'harness.event',
+        operationId: 'run-1',
+        event: {
+          type: EventType.ACTIVITY_DELTA,
+          messageId: 'deploy-1',
+          activityType: 'deploy.progress',
+          patch: [{ op: 'replace', path: '/step', value: 2 }],
+        },
+      },
+      {
+        type: 'harness.transcript',
+        keep: 0,
+        add: [assistant('summary', 'We searched the docs.')],
+        compaction: true,
+      },
+      { type: 'harness.schedule.done', scheduleId: 'later' },
+      {
+        type: 'harness.interrupt.end',
+        interruptId: 'int-1',
+        status: 'resolved',
+        at: 2,
+        response: true,
+      },
+      {
+        type: 'harness.wait.settled',
+        waitId: 'wait-1',
+        outcome: 'answered',
+        at: 2,
+        value: 'yes',
+      },
+      {
+        type: 'harness.handoff',
+        from: null,
+        to: 'helper',
+        runId: 'run-1',
+        by: 'tool',
+      },
+      {
+        type: 'harness.workspace.bound',
+        binding: { kind: 'host', root: '/work' },
+      },
+      {
+        type: 'harness.run.update',
+        runId: 'run-1',
+        patch: { status: 'completed' },
+      },
+      {
+        type: 'harness.input.settled',
+        inputId: 'in-1',
+        operationId: 'run-1',
+        outcome: 'completed',
+      },
+      {
+        type: 'harness.tool.started',
+        toolCallId: 'call-2',
+        name: 'search',
+        replay: 'safe',
+      },
+      {
+        type: 'harness.tool.step',
+        toolCallId: 'call-2',
+        name: 'fetch',
+        value: { page: 2 },
+      },
+      {
+        type: 'harness.tool.result',
+        toolCallId: 'call-2',
+        message: { role: 'tool', toolCallId: 'call-2', content: 'Found more.' },
+      },
+      {
+        type: 'harness.input',
+        inputId: 'in-4',
+        input: { op: 'prompt', message: 'Thanks.' },
+        at: 4,
+      },
+      {
+        type: 'harness.input.turn',
+        inputId: 'in-4',
+        overrides: { model: 'slow' },
+      },
+      {
+        type: 'harness.run.node',
+        runId: 'run-2',
+        kind: 'turn',
+        inputId: 'in-4',
+      },
+      {
+        type: 'harness.run',
+        run: { runId: 'run-2', status: 'running', kind: 'chat' },
+      },
+      {
+        type: 'harness.input.applied',
+        inputId: 'in-4',
+        operationId: 'run-2',
+        attempt: 1,
+      },
+      {
+        type: 'harness.interrupt',
+        interrupt: { interruptId: 'int-2', runId: 'run-2', kind: 'approval' },
+      },
+      {
+        type: 'harness.wait',
+        wait: { waitId: 'wait-2', kind: 'question', runId: 'run-2' },
+        at: 3,
+      },
+      { type: 'harness.schedule', scheduleId: 'later-2', at: 9 },
+      { type: 'harness.settings', settings: { instructions: 'Be kind.' } },
+      { type: 'harness.input.joined', inputId: 'in-2', into: 'in-1' },
+      { type: 'harness.input.rejected', inputId: 'in-3', reason: 'busy' },
+      { type: 'harness.offer.rejected', inputId: 'in-3', reason: 'busy' },
+      { type: 'harness.interrupted', turn: null },
+      {
+        type: 'harness.agent.result',
+        runId: 'run-1',
+        inputId: 'in-1',
+        status: 'completed',
+        result: { ok: true },
+      },
+      {
+        type: 'harness.transferred',
+        transferId: 'transfer-1',
+        to: { harness: 'support', threadId: 't2' },
+        at: 2,
+      },
+      { type: 'harness.job', jobId: 'job-1', ended: true },
+      { type: 'harness.erase', userId: 'ann', replies: 'keep' },
+    ])
+    writer.close()
+    const held = await store.getSnapshot({ logId: LOG })
+    if (!held) throw new Error('The writer wrote a snapshot.')
+    const before = structuredClone(held)
+    freezeAll(held)
+    const load = (snapshot: LogSnapshot) =>
+      loadLogState({
+        store: wrapLogStore(store, { getSnapshot: async () => snapshot }),
+        logId: LOG,
+        rootThread: THREAD,
+        reduce,
+        keep,
+      })
+
+    const fromHeld = await load(held)
+
+    expect(fromHeld).toEqual(await load(structuredClone(before)))
+    expect(held).toEqual(before)
+    const session = sessionOf(fromHeld, THREAD)
+    expect(session.usage.total.calls).toBe(3)
+    expect(Object.keys(session.usage.byModel)).toEqual([
+      'anthropic/claude-sonnet-5-5',
+      'openai/gpt-5',
+    ])
+    expect(session.keptRecords.map((entry) => entry.record.n)).toEqual([2, 3])
+    expect(fromHeld.reduced).toEqual({ ticks: [1, 2] })
   })
 })
 
