@@ -29,6 +29,7 @@ import {
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test'
 import type { ModelMessage, StreamChunk } from '@tanstack/ai'
 import type { RobotLike } from '@tanstack/ai-computer-local'
+import type { ActionResolver } from '@tanstack/ai-computer-use'
 
 /**
  * Computer use from end to end. A real Playwright page is the computer.
@@ -114,7 +115,7 @@ async function centerOf(locator: Locator) {
 
 function computerUseFor(
   page: Page,
-  options: { batchScreenshots?: boolean } = {},
+  options: { batchScreenshots?: boolean; actionResolver?: ActionResolver } = {},
 ) {
   return createComputerUse({
     driver: createPlaywrightComputerDriver({ page }),
@@ -202,6 +203,34 @@ function expectResults(body: unknown, results: Array<unknown>) {
       }),
     ]),
   })
+}
+
+/**
+ * The run has no error, and the model answered a turn of its own: a
+ * `RUN_FINISHED` that no middleware answered.
+ */
+function expectModelReview(chunks: Array<StreamChunk>) {
+  expect(chunks.some((chunk) => chunk.type === EventType.RUN_ERROR)).toBe(false)
+  const finished = chunks.filter(
+    (chunk) => chunk.type === EventType.RUN_FINISHED,
+  )
+  const fromModel = finished.filter(
+    (chunk) => !JSON.stringify(chunk.metadata ?? {}).includes('answeredBy'),
+  )
+  expect(fromModel.length).toBeGreaterThan(0)
+}
+/**
+ * A resolver that takes the first screenshot, then clicks `target` once, then
+ * gives every turn to the model.
+ */
+function clickOnce(target: { x: number; y: number }): ActionResolver {
+  let clicked = false
+  return ({ frame }) => {
+    if (!frame) return { type: 'screenshot' }
+    if (clicked) return undefined
+    clicked = true
+    return { type: 'click', ...target }
+  }
 }
 
 /**
@@ -775,6 +804,95 @@ test.describe('computer use with localComputer', () => {
     expect(screenshotSize(model.bodies[1])).toEqual({
       width: 1280,
       height: 800,
+    })
+  })
+})
+
+test.describe('computer use with an action resolver', () => {
+  test('openai: the resolver clicks, then the model checks the page', async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    const computerUse = computerUseFor(page, {
+      actionResolver: clickOnce(button),
+    })
+    const model = mockModel([openaiStream('resp_review', [OPENAI_ANSWER])])
+
+    const chunks = await drain(
+      chat({
+        adapter: createOpenaiChat('gpt-6.1-sol', 'sk-e2e-dummy', {
+          fetch: model.fetch,
+        }),
+        messages: [USER_MESSAGE],
+        threadId: 'thread-resolver-openai',
+        tools: computerUse.tools,
+        middleware: [computerUse.middleware],
+        interrupts: [computerUse.interrupt],
+      }),
+    )
+
+    await expect(page.locator('#status')).toHaveText('clicked')
+    expectModelReview(chunks)
+    // The model is called once, for the review turn. Its request has both
+    // resolved calls, as OpenAI computer calls with `cu` item ids.
+    expect(model.bodies).toHaveLength(1)
+    expect(model.bodies[0]).toMatchObject({
+      input: expect.arrayContaining([
+        expect.objectContaining({
+          type: 'computer_call',
+          id: expect.stringMatching(/^cu_/),
+          actions: [{ type: 'screenshot' }],
+        }),
+        expect.objectContaining({
+          type: 'computer_call',
+          id: expect.stringMatching(/^cu_/),
+          actions: [{ type: 'click', button: 'left', ...button }],
+        }),
+      ]),
+    })
+  })
+
+  test('anthropic: the resolver clicks, then the model checks the page', async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    const computerUse = computerUseFor(page, {
+      actionResolver: clickOnce(button),
+    })
+    const model = mockModel([
+      anthropicStream([ANTHROPIC_START, ...anthropicEnd('end_turn')]),
+    ])
+
+    const chunks = await drain(
+      chat({
+        adapter: createAnthropicChat('claude-opus-5-5', 'sk-ant-e2e-dummy', {
+          fetch: model.fetch,
+        }),
+        messages: [USER_MESSAGE],
+        threadId: 'thread-resolver-anthropic',
+        tools: computerUse.tools,
+        middleware: [computerUse.middleware],
+        interrupts: [computerUse.interrupt],
+      }),
+    )
+
+    await expect(page.locator('#status')).toHaveText('clicked')
+    expectModelReview(chunks)
+    expect(model.bodies).toHaveLength(1)
+    expect(model.bodies[0]).toMatchObject({
+      messages: expect.arrayContaining([
+        expect.objectContaining({
+          role: 'assistant',
+          content: expect.arrayContaining([
+            expect.objectContaining({
+              type: 'tool_use',
+              name: 'left_click',
+              toolset_name: 'computer',
+              input: { coordinate: [button.x, button.y] },
+            }),
+          ]),
+        }),
+      ]),
     })
   })
 })

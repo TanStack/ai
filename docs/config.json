@@ -487,13 +487,13 @@
           "label": "Middleware",
           "to": "advanced/middleware",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Built-in Middleware",
@@ -1236,6 +1236,11 @@
           "to": "computer-use/custom-driver",
           "addedAt": "2026-10-20",
           "updatedAt": "2026-11-02"
+        },
+        {
+          "label": "Action Resolver",
+          "to": "computer-use/action-resolver",
+          "addedAt": "2026-12-16"
         }
       ],
       "tab": "guides"

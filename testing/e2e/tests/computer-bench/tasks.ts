@@ -153,12 +153,14 @@ function script(page: Page, task: Task, batch: boolean) {
   // The Note click changes nothing, so both clicks are predictable.
   const noChange: Array<Action> = [click(120), click(320)]
   const shot: Array<Action> = [{ type: 'screenshot' }]
-  let selected = false
-  return async (turn: number, image: string | undefined) => {
-    if (turn === 1) return shot
+  // It reads its step from the actions in the conversation, so it also works
+  // after an action resolver took some turns.
+  return async (done: Array<string>, image: string | undefined) => {
+    if (!done.length) return shot
     if (image === undefined) throw new Error('Missing screenshot')
     if (task.name === 'form') {
-      const actions = batch ? form.splice(0) : form.splice(0, 1)
+      const left = form.slice(done.filter((a) => a !== 'screenshot').length)
+      const actions = batch ? left : left.slice(0, 1)
       return actions.length ? actions : undefined
     }
     if (task.name === 'no-change') {
@@ -167,17 +169,41 @@ function script(page: Page, task: Task, batch: boolean) {
     }
     // Checkpoint: Start shows the buttons after a delay that the script
     // does not know, and the green side changes between trials.
-    if (turn === 2) return [click(120)]
-    if (selected) return undefined
+    const clicks = done.filter((a) => a === 'click').length
+    if (clicks === 0) return [click(120)]
+    if (clicks > 1) return undefined
     const x = await greenButton(page, image)
     if (x === null) return shot
-    selected = true
     return [click(x)]
   }
 }
 
+/** The kind of each action in an OpenAI or Anthropic request, in order. */
+function doneActions(body: {
+  input?: Array<{ type?: string; actions?: Array<{ type: string }> }>
+  messages?: Array<{ content: string | Array<AnthropicBlock> }>
+}) {
+  if (body.input) {
+    return body.input.flatMap((item) =>
+      item.type === 'computer_call'
+        ? (item.actions ?? []).map((action) => action.type)
+        : [],
+    )
+  }
+  return (body.messages ?? []).flatMap((message) =>
+    typeof message.content === 'string'
+      ? []
+      : message.content
+          .filter((block) => block.type === 'tool_use')
+          .map((block) =>
+            block.name === 'left_click' ? 'click' : (block.name ?? ''),
+          ),
+  )
+}
+
 interface AnthropicBlock {
   type: string
+  name?: string
   content?: string | Array<AnthropicBlock>
   source?: { type: string; media_type: string; data: string }
 }
@@ -230,8 +256,9 @@ export function scriptedModel(
     const body = await request.json()
     const id = String(++turn)
     if (modelMs) await sleep(modelMs, undefined, { signal: request.signal })
+    const done = doneActions(body)
     if (plan === 'calls') {
-      const actions = await next(turn, lastAnthropicImage(body.messages))
+      const actions = await next(done, lastAnthropicImage(body.messages))
       const calls = (actions ?? []).flatMap((action, index) =>
         anthropicCall(action, index, `toolu_${id}_${index}`),
       )
@@ -244,7 +271,7 @@ export function scriptedModel(
         headers: { 'Content-Type': 'text/event-stream' },
       })
     }
-    const actions = await next(turn, body.input.at(-1)?.output?.image_url)
+    const actions = await next(done, body.input.at(-1)?.output?.image_url)
     const output = actions
       ? {
           type: 'computer_call',

@@ -7,8 +7,10 @@ import { createComputerUse } from '@tanstack/ai-computer-use'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createOpenaiChat, openaiText } from '@tanstack/ai-openai'
 import { z } from 'zod'
+import { fastResolver } from './fast.ts'
 import { settle } from './settle.ts'
 import { loadTask, plans, scriptedModel, tasks } from './tasks.ts'
+import type { FastDecision } from './fast.ts'
 import type { Task } from './tasks.ts'
 import type { Browser } from '@playwright/test'
 
@@ -25,12 +27,15 @@ const { values } = parseArgs({
     headed: { type: 'boolean', default: false },
     live: { type: 'boolean', default: false },
     plan: { type: 'string', default: 'single' },
+    fast: { type: 'boolean', default: false },
+    'fast-ms': { type: 'string', default: '30' },
   },
 })
 const ms = z.coerce.number().int().min(0).max(10000)
 const runs = z.coerce.number().int().min(1).max(100).parse(values.runs)
 const screenshotDelay = ms.parse(values.delay)
 const modelMs = ms.parse(values['model-ms'])
+const fastMs = ms.parse(values['fast-ms'])
 // `fixed` sleeps `--delay` after each action. `adaptive` captures until the
 // frame differs from the last one the model saw and holds still for
 // `--quiet` ms, up to `--max-wait` ms.
@@ -90,6 +95,7 @@ async function run(browser: Browser, task: Task, trial: number) {
   const frames: Array<{ waitMs: number; idle: boolean }> = []
   // The actions of each model turn.
   const batches: Array<number> = []
+  const decisions: Array<FastDecision> = []
   let seen: Uint8Array | undefined
   let turns = 0
   async function capture(options?: { signal?: AbortSignal }) {
@@ -118,6 +124,9 @@ async function run(browser: Browser, task: Task, trial: number) {
         return frame
       },
     },
+    actionResolver: values.fast
+      ? fastResolver({ page, prompt: task.prompt, fastMs, decisions })
+      : undefined,
   })
   try {
     await loadTask(page, task, trial)
@@ -192,6 +201,7 @@ async function run(browser: Browser, task: Task, trial: number) {
       nonToolMs: totalMs - busyMs(tools),
       turns,
       batches,
+      decisions,
       tools,
       frames,
       captures,
@@ -234,6 +244,7 @@ try {
     wait,
     plan,
     ...(wait === 'adaptive' && adaptive),
+    ...(values.fast && { fastMs }),
   })
   for (let i = 0; i < runs; i++) {
     for (const task of tasks) samples.push(await run(browser, task, i))
@@ -251,6 +262,8 @@ function median(numbers: Array<number>) {
   )
 }
 
+const resolvedCount = (decisions: Array<FastDecision>, resolved: boolean) =>
+  decisions.filter((d) => d.resolved === resolved).length
 const results = tasks.map(({ name }) => {
   const passed = samples.filter((s) => s.task === name && s.ok)
   const previous = before.find((r) => r.task === name)
@@ -263,6 +276,12 @@ const results = tasks.map(({ name }) => {
     reactionMs: median(passed.flatMap((s) => s.reactionMs ?? [])),
     nonToolMs: median(passed.map((s) => s.nonToolMs)),
     turns: median(passed.map((s) => s.turns)),
+    // Each turn is a model call or a resolved turn, also in a live run.
+    reasoningCalls: median(
+      passed.map((s) => s.turns - resolvedCount(s.decisions, true)),
+    ),
+    fastCalls: median(passed.map((s) => resolvedCount(s.decisions, true))),
+    handedOver: median(passed.map((s) => resolvedCount(s.decisions, false))),
     frames: median(passed.map((s) => s.frames.length)),
     idle: median(passed.map((s) => s.frames.filter((f) => f.idle).length)),
     shots: median(passed.map((s) => s.captures.length)),
@@ -286,6 +305,37 @@ const results = tasks.map(({ name }) => {
   }
 })
 console.table(results)
+
+// An estimate, not a measurement: each fast answer saves one reasoning call
+// and costs the time measured in the fast model. Polling and frame timing can
+// differ between runs, and this table leaves them out.
+const breakEven = values.fast
+  ? tasks.map(({ name }) => {
+      const passed = samples.filter((s) => s.task === name && s.ok)
+      const hits = median(passed.map((s) => resolvedCount(s.decisions, true)))
+      const costMs = median(
+        passed.map((s) => s.decisions.reduce((sum, d) => sum + d.ms, 0)),
+      )
+      if (!hits || costMs === null)
+        return { task: name, breakEvenModelMs: null }
+      const savedMs = (reasoningMs: number) => hits * reasoningMs - costMs
+      return {
+        task: name,
+        fastCostMs: costMs,
+        breakEvenModelMs: Math.round(costMs / hits),
+        savedAt50: savedMs(50),
+        savedAt200: savedMs(200),
+        savedAt1000: savedMs(1000),
+        savedAt3000: savedMs(3000),
+      }
+    })
+  : undefined
+if (breakEven) {
+  console.log(
+    'Estimate with the same turns as this run, not a measured break-even. Compare runs at each model delay to measure it.',
+  )
+  console.table(breakEven)
+}
 if (values.out) {
   writeFileSync(
     values.out,
@@ -296,7 +346,9 @@ if (values.out) {
         wait,
         adaptive,
         plan,
+        decider: values.fast ? { mode: 'fast', fastMs } : { mode: 'reasoning' },
         summary: results,
+        breakEven,
         samples,
       },
       null,

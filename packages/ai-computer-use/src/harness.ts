@@ -4,8 +4,8 @@ import {
   PermissionRules,
   definePlugin,
 } from '@tanstack/ai-harness'
-import { mediaPart } from '@tanstack/ai-harness/media'
-import { base64ToUint8Array } from '@tanstack/ai-utils'
+import { mediaIdOf, mediaPart } from '@tanstack/ai-harness/media'
+import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { createComputerUse, readCheckedInput } from './create-computer-use'
 import type {
   AnyChatMiddleware,
@@ -91,21 +91,65 @@ export function keepNewestScreenshots(
   return changed ? kept.reverse() : messages
 }
 
+/** A stored screenshot: its media id and its PNG bytes. */
+type StoredFrame = { id: string; bytes: Uint8Array }
+
+/** A cached screenshot with its capture-order token. */
+type CachedFrame = StoredFrame & { seq: number }
+
+/** The most threads whose newest screenshot the resolver cache keeps. */
+const MAX_FRAME_THREADS = 50
+
+/**
+ * The messages with the stored `frame` given as a `data:` URL, so the action
+ * resolver can read its bytes. The other `harness-media:` parts stay.
+ */
+function withFrame(
+  messages: ReadonlyArray<ModelMessage>,
+  frame: StoredFrame | undefined,
+) {
+  if (!frame) return messages
+  return messages.map((message) => {
+    if (message.role !== 'tool' || !Array.isArray(message.content)) {
+      return message
+    }
+    const index = message.content.findIndex(
+      (part) => mediaIdOf(part) === frame.id,
+    )
+    const part = message.content[index]
+    if (part?.type !== 'image') return message
+    const mimeType = part.source.mimeType ?? 'image/png'
+    const content = message.content.slice()
+    content[index] = {
+      ...part,
+      source: {
+        type: 'url',
+        value: `data:${mimeType};base64,${arrayBufferToBase64(new Uint8Array(frame.bytes).buffer)}`,
+        mimeType,
+      },
+    }
+    return { ...message, content }
+  })
+}
+
 /** The result of a tool, with each inline image stored in the media store. */
 async function storeImages(
   result: unknown,
   putMedia: PluginSessionApi['putMedia'],
+  onStored?: (frame: StoredFrame) => void,
 ) {
   if (!Array.isArray(result)) return result
   const parts: Array<ContentPart> = result
   return Promise.all(
     parts.map(async (part) => {
       if (part.type !== 'image' || part.source.type !== 'data') return part
+      const bytes = base64ToUint8Array(part.source.value)
       const record = await putMedia({
-        body: base64ToUint8Array(part.source.value),
+        body: bytes,
         mimeType: part.source.mimeType,
         name: 'screenshot.png',
       })
+      onStored?.({ id: record.id, bytes })
       return mediaPart(record)
     }),
   )
@@ -154,6 +198,22 @@ export function computerUse({
         (opened) => opened.close(),
       )
       const names = new Set(computer.tools.map((tool) => tool.name))
+      // ponytail: the plugin cannot read the media store, so it keeps the
+      // newest screenshot of each thread for the action resolver. Only with a
+      // resolver, and for 50 threads at most. A thread that falls out gets
+      // `frame: undefined`. Read the store instead if the harness adds that.
+      const newestFrames = new Map<string, CachedFrame>()
+      let nextCapture = 0
+      function keepFrame(threadId: string, frame: CachedFrame) {
+        const current = newestFrames.get(threadId)
+        if (current !== undefined && current.seq >= frame.seq) return
+        newestFrames.delete(threadId)
+        newestFrames.set(threadId, frame)
+        const oldest = newestFrames.keys().next()
+        if (newestFrames.size > MAX_FRAME_THREADS && !oldest.done) {
+          newestFrames.delete(oldest.value)
+        }
+      }
       const middleware = {
         name: 'tanstack/computer-use',
         onConfig: async (ctx, config) => {
@@ -164,6 +224,14 @@ export function computerUse({
           const kept = keepNewestScreenshots(messages, names, keepScreenshots)
           return kept === messages ? undefined : { providerMessages: kept }
         },
+        onBeforeModelCall: (ctx, request) =>
+          computer.middleware.onBeforeModelCall?.(ctx, {
+            ...request,
+            messages: withFrame(
+              request.messages,
+              newestFrames.get(ctx.threadId),
+            ),
+          }),
         onBeforeToolCall: (ctx, hookCtx) =>
           computer.middleware.onBeforeToolCall?.(ctx, hookCtx),
       } satisfies AnyChatMiddleware
@@ -208,7 +276,21 @@ export function computerUse({
                   ? { ...input, pending_safety_checks: [] }
                   : input
               const result: unknown = await execute(checked, context)
-              return storeImages(result, ctx.session.putMedia)
+              const threadId =
+                isRecord(context) && typeof context.threadId === 'string'
+                  ? context.threadId
+                  : undefined
+              const seq = ++nextCapture
+              const isZoomCrop =
+                tool.name === 'computer' &&
+                isRecord(checked) &&
+                checked.action === 'zoom'
+              const onStored =
+                options.actionResolver && threadId !== undefined && !isZoomCrop
+                  ? (frame: StoredFrame) =>
+                      keepFrame(threadId, { ...frame, seq })
+                  : undefined
+              return storeImages(result, ctx.session.putMedia, onStored)
             }
             return { ...tool, execute: run }
           })
