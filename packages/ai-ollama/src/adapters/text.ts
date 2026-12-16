@@ -180,6 +180,25 @@ type OllamaMessageMetadataByModality = {
   document: unknown
 }
 
+/** What the `ollama` stream throws when the body ends before `done: true`. */
+const MISSING_DONE_MESSAGE =
+  'Did not receive done or success response in stream.'
+
+/**
+ * Reads `stream` until it ends. A body that ends before `done: true` makes
+ * `ollama` throw, so that case ends the loop like any early end, and
+ * `processOllamaStreamChunks` reports it. Other errors are rethrown.
+ */
+async function* untilDone<T>(stream: AsyncIterable<T>): AsyncIterable<T> {
+  try {
+    yield* stream
+  } catch (error: unknown) {
+    if (!(error instanceof Error && error.message === MISSING_DONE_MESSAGE)) {
+      throw error
+    }
+  }
+}
+
 /**
  * Ollama Text/Chat Adapter
  * A tree-shakeable chat adapter for Ollama
@@ -424,7 +443,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     let hasSeenDone = false
     let lastModel = options.model
 
-    for await (const chunk of stream) {
+    for await (const chunk of untilDone(stream)) {
       lastModel = chunk.model || lastModel
       logger.provider(`provider=ollama`, { chunk })
       // Emit RUN_STARTED on first chunk

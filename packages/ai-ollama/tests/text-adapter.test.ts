@@ -391,6 +391,65 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     })
   })
 
+  it('reports incomplete-stream when the ollama stream throws for a missing done', async () => {
+    // `ollama` throws this when the body ends before a chunk with `done: true`.
+    async function* cutStream() {
+      yield {
+        model: 'llama3.2',
+        message: { role: 'assistant', content: 'Once upon' },
+        done: false,
+      }
+      throw new Error('Did not receive done or success response in stream.')
+    }
+    chatMock.mockResolvedValueOnce(
+      Object.assign(cutStream(), { abort: vi.fn() }),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type).slice(-2)).toEqual([
+      'TEXT_MESSAGE_END',
+      'RUN_ERROR',
+    ])
+    expect(chunks.at(-1)).toMatchObject({ code: 'incomplete-stream' })
+  })
+
+  it('keeps other stream errors as they are', async () => {
+    async function* failingStream() {
+      yield {
+        model: 'llama3.2',
+        message: { role: 'assistant', content: 'Once upon' },
+        done: false,
+      }
+      throw new Error('model crashed')
+    }
+    chatMock.mockResolvedValueOnce(
+      Object.assign(failingStream(), { abort: vi.fn() }),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: 'model crashed',
+    })
+    expect(chunks.at(-1)).not.toMatchObject({ code: 'incomplete-stream' })
+  })
+
   it('closes open reasoning before RUN_ERROR when the stream ends without done', async () => {
     chatMock.mockResolvedValueOnce(
       abortableIterable([
