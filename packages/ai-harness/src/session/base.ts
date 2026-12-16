@@ -64,6 +64,7 @@ import type { CredentialStore } from '@tanstack/ai/byok'
 import type {
   AuthRequiredError,
   CredentialsAccess,
+  Redactor,
   SecretValues,
 } from '../auth'
 import type { EventListener, ListenedFeed } from '../feed'
@@ -517,9 +518,11 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   /**
    * Each secret value that a credentials access or the keys of this session
    * handed out. Every log record, feed event, and model call of the session
-   * goes through it. Call `redactor.add` for a new secret value.
+   * goes through it. Call `redactor.add` for a new secret value. A child
+   * session shares the redactor of its parent, so the whole tree scrubs
+   * the same values.
    */
-  protected readonly redactor = createRedactor()
+  protected readonly redactor: Redactor
   /** The credential store of the app, for secret answers. See `SessionDependencies`. */
   protected readonly sharedCredentials: CredentialStore | undefined
   /**
@@ -572,6 +575,7 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   protected readonly logger: Logger
 
   constructor(deps: SessionDependencies) {
+    this.redactor = deps.child?.redactor ?? createRedactor()
     this.redactor.add(deps.secrets, true)
     this.harness = deps.harness as THarness
     this.threadId = deps.threadId

@@ -873,6 +873,7 @@ export abstract class SessionAgents<
       child: {
         rootThreadId: this.rootThreadId,
         parentThreadId: this.threadId,
+        redactor: this.redactor,
         countUsage: async (call) => {
           addCounts(used, call.usage)
           await this.countUsage(parent.operation, {

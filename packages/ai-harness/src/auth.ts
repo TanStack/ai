@@ -345,12 +345,17 @@ export type SecretValues =
   | ReadonlyArray<string>
   | Readonly<Record<string, string | undefined>>
 
-/** The raw, JSON-escaped, and URL-encoded forms of `value`. */
-const formsOf = (value: string) => [
-  value,
-  JSON.stringify(value).slice(1, -1),
-  encodeURIComponent(value),
-]
+/**
+ * The raw, JSON-escaped, and URL-encoded forms of `value`. A value with a
+ * lone surrogate has no URL-encoded form: `encodeURIComponent` throws.
+ */
+const formsOf = (value: string) => {
+  const forms = [value, JSON.stringify(value).slice(1, -1)]
+  try {
+    forms.push(encodeURIComponent(value))
+  } catch {}
+  return forms
+}
 
 /**
  * @internal A {@link Redactor} with no secret yet.

@@ -511,6 +511,13 @@ describe('Redactor', () => {
     expect(redactor.scrub('pin 12345')).toBe('pin 12345')
   })
 
+  it('keeps scrubbing a value with a lone surrogate, which has no URL-encoded form', () => {
+    const redactor = createRedactor()
+    const value = 'ABCDEF\uD800'
+    expect(() => redactor.add(value, true)).not.toThrow()
+    expect(redactor.scrub(`x ${value} y`)).toBe('x [redacted] y')
+  })
+
   it('removes only the values it took as removable', () => {
     const redactor = createRedactor()
     redactor.add(KEY)
