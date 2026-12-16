@@ -258,8 +258,8 @@ export interface StrictSchemaOptions {
   records?: boolean
   /**
    * Send a discriminated `oneOf` as `anyOf` and record per-variant null
-   * widening, keyed by the discriminator's `const`. Only for tool inputs,
-   * which `createToolInputNormalizer` restores with that map.
+   * widening, keyed by the discriminator's `const`. Only where the caller
+   * restores the response with that map (`restoreStrictValue`).
    */
   discriminatedUnions?: boolean
 }
@@ -271,15 +271,16 @@ export const TOOL_SCHEMA_OPTIONS: StrictSchemaOptions = {
 }
 
 /**
- * Record options for a structured-output request and its response restore.
- * Returns `undefined` when the schema has a rewrite the inverse map cannot
- * track (e.g. a record inside `anyOf`), matching the tool path's fallback.
+ * Options for a structured-output request and its response restore: the
+ * same as tool inputs. Returns `undefined` when the schema has a rewrite the
+ * inverse map cannot track (e.g. a record inside `anyOf`), matching the tool
+ * path's fallback.
  */
-export function structuredOutputRecordOptions(
+export function structuredOutputSchemaOptions(
   schema: Record<string, any>,
 ): StrictSchemaOptions | undefined {
-  return isStrictModeCompatible(schema, { records: true })
-    ? { records: true }
+  return isStrictModeCompatible(schema, TOOL_SCHEMA_OPTIONS)
+    ? TOOL_SCHEMA_OPTIONS
     : undefined
 }
 
