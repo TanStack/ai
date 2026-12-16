@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { macControls } from '../src/mac-control'
+import { listMacApplications, macControls } from '../src/mac-control'
 
 it('rejects invalid and closed targets without starting a helper', async () => {
   for (const pid of [0, -1, 1.5, 2147483648]) {
@@ -18,6 +18,9 @@ it('propagates cancellation before starting a helper', async () => {
   const session = macControls({ pid: process.pid })
   const controller = new AbortController()
   controller.abort(new Error('cancelled'))
+  await expect(listMacApplications(controller.signal)).rejects.toThrow(
+    'cancelled',
+  )
   await expect(session.observe(controller.signal)).rejects.toThrow('cancelled')
   await expect(
     session.perform({ type: 'press', id: 1 }, controller.signal),

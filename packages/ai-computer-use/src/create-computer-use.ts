@@ -3,6 +3,8 @@ import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { z } from 'zod'
 import { runComputerAction, sleep, withSignal } from './actions'
 import { runControlPlan } from './control-plan'
+import { modelControlPlan } from './model-plan'
+import type { ControlPlanner, ControlPermissions } from './model-plan'
 import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
@@ -251,6 +253,42 @@ function takesScreenshot(call: ToolCall) {
   )
 }
 
+const planDefinition = toolDefinition({
+  name: 'computer_plan',
+  description:
+    'Request a task on the computer. Report success only if its status is verified.',
+  inputSchema: z.object({ task: z.string().trim().min(1).max(4096) }).strict(),
+})
+
+type PlanTools = [ReturnType<typeof planDefinition.server>]
+type ComputerTools = [ComputerTool] | [ComputerTool, NavigateTool]
+type PlanContext = Pick<ToolExecutionContext, 'threadId' | 'abortSignal'>
+
+/** Expose only the task tool. The host must grant access for each request. */
+export interface PlannedComputerUseOptions extends Pick<
+  CreateComputerUseOptions,
+  'driver' | 'idleTimeout'
+> {
+  planner: ControlPlanner
+  permissions: (
+    task: string,
+    context: PlanContext,
+  ) => ControlPermissions | undefined | Promise<ControlPermissions | undefined>
+  actionResolver?: never
+}
+
+interface ComputerUse<T> {
+  tools: T
+  middleware: ChatMiddleware<unknown, typeof computerSafetyCheck>
+  interrupt: typeof computerSafetyCheck
+  /** Run host-authorized actions in the same queue as computer tool calls. */
+  runPlan: (options: ControlPlan) => Promise<ControlPlanResult>
+  close: (threadId?: string) => Promise<void>
+}
+
+export function createComputerUse(
+  options: PlannedComputerUseOptions,
+): ComputerUse<PlanTools>
 /**
  * Create a provider-agnostic computer tool. Each thread gets its own state.
  * A driver factory gives each thread its own machine. A driver that you pass
@@ -297,24 +335,20 @@ function takesScreenshot(call: ToolCall) {
  * })
  * ```
  */
-export function createComputerUse({
-  driver,
-  screenshotDelay = 250,
-  idleTimeout = 600_000,
-  actionResolver,
-  maxResolvedTurns = 3,
-  maxResolvedActions = 1,
-  batchScreenshots = true,
-}: CreateComputerUseOptions): {
-  tools: [ComputerTool] | [ComputerTool, NavigateTool]
-  // The .d.ts names typeof computerSafetyCheck here, not a copy of its type.
-  // TypeScript 5 sees two copies as different types, and chat() rejects them.
-  middleware: ChatMiddleware<unknown, typeof computerSafetyCheck>
-  interrupt: typeof computerSafetyCheck
-  /** Run host-authorized actions in the same queue as computer tool calls. */
-  runPlan: (options: ControlPlan) => Promise<ControlPlanResult>
-  close: (threadId?: string) => Promise<void>
-} {
+export function createComputerUse(
+  options: CreateComputerUseOptions,
+): ComputerUse<ComputerTools>
+export function createComputerUse(
+  options: CreateComputerUseOptions | PlannedComputerUseOptions,
+): ComputerUse<ComputerTools | PlanTools> {
+  const { driver, idleTimeout = 600_000 } = options
+  const {
+    screenshotDelay = 250,
+    actionResolver,
+    maxResolvedTurns = 3,
+    maxResolvedActions = 1,
+    batchScreenshots = true,
+  } = 'planner' in options ? {} : options
   // ponytail: the machines live in this process only. When the next request
   // of a thread reaches another server, the thread gets a new machine there.
   // ponytail: when a person answers a safety check after idleTimeout, the
@@ -662,12 +696,43 @@ export function createComputerUse({
   const tools: [ComputerTool] | [ComputerTool, NavigateTool] =
     capabilities.navigate ? [computer, navigate] : [computer]
 
-  function runPlan(options: ControlPlan) {
-    const thread = threadOf(options.threadId ?? SHARED_THREAD)
-    return queueInThread(thread, options.signal, async () =>
-      runControlPlan(await machineOf(thread, options.signal), options),
+  function runPlan(request: ControlPlan) {
+    const thread = threadOf(request.threadId ?? SHARED_THREAD)
+    return queueInThread(thread, request.signal, async () =>
+      runControlPlan(await machineOf(thread, request.signal), request),
     )
   }
 
-  return { tools, middleware, interrupt: computerSafetyCheck, runPlan, close }
+  const api = { middleware, interrupt: computerSafetyCheck, runPlan, close }
+  if ('planner' in options) {
+    const plan = planDefinition.server(({ task }, context) =>
+      runInThread(context, async (thread): Promise<ControlPlanResult> => {
+        const signal = context?.abortSignal
+        const permissions = await options.permissions(task, {
+          threadId: thread.id,
+          abortSignal: signal,
+        })
+        signal?.throwIfAborted()
+        if (!permissions) {
+          thread.turnFailed = true
+          return { status: 'denied', completed: 0 }
+        }
+        const request = modelControlPlan({
+          ...options.planner,
+          ...permissions,
+          task,
+          threadId: thread.id,
+          signal,
+        })
+        const result = await runControlPlan(
+          await machineOf(thread, signal),
+          request,
+        )
+        if (result.status !== 'verified') thread.turnFailed = true
+        return result
+      }),
+    )
+    return { ...api, tools: [plan] }
+  }
+  return { ...api, tools }
 }

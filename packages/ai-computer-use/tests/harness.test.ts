@@ -309,3 +309,109 @@ describe('computerUse', () => {
     expect(mediaIdOf(part)).toBeDefined()
   })
 })
+
+describe('computer_plan', () => {
+  async function setup(withPermissions: boolean) {
+    const { driver, clicks } = createDriver()
+    let focused = false
+    const perform = vi.fn(async () => {
+      focused = true
+      return true
+    })
+    driver.navigate = async () => {
+      throw new Error('Unexpected navigation')
+    }
+    driver.controls = {
+      observe: async () => [
+        {
+          id: 1,
+          role: 'field',
+          name: 'Title',
+          actions: ['focus'],
+          focused,
+          value: 'secret',
+        },
+        {
+          id: 2,
+          role: 'field',
+          name: 'private',
+          actions: ['focus'],
+          focused: false,
+        },
+      ],
+      perform,
+      close: () => {},
+    }
+    const outer = fakeText()
+    outer.setResponses([
+      {
+        toolCalls: [
+          { name: 'computer_plan', input: { task: 'Focus the title' } },
+        ],
+      },
+      { text: 'ok' },
+    ])
+    const quick = fakeText()
+    const fallback = fakeText()
+    const prompts: Array<string> = []
+    quick.setResponses([
+      ({ request }) => {
+        prompts.push(JSON.stringify(request.messages))
+        return { text: '{"type":"stop"}' }
+      },
+    ])
+    fallback.setResponses([
+      ({ request }) => {
+        prompts.push(JSON.stringify(request.messages))
+        return { text: '["focus","Title"]\n{"type":"done"}' }
+      },
+    ])
+    const plugin = computerUse({
+      driver,
+      planner: { adapter: quick, fallbackAdapter: fallback },
+      permissions: (task, context) => {
+        if (task !== 'Focus the title' || context.threadId !== 't') return
+        return {
+          include: (c) => c.id === 1,
+          allow: (step) => step.type === 'focus' && step.id === 1,
+          verify: (controls) => controls.some((c) => c.id === 1 && c.focused),
+        }
+      },
+    })
+    const harness = defineHarness({
+      name: 'test/plans',
+      adapter: outer,
+      plugins: () => (withPermissions ? [permissions(), plugin] : [plugin]),
+    })
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    hosts.push(host)
+    const session = await host.open(harness, { threadId: 't' })
+    await session.send('Focus the title')
+    return { session, clicks, perform, prompts }
+  }
+
+  it('waits for permission, routes uncertainty once and keeps values off the wire', async () => {
+    const { session, clicks, perform, prompts } = await setup(true)
+    expect(prompts).toEqual([])
+    expect(await answer(session, { answer: 'once' })).toContain('computer_plan')
+    expect(prompts).toHaveLength(2)
+    for (const prompt of prompts) {
+      expect(prompt).toContain('Title')
+      expect(prompt).not.toMatch(/secret|private/)
+    }
+    expect(perform).toHaveBeenCalledTimes(1)
+    expect(clicks).toEqual([])
+    expect(JSON.stringify(toolMessages(await session.transcript()))).toContain(
+      'verified',
+    )
+  })
+
+  it('does not start the planner without harness permissions', async () => {
+    const { session, perform, prompts } = await setup(false)
+    expect(JSON.stringify(toolMessages(await session.transcript()))).toContain(
+      'requires permissions()',
+    )
+    expect(perform).not.toHaveBeenCalled()
+    expect(prompts).toEqual([])
+  })
+})

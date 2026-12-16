@@ -3,4 +3,9 @@ export {
   type LocalComputerOptions,
   type RobotLike,
 } from './driver'
-export { findMacControl, macControls } from './mac-control'
+export {
+  findMacControl,
+  listMacApplications,
+  macControls,
+  type MacApplication,
+} from './mac-control'

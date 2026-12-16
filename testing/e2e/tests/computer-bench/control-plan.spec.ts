@@ -188,3 +188,50 @@ test('Luna fills a field and Terra confirms the checked draft without replaying 
     await computer.close()
   }
 })
+
+test('chat only exposes the task tool and rejects an unapproved task before opening the driver', async ({
+  page,
+}) => {
+  const { fakeText } = await import('@tanstack/ai/testing')
+  const agent = fakeText()
+  agent.setResponses([
+    { toolCalls: [{ name: 'computer_plan', input: { task: 'Send message' } }] },
+    { text: 'Stopped' },
+  ])
+  const requests: Array<string> = []
+  const computer = createComputerUse({
+    driver: {
+      ...createPlaywrightComputerDriver({ page }),
+      navigate: async () => {
+        throw new Error('unexpected navigation')
+      },
+    },
+    planner: { adapter: fakeText() },
+    permissions(task: string) {
+      requests.push(task)
+      return undefined
+    },
+  })
+  try {
+    expect(computer.tools.map((t) => t.name)).toEqual(['computer_plan'])
+    const result = await chat({
+      stream: false,
+      adapter: agent,
+      tools: computer.tools,
+      middleware: [computer.middleware],
+      interrupts: [computer.interrupt],
+      threadId: 'restricted',
+      messages: [{ role: 'user', content: 'Prepare a draft' }],
+    })
+    expect(requests).toEqual(['Send message'])
+    expect(result.text).toBe('Stopped')
+    expect(result.chunks).toContainEqual(
+      expect.objectContaining({
+        type: 'TOOL_CALL_RESULT',
+        content: JSON.stringify({ status: 'denied', completed: 0 }),
+      }),
+    )
+  } finally {
+    await computer.close()
+  }
+})

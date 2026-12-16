@@ -1,4 +1,5 @@
 import ApplicationServices
+import AppKit
 import Foundation
 
 // A failed AX read invalidates this process and all of its element handles.
@@ -443,7 +444,23 @@ struct Scope: Decodable {
   let document: String?
 }
 
-if CommandLine.arguments.count == 1 {
+struct Application: Encodable {
+  let pid: Int32
+  let bundleId: String
+  let name: String
+  let frontmost: Bool
+}
+
+if CommandLine.arguments.dropFirst().first == "applications" {
+  let workspace = NSWorkspace.shared
+  let frontmost = workspace.frontmostApplication?.processIdentifier
+  try reply(workspace.runningApplications.compactMap { app -> Application? in
+    guard app.activationPolicy == .regular, !app.isTerminated,
+      let id = app.bundleIdentifier, let name = app.localizedName else { return nil }
+    return Application(pid: app.processIdentifier, bundleId: id, name: name,
+                       frontmost: app.processIdentifier == frontmost)
+  })
+} else if CommandLine.arguments.count == 1 {
   try reply(locate())
 } else {
   guard let line = readLine(),

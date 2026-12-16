@@ -14,10 +14,16 @@ import type {
   ModelMessage,
 } from '@tanstack/ai'
 import type { PluginSessionApi } from '@tanstack/ai-harness'
-import type { CreateComputerUseOptions } from './create-computer-use'
+import type {
+  CreateComputerUseOptions,
+  PlannedComputerUseOptions,
+} from './create-computer-use'
 
 /** Options for the `computerUse` harness plugin. */
-export interface ComputerUsePluginOptions extends CreateComputerUseOptions {
+export type ComputerUsePluginOptions = (
+  | CreateComputerUseOptions
+  | PlannedComputerUseOptions
+) & {
   /**
    * How many of the newest screenshots the model gets. An older screenshot
    * goes to the model as a 1x1 image. The transcript keeps every
@@ -241,8 +247,8 @@ export function computerUse({
         contribute: [
           // `execute`, so the plan mode refuses the clicks and the key presses.
           PermissionRules.item({
-            tool: 'computer',
-            decision: 'allow',
+            tool: 'planner' in options ? 'computer_plan' : 'computer',
+            decision: 'planner' in options ? 'ask' : 'allow',
             kind: 'execute',
           }),
           PermissionRules.item({ tool: SAFETY_CHECK, decision: 'ask' }),
@@ -262,6 +268,11 @@ export function computerUse({
             const { execute } = tool
             if (execute === undefined) return tool
             const run = async (input: unknown, context: unknown) => {
+              if (!isAsked && tool.name === 'computer_plan') {
+                throw new Error(
+                  'Refused: computer_plan requires permissions() in the harness.',
+                )
+              }
               if (
                 !isAsked &&
                 tool.name === 'computer' &&

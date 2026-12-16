@@ -10,3 +10,5 @@ Target controls by name and check each action with `verifyStep`. Use `openaiCont
 In focused Chromium text areas, `insert` sends Unicode keyboard input so the page receives input events without using the clipboard.
 
 `streamControlPlan` accepts groups of up to eight predicted actions. The runner checks each action against live controls and the shared action limit.
+
+Call `listMacApplications()` to find the foreground app. Choose which controls to expose with `modelControlPlan`. Pass `planner` and `permissions` to `createComputerUse` or the harness plugin to give a chat model only the `computer_plan` tool.

@@ -29,6 +29,29 @@ async function compile() {
   return binary
 }
 
+export interface MacApplication {
+  pid: number
+  bundleId: string
+  name: string
+  frontmost: boolean
+}
+
+/** List running Mac apps for the host to choose from. Never activates an app. */
+export async function listMacApplications(
+  signal?: AbortSignal,
+): Promise<Array<MacApplication>> {
+  signal?.throwIfAborted()
+  if (process.platform !== 'darwin') return []
+  helper ??= compile()
+  const binary = await helper
+  signal?.throwIfAborted()
+  const { stdout } = await run(binary, ['applications'], {
+    signal,
+    timeout: 2000,
+  })
+  return JSON.parse(stdout)
+}
+
 /**
  * Find one visible, enabled control in the first window of a macOS app.
  * Give the process id and the display of localComputer(). Returns a click
