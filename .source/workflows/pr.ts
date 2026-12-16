@@ -11,7 +11,8 @@ import {
 // The gap check of the oracles of each package that has them. The Nx check is outside the if, so that an Nx error
 // fails the step. A package's oracle files import the dist of its workspace dependencies, so these build first (Nx
 // builds their own dependencies through ^build). --source takes one comma list: a repeated --source keeps only the
-// last. --contexts 2 keeps the check on 2 of the 4 vCPU, so the Nx daemon and the shell keep the rest. oracle-gaps
+// last. --contexts 2 keeps the check on 2 of the 4 vCPU, so the Nx daemon and the shell keep the rest. The
+// @tanstack/ai oracles ran out of the default Node heap, so the check gets a 6 GB heap. oracle-gaps
 // exits 0 also when it finds gaps, so the step reads its last `done` line: only `done completed, 0 gaps` passes, and
 // a provisional report (a failing oracle) fails. The step prints summary.md in each case where it exists. A package
 // that is not affected, or a branch without the package's oracle config, has nothing to check. Every package runs,
@@ -33,7 +34,7 @@ check() {
   pnpm exec nx run-many -t build --projects="$deps"
   log=$(mktemp)
   code=0
-  pnpm exec oracle-gaps --package "$dir" --source "$sources" --config vitest.oracle.config.ts --seed 1 --contexts 2 2>&1 | tee "$log" || code=$?
+  NODE_OPTIONS=--max-old-space-size=6144 pnpm exec oracle-gaps --package "$dir" --source "$sources" --config vitest.oracle.config.ts --seed 1 --contexts 2 2>&1 | tee "$log" || code=$?
   last=$(grep '^oracle-gaps: done ' "$log" | tail -n 1 || true)
   report=$(echo "$last" | sed -n 's/.*, report //p')
   if [ -n "$report" ] && [ -f "$report" ]; then cat "$report"; fi
