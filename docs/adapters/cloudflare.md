@@ -568,24 +568,20 @@ export async function transcribeCall(env: Env, audio: AsyncIterable<Uint8Array>)
   });
 
   let ended = false;
-  const feeding = (async () => {
-    try {
-      for await (const chunk of audio) {
-        // Stop reading the audio when the session ended early.
-        if (ended) break;
-        session.send(chunk);
-      }
-    } finally {
-      await session.close();
+  session.on("final", (event) => console.log(event.text));
+  session.on("error", (event) => console.error(event.error));
+  session.on("end", () => {
+    ended = true;
+  });
+  try {
+    for await (const chunk of audio) {
+      // Stop reading the audio when the session ended early.
+      if (ended) break;
+      session.send(chunk);
     }
-  })();
-
-  for await (const event of session) {
-    if (event.type === "final") console.log(event.text);
-    if (event.type === "error") console.error(event.error);
+  } finally {
+    await session.close();
   }
-  ended = true;
-  await feeding;
 }
 ```
 

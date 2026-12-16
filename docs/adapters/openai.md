@@ -215,18 +215,12 @@ export async function transcribe(audio: AsyncIterable<Uint8Array>) {
     audio: { encoding: 'mulaw', sampleRate: 8000 },
   })
 
-  const feeding = (async () => {
-    try {
-      for await (const chunk of audio) session.send(chunk)
-    } finally {
-      await session.close()
-    }
-  })()
-
-  for await (const event of session) {
-    if (event.type === 'final') console.log(event.text)
+  session.on('final', (event) => console.log(event.text))
+  try {
+    for await (const chunk of audio) session.send(chunk)
+  } finally {
+    await session.close()
   }
-  await feeding
 }
 ```
 

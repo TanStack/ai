@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
-import { fakeWebSocket } from '@tanstack/ai/testing'
+import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { mistralLiveTranscription } from '../src'
-import type { LiveTranscriptionEvent } from '@tanstack/ai'
 
 describe('mistralLiveTranscription', () => {
   it('mints a token, sets the format, and maps deltas and segments', async () => {
@@ -40,10 +39,7 @@ describe('mistralLiveTranscription', () => {
     )
     expect(socket.protocols).toEqual(['realtime', 'rt_1'])
 
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
     session.send(new Uint8Array([0xff, 0x7f]))
     socket.receive({ type: 'transcription.text.delta', text: ' Book a' })
     socket.receive({ type: 'transcription.text.delta', text: ' table' })
@@ -58,7 +54,7 @@ describe('mistralLiveTranscription', () => {
     const closing = session.close()
     socket.receive({ type: 'transcription.done', text: 'Book a table. Thanks' })
     await closing
-    await reading
+    await ended
 
     expect(socket.json()).toEqual([
       {

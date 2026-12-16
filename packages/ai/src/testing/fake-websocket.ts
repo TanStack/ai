@@ -1,3 +1,8 @@
+import type {
+  LiveTranscriptionEvent,
+  TranscriptionSession,
+} from '../activities/transcriptionSession/index'
+
 /** One socket created by a `fakeWebSocket()` constructor. */
 export interface FakeSocket {
   readonly url: string
@@ -82,4 +87,22 @@ export function fakeWebSocket() {
     ) => WebSocket,
     sockets,
   }
+}
+
+/**
+ * Record every event of a live transcription session, in order. `ended`
+ * resolves when the session ends.
+ */
+export function recordEvents(session: TranscriptionSession): {
+  events: Array<LiveTranscriptionEvent>
+  ended: Promise<void>
+} {
+  const events: Array<LiveTranscriptionEvent> = []
+  const push = (event: LiveTranscriptionEvent) => events.push(event)
+  session.on('interim', push)
+  session.on('final', push)
+  session.on('turn-end', push)
+  session.on('error', push)
+  const ended = new Promise<void>((resolve) => session.on('end', resolve))
+  return { events, ended }
 }

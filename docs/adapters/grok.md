@@ -212,9 +212,7 @@ const session = await transcriptionSession({
   audio: { encoding: 'alaw', sampleRate: 8000 },
 })
 
-for await (const event of session) {
-  if (event.type === 'final') console.log(event.text)
-}
+session.on('final', (event) => console.log(event.text))
 ```
 
 It takes PCM at 8 to 48 kHz, μ-law, and A-law. Set `modelOptions.endpointing` to change how much silence ends a turn.

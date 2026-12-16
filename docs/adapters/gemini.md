@@ -204,9 +204,7 @@ const session = await transcriptionSession({
   audio: { encoding: 'mulaw', sampleRate: 8000 },
 })
 
-for await (const event of session) {
-  if (event.type === 'final') console.log(event.text)
-}
+session.on('final', (event) => console.log(event.text))
 ```
 
 It takes 16 kHz PCM, so the session converts phone audio for you. A session lasts up to 10 minutes.

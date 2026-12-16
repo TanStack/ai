@@ -64,11 +64,11 @@ export type TranscriptionSessionHandlers = {
 } & { end: () => void }
 
 /**
- * An open live transcription session. Iterate it for events, or subscribe
- * with `on()`. The session ends after `close()` flushes the last text, or
- * when the provider disconnects.
+ * An open live transcription session. Subscribe to its events with `on()`.
+ * The session ends after `close()` flushes the last text, or when the
+ * provider disconnects.
  */
-export interface TranscriptionSession extends AsyncIterable<LiveTranscriptionEvent> {
+export interface TranscriptionSession {
   /**
    * Send a chunk of audio in the session's `audio` format. A string is read as
    * base64, which is what Twilio, Telnyx and Vonage send. After `close()`
@@ -79,8 +79,8 @@ export interface TranscriptionSession extends AsyncIterable<LiveTranscriptionEve
   close: () => Promise<void>
   /**
    * Call `handler` for each event of this type. Returns a function that
-   * removes the handler. While only handlers listen, events are not kept for
-   * a later `for await`.
+   * removes the handler. Add handlers before you send audio: events that no
+   * handler takes are dropped.
    */
   on: <T extends keyof TranscriptionSessionHandlers>(
     type: T,
@@ -103,13 +103,6 @@ export interface TranscriptionSession extends AsyncIterable<LiveTranscriptionEve
  * twilio.on('media', (m) => session.send(m.payload))
  * session.on('final', (event) => console.log(event.text))
  * ```
- *
- * @example The same session as an async iterator
- * ```ts
- * for await (const event of session) {
- *   if (event.type === 'final') console.log(event.text)
- * }
- * ```
  */
 export async function transcriptionSession<
   TAdapter extends LiveTranscriptionAdapter<
@@ -131,21 +124,12 @@ export async function transcriptionSession<
   const target = pickAudioFormat(audio, adapter.audioInputs)
   const convert = createAudioConverter(audio, target)
 
-  const queue: Array<LiveTranscriptionEvent> = []
   // Stored as `never` so each typed handler fits; `fire` passes the matching event.
   const handlers = new Map<string, Set<(event: never) => void>>()
   const fire = (type: string, event?: LiveTranscriptionEvent) => {
     for (const handler of handlers.get(type) ?? []) handler(event as never)
   }
-  let listeners = 0
-  // One `wake` slot: a second reader would wait forever.
-  let reading = false
   let done = false
-  let wake: (() => void) | undefined
-  const notify = () => {
-    wake?.()
-    wake = undefined
-  }
 
   const connection = await adapter.connect({
     model: adapter.model,
@@ -156,33 +140,14 @@ export async function transcriptionSession<
     closeGraceMs: closeGraceMs ?? 1000,
     closeHandshakeMs: closeHandshakeMs ?? 1000,
     emit: (event) => {
-      if (done) return
-      fire(event.type, event)
-      // With only `on()` handlers and no reader, a queue would grow for the whole call.
-      if (reading || listeners === 0) queue.push(event)
-      notify()
+      if (!done) fire(event.type, event)
     },
     end: () => {
       if (done) return
       done = true
-      notify()
       fire('end')
     },
   })
-
-  async function* events(): AsyncGenerator<LiveTranscriptionEvent> {
-    try {
-      while (true) {
-        const next = queue.shift()
-        if (next) yield next
-        else if (done) return
-        else await new Promise<void>((r) => (wake = r))
-      }
-    } finally {
-      // The consumer stopped early (break or throw): close the connection.
-      if (!done) await connection.close()
-    }
-  }
 
   // After close() starts, audio would go out after the provider's last
   // commit or end message, so it is dropped.
@@ -203,23 +168,11 @@ export async function transcriptionSession<
       closing = true
       return connection.close()
     },
-    [Symbol.asyncIterator]: () => {
-      if (reading) {
-        throw new Error(
-          'A transcription session has one reader. Iterate it in one place only.',
-        )
-      }
-      reading = true
-      return events()
-    },
     on: (type, handler) => {
       let set = handlers.get(type)
       if (!set) handlers.set(type, (set = new Set()))
-      if (!set.has(handler)) listeners++
       set.add(handler)
-      return () => {
-        if (set.delete(handler)) listeners--
-      }
+      return () => set.delete(handler)
     },
   }
 }

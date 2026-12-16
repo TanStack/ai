@@ -14,7 +14,7 @@ keywords:
   - deepgram
 ---
 
-Call `transcriptionSession()` to open a live speech-to-text connection on the server. Send audio chunks as they arrive, and read text events while the speaker talks.
+Call `transcriptionSession()` to open a live speech-to-text connection on the server. Send audio chunks as they arrive, and get text events with `session.on()` while the speaker talks.
 
 It runs on Node, Bun, Cloudflare Workers, and Durable Objects. For a file that is already recorded, use [Transcription](./transcription) instead.
 
@@ -95,12 +95,10 @@ export async function handleCall(twilio: WebSocket) {
     audio: { encoding: 'mulaw', sampleRate: 8000 },
     language: 'en',
   })
+  // Add handlers before you send audio. An event with no handler is dropped.
+  session.on('final', (event) => console.log('Caller:', event.text))
   for (const payload of early) session.send(payload)
   if (callEnded) await session.close()
-
-  for await (const event of session) {
-    if (event.type === 'final') console.log('Caller:', event.text)
-  }
 }
 ```
 
@@ -121,39 +119,42 @@ export async function runAgent(callId: string, audio: AsyncIterable<string>) {
     adapter: deepgramLiveTranscription('nova-3'),
     audio: { encoding: 'mulaw', sampleRate: 8000 },
   })
-  // Close the session when the audio ends, or when the source fails.
-  const feeding = (async () => {
-    try {
-      for await (const chunk of audio) session.send(chunk)
-    } finally {
-      await session.close()
-    }
-  })()
 
   const messages: Array<ModelMessage> = []
-  let turn = ''
-  for await (const event of session) {
-    if (event.type === 'final') turn = `${turn} ${event.text}`.trim()
-    if (event.type === 'turn-end' && turn) {
-      messages.push({ role: 'user', content: turn })
-      turn = ''
-      const { text } = await chat({
-        adapter: openaiText('gpt-6.1-sol'),
-        messages,
-        threadId: callId,
-        stream: false,
-      })
-      messages.push({ role: 'assistant', content: text })
-      console.log('Agent:', text)
-    }
+  const answer = async () => {
+    const { text } = await chat({
+      adapter: openaiText('gpt-6.1-sol'),
+      messages,
+      threadId: callId,
+      stream: false,
+    })
+    messages.push({ role: 'assistant', content: text })
+    console.log('Agent:', text)
   }
-  await feeding
+
+  let turn = ''
+  session.on('final', (event) => {
+    turn = `${turn} ${event.text}`.trim()
+  })
+  session.on('turn-end', () => {
+    if (!turn) return
+    messages.push({ role: 'user', content: turn })
+    turn = ''
+    answer().catch((error: unknown) => console.error('Reply failed:', error))
+  })
+
+  // Close the session when the audio ends, or when the source fails.
+  try {
+    for await (const chunk of audio) session.send(chunk)
+  } finally {
+    await session.close()
+  }
 }
 ```
 
 This example prints the reply. To speak it to the caller, generate audio with `generateSpeech()` and send it back on the Twilio stream. The [Voice Support Agent](../tutorials/voice-support-agent) tutorial builds that full loop, with barge-in.
 
-The session yields four kinds of event:
+The session has four kinds of event:
 
 | Event      | Meaning                                                                       |
 | ---------- | ----------------------------------------------------------------------------- |
@@ -162,33 +163,7 @@ The session yields four kinds of event:
 | `turn-end` | The provider thinks the speaker finished their turn.                          |
 | `error`    | A provider or connection error. The session can end after it.                 |
 
-## Use callbacks instead of a loop
-
-Call `session.on()` with an event type to get each event of that type. It returns a function that removes the handler. The `end` handler runs once, when the session ends:
-
-```typescript
-import { transcriptionSession } from '@tanstack/ai'
-import { deepgramLiveTranscription } from '@tanstack/ai-deepgram'
-
-export async function captions(audio: AsyncIterable<string>) {
-  const session = await transcriptionSession({
-    adapter: deepgramLiveTranscription('nova-3'),
-    audio: { encoding: 'mulaw', sampleRate: 8000 },
-  })
-  session.on('interim', (event) => console.log('...', event.text))
-  const stop = session.on('final', (event) => console.log(event.text))
-  session.on('error', (event) => console.error(event.error))
-  session.on('end', () => {
-    stop()
-    console.log('Session ended')
-  })
-
-  for await (const chunk of audio) session.send(chunk)
-  await session.close()
-}
-```
-
-You can use `on()` and a `for await` loop on the same session. Start the loop first: while only `on()` handlers listen, the session does not keep events for a loop that starts later.
+Each `on()` call returns a function that removes its handler. An `end` handler runs once, when the session ends: after `close()` flushes the last text, or when the provider disconnects.
 
 ## Pick a provider
 

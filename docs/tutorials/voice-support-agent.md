@@ -768,46 +768,43 @@ export async function handleCall(
     })
 
   const session = await setup.listen(carrier.audio, hungUp.signal)
-  send = (audio) => session.send(audio)
-  for (const chunk of early) session.send(chunk)
   ws.on('close', () => {
     session
       .close()
       .catch((error: unknown) => console.error('close failed', error))
   })
 
+  // Add the handlers before any audio goes out, so no event is missed.
   let turn = ''
-  for await (const event of session) {
-    switch (event.type) {
-      case 'interim':
-        stopTalking()
-        carrier.caption('caller', `${turn} ${event.text}`.trim(), false)
-        break
-      case 'final':
-        turn = `${turn} ${event.text}`.trim()
-        break
-      case 'turn-end': {
-        if (!turn) break
-        const question = turn
-        turn = ''
-        carrier.caption('caller', question, true)
-        messages.push({ role: 'user', content: question })
-        // A turn can end with no interim event first. Stop the last reply.
-        stopTalking()
-        replying = new AbortController()
-        reply(callId, messages, carrier, setup, replying).catch(
-          (error: unknown) => {
-            console.error('reply failed', error)
-            carrier.caption('agent', 'Sorry, that went wrong on my end.', true)
-          },
-        )
-        break
-      }
-      case 'error':
-        console.error('transcription error', event.error)
-        break
-    }
-  }
+  session.on('interim', (event) => {
+    stopTalking()
+    carrier.caption('caller', `${turn} ${event.text}`.trim(), false)
+  })
+  session.on('final', (event) => {
+    turn = `${turn} ${event.text}`.trim()
+  })
+  session.on('turn-end', () => {
+    if (!turn) return
+    const question = turn
+    turn = ''
+    carrier.caption('caller', question, true)
+    messages.push({ role: 'user', content: question })
+    // A turn can end with no interim event first. Stop the last reply.
+    stopTalking()
+    replying = new AbortController()
+    reply(callId, messages, carrier, setup, replying).catch(
+      (error: unknown) => {
+        console.error('reply failed', error)
+        carrier.caption('agent', 'Sorry, that went wrong on my end.', true)
+      },
+    )
+  })
+  session.on('error', (event) => {
+    console.error('transcription error', event.error)
+  })
+
+  send = (audio) => session.send(audio)
+  for (const chunk of early) session.send(chunk)
 }
 
 async function reply(

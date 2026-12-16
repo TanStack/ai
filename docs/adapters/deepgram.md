@@ -58,9 +58,7 @@ const session = await transcriptionSession({
   language: 'en',
 })
 
-for await (const event of session) {
-  if (event.type === 'final') console.log(event.text)
-}
+session.on('final', (event) => console.log(event.text))
 ```
 
 Call `session.send()` with each audio chunk, and `session.close()` at the end. [Live Transcription](../media/live-transcription) shows a full phone call.

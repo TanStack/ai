@@ -9,8 +9,8 @@ import type {
   LiveAudioInput,
   LiveTranscriptionAdapter,
   LiveTranscriptionConnectOptions,
-  LiveTranscriptionEvent,
 } from '../src/activities/index'
+import { recordEvents } from '../src/testing'
 
 const pcm = (bytes: Uint8Array) =>
   Array.from(new Int16Array(bytes.slice().buffer))
@@ -115,7 +115,7 @@ describe('pickAudioFormat', () => {
 })
 
 describe('transcriptionSession', () => {
-  it('converts audio, yields events, and ends after close', async () => {
+  it('converts audio, emits events, and ends after close', async () => {
     const fake = fakeAdapter([{ encoding: 'linear16', sampleRates: [8000] }])
     const session = await transcriptionSession({
       adapter: fake.adapter,
@@ -129,42 +129,16 @@ describe('transcriptionSession', () => {
     session.send('/38=') // base64 for ff 7f
     expect(pcm(fake.sent[0]!)).toEqual([0, 0])
 
+    const { events } = recordEvents(session)
     fake.options().emit({ type: 'interim', text: 'hel' })
     fake.options().emit({ type: 'turn-end' })
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
     await session.close()
-    await reading
+    fake.options().emit({ type: 'final', text: 'after end' })
     expect(events).toEqual([
       { type: 'interim', text: 'hel' },
       { type: 'turn-end' },
       { type: 'final', text: 'flushed' },
     ])
-  })
-
-  it('closes the connection when the consumer breaks early', async () => {
-    const fake = fakeAdapter([{ encoding: 'mulaw' }])
-    const session = await transcriptionSession({
-      adapter: fake.adapter,
-      audio: { encoding: 'mulaw', sampleRate: 8000 },
-    })
-    fake.options().emit({ type: 'interim', text: 'a' })
-    for await (const _ of session) break
-    // close() ran, so a later send is dropped.
-    session.send(new Uint8Array([1]))
-    expect(fake.sent).toEqual([])
-  })
-
-  it('rejects a second reader instead of hanging it', async () => {
-    const fake = fakeAdapter([{ encoding: 'mulaw' }])
-    const session = await transcriptionSession({
-      adapter: fake.adapter,
-      audio: { encoding: 'mulaw', sampleRate: 8000 },
-    })
-    session[Symbol.asyncIterator]()
-    expect(() => session[Symbol.asyncIterator]()).toThrow('one reader')
   })
 
   it('passes the close timings to the adapter, with 1000 ms defaults', async () => {
@@ -209,23 +183,6 @@ describe('transcriptionSession', () => {
     expect(interims).toEqual(['a'])
     expect(finals).toEqual(['flushed'])
     expect(ends).toBe(1)
-  })
-
-  it('keeps no events for a later reader while only on() listens', async () => {
-    const fake = fakeAdapter([{ encoding: 'mulaw' }])
-    const session = await transcriptionSession({
-      adapter: fake.adapter,
-      audio: { encoding: 'mulaw', sampleRate: 8000 },
-    })
-    session.on('final', () => {})
-    fake.options().emit({ type: 'final', text: 'early' })
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
-    await session.close()
-    await reading
-    expect(events).toEqual([{ type: 'final', text: 'flushed' }])
   })
 
   it('drops audio sent while close() is still flushing', async () => {
