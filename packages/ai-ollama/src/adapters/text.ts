@@ -365,8 +365,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     let hasClosedReasoning = false
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
+    let hasSeenDone = false
+    let lastModel = options.model
 
     for await (const chunk of stream) {
+      lastModel = chunk.model || lastModel
       logger.provider(`provider=ollama`, { chunk })
       // Emit RUN_STARTED on first chunk
       if (!hasEmittedRunStarted) {
@@ -443,6 +446,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       }
 
       if (chunk.done) {
+        hasSeenDone = true
         if (chunk.message.tool_calls && chunk.message.tool_calls.length > 0) {
           for (const toolCall of chunk.message.tool_calls) {
             const events = handleToolCall(toolCall)
@@ -579,6 +583,41 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           timestamp: Date.now(),
         }
       }
+    }
+
+    // The stream ended before a chunk with `done: true`, for example when the
+    // connection to Ollama closed early, so the answer is cut off. Close the
+    // open reasoning and text, then chatStream reports it as RUN_ERROR.
+    if (!hasSeenDone && !options.request?.signal?.aborted) {
+      if (reasoningMessageId && !hasClosedReasoning) {
+        hasClosedReasoning = true
+        yield {
+          type: EventType.REASONING_MESSAGE_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+        yield {
+          type: EventType.REASONING_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      if (hasEmittedTextMessageStart) {
+        yield {
+          type: EventType.TEXT_MESSAGE_END,
+          messageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      throw Object.assign(
+        new Error('Ollama stream ended before a done chunk'),
+        {
+          code: 'incomplete-stream',
+        },
+      )
     }
   }
 
