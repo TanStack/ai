@@ -1235,4 +1235,64 @@ describe('createComputerUse actionResolver', () => {
   it('lets the model take every turn without a resolver', async () => {
     expect(await modelCall(setup())).toBe(undefined)
   })
+
+  it('gives the latest screenshot stored as a url data image', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+
+    await modelCall(computer, [
+      { role: 'user', content: 'Click the button.' },
+      {
+        role: 'assistant',
+        content: null,
+        toolCalls: [toolCall('call_1', TYPE)],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: [
+          {
+            type: 'image',
+            source: {
+              type: 'url',
+              value: `data:image/png;base64,${PNG_BASE64}`,
+              mimeType: 'image/png',
+            },
+          },
+        ],
+      },
+    ])
+    expect(frames).toEqual([PNG_BYTES])
+  })
+
+  it('does not skip a resolved action when a resolver screenshot fails', async () => {
+    let failed = false
+    const { driver, calls } = createDriver()
+    const take = driver.screenshot
+    driver.screenshot = async () => {
+      if (!failed) {
+        failed = true
+        throw new Error('capture failed')
+      }
+      return take()
+    }
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        try {
+          await screenshot()
+        } catch {
+          return { type: 'click', x: 10, y: 20 }
+        }
+        return undefined
+      },
+    })
+
+    expect(await modelCall(computer)).toMatchObject({
+      toolCalls: [{ name: 'computer' }],
+    })
+    await expect(computer.execute(CLICK)).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
+    expect(calls).toEqual(['click:start', 'click:end', 'screenshot'])
+  })
 })

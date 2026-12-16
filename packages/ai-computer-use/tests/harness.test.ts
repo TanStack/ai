@@ -8,6 +8,7 @@ import { computerUse, keepNewestScreenshots } from '../src/harness'
 import type { ModelMessage, TextOptions } from '@tanstack/ai'
 import type { FakeResponse } from '@tanstack/ai/testing'
 import type { HarnessHost, HarnessSession } from '@tanstack/ai-harness'
+import type { ActionResolver } from '../src/resolve-action'
 import type { ComputerDriver } from '../src/types'
 
 const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
@@ -46,7 +47,7 @@ function createDriver() {
 /** A session whose model plays `answers`, then says `ok`. */
 async function open(
   answers: Array<FakeResponse>,
-  options: { permissions?: boolean } = {},
+  options: { permissions?: boolean; actionResolver?: ActionResolver } = {},
 ) {
   const { driver, clicks } = createDriver()
   const requests: Array<TextOptions> = []
@@ -58,7 +59,11 @@ async function open(
       return answer
     }),
   )
-  const plugin = computerUse({ driver, screenshotDelay: 0 })
+  const plugin = computerUse({
+    driver,
+    screenshotDelay: 0,
+    actionResolver: options.actionResolver,
+  })
   const harness = defineHarness({
     name: 'test/computer-use',
     adapter: fake,
@@ -141,6 +146,23 @@ describe('computerUse', () => {
     const [part] = Array.isArray(result?.content) ? result.content : []
     expect(mediaIdOf(part)).toBeDefined()
     expect(JSON.stringify(requests[1]?.messages)).toContain(PNG_BASE64)
+  })
+
+  it('gives actionResolver the screenshot stored as a harness url', async () => {
+    const frames: Array<Uint8Array | undefined> = []
+    const { session } = await open(
+      [{ toolCalls: [{ name: 'computer', input: CLICK }] }],
+      {
+        actionResolver: ({ frame }) => {
+          frames.push(frame)
+          return undefined
+        },
+      },
+    )
+
+    await session.send('click')
+
+    expect(frames).toEqual([undefined, PNG_BYTES])
   })
 
   it('asks before a call with safety checks, and runs it after a yes', async () => {

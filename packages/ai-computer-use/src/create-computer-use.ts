@@ -142,16 +142,25 @@ function imageResult(bytes: Uint8Array) {
   return [part]
 }
 
+/** The PNG bytes of a data image, or of a `data:` URL image. */
+function bytesFromImageSource(source: ImagePart['source']) {
+  if (source.type === 'data') return base64ToUint8Array(source.value)
+  if (source.type !== 'url') return undefined
+  const { value } = source
+  if (!value.startsWith('data:')) return undefined
+  const comma = value.indexOf(',')
+  if (comma < 0) return undefined
+  return base64ToUint8Array(value.slice(comma + 1))
+}
+
 /** The PNG of the latest screenshot in a tool result, if there is one. */
 function latestFrame(messages: ReadonlyArray<ModelMessage>) {
   for (const message of messages.toReversed()) {
     if (message.role !== 'tool' || !Array.isArray(message.content)) continue
-    const image = message.content.findLast(
-      (part) => part.type === 'image' && part.source.type === 'data',
-    )
-    if (image?.type === 'image' && image.source.type === 'data') {
-      return base64ToUint8Array(image.source.value)
-    }
+    const image = message.content.findLast((part) => part.type === 'image')
+    if (image?.type !== 'image') continue
+    const bytes = bytesFromImageSource(image.source)
+    if (bytes) return bytes
   }
   return undefined
 }
@@ -290,29 +299,19 @@ export function createComputerUse({
     return thread.driver
   }
 
-  /** Run `work` in the queue of the thread, with the failed-turn rule. */
-  function runInThread<T>(
-    context: Pick<ToolExecutionContext, 'threadId' | 'abortSignal'> | undefined,
-    work: (thread: ThreadState) => Promise<T>,
+  /** Run `work` in the queue of the thread. It does not use the failed-turn rule. */
+  function queueInThread<T>(
+    thread: ThreadState,
+    signal: AbortSignal | undefined,
+    work: () => Promise<T>,
   ) {
-    const thread = threadOf(context?.threadId ?? SHARED_THREAD)
     clearTimeout(thread.timer)
     thread.pending += 1
     const previous = sharesOneMachine ? sharedQueue : thread.queue
     const run = previous.then(async () => {
       // A call that aborted while it waited in the queue does not run.
-      context?.abortSignal?.throwIfAborted()
-      if (thread.turnFailed) {
-        throw new Error(
-          'Not executed: an earlier computer action in this turn failed.',
-        )
-      }
-      try {
-        return await work(thread)
-      } catch (error) {
-        thread.turnFailed = true
-        throw error
-      }
+      signal?.throwIfAborted()
+      return await work()
     })
     // Swallow here so the next action runs. `run` still rejects for the caller.
     // On a shared driver, `settled` follows the actions of other threads, so
@@ -327,6 +326,27 @@ export function createComputerUse({
     if (sharesOneMachine) sharedQueue = settled
     thread.queue = settled
     return run
+  }
+
+  /** Run `work` in the queue of the thread, with the failed-turn rule. */
+  function runInThread<T>(
+    context: Pick<ToolExecutionContext, 'threadId' | 'abortSignal'> | undefined,
+    work: (thread: ThreadState) => Promise<T>,
+  ) {
+    const thread = threadOf(context?.threadId ?? SHARED_THREAD)
+    return queueInThread(thread, context?.abortSignal, async () => {
+      if (thread.turnFailed) {
+        throw new Error(
+          'Not executed: an earlier computer action in this turn failed.',
+        )
+      }
+      try {
+        return await work(thread)
+      } catch (error) {
+        thread.turnFailed = true
+        throw error
+      }
+    })
   }
 
   const capabilities =
@@ -417,13 +437,10 @@ export function createComputerUse({
       frame: latestFrame(messages),
       messages,
       screenshot: () =>
-        runInThread(
-          { threadId: ctx.threadId, abortSignal: signal },
-          async () => {
-            const machine = withSignal(await machineOf(thread, signal), signal)
-            return machine.screenshot()
-          },
-        ),
+        queueInThread(thread, signal, async () => {
+          const machine = withSignal(await machineOf(thread, signal), signal)
+          return machine.screenshot()
+        }),
       threadId: ctx.threadId,
       signal,
     })

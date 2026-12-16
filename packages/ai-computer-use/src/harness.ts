@@ -4,8 +4,8 @@ import {
   PermissionRules,
   definePlugin,
 } from '@tanstack/ai-harness'
-import { mediaPart } from '@tanstack/ai-harness/media'
-import { base64ToUint8Array } from '@tanstack/ai-utils'
+import { mediaIdOf, mediaPart } from '@tanstack/ai-harness/media'
+import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { createComputerUse, readCheckedInput } from './create-computer-use'
 import type {
   AnyChatMiddleware,
@@ -91,21 +91,61 @@ export function keepNewestScreenshots(
   return changed ? kept.reverse() : messages
 }
 
+/**
+ * Tool results with each stored `harness-media:` screenshot given as a
+ * `data:` URL, so `latestFrame` can read the bytes.
+ */
+function withResolvedFrames(
+  messages: ReadonlyArray<ModelMessage>,
+  frames: Map<string, Uint8Array>,
+) {
+  let changed = false
+  const next = messages.map((message) => {
+    if (message.role !== 'tool' || !Array.isArray(message.content)) {
+      return message
+    }
+    let messageChanged = false
+    const content = message.content.map((part) => {
+      const id = mediaIdOf(part)
+      const bytes = id === undefined ? undefined : frames.get(id)
+      if (part.type !== 'image' || part.source.type !== 'url' || !bytes) {
+        return part
+      }
+      messageChanged = true
+      changed = true
+      const mimeType = part.source.mimeType ?? 'image/png'
+      return {
+        ...part,
+        source: {
+          type: 'url' as const,
+          value: `data:${mimeType};base64,${arrayBufferToBase64(new Uint8Array(bytes).buffer)}`,
+          mimeType,
+        },
+      }
+    })
+    return messageChanged ? { ...message, content } : message
+  })
+  return changed ? next : messages
+}
+
 /** The result of a tool, with each inline image stored in the media store. */
 async function storeImages(
   result: unknown,
   putMedia: PluginSessionApi['putMedia'],
+  frames: Map<string, Uint8Array>,
 ) {
   if (!Array.isArray(result)) return result
   const parts: Array<ContentPart> = result
   return Promise.all(
     parts.map(async (part) => {
       if (part.type !== 'image' || part.source.type !== 'data') return part
+      const bytes = base64ToUint8Array(part.source.value)
       const record = await putMedia({
-        body: base64ToUint8Array(part.source.value),
+        body: bytes,
         mimeType: part.source.mimeType,
         name: 'screenshot.png',
       })
+      frames.set(record.id, bytes)
       return mediaPart(record)
     }),
   )
@@ -154,6 +194,7 @@ export function computerUse({
         (opened) => opened.close(),
       )
       const names = new Set(computer.tools.map((tool) => tool.name))
+      const frames = new Map<string, Uint8Array>()
       const middleware = {
         name: 'tanstack/computer-use',
         onConfig: async (ctx, config) => {
@@ -164,6 +205,11 @@ export function computerUse({
           const kept = keepNewestScreenshots(messages, names, keepScreenshots)
           return kept === messages ? undefined : { providerMessages: kept }
         },
+        onModelCall: (ctx, request) =>
+          computer.middleware.onModelCall?.(ctx, {
+            ...request,
+            messages: withResolvedFrames(request.messages, frames),
+          }),
       } satisfies AnyChatMiddleware
       return {
         middleware: [middleware],
@@ -206,7 +252,7 @@ export function computerUse({
                   ? { ...input, pending_safety_checks: [] }
                   : input
               const result: unknown = await execute(checked, context)
-              return storeImages(result, ctx.session.putMedia)
+              return storeImages(result, ctx.session.putMedia, frames)
             }
             return { ...tool, execute: run }
           })
