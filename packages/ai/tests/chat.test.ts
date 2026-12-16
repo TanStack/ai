@@ -22,6 +22,10 @@ import {
   serverTool,
 } from './test-utils'
 import { tanstackMetadata } from '../src/utilities/merge-metadata'
+import {
+  asStoredReplay,
+  isStoredReplayChunk,
+} from '../src/utilities/stored-replay'
 import type { ModelMessage, StreamChunk, Tool, UIMessage } from '../src/types'
 import type {
   ChatMiddleware,
@@ -257,6 +261,51 @@ describe('chat()', () => {
         'TEXT_MESSAGE_END',
         'STEP_FINISHED',
         'RUN_FINISHED',
+      ])
+    })
+
+    it('marks the step events of a replayed stored prefix as stored too', async () => {
+      // A takeover: the adapter replays the stored prefix marked, then goes
+      // on live. The log already holds the STEP_STARTED that went out just
+      // before the stored TEXT_MESSAGE_START, so chat() must mark its copy.
+      // Middleware is where the mark is read (withSandbox drops marked chunks).
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            asStoredReplay(ev.runStarted()),
+            asStoredReplay(ev.textStart()),
+            asStoredReplay(ev.textContent('Hello')),
+            ev.textContent(' world!'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+      const stepMarks: Array<[string, boolean]> = []
+      const recorder = defineChatMiddleware({
+        name: 'test-step-replay-marks',
+        onChunk(_ctx, value) {
+          if (
+            value.type === EventType.STEP_STARTED ||
+            value.type === EventType.STEP_FINISHED
+          ) {
+            stepMarks.push([value.type, isStoredReplayChunk(value)])
+          }
+        },
+      })
+
+      await collectChunks(
+        chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'Hi' }],
+          middleware: [recorder],
+        }) as AsyncIterable<StreamChunk>,
+      )
+
+      expect(stepMarks).toEqual([
+        ['STEP_STARTED', true],
+        ['STEP_FINISHED', false],
       ])
     })
 

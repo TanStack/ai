@@ -50,6 +50,10 @@ import {
   withTanstackMetadata,
 } from '../../utilities/merge-metadata'
 import {
+  asStoredReplay,
+  isStoredReplayChunk,
+} from '../../utilities/stored-replay'
+import {
   ADAPTER_CHILD_KEY,
   subagentHostMessageId,
 } from '../../utilities/subagent-wire'
@@ -2603,11 +2607,20 @@ class TextEngine<
    * middleware sees it, and carries its metadata (finish reason, model,
    * response id): a client puts that on the call's messages and starts the
    * next call on a new message.
+   *
+   * On a takeover, the adapter replays the stored prefix as chunks marked
+   * with `asStoredReplay`. A step event that a stored chunk opens or closes
+   * is in the event log too (it went out just before that chunk), so it gets
+   * the same mark: the log and the live stream do not get it a second time.
    */
   private modelStep() {
     const engine = this
     const stepName = `model-call-${++this.modelCallCount}`
     let open = false
+    const sameReplay = <TChunk extends object>(
+      trigger: AdapterYieldChunk,
+      event: TChunk,
+    ): TChunk => (isStoredReplayChunk(trigger) ? asStoredReplay(event) : event)
     return {
       async *started(chunk: AdapterYieldChunk) {
         const isLifecycle =
@@ -2616,20 +2629,21 @@ class TextEngine<
           chunk.type === EventType.RUN_ERROR
         if (open || isLifecycle) return
         open = true
-        yield* engine.pipeThroughMiddleware({
-          type: EventType.STEP_STARTED,
-          stepName,
-        })
+        yield* engine.pipeThroughMiddleware(
+          sameReplay(chunk, { type: EventType.STEP_STARTED, stepName }),
+        )
       },
       async *finished(chunk: AdapterYieldChunk) {
         // One model call has one RUN_FINISHED of its own. A child run's
         // RUN_FINISHED never gets here: the call drops it.
         if (!open || chunk.type !== EventType.RUN_FINISHED) return
-        yield* engine.pipeThroughMiddleware({
-          type: EventType.STEP_FINISHED,
-          stepName,
-          ...(chunk.metadata !== undefined && { metadata: chunk.metadata }),
-        })
+        yield* engine.pipeThroughMiddleware(
+          sameReplay(chunk, {
+            type: EventType.STEP_FINISHED,
+            stepName,
+            ...(chunk.metadata !== undefined && { metadata: chunk.metadata }),
+          }),
+        )
       },
     }
   }

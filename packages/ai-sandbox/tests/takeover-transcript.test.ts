@@ -205,7 +205,7 @@ function harness(chunks: Array<StreamChunk>): AnyTextAdapter {
 async function drive(input: {
   chunks: Array<StreamChunk>
   /** Chunks the first host already appended. Empty for a run that did not restart. */
-  stored: number
+  stored: number | Array<StreamChunk>
   attach: boolean
   threadId: string
   runId: string
@@ -214,7 +214,11 @@ async function drive(input: {
   live: Array<StreamChunk>
   log: Array<StreamChunk>
 }> {
-  const log = fakeLog(input.chunks.slice(0, input.stored))
+  const log = fakeLog(
+    typeof input.stored === 'number'
+      ? input.chunks.slice(0, input.stored)
+      : input.stored,
+  )
   const runs = new InMemoryRunStore()
   const persistence = memoryPersistence()
   const sandbox = withSandbox(
@@ -385,5 +389,36 @@ describe('sandbox takeover transcript', () => {
 
     expect(provider.calls.create).toBe(1)
     expect(provider.calls.destroy).toBe(0)
+  })
+
+  it('takes over a log that a chat() host wrote, with its model-call step', async () => {
+    const runId = 'run-step'
+    const threadId = 'thread-step'
+    // The first host is a real chat() run, so its log holds the steps that
+    // chat() adds around the model call. The adapter replay has none of them.
+    const first = await drive({
+      chunks: jobChunks(runId, threadId),
+      stored: 0,
+      attach: false,
+      threadId,
+      runId,
+    })
+    const types = first.log.map((chunk) => chunk.type)
+    const opened = types.indexOf(EventType.STEP_STARTED)
+    expect(types[opened + 1]).toBe(EventType.TEXT_MESSAGE_START)
+    // The host died after the opening text delta.
+    const cut = types.indexOf(EventType.TEXT_MESSAGE_CONTENT) + 1
+    const takeover = await drive({
+      chunks: jobChunks(runId, threadId),
+      stored: first.log.slice(0, cut),
+      attach: true,
+      threadId,
+      runId,
+    })
+
+    // One step, opened before the first output, closed at the call's end:
+    // the same log as a run that never restarted.
+    expect(takeover.log.map((chunk) => chunk.type)).toEqual(types)
+    expect(takeover.live.map((chunk) => chunk.type)).toEqual(types.slice(cut))
   })
 })
