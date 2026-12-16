@@ -437,10 +437,11 @@ export function createRedactor() {
   const scrubLogged = (text: string): string =>
     dropped.length === 0
       ? scrub(text)
-      : scrubWith(text, [...values, ...dropped], [
-          ...forms,
-          ...dropped.flatMap(formsOf),
-        ])
+      : scrubWith(
+          text,
+          [...values, ...dropped],
+          [...forms, ...dropped.flatMap(formsOf)],
+        )
 
   /** `items` with their secrets scrubbed, or `undefined` when none changed. */
   const walkAll = (items: Array<unknown>) => {
