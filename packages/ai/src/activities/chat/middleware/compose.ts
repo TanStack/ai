@@ -1088,27 +1088,27 @@ export class MiddlewareRunner<
   }
 
   /**
-   * Run onModelCall in order. The first middleware that returns a turn
+   * Run onBeforeModelCall in order. The first middleware that returns a turn
    * answers the call, and later middleware is not called.
    */
-  async runOnModelCall(
+  async runOnBeforeModelCall(
     ctx: ChatMiddlewareContext<TContext>,
     request: ModelCallRequest,
   ) {
     for (const mw of this.middlewares) {
-      if (!mw.onModelCall) continue
+      if (!mw.onBeforeModelCall) continue
       const skip = shouldSkipInstrumentation(mw)
       const start = Date.now()
-      const turn = await mw.onModelCall(ctx, request)
+      const turn = await mw.onBeforeModelCall(ctx, request)
       if (!skip) {
         this.logger.middleware(
-          `hook=onModelCall middleware=${mw.name ?? 'unnamed'}`,
-          { middleware: mw.name ?? 'unnamed', hook: 'onModelCall' },
+          `hook=onBeforeModelCall middleware=${mw.name ?? 'unnamed'}`,
+          { middleware: mw.name ?? 'unnamed', hook: 'onBeforeModelCall' },
         )
         aiEventClient.emit('middleware:hook:executed', {
           ...instrumentCtx(ctx),
           middlewareName: mw.name || 'unnamed',
-          hookName: 'onModelCall',
+          hookName: 'onBeforeModelCall',
           iteration: ctx.iteration,
           duration: Date.now() - start,
           hasTransform: Boolean(turn),

@@ -578,7 +578,7 @@ export type AfterToolCallDecision = void | {
 // Iteration Info
 // ===========================
 
-/** What `onModelCall` sees of the next model call. */
+/** What `onBeforeModelCall` sees of the next model call. */
 export interface ModelCallRequest {
   /** The messages of the call, read only. */
   messages: ReadonlyArray<ModelMessage>
@@ -973,7 +973,7 @@ export interface ChatMiddleware<
    * `RUN_FINISHED` has `metadata.tanstack.answeredBy`, the name of the
    * middleware. Retries and `onModelError` do not apply to it.
    */
-  onModelCall?: (
+  onBeforeModelCall?: (
     ctx: ChatMiddlewareContext<TContext>,
     request: ModelCallRequest,
   ) => ModelCallTurn | void | Promise<ModelCallTurn | void>

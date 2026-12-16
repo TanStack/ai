@@ -822,7 +822,7 @@ export interface TanStackRunMetadata {
   loopStopped?: boolean
   /**
    * The name of the middleware that answered this model call with
-   * `onModelCall`. Not set when the model answered.
+   * `onBeforeModelCall`. Not set when the model answered.
    */
   answeredBy?: string
   /** TokenUsage fields that have no AG-UI `usage[]` equivalent. */

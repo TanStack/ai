@@ -167,4 +167,4 @@ A resolved turn saves one model call. It costs the time of your resolver. The re
 
 Each turn that the resolver gives back costs the resolver time too. Return `undefined` fast when the page is not one that your resolver knows.
 
-To answer model calls in other kinds of agents, use the [`onModelCall` middleware hook](../advanced/middleware-advanced#onmodelcall). The action resolver is built on it.
+To answer model calls in other kinds of agents, use the [`onBeforeModelCall` middleware hook](../advanced/middleware-advanced#onbeforemodelcall). The action resolver is built on it.

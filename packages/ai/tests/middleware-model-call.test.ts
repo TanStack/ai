@@ -53,13 +53,13 @@ function runChat({
 const answerOnce = (
   name: string,
   turn: NonNullable<
-    Awaited<ReturnType<NonNullable<ChatMiddleware['onModelCall']>>>
+    Awaited<ReturnType<NonNullable<ChatMiddleware['onBeforeModelCall']>>>
   >,
 ): ChatMiddleware => {
   let answered = false
   return {
     name,
-    onModelCall() {
+    onBeforeModelCall() {
       if (answered) return undefined
       answered = true
       return turn
@@ -70,7 +70,7 @@ const answerOnce = (
 const finishedOf = (chunks: Array<StreamChunk>) =>
   chunks.filter((chunk) => chunk.type === EventType.RUN_FINISHED)
 
-describe('onModelCall', () => {
+describe('onBeforeModelCall', () => {
   it('runs the tool calls of a resolved turn, then calls the model', async () => {
     const run = runChat({
       middleware: [
@@ -132,7 +132,7 @@ describe('onModelCall', () => {
         answerOnce('first', { text: 'First.' }),
         {
           name: 'later',
-          onModelCall() {
+          onBeforeModelCall() {
             laterCalls++
             return { text: 'Later.' }
           },
@@ -147,7 +147,7 @@ describe('onModelCall', () => {
 
   it('calls the model when every middleware returns nothing', async () => {
     const run = runChat({
-      middleware: [{ name: 'pass', onModelCall: () => undefined }],
+      middleware: [{ name: 'pass', onBeforeModelCall: () => undefined }],
       iterations: [modelAnswer('From the model.')],
     })
 

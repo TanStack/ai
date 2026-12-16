@@ -456,7 +456,7 @@ export function createComputerUse({
 
   const middleware: ChatMiddleware<unknown, typeof computerSafetyCheck> = {
     name: 'computer-use',
-    onModelCall: (ctx, { messages }) => resolveTurn(ctx, messages),
+    onBeforeModelCall: (ctx, { messages }) => resolveTurn(ctx, messages),
     onConfig(ctx) {
       const thread = threads.get(ctx.threadId)
       if (ctx.phase === 'beforeModel' && thread) thread.turnFailed = false

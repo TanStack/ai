@@ -5,7 +5,7 @@ import type { RunFinishedEvent } from '../../../types'
 import type { ModelCallTurn } from './types'
 
 /**
- * The chunks of a model call that a middleware answered with `onModelCall`.
+ * The chunks of a model call that a middleware answered with `onBeforeModelCall`.
  * They have the order an adapter sends: run start, the text or the tool
  * calls, run end.
  */

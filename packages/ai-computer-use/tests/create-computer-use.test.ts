@@ -1149,7 +1149,7 @@ describe('createComputerUse actionResolver', () => {
     computer: Computer,
     messages: Array<ModelMessage> = afterScreenshot,
   ) {
-    return computer.middleware.onModelCall?.(
+    return computer.middleware.onBeforeModelCall?.(
       createContext('modelStream', messages),
       { messages, tools: computer.tools },
     )

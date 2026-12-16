@@ -2294,7 +2294,7 @@ class TextEngine<
     this.middlewareCtx.phase = 'modelStream'
 
     // A middleware can answer this call, and then the model is not called.
-    const answered = await this.middlewareRunner.runOnModelCall(
+    const answered = await this.middlewareRunner.runOnBeforeModelCall(
       this.middlewareCtx,
       { messages: this.messages, tools },
     )

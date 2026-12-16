@@ -378,9 +378,9 @@ When the hook runs:
 
 `withCompaction` uses this hook to [compact and retry after a context overflow](./compaction#when-the-chat-is-still-too-long).
 
-### onModelCall
+### onBeforeModelCall
 
-Some turns do not need the model. A fixed answer, a cached answer, or a rule can answer them faster. `onModelCall` runs right before each model call. Return a turn to answer the call yourself. Return nothing to call the model.
+Some turns do not need the model. A fixed answer, a cached answer, or a rule can answer them faster. `onBeforeModelCall` runs right before each model call. Return a turn to answer the call yourself. Return nothing to call the model.
 
 This middleware answers one fixed question without a model call:
 
@@ -389,7 +389,7 @@ import type { ChatMiddleware } from "@tanstack/ai";
 
 const answerOpeningHours: ChatMiddleware = {
   name: "opening-hours",
-  onModelCall: (ctx, { messages }) => {
+  onBeforeModelCall: (ctx, { messages }) => {
     const last = messages.at(-1);
     if (last?.role !== "user") return;
     if (last.content !== "When are you open?") return;
