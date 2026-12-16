@@ -133,6 +133,7 @@ import {
 import {
   appendUiResourceToModelMessages,
   convertMessagesToModelMessages,
+  freeMessageId,
   generateMessageId,
   modelMessagesToUIMessages,
   safeJsonStringify,
@@ -1236,7 +1237,7 @@ class TextEngine<
   private currentMessageId: string | null = null
   private currentMessageCreatedAt: Date | null = null
   private streamIdentityCaptured = false
-  private hasReasoningIdentity = false
+  private hasAdoptedIdentity = false
   private accumulatedContent = ''
   private accumulatedThinking: NonNullable<ModelMessage['thinking']> = []
   private thinkingStepIds: Array<string | null> = []
@@ -2153,7 +2154,7 @@ class TextEngine<
     this.currentMessageId = this.createId('msg')
     this.currentMessageCreatedAt = new Date()
     this.streamIdentityCaptured = false
-    this.hasReasoningIdentity = false
+    this.hasAdoptedIdentity = false
     this.accumulatedContent = ''
     this.accumulatedThinking = []
     this.thinkingStepIds = []
@@ -2822,16 +2823,19 @@ class TextEngine<
   }
 
   /**
-   * A turn that no text or tool call names takes the id of its first
-   * reasoning message (AG-UI starts each with REASONING_MESSAGE_START), as
-   * StreamProcessor names its placeholder. A later text or tool-call id
-   * still replaces it.
+   * A turn that no text or tool-call parent names takes the id of its first
+   * reasoning message (AG-UI starts each with REASONING_MESSAGE_START) or
+   * tool call, as StreamProcessor names its placeholder. A later text or
+   * tool-call parent id still replaces it.
    */
-  private adoptReasoningIdentity(messageId: string): void {
-    if (this.streamIdentityCaptured || this.hasReasoningIdentity) return
-    this.hasReasoningIdentity = true
-    this.currentMessageId = messageId
-    this.middlewareCtx.currentMessageId = messageId
+  private adoptUnnamedIdentity(messageId: string): void {
+    if (this.streamIdentityCaptured || this.hasAdoptedIdentity) return
+    this.hasAdoptedIdentity = true
+    const id = freeMessageId(messageId, (taken) =>
+      this.messages.some((message) => message.id === taken),
+    )
+    this.currentMessageId = id
+    this.middlewareCtx.currentMessageId = id
   }
 
   private captureStructuredOutputMessageIdentity(messageId: string): void {
@@ -2845,6 +2849,8 @@ class TextEngine<
       chunk.parentMessageId !== ''
     ) {
       this.captureStreamMessageIdentity(chunk.parentMessageId)
+    } else {
+      this.adoptUnnamedIdentity(chunk.toolCallId)
     }
     this.toolCallManager.addToolCallStartEvent(chunk)
     if (
@@ -2999,7 +3005,7 @@ class TextEngine<
   private handleReasoningMessageStartEvent(
     chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_START' }>,
   ): void {
-    this.adoptReasoningIdentity(chunk.messageId)
+    this.adoptUnnamedIdentity(chunk.messageId)
     this.finalizeCurrentThinkingStep()
     this.currentThinkingMessageId = chunk.messageId
     this.noteThinkingStepPosition()

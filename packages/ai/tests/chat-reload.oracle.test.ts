@@ -76,11 +76,12 @@
  * its own message; chat() drops the step events an adapter sends itself
  * (decisions, 2026-12-15 and 2026-12-16). The stream end reports the chat
  * the user sees: `onMessagesChange` fires only when the messages changed,
- * and `onStreamEnd`, when it fires, gets the last assistant message the chat
- * shows, never a dropped blank one, also when the last model call fails
- * (decision, 2026-12-16). A message that only reasoning names takes the id
- * of its first reasoning message, live and stored. No stored row has an
- * empty `thinking` list (decision, 2026-12-16).
+ * and `onStreamEnd` fires exactly once with the last assistant message the
+ * chat shows (never a dropped blank one) whenever it shows one, also when
+ * the last model call fails (decision, 2026-12-16). A message that no text
+ * or tool-call parent names takes the id of its first reasoning message or
+ * tool call (without a redacted marker, numbered when taken), live and
+ * stored. No stored row has an empty `thinking` list (decision, 2026-12-16).
  *
  * The model reads the plan: the planned tool values are the expected
  * outputs, and the valid emissions, first per key, are the expected parts.
@@ -252,6 +253,9 @@ interface History {
   foreign: Array<ForeignStep>
   /** The adapter wraps each model call in STEP events of its own. */
   adapterSteps: boolean
+  /** The adapter names no tool-call parent and gives every model call's
+   * reasoning the same message id. */
+  plainIds: boolean
   /** `agentLoopStrategy: maxIterations(rounds)`: the loop stops after the
    * server rounds, before the last agent call. */
   stopsAfterRounds: boolean
@@ -472,6 +476,7 @@ const history: fc.Arbitrary<History> = fc.record({
   junk,
   foreign: fc.array(foreignStep, { maxLength: 8 }),
   adapterSteps: fc.boolean(),
+  plainIds: fc.boolean(),
   stopsAfterRounds: fc.boolean(),
 })
 
@@ -571,6 +576,7 @@ const STATES = [
   'agent loop stops after the server rounds',
   'tool turn cut off at the output limit',
   'cut tool turn stops the loop',
+  'adapter with no tool-call parent and one reasoning id',
 ] as const
 const isObject = (value: Json): value is { [k: string]: Json } =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -677,6 +683,7 @@ function reachedStates(planned: History): Array<string> {
   if (lastCallFails(plan)) states.push(STATES[34])
   if (plan.adapterSteps) states.push(STATES[35])
   if (stopsLoop(planned)) states.push(STATES[36])
+  if (plan.plainIds && plan.rounds.length > 0) states.push(STATES[39])
   if (plan.rounds.some((r) => r.cut)) states.push(STATES[37])
   if (roundsBeforeStop(planned) !== null && plan.rounds.at(-1)?.cut)
     states.push(STATES[38])
@@ -1223,6 +1230,33 @@ const constructedHistories = [
       stopsAfterRounds: true,
     }),
   },
+  ...[
+    { ...plainAnswer, thinking: 'hmm', text: null },
+    { ...plainAnswer, redacted: 'data', text: null },
+    { ...plainAnswer, thinking: 'hmm' },
+  ].map((end, n) => ({
+    name: `a plain adapter thinks in every call ${n + 1}`,
+    enters: [STATES[4], STATES[7], STATES[39]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [
+        { ...answered, thinking: 'plan', text: null },
+        { ...answered, redacted: 'data', thinking: 'more' },
+      ],
+      ending: end,
+      plainIds: true,
+    }),
+  })),
+  {
+    name: 'a plain adapter repeats a redacted block in an unnamed turn',
+    enters: [STATES[11], STATES[39]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [{ ...answered, redacted: ' ', text: null }],
+      ending: { ...plainAnswer, redacted: ' ', text: null },
+      plainIds: true,
+    }),
+  },
   {
     name: 'an outputSchema run waits on a client call',
     enters: [STATES[6], STATES[31]],
@@ -1370,7 +1404,12 @@ interface Expected {
   junk: { added: Array<unknown>; keepsStored: boolean } | null
   /** The foreign stream: message id → its ui-resource parts, and how many
    * events found no message. */
-  foreign: { parts: { [id: string]: Array<unknown> }; dropped: number }
+  foreign: {
+    parts: { [id: string]: Array<unknown> }
+    dropped: number
+    /** Message id → the model and response id of the call that made it. */
+    calls: { [id: string]: { model: string; responseId: string } }
+  }
   /** The finish reason of each model call that sends output, in order. */
   steps: Array<string>
   /** The errors the run reports: one when its last model call fails. */
@@ -1483,6 +1522,7 @@ function foreignTargets(steps: Array<ForeignStep>) {
 
 // A resource attaches to its target once per key (tool call id, tool name,
 // uri); an event with no target is dropped with a warning.
+const FOREIGN_RESPONSE = 'foreign-response'
 function foreignModel(steps: Array<ForeignStep>): Expected['foreign'] {
   const parts: { [id: string]: Array<unknown> } = {}
   const keys = new Set<string>()
@@ -1507,7 +1547,16 @@ function foreignModel(steps: Array<ForeignStep>): Expected['foreign'] {
       }),
     })
   }
-  return { parts, dropped }
+  // RUN_FINISHED puts the call's model and response id on each message the
+  // call made.
+  const messages = steps.filter((step) => step.kind === 'message')
+  const calls = Object.fromEntries(
+    messages.map((_, n) => [
+      `a${n}`,
+      { model: 'foreign', responseId: FOREIGN_RESPONSE },
+    ]),
+  )
+  return { parts, dropped, calls }
 }
 
 // ---------------------------------------------------------------------------
@@ -1574,6 +1623,7 @@ function asRealAdapter(
   steps: ReadonlyArray<Blocks & { fails?: boolean }>,
   structured: Structured | null,
   adapterSteps: boolean,
+  plainIds: boolean,
 ) {
   let call = 0
   const adapter: typeof fake & Pick<AnyTextAdapter, 'structuredOutputStream'> =
@@ -1674,7 +1724,7 @@ function asRealAdapter(
             stepName: `adapter-${n}`,
           }
         if (step.redacted !== null) {
-          const messageId = `${REDACTED_THINKING_ID_PREFIX}${n}`
+          const messageId = `${REDACTED_THINKING_ID_PREFIX}${plainIds ? 0 : n}`
           yield { ...at, type: EventType.REASONING_START, messageId }
           yield {
             ...at,
@@ -1699,7 +1749,7 @@ function asRealAdapter(
           ...at,
           type: EventType.REASONING_ENCRYPTED_VALUE,
           subtype: 'message',
-          entityId: `${event.messageId}-${n}`,
+          entityId: plainIds ? event.messageId : `${event.messageId}-${n}`,
           encryptedValue: step.signature,
         }
       if (event.type === 'RUN_FINISHED' && step.after !== null) {
@@ -1725,8 +1775,11 @@ function asRealAdapter(
         yield { ...at, type: EventType.RUN_ERROR, message, error: { message } }
         continue
       }
+      // A plain adapter names no tool-call parent and reuses its reasoning id.
+      const isReasoning = event.type.startsWith('REASONING')
       if (event.type === 'TOOL_CALL_START')
-        yield { ...event, parentMessageId: textMessageId }
+        yield plainIds ? event : { ...event, parentMessageId: textMessageId }
+      else if (plainIds && isReasoning) yield event
       else if ('messageId' in event && typeof event.messageId === 'string')
         yield { ...event, messageId: `${event.messageId}-${n}` }
       // Each model call has its own response id.
@@ -1868,6 +1921,7 @@ async function runAndReload(
         [...plan.rounds, plan.ending],
         plan.ending.structured,
         plan.adapterSteps,
+        plan.plainIds,
       ),
       messages: [{ role: 'user' as const, content: plan.user, id: userId }],
       tools: skipsAgentLoop(plan) ? [] : tools,
@@ -2050,7 +2104,13 @@ function runForeign(
     const run = { threadId: 'foreign', runId: 'foreign-run' }
     processor.processChunk({ ...at, ...run, type: EventType.RUN_STARTED })
     for (const event of events) processor.processChunk(event)
-    processor.processChunk({ ...at, ...run, type: EventType.RUN_FINISHED })
+    // The call's model is on every event; its response id comes at the end.
+    processor.processChunk({
+      ...at,
+      ...run,
+      type: EventType.RUN_FINISHED,
+      responseId: FOREIGN_RESPONSE,
+    })
     observe('foreign chat', data(processor.getMessages()))
   } catch (error) {
     observe('foreign error', errorText(error))
@@ -2654,11 +2714,11 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/foreign-ui-resource',
   law: {
     statement:
-      'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning.',
+      'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning. Each assistant message of the stream carries the model and response id that its call RUN_FINISHED names.',
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part. 2026-12-16: the foreign-stream law checks the per-call message metadata (model, responseId) merged from RUN_FINISHED.',
     limits:
-      'Foreign streams have one run with plain text messages and tool-call starts; every event has tool name "w". The warning is counted, not read.',
+      'Foreign streams have one run (one call) with plain text messages and tool-call starts; every event has tool name "w". The warning is counted, not read.',
   },
   owns: [
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
@@ -2693,6 +2753,23 @@ oracleProperty<History, Expected>({
         expected.foreign.dropped,
         'each dropped event warns once, and no other event warns',
       ) ??
+      differs(
+        'foreign chat',
+        FOREIGN,
+        Object.fromEntries(
+          messages
+            .filter((m) => m.role === 'assistant')
+            .map((m) => [
+              m.id,
+              {
+                model: m.metadata?.tanstack?.model,
+                responseId: m.metadata?.tanstack?.responseId,
+              },
+            ]),
+        ),
+        expected.foreign.calls,
+        'a message lacks the model or response id of the call that made it',
+      ) ??
       pass
     )
   },
@@ -2725,6 +2802,25 @@ oracleProperty<History, Expected>({
             })),
           }
         }),
+    },
+    {
+      name: 'a message loses the response id of its call',
+      law: FOREIGN,
+      history: {
+        constructed:
+          'a foreign stream sends ui-resources for unmapped tool calls',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'foreign chat'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m) =>
+                  m.role === 'assistant' ? { ...m, metadata: undefined } : m,
+                ),
+              }
+            : o,
+        ),
     },
     {
       name: 'a dropped resource does not warn',
@@ -2823,11 +2919,10 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/stream-end',
   law: {
     statement:
-      'For every chat() run, failed or not, StreamProcessor fires onMessagesChange only when the messages changed, and onStreamEnd, when it fires, gets the last assistant message the chat shows, never a dropped one.',
+      'For every chat() run, failed or not, StreamProcessor fires onMessagesChange only when the messages changed, and fires onStreamEnd exactly once with the last assistant message the chat shows whenever it shows one, never with a dropped one; it does not fire only when the chat shows no assistant message.',
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: onMessagesChange fires only when the messages changed; onStreamEnd never gets a dropped (blank) message: it gets the last shown assistant message, or does not fire.',
-    limits:
-      'onStreamEnd may also not fire. Only the last model call of a run fails in these histories.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: onMessagesChange fires only when the messages changed; onStreamEnd fires exactly once with the last shown assistant message whenever one exists, and does not fire only when none is shown.',
+    limits: 'Only the last model call of a run fails in these histories.',
   },
   owns: [
     'src/activities/chat/stream/processor.ts#StreamProcessor.finalizeStream',
@@ -2848,18 +2943,18 @@ oracleProperty<History, Expected>({
       id: string
       lastShown: string | undefined
     }>
-    const isShown = (id: string) =>
-      live.some((m) => m.role === 'assistant' && m.id === id)
-    const wrong = ends.find(
-      (end) => end.id !== end.lastShown || !isShown(end.id),
+    // Exactly once with the last assistant message the chat shows, both when
+    // it fires and at the end; never when the chat shows none.
+    const last = live.findLast((m) => m.role === 'assistant')?.id
+    return (
+      differs(
+        'stream ends',
+        STREAM_END,
+        ends,
+        last === undefined ? [] : [{ id: last, lastShown: last }],
+        'onStreamEnd did not fire once with the last shown assistant message',
+      ) ?? pass
     )
-    return wrong
-      ? violation(
-          'stream ends',
-          `onStreamEnd got ${wrong.id}, not the last assistant message the chat shows`,
-          STREAM_END,
-        )
-      : pass
   },
   calibrations: [
     {

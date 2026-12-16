@@ -2780,7 +2780,9 @@ describe('StreamProcessor', () => {
         toolName: 'showNotification',
         input: { message: 'done' },
       })
-      expect(order).toEqual(['tool-call'])
+      // The chat shows the assistant message, so the stream end reports it,
+      // after the client tool call.
+      expect(order).toEqual(['tool-call', 'stream-end'])
     })
 
     it('addToolApprovalResponse should approve a tool call', () => {
@@ -3585,6 +3587,26 @@ describe('StreamProcessor', () => {
       expect(processor.getMessages().map((m) => m.id)).toEqual(['r-7'])
     })
 
+    it('fires onStreamEnd with the earlier message when the last answer is blank', () => {
+      const ends: Array<string> = []
+      const processor = new StreamProcessor({
+        events: { onStreamEnd: (message) => ends.push(message.id) },
+      })
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent('Hi', 'msg-1'),
+        ev.textEnd('msg-1'),
+        ev.textStart('msg-2'),
+        ev.textContent(' \n', 'msg-2'),
+        ev.textEnd('msg-2'),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(ends).toEqual(['msg-1'])
+    })
+
     it('fires onMessagesChange only when the messages change', () => {
       const shown: Array<string> = []
       const processor = new StreamProcessor({
@@ -3660,7 +3682,7 @@ describe('StreamProcessor', () => {
 
     /** One tool turn, then the RUN_FINISHED events chat() sends after it. */
     function toolTurnThen(
-      stepReason: string,
+      step: Record<string, unknown>,
       finishes: Array<Record<string, unknown>>,
     ) {
       const processor = new StreamProcessor()
@@ -3677,7 +3699,7 @@ describe('StreamProcessor', () => {
         ev.toolEnd('tc-1'),
         chunk(EventType.STEP_FINISHED, {
           stepName: 'call',
-          metadata: { tanstack: { finishReason: stepReason } },
+          metadata: { tanstack: step },
         }),
         ...finishes.map((tanstack) =>
           chunk(EventType.RUN_FINISHED, {
@@ -3715,8 +3737,53 @@ describe('StreamProcessor', () => {
       ).toEqual([['msg-2', ['thinking', 'thinking', 'text']]])
     })
 
+    it("keeps the tool turn's response id when a later empty call finishes", () => {
+      const tanstack = toolTurnThen(
+        { finishReason: 'tool_calls', responseId: 'resp-1' },
+        [
+          { finishReason: 'tool_calls' },
+          { finishReason: 'stop', responseId: 'resp-2' },
+        ],
+      )
+      expect(tanstack?.responseId).toBe('resp-1')
+    })
+
+    it("names the next call's thinking after a reused reasoning id, not the sealed message", () => {
+      // An adapter that names no tool-call parent and reuses its reasoning id.
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.reasoningStart('r'),
+        ev.reasoningContent('A.', 'r'),
+        chunk(EventType.TOOL_CALL_START, {
+          toolCallId: 'tc-1',
+          toolCallName: 'lookup',
+        }),
+        ev.toolEnd('tc-1'),
+        chunk(EventType.STEP_FINISHED, { stepName: 'call-1' }),
+        ev.runFinished('tool_calls'),
+        ev.reasoningStart('r'),
+        ev.reasoningContent('B.', 'r'),
+        chunk(EventType.STEP_FINISHED, { stepName: 'call-2' }),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(
+        processor
+          .getMessages()
+          .map((m) => [
+            m.id,
+            m.parts.map((p) => (p.type === 'thinking' ? p.content : p.type)),
+          ]),
+      ).toEqual([
+        ['r', ['A.', 'tool-call']],
+        ['r-2', ['B.']],
+      ])
+    })
+
     it('marks the tool turn that a loop stop ends', () => {
-      const tanstack = toolTurnThen('tool_calls', [
+      const tanstack = toolTurnThen({ finishReason: 'tool_calls' }, [
         { finishReason: 'tool_calls' },
         { finishReason: 'tool_calls', loopStopped: true },
       ])
@@ -3724,7 +3791,9 @@ describe('StreamProcessor', () => {
     })
 
     it("keeps the step's finish reason when the turn's RUN_FINISHED says tool_calls", () => {
-      const tanstack = toolTurnThen('length', [{ finishReason: 'tool_calls' }])
+      const tanstack = toolTurnThen({ finishReason: 'length' }, [
+        { finishReason: 'tool_calls' },
+      ])
       expect(tanstack?.finishReason).toBe('length')
     })
 

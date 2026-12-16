@@ -22,11 +22,11 @@ import {
   aguiSnapshotMessageToUIMessage,
   appendUiResources,
   coerceCreatedAt,
+  freeMessageId,
   generateMessageId,
   isWhitespaceOnlyMessage,
   uiMessageToModelMessages,
   uiResourcePartFromCustomValue,
-  withoutTanstackFields,
 } from '../messages.js'
 import { runErrorEventToError } from '../../../utilities/errors'
 import {
@@ -1286,9 +1286,9 @@ export class StreamProcessor {
     // False when `preferredId` names its own message (a tool call's
     // `parentMessageId`), so a different active message never takes it.
     fallbackToActive = true,
-    // The reasoning message that opens a placeholder names it, as chat()
-    // names a turn that no text or tool call names.
-    reasoningId?: string,
+    // The event that opens a placeholder names it (its reasoning message or
+    // tool call), as chat() names a turn that nothing else names.
+    namingId?: string,
   ): {
     messageId: string
     state: MessageStreamState
@@ -1356,11 +1356,13 @@ export class StreamProcessor {
     }
 
     // Auto-create an assistant message (content before TEXT_MESSAGE_START)
-    const isFreeReasoningId =
-      reasoningId !== undefined &&
-      !this.messages.some((message) => message.id === reasoningId)
+    const isTaken = (taken: string) =>
+      this.messages.some((message) => message.id === taken)
     const id =
-      preferredId || (isFreeReasoningId ? reasoningId : generateMessageId())
+      preferredId ||
+      (namingId === undefined
+        ? generateMessageId()
+        : freeMessageId(namingId, isTaken))
     const assistantMessage: UIMessage = {
       id,
       role: 'assistant',
@@ -2571,6 +2573,7 @@ export class StreamProcessor {
     const { messageId, state } = this.ensureAssistantMessage(
       targetMessageId ?? undefined,
       chunk.parentMessageId === undefined,
+      chunk.toolCallId,
     )
     const tanstack = tanstackMetadata(chunk)
     this.mergeMessageMetadata(
@@ -2872,8 +2875,14 @@ export class StreamProcessor {
     for (const run of this.activeRuns)
       for (const id of this.callMessageIds.get(run) ?? []) ids.add(id)
     // Reasoning that no message named yet stays open: the next call's
-    // reasoning and named message join it.
-    const pending = this.pendingManualMessageId
+    // reasoning and named message join it. A placeholder that took tool calls
+    // is that call's message and closes.
+    const open = this.pendingManualMessageId
+    const isOnlyReasoning = this.messages
+      .find((message) => message.id === open)
+      ?.parts.every((part) => part.type === 'thinking')
+    const pending = isOnlyReasoning === true ? open : null
+    this.pendingManualMessageId = pending
     for (const id of ids) {
       this.mergeMessageMetadata(id, chunk.metadata)
       if (id !== pending) this.sealedMessageIds.add(id)
@@ -2881,6 +2890,9 @@ export class StreamProcessor {
     if (pending === null)
       for (const run of this.activeRuns) this.callMessageIds.delete(run)
     for (const id of ids) this.unassignedCallMessageIds.delete(id)
+    // The call ended: a later call that reuses a reasoning id names its own
+    // thinking.
+    this.thinkingOwners.clear()
     this.finishedStepIds = ids
   }
 
@@ -2911,15 +2923,19 @@ export class StreamProcessor {
     // RUN_FINISHED (a tool turn, a loop stop after it) is still about them.
     const isAfterStep = callIds.size === 0
     const ids = isAfterStep ? this.finishedStepIds : callIds
-    const metadata = withTanstackMetadata(chunk, {
-      ...(model !== undefined ? { model } : {}),
-      ...(responseId !== undefined ? { responseId } : {}),
-    }).metadata
-    // The step already put the call's finish reason. A tool turn's
-    // RUN_FINISHED can say 'tool_calls' for the client's loop instead.
+    // After a step, the step put the call's metadata. The only news of this
+    // RUN_FINISHED for the step's messages is a loop stop: a tool turn's
+    // finish can say 'tool_calls' for the client's loop, and the finish of a
+    // later call that sent nothing describes that call.
+    const loopStopped = tanstackMetadata(chunk)?.loopStopped
     const merged = isAfterStep
-      ? withoutTanstackFields(metadata, ['finishReason'])
-      : metadata
+      ? loopStopped === undefined
+        ? undefined
+        : { tanstack: { loopStopped } }
+      : withTanstackMetadata(chunk, {
+          ...(model !== undefined ? { model } : {}),
+          ...(responseId !== undefined ? { responseId } : {}),
+        }).metadata
     for (const messageId of ids) this.mergeMessageMetadata(messageId, merged)
     if (this.pendingManualMessageId && ids.has(this.pendingManualMessageId)) {
       this.pendingManualMessageId = null
@@ -3469,15 +3485,13 @@ export class StreamProcessor {
       )
       return
     }
-    // A key the message already shows is no change.
-    let isAdded = false
-    const messages = this.messages.map((msg) => {
-      if (msg.id !== targetId) return msg
-      const next = appendUiResources(msg, [part])
-      isAdded = next.parts.length > msg.parts.length
-      return next
-    })
-    if (!isAdded) return
+    const messages = this.messages.map((msg) =>
+      msg.id === targetId ? appendUiResources(msg, [part]) : msg,
+    )
+    // A key the message already shows adds no part: no change.
+    const partCount = (list: Array<UIMessage>) =>
+      list.flatMap((msg) => msg.parts).length
+    if (partCount(messages) === partCount(this.messages)) return
     this.messages = messages
     this.emitMessagesChange()
   }
@@ -3726,8 +3740,6 @@ export class StreamProcessor {
     this.isDone = true
     for (const event of this.closeChunk()) this.dispatchChunk(event)
     this.closeChildChunkLanes()
-    let lastAssistantMessage: UIMessage | undefined
-    const blankIds = new Set<string>()
 
     // Finalize ALL active messages
     for (const messageId of this.activeMessageIds) {
@@ -3743,12 +3755,6 @@ export class StreamProcessor {
       }
 
       state.isComplete = true
-
-      const msg = this.messages.find((m) => m.id === messageId)
-      if (msg && msg.role === 'assistant') {
-        lastAssistantMessage = msg
-        if (isWhitespaceOnlyMessage(msg)) blankIds.add(messageId)
-      }
     }
 
     // The stream closed but one or more structured-output runs never sent
@@ -3781,16 +3787,22 @@ export class StreamProcessor {
     // that sometimes return just "\n" during auto-continuation). A blank
     // agent answer before a structured output is not the last one.
     // Preserve the messages on errors so the UI can show error state.
+    const blankIds = new Set(
+      this.messages
+        .filter((m) => m.role === 'assistant' && isWhitespaceOnlyMessage(m))
+        .map((m) => m.id),
+    )
     if (blankIds.size > 0 && !this.hasError) {
       this.messages = this.messages.filter((m) => !blankIds.has(m.id))
       this.emitMessagesChange()
-      if (lastAssistantMessage && blankIds.has(lastAssistantMessage.id)) return
     }
 
-    // Emit stream end for the last assistant message
-    if (lastAssistantMessage && !this.streamEndEmitted) {
+    // The stream end reports the last assistant message the chat shows, once
+    // per run, also when a snapshot replaced the streamed messages.
+    const lastShown = this.messages.findLast((m) => m.role === 'assistant')
+    if (lastShown && !this.streamEndEmitted) {
       this.streamEndEmitted = true
-      this.events.onStreamEnd?.(lastAssistantMessage)
+      this.events.onStreamEnd?.(lastShown)
     }
   }
 

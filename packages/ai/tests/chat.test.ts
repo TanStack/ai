@@ -5046,6 +5046,57 @@ describe('chat()', () => {
   // Thinking/step events
   // ==========================================================================
   describe('thinking/step events', () => {
+    it.each([
+      {
+        label: 'a tool turn with no text, then a text answer',
+        responses: [
+          { toolCalls: [{ id: 'c-1', name: 'echo', input: {} }] },
+          { text: 'Done.' },
+        ],
+        ids: ['c-1', 'run-1-text'],
+      },
+      {
+        label: 'thinking in both calls under one reasoning id',
+        responses: [
+          {
+            thinking: 'A.',
+            toolCalls: [{ id: 'c-1', name: 'echo', input: {} }],
+          },
+          { thinking: 'B.' },
+        ],
+        ids: ['run-1-thinking', 'run-1-thinking-2'],
+      },
+    ])(
+      'names unnamed turns the same live and stored: $label',
+      async ({ responses, ids }) => {
+        // fakeText names no tool-call parent and reuses its reasoning id.
+        const adapter = fakeText()
+        adapter.setResponses(responses)
+        const processor = new StreamProcessor()
+        let stored: Array<ModelMessage> = []
+        for await (const chunk of chat({
+          threadId: 'thread-1',
+          runId: 'run-1',
+          adapter,
+          messages: [{ role: 'user', content: 'Go' }],
+          tools: [serverTool('echo', () => 'ok')],
+          middleware: [
+            defineChatMiddleware({
+              onFinish(ctx) {
+                stored = [...ctx.messages]
+              },
+            }),
+          ],
+        }))
+          processor.processChunk(chunk)
+
+        const assistantIds = (messages: Array<{ role: string; id?: string }>) =>
+          messages.filter((m) => m.role === 'assistant').map((m) => m.id)
+        expect(assistantIds(processor.getMessages())).toEqual(ids)
+        expect(assistantIds(stored)).toEqual(ids)
+      },
+    )
+
     it('gives an answer that is only thinking the id of its reasoning message, live and stored', async () => {
       // No text names the message, so both sides use the reasoning id.
       const adapter = fakeText()

@@ -18,7 +18,10 @@ import {
   tanstackMetadata,
   withTanstackMetadata,
 } from '../../utilities/merge-metadata'
-import { isRedactedThinkingId } from '../../utilities/reasoning-encrypted-value'
+import {
+  REDACTED_THINKING_ID_PREFIX,
+  isRedactedThinkingId,
+} from '../../utilities/reasoning-encrypted-value'
 import {
   buildBlockOrder,
   orderedAssistantBlocks,
@@ -1352,7 +1355,7 @@ const WIRE_ROW_FIELDS = [
 ] as const
 
 /** `metadata` without the named `tanstack` fields. Undefined when nothing is left. */
-export function withoutTanstackFields(
+function withoutTanstackFields(
   metadata: NonNullable<UIMessage['metadata']>,
   fields: ReadonlyArray<keyof TanStackMessageMetadata>,
 ): UIMessage['metadata'] {
@@ -1630,6 +1633,27 @@ export function normalizeToUIMessage(
       createdAt: coerceCreatedAt(message.createdAt) ?? new Date(),
     }
   }
+}
+
+/**
+ * The id of an assistant message that no text or tool-call parent names: the
+ * id of its first reasoning message or tool call, or `-2`, `-3`, … after it
+ * when a message already has that id (an adapter can reuse its ids). The
+ * id of a redacted block loses its `redacted_thinking-` prefix: on the wire
+ * that prefix marks each reasoning id built from the message id as redacted.
+ * StreamProcessor and chat() both name such a message this way, so the
+ * reload keeps the live id.
+ */
+export function freeMessageId(
+  firstId: string,
+  isTaken: (id: string) => boolean,
+): string {
+  const base = isRedactedThinkingId(firstId)
+    ? firstId.slice(REDACTED_THINKING_ID_PREFIX.length)
+    : firstId
+  let id = base
+  for (let n = 2; isTaken(id); n++) id = `${base}-${n}`
+  return id
 }
 
 /**
