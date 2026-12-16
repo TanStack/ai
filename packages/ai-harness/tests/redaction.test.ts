@@ -416,10 +416,12 @@ describe('the edges of a session', () => {
       user: { id: 'cid' },
       secrets: FROM_STRANGER,
     })
+    // Attach the handler now. The open can reject before setup ends.
+    const refused = expect(second).rejects.toBeInstanceOf(AccessDeniedError)
     await new Promise((resolve) => setTimeout(resolve, 0))
     hold.open()
     await first
-    await expect(second).rejects.toBeInstanceOf(AccessDeniedError)
+    await refused
 
     const stored = JSON.stringify(
       await persistence.stores.log.read({ logId: LOG }),
