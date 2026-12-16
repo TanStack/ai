@@ -3844,6 +3844,8 @@ export class ChatClient<
   clear(): void {
     // Invalidate deferred continuations queued before this clear.
     this.continuationGeneration++
+    this.clientToolAbortController.abort()
+    this.clientToolAbortController = new AbortController()
     const hadLocalStream = this.abortController !== null
     this.clearedStreamTracker.snapshotClear({
       messages: this.processor.getMessages(),

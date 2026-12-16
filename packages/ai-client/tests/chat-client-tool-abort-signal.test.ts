@@ -159,4 +159,19 @@ describe('client tool abortSignal', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(connects).toBe(2)
   })
+
+  it('aborts in-flight client tools and gives later tools a fresh signal on clear()', async () => {
+    const { client, signals } = setup()
+    void client.sendMessage('go')
+    await vi.waitFor(() => expect(signals).toHaveLength(1))
+    expect(signals[0]?.aborted).toBe(false)
+
+    client.clear()
+    expect(signals[0]?.aborted).toBe(true)
+
+    void client.sendMessage('after-clear')
+    await vi.waitFor(() => expect(signals).toHaveLength(2))
+    expect(signals[1]?.aborted).toBe(false)
+    client.stop()
+  })
 })
