@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpOAuthPending, McpTokenSet } from '../src/oauth-redirect'
 
 type RedirectAuthProvider = {
+  state: () => string
   redirectToAuthorization: (url: URL) => void
   saveCodeVerifier: (value: string) => void
   saveClientInformation: (info: { client_id: string }) => void
@@ -33,8 +34,10 @@ function memoryStore() {
     savePending: async (value: McpOAuthPending) => {
       pending = value
     },
-    clearPending: async () => {
+    consumePending: async (state: string) => {
+      if (!pending || pending.state !== state) return false
       pending = undefined
+      return true
     },
     get pending() {
       return pending
@@ -57,9 +60,9 @@ describe('createMCPClientWithOAuthRedirect redirect', () => {
         const provider = opts.transport.authProvider
         provider.saveClientInformation({ client_id: 'client-1' })
         provider.saveCodeVerifier('pkce-verifier')
-        provider.redirectToAuthorization(
-          new URL('https://as.example/authorize?client_id=client-1'),
-        )
+        const url = new URL('https://as.example/authorize?client_id=client-1')
+        url.searchParams.set('state', provider.state())
+        provider.redirectToAuthorization(url)
         throw new Error('authorization redirect')
       },
     )
@@ -70,14 +73,16 @@ describe('createMCPClientWithOAuthRedirect redirect', () => {
       tokenStore,
     })
 
-    expect(result).toEqual({
-      status: 'redirect',
-      authorizationUrl: 'https://as.example/authorize?client_id=client-1',
-    })
+    if (result.status !== 'redirect') throw new Error('Expected a redirect')
+    const state = new URL(result.authorizationUrl).searchParams.get('state')
+    expect(state).toMatch(/^[a-f0-9]{64}$/)
     expect(tokenStore.pending).toEqual({
       codeVerifier: 'pkce-verifier',
       client: { clientId: 'client-1' },
+      state,
+      expiresAt: expect.any(Number),
     })
+    expect(tokenStore.pending?.expiresAt).toBeGreaterThan(Date.now())
   })
 
   it('rethrows the connect error when no authorization URL was captured', async () => {

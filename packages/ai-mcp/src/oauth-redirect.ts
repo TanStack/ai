@@ -21,9 +21,40 @@ export type McpTokenSet = {
   }
 }
 
-/** PKCE + client registration saved between redirect and callback. */
+const PENDING_TTL_MS = 10 * 60 * 1000
+const STATE_PATTERN = /^[a-f0-9]{64}$/
+
+function createOAuthState(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+async function matchesOAuthState(
+  expected: string,
+  received: string,
+): Promise<boolean> {
+  // Use native MAC verification for the constant-time comparison.
+  const key = await crypto.subtle.generateKey(
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify'],
+  )
+  const encoder = new TextEncoder()
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    encoder.encode(expected),
+  )
+  return crypto.subtle.verify('HMAC', key, signature, encoder.encode(received))
+}
+
+/** OAuth transaction saved between redirect and callback. */
 export type McpOAuthPending = {
   codeVerifier: string
+  /** Older records may omit these fields and require a new redirect. */
+  state?: string
+  expiresAt?: number
   client?: {
     clientId: string
     clientSecret?: string
@@ -40,6 +71,9 @@ export type McpTokenStore = {
   /** Optional but required for a multi-request redirect flow. */
   loadPending?: () => Promise<McpOAuthPending | undefined>
   savePending?: (pending: McpOAuthPending) => Promise<void>
+  /** Atomically remove the pending record if its state matches. */
+  consumePending?: (state: string) => Promise<boolean>
+  /** Remove the pending record when cancelling a redirect. */
   clearPending?: () => Promise<void>
 }
 
@@ -82,9 +116,11 @@ async function tokenStoreProvider(
     tokenStore: McpTokenStore
     /** When true, `tokens()` returns saved credentials (reconnect path). */
     useSavedTokens: boolean
+    pending?: McpOAuthPending
   },
   hooks: {
     onRedirect?: (url: URL) => void
+    state?: () => string
   },
 ): Promise<OAuthClientProvider> {
   let client: StoredOAuthClientInformation | undefined
@@ -97,7 +133,8 @@ async function tokenStoreProvider(
   // Reconnect with saved tokens must ignore leftover PKCE pending data so a
   // later refresh does not mix the old access token with a different client_id.
   if (!options.useSavedTokens) {
-    const pending = await options.tokenStore.loadPending?.()
+    const pending =
+      options.pending ?? (await options.tokenStore.loadPending?.())
     if (pending?.codeVerifier) verifier = pending.codeVerifier
     if (pending?.discovery) discovery = pending.discovery
     if (pending?.client) {
@@ -108,6 +145,7 @@ async function tokenStoreProvider(
     get redirectUrl() {
       return options.redirectUri
     },
+    state: hooks.state,
     get clientMetadata() {
       return {
         client_name: options.clientName,
@@ -120,7 +158,7 @@ async function tokenStoreProvider(
     },
     clientInformation: async () => {
       if (client) return client
-      if (!options.useSavedTokens) {
+      if (!options.useSavedTokens && !options.pending) {
         const pendingNow = await options.tokenStore.loadPending?.()
         if (pendingNow?.client) {
           client = storedClientFromPending(pendingNow.client)
@@ -195,7 +233,6 @@ async function tokenStoreProvider(
           ...(stampedIssuer ? { issuer: stampedIssuer } : {}),
         },
       })
-      await options.tokenStore.clearPending?.()
       allowStoredTokens = true
     },
     invalidateCredentials: async () => {
@@ -224,10 +261,15 @@ async function tokenStoreProvider(
 async function persistPending(
   tokenStore: McpTokenStore,
   provider: OAuthClientProvider,
+  state: string,
 ): Promise<void> {
-  if (!tokenStore.savePending) {
+  if (
+    !tokenStore.loadPending ||
+    !tokenStore.savePending ||
+    !tokenStore.consumePending
+  ) {
     throw new Error(
-      'tokenStore.savePending is required for the OAuth redirect flow across requests',
+      'MCP OAuth redirects require loadPending, savePending, and consumePending',
     )
   }
   const verifier =
@@ -236,6 +278,8 @@ async function persistPending(
   const discovery = await provider.discoveryState?.()
   await tokenStore.savePending({
     codeVerifier: typeof verifier === 'string' ? verifier : await verifier,
+    state,
+    expiresAt: Date.now() + PENDING_TTL_MS,
     ...(information
       ? {
           client: {
@@ -257,16 +301,18 @@ async function persistPending(
  * - When tokens are already in `tokenStore`, returns `{ status: 'connected' }`.
  * - If those tokens are rejected and consent is required, returns a redirect.
  * - Otherwise returns `{ status: 'redirect', authorizationUrl }` — send the
- *   user there, then call {@link finishMCPOAuthRedirect} with the `code`.
+ *   user there, then call {@link finishMCPOAuthRedirect} with the callback query.
  *
  * For a redirect that spans HTTP requests, `tokenStore` must implement
- * `loadPending` / `savePending` / `clearPending`.
+ * `loadPending` / `savePending` / `consumePending`. Scope pending data to
+ * the browser session that starts the redirect.
  */
 export async function createMCPClientWithOAuthRedirect(
   options: CreateMCPClientWithOAuthRedirectOptions,
 ): Promise<MCPClientWithOAuthResult> {
   const saved = await options.tokenStore.load()
   let authorizationUrl: string | undefined
+  let state: string | undefined
   const provider = await tokenStoreProvider(
     {
       redirectUri: options.callbackUrl,
@@ -276,6 +322,7 @@ export async function createMCPClientWithOAuthRedirect(
       useSavedTokens: Boolean(saved?.accessToken),
     },
     {
+      state: () => (state ??= createOAuthState()),
       onRedirect: (url) => {
         authorizationUrl = url.href
       },
@@ -298,7 +345,8 @@ export async function createMCPClientWithOAuthRedirect(
     // (offline server, bad URL, …) must stay visible.
     if (!authorizationUrl) throw error
   }
-  await persistPending(options.tokenStore, provider)
+  if (!state) throw new Error('MCP OAuth redirect is missing state')
+  await persistPending(options.tokenStore, provider, state)
   return { status: 'redirect', authorizationUrl }
 }
 
@@ -307,33 +355,67 @@ export async function createMCPClientWithOAuthRedirect(
  * MCP client. Call this from your callback route.
  *
  * Prefer `callbackParams` (the full callback query) when the authorization
- * server may send `iss`. `code` + optional `iss` also works.
+ * server may send `iss`. `code` + `state` + optional `iss` also works.
  */
 export async function finishMCPOAuthRedirect(
   options: CreateMCPClientWithOAuthRedirectOptions &
     (
-      | { callbackParams: URLSearchParams; code?: never; iss?: never }
-      | { code: string; iss?: string; callbackParams?: never }
+      | {
+          callbackParams: URLSearchParams
+          code?: never
+          state?: never
+          iss?: never
+        }
+      | { code: string; state: string; iss?: string; callbackParams?: never }
     ),
 ): Promise<MCPClient> {
+  const { tokenStore } = options
+  const callbackParams = options.callbackParams
+    ? new URLSearchParams(options.callbackParams)
+    : undefined
+  const states = callbackParams?.getAll('state') ?? [options.state]
+  const [state] = states
+  const code = callbackParams ? callbackParams.get('code') : options.code
+  if (!code || states.length !== 1 || !state || !STATE_PATTERN.test(state)) {
+    throw new Error('MCP OAuth callback requires a code and a valid state')
+  }
+
+  const serverUrl = new URL(options.url)
+  const pending = await tokenStore.loadPending?.()
+  if (
+    !pending?.codeVerifier ||
+    !pending.state ||
+    !STATE_PATTERN.test(pending.state) ||
+    typeof pending.expiresAt !== 'number' ||
+    !Number.isFinite(pending.expiresAt) ||
+    !(await matchesOAuthState(pending.state, state)) ||
+    pending.expiresAt <= Date.now() ||
+    !(await tokenStore.consumePending?.(pending.state))
+  ) {
+    throw new Error(
+      'MCP OAuth state is invalid or expired. Start a new authorization.',
+    )
+  }
+
   const provider = await tokenStoreProvider(
     {
       redirectUri: options.callbackUrl,
       clientName: options.clientName ?? 'TanStack AI',
       scopes: options.scopes,
-      tokenStore: options.tokenStore,
+      tokenStore,
       useSavedTokens: false,
+      pending,
     },
     {},
   )
-  const transport = new StreamableHTTPClientTransport(new URL(options.url), {
+  const transport = new StreamableHTTPClientTransport(serverUrl, {
     authProvider: provider,
     fetch: options.fetch,
   })
-  if ('callbackParams' in options && options.callbackParams) {
-    await transport.finishAuth(options.callbackParams)
+  if (callbackParams) {
+    await transport.finishAuth(callbackParams)
   } else {
-    await transport.finishAuth(options.code, options.iss)
+    await transport.finishAuth(code, options.iss)
   }
   return createMCPClient({
     ...options.client,
@@ -366,12 +448,19 @@ export function createUserMcpTokenStore(options: {
       pending: McpOAuthPending,
     ) => Promise<void>
     deletePending?: (userId: string, serverId: string) => Promise<void>
+    /** Delete only the record with this state, in one atomic operation. */
+    consumePending?: (
+      userId: string,
+      serverId: string,
+      state: string,
+    ) => Promise<boolean>
   }
 }): McpTokenStore {
   const { userId, serverId, backend } = options
   const getPending = backend.getPending?.bind(backend)
   const setPending = backend.setPending?.bind(backend)
   const deletePending = backend.deletePending?.bind(backend)
+  const consumePending = backend.consumePending?.bind(backend)
   return {
     load: () => backend.get(userId, serverId),
     save: (tokens) => backend.set(userId, serverId, tokens),
@@ -382,6 +471,9 @@ export function createUserMcpTokenStore(options: {
       : undefined,
     clearPending: deletePending
       ? () => deletePending(userId, serverId)
+      : undefined,
+    consumePending: consumePending
+      ? (state) => consumePending(userId, serverId, state)
       : undefined,
   }
 }
