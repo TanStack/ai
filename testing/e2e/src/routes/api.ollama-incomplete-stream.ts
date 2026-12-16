@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { createFileRoute } from '@tanstack/react-router'
-import { chat } from '@tanstack/ai'
+import { chat, getChunkRunId } from '@tanstack/ai'
 import { createOllamaChat } from '@tanstack/ai-ollama'
 
 /**
@@ -35,6 +35,8 @@ export const Route = createFileRoute('/api/ollama-incomplete-stream')({
           finishCount: 0,
           errorCount: 0,
           errorCode: '',
+          startedRunId: '',
+          errorRunId: '',
         }
         try {
           const adapter = createOllamaChat('mistral', {
@@ -60,7 +62,13 @@ export const Route = createFileRoute('/api/ollama-incomplete-stream')({
             if (event.type === 'TEXT_MESSAGE_CONTENT') {
               result.text += event.delta
             }
-            if (event.type === 'RUN_ERROR') result.errorCode = event.code ?? ''
+            if (event.type === 'RUN_STARTED') {
+              result.startedRunId = event.runId
+            }
+            if (event.type === 'RUN_ERROR') {
+              result.errorCode = event.code ?? ''
+              result.errorRunId = getChunkRunId(event) ?? ''
+            }
           }
         } catch {
           // The RUN_ERROR above already reported the failure.
