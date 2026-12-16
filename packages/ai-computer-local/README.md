@@ -68,7 +68,8 @@ export function forEditor(bundleId: string, processName: string) {
   return localComputer({
     controls: {
       mac: (apps) => apps.find((a) => a.frontmost && a.bundleId === bundleId),
-      windows: (apps) => apps.find((a) => a.frontmost && a.name === processName),
+      windows: (apps) =>
+        apps.find((a) => a.frontmost && a.name === processName),
     },
   })
 }
