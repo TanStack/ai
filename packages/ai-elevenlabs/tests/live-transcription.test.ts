@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
-import { fakeWebSocket } from '@tanstack/ai/testing'
+import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { elevenlabsLiveTranscription } from '../src'
-import type { LiveTranscriptionEvent } from '@tanstack/ai'
 
 describe('elevenlabsLiveTranscription', () => {
   it('mints a token, streams base64 chunks, and maps commits', async () => {
@@ -42,10 +41,7 @@ describe('elevenlabsLiveTranscription', () => {
       language_code: 'en',
     })
 
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
     // Small frames gather into one 250 ms message (2000 bytes of ulaw_8000).
     session.send(new Uint8Array(1999).fill(0xff))
     expect(socket.json()).toHaveLength(0)
@@ -74,7 +70,7 @@ describe('elevenlabsLiveTranscription', () => {
     })
     socket.receive({ message_type: 'committed_transcript', text: '' })
     await closing
-    await reading
+    await ended
     expect(
       events.map((e) => (e.type === 'error' ? e.error.message : e)),
     ).toEqual([
@@ -165,10 +161,7 @@ describe('elevenlabsLiveTranscription', () => {
     const socket = ws.sockets[0]!
     socket.open()
     const session = await opening
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
 
     session.send(new Uint8Array(100))
     const closing = session.close()
@@ -178,7 +171,7 @@ describe('elevenlabsLiveTranscription', () => {
     socket.receive({ message_type: 'partial_transcript', text: 'B' })
     socket.receive({ message_type: 'committed_transcript', text: 'B.' })
     await closing
-    await reading
+    await ended
     expect(events.filter((e) => e.type === 'final')).toEqual([
       { type: 'final', text: 'A.' },
       { type: 'final', text: 'B.' },

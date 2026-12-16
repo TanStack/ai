@@ -730,23 +730,20 @@ export async function handleCall(twilio: WebSocket) {
     audio: { encoding: 'mulaw', sampleRate: 8000 }, // a Twilio call
     language: 'en',
   })
+  // Add handlers BEFORE sending audio: an event with no handler is dropped.
+  // 'interim' { text }  can still change (captions, barge-in)
+  // 'final'   { text }  stable text for one segment
+  // 'turn-end'          speaker finished; hand the turn to chat()
+  // 'error'   { error } errors are events, not throws
+  // 'end'               fires once when the session ends
+  session.on('final', (event) => console.log(event.text))
   for (const payload of early) session.send(payload)
   if (callEnded) await session.close() // the call ended while it opened
-
-  for await (const event of session) {
-    // { type: 'interim', text }  can still change (captions, barge-in)
-    // { type: 'final', text }    stable text for one segment
-    // { type: 'turn-end' }       speaker finished; hand the turn to chat()
-    // { type: 'error', error }   errors are events, not throws
-    if (event.type === 'final') console.log(event.text)
-  }
 }
 ```
 
-Callback style, same events: `session.on('final', (event) => ...)` returns an
-unsubscribe function; `session.on('end', () => ...)` fires once when the
-session ends. While only `on()` handlers listen and nothing iterates, events
-are not buffered, so start any `for await` loop before events arrive.
+`on(type, handler)` returns an unsubscribe function. There is no async
+iterator; do not write `for await (const event of session)`.
 
 Adapters (each declares `audioInputs`; anything else is converted to
 linear16 PCM automatically, including G.711 decode and resampling):
@@ -771,7 +768,8 @@ linear16 PCM automatically, including G.711 decode and resampling):
 - Custom adapters implement `LiveTranscriptionAdapter` (`kind: 'liveTranscription'`,
   `audioInputs`, `connect({ emit, end })`). `openLiveSocket` from
   `@tanstack/ai/adapter-internals` handles the WebSocket; `fakeWebSocket()` from
-  `@tanstack/ai/testing` tests it offline.
+  `@tanstack/ai/testing` tests it offline, and `recordEvents(session)` collects
+  its events.
 
 ### 6. Video Generation (async polling)
 

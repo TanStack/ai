@@ -119,8 +119,6 @@ const session = await transcriptionSession({
 })
 ```
 
-A `break` out of the `for await` loop also closes the session.
-
 After `close()` starts, `send()` drops the audio.
 
 Two options set how long `close()` waits:
@@ -178,7 +176,7 @@ To test an adapter with no network, pass the `WebSocket` from `fakeWebSocket()` 
 
 ```typescript
 import { transcriptionSession } from '@tanstack/ai'
-import { fakeWebSocket } from '@tanstack/ai/testing'
+import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { deepgramLiveTranscription } from '@tanstack/ai-deepgram'
 
 const ws = fakeWebSocket()
@@ -188,6 +186,7 @@ const opening = transcriptionSession({
 })
 ws.sockets[0]?.open()
 const session = await opening
+const { events } = recordEvents(session)
 ws.sockets[0]?.receive({
   type: 'Results',
   is_final: true,
@@ -195,4 +194,4 @@ ws.sockets[0]?.receive({
 })
 ```
 
-The session now yields `{ type: 'final', text: 'hello' }`.
+`events` now holds `{ type: 'final', text: 'hello' }`. `recordEvents()` adds a handler for each event type, and its `ended` promise resolves when the session ends.

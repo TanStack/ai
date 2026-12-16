@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
-import { fakeWebSocket } from '@tanstack/ai/testing'
+import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { geminiLiveTranscription } from '../src'
-import type { LiveTranscriptionEvent } from '@tanstack/ai'
 
 describe('geminiLiveTranscription', () => {
   it('sends setup, converts μ-law to 16 kHz PCM, and maps transcriptions', async () => {
@@ -28,10 +27,7 @@ describe('geminiLiveTranscription', () => {
     socket.receive({ setupComplete: {} })
     const session = await opening
 
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
     session.send(new Uint8Array(80).fill(0xff)) // 10 ms of μ-law silence
     const chunk = socket.json()[1] as {
       realtimeInput: { audio: { data: string; mimeType: string } }
@@ -47,7 +43,7 @@ describe('geminiLiveTranscription', () => {
       serverContent: { inputTranscription: { text: 'Hello.' } },
     })
     await session.close()
-    await reading
+    await ended
     expect(events).toEqual([
       { type: 'interim', text: 'Hel' },
       { type: 'final', text: 'Hello.' },
@@ -92,10 +88,7 @@ describe('geminiLiveTranscription', () => {
     socket.open()
     socket.receive({ setupComplete: {} })
     const session = await opening
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
 
     session.send(new Uint8Array(320))
     const closing = session.close()
@@ -105,7 +98,7 @@ describe('geminiLiveTranscription', () => {
     })
     socket.receive({ serverContent: { inputTranscription: { text: 'Hi.' } } })
     await closing
-    await reading
+    await ended
     expect(events).toEqual([
       { type: 'final', text: 'Hi.' },
       { type: 'turn-end' },
@@ -126,10 +119,7 @@ describe('geminiLiveTranscription', () => {
     socket.open()
     socket.receive({ setupComplete: {} })
     const session = await opening
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
     const final = (text: string) => ({
       serverContent: { inputTranscription: { text } },
     })
@@ -144,7 +134,7 @@ describe('geminiLiveTranscription', () => {
     })
     socket.receive(final('Two.'))
     await closing
-    await reading
+    await ended
     expect(events.filter((e) => e.type === 'final')).toEqual([
       { type: 'final', text: 'One.' },
       { type: 'final', text: 'Two.' },

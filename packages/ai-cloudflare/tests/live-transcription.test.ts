@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
-import { fakeWebSocket } from '@tanstack/ai/testing'
+import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { cloudflareLiveTranscription } from '../src'
 import type { Ai } from '@cloudflare/workers-types'
-import type { LiveTranscriptionEvent } from '@tanstack/ai'
 
 describe('cloudflareLiveTranscription', () => {
   it('runs Nova-3 over the binding socket with Deepgram parameters', async () => {
@@ -44,10 +43,7 @@ describe('cloudflareLiveTranscription', () => {
     ])
 
     const socket = ws.sockets[0]!
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
     session.send(new Uint8Array([1, 2]))
     expect(socket.sent[0]).toEqual(new Uint8Array([1, 2]))
     socket.receive({
@@ -60,7 +56,7 @@ describe('cloudflareLiveTranscription', () => {
     expect(socket.json()).toEqual([{ type: 'CloseStream' }])
     socket.serverClose(1000)
     await closing
-    await reading
+    await ended
     expect(events).toEqual([
       { type: 'final', text: 'hello' },
       { type: 'turn-end' },

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
-import { fakeWebSocket } from '@tanstack/ai/testing'
+import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { openaiLiveTranscription } from '../src'
-import type { LiveTranscriptionEvent } from '@tanstack/ai'
 
 const completed = (id: string, transcript: string) => ({
   type: 'conversation.item.input_audio_transcription.completed',
@@ -50,10 +49,7 @@ describe('openaiLiveTranscription', () => {
     socket.receive({ type: 'session.updated' })
     const session = await opening
 
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
     session.send(new Uint8Array([0xff, 0x7f]))
     expect(socket.json()[1]).toEqual({
       type: 'input_audio_buffer.append',
@@ -76,7 +72,7 @@ describe('openaiLiveTranscription', () => {
     })
     socket.receive({ type: 'error', error: { message: 'bad event' } })
     await session.close() // nothing pending: closes without waiting
-    await reading
+    await ended
     expect(
       events.map((e) => (e.type === 'error' ? e.error.message : e)),
     ).toEqual([
@@ -101,10 +97,7 @@ describe('openaiLiveTranscription', () => {
     socket.open()
     socket.receive({ type: 'session.updated' })
     const session = await opening
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
 
     session.send(new Uint8Array([0xff]))
     socket.receive({ type: 'input_audio_buffer.committed', item_id: 'a' })
@@ -114,7 +107,7 @@ describe('openaiLiveTranscription', () => {
     socket.receive(empty)
     socket.receive(completed('a', 'Last words.'))
     await closing
-    await reading
+    await ended
     expect(events).toEqual([
       { type: 'final', text: 'Last words.' },
       { type: 'turn-end' },
@@ -134,10 +127,7 @@ describe('openaiLiveTranscription', () => {
     socket.open()
     socket.receive({ type: 'session.updated' })
     const session = await opening
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
 
     session.send(new Uint8Array([0xff]))
     socket.receive({ type: 'input_audio_buffer.committed', item_id: 'a' })
@@ -150,7 +140,7 @@ describe('openaiLiveTranscription', () => {
     socket.receive(empty) // the second commit
     socket.receive(completed('b', 'Second.'))
     await closing
-    await reading
+    await ended
     expect(events.filter((e) => e.type === 'final')).toEqual([
       { type: 'final', text: 'First.' },
       { type: 'final', text: 'Second.' },
@@ -170,10 +160,7 @@ describe('openaiLiveTranscription', () => {
     socket.open()
     socket.receive({ type: 'session.updated' })
     const session = await opening
-    const events: Array<LiveTranscriptionEvent> = []
-    const reading = (async () => {
-      for await (const e of session) events.push(e)
-    })()
+    const { events, ended } = recordEvents(session)
 
     session.send(new Uint8Array([0xff]))
     const closing = session.close()
@@ -190,7 +177,7 @@ describe('openaiLiveTranscription', () => {
     socket.receive(empty) // the second commit
     socket.receive(completed('y', 'Last.'))
     await closing
-    await reading
+    await ended
     expect(events.filter((e) => e.type === 'final')).toEqual([
       { type: 'final', text: 'First.' },
       { type: 'final', text: 'Last.' },

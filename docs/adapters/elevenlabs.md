@@ -227,9 +227,7 @@ const session = await transcriptionSession({
   audio: { encoding: 'mulaw', sampleRate: 8000 },
 })
 
-for await (const event of session) {
-  if (event.type === 'final') console.log(event.text)
-}
+session.on('final', (event) => console.log(event.text))
 ```
 
 Scribe realtime takes PCM at 8 to 48 kHz and μ-law at 8 kHz. It commits text when the speaker pauses, and each commit is a `turn-end`.

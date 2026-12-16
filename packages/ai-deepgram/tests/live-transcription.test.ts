@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
-import { fakeWebSocket } from '@tanstack/ai/testing'
+import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { deepgramLiveTranscription } from '../src'
-import type { LiveTranscriptionEvent } from '@tanstack/ai'
 
 async function open(model: 'nova-3' | 'flux-general-en') {
   const ws = fakeWebSocket()
@@ -18,11 +17,8 @@ async function open(model: 'nova-3' | 'flux-general-en') {
   const socket = ws.sockets[0]!
   socket.open()
   const session = await opening
-  const events: Array<LiveTranscriptionEvent> = []
-  const reading = (async () => {
-    for await (const e of session) events.push(e)
-  })()
-  return { socket, session, events, reading }
+  const { events, ended } = recordEvents(session)
+  return { socket, session, events, ended }
 }
 
 const results = (
@@ -38,7 +34,7 @@ const results = (
 
 describe('deepgramLiveTranscription', () => {
   it('streams Nova-3 μ-law audio and maps results', async () => {
-    const { socket, session, events, reading } = await open('nova-3')
+    const { socket, session, events, ended } = await open('nova-3')
     const url = new URL(socket.url)
     expect(url.pathname).toBe('/v1/listen')
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
@@ -63,7 +59,7 @@ describe('deepgramLiveTranscription', () => {
     expect(socket.json()).toEqual([{ type: 'CloseStream' }])
     socket.serverClose(1000)
     await closing
-    await reading
+    await ended
     expect(events).toEqual([
       { type: 'interim', text: 'hel' },
       { type: 'final', text: 'hello there' },
@@ -72,7 +68,7 @@ describe('deepgramLiveTranscription', () => {
   })
 
   it('maps Flux turn events', async () => {
-    const { socket, session, events, reading } = await open('flux-general-en')
+    const { socket, session, events, ended } = await open('flux-general-en')
     expect(new URL(socket.url).pathname).toBe('/v2/listen')
     socket.receive({ type: 'TurnInfo', event: 'StartOfTurn', transcript: 'I' })
     socket.receive({ type: 'TurnInfo', event: 'Update', transcript: 'I want' })
@@ -84,7 +80,7 @@ describe('deepgramLiveTranscription', () => {
     socket.receive({ type: 'Error', description: 'bad audio' })
     socket.serverClose(1011, 'internal')
     await session.close()
-    await reading
+    await ended
     expect(events.slice(0, 4)).toEqual([
       { type: 'interim', text: 'I' },
       { type: 'interim', text: 'I want' },
