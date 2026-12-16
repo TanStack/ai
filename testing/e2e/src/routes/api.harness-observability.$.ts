@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createFileRoute } from '@tanstack/react-router'
 import { EventType, defineAgent } from '@tanstack/ai'
+import { otelMiddleware } from '@tanstack/ai/middlewares/otel'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createHarnessHost, defineHarness, logIdOf } from '@tanstack/ai-harness'
 import { createHarnessHandler } from '@tanstack/ai-harness/server'
@@ -8,9 +10,11 @@ import {
   memoryLogStore,
   memoryPersistence,
 } from '@tanstack/ai-persistence'
-import { trace } from '@opentelemetry/api'
+import { ROOT_CONTEXT, context as otelContext, trace } from '@opentelemetry/api'
 import type {
   AttributeValue,
+  Context,
+  ContextManager,
   Span,
   SpanContext,
   SpanOptions,
@@ -156,6 +160,27 @@ interface RecordedSpan {
   span: Span
 }
 
+function createAlsContextManager(): ContextManager {
+  const storage = new AsyncLocalStorage<Context>()
+  return {
+    active: () => storage.getStore() ?? ROOT_CONTEXT,
+    with: <A extends Array<unknown>, F extends (...args: A) => ReturnType<F>>(
+      ctx: Context,
+      fn: F,
+      thisArg?: ThisParameterType<F>,
+      ...args: A
+    ): ReturnType<F> => storage.run(ctx, () => fn.apply(thisArg, args)),
+    bind: <T>(_ctx: Context, target: T): T => target,
+    enable() {
+      return this
+    },
+    disable() {
+      storage.disable()
+      return this
+    },
+  }
+}
+
 /**
  * A tracer that records every span, and reads the parent from the context,
  * as the fake tracer of `tracing.test.ts` does. `reports` keeps what
@@ -166,7 +191,7 @@ function fakeObservability() {
   const reports: Array<OperationReport> = []
   const tracer: Tracer = {
     startSpan: (name, options = {}, context) => {
-      const parentSpan = context && trace.getSpan(context)
+      const parentSpan = trace.getSpan(context ?? otelContext.active())
       const spanContext: SpanContext = {
         traceId: 'a'.repeat(32),
         spanId: (spans.length + 1).toString(16).padStart(16, '0'),
@@ -214,9 +239,11 @@ function fakeObservability() {
     read: () => ({
       spans: spans.map((item) => ({
         name: item.name,
+        kind: item.options.kind ?? null,
         attributes: item.attributes,
         links: item.options.links ?? null,
         hasParent: item.parent !== undefined,
+        parentName: item.parent?.name ?? null,
         ended: item.ended,
       })),
       reports,
@@ -396,12 +423,39 @@ async function tracing(
   }
 }
 
+async function otelContextScenario(threadId: string): Promise<Setup> {
+  const obs = fakeObservability()
+  const { adapter } = scriptedModel(['Nested under operation.'])
+  const harness = defineHarness({
+    name: NAME,
+    adapter,
+    middleware: [otelMiddleware({ tracer: obs.observability.tracer })],
+  })
+  const host = createHarnessHost({
+    persistence: memoryPersistence(),
+    observability: obs.observability,
+  })
+  const session = await host.open(harness, { threadId })
+  otelContext.setGlobalContextManager(createAlsContextManager())
+  try {
+    await session.send('[harness-observability] otel-context')
+  } finally {
+    otelContext.disable()
+  }
+  return {
+    handler: createHarnessHandler({ host, harness, openAccess: true }),
+    report: async () => obs.read(),
+    hosts: [host],
+  }
+}
+
 const scenarios = {
   wire: (threadId: string) => wire(threadId),
   gap: (threadId: string) => gap(threadId),
   tree: (threadId: string) => tree(threadId),
   lifecycle,
   tracing,
+  otelContext: (threadId: string) => otelContextScenario(threadId),
 }
 
 type Scenario = keyof typeof scenarios

@@ -2003,6 +2003,166 @@ export abstract class SessionAgents<
       await this.indexAgent(operation, child)
     }
 
+    const { text, result, failure, isSuspended, interrupts } =
+      await this.inOperation(operation.id, () =>
+        this.executeAgentBody({
+          operation,
+          chain,
+          start,
+          agent,
+          checkedInput,
+          child,
+        }),
+      )
+    stopTimer()
+
+    // The run stopped for outside input: it waits, and does not end.
+    const isWaiting =
+      isSuspended &&
+      failure === undefined &&
+      interrupts.length > 0 &&
+      !operation.abortController.signal.aborted &&
+      !this.logFailure
+    if (isWaiting) {
+      await this.suspendAgent({
+        operation,
+        chain,
+        inputId,
+        subagentRunId: child.subagentRunId,
+        interrupts,
+      })
+      return
+    }
+
+    const value = result !== undefined ? result : text
+    // The run record and the log keep how the agent ended, so recovery
+    // leaves it alone. After a log failure, another host owns the thread and
+    // decides how the run ended, so this host writes neither. The result is
+    // in the `harness.agent.result` record only, so `agentResult` has it
+    // after a restart.
+    const end = async (
+      run: Pick<RunRecord, 'status'> & Partial<Pick<RunRecord, 'error'>>,
+      settlement: SettlementOutcome,
+      ended: Omit<AgentResultRecord, 'inputId'>,
+    ) => {
+      if (this.logFailure) return
+      // The model use of the run and of the runs below it.
+      const used = this.writer.state.runUsage.get(operation.id)
+      await runs.update(operation.id, {
+        ...run,
+        finishedAt: Date.now(),
+        ...(used
+          ? {
+              usage: {
+                promptTokens: used.promptTokens,
+                completionTokens: used.completionTokens,
+                totalTokens: used.totalTokens,
+              },
+            }
+          : {}),
+      })
+      await this.endAgentSteps(inputId)
+      // A refused append stops the session. The operation still ends. The
+      // steers that joined the run settle with it, in one append.
+      const joined = this.joinedInputs(operation.id, inputId)
+      await this.settleWith(
+        [inputId, ...joined].map((id) => ({
+          inputId: id,
+          operationId: operation.id,
+          ...settlement,
+        })),
+        [agentResultRecord(operation.id, { inputId, ...ended })],
+      ).catch((error: unknown) => this.warnSession('harness:agents', error))
+    }
+    // The run settled already: a note that fails must not leave it open.
+    const note = (ended: 'finished' | 'failed', result: unknown) =>
+      this.noteAgentEnd(name, ended, result, options, user).catch(
+        (error: unknown) => this.warnSession('harness:agents', error),
+      )
+    // A recoverable close: the run stops as on a crash, and the next host
+    // runs it again.
+    if (operation.abortController.signal.reason === SHUTDOWN_REASON) {
+      this.giveBack(operation)
+      return
+    }
+    // A budget or a time limit stops the run: it fails with a code.
+    const limited = limitFailure(operation.abortController.signal.reason)
+    const error =
+      limited ?? (failure !== undefined ? { message: failure } : undefined)
+    try {
+      if (operation.abortController.signal.aborted && !limited) {
+        operation.publish({
+          type: EventType.RUN_FINISHED,
+          runId: operation.id,
+          threadId: this.threadId,
+          outcome: { type: 'cancelled' },
+          timestamp: Date.now(),
+        } as StreamChunk)
+        await end(
+          { status: 'aborted' },
+          { outcome: 'aborted' },
+          { status: 'cancelled' },
+        )
+        operation.fail('cancelled', new Error('Cancelled.'))
+      } else if (error) {
+        operation.publish({
+          type: EventType.RUN_ERROR,
+          message: error.message,
+          ...(limited ? { code: limited.code } : {}),
+          timestamp: Date.now(),
+        })
+        await end(
+          { status: 'failed', error },
+          { outcome: 'failed', error },
+          { status: 'failed', error },
+        )
+        await note('failed', error.message)
+        operation.fail(
+          'failed',
+          Object.assign(new Error(error.message), limited ?? {}),
+        )
+      } else {
+        operation.publish({
+          type: EventType.RUN_FINISHED,
+          runId: operation.id,
+          threadId: this.threadId,
+          result: value,
+          timestamp: Date.now(),
+        } as StreamChunk)
+        await end(
+          { status: 'completed' },
+          { outcome: 'completed' },
+          { status: 'completed', result: value },
+        )
+        await note('finished', value)
+        operation.finish('completed', value)
+      }
+    } finally {
+      // The finished event goes out as the run settles, so the listeners of
+      // the run still get it. A run that a store write failed gets it from
+      // failOperation.
+      if (operation.isSettled()) this.publishFinished(operation)
+    }
+  }
+
+  private async executeAgentBody({
+    operation,
+    chain,
+    start,
+    agent,
+    checkedInput,
+    child,
+  }: {
+    operation: AgentRunImpl
+    chain: AgentChain
+    start: AgentRunStart
+    agent: AnyAgent
+    checkedInput: unknown
+    child: { subagentRunId: string; prompt?: string }
+  }) {
+    const { options } = chain
+    const { inputId, answers } = start
+    const { user } = chain.current
     let text = ''
     let result: unknown
     let failure: string | undefined
@@ -2157,135 +2317,7 @@ export abstract class SessionAgents<
         error instanceof Error ? error.message : String(error),
       )
     }
-    stopTimer()
-
-    // The run stopped for outside input: it waits, and does not end.
-    const isWaiting =
-      isSuspended &&
-      failure === undefined &&
-      sink.interrupts.length > 0 &&
-      !operation.abortController.signal.aborted &&
-      !this.logFailure
-    if (isWaiting) {
-      await this.suspendAgent({
-        operation,
-        chain,
-        inputId,
-        subagentRunId,
-        interrupts: sink.interrupts,
-      })
-      return
-    }
-
-    const value = result !== undefined ? result : text
-    // The run record and the log keep how the agent ended, so recovery
-    // leaves it alone. After a log failure, another host owns the thread and
-    // decides how the run ended, so this host writes neither. The result is
-    // in the `harness.agent.result` record only, so `agentResult` has it
-    // after a restart.
-    const end = async (
-      run: Pick<RunRecord, 'status'> & Partial<Pick<RunRecord, 'error'>>,
-      settlement: SettlementOutcome,
-      ended: Omit<AgentResultRecord, 'inputId'>,
-    ) => {
-      if (this.logFailure) return
-      // The model use of the run and of the runs below it.
-      const used = this.writer.state.runUsage.get(operation.id)
-      await runs.update(operation.id, {
-        ...run,
-        finishedAt: Date.now(),
-        ...(used
-          ? {
-              usage: {
-                promptTokens: used.promptTokens,
-                completionTokens: used.completionTokens,
-                totalTokens: used.totalTokens,
-              },
-            }
-          : {}),
-      })
-      await this.endAgentSteps(inputId)
-      // A refused append stops the session. The operation still ends. The
-      // steers that joined the run settle with it, in one append.
-      const joined = this.joinedInputs(operation.id, inputId)
-      await this.settleWith(
-        [inputId, ...joined].map((id) => ({
-          inputId: id,
-          operationId: operation.id,
-          ...settlement,
-        })),
-        [agentResultRecord(operation.id, { inputId, ...ended })],
-      ).catch((error: unknown) => this.warnSession('harness:agents', error))
-    }
-    // The run settled already: a note that fails must not leave it open.
-    const note = (ended: 'finished' | 'failed', result: unknown) =>
-      this.noteAgentEnd(name, ended, result, options, user).catch(
-        (error: unknown) => this.warnSession('harness:agents', error),
-      )
-    // A recoverable close: the run stops as on a crash, and the next host
-    // runs it again.
-    if (operation.abortController.signal.reason === SHUTDOWN_REASON) {
-      this.giveBack(operation)
-      return
-    }
-    // A budget or a time limit stops the run: it fails with a code.
-    const limited = limitFailure(operation.abortController.signal.reason)
-    const error =
-      limited ?? (failure !== undefined ? { message: failure } : undefined)
-    try {
-      if (operation.abortController.signal.aborted && !limited) {
-        operation.publish({
-          type: EventType.RUN_FINISHED,
-          runId: operation.id,
-          threadId: this.threadId,
-          outcome: { type: 'cancelled' },
-          timestamp: Date.now(),
-        } as StreamChunk)
-        await end(
-          { status: 'aborted' },
-          { outcome: 'aborted' },
-          { status: 'cancelled' },
-        )
-        operation.fail('cancelled', new Error('Cancelled.'))
-      } else if (error) {
-        operation.publish({
-          type: EventType.RUN_ERROR,
-          message: error.message,
-          ...(limited ? { code: limited.code } : {}),
-          timestamp: Date.now(),
-        })
-        await end(
-          { status: 'failed', error },
-          { outcome: 'failed', error },
-          { status: 'failed', error },
-        )
-        await note('failed', error.message)
-        operation.fail(
-          'failed',
-          Object.assign(new Error(error.message), limited ?? {}),
-        )
-      } else {
-        operation.publish({
-          type: EventType.RUN_FINISHED,
-          runId: operation.id,
-          threadId: this.threadId,
-          result: value,
-          timestamp: Date.now(),
-        } as StreamChunk)
-        await end(
-          { status: 'completed' },
-          { outcome: 'completed' },
-          { status: 'completed', result: value },
-        )
-        await note('finished', value)
-        operation.finish('completed', value)
-      }
-    } finally {
-      // The finished event goes out as the run settles, so the listeners of
-      // the run still get it. A run that a store write failed gets it from
-      // failOperation.
-      if (operation.isSettled()) this.publishFinished(operation)
-    }
+    return { text, result, failure, isSuspended, interrupts: sink.interrupts }
   }
 
   /**

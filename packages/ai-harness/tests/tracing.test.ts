@@ -1,18 +1,32 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventType, defineAgent } from '@tanstack/ai'
+import { otelMiddleware } from '@tanstack/ai/middlewares/otel'
 import {
   memoryLogState,
   memoryLogStore,
   memoryPersistence,
 } from '@tanstack/ai-persistence'
-import { createHarnessHost, defineHarness } from '../src'
+import {
+  createHarnessHost,
+  defineCommand,
+  defineHarness,
+  definePlugin,
+} from '../src'
 import { createHarnessClient } from '../src/client'
 import { noopTracer } from '../src/observability'
 import { createHarnessHandler } from '../src/server'
-import { trace } from '@opentelemetry/api'
+import {
+  ROOT_CONTEXT,
+  SpanKind,
+  context as otelContext,
+  trace,
+} from '@opentelemetry/api'
 import { after, fakeSpan, gate, mockAdapter, text } from './helpers'
 import type {
   AttributeValue,
+  Context,
+  ContextManager,
   Span,
   SpanContext,
   SpanOptions,
@@ -55,7 +69,7 @@ function fakeTracer() {
   const spans: Array<RecordedSpan> = []
   const tracer: Tracer = {
     startSpan: (name, options = {}, context) => {
-      const parentSpan = context && trace.getSpan(context)
+      const parentSpan = trace.getSpan(context ?? otelContext.active())
       const span = fakeSpan(
         {
           traceId: 'a'.repeat(32),
@@ -482,6 +496,294 @@ describe('without observability', () => {
     const returned = startSpan.mock.results.map((result) => result.value)
     expect(returned).toHaveLength(2)
     expect(returned[0]).toBe(returned[1])
+    await host.close()
+  })
+})
+
+function createAlsContextManager(): ContextManager {
+  const storage = new AsyncLocalStorage<Context>()
+  return {
+    active: () => storage.getStore() ?? ROOT_CONTEXT,
+    with: <A extends Array<unknown>, F extends (...args: A) => ReturnType<F>>(
+      ctx: Context,
+      fn: F,
+      thisArg?: ThisParameterType<F>,
+      ...args: A
+    ): ReturnType<F> => storage.run(ctx, () => fn.apply(thisArg, args)),
+    bind: <T>(_ctx: Context, target: T): T => target,
+    enable() {
+      return this
+    },
+    disable() {
+      storage.disable()
+      return this
+    },
+  }
+}
+
+describe('active operation context', () => {
+  beforeEach(() => {
+    otelContext.setGlobalContextManager(createAlsContextManager())
+  })
+
+  afterEach(() => {
+    otelContext.disable()
+  })
+
+  it('nests otelMiddleware chat spans under harness.operation across awaits', async () => {
+    const { tracer, spans, operations } = fakeTracer()
+    let activeSpanInModel: Span | undefined
+    const harness = defineHarness({
+      name: 'test/tracing-active-context',
+      adapter: mockAdapter([
+        async function* () {
+          await Promise.resolve()
+          activeSpanInModel = trace.getSpan(otelContext.active())
+          yield* text('Hello.')
+        },
+      ]).adapter,
+      middleware: [otelMiddleware({ tracer })],
+    })
+    const host = createHarnessHost({
+      persistence: memoryPersistence(),
+      observability: { tracer },
+    })
+    const session = await host.open(harness, { threadId: THREAD })
+
+    await session.send('Hi.')
+    await waitFor(() => expect(operations()[0]?.ended).toBe(true))
+
+    const [opSpan] = operations()
+    const chatSpan = spans.find(
+      (span) =>
+        span.name.startsWith('chat ') &&
+        span.options.kind === SpanKind.INTERNAL,
+    )
+    const iterationSpan = spans.find(
+      (span) =>
+        span.name.startsWith('chat ') && span.options.kind === SpanKind.CLIENT,
+    )
+    expect(opSpan).toBeDefined()
+    expect(chatSpan).toBeDefined()
+    expect(iterationSpan).toBeDefined()
+    expect(chatSpan?.parent).toBe(opSpan)
+    expect(iterationSpan?.parent).toBe(chatSpan)
+    expect(activeSpanInModel).toBeDefined()
+    expect(trace.getSpan(otelContext.active())).toBeUndefined()
+    await host.close()
+  })
+
+  it('runs command handlers inside the harness.operation span context', async () => {
+    const { tracer, operations } = fakeTracer()
+    let activeSpanInCommand: Span | undefined
+    const ping = defineCommand({
+      description: 'Checks active span',
+      run: async () => {
+        await Promise.resolve()
+        activeSpanInCommand = trace.getSpan(otelContext.active())
+        return 'pong'
+      },
+    })
+    const plugin = definePlugin({
+      name: 'test/tracing-command',
+      lifetime: 'session',
+      setup: () => ({ commands: { ping } }),
+    })
+    const harness = defineHarness({
+      name: 'test/tracing-command-harness',
+      adapter: mockAdapter([]).adapter,
+      plugins: () => [plugin],
+    })
+    const host = createHarnessHost({
+      persistence: memoryPersistence(),
+      observability: { tracer },
+    })
+    const session = await host.open(harness, { threadId: THREAD })
+
+    await expect(session.runCommand({ name: 'ping' })).resolves.toBe('pong')
+    await waitFor(() => expect(operations()[0]?.ended).toBe(true))
+
+    expect(activeSpanInCommand).toBe(operations()[0]?.span)
+    expect(trace.getSpan(otelContext.active())).toBeUndefined()
+    await host.close()
+  })
+
+  it('keeps concurrent sibling agent operations isolated in their own span contexts', async () => {
+    const { tracer, spans, operations } = fakeTracer()
+    const firstGate = gate()
+    const secondGate = gate()
+    const seen = new Map<string, Span | undefined>()
+
+    const makeAgent = <TName extends string>(
+      name: TName,
+      waitForGate: Promise<void>,
+      replyText: string,
+    ) => {
+      const { adapter } = mockAdapter([
+        async function* () {
+          await waitForGate
+          seen.set(name, trace.getSpan(otelContext.active()))
+          yield* text(replyText)
+        },
+      ])
+      return defineAgent({
+        name,
+        description: `Runs ${name}`,
+        run: (ctx) =>
+          ctx.chat({
+            adapter,
+            middleware: [otelMiddleware({ tracer })],
+          }),
+      })
+    }
+
+    const alpha = makeAgent('alpha', firstGate.opened, 'Alpha done.')
+    const beta = makeAgent('beta', secondGate.opened, 'Beta done.')
+
+    const harness = defineHarness({
+      name: 'test/tracing-siblings',
+      adapter: mockAdapter([]).adapter,
+      agents: [alpha, beta],
+    })
+    const host = createHarnessHost({
+      persistence: memoryPersistence(),
+      observability: { tracer },
+    })
+    const session = await host.open(harness, { threadId: THREAD })
+
+    const runA = session.agents.alpha.start()
+    const runB = session.agents.beta.start()
+    await waitFor(() => expect(operations()).toHaveLength(2))
+
+    secondGate.open()
+    await expect(runB).resolves.toBe('Beta done.')
+    firstGate.open()
+    await expect(runA).resolves.toBe('Alpha done.')
+
+    await waitFor(() =>
+      expect(operations().filter((span) => span.ended)).toHaveLength(2),
+    )
+
+    const opA = operations().find(
+      (span) => span.attributes['harness.agent'] === 'alpha',
+    )
+    const opB = operations().find(
+      (span) => span.attributes['harness.agent'] === 'beta',
+    )
+    expect(opA).toBeDefined()
+    expect(opB).toBeDefined()
+    expect(opA?.parent).toBeUndefined()
+    expect(opB?.parent).toBeUndefined()
+
+    const chatSpans = spans.filter(
+      (span) =>
+        span.name.startsWith('chat ') &&
+        span.options.kind === SpanKind.INTERNAL,
+    )
+    expect(chatSpans).toHaveLength(2)
+    expect(chatSpans.map((span) => span.parent)).toEqual(
+      expect.arrayContaining([opA, opB]),
+    )
+    expect(seen.get('alpha')).toBeDefined()
+    expect(seen.get('beta')).toBeDefined()
+    expect(seen.get('alpha')).not.toBe(seen.get('beta'))
+    await host.close()
+  })
+
+  it('preserves lifecycle boundaries across sequential turns and reports', async () => {
+    const { tracer, spans, operations } = fakeTracer()
+    const reportSpans: Array<{ phase: string; active: Span | undefined }> = []
+    let finishedEventSpan: Span | undefined
+    const harness = defineHarness({
+      name: 'test/tracing-lifecycle',
+      adapter: mockAdapter([() => text('One.'), () => text('Two.')]).adapter,
+      middleware: [otelMiddleware({ tracer })],
+    })
+    const host = createHarnessHost({
+      persistence: memoryPersistence(),
+      observability: {
+        tracer,
+        onOperation: (report) => {
+          reportSpans.push({
+            phase: report.phase,
+            active: trace.getSpan(otelContext.active()),
+          })
+        },
+      },
+    })
+    const session = await host.open(harness, { threadId: THREAD })
+    session.onEvent(EventType.CUSTOM, ({ event }) => {
+      if (event.name === 'harness.operation.finished') {
+        finishedEventSpan = trace.getSpan(otelContext.active())
+      }
+    })
+
+    await session.send('First.')
+    await session.send('Second.')
+    await waitFor(() =>
+      expect(operations().filter((span) => span.ended)).toHaveLength(2),
+    )
+
+    const [op1, op2] = operations()
+    expect(op1?.parent).toBeUndefined()
+    expect(op2?.parent).toBeUndefined()
+
+    const chatSpans = spans.filter(
+      (span) =>
+        span.name.startsWith('chat ') &&
+        span.options.kind === SpanKind.INTERNAL,
+    )
+    expect(chatSpans).toHaveLength(2)
+    expect(chatSpans[0]?.parent).toBe(op1)
+    expect(chatSpans[1]?.parent).toBe(op2)
+
+    expect(finishedEventSpan).toBeUndefined()
+    expect(reportSpans.every((entry) => entry.active === undefined)).toBe(true)
+    expect(trace.getSpan(otelContext.active())).toBeUndefined()
+    await host.close()
+  })
+
+  it('preserves outer context and allocates no tracer spans when host has no tracer', async () => {
+    // Prime module-level @opentelemetry/api via a traced host first.
+    const traced = fakeTracer()
+    const tracedHost = createHarnessHost({
+      persistence: memoryPersistence(),
+      observability: { tracer: traced.tracer },
+    })
+    const tracedSession = await tracedHost.open(
+      chatHarness([() => text('Primed.')]),
+      { threadId: `${THREAD}-traced` },
+    )
+    await tracedSession.send('Prime.')
+    await tracedHost.close()
+
+    const outerSpan = fakeSpan(CALLER_CONTEXT)
+    let seenInModel: Span | undefined
+    const reports: Array<OperationReport> = []
+    const host = createHarnessHost({
+      persistence: memoryPersistence(),
+      observability: { onOperation: (report) => void reports.push(report) },
+    })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/tracing-no-tracer',
+        adapter: mockAdapter([
+          async function* () {
+            await Promise.resolve()
+            seenInModel = trace.getSpan(otelContext.active())
+            yield* text('Untraced.')
+          },
+        ]).adapter,
+      }),
+      { threadId: THREAD },
+    )
+
+    await otelContext.with(trace.setSpan(otelContext.active(), outerSpan), () =>
+      session.send('Hi.'),
+    )
+    await waitFor(() => expect(reports).toHaveLength(2))
+
+    expect(seenInModel).toBe(outerSpan)
     await host.close()
   })
 })

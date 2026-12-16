@@ -1549,6 +1549,10 @@ export abstract class SessionInputs<
     }
   }
 
+  protected inOperation<T>(operationId: string, fn: () => T): T {
+    return this.tracing ? this.tracing.inOperation(operationId, fn) : fn()
+  }
+
   protected publishFinished(
     operation: OperationImpl<unknown> | OperationImpl<ChatTurnResult>,
   ): void {
