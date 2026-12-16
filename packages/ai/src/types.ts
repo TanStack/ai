@@ -3760,6 +3760,11 @@ export interface TranscriptionOptions<
    * supported. Request-specific — never store on a global client config.
    */
   abortSignal?: AbortSignal
+  /**
+   * Wraps the fetch of this request. An adapter that supports it calls
+   * `wrapFetch(baseFetch)` and sends the request with the result.
+   */
+  wrapFetch?: FetchWrapper
 }
 
 /**

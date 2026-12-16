@@ -1,3 +1,4 @@
+import type { FetchWrapper } from '@tanstack/ai'
 import { withVercelGatewayDefaults } from './client'
 import type { VercelGatewayClientConfig } from './client'
 
@@ -16,6 +17,8 @@ export interface GatewayModelRequest {
   model: string
   body: Record<string, unknown>
   abortSignal?: AbortSignal
+  /** Wraps the fetch of this one request. */
+  wrapFetch?: FetchWrapper
 }
 
 const DEFAULT_ORIGIN = 'https://ai-gateway.vercel.sh'
@@ -85,10 +88,12 @@ export function createGatewayModelCaller(config: VercelGatewayClientConfig) {
     model,
     body,
     abortSignal,
+    wrapFetch,
   }: GatewayModelRequest) {
     const url = `${origin}/v4/ai/${kind}-model${path ? `/${path}` : ''}`
     // Read at call time so a fetch stubbed after construction is still used.
-    const send = config.fetch ?? fetch
+    const base = config.fetch ?? fetch
+    const send = wrapFetch ? wrapFetch(base) : base
     const response = await send(url, {
       method: 'POST',
       headers: {
