@@ -1448,6 +1448,22 @@ describe('createComputerUse actionResolver', () => {
     expect(calls).toEqual(['screenshot'])
   })
 
+  it('refuses a resolver screenshot after the thread closes', async () => {
+    const { driver, calls } = createDriver()
+    let error: unknown
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        await computer.close(THREAD)
+        error = await screenshot().catch((cause: unknown) => cause)
+        return undefined
+      },
+    })
+
+    await modelCall(computer)
+    expect(error).toEqual(new Error('The computer thread closed.'))
+    expect(calls).toEqual([])
+  })
+
   it('fails the model call when the resolver throws', async () => {
     const computer = setup({
       actionResolver: () => {

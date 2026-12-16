@@ -523,6 +523,10 @@ export function createComputerUse({
         messages,
         screenshot: () =>
           queueInThread(thread, signal, async () => {
+            // A closed thread gets no new machine from the factory.
+            if (threads.get(thread.id) !== thread) {
+              throw new Error('The computer thread closed.')
+            }
             const machine = withSignal(await machineOf(thread, signal), signal)
             return machine.screenshot()
           }),

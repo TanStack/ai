@@ -206,6 +206,20 @@ function expectResults(body: unknown, results: Array<unknown>) {
 }
 
 /**
+ * The run has no error, and the model answered a turn of its own: a
+ * `RUN_FINISHED` that no middleware answered.
+ */
+function expectModelReview(chunks: Array<StreamChunk>) {
+  expect(chunks.some((chunk) => chunk.type === EventType.RUN_ERROR)).toBe(false)
+  const finished = chunks.filter(
+    (chunk) => chunk.type === EventType.RUN_FINISHED,
+  )
+  const fromModel = finished.filter(
+    (chunk) => !JSON.stringify(chunk.metadata ?? {}).includes('answeredBy'),
+  )
+  expect(fromModel.length).toBeGreaterThan(0)
+}
+/**
  * A resolver that takes the first screenshot, then clicks `target` once, then
  * gives every turn to the model.
  */
@@ -804,7 +818,7 @@ test.describe('computer use with an action resolver', () => {
     })
     const model = mockModel([openaiStream('resp_review', [OPENAI_ANSWER])])
 
-    await drain(
+    const chunks = await drain(
       chat({
         adapter: createOpenaiChat('gpt-6.1-sol', 'sk-e2e-dummy', {
           fetch: model.fetch,
@@ -818,6 +832,7 @@ test.describe('computer use with an action resolver', () => {
     )
 
     await expect(page.locator('#status')).toHaveText('clicked')
+    expectModelReview(chunks)
     // The model is called once, for the review turn. Its request has both
     // resolved calls, as OpenAI computer calls with `cu` item ids.
     expect(model.bodies).toHaveLength(1)
@@ -848,7 +863,7 @@ test.describe('computer use with an action resolver', () => {
       anthropicStream([ANTHROPIC_START, ...anthropicEnd('end_turn')]),
     ])
 
-    await drain(
+    const chunks = await drain(
       chat({
         adapter: createAnthropicChat('claude-opus-5-5', 'sk-ant-e2e-dummy', {
           fetch: model.fetch,
@@ -862,6 +877,7 @@ test.describe('computer use with an action resolver', () => {
     )
 
     await expect(page.locator('#status')).toHaveText('clicked')
+    expectModelReview(chunks)
     expect(model.bodies).toHaveLength(1)
     expect(model.bodies[0]).toMatchObject({
       messages: expect.arrayContaining([

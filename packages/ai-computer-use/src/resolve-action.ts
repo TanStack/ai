@@ -188,7 +188,8 @@ export function toProviderCall(provider: string, action: ResolvedAction) {
         // `computer_call` item. OpenAI wants an item id that starts with `cu`.
         metadata: {
           openaiUserTool: 'computer',
-          itemId: `cu_${crypto.randomUUID().replaceAll('-', '')}`,
+          // Not crypto.randomUUID: Node 18 has no global `crypto` in ESM.
+          itemId: `cu_${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`,
         },
       }
     case 'anthropic':

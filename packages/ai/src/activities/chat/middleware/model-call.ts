@@ -29,6 +29,8 @@ export function modelCallChunks(
     answeredBy: string
     createId: (prefix: string) => string
     parentMessageId?: string
+    /** The run that this run continues, as an adapter sends it. */
+    parentRunId?: string
     /**
      * The adapter sends structured output as a `structured-output.complete`
      * event. A text turn then sends that event too, with its text as JSON.
@@ -44,7 +46,14 @@ export function modelCallChunks(
   const { runId, threadId, model } = call
   const timestamp = Date.now()
   const chunks: Array<AdapterYieldChunk> = [
-    { type: EventType.RUN_STARTED, runId, threadId, model, timestamp },
+    {
+      type: EventType.RUN_STARTED,
+      runId,
+      threadId,
+      model,
+      timestamp,
+      ...(call.parentRunId ? { parentRunId: call.parentRunId } : {}),
+    },
   ]
   if ('text' in turn) {
     const messageId = call.createId('msg')

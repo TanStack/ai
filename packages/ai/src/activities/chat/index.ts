@@ -2396,6 +2396,8 @@ class TextEngine<
     const modelScope = this.middlewareRunner.modelExecutionScope(
       this.middlewareCtx,
     )
+    // The hook can abort the run. Then no model call starts.
+    if (this.isCancelled()) return
     const source = answered
       ? modelCallChunks(answered.turn, {
           runId: this.runIdOverride ?? this.requestId,
@@ -2404,6 +2406,7 @@ class TextEngine<
           answeredBy: answered.middleware,
           createId: (prefix) => this.createId(prefix),
           parentMessageId: this.currentMessageId ?? undefined,
+          parentRunId: this.parentRunIdOverride,
           structuredOutputEvent: this.finalStructuredOutput?.source === 'event',
         })
       : this.retryRateLimited(() =>

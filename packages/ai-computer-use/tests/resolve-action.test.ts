@@ -66,7 +66,7 @@ describe('toProviderCall', () => {
       input: { actions: [{ type: 'wait' }], pending_safety_checks: [] },
       metadata: {
         openaiUserTool: 'computer',
-        itemId: expect.stringMatching(/^cu_[0-9a-f]{32}$/),
+        itemId: expect.stringMatching(/^cu_[0-9a-z]{12,}$/),
       },
     })
   })

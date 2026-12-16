@@ -249,4 +249,38 @@ describe('onBeforeModelCall', () => {
     expect(result).toEqual({ count: 3 })
     expect(calls).toHaveLength(0)
   })
+
+  it('starts no model call when the hook aborts the run', async () => {
+    const run = runChat({
+      middleware: [
+        {
+          name: 'stop',
+          onBeforeModelCall: (ctx) => {
+            ctx.abort('not needed')
+          },
+        },
+      ],
+      iterations: [modelAnswer('Not reached.')],
+    })
+
+    await run.chunks
+    expect(run.calls).toHaveLength(0)
+  })
+
+  it('keeps parentRunId on the start of a resolved turn', async () => {
+    const { adapter } = createMockAdapter({ iterations: [] })
+    const chunks = await collectChunks(
+      chat({
+        adapter,
+        messages: [{ role: 'user', content: 'Hi.' }],
+        threadId: 'thread-1',
+        parentRunId: 'run-parent',
+        middleware: [answerOnce('rules', { text: 'Hello.' })],
+      }),
+    )
+
+    expect(
+      chunks.find((chunk) => chunk.type === EventType.RUN_STARTED),
+    ).toMatchObject({ parentRunId: 'run-parent' })
+  })
 })
