@@ -88,6 +88,8 @@ node testing/e2e/tests/computer-bench/mac.check.ts
 
 The check opens its own test window. It measures the first lookup and nine warm lookups without moving the mouse. It also checks scaling and rejects duplicate, missing and disabled buttons. The second part brings the test window to the front. It times a plan that focuses and fills a field and selects a checkbox. It checks that the session hides a password and refuses to overwrite an external edit.
 
+The test window counts presses on Save. The first press succeeds. The test then changes the draft during approval and checks that Save receives no second press.
+
 To test native text input in a separate Chromium window, run the following command. The check verifies input events for multiline text and a single newline. It checks that the driver skips partial selections and rich text editors, stops after a focus change and makes one attempt when the page resets the field.
 
 ```sh

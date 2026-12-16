@@ -119,6 +119,8 @@ Pass the [planner and permissions options](../computer-use/action-resolver#give-
 2. Use `permissions(task, context)` on `computerUse` to check which task the host authorized for that thread.
 3. Check each proposed step with `allow` and the result with `verify`.
 
+If middleware changes the task from "Read the name" to "Change the name", the harness refuses the call. The agent must request the new task in a separate call. The check ignores spaces at the start and end of the task.
+
 If the harness has no permissions plugin, the task stops before the planner runs. A rejected task sends no controls to the planner.
 
 ## When the pages close

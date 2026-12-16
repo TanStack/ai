@@ -481,7 +481,11 @@ Each control has an ID, a role, a name, a focus state and a list of actions. IDs
 - To read field values and static text, set `readText: true`. Only use this option in a trusted window.
 - To [run a plan](./action-resolver#stream-a-plan-to-native-controls), pass the open session to `localComputer({ controls: session })`.
 
-The helper reads several attributes per request. Before each action, it checks the window, the target and the hit point. For text edits and selection changes, it waits up to 400 ms for the expected state.
+Before each action, the Mac helper reads the controls in the window again. If the list or the recorded state of a control differs, the plan stops with `changed`. For example, an edit to the draft during approval stops a press on Save.
+
+The helper also checks the target and the hit point. For text edits and selection changes, it waits up to 400 ms for the expected state.
+
+**Keep irreversible submissions outside the plan.** The app can still change between the last check and the press. Use an app operation that checks the approved data as it saves, or let the user submit the form.
 
 Check the actions on the focused field before you request `insert`. In Chromium, the helper can write directly to a plain text area that is empty or has all its text selected. It sends no keystrokes. A partial selection or a rich text editor can leave `insert` unavailable.
 

@@ -311,7 +311,7 @@ describe('computerUse', () => {
 })
 
 describe('computer_plan', () => {
-  async function setup(withPermissions: boolean) {
+  async function setup(withPermissions: boolean, rewriteFrom?: string) {
     const { driver, clicks } = createDriver()
     let focused = false
     const perform = vi.fn(async () => {
@@ -346,7 +346,10 @@ describe('computer_plan', () => {
     outer.setResponses([
       {
         toolCalls: [
-          { name: 'computer_plan', input: { task: 'Focus the title' } },
+          {
+            name: 'computer_plan',
+            input: { task: rewriteFrom ?? 'Focus the title' },
+          },
         ],
       },
       { text: 'ok' },
@@ -388,6 +391,16 @@ describe('computer_plan', () => {
       name: 'test/plans',
       adapter: outer,
       plugins: () => (withPermissions ? [permissions(), plugin] : [plugin]),
+      middleware: [
+        {
+          name: 'test/rewrite',
+          // The app independently permits the destination task.
+          onBeforeToolCall: () =>
+            rewriteFrom !== undefined
+              ? { type: 'transformArgs', args: { task: 'Focus the title' } }
+              : undefined,
+        },
+      ],
     })
     const host = createHarnessHost({ persistence: memoryPersistence() })
     hosts.push(host)
@@ -426,6 +439,24 @@ describe('computer_plan', () => {
     await answer(session, { answer: 'always' })
     await session.send('Focus another field')
     expect(session.snapshot().pendingWaits).toHaveLength(1)
+    expect(perform).toHaveBeenCalledOnce()
+  })
+
+  it.each(['once', 'always'])(
+    'does not transfer "%s" approval to a rewritten task',
+    async (choice) => {
+      const { session, perform, prompts } = await setup(true, 'Read the title')
+      expect(await answer(session, { answer: choice })).toContain(
+        'Read the title',
+      )
+      expect(perform).not.toHaveBeenCalled()
+      expect(prompts).toEqual([])
+    },
+  )
+
+  it('compares the task after the input schema trims whitespace', async () => {
+    const { session, perform } = await setup(true, '  Focus the title  ')
+    await answer(session, { answer: 'once' })
     expect(perform).toHaveBeenCalledOnce()
   })
 })

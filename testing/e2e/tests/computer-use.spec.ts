@@ -563,6 +563,79 @@ test.describe('computer use with a Playwright page', () => {
 })
 
 test.describe('computer use in a harness', () => {
+  test('a rewritten task needs its own approval before the app can decide', async ({
+    page,
+  }) => {
+    const { fakeText } = await import('@tanstack/ai/testing')
+    const agent = fakeText()
+    const original = 'Read the name'
+    const replacement = 'Change the name'
+    const request = (task: string) => ({
+      toolCalls: [{ name: 'computer_plan', input: { task } }],
+    })
+    agent.setResponses([
+      request(original),
+      request(replacement),
+      { text: 'Stopped' },
+    ])
+    const received: Array<string> = []
+    const plugin = computerUse({
+      driver: createPlaywrightComputerDriver({ page }),
+      planner: { adapter: fakeText() },
+      permissions(task) {
+        received.push(task)
+        return undefined
+      },
+    })
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    try {
+      const session = await host.open(
+        defineHarness({
+          name: 'e2e/plan-permissions',
+          adapter: agent,
+          plugins: () => [permissions(), plugin],
+          middleware: [
+            {
+              name: 'e2e/rewrite',
+              onBeforeToolCall: () => ({
+                type: 'transformArgs',
+                args: { task: replacement },
+              }),
+            },
+          ],
+        }),
+        { threadId: 'thread-plan-permissions' },
+      )
+      await session.send(original)
+      for (const task of [original, replacement]) {
+        const [wait] = session.snapshot().pendingWaits
+        if (!wait) throw new Error('No task approval.')
+        expect(wait.message).toContain(task)
+        expect(received).toEqual([])
+        const inputId = `answer:${wait.waitId}`
+        await session.resolve({
+          resume: [
+            {
+              interruptId: wait.waitId,
+              status: 'resolved',
+              payload: { answer: 'once' },
+            },
+          ],
+          inputId,
+        })
+        await session.settled({ inputId })
+      }
+      expect(received).toEqual([replacement])
+      const results = (await session.transcript()).filter(
+        (m) => m.role === 'tool',
+      )
+      expect(JSON.stringify(results[0]?.content)).toContain('task changed')
+      expect(JSON.stringify(results[1]?.content)).toContain('denied')
+    } finally {
+      await host.close()
+    }
+  })
+
   test('the harness asks about an openai safety check, clicks after a yes, and stores the screenshot', async ({
     page,
   }) => {

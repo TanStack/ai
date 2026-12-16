@@ -8,6 +8,14 @@ let window = NSWindow(
   styleMask: [.titled], backing: .buffered, defer: false)
 window.title = "TanStack AX test"
 window.level = .floating
+final class SaveCounter: NSObject {
+  var count = 0
+  @objc func save() { count += 1 }
+}
+let counter = SaveCounter()
+let save = NSButton(title: "Save", target: counter, action: #selector(SaveCounter.save))
+save.frame = NSRect(x: 10, y: 145, width: 120, height: 40)
+window.contentView!.addSubview(save)
 for (i, title) in ["Cascade", "Review", "Review", "Unavailable"].enumerated() {
   let b = NSButton(title: title, target: nil, action: nil)
   b.frame = NSRect(x: 10 + i * 124, y: 90, width: 120, height: 40)
@@ -32,8 +40,10 @@ DispatchQueue.global().async {
         window.makeKeyAndOrderFront(nil)
       } else if command == "change" {
         field.stringValue = "external edit"
+      } else if command == "revise" {
+        field.stringValue = "different draft"
       }
-      print("ready")
+      print(counter.count)
       fflush(stdout)
     }
   }

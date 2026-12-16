@@ -64,7 +64,10 @@ try {
   })
   async function command(value: string) {
     app.stdin.write(value + '\n')
-    await once(app.stdout, 'data', { signal: AbortSignal.timeout(3000) })
+    const [reply] = await once(app.stdout, 'data', {
+      signal: AbortSignal.timeout(3000),
+    })
+    return Number(reply)
   }
   await command('focus')
   const controls = macControls({ pid, readText: true })
@@ -132,6 +135,31 @@ try {
       )
     } finally {
       changed.close()
+    }
+
+    // The button stays the same. The field used to approve it can change
+    // without anyone calling observe() again.
+    for (const revise of [false, true]) {
+      const save = await computer.runPlan({
+        plan: () => [{ type: 'press', name: 'Save' }],
+        async allow(_, target, list) {
+          if (
+            target.role !== 'AXButton' ||
+            !list.some((c) => c.id === field.id && c.value === 'external edit')
+          )
+            return false
+          if (revise) await command('revise')
+          return true
+        },
+        verify: async () => (await command('count')) === 1,
+      })
+      assert.equal(await command('count'), 1)
+      assert.deepEqual(
+        save,
+        revise
+          ? { status: 'changed', completed: 0 }
+          : { status: 'verified', completed: 1 },
+      )
     }
   } finally {
     controls.close()

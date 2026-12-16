@@ -273,11 +273,23 @@ function onlyObserves(input: unknown) {
   )
 }
 
+const planInput = z
+  .object({ task: z.string().trim().min(1).max(4096) })
+  .strict()
+
+/** Compare the task shown at the approval boundary with the final checked input. */
+export function matchesPlanTask(call: ToolCall, input: unknown) {
+  const requested = planInput.safeParse(parseArguments(call.function.arguments))
+  return (
+    requested.success && isRecord(input) && requested.data.task === input.task
+  )
+}
+
 const planDefinition = toolDefinition({
   name: 'computer_plan',
   description:
     'Request a task on the computer. Report success only if its status is verified.',
-  inputSchema: z.object({ task: z.string().trim().min(1).max(4096) }).strict(),
+  inputSchema: planInput,
 })
 
 type PlanTools = [ReturnType<typeof planDefinition.server>]

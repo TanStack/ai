@@ -6,7 +6,11 @@ import {
 } from '@tanstack/ai-harness'
 import { mediaIdOf, mediaPart } from '@tanstack/ai-harness/media'
 import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
-import { openComputer, readCheckedInput } from './create-computer-use'
+import {
+  matchesPlanTask,
+  openComputer,
+  readCheckedInput,
+} from './create-computer-use'
 import type {
   AnyChatMiddleware,
   AnyTool,
@@ -240,6 +244,19 @@ export function computerUse({
           }),
         onBeforeToolCall: (ctx, hookCtx) =>
           computer.middleware.onBeforeToolCall?.(ctx, hookCtx),
+        // A middleware can replace the arguments without changing the call ID.
+        // Only the original task can use this call's approval.
+        onGuardToolCall(_, { toolName, toolCall, args }) {
+          if (!options.planner || toolName !== 'computer_plan') return
+          if (matchesPlanTask(toolCall, args)) return
+          return {
+            type: 'skip',
+            result: {
+              error:
+                'The computer task changed. Request the new task in a separate call for approval.',
+            },
+          }
+        },
       } satisfies AnyChatMiddleware
       return {
         middleware: [middleware],

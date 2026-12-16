@@ -292,7 +292,7 @@ final class Session {
     return true
   }
 
-  func observe() -> [Control]? {
+  private func readTargets() -> [Int: Target]? {
     guard active() else { return nil }
     var pending = [window]
     var fresh: [Int: Target] = [:]
@@ -323,12 +323,21 @@ final class Session {
       }
     }
     guard active() else { return nil }
+    return fresh
+  }
+
+  func observe() -> [Control]? {
+    guard let fresh = readTargets() else { return nil }
     targets = fresh
     return fresh.values.map { $0.control }.sorted { $0.id < $1.id }
   }
 
   func perform(_ step: Step) -> Bool {
-    guard active(), let id = step.id, let old = targets[id],
+    // Approval can depend on another field or on a control being absent.
+    // Compare the whole observation, including private values, before acting.
+    guard let id = step.id, let old = targets[id],
+      let live = readTargets(), live.count == targets.count,
+      targets.allSatisfy({ live[$0.key]?.stillMatches($0.value) == true }),
       let owner = attribute(old.item, kAXWindowAttribute), CFEqual(owner, window),
       let current = Target(old.item, id, readText, metadata(old.item)), current.stillMatches(old),
       current.control.actions.contains(step.type),
