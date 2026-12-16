@@ -721,6 +721,7 @@ export {
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
+  parseToolOutput,
 } from './utilities/tool-result'
 export {
   assertMessagesFileSourceSupport,
