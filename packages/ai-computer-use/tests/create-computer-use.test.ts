@@ -25,7 +25,8 @@ const NOT_EXECUTED =
 const FULL_URL = 'a full URL that starts with https:// or http://'
 const LEFT_CLICK = { action: 'left_click', coordinate: [10, 20] }
 const TYPE_HI = { action: 'type', text: 'hi' }
-const BATCHED = 'Done. The screenshot comes after the last action of this turn.'
+const BATCHED =
+  'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.'
 
 function screenshotOf(base64: string) {
   return [
@@ -504,6 +505,31 @@ describe('createComputerUse batched screenshots', () => {
     })
 
     expect(click).toEqual(screenshotOf(PNG_BASE64))
+  })
+
+  it('keeps the screenshot when a later call has bad arguments', async () => {
+    const computer = setup()
+    const click = toolCall('call_1', LEFT_CLICK)
+    // No action string: this call takes no screenshot.
+    const broken = toolCall('call_2', { coordinate: [10, 20] })
+    await beforeToolCall(computer, [click, broken], click)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
+  })
+
+  it('tells the model to take a screenshot if a later call fails', async () => {
+    let clicks = 0
+    const computer = setup({ failClick: () => ++clicks > 1 })
+    const calls = turnOf(LEFT_CLICK, LEFT_CLICK)
+    for (const call of calls) await beforeToolCall(computer, calls, call)
+
+    const first = await computer.execute(LEFT_CLICK, 'call_1')
+    await expect(computer.execute(LEFT_CLICK, 'call_2')).rejects.toThrow()
+
+    expect(first).toBe(BATCHED)
+    expect(first).toContain('If that action fails, take a screenshot.')
   })
 
   it('lets a later navigate take the screenshot', async () => {

@@ -6,7 +6,7 @@ import {
   anthropicStream,
   openaiStream,
   toolsetCall,
-} from '../computer-stream'
+} from '../computer-stream.ts'
 import type { Page } from '@playwright/test'
 
 const choose = 'Click Start. Wait for the green button, then click it.'

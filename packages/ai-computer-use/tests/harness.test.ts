@@ -14,7 +14,8 @@ const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
 const PNG_BASE64 = 'iVBORw=='
 const CLICK = { action: { type: 'click', x: 10, y: 20, button: 'left' } }
 const CHECK = { id: 'sc_1', code: 'malicious_instructions', message: 'Look.' }
-const BATCHED = 'Done. The screenshot comes after the last action of this turn.'
+const BATCHED =
+  'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.'
 
 const hosts: Array<HarnessHost> = []
 afterEach(async () => {

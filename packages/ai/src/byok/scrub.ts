@@ -17,7 +17,10 @@ export function scrubSecrets(
     if (secret.length < 6) continue
     forms.add(secret)
     forms.add(JSON.stringify(secret).slice(1, -1))
-    forms.add(encodeURIComponent(secret))
+    // A lone surrogate has no URL-encoded form: `encodeURIComponent` throws.
+    try {
+      forms.add(encodeURIComponent(secret))
+    } catch {}
   }
   // The longest first, so a secret inside another does not leave a part.
   let scrubbed = text
