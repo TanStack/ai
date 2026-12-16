@@ -253,7 +253,10 @@ export async function startOpencodeSession(
     // Set by `prompt()`. The event loop calls it on `session.idle`.
     let onIdle: (() => void) | undefined
 
-    const subscription = await client.event.subscribe()
+    const events = new AbortController()
+    const subscription = await client.event.subscribe({
+      signal: events.signal,
+    })
     const stream = subscription.stream
 
     void (async () => {
@@ -344,6 +347,7 @@ export async function startOpencodeSession(
       },
       dispose: async () => {
         lifecycle.disposed = true
+        events.abort()
         try {
           await stream.return(undefined)
         } catch {

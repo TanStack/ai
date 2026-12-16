@@ -33,6 +33,7 @@ import { Route as DevtoolsToolsRouteImport } from './routes/devtools-tools'
 import { Route as ForeignChunkEventsRouteImport } from './routes/foreign-chunk-events'
 import { Route as ForeignClientToolRouteImport } from './routes/foreign-client-tool'
 import { Route as ForeignInterruptRouteImport } from './routes/foreign-interrupt'
+import { Route as GenUiTestRouteImport } from './routes/gen-ui-test'
 import { Route as GenerationPersistenceResumeRouteImport } from './routes/generation-persistence-resume'
 import { Route as GenerationPersistenceServerRouteImport } from './routes/generation-persistence-server'
 import { Route as HeadlessUiRouteImport } from './routes/headless-ui'
@@ -109,9 +110,11 @@ import { Route as ApiCodingToolsRouteImport } from './routes/api.coding-tools'
 import { Route as ApiCodingWorkspaceRouteImport } from './routes/api.coding-workspace'
 import { Route as ApiCompactionUsageWireRouteImport } from './routes/api.compaction-usage-wire'
 import { Route as ApiCompactionWireRouteImport } from './routes/api.compaction-wire'
+import { Route as ApiCompatibleReasoningReplayWireRouteImport } from './routes/api.compatible-reasoning-replay-wire'
 import { Route as ApiContextOverflowRouteImport } from './routes/api.context-overflow'
 import { Route as ApiCopilotWireRouteImport } from './routes/api.copilot-wire'
 import { Route as ApiCrossModelReplayWireRouteImport } from './routes/api.cross-model-replay-wire'
+import { Route as ApiCustomOutputSchemaToolRouteImport } from './routes/api.custom-output-schema-tool'
 import { Route as ApiDevtoolsMemoryRouteImport } from './routes/api.devtools-memory'
 import { Route as ApiDurableDeliveryRouteImport } from './routes/api.durable-delivery'
 import { Route as ApiDurableDeliveryCancelRouteImport } from './routes/api.durable-delivery-cancel'
@@ -135,6 +138,7 @@ import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './ro
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
 import { Route as ApiGeminiServerToolsWireRouteImport } from './routes/api.gemini-server-tools-wire'
+import { Route as ApiGenUiTestRouteImport } from './routes/api.gen-ui-test'
 import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api.generation-persistence-resume'
 import { Route as ApiGenerationPersistenceServerRouteImport } from './routes/api.generation-persistence-server'
 import { Route as ApiGrokImage2OptionsRouteImport } from './routes/api.grok-image-2-options'
@@ -222,6 +226,7 @@ import { Route as ApiOpenrouterJsonObjectWireRouteImport } from './routes/api.op
 import { Route as ApiOpenrouterLengthToolCutWireRouteImport } from './routes/api.openrouter-length-tool-cut-wire'
 import { Route as ApiOpenrouterReasoningWireRouteImport } from './routes/api.openrouter-reasoning-wire'
 import { Route as ApiOpenrouterResponsesErrorTypeWireRouteImport } from './routes/api.openrouter-responses-error-type-wire'
+import { Route as ApiOpenrouterResponsesIncompleteRouteImport } from './routes/api.openrouter-responses-incomplete'
 import { Route as ApiOpenrouterResponsesLateArgsDeltaWireRouteImport } from './routes/api.openrouter-responses-late-args-delta-wire'
 import { Route as ApiOpenrouterResponsesStreamFieldsRouteImport } from './routes/api.openrouter-responses-stream-fields'
 import { Route as ApiOpenrouterRetryCodesRouteImport } from './routes/api.openrouter-retry-codes'
@@ -243,6 +248,7 @@ import { Route as ApiReasoningWireRouteImport } from './routes/api.reasoning-wir
 import { Route as ApiResponsesAnswerItemsWireRouteImport } from './routes/api.responses-answer-items-wire'
 import { Route as ApiResponsesCommentaryStructuredOutputRouteImport } from './routes/api.responses-commentary-structured-output'
 import { Route as ApiResponsesIncompleteRouteImport } from './routes/api.responses-incomplete'
+import { Route as ApiResponsesVerbosityWireRouteImport } from './routes/api.responses-verbosity-wire'
 import { Route as ApiRetryAfterRouteImport } from './routes/api.retry-after'
 import { Route as ApiSandboxBridgeActivityRouteImport } from './routes/api.sandbox-bridge-activity'
 import { Route as ApiSandboxDurabilityRouteImport } from './routes/api.sandbox-durability'
@@ -264,6 +270,8 @@ import { Route as ApiTranscriptionRouteImport } from './routes/api.transcription
 import { Route as ApiTranscriptionWrapFetchWireRouteImport } from './routes/api.transcription-wrap-fetch-wire'
 import { Route as ApiTtsRouteImport } from './routes/api.tts'
 import { Route as ApiUseChatHiddenViewRouteImport } from './routes/api.use-chat-hidden-view'
+import { Route as ApiVercelGatewayDecisionRouteImport } from './routes/api.vercel-gateway-decision'
+import { Route as ApiVercelGatewayRerankRouteImport } from './routes/api.vercel-gateway-rerank'
 import { Route as ApiVideoRouteImport } from './routes/api.video'
 import { Route as ApiVideoLiveRouteImport } from './routes/api.video-live'
 import { Route as ApiVoiceRouteImport } from './routes/api.voice'
@@ -405,6 +413,11 @@ const ForeignClientToolRoute = ForeignClientToolRouteImport.update({
 const ForeignInterruptRoute = ForeignInterruptRouteImport.update({
   id: '/foreign-interrupt',
   path: '/foreign-interrupt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GenUiTestRoute = GenUiTestRouteImport.update({
+  id: '/gen-ui-test',
+  path: '/gen-ui-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GenerationPersistenceResumeRoute =
@@ -812,6 +825,12 @@ const ApiCompactionWireRoute = ApiCompactionWireRouteImport.update({
   path: '/api/compaction-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCompatibleReasoningReplayWireRoute =
+  ApiCompatibleReasoningReplayWireRouteImport.update({
+    id: '/api/compatible-reasoning-replay-wire',
+    path: '/api/compatible-reasoning-replay-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiContextOverflowRoute = ApiContextOverflowRouteImport.update({
   id: '/api/context-overflow',
   path: '/api/context-overflow',
@@ -827,6 +846,12 @@ const ApiCrossModelReplayWireRoute = ApiCrossModelReplayWireRouteImport.update({
   path: '/api/cross-model-replay-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCustomOutputSchemaToolRoute =
+  ApiCustomOutputSchemaToolRouteImport.update({
+    id: '/api/custom-output-schema-tool',
+    path: '/api/custom-output-schema-tool',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiDevtoolsMemoryRoute = ApiDevtoolsMemoryRouteImport.update({
   id: '/api/devtools-memory',
   path: '/api/devtools-memory',
@@ -948,6 +973,11 @@ const ApiGeminiServerToolsWireRoute =
     path: '/api/gemini-server-tools-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGenUiTestRoute = ApiGenUiTestRouteImport.update({
+  id: '/api/gen-ui-test',
+  path: '/api/gen-ui-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGenerationPersistenceResumeRoute =
   ApiGenerationPersistenceResumeRouteImport.update({
     id: '/api/generation-persistence-resume',
@@ -1408,6 +1438,12 @@ const ApiOpenrouterResponsesErrorTypeWireRoute =
     path: '/api/openrouter-responses-error-type-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenrouterResponsesIncompleteRoute =
+  ApiOpenrouterResponsesIncompleteRouteImport.update({
+    id: '/api/openrouter-responses-incomplete',
+    path: '/api/openrouter-responses-incomplete',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenrouterResponsesLateArgsDeltaWireRoute =
   ApiOpenrouterResponsesLateArgsDeltaWireRouteImport.update({
     id: '/api/openrouter-responses-late-args-delta-wire',
@@ -1524,6 +1560,12 @@ const ApiResponsesIncompleteRoute = ApiResponsesIncompleteRouteImport.update({
   path: '/api/responses-incomplete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiResponsesVerbosityWireRoute =
+  ApiResponsesVerbosityWireRouteImport.update({
+    id: '/api/responses-verbosity-wire',
+    path: '/api/responses-verbosity-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiRetryAfterRoute = ApiRetryAfterRouteImport.update({
   id: '/api/retry-after',
   path: '/api/retry-after',
@@ -1633,6 +1675,17 @@ const ApiTtsRoute = ApiTtsRouteImport.update({
 const ApiUseChatHiddenViewRoute = ApiUseChatHiddenViewRouteImport.update({
   id: '/api/use-chat-hidden-view',
   path: '/api/use-chat-hidden-view',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVercelGatewayDecisionRoute =
+  ApiVercelGatewayDecisionRouteImport.update({
+    id: '/api/vercel-gateway-decision',
+    path: '/api/vercel-gateway-decision',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiVercelGatewayRerankRoute = ApiVercelGatewayRerankRouteImport.update({
+  id: '/api/vercel-gateway-rerank',
+  path: '/api/vercel-gateway-rerank',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVideoRoute = ApiVideoRouteImport.update({
@@ -1766,6 +1819,7 @@ export interface FileRoutesByFullPath {
   '/foreign-chunk-events': typeof ForeignChunkEventsRoute
   '/foreign-client-tool': typeof ForeignClientToolRoute
   '/foreign-interrupt': typeof ForeignInterruptRoute
+  '/gen-ui-test': typeof GenUiTestRoute
   '/generation-persistence-resume': typeof GenerationPersistenceResumeRoute
   '/generation-persistence-server': typeof GenerationPersistenceServerRoute
   '/headless-ui': typeof HeadlessUiRoute
@@ -1841,9 +1895,11 @@ export interface FileRoutesByFullPath {
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
   '/api/compaction-wire': typeof ApiCompactionWireRoute
+  '/api/compatible-reasoning-replay-wire': typeof ApiCompatibleReasoningReplayWireRoute
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
+  '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -1867,6 +1923,7 @@ export interface FileRoutesByFullPath {
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
+  '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
@@ -1954,6 +2011,7 @@ export interface FileRoutesByFullPath {
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
   '/api/openrouter-responses-error-type-wire': typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  '/api/openrouter-responses-incomplete': typeof ApiOpenrouterResponsesIncompleteRoute
   '/api/openrouter-responses-late-args-delta-wire': typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   '/api/openrouter-responses-stream-fields': typeof ApiOpenrouterResponsesStreamFieldsRoute
   '/api/openrouter-retry-codes': typeof ApiOpenrouterRetryCodesRoute
@@ -1975,6 +2033,7 @@ export interface FileRoutesByFullPath {
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
+  '/api/responses-verbosity-wire': typeof ApiResponsesVerbosityWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
@@ -1996,6 +2055,8 @@ export interface FileRoutesByFullPath {
   '/api/transcription-wrap-fetch-wire': typeof ApiTranscriptionWrapFetchWireRoute
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
+  '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
+  '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2043,6 +2104,7 @@ export interface FileRoutesByTo {
   '/foreign-chunk-events': typeof ForeignChunkEventsRoute
   '/foreign-client-tool': typeof ForeignClientToolRoute
   '/foreign-interrupt': typeof ForeignInterruptRoute
+  '/gen-ui-test': typeof GenUiTestRoute
   '/generation-persistence-resume': typeof GenerationPersistenceResumeRoute
   '/generation-persistence-server': typeof GenerationPersistenceServerRoute
   '/headless-ui': typeof HeadlessUiRoute
@@ -2118,9 +2180,11 @@ export interface FileRoutesByTo {
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
   '/api/compaction-wire': typeof ApiCompactionWireRoute
+  '/api/compatible-reasoning-replay-wire': typeof ApiCompatibleReasoningReplayWireRoute
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
+  '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2144,6 +2208,7 @@ export interface FileRoutesByTo {
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
+  '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
@@ -2231,6 +2296,7 @@ export interface FileRoutesByTo {
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
   '/api/openrouter-responses-error-type-wire': typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  '/api/openrouter-responses-incomplete': typeof ApiOpenrouterResponsesIncompleteRoute
   '/api/openrouter-responses-late-args-delta-wire': typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   '/api/openrouter-responses-stream-fields': typeof ApiOpenrouterResponsesStreamFieldsRoute
   '/api/openrouter-retry-codes': typeof ApiOpenrouterRetryCodesRoute
@@ -2252,6 +2318,7 @@ export interface FileRoutesByTo {
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
+  '/api/responses-verbosity-wire': typeof ApiResponsesVerbosityWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
@@ -2273,6 +2340,8 @@ export interface FileRoutesByTo {
   '/api/transcription-wrap-fetch-wire': typeof ApiTranscriptionWrapFetchWireRoute
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
+  '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
+  '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2321,6 +2390,7 @@ export interface FileRoutesById {
   '/foreign-chunk-events': typeof ForeignChunkEventsRoute
   '/foreign-client-tool': typeof ForeignClientToolRoute
   '/foreign-interrupt': typeof ForeignInterruptRoute
+  '/gen-ui-test': typeof GenUiTestRoute
   '/generation-persistence-resume': typeof GenerationPersistenceResumeRoute
   '/generation-persistence-server': typeof GenerationPersistenceServerRoute
   '/headless-ui': typeof HeadlessUiRoute
@@ -2396,9 +2466,11 @@ export interface FileRoutesById {
   '/api/coding-workspace': typeof ApiCodingWorkspaceRoute
   '/api/compaction-usage-wire': typeof ApiCompactionUsageWireRoute
   '/api/compaction-wire': typeof ApiCompactionWireRoute
+  '/api/compatible-reasoning-replay-wire': typeof ApiCompatibleReasoningReplayWireRoute
   '/api/context-overflow': typeof ApiContextOverflowRoute
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
+  '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2422,6 +2494,7 @@ export interface FileRoutesById {
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
+  '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
@@ -2509,6 +2582,7 @@ export interface FileRoutesById {
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
   '/api/openrouter-reasoning-wire': typeof ApiOpenrouterReasoningWireRoute
   '/api/openrouter-responses-error-type-wire': typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  '/api/openrouter-responses-incomplete': typeof ApiOpenrouterResponsesIncompleteRoute
   '/api/openrouter-responses-late-args-delta-wire': typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   '/api/openrouter-responses-stream-fields': typeof ApiOpenrouterResponsesStreamFieldsRoute
   '/api/openrouter-retry-codes': typeof ApiOpenrouterRetryCodesRoute
@@ -2530,6 +2604,7 @@ export interface FileRoutesById {
   '/api/responses-answer-items-wire': typeof ApiResponsesAnswerItemsWireRoute
   '/api/responses-commentary-structured-output': typeof ApiResponsesCommentaryStructuredOutputRoute
   '/api/responses-incomplete': typeof ApiResponsesIncompleteRoute
+  '/api/responses-verbosity-wire': typeof ApiResponsesVerbosityWireRoute
   '/api/retry-after': typeof ApiRetryAfterRoute
   '/api/sandbox-bridge-activity': typeof ApiSandboxBridgeActivityRoute
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
@@ -2551,6 +2626,8 @@ export interface FileRoutesById {
   '/api/transcription-wrap-fetch-wire': typeof ApiTranscriptionWrapFetchWireRoute
   '/api/tts': typeof ApiTtsRouteWithChildren
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
+  '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
+  '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2600,6 +2677,7 @@ export interface FileRouteTypes {
     | '/foreign-chunk-events'
     | '/foreign-client-tool'
     | '/foreign-interrupt'
+    | '/gen-ui-test'
     | '/generation-persistence-resume'
     | '/generation-persistence-server'
     | '/headless-ui'
@@ -2675,9 +2753,11 @@ export interface FileRouteTypes {
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
     | '/api/compaction-wire'
+    | '/api/compatible-reasoning-replay-wire'
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
+    | '/api/custom-output-schema-tool'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -2701,6 +2781,7 @@ export interface FileRouteTypes {
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
+    | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
@@ -2788,6 +2869,7 @@ export interface FileRouteTypes {
     | '/api/openrouter-length-tool-cut-wire'
     | '/api/openrouter-reasoning-wire'
     | '/api/openrouter-responses-error-type-wire'
+    | '/api/openrouter-responses-incomplete'
     | '/api/openrouter-responses-late-args-delta-wire'
     | '/api/openrouter-responses-stream-fields'
     | '/api/openrouter-retry-codes'
@@ -2809,6 +2891,7 @@ export interface FileRouteTypes {
     | '/api/responses-answer-items-wire'
     | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
+    | '/api/responses-verbosity-wire'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
@@ -2830,6 +2913,8 @@ export interface FileRouteTypes {
     | '/api/transcription-wrap-fetch-wire'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
+    | '/api/vercel-gateway-decision'
+    | '/api/vercel-gateway-rerank'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -2877,6 +2962,7 @@ export interface FileRouteTypes {
     | '/foreign-chunk-events'
     | '/foreign-client-tool'
     | '/foreign-interrupt'
+    | '/gen-ui-test'
     | '/generation-persistence-resume'
     | '/generation-persistence-server'
     | '/headless-ui'
@@ -2952,9 +3038,11 @@ export interface FileRouteTypes {
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
     | '/api/compaction-wire'
+    | '/api/compatible-reasoning-replay-wire'
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
+    | '/api/custom-output-schema-tool'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -2978,6 +3066,7 @@ export interface FileRouteTypes {
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
+    | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
@@ -3065,6 +3154,7 @@ export interface FileRouteTypes {
     | '/api/openrouter-length-tool-cut-wire'
     | '/api/openrouter-reasoning-wire'
     | '/api/openrouter-responses-error-type-wire'
+    | '/api/openrouter-responses-incomplete'
     | '/api/openrouter-responses-late-args-delta-wire'
     | '/api/openrouter-responses-stream-fields'
     | '/api/openrouter-retry-codes'
@@ -3086,6 +3176,7 @@ export interface FileRouteTypes {
     | '/api/responses-answer-items-wire'
     | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
+    | '/api/responses-verbosity-wire'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
@@ -3107,6 +3198,8 @@ export interface FileRouteTypes {
     | '/api/transcription-wrap-fetch-wire'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
+    | '/api/vercel-gateway-decision'
+    | '/api/vercel-gateway-rerank'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3154,6 +3247,7 @@ export interface FileRouteTypes {
     | '/foreign-chunk-events'
     | '/foreign-client-tool'
     | '/foreign-interrupt'
+    | '/gen-ui-test'
     | '/generation-persistence-resume'
     | '/generation-persistence-server'
     | '/headless-ui'
@@ -3229,9 +3323,11 @@ export interface FileRouteTypes {
     | '/api/coding-workspace'
     | '/api/compaction-usage-wire'
     | '/api/compaction-wire'
+    | '/api/compatible-reasoning-replay-wire'
     | '/api/context-overflow'
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
+    | '/api/custom-output-schema-tool'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3255,6 +3351,7 @@ export interface FileRouteTypes {
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-server-tools-wire'
+    | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
@@ -3342,6 +3439,7 @@ export interface FileRouteTypes {
     | '/api/openrouter-length-tool-cut-wire'
     | '/api/openrouter-reasoning-wire'
     | '/api/openrouter-responses-error-type-wire'
+    | '/api/openrouter-responses-incomplete'
     | '/api/openrouter-responses-late-args-delta-wire'
     | '/api/openrouter-responses-stream-fields'
     | '/api/openrouter-retry-codes'
@@ -3363,6 +3461,7 @@ export interface FileRouteTypes {
     | '/api/responses-answer-items-wire'
     | '/api/responses-commentary-structured-output'
     | '/api/responses-incomplete'
+    | '/api/responses-verbosity-wire'
     | '/api/retry-after'
     | '/api/sandbox-bridge-activity'
     | '/api/sandbox-durability'
@@ -3384,6 +3483,8 @@ export interface FileRouteTypes {
     | '/api/transcription-wrap-fetch-wire'
     | '/api/tts'
     | '/api/use-chat-hidden-view'
+    | '/api/vercel-gateway-decision'
+    | '/api/vercel-gateway-rerank'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3432,6 +3533,7 @@ export interface RootRouteChildren {
   ForeignChunkEventsRoute: typeof ForeignChunkEventsRoute
   ForeignClientToolRoute: typeof ForeignClientToolRoute
   ForeignInterruptRoute: typeof ForeignInterruptRoute
+  GenUiTestRoute: typeof GenUiTestRoute
   GenerationPersistenceResumeRoute: typeof GenerationPersistenceResumeRoute
   GenerationPersistenceServerRoute: typeof GenerationPersistenceServerRoute
   HeadlessUiRoute: typeof HeadlessUiRoute
@@ -3507,9 +3609,11 @@ export interface RootRouteChildren {
   ApiCodingWorkspaceRoute: typeof ApiCodingWorkspaceRoute
   ApiCompactionUsageWireRoute: typeof ApiCompactionUsageWireRoute
   ApiCompactionWireRoute: typeof ApiCompactionWireRoute
+  ApiCompatibleReasoningReplayWireRoute: typeof ApiCompatibleReasoningReplayWireRoute
   ApiContextOverflowRoute: typeof ApiContextOverflowRoute
   ApiCopilotWireRoute: typeof ApiCopilotWireRoute
   ApiCrossModelReplayWireRoute: typeof ApiCrossModelReplayWireRoute
+  ApiCustomOutputSchemaToolRoute: typeof ApiCustomOutputSchemaToolRoute
   ApiDevtoolsMemoryRoute: typeof ApiDevtoolsMemoryRoute
   ApiDurableDeliveryRoute: typeof ApiDurableDeliveryRoute
   ApiDurableDeliveryCancelRoute: typeof ApiDurableDeliveryCancelRoute
@@ -3533,6 +3637,7 @@ export interface RootRouteChildren {
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
   ApiGeminiServerToolsWireRoute: typeof ApiGeminiServerToolsWireRoute
+  ApiGenUiTestRoute: typeof ApiGenUiTestRoute
   ApiGenerationPersistenceResumeRoute: typeof ApiGenerationPersistenceResumeRoute
   ApiGenerationPersistenceServerRoute: typeof ApiGenerationPersistenceServerRoute
   ApiGrokImage2OptionsRoute: typeof ApiGrokImage2OptionsRoute
@@ -3620,6 +3725,7 @@ export interface RootRouteChildren {
   ApiOpenrouterLengthToolCutWireRoute: typeof ApiOpenrouterLengthToolCutWireRoute
   ApiOpenrouterReasoningWireRoute: typeof ApiOpenrouterReasoningWireRoute
   ApiOpenrouterResponsesErrorTypeWireRoute: typeof ApiOpenrouterResponsesErrorTypeWireRoute
+  ApiOpenrouterResponsesIncompleteRoute: typeof ApiOpenrouterResponsesIncompleteRoute
   ApiOpenrouterResponsesLateArgsDeltaWireRoute: typeof ApiOpenrouterResponsesLateArgsDeltaWireRoute
   ApiOpenrouterResponsesStreamFieldsRoute: typeof ApiOpenrouterResponsesStreamFieldsRoute
   ApiOpenrouterRetryCodesRoute: typeof ApiOpenrouterRetryCodesRoute
@@ -3641,6 +3747,7 @@ export interface RootRouteChildren {
   ApiResponsesAnswerItemsWireRoute: typeof ApiResponsesAnswerItemsWireRoute
   ApiResponsesCommentaryStructuredOutputRoute: typeof ApiResponsesCommentaryStructuredOutputRoute
   ApiResponsesIncompleteRoute: typeof ApiResponsesIncompleteRoute
+  ApiResponsesVerbosityWireRoute: typeof ApiResponsesVerbosityWireRoute
   ApiRetryAfterRoute: typeof ApiRetryAfterRoute
   ApiSandboxBridgeActivityRoute: typeof ApiSandboxBridgeActivityRoute
   ApiSandboxDurabilityRoute: typeof ApiSandboxDurabilityRoute
@@ -3662,6 +3769,8 @@ export interface RootRouteChildren {
   ApiTranscriptionWrapFetchWireRoute: typeof ApiTranscriptionWrapFetchWireRoute
   ApiTtsRoute: typeof ApiTtsRouteWithChildren
   ApiUseChatHiddenViewRoute: typeof ApiUseChatHiddenViewRoute
+  ApiVercelGatewayDecisionRoute: typeof ApiVercelGatewayDecisionRoute
+  ApiVercelGatewayRerankRoute: typeof ApiVercelGatewayRerankRoute
   ApiVideoRoute: typeof ApiVideoRouteWithChildren
   ApiVideoLiveRoute: typeof ApiVideoLiveRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
@@ -3848,6 +3957,13 @@ declare module '@tanstack/react-router' {
       path: '/foreign-interrupt'
       fullPath: '/foreign-interrupt'
       preLoaderRoute: typeof ForeignInterruptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gen-ui-test': {
+      id: '/gen-ui-test'
+      path: '/gen-ui-test'
+      fullPath: '/gen-ui-test'
+      preLoaderRoute: typeof GenUiTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/generation-persistence-resume': {
@@ -4382,6 +4498,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCompactionWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/compatible-reasoning-replay-wire': {
+      id: '/api/compatible-reasoning-replay-wire'
+      path: '/api/compatible-reasoning-replay-wire'
+      fullPath: '/api/compatible-reasoning-replay-wire'
+      preLoaderRoute: typeof ApiCompatibleReasoningReplayWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/context-overflow': {
       id: '/api/context-overflow'
       path: '/api/context-overflow'
@@ -4401,6 +4524,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cross-model-replay-wire'
       fullPath: '/api/cross-model-replay-wire'
       preLoaderRoute: typeof ApiCrossModelReplayWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/custom-output-schema-tool': {
+      id: '/api/custom-output-schema-tool'
+      path: '/api/custom-output-schema-tool'
+      fullPath: '/api/custom-output-schema-tool'
+      preLoaderRoute: typeof ApiCustomOutputSchemaToolRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/devtools-memory': {
@@ -4562,6 +4692,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-server-tools-wire'
       fullPath: '/api/gemini-server-tools-wire'
       preLoaderRoute: typeof ApiGeminiServerToolsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gen-ui-test': {
+      id: '/api/gen-ui-test'
+      path: '/api/gen-ui-test'
+      fullPath: '/api/gen-ui-test'
+      preLoaderRoute: typeof ApiGenUiTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/generation-persistence-resume': {
@@ -5173,6 +5310,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenrouterResponsesErrorTypeWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openrouter-responses-incomplete': {
+      id: '/api/openrouter-responses-incomplete'
+      path: '/api/openrouter-responses-incomplete'
+      fullPath: '/api/openrouter-responses-incomplete'
+      preLoaderRoute: typeof ApiOpenrouterResponsesIncompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openrouter-responses-late-args-delta-wire': {
       id: '/api/openrouter-responses-late-args-delta-wire'
       path: '/api/openrouter-responses-late-args-delta-wire'
@@ -5320,6 +5464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiResponsesIncompleteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/responses-verbosity-wire': {
+      id: '/api/responses-verbosity-wire'
+      path: '/api/responses-verbosity-wire'
+      fullPath: '/api/responses-verbosity-wire'
+      preLoaderRoute: typeof ApiResponsesVerbosityWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/retry-after': {
       id: '/api/retry-after'
       path: '/api/retry-after'
@@ -5465,6 +5616,20 @@ declare module '@tanstack/react-router' {
       path: '/api/use-chat-hidden-view'
       fullPath: '/api/use-chat-hidden-view'
       preLoaderRoute: typeof ApiUseChatHiddenViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vercel-gateway-decision': {
+      id: '/api/vercel-gateway-decision'
+      path: '/api/vercel-gateway-decision'
+      fullPath: '/api/vercel-gateway-decision'
+      preLoaderRoute: typeof ApiVercelGatewayDecisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vercel-gateway-rerank': {
+      id: '/api/vercel-gateway-rerank'
+      path: '/api/vercel-gateway-rerank'
+      fullPath: '/api/vercel-gateway-rerank'
+      preLoaderRoute: typeof ApiVercelGatewayRerankRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/video': {
@@ -5693,6 +5858,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForeignChunkEventsRoute: ForeignChunkEventsRoute,
   ForeignClientToolRoute: ForeignClientToolRoute,
   ForeignInterruptRoute: ForeignInterruptRoute,
+  GenUiTestRoute: GenUiTestRoute,
   GenerationPersistenceResumeRoute: GenerationPersistenceResumeRoute,
   GenerationPersistenceServerRoute: GenerationPersistenceServerRoute,
   HeadlessUiRoute: HeadlessUiRoute,
@@ -5776,9 +5942,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCodingWorkspaceRoute: ApiCodingWorkspaceRoute,
   ApiCompactionUsageWireRoute: ApiCompactionUsageWireRoute,
   ApiCompactionWireRoute: ApiCompactionWireRoute,
+  ApiCompatibleReasoningReplayWireRoute: ApiCompatibleReasoningReplayWireRoute,
   ApiContextOverflowRoute: ApiContextOverflowRoute,
   ApiCopilotWireRoute: ApiCopilotWireRoute,
   ApiCrossModelReplayWireRoute: ApiCrossModelReplayWireRoute,
+  ApiCustomOutputSchemaToolRoute: ApiCustomOutputSchemaToolRoute,
   ApiDevtoolsMemoryRoute: ApiDevtoolsMemoryRoute,
   ApiDurableDeliveryRoute: ApiDurableDeliveryRoute,
   ApiDurableDeliveryCancelRoute: ApiDurableDeliveryCancelRoute,
@@ -5803,6 +5971,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
   ApiGeminiServerToolsWireRoute: ApiGeminiServerToolsWireRoute,
+  ApiGenUiTestRoute: ApiGenUiTestRoute,
   ApiGenerationPersistenceResumeRoute: ApiGenerationPersistenceResumeRoute,
   ApiGenerationPersistenceServerRoute: ApiGenerationPersistenceServerRoute,
   ApiGrokImage2OptionsRoute: ApiGrokImage2OptionsRoute,
@@ -5893,6 +6062,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenrouterReasoningWireRoute: ApiOpenrouterReasoningWireRoute,
   ApiOpenrouterResponsesErrorTypeWireRoute:
     ApiOpenrouterResponsesErrorTypeWireRoute,
+  ApiOpenrouterResponsesIncompleteRoute: ApiOpenrouterResponsesIncompleteRoute,
   ApiOpenrouterResponsesLateArgsDeltaWireRoute:
     ApiOpenrouterResponsesLateArgsDeltaWireRoute,
   ApiOpenrouterResponsesStreamFieldsRoute:
@@ -5917,6 +6087,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiResponsesCommentaryStructuredOutputRoute:
     ApiResponsesCommentaryStructuredOutputRoute,
   ApiResponsesIncompleteRoute: ApiResponsesIncompleteRoute,
+  ApiResponsesVerbosityWireRoute: ApiResponsesVerbosityWireRoute,
   ApiRetryAfterRoute: ApiRetryAfterRoute,
   ApiSandboxBridgeActivityRoute: ApiSandboxBridgeActivityRoute,
   ApiSandboxDurabilityRoute: ApiSandboxDurabilityRoute,
@@ -5938,6 +6109,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTranscriptionWrapFetchWireRoute: ApiTranscriptionWrapFetchWireRoute,
   ApiTtsRoute: ApiTtsRouteWithChildren,
   ApiUseChatHiddenViewRoute: ApiUseChatHiddenViewRoute,
+  ApiVercelGatewayDecisionRoute: ApiVercelGatewayDecisionRoute,
+  ApiVercelGatewayRerankRoute: ApiVercelGatewayRerankRoute,
   ApiVideoRoute: ApiVideoRouteWithChildren,
   ApiVideoLiveRoute: ApiVideoLiveRoute,
   ApiVoiceRoute: ApiVoiceRoute,

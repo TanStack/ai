@@ -5788,6 +5788,94 @@ describe('chat()', () => {
       )
       expect(unknownToolError).toBeUndefined()
     })
+
+    const discoveryHistory = (
+      toolNames: Array<string>,
+    ): Array<ModelMessage> => [
+      { role: 'user', content: 'Discover tools' },
+      {
+        role: 'assistant',
+        content: null,
+        toolCalls: [
+          {
+            id: 'disc_prior_1',
+            type: 'function',
+            function: {
+              name: DISCOVERY_TOOL_NAME,
+              arguments: JSON.stringify({ toolNames }),
+            },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'disc_prior_1',
+        content: JSON.stringify({
+          tools: toolNames.map((name) => ({ name, description: name })),
+        }),
+      },
+      { role: 'assistant', content: 'Ready.' },
+    ]
+
+    it('should restore lazy tools discovered in history loaded by init onConfig', async () => {
+      const lookupExecute = vi.fn().mockReturnValue({ records: ['a', 'b'] })
+      const offeredPerCall: Array<Array<string>> = []
+      let beforeModelToolNames: Array<string> = []
+      let callCount = 0
+
+      const { adapter } = createMockAdapter({
+        chatStreamFn: (opts: any) => {
+          callCount++
+          offeredPerCall.push((opts.tools ?? []).map((t: any) => t.name))
+          if (callCount === 1) {
+            return (async function* () {
+              yield ev.runStarted()
+              yield ev.toolStart('c1', 'lookup_records')
+              yield ev.toolArgs('c1', '{}')
+              yield ev.runFinished('tool_calls')
+            })()
+          }
+          return (async function* () {
+            yield ev.runStarted()
+            yield ev.textStart()
+            yield ev.textContent('done')
+            yield ev.textEnd()
+            yield ev.runFinished('stop')
+          })()
+        },
+      })
+
+      const stream = chat({
+        threadId: 'thread-init-lazy',
+        adapter,
+        messages: [{ role: 'user', content: 'Run lookup' }],
+        tools: [lazyServerTool('lookup_records', lookupExecute)],
+        middleware: [
+          {
+            name: 'load-history',
+            onConfig: (ctx, config) => {
+              if (ctx.phase === 'init') {
+                return {
+                  messages: [
+                    ...discoveryHistory(['lookup_records']),
+                    ...config.messages,
+                  ],
+                }
+              }
+              beforeModelToolNames = config.tools.map((t) => t.name)
+              return undefined
+            },
+          },
+        ],
+      })
+
+      await collectChunks(stream as AsyncIterable<StreamChunk>)
+
+      expect(offeredPerCall[0]).toContain('lookup_records')
+      expect(offeredPerCall[0]).not.toContain(DISCOVERY_TOOL_NAME)
+      expect(beforeModelToolNames).toContain('lookup_records')
+      expect(lookupExecute).toHaveBeenCalledTimes(1)
+    })
   })
 
   // ==========================================================================

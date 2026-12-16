@@ -341,7 +341,7 @@ function eitherSignal(
   b: AbortSignal | undefined,
 ): AbortSignal | undefined {
   if (!a || !b) return a ?? b
-  const signal = a.aborted ? a : b.aborted ? b : anySignal(a, b)
+  const { signal } = anySignal(a, b)
   requestSignals.set(a, signal)
   return signal
 }
@@ -352,16 +352,28 @@ function eitherSignal(
  */
 const requestSignals = new WeakMap<AbortSignal, AbortSignal>()
 
-function anySignal(a: AbortSignal, b: AbortSignal): AbortSignal {
-  // `AbortSignal.any` links weakly, so a long-lived `options.signal` keeps
-  // nothing from a finished request.
-  if (typeof AbortSignal.any === 'function') return AbortSignal.any([a, b])
-  // ponytail: older runtimes keep these listeners on a long-lived signal
-  // until it aborts.
+export function anySignal(
+  a: AbortSignal,
+  b: AbortSignal,
+): { signal: AbortSignal; dispose?: () => void } {
+  if (a.aborted || b.aborted) return { signal: a.aborted ? a : b }
+  if (typeof AbortSignal.any === 'function') {
+    return { signal: AbortSignal.any([a, b]) }
+  }
+  // A shared signal can outlive many tool calls. Release both listeners
+  // even when a tool finishes without either signal aborting.
   const controller = new AbortController()
-  a.addEventListener('abort', () => controller.abort(a.reason), { once: true })
-  b.addEventListener('abort', () => controller.abort(b.reason), { once: true })
-  return controller.signal
+  function dispose() {
+    a.removeEventListener('abort', onAbort)
+    b.removeEventListener('abort', onAbort)
+  }
+  function onAbort() {
+    dispose()
+    controller.abort(a.aborted ? a.reason : b.reason)
+  }
+  a.addEventListener('abort', onAbort)
+  b.addEventListener('abort', onAbort)
+  return { signal: controller.signal, dispose }
 }
 
 /** Resolve after `ms`, or immediately once `signal` aborts. Never rejects. */

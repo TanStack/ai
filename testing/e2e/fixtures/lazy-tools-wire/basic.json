@@ -44,6 +44,29 @@
       "response": {
         "content": "Guitar 1 is in stock."
       }
+    },
+    {
+      "match": {
+        "userMessage": "[lazy-wire-init-restore] check guitar stock",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "check_stock",
+            "arguments": "{\"guitarId\":1}"
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[lazy-wire-init-restore] check guitar stock",
+        "sequenceIndex": 1
+      },
+      "response": {
+        "content": "Guitar 1 stock checked."
+      }
     }
   ]
 }

@@ -162,6 +162,20 @@ export class LazyToolManager {
   }
 
   /**
+   * Scans history again (for example, history that `init` middleware loaded)
+   * and returns the lazy tools that this scan found for the first time.
+   */
+  rescan(
+    messages: Parameters<LazyToolManager['scanMessageHistory']>[0],
+  ): Array<Tool> {
+    const before = new Set(this.discoveredTools)
+    if (this.lazyToolMap.size > 0) this.scanMessageHistory(messages)
+    return [...this.discoveredTools]
+      .filter((name) => !before.has(name))
+      .flatMap((name) => this.lazyToolMap.get(name) ?? [])
+  }
+
+  /**
    * Scans message history to find previously discovered lazy tools.
    * Looks for assistant messages with discovery tool calls and their
    * corresponding tool result messages.
