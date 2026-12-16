@@ -1694,9 +1694,11 @@ class AiEventClient extends EventClient<AIDevtoolsEventMap> {
     }) => void,
     options?: {
       withEventTarget?: boolean
+      internal?: boolean
     },
   ): () => void {
-    return this.trackSubscription(super.on(eventSuffix, cb, options))
+    const unsub = super.on(eventSuffix, cb, options)
+    return options?.internal ? unsub : this.trackSubscription(unsub)
   }
 
   override onAll(

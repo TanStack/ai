@@ -55,6 +55,7 @@ import {
   appendStructuredOutputDelta,
   completeStructuredOutputPart,
   errorStructuredOutputPart,
+  findMessageIndex,
   updateTextPart,
   updateThinkingPart,
   updateToolCallApproval,
@@ -181,6 +182,27 @@ export interface StreamProcessorOptions {
 
 const STRUCTURED_OUTPUT_UPDATE_BATCH_SIZE = 12
 const STRUCTURED_OUTPUT_IMMEDIATE_FLUSH_BYTES = 256
+
+function isPlainRecordEqual(
+  prev: unknown,
+  next: Record<string, unknown>,
+): boolean {
+  if (prev === null || typeof prev !== 'object' || Array.isArray(prev)) {
+    return false
+  }
+  const prevRec = prev as Record<string, unknown>
+  for (const key in next) {
+    if (!Object.is(prevRec[key], next[key])) {
+      return false
+    }
+  }
+  for (const key in prevRec) {
+    if (!(key in next) && prevRec[key] !== undefined) {
+      return false
+    }
+  }
+  return true
+}
 
 type ChunkFamily = 'TEXT_MESSAGE' | 'TOOL_CALL' | 'REASONING_MESSAGE'
 
@@ -1291,7 +1313,15 @@ export class StreamProcessor {
   /** Latest unsealed assistant message written by `runId`. */
   private openMessageOfRun(runId: string): string | null {
     const ids = this.callMessageIds.get(runId)
-    if (!ids) return null
+    if (!ids || ids.size === 0) return null
+    if (ids.size === 1) {
+      const id = ids.values().next().value
+      if (id !== undefined && !this.sealedMessageIds.has(id)) {
+        const state = this.messageStates.get(id)
+        if (state?.role === 'assistant') return id
+      }
+      return null
+    }
     for (const id of [...ids].reverse()) {
       if (this.sealedMessageIds.has(id)) continue
       const state = this.messageStates.get(id)
@@ -1310,7 +1340,9 @@ export class StreamProcessor {
   } {
     const explicit = getChunkRunId(chunk)
     const onlyRun =
-      this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined
+      this.activeRuns.size === 1
+        ? this.activeRuns.values().next().value
+        : undefined
     const runId = explicit ?? onlyRun
     if (runId !== undefined) {
       const open = this.openMessageOfRun(runId)
@@ -1524,7 +1556,7 @@ export class StreamProcessor {
     if (!incomingObj) {
       return false
     }
-    const msgIndex = this.messages.findIndex((msg) => msg.id === messageId)
+    const msgIndex = findMessageIndex(this.messages, messageId)
     if (msgIndex === -1) return false
     const message = this.messages[msgIndex]
     if (!message) return false
@@ -1551,14 +1583,14 @@ export class StreamProcessor {
     const existingMeta = message.metadata
     let metadataChanged = false
     if (!existingMeta) {
-      for (const key of Object.keys(toMerge)) {
+      for (const key in toMerge) {
         if (toMerge[key] !== undefined) {
           metadataChanged = true
           break
         }
       }
     } else {
-      for (const key of Object.keys(toMerge)) {
+      for (const key in toMerge) {
         const nextVal = toMerge[key]
         if (nextVal === undefined) continue
         const prevVal = existingMeta[key]
@@ -1577,8 +1609,9 @@ export class StreamProcessor {
             typeof prevVal !== 'object' ||
             Array.isArray(prevVal)
           ) {
-            for (const tk of Object.keys(nextVal)) {
-              if ((nextVal as Record<string, unknown>)[tk] !== undefined) {
+            const nextRec = nextVal as Record<string, unknown>
+            for (const tk in nextRec) {
+              if (nextRec[tk] !== undefined) {
                 metadataChanged = true
                 break
               }
@@ -1587,14 +1620,25 @@ export class StreamProcessor {
           } else {
             const prevRec = prevVal as Record<string, unknown>
             const nextRec = nextVal as Record<string, unknown>
-            for (const tk of Object.keys(nextRec)) {
+            for (const tk in nextRec) {
+              const nv = nextRec[tk]
+              if (nv === undefined) continue
+              const pv = prevRec[tk]
+              if (Object.is(pv, nv)) continue
+              // Compare plain-object `source` ({ provider, api, model })
+              // structurally so JSON-parsed SSE metadata does not re-dirty
+              // unchanged messages on every streamed delta.
               if (
-                nextRec[tk] !== undefined &&
-                !Object.is(prevRec[tk], nextRec[tk])
+                tk === 'source' &&
+                nv !== null &&
+                typeof nv === 'object' &&
+                !Array.isArray(nv) &&
+                isPlainRecordEqual(pv, nv as Record<string, unknown>)
               ) {
-                metadataChanged = true
-                break
+                continue
               }
+              metadataChanged = true
+              break
             }
             if (metadataChanged) break
           }
@@ -1628,7 +1672,8 @@ export class StreamProcessor {
   private findSubagentPart(subagentRunId: string) {
     const indexed = this.subagentIndex.get(subagentRunId)
     if (indexed && indexed.ownerRunId === subagentRunId) {
-      const msg = this.messages.find((m) => m.id === indexed.messageId)
+      const idx = findMessageIndex(this.messages, indexed.messageId)
+      const msg = idx !== -1 ? this.messages[idx] : undefined
       if (msg) {
         for (const part of msg.parts) {
           if (part.type === 'subagent' && part.subagent.id === subagentRunId) {
@@ -1637,7 +1682,9 @@ export class StreamProcessor {
         }
       }
     }
-    for (const message of this.messages) {
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const message = this.messages[i]
+      if (!message) continue
       for (const part of message.parts) {
         if (part.type === 'subagent' && part.subagent.id === subagentRunId) {
           return { message, part }
@@ -1779,7 +1826,7 @@ export class StreamProcessor {
       ownerRunId: chunk.subagentRunId,
       status: 'running',
     })
-    const msgIndex = this.messages.findIndex((m) => m.id === messageId)
+    const msgIndex = findMessageIndex(this.messages, messageId)
     if (msgIndex !== -1) {
       const msg = this.messages[msgIndex]
       if (msg) {
@@ -1839,14 +1886,23 @@ export class StreamProcessor {
     patch: (subagent: SubagentPart['subagent']) => void,
   ): void {
     const indexed = this.subagentIndex.get(subagentRunId)
-    const msgIndex = indexed
-      ? this.messages.findIndex((m) => m.id === indexed.messageId)
-      : this.messages.findIndex((m) =>
-          m.parts.some(
+    let msgIndex = indexed
+      ? findMessageIndex(this.messages, indexed.messageId)
+      : -1
+    if (msgIndex === -1) {
+      for (let i = this.messages.length - 1; i >= 0; i--) {
+        const m = this.messages[i]
+        if (
+          m?.parts.some(
             (part) =>
               part.type === 'subagent' && part.subagent.id === subagentRunId,
-          ),
-        )
+          )
+        ) {
+          msgIndex = i
+          break
+        }
+      }
+    }
     if (msgIndex === -1) return
     const message = this.messages[msgIndex]
     if (!message) return
@@ -2010,7 +2066,16 @@ export class StreamProcessor {
     const batch = this.structuredOutputUpdateBatches.get(fromId)
     if (batch) {
       this.structuredOutputUpdateBatches.delete(fromId)
-      this.structuredOutputUpdateBatches.set(toId, batch)
+      const existing = this.structuredOutputUpdateBatches.get(toId)
+      this.structuredOutputUpdateBatches.set(
+        toId,
+        existing
+          ? {
+              delta: `${existing.delta}${batch.delta}`,
+              chunkCount: existing.chunkCount + batch.chunkCount,
+            }
+          : batch,
+      )
     }
     const pendingStructured = this.pendingStructuredDeltas.get(fromId)
     if (pendingStructured !== undefined) {
@@ -2770,19 +2835,35 @@ export class StreamProcessor {
     if (this.structuredMessageIds.has(messageId)) {
       const delta = chunk.delta || ''
       if (delta !== '') {
-        this.pendingStructuredDeltas.set(
-          messageId,
-          (this.pendingStructuredDeltas.get(messageId) ?? '') + delta,
-        )
+        const nextPending =
+          (this.pendingStructuredDeltas.get(messageId) ?? '') + delta
+        this.pendingStructuredDeltas.set(messageId, nextPending)
         state.totalTextContent += delta
-        if (this.queueStructuredOutputUpdate(messageId, delta)) {
-          this.emitMessagesChange()
-        } else if (
+        const withinImmediateWindow =
           state.totalTextContent.length <=
-            STRUCTURED_OUTPUT_IMMEDIATE_FLUSH_BYTES &&
-          this.flushPendingStructuredDeltas(messageId)
-        ) {
-          this.emitMessagesChange()
+          STRUCTURED_OUTPUT_IMMEDIATE_FLUSH_BYTES
+        let batchReady = false
+        if (this.events.onStructuredOutputChange) {
+          const existing = this.structuredOutputUpdateBatches.get(messageId)
+          const nextBatch = {
+            delta: existing ? `${existing.delta}${delta}` : delta,
+            chunkCount: (existing?.chunkCount ?? 0) + 1,
+          }
+          this.structuredOutputUpdateBatches.set(messageId, nextBatch)
+          batchReady =
+            withinImmediateWindow &&
+            nextBatch.chunkCount >= STRUCTURED_OUTPUT_UPDATE_BATCH_SIZE
+        }
+        const flushThreshold = Math.max(
+          STRUCTURED_OUTPUT_IMMEDIATE_FLUSH_BYTES,
+          state.totalTextContent.length >> 3,
+        )
+        if (withinImmediateWindow || nextPending.length >= flushThreshold) {
+          const flushed = this.flushPendingStructuredDeltas(messageId)
+          if (batchReady || nextPending.length >= flushThreshold) {
+            this.flushStructuredOutputUpdate(messageId)
+          }
+          if (flushed || batchReady) this.emitMessagesChange()
         }
       }
       return
@@ -3545,8 +3626,10 @@ export class StreamProcessor {
       state.thinkingSteps.set(stepId, '')
       state.thinkingStepOrder.push(stepId)
       state.currentThinkingStepId = stepId
+      this.rememberThinking(messageId, stepId, chunk.messageId)
+    } else if (!this.thinkingOwners.has(chunk.messageId)) {
+      this.rememberThinking(messageId, stepId, chunk.messageId)
     }
-    this.rememberThinking(messageId, stepId, chunk.messageId)
 
     const nextThinking = (state.thinkingSteps.get(stepId) ?? '') + delta
     state.thinkingSteps.set(stepId, nextThinking)
@@ -3946,25 +4029,6 @@ export class StreamProcessor {
     this.events.onTextUpdate?.(messageId, state.currentSegmentText)
   }
 
-  private queueStructuredOutputUpdate(
-    messageId: string,
-    delta: string,
-  ): boolean {
-    const existing = this.structuredOutputUpdateBatches.get(messageId)
-    const next = {
-      delta: `${existing?.delta ?? ''}${delta}`,
-      chunkCount: (existing?.chunkCount ?? 0) + 1,
-    }
-
-    this.structuredOutputUpdateBatches.set(messageId, next)
-
-    if (next.chunkCount >= STRUCTURED_OUTPUT_UPDATE_BATCH_SIZE) {
-      this.flushStructuredOutputUpdate(messageId)
-      return true
-    }
-    return false
-  }
-
   private flushStructuredOutputUpdate(messageId: string): void {
     const batch = this.structuredOutputUpdateBatches.get(messageId)
     if (!batch || batch.chunkCount === 0) return
@@ -3979,17 +4043,18 @@ export class StreamProcessor {
     phase: 'update' | 'complete' | 'error',
     delta?: string,
   ): void {
-    const part = this.messages
-      .find((message) => message.id === messageId)
-      ?.parts.find(
-        (
-          messagePart,
-        ): messagePart is Extract<MessagePart, { type: 'structured-output' }> =>
-          messagePart.type === 'structured-output',
-      )
+    if (!this.events.onStructuredOutputChange) return
+    const msgIdx = findMessageIndex(this.messages, messageId)
+    const msg = msgIdx !== -1 ? this.messages[msgIdx] : undefined
+    const part = msg?.parts.find(
+      (
+        messagePart,
+      ): messagePart is Extract<MessagePart, { type: 'structured-output' }> =>
+        messagePart.type === 'structured-output',
+    )
     if (!part) return
 
-    this.events.onStructuredOutputChange?.({
+    this.events.onStructuredOutputChange({
       phase,
       messageId,
       status: part.status,

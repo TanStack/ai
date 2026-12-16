@@ -79,6 +79,18 @@ function instrumentCtx(ctx: ChatMiddlewareContext<any>) {
   }
 }
 
+// Shared empty array for MiddlewareRunner hook buckets with zero entries.
+const EMPTY_MIDDLEWARES: ReadonlyArray<ChatMiddleware<any, any>> = []
+
+function isPromiseLike<T>(value: T | PromiseLike<T>): value is PromiseLike<T> {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'then' in value &&
+    typeof value.then === 'function'
+  )
+}
+
 /**
  * Internal middleware runner that manages composed execution of middleware hooks.
  * Created once per chat() invocation.
@@ -152,6 +164,9 @@ export class MiddlewareRunner<
   private readonly onInterruptResolutionMws: ReadonlyArray<
     ChatMiddleware<TContext, TInterruptDefinitions>
   >
+  private readonly onBeforeModelCallMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
 
   readonly hasSetup: boolean
   readonly hasOnConfig: boolean
@@ -160,6 +175,7 @@ export class MiddlewareRunner<
   readonly hasOnChunk: boolean
   readonly hasOnIteration: boolean
   readonly hasOnInterruptBoundary: boolean
+  readonly hasOnBeforeModelCall: boolean
   readonly hasOnModelError: boolean
   readonly hasOnShouldContinue: boolean
   readonly hasOnToolPhaseComplete: boolean
@@ -176,115 +192,178 @@ export class MiddlewareRunner<
     this.middlewares = middlewares
     this.logger = logger
 
-    const setupMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> = []
-    const providesMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onConfigMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onStructuredOutputConfigMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onStartMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onChunkMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const sandboxMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onBeforeToolCallMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onGuardToolCallMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onAfterToolCallMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onUsageMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onFinishMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onAbortMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onErrorMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
-      []
-    const onIterationMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onShouldContinueMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onModelErrorMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onToolPhaseCompleteMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onInterruptBoundaryMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
-    const onInterruptResolutionMws: Array<
-      ChatMiddleware<TContext, TInterruptDefinitions>
-    > = []
+    if (middlewares.length === 0) {
+      this.setupMws = EMPTY_MIDDLEWARES
+      this.providesMws = EMPTY_MIDDLEWARES
+      this.onConfigMws = EMPTY_MIDDLEWARES
+      this.onStructuredOutputConfigMws = EMPTY_MIDDLEWARES
+      this.onStartMws = EMPTY_MIDDLEWARES
+      this.onChunkMws = EMPTY_MIDDLEWARES
+      this.sandboxMws = EMPTY_MIDDLEWARES
+      this.onBeforeToolCallMws = EMPTY_MIDDLEWARES
+      this.onGuardToolCallMws = EMPTY_MIDDLEWARES
+      this.onAfterToolCallMws = EMPTY_MIDDLEWARES
+      this.onUsageMws = EMPTY_MIDDLEWARES
+      this.onFinishMws = EMPTY_MIDDLEWARES
+      this.onAbortMws = EMPTY_MIDDLEWARES
+      this.onErrorMws = EMPTY_MIDDLEWARES
+      this.onIterationMws = EMPTY_MIDDLEWARES
+      this.onShouldContinueMws = EMPTY_MIDDLEWARES
+      this.onModelErrorMws = EMPTY_MIDDLEWARES
+      this.onToolPhaseCompleteMws = EMPTY_MIDDLEWARES
+      this.onInterruptBoundaryMws = EMPTY_MIDDLEWARES
+      this.onInterruptResolutionMws = EMPTY_MIDDLEWARES
+      this.onBeforeModelCallMws = EMPTY_MIDDLEWARES
 
-    for (const mw of middlewares) {
-      if (mw.setup) setupMws.push(mw)
-      if (mw.provides && mw.provides.length > 0) providesMws.push(mw)
-      if (mw.onConfig) onConfigMws.push(mw)
-      if (mw.onStructuredOutputConfig) onStructuredOutputConfigMws.push(mw)
-      if (mw.onStart) onStartMws.push(mw)
-      if (mw.onChunk) onChunkMws.push(mw)
-      if (mw.sandbox) sandboxMws.push(mw)
-      if (mw.onBeforeToolCall) onBeforeToolCallMws.push(mw)
-      if (mw.onGuardToolCall) onGuardToolCallMws.push(mw)
-      if (mw.onAfterToolCall) onAfterToolCallMws.push(mw)
-      if (mw.onUsage) onUsageMws.push(mw)
-      if (mw.onFinish) onFinishMws.push(mw)
-      if (mw.onAbort) onAbortMws.push(mw)
-      if (mw.onError) onErrorMws.push(mw)
-      if (mw.onIteration) onIterationMws.push(mw)
-      if (mw.onShouldContinue) onShouldContinueMws.push(mw)
-      if (mw.onModelError) onModelErrorMws.push(mw)
-      if (mw.onToolPhaseComplete) onToolPhaseCompleteMws.push(mw)
-      if (mw.onInterruptBoundary) onInterruptBoundaryMws.push(mw)
-      if (mw.onInterruptResolution) onInterruptResolutionMws.push(mw)
+      this.hasSetup = false
+      this.hasOnConfig = false
+      this.hasOnStructuredOutputConfig = false
+      this.hasOnStart = false
+      this.hasOnChunk = false
+      this.hasOnIteration = false
+      this.hasOnInterruptBoundary = false
+      this.hasOnBeforeModelCall = false
+      this.hasOnModelError = false
+      this.hasOnShouldContinue = false
+      this.hasOnToolPhaseComplete = false
+      this.hasOnFinish = false
+      this.hasOnAbort = false
+      this.hasOnError = false
+      this.hasOnUsage = false
+      this.hasSandbox = false
+      return
     }
 
-    this.setupMws = setupMws
-    this.providesMws = providesMws
-    this.onConfigMws = onConfigMws
-    this.onStructuredOutputConfigMws = onStructuredOutputConfigMws
-    this.onStartMws = onStartMws
-    this.onChunkMws = onChunkMws
-    this.sandboxMws = sandboxMws
-    this.onBeforeToolCallMws = onBeforeToolCallMws
-    this.onGuardToolCallMws = onGuardToolCallMws
-    this.onAfterToolCallMws = onAfterToolCallMws
-    this.onUsageMws = onUsageMws
-    this.onFinishMws = onFinishMws
-    this.onAbortMws = onAbortMws
-    this.onErrorMws = onErrorMws
-    this.onIterationMws = onIterationMws
-    this.onShouldContinueMws = onShouldContinueMws
-    this.onModelErrorMws = onModelErrorMws
-    this.onToolPhaseCompleteMws = onToolPhaseCompleteMws
-    this.onInterruptBoundaryMws = onInterruptBoundaryMws
-    this.onInterruptResolutionMws = onInterruptResolutionMws
+    let setupMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let providesMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onConfigMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onStructuredOutputConfigMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onStartMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onChunkMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let sandboxMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onBeforeToolCallMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onGuardToolCallMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onAfterToolCallMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onUsageMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onFinishMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onAbortMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onErrorMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onIterationMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onShouldContinueMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onModelErrorMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onToolPhaseCompleteMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onInterruptBoundaryMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onInterruptResolutionMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
+    let onBeforeModelCallMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > | null = null
 
-    this.hasSetup = setupMws.length > 0 || providesMws.length > 0
-    this.hasOnConfig = onConfigMws.length > 0
-    this.hasOnStructuredOutputConfig = onStructuredOutputConfigMws.length > 0
-    this.hasOnStart = onStartMws.length > 0
-    this.hasOnChunk = onChunkMws.length > 0
-    this.hasOnIteration = onIterationMws.length > 0
-    this.hasOnInterruptBoundary = onInterruptBoundaryMws.length > 0
-    this.hasOnModelError = onModelErrorMws.length > 0
-    this.hasOnShouldContinue = onShouldContinueMws.length > 0
-    this.hasOnToolPhaseComplete = onToolPhaseCompleteMws.length > 0
-    this.hasOnFinish = onFinishMws.length > 0
-    this.hasOnAbort = onAbortMws.length > 0
-    this.hasOnError = onErrorMws.length > 0
-    this.hasOnUsage = onUsageMws.length > 0
-    this.hasSandbox = sandboxMws.length > 0
+    for (const mw of middlewares) {
+      if (mw.setup) (setupMws ??= []).push(mw)
+      if (mw.provides && mw.provides.length > 0) (providesMws ??= []).push(mw)
+      if (mw.onConfig) (onConfigMws ??= []).push(mw)
+      if (mw.onStructuredOutputConfig)
+        (onStructuredOutputConfigMws ??= []).push(mw)
+      if (mw.onStart) (onStartMws ??= []).push(mw)
+      if (mw.onChunk) (onChunkMws ??= []).push(mw)
+      if (mw.sandbox) (sandboxMws ??= []).push(mw)
+      if (mw.onBeforeToolCall) (onBeforeToolCallMws ??= []).push(mw)
+      if (mw.onGuardToolCall) (onGuardToolCallMws ??= []).push(mw)
+      if (mw.onAfterToolCall) (onAfterToolCallMws ??= []).push(mw)
+      if (mw.onUsage) (onUsageMws ??= []).push(mw)
+      if (mw.onFinish) (onFinishMws ??= []).push(mw)
+      if (mw.onAbort) (onAbortMws ??= []).push(mw)
+      if (mw.onError) (onErrorMws ??= []).push(mw)
+      if (mw.onIteration) (onIterationMws ??= []).push(mw)
+      if (mw.onShouldContinue) (onShouldContinueMws ??= []).push(mw)
+      if (mw.onModelError) (onModelErrorMws ??= []).push(mw)
+      if (mw.onToolPhaseComplete) (onToolPhaseCompleteMws ??= []).push(mw)
+      if (mw.onInterruptBoundary) (onInterruptBoundaryMws ??= []).push(mw)
+      if (mw.onInterruptResolution) (onInterruptResolutionMws ??= []).push(mw)
+      if (mw.onBeforeModelCall) (onBeforeModelCallMws ??= []).push(mw)
+    }
+
+    this.setupMws = setupMws ?? EMPTY_MIDDLEWARES
+    this.providesMws = providesMws ?? EMPTY_MIDDLEWARES
+    this.onConfigMws = onConfigMws ?? EMPTY_MIDDLEWARES
+    this.onStructuredOutputConfigMws =
+      onStructuredOutputConfigMws ?? EMPTY_MIDDLEWARES
+    this.onStartMws = onStartMws ?? EMPTY_MIDDLEWARES
+    this.onChunkMws = onChunkMws ?? EMPTY_MIDDLEWARES
+    this.sandboxMws = sandboxMws ?? EMPTY_MIDDLEWARES
+    this.onBeforeToolCallMws = onBeforeToolCallMws ?? EMPTY_MIDDLEWARES
+    this.onGuardToolCallMws = onGuardToolCallMws ?? EMPTY_MIDDLEWARES
+    this.onAfterToolCallMws = onAfterToolCallMws ?? EMPTY_MIDDLEWARES
+    this.onUsageMws = onUsageMws ?? EMPTY_MIDDLEWARES
+    this.onFinishMws = onFinishMws ?? EMPTY_MIDDLEWARES
+    this.onAbortMws = onAbortMws ?? EMPTY_MIDDLEWARES
+    this.onErrorMws = onErrorMws ?? EMPTY_MIDDLEWARES
+    this.onIterationMws = onIterationMws ?? EMPTY_MIDDLEWARES
+    this.onShouldContinueMws = onShouldContinueMws ?? EMPTY_MIDDLEWARES
+    this.onModelErrorMws = onModelErrorMws ?? EMPTY_MIDDLEWARES
+    this.onToolPhaseCompleteMws = onToolPhaseCompleteMws ?? EMPTY_MIDDLEWARES
+    this.onInterruptBoundaryMws = onInterruptBoundaryMws ?? EMPTY_MIDDLEWARES
+    this.onInterruptResolutionMws =
+      onInterruptResolutionMws ?? EMPTY_MIDDLEWARES
+    this.onBeforeModelCallMws = onBeforeModelCallMws ?? EMPTY_MIDDLEWARES
+
+    this.hasSetup = this.setupMws.length > 0 || this.providesMws.length > 0
+    this.hasOnConfig = this.onConfigMws.length > 0
+    this.hasOnStructuredOutputConfig =
+      this.onStructuredOutputConfigMws.length > 0
+    this.hasOnStart = this.onStartMws.length > 0
+    this.hasOnChunk = this.onChunkMws.length > 0
+    this.hasOnIteration = this.onIterationMws.length > 0
+    this.hasOnInterruptBoundary = this.onInterruptBoundaryMws.length > 0
+    this.hasOnBeforeModelCall = this.onBeforeModelCallMws.length > 0
+    this.hasOnModelError = this.onModelErrorMws.length > 0
+    this.hasOnShouldContinue = this.onShouldContinueMws.length > 0
+    this.hasOnToolPhaseComplete = this.onToolPhaseCompleteMws.length > 0
+    this.hasOnFinish = this.onFinishMws.length > 0
+    this.hasOnAbort = this.onAbortMws.length > 0
+    this.hasOnError = this.onErrorMws.length > 0
+    this.hasOnUsage = this.onUsageMws.length > 0
+    this.hasSandbox = this.sandboxMws.length > 0
   }
 
   get hasMiddleware(): boolean {
@@ -602,8 +681,10 @@ export class MiddlewareRunner<
       const shouldLog = !skip && logEnabled
       const shouldEmit = !skip && devtoolsActive
 
-      const nextChunks: Array<StreamChunk> = []
-      for (const c of chunks) {
+      let nextChunks: Array<StreamChunk> | null = null
+      for (let i = 0; i < chunks.length; i++) {
+        const c = chunks[i]
+        if (!c) continue
         // Cast: @ag-ui/core Zod passthrough types prevent direct `.type` access
         const chunkType = c.type
         if (shouldLog) {
@@ -612,8 +693,10 @@ export class MiddlewareRunner<
             { middleware: mw.name ?? 'unnamed', hook: 'onChunk', in: c },
           )
         }
-        const result = await mw.onChunk(ctx, c)
+        const rawResult = mw.onChunk(ctx, c)
+        const result = isPromiseLike(rawResult) ? await rawResult : rawResult
         if (result === null) {
+          nextChunks ??= chunks.slice(0, i)
           // Drop this chunk
           if (shouldLog) {
             this.logger.middleware(
@@ -637,8 +720,9 @@ export class MiddlewareRunner<
           continue
         } else if (result === undefined) {
           // Pass through — no instrumentation for pass-throughs
-          nextChunks.push(c)
+          nextChunks?.push(c)
         } else if (Array.isArray(result)) {
+          nextChunks ??= chunks.slice(0, i)
           // Expand
           nextChunks.push(...result)
           if (shouldLog) {
@@ -662,6 +746,7 @@ export class MiddlewareRunner<
             })
           }
         } else {
+          nextChunks ??= chunks.slice(0, i)
           // Replace
           nextChunks.push(result)
           if (shouldLog) {
@@ -686,7 +771,9 @@ export class MiddlewareRunner<
           }
         }
       }
-      chunks = nextChunks
+      if (nextChunks !== null) {
+        chunks = nextChunks
+      }
     }
 
     return chunks
@@ -920,23 +1007,27 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     info: SubagentUsageInfo,
   ): Promise<void> {
+    const devtoolsActive = hasAIDevtoolsListeners()
     for (const mw of this.middlewares) {
       if (!mw.onSubagentUsage) continue
-      const start = Date.now()
+      const skip = shouldSkipInstrumentation(mw)
+      const start = !skip && devtoolsActive ? Date.now() : 0
       await mw.onSubagentUsage(ctx, info)
-      if (shouldSkipInstrumentation(mw)) continue
+      if (skip) continue
       this.logger.middleware(
         `hook=onSubagentUsage middleware=${mw.name ?? 'unnamed'}`,
         { middleware: mw.name ?? 'unnamed', hook: 'onSubagentUsage' },
       )
-      aiEventClient.emit('middleware:hook:executed', {
-        ...instrumentCtx(ctx),
-        middlewareName: mw.name || 'unnamed',
-        hookName: 'onSubagentUsage',
-        iteration: ctx.iteration,
-        duration: Date.now() - start,
-        hasTransform: false,
-      })
+      if (devtoolsActive) {
+        aiEventClient.emit('middleware:hook:executed', {
+          ...instrumentCtx(ctx),
+          middlewareName: mw.name || 'unnamed',
+          hookName: 'onSubagentUsage',
+          iteration: ctx.iteration,
+          duration: Date.now() - start,
+          hasTransform: false,
+        })
+      }
     }
   }
 
@@ -1261,24 +1352,28 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     request: ModelCallRequest,
   ) {
-    for (const mw of this.middlewares) {
+    if (this.onBeforeModelCallMws.length === 0) return undefined
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onBeforeModelCallMws) {
       if (!mw.onBeforeModelCall) continue
       const skip = shouldSkipInstrumentation(mw)
-      const start = Date.now()
+      const start = !skip && devtoolsActive ? Date.now() : 0
       const turn = await mw.onBeforeModelCall(ctx, request)
       if (!skip) {
         this.logger.middleware(
           `hook=onBeforeModelCall middleware=${mw.name ?? 'unnamed'}`,
           { middleware: mw.name ?? 'unnamed', hook: 'onBeforeModelCall' },
         )
-        aiEventClient.emit('middleware:hook:executed', {
-          ...instrumentCtx(ctx),
-          middlewareName: mw.name || 'unnamed',
-          hookName: 'onBeforeModelCall',
-          iteration: ctx.iteration,
-          duration: Date.now() - start,
-          hasTransform: Boolean(turn),
-        })
+        if (devtoolsActive) {
+          aiEventClient.emit('middleware:hook:executed', {
+            ...instrumentCtx(ctx),
+            middlewareName: mw.name || 'unnamed',
+            hookName: 'onBeforeModelCall',
+            iteration: ctx.iteration,
+            duration: Date.now() - start,
+            hasTransform: Boolean(turn),
+          })
+        }
       }
       if (turn) return { turn, middleware: mw.name || 'unnamed' }
     }

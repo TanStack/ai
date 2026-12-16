@@ -197,9 +197,15 @@ describe('Phase 0.4: Client TTFB & streaming', () => {
     { time: 300, warmupTime: 50 },
   )
 
+  const seededHeavyState = JSON.stringify({
+    version: 1,
+    messages: hundredKbMessages,
+  })
+
   bench(
     'sendMessage() -> fetch() dispatch (100KB localStorage + 20 Zod tools + real devtools)',
     async () => {
+      globalThis.localStorage?.setItem('bench-ls:bench-heavy', seededHeavyState)
       let resolveFetchDispatched!: () => void
       const dispatched = new Promise<void>((r) => {
         resolveFetchDispatched = r

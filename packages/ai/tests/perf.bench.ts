@@ -525,10 +525,16 @@ describe('Phase 0.1: Server TTFB', () => {
         durability: { adapter: delayedDurability(runId, 10) },
       })
       const reader = res.body!.getReader()
+      const decoder = new TextDecoder()
       try {
-        // Read RUN_ACCEPTED then first visible token chunk
-        await reader.read()
-        await reader.read()
+        // Read RUN_ACCEPTED then continue until first visible token chunk
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          if (value && decoder.decode(value).includes('TEXT_MESSAGE_CONTENT')) {
+            break
+          }
+        }
       } finally {
         await reader.cancel()
         reader.releaseLock()

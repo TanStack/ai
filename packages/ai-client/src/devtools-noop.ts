@@ -91,6 +91,7 @@ export class NoOpChatDevtoolsBridge {
   // chat-specific surface
   mountWithTools(_initialMessageCount: number): void {}
   notifyToolsChanged(): void {}
+  scheduleStreamingSnapshot(): void {}
   setCurrentStreamId(_streamId: string | null): void {}
   recordStreamId(_streamId: string): void {}
   getCurrentStreamId(): string | null {

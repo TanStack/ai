@@ -84,8 +84,13 @@ function verifiedInputSchema(
 }
 
 /** The binding hash of an approval that takes no payload on either branch. */
-const PAYLOADLESS_APPROVAL_SCHEMA_HASH =
-  normalizeApprovalSchema(undefined).approvalSchemaHash
+let payloadlessApprovalSchemaHash: string | undefined
+
+function getPayloadlessApprovalSchemaHash(): string {
+  payloadlessApprovalSchemaHash ??=
+    normalizeApprovalSchema(undefined).approvalSchemaHash
+  return payloadlessApprovalSchemaHash
+}
 
 type RuntimeKind =
   | 'generic'
@@ -988,7 +993,7 @@ export class InterruptManager<
       if (
         tool === undefined &&
         interrupt.toolCallId === candidate.toolCallId &&
-        candidate.approvalSchemaHash === PAYLOADLESS_APPROVAL_SCHEMA_HASH
+        candidate.approvalSchemaHash === getPayloadlessApprovalSchemaHash()
       ) {
         return {
           descriptor: interrupt,

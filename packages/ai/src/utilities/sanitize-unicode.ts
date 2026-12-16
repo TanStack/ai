@@ -29,7 +29,7 @@ export function sanitizeUnicode(text: string): string {
 export function sanitizeJsonArguments(argumentsJson: string): string {
   if (
     isWellFormedString(argumentsJson) &&
-    !/\\u[dD][89a-fA-F]/.test(argumentsJson)
+    (!argumentsJson.includes('\\u') || !/\\u[dD][89a-fA-F]/.test(argumentsJson))
   ) {
     return argumentsJson
   }

@@ -24,11 +24,12 @@ import {
   ByokMissingError,
   ByokUnresolvedProviderError,
 } from '@tanstack/ai/byok'
-import { byokFallbackProviderId } from './byok/client'
 import {
+  byokFallbackProviderId,
   prepareResolvedByokHeaders,
   resolveByokProviderId,
 } from './byok/resolve'
+import { rejectClientResultMetadata } from './client-tool-utils'
 import { createNoOpChatDevtoolsBridge } from './devtools-noop'
 import {
   anySignal,
@@ -114,15 +115,17 @@ interface InternalQueuedMessage extends QueuedMessage {
 
 const STREAM_PROCESSING_BUDGET_MS = 8
 
-/**
- * The `setResultMetadata` of a client tool context. Result metadata works
- * only in server tools, so this setter always throws. The tool call then
- * gets an error result.
- */
-export function rejectClientResultMetadata() {
-  throw new Error(
-    'setResultMetadata works only in server tools. A client tool can return the data in its output or keep it in app state.',
-  )
+function subagentCardFields(subagent: SubagentHandle) {
+  const { input: _old, ...card } = subagent
+  const input = subagentInputOf(card.metadata)
+  return input === undefined ? card : { ...card, input }
+}
+
+function messageHasSubagentPart(message: UIMessage): boolean {
+  for (let i = 0; i < message.parts.length; i++) {
+    if (message.parts[i]?.type === 'subagent') return true
+  }
+  return false
 }
 
 type SchedulerWithYield = {
@@ -1185,21 +1188,36 @@ export class ChatClient<
         onMessagesChange: (messages) => {
           // Restored or replaced messages bring their own cards. Give each one
           // its live handle before anyone reads the messages.
-          this.syncSubagentHandles()
+          if (!this.processingNonSubagentDelta) {
+            this.syncSubagentHandles()
+          }
           this.persistor?.notifyMessagesChanged(messages)
-          patchAtom(this.snapshotAtom, {
-            messages: freezeSnapshotMessages(
+          const typedMessages = messages as Array<
+            UIMessage<TTools, unknown, undefined, TActivities>
+          >
+          if (this.snapshotSubscriberCount > 0) {
+            const frozen = freezeSnapshotMessages(
               this.frozenMessages,
-              messages as Array<
-                UIMessage<TTools, unknown, undefined, TActivities>
-              >,
-            ),
-          })
+              typedMessages,
+              this.prevRawSnapshotMessages,
+              this.prevFrozenSnapshotMessages,
+            )
+            this.prevRawSnapshotMessages = typedMessages
+            this.prevFrozenSnapshotMessages = frozen
+            this.pendingRawSnapshotMessages = undefined
+            this.snapshotMessagesDirty = false
+            patchAtom(this.snapshotAtom, { messages: frozen })
+          } else {
+            this.pendingRawSnapshotMessages = typedMessages
+            this.snapshotMessagesDirty = true
+          }
           this.callbacksRef.current.onMessagesChange(messages)
           // The bridge only snapshots on status changes, and the panel draws a
           // child card from the snapshot, so without this the card would update
           // only when the parent run ends.
-          this.queueDevtoolsSnapshot()
+          if (this.devtoolsBridge.isEnabled) {
+            this.devtoolsBridge.scheduleStreamingSnapshot()
+          }
         },
         onStreamStart: () => {
           this.setStatus('streaming')
@@ -2423,6 +2441,36 @@ export class ChatClient<
 
   /** Frozen copies of unchanged messages and parts, keyed by the live object. */
   private readonly frozenMessages = new WeakMap<object, object>()
+  private snapshotSubscriberCount = 0
+  private snapshotMessagesDirty = false
+  private pendingRawSnapshotMessages:
+    | ReadonlyArray<UIMessage<TTools, unknown, undefined, TActivities>>
+    | undefined = undefined
+  private prevRawSnapshotMessages:
+    | ReadonlyArray<UIMessage<TTools, unknown, undefined, TActivities>>
+    | undefined = undefined
+  private prevFrozenSnapshotMessages:
+    | ReadonlyArray<UIMessage<TTools, unknown, undefined, TActivities>>
+    | undefined = undefined
+  private readonly devtoolsMessageCache = new WeakMap<UIMessage, UIMessage>()
+  private processingNonSubagentDelta = false
+
+  private flushSnapshotMessagesIfDirty(): void {
+    if (!this.snapshotMessagesDirty) return
+    this.snapshotMessagesDirty = false
+    const raw = this.pendingRawSnapshotMessages
+    this.pendingRawSnapshotMessages = undefined
+    if (!raw) return
+    const frozen = freezeSnapshotMessages(
+      this.frozenMessages,
+      raw,
+      this.prevRawSnapshotMessages,
+      this.prevFrozenSnapshotMessages,
+    )
+    this.prevRawSnapshotMessages = raw
+    this.prevFrozenSnapshotMessages = frozen
+    patchAtom(this.snapshotAtom, { messages: frozen })
+  }
 
   private freezeSnapshotQueue(
     queue: Array<QueuedMessage>,
@@ -2447,14 +2495,21 @@ export class ChatClient<
   private readSnapshot(
     isHydrating: boolean,
   ): ChatClientSnapshot<TTools, TInterrupts, TActivities> {
+    const rawMessages = this.processor.getMessages() as Array<
+      UIMessage<TTools, unknown, undefined, TActivities>
+    >
+    const frozenMessages = freezeSnapshotMessages(
+      this.frozenMessages,
+      rawMessages,
+      this.prevRawSnapshotMessages,
+      this.prevFrozenSnapshotMessages,
+    )
+    this.prevRawSnapshotMessages = rawMessages
+    this.prevFrozenSnapshotMessages = frozenMessages
+    this.snapshotMessagesDirty = false
     return Object.freeze({
       ...this.snapshotAtom.get(),
-      messages: freezeSnapshotMessages(
-        this.frozenMessages,
-        this.processor.getMessages() as Array<
-          UIMessage<TTools, unknown, undefined, TActivities>
-        >,
-      ),
+      messages: frozenMessages,
       queue: this.freezeSnapshotQueue(this.getQueue()),
       isHydrating,
       interruptState: this.interruptManager.getState(),
@@ -2467,15 +2522,27 @@ export class ChatClient<
    *
    * Named separately from {@link subscribe} (the live connection loop).
    */
-  subscribeSnapshot = (listener: () => void): (() => void) =>
-    subscribeAtom(this.snapshotAtom, listener)
+  subscribeSnapshot = (listener: () => void): (() => void) => {
+    this.flushSnapshotMessagesIfDirty()
+    this.snapshotSubscriberCount++
+    const unsub = subscribeAtom(this.snapshotAtom, listener)
+    let active = true
+    return () => {
+      if (!active) return
+      active = false
+      if (this.snapshotSubscriberCount > 0) this.snapshotSubscriberCount--
+      unsub()
+    }
+  }
 
   /**
    * Current UI snapshot. The snapshot, `messages`, `queue`, and their entries
    * are frozen copies. `interruptState` is the interrupt manager's own state.
    */
-  getSnapshot = (): ChatClientSnapshot<TTools, TInterrupts, TActivities> =>
-    this.snapshotAtom.get()
+  getSnapshot = (): ChatClientSnapshot<TTools, TInterrupts, TActivities> => {
+    this.flushSnapshotMessagesIfDirty()
+    return this.snapshotAtom.get()
+  }
 
   private getWireClientTools() {
     if (this.cachedWireClientTools === null) {
@@ -2641,10 +2708,26 @@ export class ChatClient<
   }
 
   private getDevtoolsSnapshot(): AIDevtoolsChatSnapshot {
+    const raw = this.processor.getMessages()
+    const copiedMessages = new Array<UIMessage>(raw.length)
+    for (let i = 0; i < raw.length; i++) {
+      const msg = raw[i]
+      if (!msg) continue
+      if (this.subagentHandles.size > 0 && messageHasSubagentPart(msg)) {
+        copiedMessages[i] = copyForDevtools(msg)
+      } else {
+        let cached = this.devtoolsMessageCache.get(msg)
+        if (!cached) {
+          cached = copyForDevtools(msg)
+          this.devtoolsMessageCache.set(msg, cached)
+        }
+        copiedMessages[i] = cached
+      }
+    }
     return {
       // The devtools store keeps the objects it gets, and a subagent handle
       // changes in place. A copy lets the panel see each new status and part.
-      messages: copyForDevtools(this.processor.getMessages()),
+      messages: copiedMessages,
       status: this.status,
       isLoading: this.isLoading,
       isSubscribed: this.isSubscribed,
@@ -2757,26 +2840,28 @@ export class ChatClient<
     const stream = this.connection.subscribe(signal)
     const iterator = stream[Symbol.asyncIterator]()
     let chunkProcessingTime = 0
+    let lastNow = performance.now()
     this.persistor?.setStreaming(true)
     try {
       while (!signal.aborted) {
-        const waitStart = performance.now()
         const step = await iterator.next()
         if (step.done || signal.aborted) break
         const startedAt = performance.now()
         // If awaiting the next chunk already yielded to I/O or host tasks,
         // reset the accumulated sync processing budget.
-        if (startedAt - waitStart >= 1) {
+        if (startedAt - lastNow >= 1) {
           chunkProcessingTime = 0
         }
         this.processIncomingChunk(step.value)
-        chunkProcessingTime += performance.now() - startedAt
+        lastNow = performance.now()
+        chunkProcessingTime += lastNow - startedAt
         if (chunkProcessingTime < STREAM_PROCESSING_BUDGET_MS) continue
         chunkProcessingTime = 0
         // Skip the yield when the page is hidden. Browsers clamp timers there,
         // and that wait paces stream pull.
         if (typeof document !== 'undefined' && document.hidden) continue
         await yieldToHost()
+        lastNow = performance.now()
       }
     } finally {
       this.persistor?.setStreaming(false)
@@ -3029,12 +3114,18 @@ export class ChatClient<
     const processorChunk = supersededInterruptReplay
       ? { ...chunk, outcome: undefined }
       : chunk
+    this.processingNonSubagentDelta =
+      this.subagentHandles.size === 0 &&
+      (chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+        chunk.type === 'TEXT_MESSAGE_CHUNK' ||
+        chunk.type === 'REASONING_MESSAGE_CONTENT' ||
+        chunk.type === 'TOOL_CALL_ARGS')
     try {
       this.processor.processChunk(processorChunk)
     } finally {
+      this.processingNonSubagentDelta = false
       this.handingOverPendingToolCalls = false
     }
-    this.syncSubagentHandles()
     this.updateRunLifecycle(chunk)
     this.observeInterruptState(chunk)
     this.raiseLocalApprovals()
@@ -4408,30 +4499,14 @@ export class ChatClient<
     return [...this.subagentHandles.values()]
   }
 
-  private devtoolsSnapshotQueued = false
-
-  /** One devtools snapshot per microtask, however many chunks arrive. */
-  private queueDevtoolsSnapshot(): void {
-    if (!this.devtoolsBridge.isEnabled || this.devtoolsSnapshotQueued) return
-    this.devtoolsSnapshotQueued = true
-    queueMicrotask(() => {
-      this.devtoolsSnapshotQueued = false
-      this.devtoolsBridge.emitSnapshot()
-    })
-  }
-
   private syncSubagentHandles(): void {
-    // The card metadata carries the checked input of an agent with
-    // `inputSchema`. The handle shows it as `input`.
-    // A card copied from a handle can hold an old `input`. Read it fresh.
-    const fieldsOf = (subagent: SubagentHandle) => {
-      const { input: _old, ...card } = subagent
-      const input = subagentInputOf(card.metadata)
-      return input === undefined ? card : { ...card, input }
-    }
     // Every card, nested ones included, gets a handle.
     const cards = collectSubagentParts(this.processor.getMessages())
-    const present = new Set(cards.map((part) => part.subagent.id))
+    if (cards.length === 0 && this.subagentHandles.size === 0) {
+      return
+    }
+    const present = new Set<string>()
+    for (const part of cards) present.add(part.subagent.id)
     // A card that left the messages (clear, reload) loses its handle.
     for (const id of this.subagentHandles.keys()) {
       if (!present.has(id)) this.subagentHandles.delete(id)
@@ -4447,12 +4522,12 @@ export class ChatClient<
         for (const key of Object.keys(existing)) {
           Reflect.deleteProperty(existing, key)
         }
-        Object.assign(existing, fieldsOf(part.subagent), { stop })
+        Object.assign(existing, subagentCardFields(part.subagent), { stop })
         part.subagent = existing
         continue
       }
       const handle: SubagentHandle = {
-        ...fieldsOf(part.subagent),
+        ...subagentCardFields(part.subagent),
         stop: () => {
           this.stopSubagent(id)
         },

@@ -347,6 +347,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
   }
 
   emitSnapshot(): void {
+    this.clearStreamingSnapshotTimer()
     if (!this.prepareForEmit()) {
       return
     }
@@ -358,6 +359,12 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
       // oxlint-disable-next-line eslint-js/no-restricted-syntax -- TSnapshot extends object is structurally compatible but TS can't see the missing index signature
       state: this.options.getSnapshot() as unknown as Record<string, unknown>,
     })
+  }
+
+  protected clearStreamingSnapshotTimer(): void {}
+
+  protected isBridgeInactive(): boolean {
+    return this.disposed || this.superseded
   }
 
   emitToolsRegistered(): void {
@@ -495,16 +502,24 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     }
 
     this.unsubscribers.push(
-      aiEventClient.on('devtools:request-state', (event) => {
-        this.handleRequestState(event)
-      }),
+      aiEventClient.on(
+        'devtools:request-state',
+        (event) => {
+          this.handleRequestState(event)
+        },
+        { internal: true },
+      ),
     )
 
     if (this.options.applyToolFixture) {
       this.unsubscribers.push(
-        aiEventClient.on('devtools:tool-fixture:apply', (event) => {
-          void this.handleToolFixtureApply(event)
-        }),
+        aiEventClient.on(
+          'devtools:tool-fixture:apply',
+          (event) => {
+            void this.handleToolFixtureApply(event)
+          },
+          { internal: true },
+        ),
       )
     }
   }
@@ -673,11 +688,55 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     if (streamId) this.lastStreamId = streamId
   }
 
+  override emitRunLifecycle(
+    eventType: AIDevtoolsRunEventType,
+    runId: string,
+    status: AIDevtoolsRunStatus,
+    options: { error?: string } = {},
+  ): void {
+    if (
+      status === 'completed' ||
+      status === 'errored' ||
+      status === 'cancelled'
+    ) {
+      this.flushScheduledSnapshot()
+    }
+    super.emitRunLifecycle(eventType, runId, status, options)
+  }
+
+  private streamingSnapshotTimer: ReturnType<typeof setTimeout> | null = null
+
+  protected override clearStreamingSnapshotTimer(): void {
+    if (this.streamingSnapshotTimer !== null) {
+      clearTimeout(this.streamingSnapshotTimer)
+      this.streamingSnapshotTimer = null
+    }
+  }
+
+  override deactivate(): void {
+    this.clearStreamingSnapshotTimer()
+    super.deactivate()
+  }
+
+  scheduleStreamingSnapshot(): void {
+    if (this.isBridgeInactive()) return
+    if (this.streamingSnapshotTimer !== null) return
+    this.streamingSnapshotTimer = setTimeout(() => {
+      this.streamingSnapshotTimer = null
+      this.emitSnapshot()
+    }, 50)
+  }
+
+  private flushScheduledSnapshot(): void {
+    if (this.streamingSnapshotTimer === null) return
+    this.clearStreamingSnapshotTimer()
+    this.emitSnapshot()
+  }
+
   mountWithTools(initialMessageCount: number): void {
     this.events.clientCreated(initialMessageCount)
     this.emitRegistered()
     this.emitToolsRegistered()
-    this.emitSnapshot()
   }
 
   notifyToolsChanged(): void {
@@ -1665,9 +1724,9 @@ export class VideoDevtoolsBridge<
     const merged: AIDevtoolsGenerationRunSnapshot<TOutput> = { ...target }
     if ('jobId' in patch) merged.jobId = patch.jobId ?? null
     if ('videoStatus' in patch) merged.videoStatus = patch.videoStatus ?? null
-    this.devtoolsRuns = this.devtoolsRuns.map((run) =>
-      run.id === runId ? merged : run,
-    )
+    const next = this.devtoolsRuns.slice()
+    next[index] = merged
+    this.devtoolsRuns = next
   }
 
   // Override so record* methods inherited from GenerationDevtoolsBridge
@@ -1696,8 +1755,6 @@ export class VideoDevtoolsBridge<
 // an auto-emitted snapshot after each event, and passive streamId tracking
 // so resolveStreamId() works without the chat client telling it.
 class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
-  private snapshotQueued = false
-
   constructor(
     private readonly getClientId: () => string,
     private readonly helper: ChatDevtoolsBridge,
@@ -1720,12 +1777,7 @@ class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
 
   private afterStreamingEmit(streamId?: string): void {
     if (streamId) this.helper.recordStreamId(streamId)
-    if (this.snapshotQueued) return
-    this.snapshotQueued = true
-    queueMicrotask(() => {
-      this.snapshotQueued = false
-      this.helper.emitSnapshot()
-    })
+    this.helper.scheduleStreamingSnapshot()
   }
 
   // -- methods with run context --------------------------------------------

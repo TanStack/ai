@@ -54,7 +54,10 @@ import {
 } from '../../utilities/merge-metadata'
 import { subagentHostMessageId } from '../../utilities/subagent-wire'
 import { withDurabilityBatchHint } from '../../utilities/durability-batch'
-import { normalizeStreamChunk } from '../../utilities/normalize-stream-chunk'
+import {
+  normalizeStreamChunk,
+  normalizeStreamChunkSingle,
+} from '../../utilities/normalize-stream-chunk'
 import { isRedactedThinkingId } from '../../utilities/reasoning-encrypted-value'
 import { restorePublicUsage } from '../../utilities/restore-inbound-chunk'
 import type { AdapterYieldChunk } from '../../utilities/adapter-yield-chunk'
@@ -1168,21 +1171,6 @@ function finalizationErrorFromRunError(
   }
 }
 
-/**
- * Converts a server tool `outputSchema` to JSON Schema, or returns `undefined`
- * when it has no JSON Schema form (for example `z.custom()`). `chat()` checks
- * the tool result with the Standard Schema, so this must not stop the run.
- */
-function tryConvertSchemaToJsonSchema(
-  schema: SchemaInput,
-): JSONSchema | undefined {
-  try {
-    return convertSchemaToJsonSchema(schema)
-  } catch {
-    return undefined
-  }
-}
-
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -1271,6 +1259,7 @@ class TextEngine<
   private currentThinkingRedacted = false
   private eventOptions?: Record<string, unknown> | undefined
   private currentCallMetadata: TanStackMessageMetadata = {}
+  private callMetadataStamped = false
   /** An abort ended the wait of `retryRateLimited`. Its last chunks still go to the caller. */
   private retryAbandoned = false
   /** `onModelError` is running, so `ctx.retry()` is allowed. */
@@ -2187,6 +2176,7 @@ class TextEngine<
   }
 
   private initIterationState(): string {
+    this.callMetadataStamped = false
     this.currentCallMetadata = {
       source: {
         provider: this.adapter.provider ?? this.adapter.name,
@@ -2346,22 +2336,23 @@ class TextEngine<
       inputSchema: tool.inputSchema
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
-      outputSchema: tool.outputSchema
-        ? tool.execute
-          ? tryConvertSchemaToJsonSchema(tool.outputSchema)
-          : convertSchemaToJsonSchema(tool.outputSchema)
-        : undefined,
+      outputSchema:
+        tool.outputSchema && !tool.execute
+          ? convertSchemaToJsonSchema(tool.outputSchema)
+          : undefined,
     }))
 
     this.middlewareCtx.phase = 'modelStream'
 
     // A middleware can answer this call, and then the model is not called.
-    const answered = yield* this.runWhileYielding(
-      this.middlewareRunner.runOnBeforeModelCall(this.middlewareCtx, {
-        messages: this.providerMessages,
-        tools,
-      }),
-    )
+    const answered = this.middlewareRunner.hasOnBeforeModelCall
+      ? yield* this.runWhileYielding(
+          this.middlewareRunner.runOnBeforeModelCall(this.middlewareCtx, {
+            messages: this.providerMessages,
+            tools,
+          }),
+        )
+      : undefined
 
     const providerName =
       (this.adapter as { provider?: string }).provider ?? this.adapter.name
@@ -2578,10 +2569,12 @@ class TextEngine<
         yield* this.emitPublicChunks(synthOutputs)
       }
 
-      const outputChunks = await this.middlewareRunner.runOnChunk(
-        this.middlewareCtx,
-        outboundChunk,
-      )
+      const outputChunks = this.middlewareRunner.hasOnChunk
+        ? await this.middlewareRunner.runOnChunk(
+            this.middlewareCtx,
+            outboundChunk,
+          )
+        : null
       // A RUN_ERROR can carry the usage of a call the provider billed. Report
       // it before the yield: a consumer often stops reading at the error.
       if (raw.type === EventType.RUN_ERROR) {
@@ -2595,12 +2588,26 @@ class TextEngine<
       // Native combined mode does NOT issue a second adapter stream — the
       // agent loop's lifecycle IS the outer pair the consumer sees.
       const suppressAgentLifecycle = this.finalizationOwnsLifecycle()
-      for (const outputChunk of outputChunks) {
+      const outputCount = outputChunks === null ? 1 : outputChunks.length
+      for (let oi = 0; oi < outputCount; oi++) {
+        const outputChunk =
+          outputChunks === null ? outboundChunk : outputChunks[oi]
+        if (!outputChunk) continue
         this.recordPublicActivity(outputChunk, raw)
-        for (const spec of normalizeStreamChunk(
+        const normalized = normalizeStreamChunkSingle(
           outputChunk as AdapterYieldChunk,
-        )) {
-          restorePublicUsage(spec)
+        )
+        const specCount = Array.isArray(normalized) ? normalized.length : 1
+        for (let si = 0; si < specCount; si++) {
+          const spec = Array.isArray(normalized) ? normalized[si] : normalized
+          if (!spec) continue
+          if (
+            spec.type === EventType.RUN_FINISHED ||
+            spec.type === EventType.RUN_ERROR ||
+            spec.type === EventType.TOOL_CALL_END
+          ) {
+            restorePublicUsage(spec)
+          }
           if (
             suppressAgentLifecycle &&
             (spec.type === EventType.RUN_STARTED ||
@@ -2804,6 +2811,15 @@ class TextEngine<
     // Activity records keep their own metadata. The call metadata is for the
     // assistant message.
     if (isActivityChunk(chunk)) return chunk
+    if (
+      this.callMetadataStamped &&
+      chunk.metadata === undefined &&
+      (chunk.type === EventType.TEXT_MESSAGE_CONTENT ||
+        chunk.type === EventType.REASONING_MESSAGE_CONTENT ||
+        chunk.type === EventType.TOOL_CALL_ARGS)
+    ) {
+      return chunk
+    }
     const incoming = tanstackMetadata(chunk)
     if (incoming?.source !== undefined) metadata.source = incoming.source
     if (incoming?.stopReason !== undefined)
@@ -2823,6 +2839,7 @@ class TextEngine<
     if (chunk.type === EventType.RUN_ERROR) {
       metadata.stopReason ??= 'error'
     }
+    this.callMetadataStamped = true
     const nextTanstack: TanStackMessageMetadata = incoming
       ? {
           ...metadata,
@@ -5633,6 +5650,7 @@ class TextEngine<
     // call, so the loop reads on to its terminal event for the usage.
     let validationFailed = false
     let validationUsage: TokenUsage | undefined
+    this.callMetadataStamped = false
 
     // After a schema failure the loop only reads on for the billed usage. A
     // stream that fails then keeps the schema error, not its own.
@@ -7332,11 +7350,71 @@ function publishDeliverySeams(
  * returns, so the identity has to be minted out here and the engine reached back
  * through `engineRef`, which the body fills as soon as its engine exists.
  */
+function hasMcpConfig(
+  mcp: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>['mcp'],
+): boolean {
+  return Boolean(
+    mcp &&
+    ((mcp.clients?.length ?? 0) > 0 ||
+      mcp.prompts !== undefined ||
+      mcp.attachResources !== undefined),
+  )
+}
+
+function createDirectEngineStream(
+  options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
+  engineRef: DeliveryEngineRef,
+): AsyncIterable<StreamChunk> {
+  let inner: AsyncGenerator<StreamChunk> | undefined
+  const getInner = (): AsyncGenerator<StreamChunk> => {
+    if (inner) return inner
+    const {
+      adapter,
+      middleware,
+      context,
+      debug,
+      mcp: _mcp,
+      subagents: _subagents,
+      ...textOptions
+    } = options
+    const logger = resolveDebugOption(debug)
+    const engine = new TextEngine(
+      {
+        adapter,
+        params: { ...textOptions, model: adapter.model, logger } as TextOptions<
+          Record<string, any>,
+          Record<string, any>,
+          any
+        >,
+        middleware,
+        context,
+      },
+      logger,
+    )
+    engineRef.current = engine
+    inner = engine.run()
+    return inner
+  }
+  return {
+    [Symbol.asyncIterator]: getInner,
+    next: (...args) => getInner().next(...args),
+    return: (value) =>
+      inner
+        ? inner.return(value)
+        : Promise.resolve({ value: undefined, done: true }),
+    throw: (err) => getInner().throw(err),
+  } as AsyncGenerator<StreamChunk>
+}
+
 function runStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
 ): AsyncIterable<StreamChunk> {
   const engineRef: DeliveryEngineRef = {}
-  const stream = streamTextChunks(options, engineRef)
+  const stream =
+    !(options.subagents?.agents && options.subagents.agents.length > 0) &&
+    !hasMcpConfig(options.mcp)
+      ? createDirectEngineStream(options, engineRef)
+      : streamTextChunks(options, engineRef)
   publishDeliverySeams(stream, engineRef)
   return stream
 }

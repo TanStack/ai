@@ -851,6 +851,11 @@ async function* responseToSSEEvents(
           newlineIdx > lineStart && buffer.charCodeAt(newlineIdx - 1) === 13
             ? newlineIdx - 1
             : newlineIdx
+        if (rawEnd === lineStart) {
+          lineStart = newlineIdx + 1
+          searchFrom = lineStart
+          continue
+        }
         const line = buffer.slice(lineStart, rawEnd)
         lineStart = newlineIdx + 1
         searchFrom = lineStart
@@ -1872,62 +1877,45 @@ export function fetchServerSentEvents(
 ): ResumableConnectConnectionAdapter {
   return {
     ...fetchCancelRun(options),
-    async *connect(messages, data, abortSignal, runContext) {
-      // Resolve URL and options if they are functions
-      const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions =
-        typeof options === 'function' ? await options() : options
-
-      const requestHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-        ...mergeHeaders(resolvedOptions.headers),
-        ...mergeHeaders(runContext.headers),
-        ...runIdHeader(runContext.runId),
+    connect(messages, data, abortSignal, runContext) {
+      const startStream = (resolvedOptions: FetchConnectionOptions) => {
+        const resolvedUrl = typeof url === 'function' ? url() : url
+        const requestHeaders: Record<string, string> = {
+          'Content-Type': 'application/json',
+          ...mergeHeaders(resolvedOptions.headers),
+          ...mergeHeaders(runContext.headers),
+          ...runIdHeader(runContext.runId),
+        }
+        const requestBody = buildRunAgentInputBody(
+          messages,
+          data,
+          runContext,
+          resolvedOptions,
+        )
+        const fetchClient = resolvedOptions.fetchClient ?? fetch
+        const signal = eitherSignal(abortSignal, resolvedOptions.signal)
+        return resumableStream(
+          fetchEventSource(
+            fetchClient,
+            resolvedUrl,
+            {
+              method: 'POST',
+              headers: requestHeaders,
+              body: JSON.stringify(requestBody),
+              credentials: resolvedOptions.credentials || 'same-origin',
+            },
+            responseToSSEEvents,
+          ),
+          signal,
+          resolvedOptions.reconnect,
+        )
       }
-
-      // Build AG-UI RunAgentInput payload.
-      //
-      // Precedence (later spreads win): static adapter `body` is the base,
-      // overridden by `runContext.forwardedProps` (the
-      // forwardedProps option), overridden by per-message `data` passed
-      // to `connection.send`. Runtime values win over static config —
-      // this matches the documented "forwardedProps wins" semantic.
-      const requestBody = buildRunAgentInputBody(
-        messages,
-        data,
-        runContext,
-        resolvedOptions,
-      )
-
-      const fetchClient = resolvedOptions.fetchClient ?? fetch
-      // `RequestInit.signal` is typed `AbortSignal | null` (no `undefined`
-      // under `exactOptionalPropertyTypes`), so spread it conditionally
-      // rather than passing `undefined` explicitly.
-      const signal = eitherSignal(abortSignal, resolvedOptions.signal)
-      // POST URL is byte-identical to a plain request; the run id (when set)
-      // rides in the X-Run-Id header so durability can key the log by it
-      // without changing the request URL existing clients rely on.
-      const requestUrl = resolvedUrl
-
-      // Resumable SSE: if the server tags events with `id:` offsets (delivery
-      // durability), a dropped/rolled-over connection auto-reconnects with a
-      // `Last-Event-ID` header and de-dupes the replayed prefix. With no tags,
-      // this is a single plain fetch.
-      yield* resumableStream(
-        fetchEventSource(
-          fetchClient,
-          requestUrl,
-          {
-            method: 'POST',
-            headers: requestHeaders,
-            body: JSON.stringify(requestBody),
-            credentials: resolvedOptions.credentials || 'same-origin',
-          },
-          responseToSSEEvents,
-        ),
-        signal,
-        resolvedOptions.reconnect,
-      )
+      if (typeof options !== 'function') {
+        return startStream(options)
+      }
+      return (async function* () {
+        yield* startStream(await options())
+      })()
     },
     async *joinRun(runId, abortSignal) {
       // Read an in-flight or finished run from the start. `?offset=-1` tells the
@@ -2033,63 +2021,45 @@ export function fetchHttpStream(
 ): ResumableConnectConnectionAdapter {
   return {
     ...fetchCancelRun(options),
-    async *connect(messages, data, abortSignal, runContext) {
-      // Resolve URL and options if they are functions
-      const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions =
-        typeof options === 'function' ? await options() : options
-
-      const requestHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-        ...mergeHeaders(resolvedOptions.headers),
-        ...mergeHeaders(runContext.headers),
-        ...runIdHeader(runContext.runId),
+    connect(messages, data, abortSignal, runContext) {
+      const startStream = (resolvedOptions: FetchConnectionOptions) => {
+        const resolvedUrl = typeof url === 'function' ? url() : url
+        const requestHeaders: Record<string, string> = {
+          'Content-Type': 'application/json',
+          ...mergeHeaders(resolvedOptions.headers),
+          ...mergeHeaders(runContext.headers),
+          ...runIdHeader(runContext.runId),
+        }
+        const requestBody = buildRunAgentInputBody(
+          messages,
+          data,
+          runContext,
+          resolvedOptions,
+        )
+        const fetchClient = resolvedOptions.fetchClient ?? fetch
+        const signal = eitherSignal(abortSignal, resolvedOptions.signal)
+        return resumableStream(
+          fetchEventSource(
+            fetchClient,
+            resolvedUrl,
+            {
+              method: 'POST',
+              headers: requestHeaders,
+              body: JSON.stringify(requestBody),
+              credentials: resolvedOptions.credentials || 'same-origin',
+            },
+            responseToNdjsonEvents,
+          ),
+          signal,
+          resolvedOptions.reconnect,
+        )
       }
-
-      // Build AG-UI RunAgentInput payload.
-      //
-      // Precedence (later spreads win): static adapter `body` is the base,
-      // overridden by `runContext.forwardedProps` (the
-      // forwardedProps option), overridden by per-message `data` passed
-      // to `connection.send`. Runtime values win over static config —
-      // this matches the documented "forwardedProps wins" semantic.
-      const requestBody = buildRunAgentInputBody(
-        messages,
-        data,
-        runContext,
-        resolvedOptions,
-      )
-
-      const fetchClient = resolvedOptions.fetchClient ?? fetch
-      // `RequestInit.signal` is typed `AbortSignal | null` (no `undefined`
-      // under `exactOptionalPropertyTypes`), so spread it conditionally
-      // rather than passing `undefined` explicitly.
-      const signal = eitherSignal(abortSignal, resolvedOptions.signal)
-      // POST URL is byte-identical to a plain request; the run id (when set)
-      // rides in the X-Run-Id header so durability can key the log by it
-      // without changing the request URL existing clients rely on.
-      const requestUrl = resolvedUrl
-
-      // Resumable NDJSON: if the server envelopes each line with an
-      // `{ id, chunk }` offset (delivery durability), a dropped/rolled-over
-      // connection auto-reconnects with a `Last-Event-ID` header and de-dupes
-      // the replayed prefix. With bare lines (no durability), this is a single
-      // plain fetch — identical to before.
-      yield* resumableStream(
-        fetchEventSource(
-          fetchClient,
-          requestUrl,
-          {
-            method: 'POST',
-            headers: requestHeaders,
-            body: JSON.stringify(requestBody),
-            credentials: resolvedOptions.credentials || 'same-origin',
-          },
-          responseToNdjsonEvents,
-        ),
-        signal,
-        resolvedOptions.reconnect,
-      )
+      if (typeof options !== 'function') {
+        return startStream(options)
+      }
+      return (async function* () {
+        yield* startStream(await options())
+      })()
     },
     async *joinRun(runId, abortSignal) {
       // Read an in-flight or finished run from the start. `?offset=-1` tells the

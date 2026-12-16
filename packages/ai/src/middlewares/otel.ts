@@ -901,7 +901,12 @@ export function otelMiddleware(
       },
 
       onChunk(ctx, chunk) {
-        if (!captureContent && chunk.type !== 'RUN_FINISHED') return undefined
+        if (
+          chunk.type !== 'RUN_FINISHED' &&
+          (!captureContent || chunk.type !== 'TEXT_MESSAGE_CONTENT')
+        ) {
+          return undefined
+        }
         safeCall('otel.onChunk', () => {
           const state = stateByCtx.get(ctx)
           if (!state) return

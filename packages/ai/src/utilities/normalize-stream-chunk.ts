@@ -70,9 +70,9 @@ function encryptedValueExtras(chunk: AdapterYieldChunk): Array<StreamChunk> {
   ]
 }
 
-export function normalizeStreamChunk(
+export function normalizeStreamChunkSingle(
   chunk: AdapterYieldChunk,
-): Array<StreamChunk> {
+): StreamChunk | Array<StreamChunk> {
   const specKeys = specKeysFor(chunk.type)
 
   // Fast-path high-frequency content/args/reasoning deltas when they carry
@@ -84,13 +84,10 @@ export function normalizeStreamChunk(
   ) {
     let hasStrippedKey = false
     let hasCustomExtra = false
-    const keys = Object.keys(chunk)
-    for (const key of keys) {
+    for (const key in chunk) {
       if (specKeys.has(key)) continue
       const val: unknown = Reflect.get(chunk, key)
-      if (val === undefined) {
-        hasStrippedKey = true
-      } else if (DELTA_SKIP_LEFTOVER.has(key)) {
+      if (val === undefined || DELTA_SKIP_LEFTOVER.has(key)) {
         hasStrippedKey = true
       } else {
         hasCustomExtra = true
@@ -100,19 +97,33 @@ export function normalizeStreamChunk(
     if (!hasCustomExtra) {
       if (!hasStrippedKey) {
         normalizedStreamChunks.add(chunk)
-        return [chunk as StreamChunk]
+        return chunk as StreamChunk
       }
       const specOnly: Record<string, unknown> = {}
-      for (const key of keys) {
+      for (const key in chunk) {
         if (specKeys.has(key)) {
           specOnly[key] = Reflect.get(chunk, key)
         }
       }
       normalizedStreamChunks.add(specOnly)
-      return [specOnly as StreamChunk]
+      return specOnly as StreamChunk
     }
   }
 
+  return normalizeSlowChunk(chunk, specKeys)
+}
+
+export function normalizeStreamChunk(
+  chunk: AdapterYieldChunk,
+): Array<StreamChunk> {
+  const single = normalizeStreamChunkSingle(chunk)
+  return Array.isArray(single) ? single : [single]
+}
+
+function normalizeSlowChunk(
+  chunk: AdapterYieldChunk,
+  specKeys: ReadonlySet<string>,
+): Array<StreamChunk> {
   const specChunk: Record<string, unknown> & {
     metadata?: MetadataRecord | null
   } = {}

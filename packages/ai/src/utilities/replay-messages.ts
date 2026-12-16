@@ -74,13 +74,16 @@ export function transformMessagesForReplay(
   target?: MessageSource,
   toolIdRule?: ReplayToolIdRule,
 ): ReplayMessages {
-  const usedIds = new Set<string>()
-  for (const message of original) {
-    if (!isForeign(message, target) && !isFailed(message)) {
-      for (const call of message.toolCalls ?? []) usedIds.add(call.id)
+  const needsRemapping = target !== undefined && toolIdRule !== undefined
+  const usedIds = needsRemapping ? new Set<string>() : undefined
+  if (usedIds) {
+    for (const message of original) {
+      if (!isForeign(message, target) && !isFailed(message)) {
+        for (const call of message.toolCalls ?? []) usedIds.add(call.id)
+      }
     }
   }
-  const idMap = new Map<string, string>()
+  const idMap = needsRemapping ? new Map<string, string>() : undefined
   const failedCallBatch = new Map<string, boolean>()
   const messages: Array<ModelMessage> = []
   let pending: Array<ToolCall> = []
@@ -110,7 +113,7 @@ export function transformMessagesForReplay(
     source: MessageSource | undefined,
   ): ToolCall => {
     let id = call.id
-    if (foreign && toolIdRule) {
+    if (foreign && toolIdRule && usedIds) {
       let attempt = 0
       do {
         if (attempt === 1000)
@@ -121,7 +124,7 @@ export function transformMessagesForReplay(
       } while (usedIds.has(id))
       usedIds.add(id)
     }
-    idMap.set(call.id, id)
+    idMap?.set(call.id, id)
     if (!foreign && id === call.id) return call
     const metadata = call.metadata
     if (
@@ -156,7 +159,7 @@ export function transformMessagesForReplay(
       )
         continue
       const id =
-        message.toolCallId !== undefined
+        idMap && message.toolCallId !== undefined
           ? idMap.get(message.toolCallId)
           : undefined
       const mapped =
@@ -227,8 +230,8 @@ export function transformMessagesForReplay(
         ...(message.toolCalls ? { toolCalls: calls } : {}),
         ...(nextBlockOrder ? { blockOrder: nextBlockOrder } : {}),
       }
-    } else {
-      for (const call of message.toolCalls ?? []) idMap.set(call.id, call.id)
+    } else if (idMap && message.toolCalls) {
+      for (const call of message.toolCalls) idMap.set(call.id, call.id)
     }
     // The output limit can cut a call in the middle of its input. Such a
     // call did not run, and some providers (Bedrock) reject input that is not
@@ -256,7 +259,9 @@ export function transformMessagesForReplay(
         mapped = { ...mapped, toolCalls: nextCalls }
       }
     }
-    pending = [...pending, ...(mapped.toolCalls ?? [])]
+    if (mapped.toolCalls && mapped.toolCalls.length > 0) {
+      pending.push(...mapped.toolCalls)
+    }
     turnId ??= message.id
     messages.push(mapped)
   }

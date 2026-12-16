@@ -522,22 +522,25 @@ export function toServerSentEventsStream(
  * and the internal durability branch (which additionally needs `toEncodedStream`'s
  * private `detachOnCancel`), so the wire format stays identical for both.
  */
+const sharedTextEncoder = new TextEncoder()
+
 function sseEncoders(
   getId?: (chunk: StreamChunk, index: number) => string | undefined,
 ): {
   encodeChunk: (chunk: StreamChunk, index: number) => Uint8Array
   encodeError: (error: unknown) => Uint8Array
 } {
-  const encoder = new TextEncoder()
   return {
     encodeChunk: (chunk, index) => {
       const id = getId?.(chunk, index)
       const idLine = id === undefined ? '' : `id: ${id}\n`
       const wire = toWireChunk(chunk)
-      return encoder.encode(`${idLine}data: ${JSON.stringify(wire)}\n\n`)
+      return sharedTextEncoder.encode(
+        `${idLine}data: ${JSON.stringify(wire)}\n\n`,
+      )
     },
     encodeError: (error) =>
-      encoder.encode(
+      sharedTextEncoder.encode(
         `data: ${JSON.stringify(toWireChunk(runErrorChunk(error)))}\n\n`,
       ),
   }
@@ -633,7 +636,6 @@ function resolveBatchSize(batch: number | undefined): number {
  */
 function isDurabilityFlushBoundary(chunk: StreamChunk): boolean {
   return (
-    chunk.type === 'RUN_STARTED' ||
     chunk.type === 'RUN_FINISHED' ||
     chunk.type === 'RUN_ERROR' ||
     chunk.type === 'TOOL_CALL_END' ||
@@ -1544,7 +1546,6 @@ function ndjsonEncoders(
   encodeChunk: (chunk: StreamChunk, index: number) => Uint8Array
   encodeError: (error: unknown) => Uint8Array
 } {
-  const encoder = new TextEncoder()
   return {
     encodeChunk: (chunk, index) => {
       const id = getId?.(chunk, index)
@@ -1553,10 +1554,12 @@ function ndjsonEncoders(
         id === undefined
           ? JSON.stringify(wire)
           : JSON.stringify({ id, chunk: wire })
-      return encoder.encode(`${line}\n`)
+      return sharedTextEncoder.encode(`${line}\n`)
     },
     encodeError: (error) =>
-      encoder.encode(`${JSON.stringify(toWireChunk(runErrorChunk(error)))}\n`),
+      sharedTextEncoder.encode(
+        `${JSON.stringify(toWireChunk(runErrorChunk(error)))}\n`,
+      ),
   }
 }
 

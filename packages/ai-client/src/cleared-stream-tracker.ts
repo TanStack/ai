@@ -52,11 +52,11 @@ export class ClearedStreamTracker {
       boundedSetAdd(this.clearedMessageIds, message.id)
     }
     for (const runId of context.activeRunIds) {
-      this.clearedRunIds.add(runId)
+      boundedSetAdd(this.clearedRunIds, runId)
       this.ignoredActiveRunIds.add(runId)
     }
     if (context.currentRunId) {
-      this.clearedRunIds.add(context.currentRunId)
+      boundedSetAdd(this.clearedRunIds, context.currentRunId)
       this.ignoredActiveRunIds.add(context.currentRunId)
     }
   }
@@ -146,6 +146,8 @@ export class ClearedStreamTracker {
   onSessionRunError(): void {
     this.ignoredActiveRunIds.clear()
     this.currentRunlessRunId = null
+    this.messageIdsByRun.clear()
+    this.toolCallIdsByRun.clear()
   }
 
   resetActiveRuns(): void {
@@ -158,6 +160,8 @@ export class ClearedStreamTracker {
     if (!runId) return null
     this.ignoredActiveRunIds.delete(runId)
     this.clearedRunIds.delete(runId)
+    this.messageIdsByRun.delete(runId)
+    this.toolCallIdsByRun.delete(runId)
     this.currentRunlessRunId =
       this.ignoredActiveRunIds.values().next().value ?? null
     return runId
