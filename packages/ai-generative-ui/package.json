@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-generative-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open Generative UI specification (Draft 0.1) schemas, validator, drivers, fixtures, and React renderer for TanStack AI.",
   "author": "Tanner Linsley",
   "license": "MIT",
