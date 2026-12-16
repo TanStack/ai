@@ -148,6 +148,7 @@ async function collect(routes: Routes) {
     if (!(path in routes)) return new Response('no route', { status: 404 })
     const body = routes[path]
     if (body === FORBIDDEN) return new Response('forbidden', { status: 403 })
+    if (typeof body === 'number') return new Response('err', { status: body })
     return new Response(JSON.stringify(body), { status: 200 })
   }
   const client = createSourceClient({
@@ -342,24 +343,26 @@ describe('collectSnapshot', () => {
     expect(pr.deletions).toBeNull()
   })
 
-  it('does not treat a truncated diff as complete', async () => {
-    const pull = pullItem(10)
-    const pr = await collectOnePull(
-      pull,
-      {
-        files: [{ path: 'src/a.ts', additions: 2, deletions: 1 }],
-      },
-      {
-        [`${REPO}/pulls/10/files`]: {
-          files: [{ path: 'src/a.ts', additions: 2, deletions: 1 }],
-          truncated: true,
+  it.each(['truncated', 'tooLarge'] as const)(
+    'keeps returned paths when the diff is %s and leaves line totals null',
+    async (flag) => {
+      const pull = pullItem(10)
+      const pr = await collectOnePull(
+        pull,
+        {},
+        {
+          [`${REPO}/pulls/10/files`]: {
+            files: [{ path: 'src/a.ts', additions: 2, deletions: 1 }],
+            [flag]: true,
+          },
         },
-      },
-    )
+      )
 
-    expect(pr.additions).toBeNull()
-    expect(pr.deletions).toBeNull()
-  })
+      expect(pr.files).toEqual(['src/a.ts'])
+      expect(pr.additions).toBeNull()
+      expect(pr.deletions).toBeNull()
+    },
+  )
 
   it.each([
     {
@@ -492,6 +495,30 @@ describe('collectSnapshot', () => {
     warn.mockRestore()
   })
 
+  it('does not mark a first-time author when membership is unknown', async () => {
+    const pr = await collectOnePull(
+      pullItem(10, { author: 'newcomer' }),
+      {},
+      {
+        [`${REPO}/assignees`]: FORBIDDEN,
+        [`${REPO}/pulls?state=closed&author=newcomer`]: page([
+          listItem(1, { state: 'closed' }),
+        ]),
+      },
+    )
+
+    expect(pr.authorAssociation).toBe('NONE')
+  })
+
+  it('throws when the assignee list fails for a reason other than 403', async () => {
+    await expect(
+      collect({
+        ...baseRoutes(),
+        [`${REPO}/assignees`]: 500,
+      }),
+    ).rejects.toThrow('HTTP 500')
+  })
+
   it('maps open issues with their body and timeline', async () => {
     const { snapshot } = await collect({
       ...baseRoutes(),
@@ -541,7 +568,16 @@ describe('collectSnapshot', () => {
             line: 1,
             pattern: 'scripts/',
             owners: [
-              { name: '@TanStack/tanstack-core', kind: 'team', people: null },
+              {
+                name: '@TanStack/tanstack-core',
+                kind: 'team',
+                people: [
+                  'KevinVandy',
+                  { login: '@tannerlinsley' },
+                  { username: 'AlemTuzlak' },
+                  'KevinVandy',
+                ],
+              },
             ],
           },
           { line: 2, pattern: 'scripts/*.models.json', owners: [] },
@@ -552,6 +588,11 @@ describe('collectSnapshot', () => {
     expect(snapshot.codeowners).toBe(
       'scripts/ @TanStack/tanstack-core\nscripts/*.models.json',
     )
+    expect(snapshot.coreReviewers).toEqual([
+      'KevinVandy',
+      'tannerlinsley',
+      'AlemTuzlak',
+    ])
   })
 
   it('throws when the default branch has no CODEOWNERS', async () => {

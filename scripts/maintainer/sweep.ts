@@ -115,7 +115,6 @@ export function planSweep(
       continue
     }
     if (pr.isDraft) continue
-    if (pr.additions === null || pr.deletions === null) continue
 
     let assignee = pr.assignees[0] ?? null
     if (assignee === null) {
@@ -140,9 +139,14 @@ export function planSweep(
     }
 
     // Repair partial runs: assignment may succeed before review request fails.
+    // Core-owned files also ask the people of @TanStack/tanstack-core. GitHub-synced PRs get no forge requests.
+    const coreReviewers = requiresCoreReview(pr.files, snapshot.codeowners)
+      ? snapshot.coreReviewers
+      : []
     for (const reviewer of new Set([
       ...pr.assignees,
       ...(assignee ? [assignee] : []),
+      ...coreReviewers,
     ])) {
       if (reviewer.toLowerCase() === pr.author?.toLowerCase()) continue
       const requested = pr.requestedReviewers.some(

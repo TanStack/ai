@@ -260,11 +260,16 @@ export function classifyPR(
   const touchesPublished = pr.files.some((f) =>
     matchesAnyGlob(f, PUBLISHED_SRC_GLOBS),
   )
+  // A cut diff can omit a later changeset or e2e file. Null totals mean the list is incomplete.
+  const diffComplete = pr.additions !== null && pr.deletions !== null
   const missingChangeset =
+    diffComplete &&
     touchesPublished &&
     !pr.files.some((f) => matchesAnyGlob(f, CHANGESET_GLOBS))
   const missingE2E =
-    touchesPublished && !pr.files.some((f) => matchesAnyGlob(f, E2E_GLOBS))
+    diffComplete &&
+    touchesPublished &&
+    !pr.files.some((f) => matchesAnyGlob(f, E2E_GLOBS))
 
   const freshContributorReply = hasFreshContributorReply(state)
 

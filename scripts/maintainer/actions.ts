@@ -4,6 +4,7 @@
  * through the TanStack Source REST API.
  */
 
+import { ACK_MARKER } from './comments.ts'
 import type { SourceClient } from './source.ts'
 
 export const MANAGED_LABELS: Array<{
@@ -181,7 +182,19 @@ export async function executeMutations(
 ) {
   const pacingMs = options.pacingMs ?? 1000
   const sleepImpl = options.sleepImpl ?? sleep
+  const assignDenied = new Set<number>()
   for (const [i, m] of mutations.entries()) {
+    if (
+      m.kind === 'comment' &&
+      m.body.includes(ACK_MARKER) &&
+      assignDenied.has(m.number)
+    ) {
+      // The ack names the assignee. Skip it when that assign was forbidden, or the marker blocks a later ack.
+      console.warn(
+        `  ⚠ [${i + 1}/${mutations.length}] skipped ${describeMutation(m)}: assign was forbidden, so the ack would name someone who is not assigned`,
+      )
+      continue
+    }
     if (i > 0) await sleepImpl(pacingMs)
     try {
       await executeOne(client, repo, m)
@@ -191,6 +204,7 @@ export async function executeMutations(
       if (status === 403 && isPeopleWrite) {
         // A CI run token cannot assign or request reviews yet. Skip this
         // write and go on: comments and labels still land.
+        if (m.kind === 'assign') assignDenied.add(m.number)
         console.warn(
           `  ⚠ [${i + 1}/${mutations.length}] skipped ${describeMutation(m)}: the token cannot assign or request reviews (HTTP 403)`,
         )

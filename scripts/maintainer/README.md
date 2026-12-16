@@ -64,9 +64,12 @@ in place. Core approval and author exclusions can prevent a perfectly even
 split; later assignments fill the smaller queues first.
 
 The sweep requests reviews from PR assignees unless they authored the PR,
-already have a pending request, or have submitted a review. This also repairs a
-run that assigned a PR but failed before requesting review. It does not keep
-re-requesting completed reviews. Dry-run output includes review requests.
+already have a pending request, or have submitted a review. A core-owned PR
+also requests each person listed on `@TanStack/tanstack-core` in `/codeowners`.
+This also repairs a run that assigned a PR but failed before requesting review.
+It does not keep re-requesting completed reviews. Dry-run output includes
+review requests. A forbidden assign does not post the ack that would name that
+assignee.
 
 ## Review velocity
 

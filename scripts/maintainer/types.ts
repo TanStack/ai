@@ -112,6 +112,8 @@ export interface RepoSnapshot {
   takenAt: string
   /** CODEOWNERS rules of the default branch (Source `/codeowners`), as text lines. Never from PR code. */
   codeowners: string
+  /** Logins on `@TanStack/tanstack-core` from `/codeowners` `people`. Empty when the token cannot see them. */
+  coreReviewers: Array<string>
   prs: Array<PRItem>
   issues: Array<IssueItem>
   discussions: Array<DiscussionItem>

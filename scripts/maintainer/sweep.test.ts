@@ -29,6 +29,7 @@ import type { RepoSnapshot } from './types.ts'
 function makeSnapshot(overrides: Partial<RepoSnapshot> = {}): RepoSnapshot {
   return {
     codeowners: '',
+    coreReviewers: [],
     owner: 'TanStack',
     repo: 'ai',
     takenAt: NOW.toISOString(),
@@ -111,11 +112,17 @@ describe('planSweep', () => {
     expect(planSweep(snapshot, config).mutations).toHaveLength(0)
   })
 
-  it('produces no mutations when line counts are null', () => {
+  it('still assigns, acks, labels and requests review when line counts are null', () => {
     const snapshot = makeSnapshot({
       prs: [makePR({ additions: null, deletions: null })],
     })
-    expect(planSweep(snapshot, config).mutations).toHaveLength(0)
+    const plan = planSweep(snapshot, config)
+    expect(plan.skippedAsSpam).toEqual([])
+    const kinds = plan.mutations.map((m) => m.kind)
+    expect(kinds).toContain('assign')
+    expect(kinds).toContain('request-review')
+    expect(kinds).toContain('comment')
+    expect(kinds).toContain('add-labels')
   })
 
   it('assigns roster-authored PRs to someone else without acking', () => {
@@ -339,6 +346,47 @@ describe('routing and review requests', () => {
     }
   })
 
+  it('requests tanstack-core people on a core-owned PR and skips the author', () => {
+    const roster = {
+      ...config,
+      maintainers: config.maintainers.map((m) =>
+        m.github === 'alem' ? { ...m, github: 'AlemTuzlak' } : m,
+      ),
+    }
+    const snapshot = makeSnapshot({
+      codeowners: 'scripts/ @TanStack/tanstack-core',
+      coreReviewers: ['KevinVandy', 'tannerlinsley'],
+      prs: [
+        makePR({
+          files: ['scripts/a.ts'],
+          author: 'KevinVandy',
+          assignees: ['jack'],
+        }),
+      ],
+    })
+    expect(
+      planSweep(snapshot, roster).mutations.filter(
+        (m) => m.kind === 'request-review',
+      ),
+    ).toEqual([
+      { kind: 'request-review', number: 100, reviewer: 'jack' },
+      { kind: 'request-review', number: 100, reviewer: 'tannerlinsley' },
+    ])
+  })
+
+  it('does not request tanstack-core people when the PR is not core-owned', () => {
+    const snapshot = makeSnapshot({
+      codeowners: 'scripts/ @TanStack/tanstack-core',
+      coreReviewers: ['tannerlinsley'],
+      prs: [makePR({ files: ['README.md'], assignees: ['jack'] })],
+    })
+    expect(
+      planSweep(snapshot, config).mutations.filter(
+        (m) => m.kind === 'request-review',
+      ),
+    ).toEqual([{ kind: 'request-review', number: 100, reviewer: 'jack' }])
+  })
+
   it('repairs missing requests, preserves existing assignments, and does not re-request completed reviews or self-reviews', () => {
     const snapshot = makeSnapshot({
       prs: [
@@ -405,6 +453,39 @@ describe('routing and review requests', () => {
       expect.stringMatching(/#2 .*cannot assign or request reviews/),
     ])
     warn.mockRestore()
+  })
+
+  it('does not post the ack when assign is forbidden, and still posts a repro and labels', async () => {
+    const { client, calls } = sourceClientAnswering((_method, path) =>
+      path.endsWith('/assignees') ? 403 : 201,
+    )
+    await executeMutations(
+      client,
+      'TanStack/ai',
+      [
+        { kind: 'assign', number: 1, assignee: 'tom' },
+        {
+          kind: 'comment',
+          number: 1,
+          body: `Thanks!\n${ACK_MARKER}`,
+          note: 'ack',
+        },
+        {
+          kind: 'comment',
+          number: 1,
+          body: `Repro?\n${REPRO_MARKER}`,
+          note: 'repro',
+        },
+        { kind: 'add-labels', number: 1, labels: ['needs-repro'] },
+      ],
+      noWait,
+    )
+    expect(calls.map(([, path]) => path)).toEqual([
+      '/repos/TanStack/ai/issues/1/assignees',
+      '/repos/TanStack/ai/issues/1/comments',
+      '/repos/TanStack/ai/issues/1/labels',
+    ])
+    expect(calls[1]?.[2]).toEqual({ body: `Repro?\n${REPRO_MARKER}` })
   })
 
   it('throws on a 403 for a comment', async () => {

@@ -321,6 +321,7 @@ describe('classifyPR — hygiene and flags', () => {
         authorAccountCreatedAt: null,
         additions: null,
         deletions: null,
+        files: ['packages/ai/src/a.ts'],
         linkedIssues: [],
         authorAssociation: 'FIRST_TIME_CONTRIBUTOR',
       }),
@@ -328,6 +329,8 @@ describe('classifyPR — hygiene and flags', () => {
       NOW,
     )
     expect(t.suspectedSpam).toBe(false)
+    expect(t.missingChangeset).toBe(false)
+    expect(t.missingE2E).toBe(false)
   })
 
   it('detects a prior ack comment via the marker', () => {

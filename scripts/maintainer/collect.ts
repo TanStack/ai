@@ -104,9 +104,47 @@ interface SourceCheckRun {
   superseded?: boolean
 }
 
+interface SourceOwner {
+  name: string
+  people?: Array<
+    string | { login?: string; username?: string; name?: string }
+  > | null
+}
+
 interface SourceCodeowners {
   path: string | null
-  rules: Array<{ pattern: string; owners: Array<{ name: string }> }>
+  rules: Array<{ pattern: string; owners: Array<SourceOwner> }>
+}
+
+const CORE_TEAM = '@tanstack/tanstack-core'
+
+function personLogin(
+  person: string | { login?: string; username?: string; name?: string },
+) {
+  const raw =
+    typeof person === 'string'
+      ? person
+      : (person.login ?? person.username ?? person.name ?? '')
+  return raw.replace(/^@/, '')
+}
+
+/** People of `@TanStack/tanstack-core`. `people` is null unless the token is in the org. */
+function coreReviewersOf(rules: SourceCodeowners['rules']) {
+  const logins: Array<string> = []
+  const seen = new Set<string>()
+  for (const rule of rules) {
+    for (const owner of rule.owners) {
+      if (owner.name.toLowerCase() !== CORE_TEAM) continue
+      for (const person of owner.people ?? []) {
+        const login = personLogin(person)
+        const key = login.toLowerCase()
+        if (login === '' || seen.has(key)) continue
+        seen.add(key)
+        logins.push(login)
+      }
+    }
+  }
+  return logins
 }
 
 /** An entry of `GET /discussions?category=`. */
@@ -294,9 +332,13 @@ export async function collectSnapshot(
       truncated?: boolean
       tooLarge?: boolean
     }
-    // Keep null distinct from []: a missing or truncated diff is not a complete change.
-    if (response.truncated === true || response.tooLarge === true) return null
-    return response.files
+    const files = response.files ?? []
+    // A cut diff still names the paths it returned. Line totals stay null so spam cannot treat it as trivial.
+    const complete =
+      response.files !== null &&
+      response.truncated !== true &&
+      response.tooLarge !== true
+    return { files, complete }
   }
 
   async function fetchReplies(number: number) {
@@ -315,17 +357,24 @@ export async function collectSnapshot(
     return replies
   }
 
-  // The assignee picker lists the org members and collaborators. It needs
-  // triage access, so a read-only token gets 403: then nobody counts as MEMBER.
+  // The assignee picker needs triage. Only a 403 (the scorecard token) leaves
+  // membership unknown. Any other failure still throws.
   let members = new Set<string>()
+  let membersKnown = true
   try {
     const assignees = (await client.rest('GET', `${base}/assignees`)) as Array<{
       username: string
     }>
     members = new Set(assignees.map((a) => a.username.toLowerCase()))
   } catch (error) {
+    const status =
+      error instanceof Error
+        ? Number(/-> HTTP (\d{3})/.exec(error.message)?.[1])
+        : NaN
+    if (status !== 403) throw error
+    membersKnown = false
     console.warn(
-      `Cannot read the assignees, so no author counts as MEMBER: ${String(error)}`,
+      `Cannot read the assignees, so membership is unknown and no author is first-time: ${String(error)}`,
     )
   }
 
@@ -349,9 +398,11 @@ export async function collectSnapshot(
     if (members.has(author.toLowerCase())) return Promise.resolve('MEMBER')
     const cached = associations.get(author)
     if (cached) return cached
-    const association = hasMergedPull(author).then((merged) =>
-      merged ? 'CONTRIBUTOR' : 'FIRST_TIME_CONTRIBUTOR',
-    )
+    const association = hasMergedPull(author).then((merged) => {
+      if (merged) return 'CONTRIBUTOR'
+      // Unknown membership must not become the first-time spam signal.
+      return membersKnown ? 'FIRST_TIME_CONTRIBUTOR' : 'NONE'
+    })
     associations.set(author, association)
     return association
   }
@@ -367,6 +418,7 @@ export async function collectSnapshot(
   const codeowners = ownership.rules
     .map((rule) => [rule.pattern, ...rule.owners.map((o) => o.name)].join(' '))
     .join('\n')
+  const coreReviewers = coreReviewersOf(ownership.rules)
 
   const openPulls = await client.paginate<SourcePull>(
     `${base}/pulls?state=open`,
@@ -374,7 +426,7 @@ export async function collectSnapshot(
   const prs: Array<PRItem> = []
   for (const pull of openPulls) {
     const authorIsBot = isBot(pull.author, pull.agent, config)
-    const [item, detail, files, runs, authorAssociation] = await Promise.all([
+    const [item, detail, diff, runs, authorAssociation] = await Promise.all([
       fetchItem(pull.number),
       client.rest(
         'GET',
@@ -407,11 +459,15 @@ export async function collectSnapshot(
       mergeable: mergeableOf(detail.mergeable, pull.buckets?.conflicts),
       reviewDecision: reviewDecisionOf(timeline),
       // The PR summary's changedLines is null while its facts are stale, so count the diff.
-      // A missing diff (files: null) is not a 0-line change.
-      additions: files?.reduce((sum, file) => sum + file.additions, 0) ?? null,
-      deletions: files?.reduce((sum, file) => sum + file.deletions, 0) ?? null,
-      changedFiles: files?.length ?? 0,
-      files: files?.map((file) => file.path) ?? [],
+      // A missing or cut diff is not a 0-line change. Its returned paths still route.
+      additions: diff.complete
+        ? diff.files.reduce((sum, file) => sum + file.additions, 0)
+        : null,
+      deletions: diff.complete
+        ? diff.files.reduce((sum, file) => sum + file.deletions, 0)
+        : null,
+      changedFiles: diff.files.length,
+      files: diff.files.map((file) => file.path),
       labels: pull.labels,
       assignees: pull.assignees,
       requestedReviewers: detail.reviewRequests,
@@ -514,9 +570,9 @@ export async function collectSnapshot(
     const merged = type === 'pr' && item.state === 'merged'
     // Only merged PRs by humans feed the routing history (route.ts), so only they need files.
     const needsFiles = merged && !authorIsBot
-    const [detail, files] = await Promise.all([
+    const [detail, diff] = await Promise.all([
       fetchItem(item.number),
-      needsFiles ? fetchFiles(item.number) : [],
+      needsFiles ? fetchFiles(item.number) : { files: [], complete: true },
     ])
     const mergedEvent = detail.timeline.find((e) => e.event === 'merged')
     recentlyClosed.push({
@@ -529,7 +585,7 @@ export async function collectSnapshot(
       createdAt: iso(item.createdAt),
       closedAt: iso(item.closedAt),
       mergedAt: merged ? iso(mergedEvent?.at ?? item.closedAt) : null,
-      files: files?.map((file) => file.path) ?? [],
+      files: diff.files.map((file) => file.path),
       timeline: toTimeline(
         detail.timeline,
         { login: item.author, isBot: authorIsBot },
@@ -542,6 +598,7 @@ export async function collectSnapshot(
     owner,
     repo,
     codeowners,
+    coreReviewers,
     takenAt: now.toISOString(),
     prs,
     issues,
