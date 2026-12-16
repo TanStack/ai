@@ -5,6 +5,7 @@ import {
   localComputer,
   windowsControls,
 } from '@tanstack/ai-computer-local'
+import { createComputerUse } from '@tanstack/ai-computer-use'
 import { fillForm, form } from './windows-chrome.check.ts'
 
 test('Windows controls stay in the chosen document and refuse stale targets', async () => {
@@ -127,6 +128,63 @@ test('Windows controls stay in the chosen document and refuse stale targets', as
       renamed.close()
       links.close()
     }
+
+    await test.step('Refuse Save if the draft changes during approval', async () => {
+      await page.setContent(`
+        <label>Title <input value="Draft"></label>
+        <button onclick="document.querySelector('output').value++">Save</button>
+        <output>0</output>
+      `)
+      const title = page.getByRole('textbox')
+      const saves = page.locator('output')
+      const controls = windowsControls(target)
+      const computer = createComputerUse({
+        driver: localComputer({ controls }),
+      })
+      // Wait for UI Automation to see the edit without replacing the approval.
+      const reader = windowsControls({ ...target, readText: true })
+      const readTitle = async () =>
+        (await reader.observe())?.find((c) => c.role === 'Edit')
+      try {
+        for (const revise of [false, true]) {
+          await title.focus()
+          await expect
+            .poll(readTitle)
+            .toMatchObject({ focused: true, value: 'Draft' })
+          const result = await computer.runPlan({
+            plan: () => [{ type: 'press', name: 'Save' }],
+            async allow(_, button, list) {
+              expect(button.role).toBe('Button')
+              const field = list.find((c) => c.role === 'Edit')
+              expect(field).toMatchObject({ name: 'Title', focused: true })
+              expect(field).not.toHaveProperty('value')
+              if (revise) {
+                await title.fill('Revised')
+                await expect
+                  .poll(readTitle)
+                  .toMatchObject({ focused: true, value: 'Revised' })
+              }
+              return true
+            },
+            verify: async () => {
+              await expect(saves).toHaveText('1')
+              return true
+            },
+          })
+          expect(result).toEqual(
+            revise
+              ? { status: 'changed', completed: 0 }
+              : { status: 'verified', completed: 1 },
+          )
+        }
+        await expect(title).toHaveValue('Revised')
+        await expect(saves).toHaveText('1')
+      } finally {
+        reader.close()
+        controls.close()
+        await computer.close()
+      }
+    })
 
     await test.step('Press the dialog button once and refuse it after a cover appears', async () => {
       await page.setContent(`

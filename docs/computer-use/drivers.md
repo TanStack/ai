@@ -539,6 +539,10 @@ The helper uses Windows UI Automation. The first call compiles it with the .NET 
 
 To [run a plan](./action-resolver#stream-a-plan-to-native-controls), pass the open session to `localComputer({ controls: session })`. Close it in `finally`. The window limit applies only to native controls. Screenshots and mouse or keyboard actions still use your desktop.
 
+Before each action, the Windows helper checks the controls again. If the set of controls or their recorded state differs, `runPlan` stops with `changed`. For example, an edit to the draft during approval stops a press on Save. The helper checks field values even with `readText` off.
+
+**Keep irreversible submissions outside the plan.** The form can still change between the last check and the press. Let the user submit it or have the app check the approved values as it saves.
+
 ### Share one sandbox
 
 You already have a desktop sandbox. Give it to `createSandboxComputerDriver`:

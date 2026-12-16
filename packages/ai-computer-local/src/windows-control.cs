@@ -324,10 +324,9 @@ class WindowsControl
         return target;
     }
 
-    List<object> Observe()
+    Dictionary<AutomationElement, Target> ReadTargets()
     {
         var fresh = new Dictionary<AutomationElement, Target>();
-        var controls = new List<object>();
         int bytes = 0;
         foreach (var item in Controls())
         {
@@ -346,11 +345,15 @@ class WindowsControl
             }
             else target.id = checked(nextId++);
             fresh.Add(item, target);
-            controls.Add(target.Describe(scope.readText));
         }
         CheckScope();
-        targets = fresh;
-        return controls;
+        return fresh;
+    }
+
+    List<object> Observe()
+    {
+        targets = ReadTargets();
+        return targets.Values.Select(t => t.Describe(scope.readText)).ToList();
     }
 
     // UIA can return the text inside a button. Never accept another control
@@ -431,7 +434,15 @@ class WindowsControl
     {
         var target = targets.Values.Single(t => t.id == step.id);
         Require(target.actions.Contains(step.type));
-        Root();
+        // Approval can depend on sibling fields, even when their values stay private.
+        var live = ReadTargets();
+        Require(live.Count == targets.Count);
+        foreach (var pair in targets)
+        {
+            Target current;
+            Require(live.TryGetValue(pair.Key, out current) && pair.Value.id == current.id
+                && pair.Value.Matches(current));
+        }
         var item = target.item;
         CheckPoint(target, screen.Width, screen.Height);
         Func<Target, bool> confirmed;
