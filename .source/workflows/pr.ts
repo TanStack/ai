@@ -29,7 +29,7 @@ pnpm exec nx run-many -t build --projects=@tanstack/ai-utils,@tanstack/ai-event-
 log=$(mktemp)
 set -o pipefail
 code=0
-pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts --config vitest.oracle.config.ts --seed 1 --contexts 2 2>&1 | tee "$log" || code=$?
+pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts,src/activities/chat/index.ts --config vitest.oracle.config.ts --seed 1 --contexts 2 2>&1 | tee "$log" || code=$?
 last=$(grep '^oracle-gaps: done ' "$log" | tail -n 1 || true)
 report=$(echo "$last" | sed -n 's/.*, report //p')
 if [ -n "$report" ] && [ -f "$report" ]; then cat "$report"; fi

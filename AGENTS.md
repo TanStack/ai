@@ -282,7 +282,7 @@ optimization project.
 - Lint: not available here (the repository lints with oxlint, and typescript-eslint does not support TypeScript 7).
 - Typecheck each oracle file after you edit it (Vitest strips types without
   checking them).
-- Oracle files: `packages/*/tests/**/*.oracle.test.ts`. Gap check: `pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts --config vitest.oracle.config.ts --seed 1 --contexts 2`.
+- Oracle files: `packages/*/tests/**/*.oracle.test.ts`. Gap check: `pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts,src/activities/chat/index.ts --config vitest.oracle.config.ts --seed 1 --contexts 2`.
 
 <!-- END @tanstack/oracles -->
 

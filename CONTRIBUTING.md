@@ -215,7 +215,7 @@ The `oracles` CI job runs only when your PR affects `@tanstack/ai`. It runs `ora
 5. Run the gap check again on your machine. Add `--only <id>` to check one gap, or `--diff-base origin/main` to check only your changed lines:
 
    ```bash
-   pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts --config vitest.oracle.config.ts --seed 1 --contexts 2
+   pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts,src/activities/chat/index.ts --config vitest.oracle.config.ts --seed 1 --contexts 2
    ```
 
 Never weaken an oracle. Do not add a skip, a `test.fails`, or a loosened expectation. A change to a law needs the approval of a maintainer.
