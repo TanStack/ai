@@ -7,6 +7,7 @@ import {
   maxIterations,
   wrapGenericInterruptContinuation,
 } from '@tanstack/ai'
+import { createGeminiChat } from '@tanstack/ai-gemini'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { computerUse } from '@tanstack/ai-computer-use/harness'
@@ -26,6 +27,7 @@ import {
   anthropicEnd,
   anthropicStream,
   openaiStream,
+  sse,
   toolsetCall,
 } from './computer-stream'
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test'
@@ -333,6 +335,265 @@ function interruptOutcome(chunks: Array<StreamChunk>) {
   }
   return outcome.interrupts
 }
+
+function geminiModel(calls: Array<{ name: string; args: object }>) {
+  const parts = calls.map((call, index) => ({
+    functionCall: { id: 'g' + index, ...call },
+    thoughtSignature: 'signature-' + index,
+  }))
+  const model = mockModel(
+    [...parts, { text: 'Done' }].map(
+      (part) => () =>
+        sse([
+          'data: ' +
+            JSON.stringify({
+              candidates: [
+                {
+                  content: { role: 'model', parts: [part] },
+                  finishReason: 'STOP',
+                  index: 0,
+                },
+              ],
+            }) +
+            '\n\n',
+        ]),
+    ),
+  )
+  const httpOptions = { baseUrl: 'https://gemini.invalid', fetch: model.fetch }
+  return {
+    adapter: createGeminiChat('gemini-4-hydrogen', 'dummy', { httpOptions }),
+    bodies: model.bodies,
+  }
+}
+
+test.describe('Gemini computer use', () => {
+  test('switches targets, navigates in Chromium and maps desktop coordinates', async ({
+    browser,
+  }) => {
+    const { robot, calls } = fakeRobot()
+    const computer = createComputerUse({
+      driver: localComputer({
+        robot,
+        browser: playwrightAdapter({
+          browser: {
+            async newContext(options) {
+              const context = await browser.newContext(options)
+              await context.route(FORM_URL, (route) =>
+                route.fulfill({ contentType: 'text/html', body: PAGE_HTML }),
+              )
+              return context
+            },
+            close: () => browser.close(),
+          },
+        }),
+      }),
+      screenshotDelay: 0,
+    })
+    const { adapter, bodies } = geminiModel([
+      { name: 'switch_computer', args: { target: 'browser' } },
+      { name: 'navigate', args: { url: FORM_URL } },
+      { name: 'switch_computer', args: { target: 'desktop' } },
+      { name: 'click', args: { x: 500, y: 250, intent: 'Click the desktop' } },
+    ])
+    try {
+      const result = await chat({
+        adapter,
+        threadId: 'gemini-switch',
+        messages: [USER_MESSAGE],
+        tools: computer.tools,
+        middleware: [computer.middleware],
+        interrupts: [computer.interrupt],
+        agentLoopStrategy: maxIterations(8),
+        stream: false,
+      })
+      expect(result.text).toBe('Done')
+      expect(bodies[1]).toMatchObject({
+        tools: [
+          { computerUse: { environment: 'ENVIRONMENT_BROWSER' } },
+          { functionDeclarations: [{ name: 'switch_computer' }] },
+        ],
+      })
+      expect(bodies[2]).toMatchObject({
+        contents: [
+          { role: 'user' },
+          { role: 'model' },
+          { role: 'user' },
+          { role: 'model' },
+          {
+            parts: [
+              {
+                functionResponse: {
+                  name: 'navigate',
+                  parts: [{ inlineData: { mimeType: 'image/png' } }],
+                },
+              },
+            ],
+          },
+        ],
+      })
+      expect(bodies[3]).toMatchObject({
+        tools: [
+          { computerUse: { environment: 'ENVIRONMENT_DESKTOP' } },
+          { functionDeclarations: [{ name: 'switch_computer' }] },
+        ],
+      })
+      expect(calls).toEqual(['moveMouse 1280 400', 'mouseClick left'])
+    } finally {
+      await computer.close()
+    }
+  })
+
+  test('opens the browser and focuses the field specified by a type call', async ({
+    page,
+  }) => {
+    const { input } = await openForm(page)
+    const size = page.viewportSize()!
+    const computer = computerUseFor(page)
+    const { adapter } = geminiModel([
+      { name: 'open_web_browser', args: {} },
+      {
+        name: 'type',
+        args: {
+          x: Math.ceil((1000 * input.x) / size.width),
+          y: Math.ceil((1000 * input.y) / size.height),
+          text: 'TanDive',
+        },
+      },
+    ])
+    try {
+      await computer.run({ adapter, task: 'Enter TanDive in the name field' })
+      await expect(page.locator('#name')).toHaveValue('TanDive')
+    } finally {
+      await computer.close()
+    }
+  })
+
+  for (const approved of [true, false]) {
+    test(
+      approved
+        ? 'preserves the signed function call and returns a screenshot after approval'
+        : 'leaves the page untouched and sends no acknowledgement after a refusal',
+      async ({ page }) => {
+        const { button } = await openForm(page)
+        const computer = computerUseFor(page)
+        const size = page.viewportSize()!
+        const args = {
+          x: Math.ceil((1000 * button.x) / size.width),
+          y: Math.ceil((1000 * button.y) / size.height),
+          safety_decision: {
+            decision: 'require_confirmation',
+            explanation: 'Confirm this click.',
+          },
+        }
+        const { adapter, bodies } = geminiModel([{ name: 'click', args }])
+        const options = {
+          adapter,
+          threadId: 'gemini-approve',
+          tools: computer.tools,
+          middleware: [computer.middleware],
+          interrupts: [computer.interrupt],
+        }
+        try {
+          const waiting = await drain(
+            chat({ ...options, runId: 'pending', messages: [USER_MESSAGE] }),
+          )
+          const [paused] = interruptOutcome(waiting)
+          if (!paused) throw new Error('No approval requested.')
+          expect(paused.message).toBe('Confirm this click.')
+          await expect(page.locator('#status')).toHaveText('idle')
+          const continuation =
+            genericInterruptContinuationFromDescriptor(paused)
+          if (!continuation) throw new Error('Missing continuation.')
+          await drain(
+            chat({
+              ...options,
+              parentRunId: 'pending',
+              messages: [USER_MESSAGE, assistantFromChunks(waiting)],
+              resume: [
+                {
+                  interruptId: paused.id,
+                  status: 'resolved',
+                  payload: { approved },
+                  metadata: wrapGenericInterruptContinuation(continuation),
+                },
+              ],
+            }),
+          )
+          if (!approved) {
+            await expect(page.locator('#status')).toHaveText('idle')
+            expect(JSON.stringify(bodies)).not.toContain(
+              'safety_acknowledgement',
+            )
+            return
+          }
+          await expect(page.locator('#status')).toHaveText('clicked')
+          expect(bodies[1]).toMatchObject({
+            contents: [
+              { role: 'user' },
+              {
+                role: 'model',
+                parts: [
+                  {
+                    functionCall: { name: 'click', id: 'g0', args },
+                    thoughtSignature: 'signature-0',
+                  },
+                ],
+              },
+              {
+                role: 'user',
+                parts: [
+                  {
+                    functionResponse: {
+                      name: 'click',
+                      id: 'g0',
+                      response: { safety_acknowledgement: true },
+                      parts: [{ inlineData: { mimeType: 'image/png' } }],
+                    },
+                  },
+                ],
+              },
+            ],
+          })
+        } finally {
+          await computer.close()
+        }
+      },
+    )
+  }
+
+  test('keeps exact resolver pixels and replays native calls for model review', async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    const computer = computerUseFor(page, { actionResolver: clickOnce(button) })
+    const { adapter, bodies } = geminiModel([])
+    try {
+      await computer.run({ adapter, task: 'Click Go' })
+      await expect(page.locator('#status')).toHaveText('clicked')
+      expect(bodies).toHaveLength(1)
+      expect(bodies[0]).toMatchObject({
+        contents: [
+          { role: 'user' },
+          { parts: [{ functionCall: { name: 'take_screenshot' } }] },
+          { role: 'user' },
+          {
+            parts: [
+              {
+                functionCall: {
+                  name: 'click',
+                  args: { x: expect.any(Number), y: expect.any(Number) },
+                },
+              },
+            ],
+          },
+          { role: 'user' },
+        ],
+      })
+    } finally {
+      await computer.close()
+    }
+  })
+})
 
 test.describe('computer use with a Playwright page', () => {
   test('openai computer tool runs a batch of actions on the page', async ({

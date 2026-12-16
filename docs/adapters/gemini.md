@@ -268,6 +268,45 @@ Tools that act:
 
 Each tool, with a full sample, is on [Gemini: Advanced](./gemini-advanced#provider-tools). For which models take which tool, see [Provider Tools](../tools/provider-tools.md).
 
+## Computer use
+
+Pass `geminiText` and the tools from `createComputerUse` to `chat()`. Gemini can [switch between your desktop and a separate Chromium browser](../computer-use/drivers#let-the-model-switch-between-your-desktop-and-a-browser).
+
+**Run this only on a machine you control.** The model can see the screen and act in signed-in apps. For browser access alone, use [`playwrightComputer`](../computer-use/computer-use#2-give-the-model-a-browser).
+
+```ts
+import { chat, maxIterations } from '@tanstack/ai'
+import { localComputer } from '@tanstack/ai-computer-local'
+import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { geminiText } from '@tanstack/ai-gemini'
+
+const computer = createComputerUse({
+  driver: localComputer({
+    accessibility: true,
+    browser: playwrightAdapter(),
+  }),
+})
+
+export function run(task: string, threadId: string) {
+  return chat({
+    adapter: geminiText('gemini-4-hydrogen'),
+    messages: [{ role: 'user', content: task }],
+    threadId,
+    tools: computer.tools,
+    middleware: [computer.middleware],
+    interrupts: [computer.interrupt],
+    agentLoopStrategy: maxIterations(15),
+  })
+}
+```
+
+Try "Open tanstack.com in the separate browser and tell me the page title." Call `await computer.close(threadId)` when the conversation ends.
+
+If Gemini asks for confirmation, the run pauses. [Show the approval card and resume the run](../computer-use/safety-checks). The adapter returns a screenshot with the result.
+
+Use `geminiText` for this setup. The experimental Interactions adapter does not support it. Add [`computerUseTool`](./gemini-advanced#computerusetool) only if you handle the actions yourself.
+
 ## Evaluate
 
 Sometimes you need an answer your code can branch on, not chat text: a queue name, an urgency level, or a yes or no. Use `geminiDecider` with `decide()` to ask typed questions about one shared `state`. The adapter calls the Gemini Decisions API (`/v1beta/decisions`):

@@ -15,7 +15,9 @@ keywords:
 
 Register `computerSafetyCheck` to ask a person before a flagged action runs. The provider decides when to send a check. An unflagged action can still send data.
 
-**Check adapter support first.** OpenAI Responses can send `pending_safety_checks`. Anthropic does not send these checks. For approval across providers, [restrict the agent to approved tasks](../harness/computer-use#restrict-the-agent-to-approved-tasks).
+OpenAI Responses can send `pending_safety_checks`. [Gemini](../adapters/gemini#computer-use) can send a `safety_decision` of `require_confirmation`. Both use the same approval card. Anthropic does not send these checks.
+
+For approval across providers, [restrict the agent to approved tasks](../harness/computer-use#restrict-the-agent-to-approved-tasks).
 
 ## 1. Add the server route
 
@@ -120,13 +122,13 @@ Try a test form with sample data. The card appears only when the provider sends 
 
 ## How it works
 
-1. The model sends a computer call with `pending_safety_checks`.
+1. The adapter puts the provider's request for approval in `pending_safety_checks`.
 2. The `middleware` pauses the run with one interrupt for each call that has checks.
 3. A person approves or declines on the client.
 
 After the answer:
 
-- If the person approves all calls, the calls run. The provider receives an acknowledgement.
+- If the person approves all calls, the calls run. Gemini gets `safety_acknowledgement: true` with the screenshot after the action succeeds.
 - If the person declines one call, no call of that turn runs.
 - A call with checks that nobody approved does not run. The tool refuses it.
 

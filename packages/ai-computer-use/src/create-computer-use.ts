@@ -10,7 +10,13 @@ import {
   generateId,
 } from '@tanstack/ai-utils'
 import { z } from 'zod'
-import { isRecord, runComputerAction, sleep, withSignal } from './actions'
+import {
+  isRecord,
+  isWebUrl,
+  runComputerAction,
+  sleep,
+  withSignal,
+} from './actions'
 import { accessibilityDefinition, useAccessibility } from './accessibility'
 import type { Observation } from './accessibility'
 import { checkDelay, sameFrame, settleScreenshot } from './screenshot'
@@ -72,7 +78,7 @@ export interface CreateComputerUseOptions {
   /**
    * Your own code that answers routine turns before the model is called. It
    * gets the latest screenshot and returns one action, or `undefined` to let
-   * the model take the turn. Works with the OpenAI and Anthropic adapters.
+   * the model take the turn. Works with the OpenAI, Anthropic and Gemini adapters.
    *
    * By default, after an action that changes the page (any action except `screenshot`
    * and `wait`), the model takes the next turn to check the result.
@@ -95,7 +101,7 @@ export interface CreateComputerUseOptions {
    * later call of the turn takes a screenshot. The model chose those actions
    * before it saw any of the screenshots. The call returns a short text. The
    * actions then run with no wait between them. `false` gives each call its
-   * own wait and screenshot. OpenAI calls always take their screenshot, and
+   * own wait and screenshot. OpenAI and Gemini calls always take their screenshot, and
    * an OpenAI `actions` batch always takes one. The default is `true`.
    *
    * This needs the `middleware` in `chat({ middleware })`.
@@ -188,16 +194,6 @@ function parseArguments(text: string) {
     return JSON.parse(text)
   } catch {
     return undefined
-  }
-}
-
-/** True for an `http:` or an `https:` URL. */
-function isWebUrl(url: string) {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'https:' || protocol === 'http:'
-  } catch {
-    return false
   }
 }
 
@@ -299,6 +295,12 @@ function onlyObserves(input: unknown) {
     return ['screenshot', 'wait', 'cursor_position', 'zoom'].includes(
       input.action,
     )
+  if (isRecord(input.action) && input.action.type === 'gemini')
+    return (
+      input.action.name === 'open_web_browser' ||
+      input.action.name === 'take_screenshot' ||
+      input.action.name === 'wait'
+    )
   const actions = Array.isArray(input.actions) ? input.actions : [input.action]
   return actions.every(
     (a) => isRecord(a) && (a.type === 'screenshot' || a.type === 'wait'),
@@ -381,7 +383,7 @@ export function createComputerUse(
  * A driver factory gives each thread its own machine. A driver that you pass
  * in is one machine, and its actions run one at a time across threads.
  *
- * The OpenAI and Anthropic adapters swap the computer tool for their native
+ * The OpenAI, Anthropic and Gemini adapters swap the computer tool for their native
  * computer tool. A normal action returns a screenshot. An OpenAI batch
  * returns one screenshot after the last action. `zoom` returns the zoom
  * image, and `cursor_position` returns text. Those two do not take another
@@ -393,7 +395,7 @@ export function createComputerUse(
  *   A single driver starts with its own tools.
  * - `run`: run a task with the tools, middleware and interrupt wired into chat.
  * - `middleware`: pass it to `chat({ middleware })`. It runs the failed-turn
- *   rule and the OpenAI safety checks.
+ *   rule and provider safety checks.
  * - `interrupt`: pass it to `chat({ interrupts })`. It is the same object as
  *   `computerSafetyCheck`.
  * - `close(threadId)`: close the machine of one thread. `close()` closes
@@ -402,7 +404,7 @@ export function createComputerUse(
  * The thread is the `threadId` of `chat()`. Pass the thread id of the client
  * to `chat()`. In one thread, actions run one at a time, in call order. After
  * an action throws, the other calls of the same model turn throw too. A call
- * with OpenAI safety checks runs only after a person approves it. When a
+ * with provider safety checks runs only after a person approves it. When a
  * thread stays idle for `idleTimeout`, its state is dropped and its machine
  * from the factory is closed.
  *
@@ -695,6 +697,9 @@ export function openComputer(
     }),
   )
 
+  // Gemini offers native navigation. Distinguish this helper from app tools.
+  navigate.metadata = { __kind: 'computer_navigate' }
+
   // ponytail: the resolver counters live in the thread state of this
   // process, like the approvals. Another server starts them at zero.
   async function resolveTurn(
@@ -760,7 +765,7 @@ export function openComputer(
       thread.resolvedTurns = 0
       return undefined
     }
-    const call = toProviderCall(ctx.provider, action)
+    const call = toProviderCall(ctx.provider, action, driver.display)
     thread.resolvedFrameId = frameId
     thread.resolvedTurns += 1
     if (action.type !== 'screenshot' && action.type !== 'wait') {
@@ -779,7 +784,7 @@ export function openComputer(
       thread.batched.clear()
     },
     onBeforeToolCall(ctx, { toolCall }) {
-      // OpenAI needs a screenshot in each computer result.
+      // OpenAI and Gemini need a screenshot in each computer result.
       const isAnthropicCall =
         toolCall.function.name === TOOL_NAME &&
         anthropicAction(toolCall) !== undefined

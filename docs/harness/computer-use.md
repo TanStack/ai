@@ -38,7 +38,7 @@ Then download Chromium one time:
 npx playwright-core install chromium
 ```
 
-Set `OPENAI_API_KEY` on the server. To use Anthropic, pass `anthropicText('claude-opus-5-5')` from `@tanstack/ai-anthropic` and set `ANTHROPIC_API_KEY`.
+Set `OPENAI_API_KEY` on the server. To use Anthropic, pass `anthropicText('claude-opus-5-5')` from `@tanstack/ai-anthropic` and set `ANTHROPIC_API_KEY`. For [Gemini](../adapters/gemini#computer-use), pass `geminiText('gemini-4-hydrogen')` from `@tanstack/ai-gemini` and set `GEMINI_API_KEY`.
 
 ```ts group=harness-computer-use
 import { createHarnessHost, defineHarness } from '@tanstack/ai-harness'

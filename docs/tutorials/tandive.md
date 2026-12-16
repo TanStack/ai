@@ -144,6 +144,8 @@ export function createTanDive() {
 }
 ```
 
+To run this code with [Gemini](../adapters/gemini#computer-use), install `@tanstack/ai-gemini`, set `GEMINI_API_KEY` and import `geminiText` from that package. Change the adapter line to `const adapter = geminiText('gemini-4-hydrogen')`. Keep the same desktop and browser setup.
+
 `computer.run` connects the model to the tools, middleware and safety checks. If the provider requests approval, this example leaves the action on hold. To approve and resume in chat, follow [Safety checks](../computer-use/safety-checks).
 
 ## 4. Read one command at a time

@@ -109,7 +109,7 @@ The resolver runs before each model call. These rules decide each turn:
 - By default, the model checks the result after each action except `screenshot` and `wait`.
 - **Turns in a row:** after `maxResolvedTurns` resolved turns in a row (default 3), the model takes the next turn.
 - **Errors:** a resolver that throws fails the run. An action that is not valid also fails the run.
-- **Providers:** the resolver works with the OpenAI and Anthropic adapters. With another adapter, the first resolved turn throws an error.
+- The resolver supports OpenAI, Anthropic and [Gemini](../adapters/gemini#computer-use). With another adapter, the first resolved turn throws an error.
 
 A resolved turn reaches the model as an ordinary computer tool call in the history. The model sees the action and its screenshot, as if it had picked the action itself.
 
@@ -317,6 +317,10 @@ Anthropic has two limits:
 
 - A `scroll` moves on one axis. Set one of `scrollX` and `scrollY` to `0`. The scroll moves in steps of 100 pixels.
 - A `drag` has exactly 2 points.
+
+With Gemini, keep each point inside the active screen. A `scroll` moves 1 to 999 pixels on one axis. A `drag` needs exactly two points.
+
+The driver uses your exact pixels. The adapter converts them to Gemini's coordinate grid for the next model turn. A local action has no model signature, so the adapter sends Google's [placeholder for a call from your app](https://docs.cloud.google.com/gemini/platform/models/capabilities/thinking/thought-signatures). It keeps the original signature on calls from Gemini.
 
 ### When it saves time
 

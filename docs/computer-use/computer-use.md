@@ -43,7 +43,13 @@ npx playwright-core install chromium
 
 ## 2. Give the model a browser
 
-Set `OPENAI_API_KEY` on the server. This example uses `openaiText`. To use Anthropic, install `@tanstack/ai-anthropic` and pass `anthropicText('claude-opus-5-5')` with `ANTHROPIC_API_KEY` set.
+Set `OPENAI_API_KEY` on the server for the example below. To change providers, swap the adapter and keep the same computer.
+
+| Install | Pass to `adapter` | Set on the server |
+| --- | --- | --- |
+| `@tanstack/ai-openai` | `openaiText('gpt-6.3-astra')` | `OPENAI_API_KEY` |
+| `@tanstack/ai-anthropic` | `anthropicText('claude-opus-5-5')` | `ANTHROPIC_API_KEY` |
+| `@tanstack/ai-gemini` | `geminiText('gemini-4-hydrogen')` | `GEMINI_API_KEY` |
 
 Create the computer once at module scope. Pass its `tools`, `middleware` and `interrupt` to `chat()` with each request's `threadId`.
 
@@ -261,7 +267,7 @@ Done. A later action of this turn returns the screenshot. If that action fails, 
 
 In the computer-use benchmark, a form with three actions in one turn takes 1.7 s. With `batchScreenshots: false`, it takes 2.7 s.
 
-This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI calls always return a screenshot, because OpenAI needs one in each computer result.
+This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI and Gemini each get a screenshot for every successful computer call.
 
 The calls of a turn run with no wait between them. If your page changes after each action, for example a click that loads a new view, turn this off. Then each call waits and returns its own screenshot:
 
@@ -303,4 +309,5 @@ The screenshot examples require a model with a native computer tool. The followi
 
 - With a typed adapter, `chat()` rejects models that lack the computer tool.
 - The [Anthropic adapter](../adapters/anthropic) picks the newest computer tool version that the model supports. If the model supports no version, the adapter throws an error.
+- The [Gemini adapter](../adapters/gemini#computer-use) uses `geminiText`. It tells Gemini which screen is active and maps Gemini's coordinates to that screen.
 - The [OpenAI adapter](../adapters/openai) uses the Responses API with `openaiText` to call the computer tool. The Chat Completions adapters throw an error, because that API has no computer tool.

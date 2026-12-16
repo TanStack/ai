@@ -34,7 +34,7 @@ export interface ComputerUsePluginOptions extends CreateComputerUseOptions {
 }
 
 /**
- * The permission action of a computer call with OpenAI safety checks.
+ * The permission action of a computer call with provider safety checks.
  * `@unsaved:` makes it ask each time: an `always` answer saves no rule.
  */
 const SAFETY_CHECK = 'computer-safety-check@unsaved:'
@@ -171,7 +171,7 @@ async function storeImages(
  * - Each screenshot goes to the media store of the session. The transcript
  *   and the log keep a small `harness-media:` reference.
  * - The model gets only the newest `keepScreenshots` screenshots.
- * - A call with OpenAI safety checks asks the user through `permissions()`,
+ * - A call with provider safety checks asks the user through `permissions()`,
  *   each time. Without `permissions()`, such a call is refused. The
  *   `bypass` mode runs it with no question.
  * - The `plan` mode of `permissions()` refuses the `computer` tool.

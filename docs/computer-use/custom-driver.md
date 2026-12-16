@@ -83,7 +83,7 @@ Your driver does only the small steps. The core builds the rest from them:
 - **Drags**: `move`, `mouseDown`, more `move` calls, then `mouseUp`.
 - **Modifier clicks and scrolls**: `keyDown` for each modifier, the action, then `keyUp` in reverse order.
 - **`hold_key` and `wait`**: the core holds the keys or waits, then continues.
-- **Key names**: the core changes OpenAI and Anthropic key names to `KeyboardEvent.key` names.
+- **Key names**: the core changes provider key names to `KeyboardEvent.key` names.
 - **Screenshots**: after a normal action, the core waits `screenshotDelay` ms and calls `screenshot()`. An OpenAI batch waits once, after the last action, then takes one screenshot. `zoom` and `cursor_position` return their own result, so the core does not call `screenshot()` for them.
 
 A driver is one machine. Every thread shares it, so it serves one conversation at a time. `createComputerUse` never closes it. To give each thread its own machine, write a [driver factory](#one-machine-for-each-thread).
