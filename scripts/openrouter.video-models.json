@@ -402,7 +402,10 @@
     "pricing_skus": {
       "duration_seconds_480p": "0.05",
       "duration_seconds_720p": "0.1",
-      "duration_seconds_1080p": "0.2"
+      "duration_seconds_1080p": "0.2",
+      "input_video_seconds_480p": "0.05",
+      "input_video_seconds_720p": "0.1",
+      "input_video_seconds_1080p": "0.2"
     },
     "allowed_passthrough_parameters": [],
     "required_input_modalities": ["text"],
@@ -481,7 +484,10 @@
     "pricing_skus": {
       "duration_seconds_480p": "0.068",
       "duration_seconds_720p": "0.14",
-      "duration_seconds_1080p": "0.28"
+      "duration_seconds_1080p": "0.28",
+      "input_video_seconds_480p": "0.068",
+      "input_video_seconds_720p": "0.14",
+      "input_video_seconds_1080p": "0.28"
     },
     "allowed_passthrough_parameters": [],
     "required_input_modalities": ["text"],
@@ -669,15 +675,15 @@
     "generate_audio": true,
     "seed": false,
     "pricing_skus": {
-      "cents_per_second_output": "17",
+      "cents_per_second_output": "15",
       "cents_per_second_output_2k": "28",
       "cents_per_second_output_4k": "41",
-      "cents_per_second_output_720p": "17",
-      "cents_per_second_output_1080p": "29",
+      "cents_per_second_output_720p": "15",
+      "cents_per_second_output_1080p": "24",
       "cents_per_second_video_continuation_2k": "31",
       "cents_per_second_video_continuation_4k": "45",
-      "cents_per_second_video_continuation_720p": "41",
-      "cents_per_second_video_continuation_1080p": "53"
+      "cents_per_second_video_continuation_720p": "21",
+      "cents_per_second_video_continuation_1080p": "27"
     },
     "allowed_passthrough_parameters": ["safety_tolerance", "version", "draft"],
     "required_input_modalities": ["text"],

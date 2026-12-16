@@ -7807,6 +7807,69 @@
     }
   },
   {
+    "id": "deepseek/deepseek-v4.1-flash-1214",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797206400,
+    "owned_by": "deepseek",
+    "name": "DeepSeek V4.1 Flash 1214",
+    "description": "DeepSeek V4.1 Flash 1214 is DeepSeek's December 2026 upgrade of the 1017 checkpoint, served by Baseten. It makes parallel tool calls so coding agents finish tasks in fewer round trips, and supports text and image input, reasoning, structured outputs, and automatic prefix caching with a 1,048,576-token context window.",
+    "context_window": 1048576,
+    "max_tokens": 262144,
+    "type": "language",
+    "zdr": "some",
+    "no_training": "some",
+    "tags": [
+      "implicit-caching",
+      "reasoning",
+      "structured-output",
+      "tool-use",
+      "vision",
+      "open-weights",
+      "file-input"
+    ],
+    "regions": ["us"],
+    "supported_specifications": ["v2", "v3", "v4"],
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning",
+      "response_format",
+      "structured_outputs"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["none", "low", "high", "max"]
+      }
+    ],
+    "pricing": {
+      "input": "0.0000003",
+      "output": "0.0000012",
+      "input_cache_read": "0.000000007",
+      "varies_by_provider": true,
+      "regional": {
+        "us": {
+          "input": "0.0000003",
+          "output": "0.0000012",
+          "input_cache_read": "0.000000007"
+        }
+      }
+    }
+  },
+  {
     "id": "deepseek/deepseek-v4.1-flash-fast",
     "object": "model",
     "created": 1755815280,
@@ -10777,6 +10840,36 @@
     }
   },
   {
+    "id": "google/gemini-decision-2",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797292800,
+    "owned_by": "google",
+    "name": "Gemini Decision 2",
+    "description": "Gemini Decision 2 is Google's next-generation evaluation model for classification, routing, and scoring, delivering higher accuracy and lower latency than Gemini Decision 1. It answers up to 1,000 structured Boolean, Choice, and Score questions per call with calibrated probabilities and confidence values across text, images, video, audio, and PDFs (with configurable visual resolution) up to a 262,144-token context window.",
+    "context_window": 262144,
+    "max_tokens": 0,
+    "type": "evaluation",
+    "zdr": "none",
+    "no_training": "all",
+    "tags": ["vision", "file-input"],
+    "supported_specifications": ["v4"],
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text"]
+    },
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high"]
+      }
+    ],
+    "pricing": {
+      "input": "0.0000001",
+      "output": "0"
+    }
+  },
+  {
     "id": "google/gemini-embedding-001",
     "object": "model",
     "created": 1755815280,
@@ -12219,6 +12312,206 @@
     }
   },
   {
+    "id": "klingai/kling-4.0",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1793145600,
+    "owned_by": "klingai",
+    "name": "Kling 4.0",
+    "description": "Kling 4.0 unified text-to-video, multi-keyframe image-to-video, and Omni multi-reference video model with native audio, supporting 720p, 1080p, and 4K resolutions and 3 to 30 second durations.",
+    "context_window": 0,
+    "max_tokens": 0,
+    "type": "video",
+    "zdr": "none",
+    "no_training": "all",
+    "tags": ["video-generation"],
+    "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["text"],
+      "output": ["video"]
+    },
+    "video_capabilities": {
+      "supported_operations": [
+        "text-to-video",
+        "image-to-video",
+        "first-last-frame",
+        "reference-to-video",
+        "video-editing"
+      ],
+      "supported_resolutions": ["720p", "1080p", "4k"],
+      "supported_aspect_ratios": ["21:9", "16:9", "9:16", "1:1", "4:3", "3:4"],
+      "supported_durations_seconds": [
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+        23, 24, 25, 26, 27, 28, 29, 30
+      ],
+      "generate_audio": true,
+      "supported_fps": [24],
+      "max_sample_count": 1,
+      "input_limits": {
+        "text": {
+          "max_chars": 26000
+        },
+        "image": {
+          "max_count": 10,
+          "max_file_size_mb": 30,
+          "supported_formats": ["jpg", "jpeg", "png"],
+          "supported_sources": ["url", "base64", "buffer"],
+          "min_dimension_pixels": 300,
+          "min_aspect_ratio": "2:5",
+          "max_aspect_ratio": "5:2"
+        },
+        "video": {
+          "max_count": 5,
+          "max_file_size_mb": 300,
+          "supported_formats": ["mp4", "mov"],
+          "supported_sources": ["url"],
+          "min_duration_seconds": 3,
+          "max_duration_seconds": 30,
+          "min_dimension_pixels": 700,
+          "max_dimension_pixels": 4553
+        },
+        "max_total_inputs": 15
+      }
+    },
+    "pricing": {
+      "video_duration_pricing": [
+        {
+          "resolution": "720p",
+          "cost_per_second": "0.157"
+        },
+        {
+          "resolution": "1080p",
+          "cost_per_second": "0.235"
+        },
+        {
+          "resolution": "4k",
+          "cost_per_second": "0.549"
+        },
+        {
+          "resolution": "720p",
+          "cost_per_second": "0.094"
+        },
+        {
+          "resolution": "1080p",
+          "cost_per_second": "0.141"
+        },
+        {
+          "resolution": "4k",
+          "cost_per_second": "0.329"
+        }
+      ]
+    }
+  },
+  {
+    "id": "klingai/kling-4.0-flash",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1793750400,
+    "owned_by": "klingai",
+    "name": "Kling 4.0 Flash",
+    "description": "Kling 4.0 Flash fast unified text-to-video, first-frame image-to-video, and Omni multi-reference video model with native audio at 720p for 3 to 20 second clips.",
+    "context_window": 0,
+    "max_tokens": 0,
+    "type": "video",
+    "zdr": "none",
+    "no_training": "all",
+    "tags": ["video-generation"],
+    "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["text"],
+      "output": ["video"]
+    },
+    "video_capabilities": {
+      "supported_operations": [
+        "text-to-video",
+        "image-to-video",
+        "reference-to-video",
+        "video-editing"
+      ],
+      "supported_resolutions": ["720p"],
+      "supported_aspect_ratios": ["21:9", "16:9", "9:16", "1:1", "4:3", "3:4"],
+      "supported_durations_seconds": [
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
+      ],
+      "generate_audio": true,
+      "max_sample_count": 1,
+      "input_limits": {
+        "text": {
+          "max_chars": 26000
+        },
+        "image": {
+          "max_count": 10,
+          "max_file_size_mb": 30,
+          "supported_formats": ["jpg", "jpeg", "png"],
+          "supported_sources": ["url", "base64", "buffer"],
+          "min_dimension_pixels": 300,
+          "min_aspect_ratio": "2:5",
+          "max_aspect_ratio": "5:2"
+        },
+        "video": {
+          "max_count": 5,
+          "max_file_size_mb": 300,
+          "supported_formats": ["mp4", "mov"],
+          "supported_sources": ["url"],
+          "min_duration_seconds": 3,
+          "max_duration_seconds": 20,
+          "min_dimension_pixels": 700,
+          "max_dimension_pixels": 4553
+        },
+        "max_total_inputs": 15
+      }
+    },
+    "pricing": {
+      "video_duration_pricing": [
+        {
+          "resolution": "720p",
+          "cost_per_second": "0.094"
+        },
+        {
+          "resolution": "720p",
+          "cost_per_second": "0.063"
+        }
+      ]
+    }
+  },
+  {
+    "id": "klingai/kling-image-4.0",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1794873600,
+    "owned_by": "klingai",
+    "name": "Kling Image 4.0",
+    "description": "Kling Image 4.0 text-to-image and multi-reference image generation model supporting up to 10 reference images and elements, native 2K/4K/8K resolutions, and single or coordinated series outputs.",
+    "context_window": 0,
+    "max_tokens": 0,
+    "type": "image",
+    "zdr": "none",
+    "no_training": "all",
+    "tags": ["image-generation", "file-input"],
+    "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["text", "pdf"],
+      "output": ["image"]
+    },
+    "pricing": {
+      "image": "0.063",
+      "image_dimension_quality_pricing": [
+        {
+          "size": "2k",
+          "cost": "0.063"
+        },
+        {
+          "size": "4k",
+          "cost": "0.094"
+        },
+        {
+          "size": "8k",
+          "cost": "0.157"
+        }
+      ]
+    }
+  },
+  {
     "id": "klingai/kling-v2.5-turbo-i2v",
     "object": "model",
     "created": 1755815280,
@@ -13404,6 +13697,7 @@
         "values": ["minimal", "low", "medium", "high", "xhigh"]
       }
     ],
+    "deprecated_at": 1797436800000,
     "pricing": {
       "input": "0.0000001",
       "output": "0.0000002",
@@ -13508,6 +13802,7 @@
         "values": ["minimal", "low", "medium", "high", "xhigh", "max"]
       }
     ],
+    "deprecated_at": 1797436800000,
     "pricing": {
       "input": "0.0000001",
       "output": "0.0000002",
@@ -15532,6 +15827,37 @@
       "input": ["text", "image"],
       "output": ["text"]
     },
+    "deprecated_at": 1797552000000,
+    "pricing": {
+      "input": "0.00000004",
+      "output": "0",
+      "regional": {
+        "us": {
+          "input": "0.00000004"
+        }
+      }
+    }
+  },
+  {
+    "id": "nace-ai/drex-max-v2",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1796947200,
+    "owned_by": "nace-ai",
+    "name": "Drex Max v2",
+    "description": "Drex Max v2 is Nace AI's multimodal evaluation model for boolean, choice, and score questions over text and images. It returns structured answers and probability distributions, with gains over v1.2 on expert questions, tool selection, and agent run review. Its 262,144-token limit applies to the whole packed request, including shared state, images, all questions, formatting, and decision markers.",
+    "context_window": 262144,
+    "max_tokens": 0,
+    "type": "evaluation",
+    "zdr": "none",
+    "no_training": "none",
+    "tags": ["vision"],
+    "regions": ["us"],
+    "supported_specifications": ["v4"],
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
     "pricing": {
       "input": "0.00000004",
       "output": "0",
@@ -16565,9 +16891,9 @@
     "knowledge": "2024-06-01",
     "deprecated_at": 1803600000000,
     "pricing": {
-      "input": "0.00000125",
+      "input": "0.000003",
       "output": "0.000005",
-      "audio_input_token_cost": "0.00000125"
+      "audio_input_token_cost": "0.000003"
     }
   },
   {
@@ -16589,9 +16915,9 @@
     "knowledge": "2024-06-01",
     "deprecated_at": 1803600000000,
     "pricing": {
-      "input": "0.0000025",
+      "input": "0.000006",
       "output": "0.00001",
-      "audio_input_token_cost": "0.0000025"
+      "audio_input_token_cost": "0.000006"
     }
   },
   {
@@ -18658,7 +18984,7 @@
           "min": 272000
         }
       ],
-      "web_search": "14",
+      "web_search": "10",
       "service_tiers": {
         "flex": {
           "input": "0.000015",
@@ -18990,7 +19316,57 @@
               "cost": "0.00000055",
               "min": 272000
             }
-          ]
+          ],
+          "fast": {
+            "input": "0.00000044",
+            "input_tiers": [
+              {
+                "cost": "0.00000044",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.00000088",
+                "min": 272000
+              }
+            ],
+            "output": "0.00000264",
+            "output_tiers": [
+              {
+                "cost": "0.00000264",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.00000396",
+                "min": 272000
+              }
+            ],
+            "input_cache_read": "0.000000044",
+            "input_cache_read_tiers": [
+              {
+                "cost": "0.000000044",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.000000088",
+                "min": 272000
+              }
+            ],
+            "input_cache_write": "0.00000055",
+            "input_cache_write_tiers": [
+              {
+                "cost": "0.00000055",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.0000011",
+                "min": 272000
+              }
+            ]
+          }
         },
         "us": {
           "input": "0.00000022",
@@ -19297,51 +19673,51 @@
       "web_search": "10",
       "regional": {
         "eu": {
-          "input": "0.0000004",
+          "input": "0.00000044",
           "input_tiers": [
             {
-              "cost": "0.0000004",
+              "cost": "0.00000044",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.0000008",
+              "cost": "0.00000088",
               "min": 272000
             }
           ],
-          "output": "0.0000024",
+          "output": "0.00000264",
           "output_tiers": [
             {
-              "cost": "0.0000024",
+              "cost": "0.00000264",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.0000036",
+              "cost": "0.00000396",
               "min": 272000
             }
           ],
-          "input_cache_read": "0.00000004",
+          "input_cache_read": "0.000000044",
           "input_cache_read_tiers": [
             {
-              "cost": "0.00000004",
+              "cost": "0.000000044",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.00000008",
+              "cost": "0.000000088",
               "min": 272000
             }
           ],
-          "input_cache_write": "0.0000005",
+          "input_cache_write": "0.00000055",
           "input_cache_write_tiers": [
             {
-              "cost": "0.0000005",
+              "cost": "0.00000055",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.000001",
+              "cost": "0.0000011",
               "min": 272000
             }
           ]
@@ -19453,44 +19829,8 @@
     ],
     "knowledge": "2026-02-16",
     "pricing": {
-      "input": "0.000004",
+      "input": "0.000005",
       "input_tiers": [
-        {
-          "cost": "0.000004",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.000008",
-          "min": 272000
-        }
-      ],
-      "output": "0.00002",
-      "output_tiers": [
-        {
-          "cost": "0.00002",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.00003",
-          "min": 272000
-        }
-      ],
-      "input_cache_read": "0.0000004",
-      "input_cache_read_tiers": [
-        {
-          "cost": "0.0000004",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.0000008",
-          "min": 272000
-        }
-      ],
-      "input_cache_write": "0.000005",
-      "input_cache_write_tiers": [
         {
           "cost": "0.000005",
           "min": 0,
@@ -19501,71 +19841,70 @@
           "min": 272000
         }
       ],
+      "output": "0.00003",
+      "output_tiers": [
+        {
+          "cost": "0.00003",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.000045",
+          "min": 272000
+        }
+      ],
+      "input_cache_read": "0.0000005",
+      "input_cache_read_tiers": [
+        {
+          "cost": "0.0000005",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.000001",
+          "min": 272000
+        }
+      ],
+      "input_cache_write": "0.00000625",
+      "input_cache_write_tiers": [
+        {
+          "cost": "0.00000625",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.0000125",
+          "min": 272000
+        }
+      ],
       "web_search": "10",
       "service_tiers": {
         "flex": {
-          "input": "0.000002",
-          "output": "0.00001",
-          "input_cache_read": "0.0000002",
+          "input": "0.0000025",
+          "output": "0.000015",
+          "input_cache_read": "0.00000025",
           "long_context": {
             "threshold": 272000,
-            "input": "0.000004",
-            "output": "0.000015",
-            "input_cache_read": "0.0000004"
+            "input": "0.000005",
+            "output": "0.0000225",
+            "input_cache_read": "0.0000005"
           }
         },
         "priority": {
-          "input": "0.000008",
-          "output": "0.00004",
-          "input_cache_read": "0.0000008",
+          "input": "0.00001",
+          "output": "0.00006",
+          "input_cache_read": "0.000001",
           "long_context": {
             "threshold": 272000,
-            "input": "0.000016",
-            "output": "0.00006",
-            "input_cache_read": "0.0000016"
+            "input": "0.00002",
+            "output": "0.00009",
+            "input_cache_read": "0.000002"
           }
         }
       },
-      "varies_by_provider": true,
       "fast": {
-        "input": "0.000008",
+        "input": "0.00001",
         "input_tiers": [
-          {
-            "cost": "0.000008",
-            "min": 0,
-            "max": 272000
-          },
-          {
-            "cost": "0.000016",
-            "min": 272000
-          }
-        ],
-        "output": "0.00004",
-        "output_tiers": [
-          {
-            "cost": "0.00004",
-            "min": 0,
-            "max": 272000
-          },
-          {
-            "cost": "0.00006",
-            "min": 272000
-          }
-        ],
-        "input_cache_read": "0.0000008",
-        "input_cache_read_tiers": [
-          {
-            "cost": "0.0000008",
-            "min": 0,
-            "max": 272000
-          },
-          {
-            "cost": "0.0000016",
-            "min": 272000
-          }
-        ],
-        "input_cache_write": "0.00001",
-        "input_cache_write_tiers": [
           {
             "cost": "0.00001",
             "min": 0,
@@ -19575,48 +19914,48 @@
             "cost": "0.00002",
             "min": 272000
           }
+        ],
+        "output": "0.00006",
+        "output_tiers": [
+          {
+            "cost": "0.00006",
+            "min": 0,
+            "max": 272000
+          },
+          {
+            "cost": "0.00009",
+            "min": 272000
+          }
+        ],
+        "input_cache_read": "0.000001",
+        "input_cache_read_tiers": [
+          {
+            "cost": "0.000001",
+            "min": 0,
+            "max": 272000
+          },
+          {
+            "cost": "0.000002",
+            "min": 272000
+          }
+        ],
+        "input_cache_write": "0.0000125",
+        "input_cache_write_tiers": [
+          {
+            "cost": "0.0000125",
+            "min": 0,
+            "max": 272000
+          },
+          {
+            "cost": "0.000025",
+            "min": 272000
+          }
         ]
       },
       "regional": {
         "eu": {
-          "input": "0.0000044",
+          "input": "0.0000055",
           "input_tiers": [
-            {
-              "cost": "0.0000044",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.0000088",
-              "min": 272000
-            }
-          ],
-          "output": "0.000022",
-          "output_tiers": [
-            {
-              "cost": "0.000022",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.000033",
-              "min": 272000
-            }
-          ],
-          "input_cache_read": "0.00000044",
-          "input_cache_read_tiers": [
-            {
-              "cost": "0.00000044",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.00000088",
-              "min": 272000
-            }
-          ],
-          "input_cache_write": "0.0000055",
-          "input_cache_write_tiers": [
             {
               "cost": "0.0000055",
               "min": 0,
@@ -19626,96 +19965,46 @@
               "cost": "0.000011",
               "min": 272000
             }
-          ]
-        },
-        "us": {
-          "input": "0.0000044",
-          "input_tiers": [
-            {
-              "cost": "0.0000044",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.0000088",
-              "min": 272000
-            }
           ],
-          "output": "0.000022",
+          "output": "0.000033",
           "output_tiers": [
             {
-              "cost": "0.000022",
+              "cost": "0.000033",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.000033",
+              "cost": "0.0000495",
               "min": 272000
             }
           ],
-          "input_cache_read": "0.00000044",
+          "input_cache_read": "0.00000055",
           "input_cache_read_tiers": [
             {
-              "cost": "0.00000044",
+              "cost": "0.00000055",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.00000088",
+              "cost": "0.0000011",
               "min": 272000
             }
           ],
-          "input_cache_write": "0.0000055",
+          "input_cache_write": "0.000006875",
           "input_cache_write_tiers": [
             {
-              "cost": "0.0000055",
+              "cost": "0.000006875",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.000011",
+              "cost": "0.00001375",
               "min": 272000
             }
           ],
           "fast": {
-            "input": "0.0000088",
+            "input": "0.000011",
             "input_tiers": [
-              {
-                "cost": "0.0000088",
-                "min": 0,
-                "max": 272000
-              },
-              {
-                "cost": "0.0000176",
-                "min": 272000
-              }
-            ],
-            "output": "0.000044",
-            "output_tiers": [
-              {
-                "cost": "0.000044",
-                "min": 0,
-                "max": 272000
-              },
-              {
-                "cost": "0.000066",
-                "min": 272000
-              }
-            ],
-            "input_cache_read": "0.00000088",
-            "input_cache_read_tiers": [
-              {
-                "cost": "0.00000088",
-                "min": 0,
-                "max": 272000
-              },
-              {
-                "cost": "0.00000176",
-                "min": 272000
-              }
-            ],
-            "input_cache_write": "0.000011",
-            "input_cache_write_tiers": [
               {
                 "cost": "0.000011",
                 "min": 0,
@@ -19723,6 +20012,142 @@
               },
               {
                 "cost": "0.000022",
+                "min": 272000
+              }
+            ],
+            "output": "0.000066",
+            "output_tiers": [
+              {
+                "cost": "0.000066",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.000099",
+                "min": 272000
+              }
+            ],
+            "input_cache_read": "0.0000011",
+            "input_cache_read_tiers": [
+              {
+                "cost": "0.0000011",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.0000022",
+                "min": 272000
+              }
+            ],
+            "input_cache_write": "0.00001375",
+            "input_cache_write_tiers": [
+              {
+                "cost": "0.00001375",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.0000275",
+                "min": 272000
+              }
+            ]
+          }
+        },
+        "us": {
+          "input": "0.0000055",
+          "input_tiers": [
+            {
+              "cost": "0.0000055",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.000011",
+              "min": 272000
+            }
+          ],
+          "output": "0.000033",
+          "output_tiers": [
+            {
+              "cost": "0.000033",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.0000495",
+              "min": 272000
+            }
+          ],
+          "input_cache_read": "0.00000055",
+          "input_cache_read_tiers": [
+            {
+              "cost": "0.00000055",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.0000011",
+              "min": 272000
+            }
+          ],
+          "input_cache_write": "0.000006875",
+          "input_cache_write_tiers": [
+            {
+              "cost": "0.000006875",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.00001375",
+              "min": 272000
+            }
+          ],
+          "fast": {
+            "input": "0.000011",
+            "input_tiers": [
+              {
+                "cost": "0.000011",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.000022",
+                "min": 272000
+              }
+            ],
+            "output": "0.000066",
+            "output_tiers": [
+              {
+                "cost": "0.000066",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.000099",
+                "min": 272000
+              }
+            ],
+            "input_cache_read": "0.0000011",
+            "input_cache_read_tiers": [
+              {
+                "cost": "0.0000011",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.0000022",
+                "min": 272000
+              }
+            ],
+            "input_cache_write": "0.00001375",
+            "input_cache_write_tiers": [
+              {
+                "cost": "0.00001375",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.0000275",
                 "min": 272000
               }
             ]
@@ -19781,44 +20206,8 @@
     ],
     "knowledge": "2026-02-16",
     "pricing": {
-      "input": "0.000002",
+      "input": "0.0000025",
       "input_tiers": [
-        {
-          "cost": "0.000002",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.000004",
-          "min": 272000
-        }
-      ],
-      "output": "0.00001",
-      "output_tiers": [
-        {
-          "cost": "0.00001",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.000015",
-          "min": 272000
-        }
-      ],
-      "input_cache_read": "0.0000002",
-      "input_cache_read_tiers": [
-        {
-          "cost": "0.0000002",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.0000004",
-          "min": 272000
-        }
-      ],
-      "input_cache_write": "0.0000025",
-      "input_cache_write_tiers": [
         {
           "cost": "0.0000025",
           "min": 0,
@@ -19826,6 +20215,42 @@
         },
         {
           "cost": "0.000005",
+          "min": 272000
+        }
+      ],
+      "output": "0.000015",
+      "output_tiers": [
+        {
+          "cost": "0.000015",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.0000225",
+          "min": 272000
+        }
+      ],
+      "input_cache_read": "0.00000025",
+      "input_cache_read_tiers": [
+        {
+          "cost": "0.00000025",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.0000005",
+          "min": 272000
+        }
+      ],
+      "input_cache_write": "0.000003125",
+      "input_cache_write_tiers": [
+        {
+          "cost": "0.000003125",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.00000625",
           "min": 272000
         }
       ]
@@ -19884,44 +20309,8 @@
     ],
     "knowledge": "2026-02-16",
     "pricing": {
-      "input": "0.000008",
+      "input": "0.00001",
       "input_tiers": [
-        {
-          "cost": "0.000008",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.000016",
-          "min": 272000
-        }
-      ],
-      "output": "0.00004",
-      "output_tiers": [
-        {
-          "cost": "0.00004",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.00006",
-          "min": 272000
-        }
-      ],
-      "input_cache_read": "0.0000008",
-      "input_cache_read_tiers": [
-        {
-          "cost": "0.0000008",
-          "min": 0,
-          "max": 272000
-        },
-        {
-          "cost": "0.0000016",
-          "min": 272000
-        }
-      ],
-      "input_cache_write": "0.00001",
-      "input_cache_write_tiers": [
         {
           "cost": "0.00001",
           "min": 0,
@@ -19932,97 +20321,47 @@
           "min": 272000
         }
       ],
+      "output": "0.00006",
+      "output_tiers": [
+        {
+          "cost": "0.00006",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.00009",
+          "min": 272000
+        }
+      ],
+      "input_cache_read": "0.000001",
+      "input_cache_read_tiers": [
+        {
+          "cost": "0.000001",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.000002",
+          "min": 272000
+        }
+      ],
+      "input_cache_write": "0.0000125",
+      "input_cache_write_tiers": [
+        {
+          "cost": "0.0000125",
+          "min": 0,
+          "max": 272000
+        },
+        {
+          "cost": "0.000025",
+          "min": 272000
+        }
+      ],
       "web_search": "10",
       "regional": {
         "eu": {
-          "input": "0.000008",
+          "input": "0.000011",
           "input_tiers": [
-            {
-              "cost": "0.000008",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.000016",
-              "min": 272000
-            }
-          ],
-          "output": "0.00004",
-          "output_tiers": [
-            {
-              "cost": "0.00004",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.00006",
-              "min": 272000
-            }
-          ],
-          "input_cache_read": "0.0000008",
-          "input_cache_read_tiers": [
-            {
-              "cost": "0.0000008",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.0000016",
-              "min": 272000
-            }
-          ],
-          "input_cache_write": "0.00001",
-          "input_cache_write_tiers": [
-            {
-              "cost": "0.00001",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.00002",
-              "min": 272000
-            }
-          ]
-        },
-        "us": {
-          "input": "0.0000088",
-          "input_tiers": [
-            {
-              "cost": "0.0000088",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.0000176",
-              "min": 272000
-            }
-          ],
-          "output": "0.000044",
-          "output_tiers": [
-            {
-              "cost": "0.000044",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.000066",
-              "min": 272000
-            }
-          ],
-          "input_cache_read": "0.00000088",
-          "input_cache_read_tiers": [
-            {
-              "cost": "0.00000088",
-              "min": 0,
-              "max": 272000
-            },
-            {
-              "cost": "0.00000176",
-              "min": 272000
-            }
-          ],
-          "input_cache_write": "0.000011",
-          "input_cache_write_tiers": [
             {
               "cost": "0.000011",
               "min": 0,
@@ -20030,6 +20369,92 @@
             },
             {
               "cost": "0.000022",
+              "min": 272000
+            }
+          ],
+          "output": "0.000066",
+          "output_tiers": [
+            {
+              "cost": "0.000066",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.000099",
+              "min": 272000
+            }
+          ],
+          "input_cache_read": "0.0000011",
+          "input_cache_read_tiers": [
+            {
+              "cost": "0.0000011",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.0000022",
+              "min": 272000
+            }
+          ],
+          "input_cache_write": "0.00001375",
+          "input_cache_write_tiers": [
+            {
+              "cost": "0.00001375",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.0000275",
+              "min": 272000
+            }
+          ]
+        },
+        "us": {
+          "input": "0.000011",
+          "input_tiers": [
+            {
+              "cost": "0.000011",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.000022",
+              "min": 272000
+            }
+          ],
+          "output": "0.000066",
+          "output_tiers": [
+            {
+              "cost": "0.000066",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.000099",
+              "min": 272000
+            }
+          ],
+          "input_cache_read": "0.0000011",
+          "input_cache_read_tiers": [
+            {
+              "cost": "0.0000011",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.0000022",
+              "min": 272000
+            }
+          ],
+          "input_cache_write": "0.00001375",
+          "input_cache_write_tiers": [
+            {
+              "cost": "0.00001375",
+              "min": 0,
+              "max": 272000
+            },
+            {
+              "cost": "0.0000275",
               "min": 272000
             }
           ]
@@ -20263,7 +20688,57 @@
               "cost": "0.0000055",
               "min": 272000
             }
-          ]
+          ],
+          "fast": {
+            "input": "0.0000044",
+            "input_tiers": [
+              {
+                "cost": "0.0000044",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.0000088",
+                "min": 272000
+              }
+            ],
+            "output": "0.0000264",
+            "output_tiers": [
+              {
+                "cost": "0.0000264",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.0000396",
+                "min": 272000
+              }
+            ],
+            "input_cache_read": "0.00000044",
+            "input_cache_read_tiers": [
+              {
+                "cost": "0.00000044",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.00000088",
+                "min": 272000
+              }
+            ],
+            "input_cache_write": "0.0000055",
+            "input_cache_write_tiers": [
+              {
+                "cost": "0.0000055",
+                "min": 0,
+                "max": 272000
+              },
+              {
+                "cost": "0.000011",
+                "min": 272000
+              }
+            ]
+          }
         },
         "us": {
           "input": "0.0000022",
@@ -20572,51 +21047,51 @@
       "web_search": "10",
       "regional": {
         "eu": {
-          "input": "0.000004",
+          "input": "0.0000044",
           "input_tiers": [
             {
-              "cost": "0.000004",
+              "cost": "0.0000044",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.000008",
+              "cost": "0.0000088",
               "min": 272000
             }
           ],
-          "output": "0.000024",
+          "output": "0.0000264",
           "output_tiers": [
             {
-              "cost": "0.000024",
+              "cost": "0.0000264",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.000036",
+              "cost": "0.0000396",
               "min": 272000
             }
           ],
-          "input_cache_read": "0.0000004",
+          "input_cache_read": "0.00000044",
           "input_cache_read_tiers": [
             {
-              "cost": "0.0000004",
+              "cost": "0.00000044",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.0000008",
+              "cost": "0.00000088",
               "min": 272000
             }
           ],
-          "input_cache_write": "0.000005",
+          "input_cache_write": "0.0000055",
           "input_cache_write_tiers": [
             {
-              "cost": "0.000005",
+              "cost": "0.0000055",
               "min": 0,
               "max": 272000
             },
             {
-              "cost": "0.00001",
+              "cost": "0.000011",
               "min": 272000
             }
           ]
@@ -21565,7 +22040,57 @@
               "cost": "0.000000275",
               "min": 272001
             }
-          ]
+          ],
+          "fast": {
+            "input": "0.00000022",
+            "input_tiers": [
+              {
+                "cost": "0.00000022",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.00000044",
+                "min": 272001
+              }
+            ],
+            "output": "0.0000011",
+            "output_tiers": [
+              {
+                "cost": "0.0000011",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.00000165",
+                "min": 272001
+              }
+            ],
+            "input_cache_read": "0.000000022",
+            "input_cache_read_tiers": [
+              {
+                "cost": "0.000000022",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.000000044",
+                "min": 272001
+              }
+            ],
+            "input_cache_write": "0.000000275",
+            "input_cache_write_tiers": [
+              {
+                "cost": "0.000000275",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.00000055",
+                "min": 272001
+              }
+            ]
+          }
         },
         "jp": {
           "input": "0.00000011",
@@ -22120,51 +22645,51 @@
           ]
         },
         "eu": {
-          "input": "0.0000002",
+          "input": "0.00000022",
           "input_tiers": [
             {
-              "cost": "0.0000002",
+              "cost": "0.00000022",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.0000004",
+              "cost": "0.00000044",
               "min": 272001
             }
           ],
-          "output": "0.000001",
+          "output": "0.0000011",
           "output_tiers": [
             {
-              "cost": "0.000001",
+              "cost": "0.0000011",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.0000015",
+              "cost": "0.00000165",
               "min": 272001
             }
           ],
-          "input_cache_read": "0.00000002",
+          "input_cache_read": "0.000000022",
           "input_cache_read_tiers": [
             {
-              "cost": "0.00000002",
+              "cost": "0.000000022",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.00000004",
+              "cost": "0.000000044",
               "min": 272001
             }
           ],
-          "input_cache_write": "0.00000025",
+          "input_cache_write": "0.000000275",
           "input_cache_write_tiers": [
             {
-              "cost": "0.00000025",
+              "cost": "0.000000275",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.0000005",
+              "cost": "0.00000055",
               "min": 272001
             }
           ]
@@ -23140,7 +23665,57 @@
               "cost": "0.0000055",
               "min": 272001
             }
-          ]
+          ],
+          "fast": {
+            "input": "0.0000044",
+            "input_tiers": [
+              {
+                "cost": "0.0000044",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.0000088",
+                "min": 272001
+              }
+            ],
+            "output": "0.000022",
+            "output_tiers": [
+              {
+                "cost": "0.000022",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.000033",
+                "min": 272001
+              }
+            ],
+            "input_cache_read": "0.00000022",
+            "input_cache_read_tiers": [
+              {
+                "cost": "0.00000022",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.00000044",
+                "min": 272001
+              }
+            ],
+            "input_cache_write": "0.0000055",
+            "input_cache_write_tiers": [
+              {
+                "cost": "0.0000055",
+                "min": 0,
+                "max": 272001
+              },
+              {
+                "cost": "0.000011",
+                "min": 272001
+              }
+            ]
+          }
         },
         "us": {
           "input": "0.0000022",
@@ -23441,51 +24016,51 @@
       "web_search": "10",
       "regional": {
         "eu": {
-          "input": "0.000004",
+          "input": "0.0000044",
           "input_tiers": [
             {
-              "cost": "0.000004",
+              "cost": "0.0000044",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.000008",
+              "cost": "0.0000088",
               "min": 272001
             }
           ],
-          "output": "0.00002",
+          "output": "0.000022",
           "output_tiers": [
             {
-              "cost": "0.00002",
+              "cost": "0.000022",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.00003",
+              "cost": "0.000033",
               "min": 272001
             }
           ],
-          "input_cache_read": "0.0000002",
+          "input_cache_read": "0.00000022",
           "input_cache_read_tiers": [
             {
-              "cost": "0.0000002",
+              "cost": "0.00000022",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.0000004",
+              "cost": "0.00000044",
               "min": 272001
             }
           ],
-          "input_cache_write": "0.000005",
+          "input_cache_write": "0.0000055",
           "input_cache_write_tiers": [
             {
-              "cost": "0.000005",
+              "cost": "0.0000055",
               "min": 0,
               "max": 272001
             },
             {
-              "cost": "0.00001",
+              "cost": "0.000011",
               "min": 272001
             }
           ]
@@ -27149,6 +27724,88 @@
     }
   },
   {
+    "id": "quiverai/arrow-2.5",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797292800,
+    "owned_by": "quiverai",
+    "name": "Arrow 2.5",
+    "description": "Preview SVG generation model from QuiverAI that generates, edits, vectorizes and animates SVGs, including icon generation and editing, from text, image or SVG input.",
+    "context_window": 131072,
+    "max_tokens": 65536,
+    "type": "language",
+    "zdr": "none",
+    "no_training": "none",
+    "tags": ["tool-use", "vision", "implicit-caching", "reasoning"],
+    "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh"]
+      }
+    ],
+    "pricing": {
+      "input": "0",
+      "output": "0"
+    }
+  },
+  {
+    "id": "quiverai/arrow-2.5-telos",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797292800,
+    "owned_by": "quiverai",
+    "name": "Arrow 2.5 Telos",
+    "description": "Higher-refinement variant of QuiverAI's preview Arrow 2.5 SVG generation model, generating, editing, vectorizing and animating SVGs, including icon generation and editing, from text, image or SVG input.",
+    "context_window": 131072,
+    "max_tokens": 125000,
+    "type": "language",
+    "zdr": "none",
+    "no_training": "none",
+    "tags": ["tool-use", "vision", "reasoning", "implicit-caching"],
+    "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh"]
+      }
+    ],
+    "pricing": {
+      "input": "0.000006",
+      "output": "0.00003",
+      "input_cache_read": "0.0000006",
+      "input_cache_write": "0.0000075"
+    }
+  },
+  {
     "id": "recraft/recraft-v2",
     "object": "model",
     "created": 1755815280,
@@ -29848,19 +30505,18 @@
       }
     ],
     "pricing": {
-      "input": "0.0000001",
-      "output": "0.0000005",
-      "input_cache_read": "0.00000001"
+      "input": "0",
+      "output": "0"
     }
   },
   {
-    "id": "subquadratic/subq-snap-1.2",
+    "id": "subquadratic/subq-snap-1.3",
     "object": "model",
     "created": 1755815280,
-    "released": 1796169600,
+    "released": 1796601600,
     "owned_by": "subquadratic",
-    "name": "SubQ Snap 1.2",
-    "description": "SubQ Snap 1.2 is Subquadratic's decision model for classification, routing, and scoring across text and images. It answers typed yes/no, multiple-choice, and scale questions about shared state and returns calibrated probabilities without generating output tokens, with a 393,216-token context window.",
+    "name": "SubQ Snap 1.3",
+    "description": "SubQ Snap 1.3 is Subquadratic's decision model for classification, routing, and scoring across text and images. It answers typed yes/no, multiple-choice, and scale questions about shared state and returns calibrated probabilities without generating output tokens, with better calibration and lower latency than Snap 1.2 and a 393,216-token context window.",
     "context_window": 393216,
     "max_tokens": 0,
     "type": "evaluation",
@@ -29873,7 +30529,7 @@
       "output": ["text"]
     },
     "pricing": {
-      "input": "0.00000004",
+      "input": "0",
       "output": "0"
     }
   },
@@ -30962,7 +31618,8 @@
     "pricing": {
       "input": "0.00000014",
       "output": "0.00000028",
-      "input_cache_read": "0.0000000028"
+      "input_cache_read": "0.0000000028",
+      "varies_by_provider": true
     }
   },
   {
