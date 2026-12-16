@@ -365,3 +365,59 @@ test('an uncertain or incorrect decision gives the turn back', async ({
     ).toBeUndefined()
   }
 })
+
+test('the transport refuses other endpoints, overlapping tasks and foreign history', async () => {
+  const controller = new AbortController()
+  try {
+    const socket = await responsesSocket(controller.signal, async () =>
+      openaiEvents('resp_test', [OPENAI_ANSWER]),
+    )
+    const url = 'https://api.openai.com/v1/responses'
+    const post = (body: unknown) => ({
+      method: 'POST',
+      body: JSON.stringify(body),
+    })
+    await expect(
+      socket.fetch('https://example.com/v1/responses', post({ input: [] })),
+    ).rejects.toThrow('only supports')
+    await expect(
+      socket.fetch(url, post({ input: [], previous_response_id: 'other' })),
+    ).rejects.toThrow('external history')
+    const first = await socket.fetch(url, post({ input: [] }))
+    await expect(socket.fetch(url, post({ input: [] }))).rejects.toThrow(
+      'Overlapping',
+    )
+    await first.text()
+    await expect(socket.fetch(url, post({ input: [] }))).rejects.toThrow(
+      'Missing or duplicate',
+    )
+    expect(socket.requests).toHaveLength(1)
+    socket.close()
+    expect(socket.nextTask()).toBe(false)
+  } finally {
+    controller.abort()
+  }
+})
+
+test('the public screenshot guard stops input when the real page changed', async ({
+  page,
+}) => {
+  await page.setContent('<button>First</button>')
+  const computer = createComputerUse({
+    driver: createPlaywrightComputerDriver({ page }),
+    screenshotDelay: { quietMs: 10, pollMs: 5, maxMs: 150 },
+    guardScreenshots: true,
+  })
+  try {
+    const [tool] = computer.tools
+    if (!tool.execute) throw new Error('Missing computer tool')
+    await tool.execute({ action: 'screenshot' })
+    await page.setContent('<button onclick="this.remove()">Second</button>')
+    await expect(
+      tool.execute({ action: 'left_click', coordinate: [20, 15] }),
+    ).rejects.toThrow('fresh screenshot')
+    await expect(page.getByRole('button')).toHaveText('Second')
+  } finally {
+    await computer.close()
+  }
+})

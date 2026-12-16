@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import { z } from 'zod'
+import { choice, decide as evaluate } from '@tanstack/ai'
+import { openaiDecider } from '@tanstack/ai-openai'
 import type { Page } from '@playwright/test'
 import type { ActionResolver, ResolvedAction } from '@tanstack/ai-computer-use'
 
@@ -12,49 +13,34 @@ export type FastDecision = {
   apiMs?: number
 }
 
-const choice = z.enum(['start', 'left', 'right', 'unsure'])
-const result = z.object({
-  answers: z.tuple([z.object({ name: z.literal('button'), choice })]),
-})
-
-// The OpenAI evaluate adapter currently stringifies state. Send real PNG
-// input to Decisions and keep its answer inside a small set of choices.
 export async function visionChoice(frame: Uint8Array, signal: AbortSignal) {
-  const response = await fetch('https://api.openai.com/v1/decisions', {
-    method: 'POST',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]),
-    headers: {
-      Authorization: 'Bearer ' + process.env.OPENAI_API_KEY?.trim(),
-      'Content-Type': 'application/json',
+  const result = await evaluate({
+    adapter: openaiDecider('gpt-6-luna', { maxRetries: 0 }),
+    abortSignal: signal,
+    timeout: 2500,
+    state: 'The current browser screenshot.',
+    modelOptions: {
+      images: [
+        {
+          image_url:
+            'data:image/png;base64,' + Buffer.from(frame).toString('base64'),
+        },
+      ],
     },
-    body: JSON.stringify({
-      model: 'gpt-6-luna',
-      input: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'input_image',
-              image_url:
-                'data:image/png;base64,' +
-                Buffer.from(frame).toString('base64'),
-            },
-          ],
+    questions: {
+      button: choice({
+        instructions:
+          'Select start if only the Start button is visible. Otherwise select the position of the single green button in the pair. If neither applies or uncertain, select unsure.',
+        options: {
+          start: 'Start',
+          left: 'Left',
+          right: 'Right',
+          unsure: 'Uncertain',
         },
-      ],
-      questions: [
-        {
-          name: 'button',
-          type: 'choice',
-          instructions:
-            'Select start if only the Start button is visible. Otherwise select the position of the single green button in the pair. If neither applies or uncertain, select unsure.',
-          choices: choice.options.map((value) => ({ value })),
-        },
-      ],
-    }),
+      }),
+    },
   })
-  if (!response.ok) throw new Error('Decisions HTTP ' + response.status)
-  return result.parse(await response.json()).answers[0].choice
+  return result.button.value
 }
 
 // Locate candidate controls in the PNG. Never read the live DOM or fixture.
@@ -171,7 +157,7 @@ export function fastResolver({
   return async ({ frame, screenshot, signal }) => {
     if (outOfSkill) return undefined
     const start = performance.now()
-    let answer: z.infer<typeof choice> | undefined
+    let answer: Awaited<ReturnType<typeof visionChoice>> | undefined
     let apiMs: number | undefined
     const decide = async (): Promise<{
       action?: ResolvedAction
@@ -206,16 +192,10 @@ export function fastResolver({
           const sentAt = performance.now()
           try {
             answer = await choose(frame, signal)
-          } catch (error) {
+          } catch {
             signal.throwIfAborted()
             outOfSkill = true
-            return {
-              reason:
-                error instanceof Error &&
-                error.message.startsWith('Decisions HTTP')
-                  ? error.message
-                  : 'vision unavailable',
-            }
+            return { reason: 'vision unavailable' }
           } finally {
             apiMs = performance.now() - sentAt
           }
