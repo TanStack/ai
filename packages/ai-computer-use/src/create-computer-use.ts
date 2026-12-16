@@ -73,7 +73,7 @@ const TOOL_NAME = 'computer'
 
 /** The result of a call that skips its screenshot for a later call of its turn. */
 const BATCHED_RESULT =
-  'Done. The screenshot comes after the last action of this turn.'
+  'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.'
 
 /** The thread of a direct `execute()` call with no context. */
 const SHARED_THREAD = 'computer-use:shared'
@@ -207,7 +207,10 @@ function takesScreenshot(call: ToolCall) {
   if (call.function.name === 'navigate') return true
   if (call.function.name !== TOOL_NAME) return false
   const action = anthropicAction(call)
-  return action !== 'zoom' && action !== 'cursor_position'
+  // A call with no action is refused, so it takes no screenshot.
+  return (
+    action !== undefined && action !== 'zoom' && action !== 'cursor_position'
+  )
 }
 
 /**
