@@ -98,6 +98,17 @@ afterEach(() => {
 })
 
 describe('localComputer display', () => {
+  it('exposes an optional control session', () => {
+    const { robot } = fakeRobot()
+    const controls = {
+      observe: async () => undefined,
+      perform: async () => false,
+      close: () => {},
+    }
+    expect(localComputer({ robot, controls }).controls).toBe(controls)
+    expect(localComputer({ robot }).controls).toBeUndefined()
+  })
+
   it('scales a big screen down to fit in 1280 x 800', () => {
     const { robot } = fakeRobot({ width: 2560, height: 1440 })
     expect(localComputer({ robot }).display).toEqual({

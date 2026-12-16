@@ -1,7 +1,181 @@
-import { expect, it } from 'vitest'
-import { listMacApplications, macControls } from '../src/mac-control'
+import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  findMacControl,
+  listMacApplications,
+  macControls,
+} from '../src/mac-control'
+
+const { execFile, spawn, harness } = vi.hoisted(() => {
+  type Reply = 'auto' | 'hang' | 'invalid' | 'drop'
+  const state = {
+    apps: [
+      {
+        pid: 42,
+        bundleId: 'com.apple.TextEdit',
+        name: 'TextEdit',
+        frontmost: true,
+      },
+    ],
+    appsError: undefined as Error | undefined,
+    point: { x: 10, y: 20 } as unknown,
+    findError: undefined as Error | undefined,
+    reply: 'auto' as Reply,
+    observe: [
+      {
+        id: 1,
+        role: 'AXButton',
+        name: 'Save',
+        actions: ['press'],
+        focused: false,
+      },
+    ],
+    perform: true as unknown,
+    children: [] as Array<{
+      kill: () => void
+      emitError: () => void
+    }>,
+  }
+
+  function execFile(
+    file: string,
+    args: ReadonlyArray<string> | null | undefined,
+    options:
+      | object
+      | ((error: Error | null, stdout: string, stderr: string) => void),
+    callback?: (error: Error | null, stdout: string, stderr: string) => void,
+  ) {
+    const done = typeof options === 'function' ? options : callback
+    const argv = args ?? []
+    const stdin = new PassThrough()
+    const child = Object.assign(new EventEmitter(), { stdin })
+    queueMicrotask(() => {
+      if (!done) return
+      if (file === '/usr/bin/swiftc') {
+        done(null, '', '')
+        return
+      }
+      if (argv[0] === 'applications') {
+        if (state.appsError) done(state.appsError, '', '')
+        else done(null, JSON.stringify(state.apps), '')
+        return
+      }
+      if (state.findError) {
+        done(state.findError, '', '')
+        return
+      }
+      const stdout =
+        typeof state.point === 'string'
+          ? state.point
+          : JSON.stringify(state.point)
+      done(null, stdout, '')
+    })
+    return child
+  }
+
+  const execFileAsync = (
+    file: string,
+    args?: ReadonlyArray<string> | null,
+    options?: object,
+  ) => {
+    let child: ReturnType<typeof execFile> | undefined
+    const promise = new Promise<{ stdout: string; stderr: string }>(
+      (resolve, reject) => {
+        child = execFile(file, args, options ?? {}, (error, stdout, stderr) => {
+          if (error) reject(error)
+          else resolve({ stdout, stderr })
+        })
+      },
+    )
+    return Object.assign(promise, { child })
+  }
+  Object.defineProperty(execFile, Symbol.for('nodejs.util.promisify.custom'), {
+    value: execFileAsync,
+  })
+
+  function spawn() {
+    const stdin = new PassThrough()
+    const stdout = new PassThrough()
+    const child = Object.assign(new EventEmitter(), {
+      stdin,
+      stdout,
+      kill() {
+        if (!stdout.writableEnded) stdout.end()
+      },
+    })
+    stdin.on('data', (chunk: Buffer) => {
+      for (const line of String(chunk).split('\n')) {
+        if (!line) continue
+        const message = JSON.parse(line) as { type?: string }
+        if (!message.type) continue
+        if (state.reply === 'hang') return
+        if (state.reply === 'drop') {
+          stdout.end()
+          return
+        }
+        if (state.reply === 'invalid') {
+          stdout.write('not-json\n')
+          return
+        }
+        const body = message.type === 'observe' ? state.observe : state.perform
+        stdout.write(`${JSON.stringify(body)}\n`)
+      }
+    })
+    state.children.push({
+      kill: () => child.kill(),
+      emitError() {
+        child.emit('error', new Error('spawn failed'))
+        stdin.emit('error', new Error('stdin failed'))
+      },
+    })
+    return child
+  }
+
+  return { execFile, spawn, harness: state }
+})
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  return { ...actual, execFile, spawn }
+})
+
+const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
+
+function setPlatform(platform: NodeJS.Platform) {
+  Object.defineProperty(process, 'platform', { value: platform })
+}
+
+const display = { width: 100, height: 80 }
+const query = {
+  pid: 7,
+  role: 'AXButton' as const,
+  name: 'Save',
+  display,
+}
+
+afterEach(() => {
+  if (realPlatform) Object.defineProperty(process, 'platform', realPlatform)
+  harness.appsError = undefined
+  harness.point = { x: 10, y: 20 }
+  harness.findError = undefined
+  harness.reply = 'auto'
+  harness.perform = true
+  harness.observe = [
+    {
+      id: 1,
+      role: 'AXButton',
+      name: 'Save',
+      actions: ['press'],
+      focused: false,
+    },
+  ]
+  for (const child of harness.children) child.kill()
+  harness.children = []
+})
 
 it('rejects invalid and closed targets without starting a helper', async () => {
+  setPlatform('darwin')
   for (const pid of [0, -1, 1.5, 2147483648]) {
     const session = macControls({ pid })
     expect(await session.observe()).toBeUndefined()
@@ -21,9 +195,155 @@ it('propagates cancellation before starting a helper', async () => {
   await expect(listMacApplications(controller.signal)).rejects.toThrow(
     'cancelled',
   )
+  await expect(
+    findMacControl({ ...query, signal: controller.signal }),
+  ).rejects.toThrow('cancelled')
   await expect(session.observe(controller.signal)).rejects.toThrow('cancelled')
   await expect(
     session.perform({ type: 'press', id: 1 }, controller.signal),
   ).rejects.toThrow('cancelled')
   session.close()
+})
+
+it('returns no applications off macOS', async () => {
+  setPlatform('linux')
+  expect(await listMacApplications()).toEqual([])
+})
+
+it('rejects empty names and invalid sizes without a helper', async () => {
+  setPlatform('darwin')
+  expect(await findMacControl({ ...query, name: '  ' })).toBeUndefined()
+  expect(await findMacControl({ ...query, pid: 0 })).toBeUndefined()
+  expect(await findMacControl({ ...query, pid: -1 })).toBeUndefined()
+  expect(await findMacControl({ ...query, pid: 1.5 })).toBeUndefined()
+  expect(
+    await findMacControl({ ...query, display: { width: 0, height: 80 } }),
+  ).toBeUndefined()
+  expect(
+    await findMacControl({ ...query, display: { width: 100, height: -2 } }),
+  ).toBeUndefined()
+})
+
+describe('macOS helper', () => {
+  it('lists running applications', async () => {
+    setPlatform('darwin')
+    expect(await listMacApplications()).toEqual(harness.apps)
+    expect(await listMacApplications(new AbortController().signal)).toEqual(
+      harness.apps,
+    )
+  })
+
+  it('cancels listing after the helper starts', async () => {
+    setPlatform('darwin')
+    const controller = new AbortController()
+    queueMicrotask(() => controller.abort(new Error('cancelled')))
+    await expect(listMacApplications(controller.signal)).rejects.toThrow(
+      'cancelled',
+    )
+  })
+
+  it('returns a point inside the display', async () => {
+    setPlatform('darwin')
+    harness.point = { x: 10, y: 20 }
+    expect(await findMacControl(query)).toEqual({ x: 10, y: 20 })
+    expect(
+      await findMacControl({ ...query, signal: new AbortController().signal }),
+    ).toEqual({ x: 10, y: 20 })
+  })
+
+  it('rejects points that are missing or off the display', async () => {
+    setPlatform('darwin')
+    for (const point of [
+      null,
+      { x: 1.5, y: 1 },
+      { x: -1, y: 1 },
+      { x: 100, y: 1 },
+      { x: 1, y: -1 },
+      { x: 1, y: 80 },
+      { x: 1 },
+    ]) {
+      harness.point = point
+      expect(await findMacControl(query)).toBeUndefined()
+    }
+  })
+
+  it('returns undefined when the locator fails', async () => {
+    setPlatform('darwin')
+    harness.findError = new Error('helper failed')
+    expect(await findMacControl(query)).toBeUndefined()
+    harness.findError = undefined
+    harness.point = 'not-json'
+    expect(await findMacControl(query)).toBeUndefined()
+  })
+
+  it('observes controls and performs a step', async () => {
+    setPlatform('darwin')
+    const session = macControls({
+      pid: 9,
+      document: 'file:///tmp/doc',
+      readText: true,
+    })
+    expect(await session.observe()).toEqual(harness.observe)
+    expect(await session.perform({ type: 'press', id: 1 })).toBe(true)
+    harness.perform = false
+    expect(await session.perform({ type: 'press', id: 1 })).toBe(false)
+    session.close()
+  })
+
+  it('returns undefined when observe is not an array', async () => {
+    setPlatform('darwin')
+    harness.observe = { ok: true } as never
+    const session = macControls({ pid: 9 })
+    expect(await session.observe()).toBeUndefined()
+    session.close()
+  })
+
+  it('throws when a second request starts while one is busy', async () => {
+    setPlatform('darwin')
+    harness.reply = 'hang'
+    const session = macControls({ pid: 9 })
+    const first = session.observe()
+    await vi.waitFor(() => expect(harness.children.length).toBe(1))
+    await expect(session.observe()).rejects.toThrow(
+      'Only one control request may run at a time.',
+    )
+    session.close()
+    expect(await first).toBeUndefined()
+  })
+
+  it('returns nothing when the helper stream ends', async () => {
+    setPlatform('darwin')
+    harness.reply = 'drop'
+    const session = macControls({ pid: 9 })
+    expect(await session.observe()).toBeUndefined()
+    session.close()
+  })
+
+  it('returns nothing when the helper writes invalid JSON', async () => {
+    setPlatform('darwin')
+    harness.reply = 'invalid'
+    const session = macControls({ pid: 9 })
+    expect(await session.observe()).toBeUndefined()
+    session.close()
+  })
+
+  it('closes a session that is cancelled during a request', async () => {
+    setPlatform('darwin')
+    harness.reply = 'hang'
+    const controller = new AbortController()
+    const session = macControls({ pid: 9 })
+    const pending = session.observe(controller.signal)
+    await vi.waitFor(() => expect(harness.children.length).toBe(1))
+    controller.abort(new Error('cancelled'))
+    await expect(pending).rejects.toThrow('cancelled')
+    session.close()
+  })
+
+  it('does not start a helper after close during compile', async () => {
+    setPlatform('darwin')
+    const session = macControls({ pid: 9 })
+    const pending = session.observe()
+    session.close()
+    expect(await pending).toBeUndefined()
+  })
 })
