@@ -2401,6 +2401,7 @@ class TextEngine<
           model: this.params.model,
           answeredBy: answered.middleware,
           createId: (prefix) => this.createId(prefix),
+          parentMessageId: this.currentMessageId ?? undefined,
         })
       : this.retryRateLimited(() =>
           withExecutionScope(modelScope, () =>

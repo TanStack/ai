@@ -177,10 +177,33 @@ function bytesFromImageSource(source: ImagePart['source']) {
   return base64ToUint8Array(value.slice(comma + 1))
 }
 
+/** The tool call that produced a tool result, if the conversation has it. */
+function toolCallOf(
+  messages: ReadonlyArray<ModelMessage>,
+  toolCallId: string | undefined,
+) {
+  if (!toolCallId) return undefined
+  for (const message of messages) {
+    const call = message.toolCalls?.find((item) => item.id === toolCallId)
+    if (call) return call
+  }
+  return undefined
+}
+
+/** True when the call returns a full computer screenshot, not a zoom crop. */
+function isFullComputerScreenshot(call: ToolCall) {
+  if (call.function.name === 'navigate') return true
+  if (call.function.name !== TOOL_NAME) return false
+  const input = parseArguments(call.function.arguments)
+  return input?.action !== 'zoom'
+}
+
 /** The PNG of the latest screenshot in a tool result, if there is one. */
 function latestFrame(messages: ReadonlyArray<ModelMessage>) {
-  for (const message of messages.toReversed()) {
+  for (const message of messages.slice().reverse()) {
     if (message.role !== 'tool' || !Array.isArray(message.content)) continue
+    const call = toolCallOf(messages, message.toolCallId)
+    if (!call || !isFullComputerScreenshot(call)) continue
     const image = message.content.findLast((part) => part.type === 'image')
     if (image?.type !== 'image') continue
     const bytes = bytesFromImageSource(image.source)
@@ -491,17 +514,25 @@ export function createComputerUse({
       return undefined
     }
     const signal = ctx.signal ?? new AbortController().signal
-    const action = await actionResolver({
-      frame: latestFrame(messages),
-      messages,
-      screenshot: () =>
-        queueInThread(thread, signal, async () => {
-          const machine = withSignal(await machineOf(thread, signal), signal)
-          return machine.screenshot()
-        }),
-      threadId: ctx.threadId,
-      signal,
-    })
+    clearTimeout(thread.timer)
+    thread.pending += 1
+    let action: Awaited<ReturnType<ActionResolver>>
+    try {
+      action = await actionResolver({
+        frame: latestFrame(messages),
+        messages,
+        screenshot: () =>
+          queueInThread(thread, signal, async () => {
+            const machine = withSignal(await machineOf(thread, signal), signal)
+            return machine.screenshot()
+          }),
+        threadId: ctx.threadId,
+        signal,
+      })
+    } finally {
+      thread.pending -= 1
+      if (thread.pending === 0) startTimer(thread)
+    }
     if (action === undefined) {
       thread.resolvedTurns = 0
       return undefined

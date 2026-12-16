@@ -110,6 +110,27 @@ describe('onBeforeModelCall', () => {
     ).toBe(true)
   })
 
+  it('sets TOOL_CALL_START.parentMessageId to the stored assistant id', async () => {
+    const run = runChat({
+      middleware: [
+        answerOnce('rules', {
+          toolCalls: [{ name: 'lookup', input: { q: 'tanstack' } }],
+        }),
+      ],
+      iterations: [modelAnswer('Found it.')],
+    })
+
+    const chunks = await run.chunks
+    const start = chunks.find((chunk) => chunk.type === EventType.TOOL_CALL_START)
+    expect(start?.type).toBe(EventType.TOOL_CALL_START)
+    if (start?.type !== EventType.TOOL_CALL_START) return
+    const assistant = run.calls[0]!.messages.find(
+      (message) => message.role === 'assistant',
+    )
+    expect(start.parentMessageId).toBe(assistant?.id)
+    expect(assistant?.id).toEqual(expect.stringMatching(/^msg-/))
+  })
+
   it('ends the run with a resolved text turn and names the middleware', async () => {
     const run = runChat({
       middleware: [answerOnce('rules', { text: 'Nothing to look up.' })],

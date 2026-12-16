@@ -116,14 +116,15 @@ function withFrame(
     const part = message.content[index]
     if (part?.type !== 'image') return message
     const mimeType = part.source.mimeType ?? 'image/png'
-    const content = message.content.with(index, {
+    const content = message.content.slice()
+    content[index] = {
       ...part,
       source: {
         type: 'url',
         value: `data:${mimeType};base64,${arrayBufferToBase64(new Uint8Array(frame.bytes).buffer)}`,
         mimeType,
       },
-    })
+    }
     return { ...message, content }
   })
 }

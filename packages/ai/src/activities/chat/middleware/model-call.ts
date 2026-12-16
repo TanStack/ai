@@ -17,6 +17,7 @@ export function modelCallChunks(
     model: string
     answeredBy: string
     createId: (prefix: string) => string
+    parentMessageId?: string
   },
 ) {
   if (!('text' in turn) && turn.toolCalls.length === 0) {
@@ -56,6 +57,7 @@ export function modelCallChunks(
           type: EventType.TOOL_CALL_START,
           toolCallId,
           toolCallName: toolCall.name,
+          parentMessageId: call.parentMessageId,
           model,
           timestamp,
           index,

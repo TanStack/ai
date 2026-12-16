@@ -1392,6 +1392,33 @@ describe('createComputerUse actionResolver', () => {
     expect(turns.map(Boolean)).toEqual([true, true, false, true])
   })
 
+  it('keeps the thread open while the action resolver runs', async () => {
+    vi.useFakeTimers()
+    const { gate, open } = createGate()
+    const { factory, closed } = createFactory()
+    const computer = setupWith(factory, {
+      idleTimeout: 1000,
+      actionResolver: async () => {
+        await gate
+        return undefined
+      },
+    })
+    const first = computer.execute(CLICK, 'call_1', THREAD)
+    await vi.advanceTimersByTimeAsync(0)
+    await first
+
+    const pending = modelCall(computer)
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(closed).toEqual([])
+    open()
+    await pending
+    await vi.advanceTimersByTimeAsync(999)
+    expect(closed).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(closed).toEqual([THREAD])
+  })
+
   it('takes a fresh screenshot on the machine of the thread', async () => {
     let fresh: Uint8Array | undefined
     const { driver, calls } = createDriver({ screenshot: ZOOM_BYTES })
@@ -1443,6 +1470,53 @@ describe('createComputerUse actionResolver', () => {
               value: `data:image/png;base64,${PNG_BASE64}`,
               mimeType: 'image/png',
             },
+          },
+        ],
+      },
+    ])
+    expect(frames).toEqual([PNG_BYTES])
+  })
+
+  it('skips zoom crops and images from other tools', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+    const zoom = toolCall('call_zoom', { action: 'zoom', region: [0, 0, 10, 10] })
+    const other = toolCall('call_other', {}, 'search')
+
+    await modelCall(computer, [
+      { role: 'user', content: 'Click the button.' },
+      {
+        role: 'assistant',
+        content: null,
+        toolCalls: [toolCall('call_1', TYPE), zoom, other],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: PNG_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_zoom',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: ZOOM_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_other',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: ZOOM_BASE64, mimeType: 'image/png' },
           },
         ],
       },
