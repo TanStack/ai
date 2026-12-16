@@ -631,6 +631,8 @@ export interface InterruptedTurn {
   context?: unknown
   /** The JSON overrides of the stopped turn, so a resolve keeps them. */
   overrides?: NamedTurnOverrides
+  /** A `runTool()` turn stopped for interrupts, so a resolve keeps using no model. */
+  tool?: ToolTurn
 }
 
 /** What `resolveForRun` takes: the `resolve` options, plus the run id. */

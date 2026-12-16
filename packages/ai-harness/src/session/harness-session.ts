@@ -44,6 +44,7 @@ import type { AnyHarness } from '../define'
 import type { RecoverContext, RecoverDecision } from '../turn'
 import type { HarnessInput, SettlementOutcome, TurnOverrides } from '../types'
 import type { ScheduleOptions, WaitingSteer } from './types'
+import type { ToolTurn } from '../tool-turn'
 
 /**
  * The members of the session class that {@link HarnessSession} has. Only
@@ -1275,6 +1276,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
+            ...(this.interrupted.tool ? { tool: this.interrupted.tool } : {}),
             ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
@@ -1294,14 +1296,13 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           continue
         }
         if (input.input.op === 'tool') {
-          const { name, args, meta } = input.input
           const operation = this.createTurnOperation()
           this.bindTurn(input.inputId, operation)
           this.enqueueTurn({
             operation,
             inputId: input.inputId,
             user: input.user,
-            tool: { name, args, ...(meta ? { meta } : {}) },
+            tool: toolFromInput(input.input),
           })
           continue
         }
@@ -1576,6 +1577,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
+            ...(this.interrupted.tool ? { tool: this.interrupted.tool } : {}),
             ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
@@ -1646,6 +1648,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         ...(sent.op === 'prompt' && sent.as === 'operator'
           ? { operator: true }
           : {}),
+        ...(sent.op === 'tool' ? { tool: toolFromInput(sent) } : {}),
         ...this.recoveredExtras(input.inputId, decision.overrides),
       })
     }
@@ -1685,6 +1688,15 @@ function appliedOperationId(input: InputState): string {
     )
   }
   return input.operationId
+}
+
+/** Extract the `ToolTurn` fields of a `tool` input, omitting unset keys so log records stay minimal. */
+function toolFromInput(input: Extract<HarnessInput, { op: 'tool' }>): ToolTurn {
+  return {
+    name: input.name,
+    ...(input.args !== undefined ? { args: input.args } : {}),
+    ...(input.meta ? { meta: input.meta } : {}),
+  }
 }
 
 /**
