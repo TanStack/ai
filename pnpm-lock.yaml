@@ -4155,8 +4155,8 @@ importers:
   packages/ai-sandbox-boxd:
     dependencies:
       '@boxd-sh/sdk':
-        specifier: ^0.2.9
-        version: 0.2.10
+        specifier: ^0.3.9
+        version: 0.3.9
     devDependencies:
       '@tanstack/ai-sandbox':
         specifier: workspace:*
@@ -6437,8 +6437,8 @@ packages:
     resolution: {integrity: sha512-vkFMd3jVbC4zz8BQ5LuVw4BcK1KVVIgQTeHTG/1cGu9CAeaHined1WP68XRoxksXC+zGmCnMv619IuMGjQhkDw==}
     engines: {node: '>=18'}
 
-  '@boxd-sh/sdk@0.2.10':
-    resolution: {integrity: sha512-jfZFaI9w9r5VO/GaHwh98zWDZ6Zwv7M+Q3EaLQ1GdZn9xtlUvblxdjFrDiCtl06xduuE/xX+iSSWObswdJb17g==}
+  '@boxd-sh/sdk@0.3.9':
+    resolution: {integrity: sha512-8FkMQJ0fssG4kOqzWGB5Mr83UUFWOd/8Mn8aUrRk0/K79jg39xIk7vO0oWQtEs1fvcs1BRXLR0BTLVmRPJywPA==}
     engines: {node: '>=20'}
 
   '@bufbuild/protobuf@1.10.1':
@@ -23351,7 +23351,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@boxd-sh/sdk@0.2.10':
+  '@boxd-sh/sdk@0.3.9':
     dependencies:
       '@bufbuild/protobuf': 2.15.0
       '@grpc/grpc-js': 1.14.4
