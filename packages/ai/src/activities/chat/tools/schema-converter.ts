@@ -252,11 +252,25 @@ function makeStructuredOutputCompatible(
         // Make optional fields nullable by adding null to the type. Mark
         // `widenedHere` only where we actually add `null`; a field already
         // typed nullable (`.nullish()`) is left as-is and keeps its null.
+        // An enum must list null too: Anthropic refuses an enum that leaves
+        // out a type it declares.
+        const nullEnum =
+          Array.isArray(prop.enum) && !prop.enum.includes(null)
+            ? { enum: [...prop.enum, null] }
+            : {}
         if (prop.type && !Array.isArray(prop.type)) {
-          properties[propName] = { ...prop, type: [prop.type, 'null'] }
+          properties[propName] = {
+            ...prop,
+            ...nullEnum,
+            type: [prop.type, 'null'],
+          }
           widenedHere = true
         } else if (Array.isArray(prop.type) && !prop.type.includes('null')) {
-          properties[propName] = { ...prop, type: [...prop.type, 'null'] }
+          properties[propName] = {
+            ...prop,
+            ...nullEnum,
+            type: [...prop.type, 'null'],
+          }
           widenedHere = true
         }
       }

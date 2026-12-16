@@ -1,5 +1,53 @@
 # @tanstack/ai-gemini
 
+## 1.7.0
+
+### Minor Changes
+
+- [#2449](https://github.com/TanStack/ai/pull/2449) [`5614d82`](https://github.com/TanStack/ai/commit/5614d82d8c75f65ba33d5f11ec55110568775b2b) - `geminiSpeech` accepts `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts`, and a new `modelOptions.speechMetadata.style` option. The adapter sends a non-empty `style` as `speechMetadata` on the text part of the request, for example `"whispered, nervous"`. On Vertex AI and Gemini Enterprise, the adapter rejects `style` before the request. The Gemini 3.8 TTS models take one voice: their capabilities have no `maxSpeakers`, and the adapter rejects `multiSpeakerVoiceConfig` and `systemInstruction` for them before the request. Their `modelOptions` type has neither option.
+
+- [#2479](https://github.com/TanStack/ai/pull/2479) [`16b525f`](https://github.com/TanStack/ai/commit/16b525fa4a0eb7da113170464f278a47dca3e295) - Add the optional `muteMicWhileSpeaking` setting to realtime browser adapters to pause microphone capture during assistant responses. The setting defaults to `false`.
+
+### Patch Changes
+
+- [#2313](https://github.com/TanStack/ai/pull/2313) [`16c32d9`](https://github.com/TanStack/ai/commit/16c32d92308fe39075522b30896bdc41c7bcafae) - In Vertex AI and Gemini Enterprise mode, Interactions requests now keep `httpOptions.timeout` when the caller passes an abort signal. This covers `geminiImage()`, Omni video jobs and their status polls, and the Interactions text adapters. With an API key, a timeout with an abort signal is again retried and reported as a timeout, not as an abort.
+
+- [#1308](https://github.com/TanStack/ai/pull/1308) [`95ebe3d`](https://github.com/TanStack/ai/commit/95ebe3d19a4ccc3567c04e40aee34decff0877d0) - Model metadata no longer carries prices. Nothing read them, and prices change faster than a package release. To price a call, read the live rate card from modelschemas: see the Model Prices guide.
+
+- [#2507](https://github.com/TanStack/ai/pull/2507) [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4) - Fix the Agent Skills link in the package READMEs. It pointed at a `skills` folder inside each package, which does not exist for most packages. It now points at the user-level skills in the repository root.
+
+- [#2072](https://github.com/TanStack/ai/pull/2072) [`aebd902`](https://github.com/TanStack/ai/commit/aebd9025f7290d1a4d8ee7e911590b668e20fbff) - Update model metadata from modelschemas and the gateway catalogs
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-utils@1.2.0
+
+## 1.6.0
+
+### Minor Changes
+
+- [#2415](https://github.com/TanStack/ai/pull/2415) [`eb03f7e`](https://github.com/TanStack/ai/commit/eb03f7e53d2227dfe648c4a44f2d5c29fad241c4) - `geminiText` accepts `gemini-4-neon`, `gemini-4-hydrogen`, and `gemini-4-carbon`. Neon and Hydrogen take thinking levels `low`, `medium`, `high`, and `xhigh`. Carbon takes `low`, `medium`, and `high`. Each model accepts text, image, audio, video, and document input, and can combine tools with a response schema in one call.
+
+### Patch Changes
+
+- [#2336](https://github.com/TanStack/ai/pull/2336) [`54a9493`](https://github.com/TanStack/ai/commit/54a949389edafb4e0bb393c1432b9c1a6a817d47) - Add `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-4-neon` and `gemini-3.1-pro-preview-customtools` to `geminiText`. Give `gemini-4-argon` its reasoning levels (`low`, `medium`, `high`) so `chat({ reasoning })` sends `thinkingConfig`, let it combine tools with a response schema, and update its price to $4 / $20 per million tokens.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
+## 1.5.0
+
+### Minor Changes
+
+- [#2389](https://github.com/TanStack/ai/pull/2389) [`de74606`](https://github.com/TanStack/ai/commit/de746062e48098402ec0de21ba9e30b69bf7fa60) - `geminiImage` supports `gemini-nano-banana-3`: sizes up to `8K`, `imageConfig.background`, `imageConfig.mimeType`, `imageConfig.task` (`'upscale'` and `'svg_layering'`), mask edits with `metadata.role: 'mask'`, and video prompt parts. Every Gemini image model takes `modelOptions.googleSearch` for Google Search grounding. `{ imageSearch: true }` adds Image Search, except on `gemini-3-pro-image` and `gemini-3.1-flash-lite-image`, where it does not compile.
+
+  `ImageGenerationResult` has two new optional fields: `text` (the text the model wrote next to the images) and `grounding` (the sources and the search suggestions that Google requires you to show). `GeneratedImage` has a new optional `contentType`. `gemini-3.1-flash-image` is marked deprecated.
+
+### Patch Changes
+
+- Updated dependencies [[`6a6e6a1`](https://github.com/TanStack/ai/commit/6a6e6a1c7f42d389b30e2fe083ff39e10146b62e), [`de74606`](https://github.com/TanStack/ai/commit/de746062e48098402ec0de21ba9e30b69bf7fa60)]:
+  - @tanstack/ai@1.13.0
+
 ## 1.4.1
 
 ### Patch Changes

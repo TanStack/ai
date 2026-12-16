@@ -130,7 +130,18 @@ function createDeltaStrategy(
       const original = chunk.delta
       const filtered = applyRules(original, rules)
 
-      if (filtered === original) return // unchanged, pass through
+      if (filtered === original) {
+        if (!('content' in chunk)) return // unchanged, pass through
+
+        // Drop the adapter-era content field so redacted or blocked text from
+        // earlier chunks cannot leak through unchanged chunks.
+        const { content: _strippedContent, ...rest } = chunk as Extract<
+          AdapterYieldChunk,
+          { type: 'TEXT_MESSAGE_CONTENT' }
+        >
+        void _strippedContent
+        return rest
+      }
 
       if (onFiltered) {
         onFiltered({

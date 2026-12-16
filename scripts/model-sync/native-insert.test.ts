@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChatModelCatalogInserts } from './native-insert'
+import { applyChatModelCatalogInserts, insertConstants } from './native-insert'
 
 const STUB = `const FOO = {
   id: 'claude-foo',
@@ -36,6 +36,12 @@ const ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS: Record<string, number> = {
 export const ANTHROPIC_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
   FOO.id,
 ])
+
+export const ANTHROPIC_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set(
+  [
+    FOO.id,
+  ],
+)
 `
 
 const ANTHROPIC_CONFIG = {
@@ -109,6 +115,35 @@ export const ANTHROPIC_MODEL_REASONING: Readonly<
     )
 
     expect(result.endsWith(reasoning)).toBe(true)
+  })
+
+  it('adds only a model with no sampling options to the rejecting set', () => {
+    const model = { hasMaxOutputTokens: true }
+    const result = applyChatModelCatalogInserts(
+      STUB,
+      {
+        ...ANTHROPIC_CONFIG,
+        samplingRejectingSetName: 'ANTHROPIC_MODELS_REJECTING_SAMPLING',
+      },
+      [
+        {
+          ...model,
+          constName: 'CLAUDE_MYTHOS_5',
+          providerOptionsEntry: 'AnthropicMaxTokensOptions',
+        },
+        {
+          ...model,
+          constName: 'CLAUDE_OPUS_4_6',
+          providerOptionsEntry: 'AnthropicSamplingOptions',
+        },
+      ],
+    )
+
+    const set = result.slice(
+      result.indexOf('ANTHROPIC_MODELS_REJECTING_SAMPLING'),
+    )
+    expect(set).toContain('  [\n  CLAUDE_MYTHOS_5.id,')
+    expect(set).not.toContain('CLAUDE_OPUS_4_6')
   })
 
   it('leaves a -fast Anthropic model out of the combined set', () => {
@@ -185,6 +220,44 @@ export type OpenAIModelInputModalitiesByName = {
 } satisfies AnthropicModelInputModalitiesByName`)
   })
 
+  it('throws when a type map is missing, so no constant is left unreferenced', () => {
+    expect(() =>
+      applyChatModelCatalogInserts(
+        STUB.replace('AnthropicModelInputModalitiesByName', 'Renamed'),
+        ANTHROPIC_CONFIG,
+        [
+          {
+            constName: 'CLAUDE_NEW',
+            providerOptionsEntry: 'AnthropicSamplingOptions',
+            hasMaxOutputTokens: false,
+          },
+        ],
+      ),
+    ).toThrow("Could not find type map 'AnthropicModelInputModalitiesByName'")
+  })
+
+  it('writes the tool-capabilities row into the runtime map', () => {
+    const stub = `${STUB}
+export const ANTHROPIC_MODEL_TOOLS: Readonly<
+  Record<string, ReadonlyArray<string>>
+> = {
+  [FOO.id]: FOO.supports.tools,
+} satisfies AnthropicChatModelToolCapabilitiesByName
+`
+    const result = applyChatModelCatalogInserts(stub, ANTHROPIC_CONFIG, [
+      {
+        constName: 'CLAUDE_FABLE_5_1',
+        providerOptionsEntry: 'AnthropicSamplingOptions',
+        hasMaxOutputTokens: true,
+      },
+    ])
+
+    expect(result).toContain(`> = {
+  [FOO.id]: FOO.supports.tools,
+  [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.tools,
+} satisfies AnthropicChatModelToolCapabilitiesByName`)
+  })
+
   it('adds a reasoning model to the reasoning map', () => {
     const stub = `export const OPENAI_CHAT_MODELS = [
   FOO.name,
@@ -226,5 +299,31 @@ const OPENAI_REASONING = {
       '  [FOO.name]: FOO.reasoning,\n  [GPT_9.name]: GPT_9.reasoning,\n}',
     )
     expect(result).not.toContain('GPT_9_MINI.reasoning')
+  })
+})
+
+describe('insertConstants', () => {
+  it('keeps the JSDoc of the first export on that export', () => {
+    const stub = `const OLD = { name: 'old' }
+
+/**
+ * All supported chat model identifiers.
+ */
+export const CHAT_MODELS = [OLD.name] as const
+`
+    const result = insertConstants(stub, [`const NEW = { name: 'new' }`])
+    expect(result).toContain(
+      `const NEW = { name: 'new' }\n\n/**\n * All supported chat model identifiers.\n */\nexport const CHAT_MODELS`,
+    )
+    expect(result.indexOf('const OLD')).toBeLessThan(
+      result.indexOf('const NEW'),
+    )
+  })
+
+  it('inserts right before the export when it has no JSDoc', () => {
+    const result = insertConstants(`const A = 1\n\nexport const B = 2\n`, [
+      'const C = 3',
+    ])
+    expect(result).toBe(`const A = 1\n\nconst C = 3\n\nexport const B = 2\n`)
   })
 })

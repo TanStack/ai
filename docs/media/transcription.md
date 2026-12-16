@@ -2,7 +2,7 @@
 title: Transcription
 id: transcription
 order: 4
-description: "Turn recorded speech into text with generateTranscription() and the useTranscription hook. Works with OpenAI, ElevenLabs, Cartesia, Groq, xAI, BytePlus, fal.ai, Cloudflare, and Lovable."
+description: "Turn recorded speech into text with generateTranscription() and the useTranscription hook. Works with OpenAI, ElevenLabs, Cartesia, Groq, xAI, BytePlus, fal.ai, Cloudflare, Lovable, and OpenRouter."
 keywords:
   - tanstack ai
   - transcription
@@ -192,7 +192,7 @@ console.log(result.text)
 `audio` accepts any of these:
 
 - A `File` or a `Blob`.
-- An `ArrayBuffer`.
+- An `ArrayBuffer` or `Uint8Array` (including Node.js `Buffer`).
 - A base64 string. The OpenAI, Groq, and Cartesia adapters treat plain base64 as `audio/mpeg`.
 - A data URL, such as `data:audio/webm;base64,...`. The type in the URL goes to the provider.
 
@@ -203,6 +203,7 @@ Swap the adapter to change the provider. Each adapter reads its key from the env
 | Provider | Adapter | Models | Key |
 | --- | --- | --- | --- |
 | OpenAI | `openaiTranscription` | `gpt-transcribe`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize`, `whisper-1` | `OPENAI_API_KEY` |
+| [OpenRouter](../adapters/openrouter#transcribe-audio) | `openRouterTranscription` | `openai/whisper-1`, `openai/gpt-4o-transcribe`, or another STT model id | `OPENROUTER_API_KEY` |
 | ElevenLabs | `elevenlabsTranscription` | `scribe_v2`, `scribe_v2_medical` | `ELEVENLABS_API_KEY` |
 | Cartesia | `cartesiaTranscription` | `ink-whisper` | `CARTESIA_API_KEY` |
 | Groq | `groqTranscription` | `whisper-large-v3-turbo`, `whisper-large-v3` | `GROQ_API_KEY` |
@@ -218,15 +219,18 @@ If you omit `language` for Cartesia, the request uses English and translates oth
 
 ## Common options
 
+For a server with an OpenAI-compatible `/audio/transcriptions` endpoint, use [`openaiCompatibleTranscription`](../adapters/openai-compatible#transcription). Pass its `baseURL` and `apiKey` explicitly.
+
 | Option | Type | Description |
 | --- | --- | --- |
-| `audio` | `string \| File \| Blob \| ArrayBuffer` | The audio to transcribe (required) |
+| `audio` | `string \| File \| Blob \| ArrayBuffer \| Uint8Array` | The audio to transcribe (required) |
 | `language` | `string` | The language in ISO-639-1 format, for example `"en"`, `"es"`, or `"ja"`. A correct language makes the result more accurate and faster. |
 | `prompt` | `string` | Words or names the model must expect, for example `"Technical terms: API, SDK, CLI"`. `gpt-4o-transcribe-diarize` and Cartesia do not support `prompt`. |
 | `responseFormat` | `'json' \| 'text' \| 'srt' \| 'verbose_json' \| 'vtt'` | The output format. `verbose_json` adds timestamps and segments. Cartesia accepts only `json` and `verbose_json`. For Cartesia, `verbose_json` returns word timestamps and does not return segments. |
 | `modelOptions` | `object` | Provider options. They are typed for the model you pass. |
 | `debug` | `DebugOption` | Log the request and every raw provider chunk. See [Debug Logging](../advanced/debug-logging). |
+| `wrapFetch` | `FetchWrapper` | Wraps the fetch of the request, for example to add a header to this one call. See [Change the HTTP request of a call](./transcription-advanced#change-the-http-request-of-a-call). |
 
 ## Advanced
 
-Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, errors, and explicit API keys are in [Transcription: Advanced](./transcription-advanced).
+Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, per-call HTTP changes, errors, and explicit API keys are in [Transcription: Advanced](./transcription-advanced).

@@ -31,6 +31,7 @@ export type SubagentScenario =
   | 'routed-brief'
   | 'routed-usage'
   | 'routed-usage-handoff'
+  | 'string-usage'
 
 /** The key the `keys` scenario passes in `subagents.keys`. */
 export const SUBAGENT_E2E_KEY = 'sk-e2e-subagent-key'
@@ -49,6 +50,7 @@ export const SUBAGENT_PROMPTS: Record<SubagentScenario, string> = {
   'routed-brief': '[subagent-routed-brief] compare squid facts',
   'routed-usage': '[subagent-routed-usage] count squid tokens',
   'routed-usage-handoff': '[subagent-routed-handoff] count squid tokens',
+  'string-usage': '[subagent-string-usage] price vendor b',
 }
 
 export function isSubagentScenario(value: unknown): value is SubagentScenario {
@@ -64,6 +66,7 @@ export function isSubagentScenario(value: unknown): value is SubagentScenario {
     value === 'keys' ||
     value === 'routed-brief' ||
     value === 'routed-usage' ||
-    value === 'routed-usage-handoff'
+    value === 'routed-usage-handoff' ||
+    value === 'string-usage'
   )
 }

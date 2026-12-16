@@ -1,5 +1,13 @@
 # @tanstack/ai-utils
 
+## 1.2.0
+
+### Minor Changes
+
+- [#2503](https://github.com/TanStack/ai/pull/2503) [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038) - Tools with a discriminated union (`z.discriminatedUnion()`) in their input now stay `strict: true`. The union is sent as `anyOf` instead of `oneOf`, and strict-mode nulls are undone per variant, picked by the discriminator value. Before, these tools fell back to `strict: false`. A `oneOf` without a discriminator still falls back.
+
+- [#2384](https://github.com/TanStack/ai/pull/2384) [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31) - The OpenAI, Groq, and Lovable transcription adapters now name an audio `Blob` or data URL after its media type, such as `audio.webm` for `audio/webm;codecs=opus` or `audio.m4a` for `audio/x-m4a`. Before, a Blob was always sent as `audio.mp3`, and a data URL took the raw subtype. A type with no known extension keeps the old name. `@tanstack/ai-utils` exports the `audioExtension` helper they share.
+
 ## 1.1.0
 
 ### Minor Changes

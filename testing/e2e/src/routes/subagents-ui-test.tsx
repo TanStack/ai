@@ -32,10 +32,65 @@ function Researcher({
   )
 }
 
+// A saved thread. `oldResearcher` is a renamed agent with no component.
+const savedThread = [
+  {
+    id: 'saved-1',
+    role: 'assistant' as const,
+    parts: [
+      {
+        type: 'subagent' as const,
+        subagent: {
+          id: 'saved-old',
+          name: 'oldResearcher',
+          status: 'finished' as const,
+          messages: [
+            {
+              id: 'saved-old-1',
+              role: 'assistant' as const,
+              parts: [{ type: 'text' as const, content: 'Old notes.' }],
+            },
+          ],
+        },
+      },
+      {
+        type: 'subagent' as const,
+        subagent: {
+          id: 'saved-new',
+          name: 'researcher' as const,
+          status: 'finished' as const,
+          messages: [
+            {
+              id: 'saved-new-1',
+              role: 'assistant' as const,
+              parts: [
+                { type: 'text' as const, content: 'Squids have three hearts.' },
+              ],
+            },
+          ],
+        },
+      },
+      { type: 'text' as const, content: 'Research is done.' },
+    ],
+  },
+]
+
 const { useAppChat } = createChatHook({
   options: chatOptions,
   components: {
-    layout: ({ Messages }) => <Messages />,
+    layout: function Layout({ Messages, Subagents }) {
+      const { saved } = Route.useSearch()
+      return (
+        <>
+          <Messages />
+          {saved ? (
+            <div data-testid="subagent-list">
+              <Subagents />
+            </div>
+          ) : null}
+        </>
+      )
+    },
     message: ({ Parts }) => (
       <div>
         <Parts />
@@ -58,10 +113,11 @@ const { useAppChat } = createChatHook({
 })
 
 function SubagentsUITestPage() {
-  const { testId, aimockPort } = Route.useSearch()
+  const { testId, aimockPort, saved } = Route.useSearch()
   const chat = useAppChat({
     threadId: `subagents-ui-${testId ?? 'manual'}`,
     forwardedProps: { scenario: 'route', testId, aimockPort },
+    ...(saved ? { initialMessages: savedThread } : {}),
   })
   return (
     <div data-testid="subagents-ui-page">
@@ -82,5 +138,6 @@ export const Route = createFileRoute('/subagents-ui-test')({
   validateSearch: (search: Record<string, unknown>) => ({
     testId: typeof search.testId === 'string' ? search.testId : undefined,
     aimockPort: parseAimockPort(search.aimockPort),
+    saved: search.saved === true || search.saved === 'true',
   }),
 })

@@ -496,6 +496,7 @@ export class InterruptManager<
   private state: ChatInterruptState<TTools, TInterrupts> = Object.freeze({
     interrupts: this.snapshot,
     interruptErrors: this.rootErrors,
+    hasPendingInterrupts: false,
     resuming: false,
   })
   private activeTransaction: TransactionToken | undefined
@@ -615,6 +616,26 @@ export class InterruptManager<
     hydration: InterruptManagerHydration,
     source: InterruptManagerChangeSource = 'live',
   ): void {
+    // A recovery GET can race the submission's catch handler. If the exact
+    // client-tool batch still waits, retain its answers and the retry action.
+    const previous = this.hydration
+    if (
+      source === 'hydrate' &&
+      previous &&
+      (this.retrySubmission || this.activeSubmissionOperation) &&
+      // A schema mismatch can turn the runtime item into a generic interrupt.
+      previous.interrupts.some(
+        (descriptor) =>
+          getDescriptorBinding(descriptor)?.kind === 'client-tool-execution',
+      ) &&
+      previous.threadId === hydration.threadId &&
+      previous.interruptedRunId === hydration.interruptedRunId &&
+      previous.generation === hydration.generation &&
+      canonicalInterruptJson(previous.interrupts) ===
+        canonicalInterruptJson(hydration.interrupts)
+    ) {
+      return
+    }
     this.activeSubmissionOperation = undefined
     const frozenHydration: InterruptManagerHydration = {
       threadId: hydration.threadId,
@@ -703,12 +724,7 @@ export class InterruptManager<
     }
     this.retrySubmission = undefined
     this.resuming = false
-    this.state = Object.freeze({
-      interrupts: this.snapshot,
-      interruptErrors: this.rootErrors,
-      resuming: false,
-    })
-    this.options.onChange?.(options?.source ?? 'live')
+    this.publish(options?.source)
   }
 
   getInterruptErrors(): ReadonlyArray<BatchInterruptError> {
@@ -1258,20 +1274,11 @@ export class InterruptManager<
   // Provenance belongs to each publication because `onChange` may synchronously
   // mutate the manager and publish again before an outer callback returns.
   private publish(source: InterruptManagerChangeSource = 'live'): void {
-    if (!this.hydration) {
-      this.snapshot = Object.freeze([])
-      this.state = Object.freeze({
-        interrupts: this.snapshot,
-        interruptErrors: this.rootErrors,
-        resuming: this.resuming,
-      })
-      this.options.onChange?.(source)
-      return
-    }
-    this.snapshot = this.buildSnapshot()
+    this.snapshot = this.hydration ? this.buildSnapshot() : Object.freeze([])
     this.state = Object.freeze({
       interrupts: this.snapshot,
       interruptErrors: this.rootErrors,
+      hasPendingInterrupts: this.hasResumableInterrupts(),
       resuming: this.resuming,
     })
     this.options.onChange?.(source)

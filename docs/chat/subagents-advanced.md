@@ -248,6 +248,7 @@ What happens to the result:
 - `run` can return a promise of any value. The value arrives on `SUBAGENT_FINISHED.result`, and the parent model gets it as the tool result.
 - A string result also streams as the text of the child, so the card shows it. The parent model gets the full string.
 - The result of `ctx.chat({ stream: false })` streams like the chat stream. Its text, usage, and interrupts reach the parent.
+- When `run` returns a plain value, the token usage of its `ctx.chat` calls still reaches the parent `RUN_FINISHED`.
 - With `stream: false`, the `text` of the parent does not include the text of a child that a tool call started. That text stays in `chunks`, on events that have `subagentRunId`.
 - The text of a child that the router picked is in the `text` of the parent.
 - A very long string in the result (for example a base64 image) reaches the parent model as a short note, `[omitted 5000 characters]`. The full value stays on `SUBAGENT_FINISHED.result`.
@@ -304,6 +305,55 @@ The middleware context of a child has these fields:
 When a resume answers an interrupt from an agent tool call, the middleware context of the parent has `childResumeIds`. These are the interrupt ids in `resume` that the child answers. The parent run does not answer them. When no child resumes, `childResumeIds` is `undefined`.
 
 On a routed turn where a child runs and main does not, the middleware of the parent does not run. Only `withPersistence` records that turn. A turn where main runs, including a handoff, runs the middleware of the parent as usual.
+
+### Count the usage of the children
+
+Add `onSubagentUsage` to the middleware of the parent. It runs one time for each child that an agent tool call started, when that child ends.
+
+```ts
+import { chat, defineAgent } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+import type { ChatMiddleware } from '@tanstack/ai'
+
+const researcher = defineAgent({
+  name: 'researcher',
+  description: 'Looks up facts',
+  run: (ctx) => ctx.chat({ adapter: openaiText('gpt-6.1-sol') }),
+})
+
+let totalTokens = 0
+const countTokens: ChatMiddleware = {
+  name: 'count-tokens',
+  // The model calls of the parent.
+  onUsage: (_ctx, usage) => {
+    totalTokens += usage.totalTokens
+  },
+  // The model calls of each child, and of the children it started.
+  onSubagentUsage: (_ctx, { name, usage }) => {
+    totalTokens += usage.totalTokens
+    console.log(`${name} used ${usage.totalTokens} tokens`)
+  },
+}
+
+const stream = chat({
+  adapter: openaiText('gpt-6.1-sol'),
+  messages: [{ role: 'user', content: 'Find three facts about squids' }],
+  threadId: 'squid-chat',
+  subagents: { agents: [researcher] },
+  middleware: [countTokens],
+})
+```
+
+The two hooks do not overlap:
+
+- `onUsage` gets the usage of each model call of the parent. It does not get the usage of a child.
+- `onSubagentUsage` gets `subagentRunId`, `name`, and the summed `usage` of one child run.
+
+To count the usage from the stream, add the `usage` of every parent `RUN_FINISHED`:
+
+- A run has one `RUN_FINISHED` for each model call. Each one holds the usage of that step only. The last one is not a total.
+- The usage of a child is on the `RUN_FINISHED` of the step that called it.
+- On that chunk, `usage` is an array with one entry for each model call, in the AG-UI format (`inputTokens`, `outputTokens`). On a step without a child, `usage` is one object (`promptTokens`, `completionTokens`).
 
 ## Run a child from code
 
@@ -507,7 +557,7 @@ If you want the factory to draw the cards, use `createChatHook` from `@tanstack/
 - Render `<Messages />`. The subagent card is a part of the assistant message. `<Subagents />` draws that same card for the live list. Pick one place for the card.
 
 > [!WARNING]
-> If a started child has a name with no `subagentsComponents` entry, rendering that card throws.
+> A card with a name that has no `subagentsComponents` entry renders nothing and warns once in development. The rest of the thread still renders. A saved thread keeps the old name after you rename or remove an agent. To show those cards, keep a component for the old name.
 
 ```tsx
 import { defineAgent } from '@tanstack/ai'

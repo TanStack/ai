@@ -1,44 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runComputerAction, withSignal } from '../src/actions'
-import type { ComputerDriver } from '../src/types'
-
-type Call = [string, ...Array<unknown>]
-
-const ZOOM_BYTES = new Uint8Array([1, 2, 3])
-
-/** A driver that records every call in order. */
-function createDriver(options: { zoom?: boolean; cursor?: boolean } = {}) {
-  const calls: Array<Call> = []
-  const record =
-    (name: string) =>
-    async (...args: Array<unknown>) => {
-      calls.push([name, ...args])
-    }
-  const driver: ComputerDriver = {
-    display: { width: 1024, height: 768 },
-    environment: 'browser',
-    screenshot: async () => new Uint8Array(),
-    click: record('click'),
-    move: record('move'),
-    mouseDown: record('mouseDown'),
-    mouseUp: record('mouseUp'),
-    scroll: record('scroll'),
-    keyDown: record('keyDown'),
-    keyUp: record('keyUp'),
-    press: record('press'),
-    type: record('type'),
-  }
-  if (options.zoom) {
-    driver.zoom = async (region) => {
-      calls.push(['zoom', region])
-      return ZOOM_BYTES
-    }
-  }
-  if (options.cursor) {
-    driver.cursorPosition = async () => ({ x: 7, y: 9 })
-  }
-  return { driver, calls }
-}
+import { ZOOM_BYTES, createDriver } from './driver'
 
 async function run(
   input: unknown,
@@ -544,6 +506,29 @@ describe('abort signal', () => {
       ),
     ).rejects.toThrow()
     expect(calls).toEqual([])
+  })
+
+  it('stops a batch before its next action when the signal aborts', async () => {
+    const { driver, calls } = createDriver()
+    const controller = new AbortController()
+    const click = driver.click
+    driver.click = async (...args) => {
+      await click(...args)
+      controller.abort(new Error('stop'))
+    }
+    await expect(
+      runComputerAction(
+        driver,
+        {
+          actions: [
+            { type: 'click', button: 'left', x: 1, y: 2 },
+            { type: 'type', text: 'abc' },
+          ],
+        },
+        controller.signal,
+      ),
+    ).rejects.toThrow('stop')
+    expect(calls.map(([name]) => name)).toEqual(['click'])
   })
 
   it('returns the driver as it is without a signal', () => {

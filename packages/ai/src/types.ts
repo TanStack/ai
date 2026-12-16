@@ -820,6 +820,11 @@ export interface TanStackRunMetadata {
    * the reason of the last model call.
    */
   loopStopped?: boolean
+  /**
+   * The name of the middleware that answered this model call with
+   * `onBeforeModelCall`. Not set when the model answered.
+   */
+  answeredBy?: string
   /** TokenUsage fields that have no AG-UI `usage[]` equivalent. */
   usage?: TokenUsageLeftover
   interruptErrors?: ReadonlyArray<InterruptSubmissionError>
@@ -835,6 +840,8 @@ export interface TanStackRunMetadata {
   errorType?: string
   /** On a `RUN_ERROR`. See `RunErrorEvent.requestId`. */
   requestId?: string
+  /** On a `RUN_ERROR`. See `RunErrorEvent.status`. */
+  status?: number
   state?: ToolOutputState
   /** Parsed `TOOL_CALL_END` input. Spec `TOOL_CALL_END` has no top-level `input`. */
   input?: unknown
@@ -1528,6 +1535,8 @@ export interface TextOptions<
   /**
    * How the server tools of one model turn run. `'parallel'` (the default)
    * starts them together, and `'sequential'` runs them one at a time.
+   * With `'sequential'`, a call that waits holds the later calls of that
+   * turn until it finishes.
    */
   toolExecution?: 'parallel' | 'sequential'
   /**
@@ -1847,13 +1856,15 @@ export interface RunErrorEvent extends Pick<
   /**
    * How long the provider asks you to wait before a retry, in milliseconds.
    * Adapters read it from the `retry-after-ms` or `retry-after` header.
-   * `chat()` moves it to `metadata.tanstack.retryAfterMs`.
+   * `chat()` moves it to `metadata.tanstack.retryAfterMs`. A rejected
+   * `chat({ stream: false })` or `chat({ outputSchema })` copies it onto
+   * the thrown error.
    */
   retryAfterMs?: number
   /**
    * The provider's error type, for example `overloaded_error` or
-   * `rate_limit_exceeded`. `code` stays the HTTP status. A string of at most
-   * 128 characters. `chat()` moves it to `metadata.tanstack.errorType`.
+   * `rate_limit_exceeded`. A string of at most 128 characters.
+   * `chat()` moves it to `metadata.tanstack.errorType`.
    */
   errorType?: string
   /**
@@ -1862,6 +1873,14 @@ export interface RunErrorEvent extends Pick<
    * `chat()` moves it to `metadata.tanstack.requestId`.
    */
   requestId?: string
+  /**
+   * HTTP status of the provider response, for example `429`, when the SDK
+   * error has a numeric `status`. `code` is the provider code when the body
+   * has one, and the status only when it does not. `chat()` moves this to
+   * `metadata.tanstack.status`. A rejected `chat({ stream: false })` or
+   * `chat({ outputSchema })` copies it onto the thrown error.
+   */
+  status?: number
   metadata?: { tanstack?: TanStackRunMetadata } & Record<string, any>
 }
 
@@ -2082,6 +2101,18 @@ export interface SessionIdEvent extends CustomEvent {
   name: `${string}.session-id`
   value: { sessionId: string }
 }
+/**
+ * A message Claude Code added to the conversation itself (`isSynthetic` in its
+ * stream), such as the body of a Skill the model loaded, which comes after the
+ * Skill call's TOOL_CALL_RESULT. It names no tool call. `content` is the
+ * message content as the CLI sent it.
+ */
+export interface ClaudeCodeSyntheticMessageEvent extends CustomEvent {
+  name: 'claude-code.synthetic-message'
+  value: {
+    content: string | Array<{ type: string; [key: string]: unknown }>
+  }
+}
 
 // ── Code-mode events ────────────────────────────────────────────────────────
 export interface CodeModeExecutionStartedEvent extends CustomEvent {
@@ -2143,6 +2174,7 @@ export type KnownCustomEvent =
   | SandboxResumedEvent
   | FileChangedEvent
   | SessionIdEvent
+  | ClaudeCodeSyntheticMessageEvent
   | CodeModeExecutionStartedEvent
   | CodeModeConsoleEvent
   | CodeModeExternalCallEvent
@@ -2702,6 +2734,29 @@ export interface PersistedArtifactRef {
 export type GeneratedImage = GeneratedMediaSource & {
   /** Revised prompt used by the model (if applicable) */
   revisedPrompt?: string
+  /**
+   * Content type of the image (e.g. `'image/png'`, `'image/svg+xml'`), when
+   * the provider reports it. Persistence stores the bytes under this type.
+   */
+  contentType?: string
+}
+
+/** A web page (and, for image search, the image) that grounded a generation. */
+export interface ImageGenerationSource {
+  url: string
+  title?: string
+  /** The source image, when an image search grounded the generation. */
+  imageUrl?: string
+}
+
+/** Search grounding the provider used for an image generation. */
+export interface ImageGenerationGrounding {
+  sources: Array<ImageGenerationSource>
+  /**
+   * HTML snippet of search suggestions. Google requires apps to display it
+   * whenever Google Search grounding was used.
+   */
+  searchSuggestions?: string
 }
 
 /**
@@ -2714,6 +2769,10 @@ export interface ImageGenerationResult {
   model: string
   /** Array of generated images */
   images: Array<GeneratedImage>
+  /** Text the model returned alongside the images (if any) */
+  text?: string
+  /** Search grounding the model used (if any) */
+  grounding?: ImageGenerationGrounding
   /** Token usage information (if available) */
   usage?: TokenUsage
   /** Persisted artifact references for generated assets, when available */
@@ -2921,6 +2980,7 @@ export type Model3dFormat =
  * - `'animation'`: an animated version of the mesh.
  * - `'texture'`: a texture image for the mesh.
  * - `'part'`: one part of a mesh that the provider split into parts.
+ * - `'low-poly'`: a low-poly copy of the mesh, made in the same job.
  *
  * @experimental 3D model generation is experimental and may change.
  */
@@ -2931,6 +2991,7 @@ export type Model3dFileRole =
   | 'animation'
   | 'texture'
   | 'part'
+  | 'low-poly'
 
 /**
  * Metadata for a {@link Model3dPart} in a media prompt.
@@ -3704,6 +3765,11 @@ export interface TranscriptionOptions<
    * supported. Request-specific — never store on a global client config.
    */
   abortSignal?: AbortSignal
+  /**
+   * Wraps the fetch of this request. An adapter that supports it calls
+   * `wrapFetch(baseFetch)` and sends the request with the result.
+   */
+  wrapFetch?: FetchWrapper
 }
 
 /**

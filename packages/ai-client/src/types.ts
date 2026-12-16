@@ -9,6 +9,7 @@ import type {
   ChunkStrategy,
   ContentPart,
   DocumentPart,
+  GenUIAdapter,
   ImagePart,
   InferSchemaType,
   InterruptDefinition,
@@ -305,6 +306,8 @@ export interface ChatInterruptState<
 > {
   readonly interrupts: BoundInterrupts<TTools, TInterrupts>
   readonly interruptErrors: ReadonlyArray<BatchInterruptError>
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  readonly hasPendingInterrupts: boolean
   readonly resuming: boolean
 }
 
@@ -592,6 +595,7 @@ type ToolCallPartForNamedTool<T extends { name: string }> = {
   state: ToolCallState
   output?: InferToolOutput<T>
   resultMetadata?: InferToolResultMetadata<T>
+  metadata?: unknown
 }
 
 /**
@@ -612,6 +616,8 @@ type ToolCallPartForTool<T> = T extends AnyClientTool
       output?: InferToolOutput<T>
       /** App data the server tool set with `setResultMetadata` (typed from resultMetadataSchema) */
       resultMetadata?: InferToolResultMetadata<T>
+      /** Provider-specific metadata that round-trips with the tool call */
+      metadata?: unknown
     } & (NonNullable<T['needsApproval']> extends true
       ? {
           /**
@@ -652,6 +658,7 @@ type UntypedToolCallPart = {
   }
   output?: any
   resultMetadata?: unknown
+  metadata?: unknown
 }
 
 /**
@@ -1259,6 +1266,14 @@ export interface ChatClientBaseOptions<
 
   /** First-party generic interrupts this client can type and resolve. */
   interrupts?: TInterrupts
+
+  /**
+   * The GenUI adapters this chat uses. Activity messages normally stay in the
+   * browser. The client also sends the activity messages whose type an
+   * adapter lists in `client.sendActivityTypes`, so the server can edit a
+   * surface from an earlier turn.
+   */
+  genUi?: ReadonlyArray<GenUIAdapter<any, any>>
 
   /**
    * Activity types from `defineActivityType`, for types only. They type the

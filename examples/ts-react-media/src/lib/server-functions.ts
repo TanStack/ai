@@ -68,6 +68,10 @@ import {
 
 import type { FilesAdapter, StreamChunk } from '@tanstack/ai'
 import type {
+  GeminiNanoBanana3ImageProviderOptions,
+  GeminiNanoBanana3ImageSize,
+} from '@tanstack/ai-gemini'
+import type {
   BytePlusVideoModel,
   BytePlusVideoModelOrString,
   BytePlusVideoProviderOptions,
@@ -278,7 +282,7 @@ export const generateImageFn = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     // NOTE: Use string literals when instantiating adapters to preserve type safety
-    // The Fal adapater also accepts any string for very latest models which is why new models appear to accept any paramater
+    // The Fal adapter also accepts any string for very latest models which is why new models appear to accept any parameter
     // Pass size information in modelOptions for the Fal adapter instead of size to be sure you are using the correct resolution
 
     switch (data.model) {
@@ -409,6 +413,32 @@ export const generateImageFn = createServerFn({ method: 'POST' })
         throw new Error(`Unknown model: ${data.model}`)
     }
   })
+
+/**
+ * Nano Banana 3 playground: the browser picks the size and model options.
+ * Prompts may carry text, image (incl. `role: 'mask'`) and video parts.
+ */
+export const generateNanoBanana3Fn = createServerFn({ method: 'POST' })
+  .validator(
+    (data: {
+      prompt: MediaPrompt
+      size?: GeminiNanoBanana3ImageSize
+      modelOptions?: GeminiNanoBanana3ImageProviderOptions
+    }) => {
+      if (!hasPromptContent(data.prompt)) throw new Error('Prompt is required')
+      return data
+    },
+  )
+  // ponytail: modelOptions go to Google as sent; the caller's own key pays.
+  .handler(({ data }) =>
+    generateImage({
+      threadId: 'media-nano-banana-3',
+      adapter: geminiI('gemini-nano-banana-3'),
+      prompt: asOmniPrompt(data.prompt),
+      size: data.size,
+      modelOptions: data.modelOptions,
+    }),
+  )
 
 /** What the browser sends for one video generation. */
 interface VideoRequest {

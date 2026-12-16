@@ -4,6 +4,7 @@ export { useByok } from './use-byok'
 export { useRealtimeChat } from './use-realtime-chat'
 export { useMcpAppBridge } from './use-mcp-app-bridge'
 export type { UseMcpAppBridgeOptions } from './use-mcp-app-bridge'
+export { useGenUi, type UseGenUiOptions } from './use-gen-ui'
 export { usePageWebMCPTools, useRegisterWebMCPTools } from './use-web-mcp-tools'
 export type {
   UsePageWebMCPToolsOptions,
@@ -141,6 +142,15 @@ export {
   webSocket,
   createChatClientOptions,
   createMcpAppBridge,
+  genUiSurfaces,
+  type GenUiSurfacesOptions,
+  type GenUIAdapter,
+  type GenUIClientAdapter,
+  type GenUIMessageLike,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
+  type InferGenUISurface,
   type McpAppBridge,
   type CreateMcpAppBridgeOptions,
   type ChatFetcher,

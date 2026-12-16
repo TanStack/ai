@@ -1,8 +1,12 @@
-import { createOpenAIClient } from '@tanstack/openai-base'
+import { clientFor, createOpenAIClient } from '@tanstack/openai-base'
 import type { OpenAIClientLike } from '@tanstack/openai-base'
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
-import { base64ToArrayBuffer, generateId } from '@tanstack/ai-utils'
+import {
+  audioExtension,
+  base64ToArrayBuffer,
+  generateId,
+} from '@tanstack/ai-utils'
 import { getOpenAIApiKeyFromEnv } from '../utils/client'
 import type {
   TokenUsage,
@@ -154,6 +158,8 @@ export class OpenAITranscriptionAdapter<
   readonly name = 'openai' as const
 
   protected client: OpenAIClientLike
+  /** The fetch that the adapter gave the client. */
+  private readonly baseFetch: OpenAIClientConfig['fetch']
   readonly transcribeStream?: (
     options: TranscriptionOptions<OpenAITranscriptionProviderOptions>,
   ) => AsyncGenerator<string, TranscriptionResult>
@@ -162,6 +168,7 @@ export class OpenAITranscriptionAdapter<
     const { defaultModelOptions, ...clientConfig } = config
     super(model, { defaultModelOptions })
     this.client = createOpenAIClient(clientConfig)
+    this.baseFetch = clientConfig.fetch
     if (STREAMING_MODELS.some((streamingModel) => streamingModel === model)) {
       this.transcribeStream = this.streamTranscription.bind(this)
     }
@@ -186,7 +193,11 @@ export class OpenAITranscriptionAdapter<
         `activity=transcription provider=${this.name} model=${model} stream=true`,
         { provider: this.name, model },
       )
-      const response = await this.client.audio.transcriptions.create(
+      const response = await clientFor(
+        this.client,
+        options,
+        this.baseFetch,
+      ).audio.transcriptions.create(
         { ...request, stream: true },
         { signal: options.abortSignal },
       )
@@ -234,16 +245,16 @@ export class OpenAITranscriptionAdapter<
 
     try {
       const { request, responseMode } = this.buildTranscriptionRequest(options)
+      const client = clientFor(this.client, options, this.baseFetch)
 
       options.logger.request(
         `activity=transcription provider=${this.name} model=${model} verbose=${responseMode === 'verbose'} diarized=${responseMode === 'diarized'}`,
         { provider: this.name, model },
       )
       if (responseMode === 'diarized') {
-        const response = (await this.client.audio.transcriptions.create(
-          request,
-          { signal: options.abortSignal },
-        )) as OpenAI_SDK.Audio.TranscriptionDiarized
+        const response = (await client.audio.transcriptions.create(request, {
+          signal: options.abortSignal,
+        })) as OpenAI_SDK.Audio.TranscriptionDiarized
 
         // Guard the cast: a proxy/gateway or API change that returns a
         // non-diarized shape would otherwise fail with a context-free
@@ -279,7 +290,7 @@ export class OpenAITranscriptionAdapter<
       }
 
       if (responseMode === 'verbose') {
-        const response = (await this.client.audio.transcriptions.create(
+        const response = (await client.audio.transcriptions.create(
           { ...request, response_format: 'verbose_json' },
           { signal: options.abortSignal },
         )) as OpenAI_SDK.Audio.Transcriptions.TranscriptionVerbose
@@ -317,7 +328,7 @@ export class OpenAITranscriptionAdapter<
         }
       }
 
-      const response = await this.client.audio.transcriptions.create(request, {
+      const response = await client.audio.transcriptions.create(request, {
         signal: options.abortSignal,
       })
 
@@ -446,7 +457,8 @@ export class OpenAITranscriptionAdapter<
     }
     if (typeof Blob !== 'undefined' && audio instanceof Blob) {
       this.ensureFileSupport()
-      return new File([audio], 'audio.mp3', {
+      const extension = audioExtension(audio.type) ?? 'mp3'
+      return new File([audio], `audio.${extension}`, {
         type: audio.type || 'audio/mpeg',
       })
     }
@@ -464,7 +476,8 @@ export class OpenAITranscriptionAdapter<
         const mimeMatch = header?.match(/data:([^;]+)/)
         const mimeType = mimeMatch?.[1] || 'audio/mpeg'
         const bytes = base64ToArrayBuffer(base64Data)
-        const extension = mimeType.split('/')[1] || 'mp3'
+        const extension =
+          audioExtension(mimeType) ?? (mimeType.split('/')[1] || 'mp3')
         return new File([bytes], `audio.${extension}`, { type: mimeType })
       }
 

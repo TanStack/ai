@@ -1,6 +1,7 @@
 import { EventType } from '@tanstack/ai'
 import { isRecord } from '../utils'
 import { isHumanTarget } from '../log-records'
+import { InputStoredError } from '../log'
 import { LogOwnedElsewhereError } from '../ownership'
 import { HARNESS_EVENTS, InputRejectedError } from '../types'
 import {
@@ -797,6 +798,25 @@ export abstract class SessionInputs<
     } catch (error) {
       // Not stored, so a retry with the same id is a new input.
       this.admitted.delete(inputId)
+      // Another host stored the id, and this host has its record now: the
+      // input is a duplicate or a conflict.
+      if (error instanceof InputStoredError) {
+        await this.recoverFromLog(this.writer)
+        if (
+          this.knownAdmission(inputId, inputKey(input, sender.user)) ===
+          undefined
+        ) {
+          throw error
+        }
+        return await this.admit({
+          inputId,
+          input,
+          user,
+          options,
+          offer,
+          previous: undefined,
+        })
+      }
       if (!(error instanceof LogOwnedElsewhereError)) throw error
       // Another host owns the log. An offer stays for it. Else the input
       // goes to it.
@@ -817,7 +837,8 @@ export abstract class SessionInputs<
    * `duplicate` or `conflict` for an input id that is known, else
    * `undefined`. The log keeps an input without the secrets of the session,
    * so both sides are compared without them: a retry with a secret in it is
-   * a duplicate.
+   * a duplicate. Values that `removeSecrets` dropped still count here, so a
+   * retry matches the logged `[redacted]`. New writes do not use them.
    */
   private knownAdmission(inputId: string, payload: string) {
     const logged = this.writer.state.inputs.get(inputId)
@@ -825,8 +846,10 @@ export abstract class SessionInputs<
       this.admitted.get(inputId) ??
       (logged ? inputKey(logged.input, logged.user) : undefined)
     if (known === undefined) return undefined
-    const { scrub } = this.redactor
-    return scrub(known) === scrub(payload) ? 'duplicate' : 'conflict'
+    const { scrubLogged } = this.redactor
+    return scrubLogged(known) === scrubLogged(payload)
+      ? 'duplicate'
+      : 'conflict'
   }
 
   /**

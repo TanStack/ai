@@ -250,6 +250,16 @@ export interface TextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ) => unknown
+
+  /**
+   * Undo a provider rewrite of a structured-output value before the engine
+   * validates it. Strict response formats can change the wire shape (for
+   * example a record becomes a `[{ key, value }]` list); the engine runs this
+   * after its null-widening undo and before the caller's schema check. The
+   * schema is the strict-ready JSON Schema sent on the wire. Omit it when the
+   * adapter does not rewrite structured-output values.
+   */
+  normalizeStructuredOutput?: (data: unknown, schema: JSONSchema) => unknown
 }
 
 /**

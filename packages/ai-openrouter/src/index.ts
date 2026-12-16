@@ -42,6 +42,21 @@ export type {
   OpenRouterImageModelSizeByName,
 } from './image/image-provider-options'
 
+// Transcription adapter - speech-to-text
+export {
+  OpenRouterTranscriptionAdapter,
+  createOpenRouterTranscription,
+  openRouterTranscription,
+  type OpenRouterTranscriptionConfig,
+} from './adapters/transcription'
+export { OPENROUTER_TRANSCRIPTION_MODELS } from './transcription/transcription-provider-options'
+export type {
+  KnownOpenRouterTranscriptionModel,
+  OpenRouterTranscriptionModel,
+  OpenRouterTranscriptionAudioFormat,
+  OpenRouterTranscriptionProviderOptions,
+} from './transcription/transcription-provider-options'
+
 // Rerank adapter - document reranking via OpenRouter's /v1/rerank endpoint
 export {
   OpenRouterRerankAdapter,
@@ -144,3 +159,16 @@ export type {
 
 // Export provider usage types
 export type { OpenRouterProviderUsageDetails } from './usage'
+
+export {
+  OpenRouterEmbeddingAdapter,
+  createOpenRouterEmbedding,
+  openRouterEmbedding,
+} from './adapters/embedding'
+export type { OpenRouterEmbeddingConfig } from './adapters/embedding'
+export { OPENROUTER_EMBEDDING_MODELS } from './embedding/embedding-provider-options'
+export type {
+  KnownOpenRouterEmbeddingModel,
+  OpenRouterEmbeddingModel,
+  OpenRouterEmbeddingProviderOptions,
+} from './embedding/embedding-provider-options'

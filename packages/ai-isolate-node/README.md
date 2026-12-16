@@ -20,13 +20,12 @@
 
 # @tanstack/ai-isolate-node
 
-Node.js V8 isolate driver for TanStack AI Code Mode. Uses [`isolated-vm`](https://github.com/nicolo-ribaudo/isolated-vm) for fast, secure sandboxed execution.
+Node.js V8 isolate driver for TanStack AI Code Mode. Uses [`isolated-vm`](https://github.com/laverdet/isolated-vm) for fast, secure sandboxed execution.
 
 ## Requirements
 
-- Node.js >= 22 (matches [`isolated-vm`'s engine constraint](https://github.com/laverdet/isolated-vm/blob/main/package.json))
-- Native compilation toolchain (the `isolated-vm` package compiles a native addon)
-- Pass `--no-node-snapshot` when running `node` (required by `isolated-vm` on every supported Node.js version)
+- Node.js >= 24, including Node.js 26 (matches [`isolated-vm` 7's engine constraint](https://github.com/laverdet/isolated-vm/blob/main/package.json))
+- `isolated-vm` ships prebuilt binaries for macOS arm64, Linux x64, Linux arm64, and Windows x64. On other platforms it compiles from source, which needs a C++ toolchain.
 
 ## Installation
 

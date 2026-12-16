@@ -378,6 +378,44 @@ When the hook runs:
 
 `withCompaction` uses this hook to [compact and retry after a context overflow](./compaction#when-the-chat-is-still-too-long).
 
+### onBeforeModelCall
+
+Some turns do not need the model. A fixed answer, a cached answer, or a rule can answer them faster. `onBeforeModelCall` runs right before each model call. Return a turn to answer the call yourself. Return nothing to call the model.
+
+This middleware answers one fixed question without a model call:
+
+```typescript
+import type { ChatMiddleware } from "@tanstack/ai";
+
+const answerOpeningHours: ChatMiddleware = {
+  name: "opening-hours",
+  onBeforeModelCall: (ctx, { messages }) => {
+    const last = messages.at(-1);
+    if (last?.role !== "user") return;
+    if (last.content !== "When are you open?") return;
+    return { text: "We are open from 9:00 to 17:00, Monday to Friday." };
+  },
+};
+```
+
+A turn is one of these two:
+
+- `{ text }`: a text answer. The run ends as after a model answer.
+- `{ toolCalls: [{ name, input, metadata }] }`: tool calls. The tools run, and the agent loop goes on. `metadata` goes on the `TOOL_CALL_START` chunk, like the provider metadata of a model's tool call.
+
+What `chat()` does with the turn:
+
+- It sends the turn as the chunks of a model call. `onChunk`, the client, and the history see an ordinary model turn.
+- The turn counts as an iteration for `maxIterations`. It reports no usage.
+- Its `RUN_FINISHED` has `metadata.tanstack.answeredBy`, the name of the middleware.
+- The first middleware that returns a turn answers the call. Later middleware is not called for it.
+- Retries and `onModelError` do not apply to the turn.
+- `request.messages` are the messages that the model call sends, after `onConfig`. The full history is in `ctx.messages`.
+- The hook runs for the model calls of the agent loop. It does not run for the separate structured-output call after the loop.
+- With `outputSchema`, a `{ text }` turn must be the JSON of the object.
+
+The [action resolver](../computer-use/action-resolver) of computer use is built on this hook.
+
 ### onInterruptBoundary and onInterruptResolution
 
 Use these hooks when middleware needs data from the client. Define the request with `defineInterrupt()`. Register it with `chat({ interrupts })` and `useChat({ interrupts })`. Do not send raw AG-UI events from middleware.
@@ -868,7 +906,7 @@ The `info` fields for `onFinish` (`FinishInfo`):
 | `content` | `string` | The text of the agent loop. Includes native-combined structured JSON. Excludes separate-finalization JSON. |
 | `usage` | `TokenUsage \| undefined` | **Optional.** The last `RUN_FINISHED.usage` of the agent loop. **Does not include the tokens of the separate structured-output call.** Always guard with `if (info.usage)` or `info.usage?.`. |
 
-To count the usage of the whole run, add up the values from `onUsage`. Do not use `info.usage` for that.
+To count the usage of the whole run, add up the values from `onUsage`. Do not use `info.usage` for that. When the run has subagents, add the values from `onSubagentUsage` too. See [Count the usage of the children](../chat/subagents-advanced#count-the-usage-of-the-children).
 
 #### Terminal hooks and structured output
 
@@ -1032,6 +1070,7 @@ const stream = chat({
 | `onStart` | Sequential | All run in order. |
 | `onChunk` | **Piped.** Chunks flow through each middleware. | If the first one drops a chunk, the later ones never see it. |
 | `onBeforeToolCall` | **First wins.** The first decision wins. | The earlier middleware has priority. |
+| `onBeforeModelCall` | **First wins.** The first turn wins. | Later middleware is not called for that call. |
 | `onGuardToolCall` | Sequential. Every guard runs until one returns a decision. | An earlier `onBeforeToolCall` decision never skips a guard. |
 | `onShouldContinue` | **AND.** One `false` stops the loop. | The order changes only which middleware runs first. |
 | `onModelError` | Sequential. If any middleware calls `ctx.retry()` and the call has retries left, the model is called again. | All run in order, so each one sees the error. |

@@ -253,6 +253,8 @@ export class StreamProcessor {
   private readonly chunkStrategy: ChunkStrategy
   private readonly events: StreamProcessorEvents
   private readonly jsonParser: { parse: (jsonString: string) => any }
+  private readonly hasCustomJsonParser: boolean
+  private readonly dirtyToolCallArgs = new WeakSet<InternalToolCallState>()
   private recordingEnabled: boolean
 
   // Message state
@@ -340,6 +342,7 @@ export class StreamProcessor {
     this.chunkStrategy = options.chunkStrategy || new ImmediateStrategy()
     this.events = options.events || {}
     this.jsonParser = options.jsonParser || defaultJSONParser
+    this.hasCustomJsonParser = options.jsonParser !== undefined
     this.recordingEnabled = options.recording ?? false
 
     // Initialize with provided messages
@@ -2187,7 +2190,12 @@ export class StreamProcessor {
   private handleMessagesSnapshotEvent(
     chunk: Extract<StreamChunk, { type: 'MESSAGES_SNAPSHOT' }>,
   ): void {
-    this.resetStreamState(false)
+    // A snapshot replaces the transcript. With no run open (a late join)
+    // it also clears stream state. During a run, RUN_STARTED and
+    // RUN_FINISHED own that state: clearing it drops the following
+    // RUN_FINISHED (#2391).
+    const duringRun = this.activeRuns.size > 0
+    if (!duringRun) this.resetStreamState()
     // Normalize AG-UI snapshot messages to UIMessage[] so every message has a
     // `parts` array. AG-UI messages carry `content` but no `parts`, so casting
     // them directly to UIMessage[] is unsafe and causes "Cannot read properties
@@ -2224,7 +2232,51 @@ export class StreamProcessor {
       this.attachSnapshotSubagents(reconciled, top, groups, prevMessages),
     )
     this.rebuildMessageIndexes()
+    if (duringRun) this.retainRunStateForSnapshot(this.messages)
     this.emitMessagesChange()
+  }
+
+  /**
+   * Drop per-message stream state for rows the snapshot removed.
+   * Keep `activeRuns` and the message ids that are still present.
+   */
+  private retainRunStateForSnapshot(messages: Array<UIMessage>): void {
+    const kept = new Set(messages.map((message) => message.id))
+    for (const id of this.messageStates.keys()) {
+      if (!kept.has(id)) this.messageStates.delete(id)
+    }
+    for (const [toolCallId, messageId] of this.toolCallToMessage) {
+      if (!kept.has(messageId)) this.toolCallToMessage.delete(toolCallId)
+    }
+    for (const id of this.activeMessageIds) {
+      if (!kept.has(id)) this.activeMessageIds.delete(id)
+    }
+    for (const id of this.structuredMessageIds) {
+      if (!kept.has(id)) this.structuredMessageIds.delete(id)
+    }
+    for (const id of this.structuredOutputUpdateBatches.keys()) {
+      if (!kept.has(id)) this.structuredOutputUpdateBatches.delete(id)
+    }
+    for (const ids of this.callMessageIds.values()) {
+      for (const id of ids) if (!kept.has(id)) ids.delete(id)
+    }
+    for (const id of this.unassignedCallMessageIds) {
+      if (!kept.has(id)) this.unassignedCallMessageIds.delete(id)
+    }
+    for (const id of this.sealedMessageIds) {
+      if (!kept.has(id)) this.sealedMessageIds.delete(id)
+    }
+    if (this.pendingManualMessageId && !kept.has(this.pendingManualMessageId)) {
+      this.pendingManualMessageId = null
+    }
+    for (const [key, owner] of this.thinkingOwners) {
+      if (!kept.has(owner.messageId)) this.thinkingOwners.delete(key)
+    }
+    for (const [id, start] of this.reasoningStarts) {
+      if (start.messageId && !kept.has(start.messageId)) {
+        this.reasoningStarts.delete(id)
+      }
+    }
   }
 
   /**
@@ -2859,12 +2911,24 @@ export class StreamProcessor {
       // (e.g. Gemini's thoughtSignature).
       const chunkMetadata = chunk.metadata
 
+      const { dirtyToolCallArgs, jsonParser } = this
+      let parsedArguments: unknown = undefined
       const newToolCall: InternalToolCallState = {
         id: chunk.toolCallId,
         name: toolName,
         arguments: '',
         state: initialState,
-        parsedArguments: undefined,
+        get parsedArguments() {
+          if (dirtyToolCallArgs.has(newToolCall)) {
+            parsedArguments = jsonParser.parse(newToolCall.arguments)
+            dirtyToolCallArgs.delete(newToolCall)
+          }
+          return parsedArguments
+        },
+        set parsedArguments(value: unknown) {
+          parsedArguments = value
+          dirtyToolCallArgs.delete(newToolCall)
+        },
         index: state.toolCalls.size,
         ...(chunkMetadata !== undefined && { metadata: chunkMetadata }),
       }
@@ -2901,7 +2965,8 @@ export class StreamProcessor {
    *
    * Appends the delta to the tool call's accumulated arguments string.
    * Transitions state from awaiting-input → input-streaming on first non-empty delta.
-   * Attempts partial JSON parse on each update for UI preview.
+   * Defers partial JSON parsing for the default parser until parsedArguments is read;
+   * custom jsonParsers still parse eagerly on each update.
    *
    * If toolCallId is not found in the Map (no preceding TOOL_CALL_START),
    * this event is silently dropped.
@@ -2944,14 +3009,14 @@ export class StreamProcessor {
       existingToolCall.state = 'input-streaming'
     }
 
-    // Try to parse the updated arguments eagerly only when a custom parser is supplied
-    if (this.jsonParser === defaultJSONParser) {
-      existingToolCall.parsedArgumentsDirty = true
-    } else {
+    // Eagerly parse for custom parsers to preserve callback timing/side effects;
+    // defer the default partial parser until parsedArguments is actually read.
+    if (this.hasCustomJsonParser) {
       existingToolCall.parsedArguments = this.jsonParser.parse(
         existingToolCall.arguments,
       )
-      existingToolCall.parsedArgumentsDirty = false
+    } else if (chunk.delta) {
+      this.dirtyToolCallArgs.add(existingToolCall)
     }
 
     // Update UIMessage
@@ -3472,7 +3537,11 @@ export class StreamProcessor {
     const delta = chunk.delta || ''
 
     const stepId = state.currentThinkingStepId ?? chunk.messageId
-    if (!state.thinkingSteps.has(stepId)) {
+    const isNewStep = !state.thinkingSteps.has(stepId)
+    if (isNewStep) {
+      if (state.currentSegmentText !== state.lastEmittedText) {
+        this.emitTextUpdateForMessage(messageId)
+      }
       state.thinkingSteps.set(stepId, '')
       state.thinkingStepOrder.push(stepId)
       state.currentThinkingStepId = stepId
@@ -3489,6 +3558,15 @@ export class StreamProcessor {
       nextThinking,
       state.thinkingStepSignatures.get(stepId),
     )
+    if (
+      isNewStep &&
+      state.currentSegmentText !== '' &&
+      this.messages.find((m) => m.id === messageId)?.parts.at(-1)?.type !==
+        'text'
+    ) {
+      state.currentSegmentText = ''
+      state.lastEmittedText = ''
+    }
     this.emitMessagesChange()
 
     this.events.onThinkingUpdate?.(messageId, stepId, nextThinking)
@@ -3763,7 +3841,6 @@ export class StreamProcessor {
     // complete regardless of whether execution later failed, so the call still
     // counts as a completed tool call in getCompletedToolCalls()/getState().
     toolCall.state = 'input-complete'
-    toolCall.parsedArgumentsDirty = false
 
     // Only surface `input` from a strict parse. The streaming partial-JSON
     // parser closes unterminated strings, so truncated arguments would become
@@ -4091,10 +4168,6 @@ export class StreamProcessor {
         thinking += state.thinkingSteps.get(stepId) ?? ''
       }
       for (const [id, tc] of state.toolCalls) {
-        if (tc.parsedArgumentsDirty) {
-          tc.parsedArguments = this.jsonParser.parse(tc.arguments)
-          tc.parsedArgumentsDirty = false
-        }
         toolCalls.set(id, tc)
       }
       toolCallOrder.push(...state.toolCallOrder)
