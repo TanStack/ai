@@ -91,48 +91,48 @@ export function keepNewestScreenshots(
   return changed ? kept.reverse() : messages
 }
 
+/** A stored screenshot: its media id and its PNG bytes. */
+type StoredFrame = { id: string; bytes: Uint8Array }
+
+/** The most threads whose newest screenshot the resolver cache keeps. */
+const MAX_FRAME_THREADS = 50
+
 /**
- * Tool results with each stored `harness-media:` screenshot given as a
- * `data:` URL, so `latestFrame` can read the bytes.
+ * The messages with the stored `frame` given as a `data:` URL, so the action
+ * resolver can read its bytes. The other `harness-media:` parts stay.
  */
-function withResolvedFrames(
+function withFrame(
   messages: ReadonlyArray<ModelMessage>,
-  frames: Map<string, Uint8Array>,
+  frame: StoredFrame | undefined,
 ) {
-  let changed = false
-  const next = messages.map((message) => {
+  if (!frame) return messages
+  return messages.map((message) => {
     if (message.role !== 'tool' || !Array.isArray(message.content)) {
       return message
     }
-    let messageChanged = false
-    const content = message.content.map((part) => {
-      const id = mediaIdOf(part)
-      const bytes = id === undefined ? undefined : frames.get(id)
-      if (part.type !== 'image' || part.source.type !== 'url' || !bytes) {
-        return part
-      }
-      messageChanged = true
-      changed = true
-      const mimeType = part.source.mimeType ?? 'image/png'
-      return {
-        ...part,
-        source: {
-          type: 'url' as const,
-          value: `data:${mimeType};base64,${arrayBufferToBase64(new Uint8Array(bytes).buffer)}`,
-          mimeType,
-        },
-      }
+    const index = message.content.findIndex(
+      (part) => mediaIdOf(part) === frame.id,
+    )
+    const part = message.content[index]
+    if (part?.type !== 'image') return message
+    const mimeType = part.source.mimeType ?? 'image/png'
+    const content = message.content.with(index, {
+      ...part,
+      source: {
+        type: 'url',
+        value: `data:${mimeType};base64,${arrayBufferToBase64(new Uint8Array(frame.bytes).buffer)}`,
+        mimeType,
+      },
     })
-    return messageChanged ? { ...message, content } : message
+    return { ...message, content }
   })
-  return changed ? next : messages
 }
 
 /** The result of a tool, with each inline image stored in the media store. */
 async function storeImages(
   result: unknown,
   putMedia: PluginSessionApi['putMedia'],
-  frames: Map<string, Uint8Array>,
+  onStored?: (frame: StoredFrame) => void,
 ) {
   if (!Array.isArray(result)) return result
   const parts: Array<ContentPart> = result
@@ -145,7 +145,7 @@ async function storeImages(
         mimeType: part.source.mimeType,
         name: 'screenshot.png',
       })
-      frames.set(record.id, bytes)
+      onStored?.({ id: record.id, bytes })
       return mediaPart(record)
     }),
   )
@@ -194,7 +194,19 @@ export function computerUse({
         (opened) => opened.close(),
       )
       const names = new Set(computer.tools.map((tool) => tool.name))
-      const frames = new Map<string, Uint8Array>()
+      // ponytail: the plugin cannot read the media store, so it keeps the
+      // newest screenshot of each thread for the action resolver. Only with a
+      // resolver, and for 50 threads at most. A thread that falls out gets
+      // `frame: undefined`. Read the store instead if the harness adds that.
+      const newestFrames = new Map<string, StoredFrame>()
+      function keepFrame(threadId: string, frame: StoredFrame) {
+        newestFrames.delete(threadId)
+        newestFrames.set(threadId, frame)
+        const oldest = newestFrames.keys().next()
+        if (newestFrames.size > MAX_FRAME_THREADS && !oldest.done) {
+          newestFrames.delete(oldest.value)
+        }
+      }
       const middleware = {
         name: 'tanstack/computer-use',
         onConfig: async (ctx, config) => {
@@ -205,10 +217,13 @@ export function computerUse({
           const kept = keepNewestScreenshots(messages, names, keepScreenshots)
           return kept === messages ? undefined : { providerMessages: kept }
         },
-        onModelCall: (ctx, request) =>
-          computer.middleware.onModelCall?.(ctx, {
+        onBeforeModelCall: (ctx, request) =>
+          computer.middleware.onBeforeModelCall?.(ctx, {
             ...request,
-            messages: withResolvedFrames(request.messages, frames),
+            messages: withFrame(
+              request.messages,
+              newestFrames.get(ctx.threadId),
+            ),
           }),
       } satisfies AnyChatMiddleware
       return {
@@ -252,7 +267,15 @@ export function computerUse({
                   ? { ...input, pending_safety_checks: [] }
                   : input
               const result: unknown = await execute(checked, context)
-              return storeImages(result, ctx.session.putMedia, frames)
+              const threadId =
+                isRecord(context) && typeof context.threadId === 'string'
+                  ? context.threadId
+                  : undefined
+              const onStored =
+                options.actionResolver && threadId !== undefined
+                  ? (frame: StoredFrame) => keepFrame(threadId, frame)
+                  : undefined
+              return storeImages(result, ctx.session.putMedia, onStored)
             }
             return { ...tool, execute: run }
           })
