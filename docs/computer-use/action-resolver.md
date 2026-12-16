@@ -121,21 +121,28 @@ Pass `openaiControlPlan` to `computer.runPlan` to start with Luna. If Luna canno
 
 **Limit access before you start.** Plans run outside the chat tool approval system. Your app must supply the checks. Control names can contain private information.
 
-1. Install `@tanstack/ai-openai` with the [local driver](./drivers#read-controls-in-one-mac-window).
+1. Install `@tanstack/ai-openai` with the [local driver](./drivers#your-own-computer).
 2. Set `OPENAI_API_KEY` in the process that runs the driver.
-3. In a Mac window with one Wrap checkbox, call `enableWrap` with the process ID.
+3. Bring a window with one Wrap checkbox to the front.
+4. On a [Mac](./drivers#read-controls-in-one-mac-window), call `enableWrap({ pid })`. On [Windows](./drivers#choose-one-window-on-windows), call `enableWrap({ pid, hwnd })`. For a Windows web page, include its exact `url`.
 
 ```ts
-import { localComputer, macControls } from '@tanstack/ai-computer-local'
+import {
+  localComputer,
+  macControls,
+  windowsControls,
+} from '@tanstack/ai-computer-local'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { openaiControlPlan } from '@tanstack/ai-computer-use/openai'
 import type { ComputerControl } from '@tanstack/ai-computer-use'
 
-export async function enableWrap(pid: number) {
-  const controls = macControls({ pid })
+export async function enableWrap(
+  app: { pid: number } | { pid: number; hwnd: number; url?: string },
+) {
+  const controls = 'hwnd' in app ? windowsControls(app) : macControls(app)
+  const role = 'hwnd' in app ? 'CheckBox' : 'AXCheckBox'
   const computer = createComputerUse({ driver: localComputer({ controls }) })
-  const wrap = (c: ComputerControl) =>
-    c.role === 'AXCheckBox' && c.name === 'Wrap'
+  const wrap = (c: ComputerControl) => c.role === role && c.name === 'Wrap'
   try {
     return await computer.runPlan(
       openaiControlPlan({
@@ -149,7 +156,7 @@ export async function enableWrap(pid: number) {
           step.selected,
         verifyStep: (step, before, after) =>
           before.some((c) => c.id === step.id && c.selected === false) &&
-          after.some((c) => c.id === step.id && wrap(c) && c.selected),
+          after.some((c) => c.id === step.id && wrap(c) && c.selected === true),
         verify: (list) => {
           const matches = list.filter(wrap)
           return matches.length === 1 && matches[0]?.selected === true
@@ -170,13 +177,23 @@ The model can predict up to eight actions in one group. For example, it can send
 The runner checks the format of the whole group first. Each action counts toward `maxActions`. If a check fails, the runner skips the rest of the group.
 
 - `include` limits which controls the models see and use. The helper omits field values from both prompts.
-- The runner reads the controls again before it calls `allow` for each action. If you call `observe()` on the same Mac session during approval, the runner stops with `changed`.
+- The runner reads the controls again before it calls `allow` for each action. On Windows and Mac, approval applies only to that observation. If you call `observe()` on the same session during approval, the runner stops with `changed`.
 - `verifyStep` checks the controls before and after each action. For a button, check the effect of the press.
 - `verify` checks the final state. Its second argument can request a screenshot of the whole main display.
 
 If Luna stops or the final check fails, the runner can ask Terra once. Both models share `maxActions`, which defaults to eight. A denial, a target change or a failed step check stops the run.
 
 After any action, the runner needs your permission to continue with Terra. Only supply `allowResume(controls, completed)` for tasks that you can safely resume. Check the fresh controls against the completed actions. In `allow`, reject any action that can duplicate a previous change.
+
+### Check a Windows control
+
+Match the exact role and accessible name in the current observation. Require one match. Use only actions in its `actions` list. IDs belong to one session.
+
+- For a `Button` or `Hyperlink`, use `press`. Check the expected change in the app.
+- For a `CheckBox` or `RadioButton`, use `select`. Check `selected` on the same ID.
+- For an `Edit` field, use `focus` or `fill`. A fill replaces the field value. To check the value yourself, enable `readText` only for a trusted window.
+
+Windows controls do not offer `insert` or `confirm`. If a check fails, stop. Do not repeat the write. The first attempt can change the app even when the check fails.
 
 ### Give chat a restricted task
 

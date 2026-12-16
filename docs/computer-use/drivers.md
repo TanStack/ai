@@ -398,7 +398,13 @@ A static page can stay silent. If the page closes during the stream, `done` reje
 
 ### Find a named control before a click
 
-Use `findBrowserControl` with a Chromium page or `findMacControl` with a macOS process id. Each helper looks up one enabled control by role and exact accessible name. It checks the center point and returns driver coordinates. The helper never clicks.
+Choose a helper for your target.
+
+- For a Chromium page, use `findBrowserControl`.
+- For a Mac app, pass its process ID to `findMacControl`.
+- On [Windows](#choose-one-window-on-windows), pass both `pid` and `hwnd` to `findWindowsControl`.
+
+Each helper looks up one enabled control by role and exact accessible name. It checks the point and returns driver coordinates. The helper never clicks.
 
 In Chromium, a button can wrap its label in a `<span>`. The lookup follows the label back to the button. It rejects a nested link or an overlay at the same point.
 
@@ -496,6 +502,42 @@ Only a focused text field with the `AXConfirm` action supports `confirm`. This a
 If the app omits `AXValue` for static text, `readText: true` lets the helper read `AXDescription`.
 
 The helper supports the main display. It stops at 1,000 elements or 256 controls. If the window loses focus or the helper cannot read it, an observation can return `undefined`. Close the session before you choose another window.
+
+### Choose one window on Windows
+
+Call `listWindowsApplications()` to let the user choose a visible window. Each entry has a process name (`name`), process ID (`pid`), window handle (`hwnd`) and foreground status (`frontmost`). Keep the list in your app. One process can own several windows.
+
+1. Bring the chosen window to the front on the main display.
+2. Pass both IDs from that entry to `windowsControls`. For a web page, pass the exact URL you trust.
+3. Call `observe()` to read the controls. The first observation binds the session to that window.
+
+```ts
+import {
+  listWindowsApplications,
+  windowsControls,
+} from '@tanstack/ai-computer-local'
+
+export async function readPage(pid: number, hwnd: number, url: string) {
+  const apps = await listWindowsApplications()
+  const chosen = apps.find((app) => app.pid === pid && app.hwnd === hwnd)
+  if (!chosen?.frontmost) return
+  const session = windowsControls({ pid, hwnd, url })
+  try {
+    return await session.observe()
+  } finally {
+    session.close()
+  }
+}
+```
+
+The helper uses Windows UI Automation. The first call compiles it with the .NET Framework 4.x C# compiler. Later calls in the same Node process reuse it.
+
+- For Chrome, Chromium or a supplied `url`, the helper requires one visible top-level document. It excludes browser controls and nested documents. After navigation, check the destination and start a new session.
+- On web pages, the helper checks the center of the control twice after an initial read. If either check finds a different control, the helper stops.
+- The helper skips password fields. Only set `readText: true` in a trusted window to include field values and static text. Even with the default settings, names can contain private data.
+- If the window loses focus or the scan exceeds 1,000 elements or 256 controls, `observe()` returns `undefined`. Stop the plan.
+
+To [run a plan](./action-resolver#stream-a-plan-to-native-controls), pass the open session to `localComputer({ controls: session })`. Close it in `finally`. The window limit applies only to native controls. Screenshots and mouse or keyboard actions still use your desktop.
 
 ### Share one sandbox
 

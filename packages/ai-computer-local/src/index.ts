@@ -9,3 +9,9 @@ export {
   macControls,
   type MacApplication,
 } from './mac-control'
+export {
+  findWindowsControl,
+  listWindowsApplications,
+  windowsControls,
+  type WindowsApplication,
+} from './windows-control'

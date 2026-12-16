@@ -51,10 +51,39 @@ const computerUse = createComputerUse({
 
 4. Give `computerUse.tools`, `middleware`, `interrupt`, and the thread id to `chat()`. The model can now use your computer.
 
-`localComputer()` takes two options:
+`localComputer()` takes three options.
 
 - `display`: the size of the screenshots that the model sees. The default is your screen size, scaled down to fit in 1280 x 800.
 - `robot`: the object that moves the mouse and presses the keys. The default is `@jitsi/robotjs`.
+- `controls` provides a native session for `runPlan`. Close the session in `finally`.
+
+## Choose a window on Windows
+
+Call `listWindowsApplications()` to let the user choose a window. Keep the list local. Use both the process ID and the window handle because one process can own several windows.
+
+Bring the chosen window to the front on the main display. To find a Preview button on a trusted page, pass its exact URL.
+
+```ts
+import { findWindowsControl, localComputer } from '@tanstack/ai-computer-local'
+
+export function findPreview(pid: number, hwnd: number, url: string) {
+  const driver = localComputer()
+  return findWindowsControl({
+    pid,
+    hwnd,
+    url,
+    display: driver.display,
+    role: 'Button',
+    name: 'Preview',
+  })
+}
+```
+
+The helper returns driver coordinates without a click. If it cannot check one exact match, it returns `undefined`.
+
+For a [native plan](https://tanstack.com/ai/latest/docs/computer-use/action-resolver#stream-a-plan-to-native-controls), pass `windowsControls({ pid, hwnd, url })` as `controls`. After navigation, check the destination and start a new session. The window limit does not restrict desktop screenshots or mouse and keyboard actions.
+
+The helper skips password fields. By default, it omits field values and static text. Only enable `readText` in a trusted window. Control names can still contain private data.
 
 ## What the driver does
 

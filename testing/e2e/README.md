@@ -96,6 +96,36 @@ To test native text input in a separate Chromium window, run the following comma
 node testing/e2e/tests/computer-bench/mac-chromium.check.ts
 ```
 
+### Check Windows controls in Chrome
+
+On Windows, install Google Chrome and use the .NET Framework 4.x C# compiler. After the package build above, run this manual check from the repo root.
+
+```sh
+node testing/e2e/tests/computer-bench/windows-chrome.check.ts
+```
+
+The check opens a local form in a separate Chrome window with a temporary profile. Keep that window in front on the main display. The check uses Windows UI Automation without Playwright.
+
+### Check keyboard focus in Excel on Windows
+
+From the repo root, run the simulation first. It covers 11 unsafe cases and one successful sequence without opening Excel or sending keystrokes.
+
+```powershell
+powershell.exe -NoProfile -File testing/e2e/tests/computer-bench/windows-excel.check.ps1
+```
+
+For the live check, use desktop Microsoft Excel and the Node version in `.nvmrc`. Build the local driver with `pnpm --filter @tanstack/ai-computer-local... build`.
+
+**Leave the keyboard and mouse idle during the live check.** The driver sends keystrokes to the active window. Focus can change between a check and a keystroke.
+
+The script checks the selected cell only before it starts to edit that cell. It checks the window and editor before and after each keystroke. If it detects a target change, it stops.
+
+```powershell
+powershell.exe -NoProfile -File testing/e2e/tests/computer-bench/windows-excel.check.ps1 -Live
+```
+
+Excel automation selects cells in a new blank workbook. It does not use existing workbooks. The driver types three fixed sample rows. If the amounts match, the script closes the workbook without saving. If closing the workbook risks data loss, the script leaves it open.
+
 ### Compare the WebSocket and screen capture
 
 Run these commands from the repo root. Each model turn takes an extra 200 ms. The scripted model runs locally.
