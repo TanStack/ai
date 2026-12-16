@@ -659,6 +659,43 @@ describe('createHarnessMcpServer', () => {
     ])
   })
 
+  it('returns isError and interrupted JSON when a tool waits for approval, and auto still answers with its output', async () => {
+    const remove = toolDefinition({
+      name: 'remove',
+      description: 'Remove a file',
+      needsApproval: true,
+      inputSchema: z.object({ path: z.string() }),
+      outputSchema: z.object({ done: z.string() }),
+    }).server(async ({ path }) => ({ done: path }))
+    const harness = defineHarness({
+      name: 'test/tool-approval',
+      adapter: scripted([]).adapter,
+      tools: [remove],
+      expose: { tools: ['remove'] },
+    })
+    const { server } = await serve(harness)
+    const { client } = await connect(server)
+
+    const waiting = await client.callTool({
+      name: 'tool_remove',
+      arguments: { path: 'a.txt' },
+    })
+    expect(waiting.isError).toBe(true)
+    const [{ text }] = z
+      .array(z.object({ text: z.string() }))
+      .parse(waiting.content)
+    expect(JSON.parse(text)).toMatchObject({ status: 'interrupted' })
+
+    const { server: autoServer } = await serve(harness, { approvals: 'auto' })
+    const { client: autoClient } = await connect(autoServer)
+    const done = await autoClient.callTool({
+      name: 'tool_remove',
+      arguments: { path: 'a.txt' },
+    })
+    expect(done.isError).toBeFalsy()
+    expect(done.structuredContent).toEqual({ done: 'a.txt' })
+  })
+
   it('adds the exposed record types to the session log with append', async () => {
     const model = scripted([])
     const harness = defineHarness({
