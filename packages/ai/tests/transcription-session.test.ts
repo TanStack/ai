@@ -187,6 +187,47 @@ describe('transcriptionSession', () => {
     })
   })
 
+  it('calls on() handlers by event type, then end once', async () => {
+    const fake = fakeAdapter([{ encoding: 'mulaw' }])
+    const session = await transcriptionSession({
+      adapter: fake.adapter,
+      audio: { encoding: 'mulaw', sampleRate: 8000 },
+    })
+    const finals: Array<string> = []
+    const interims: Array<string> = []
+    let ends = 0
+    session.on('final', (event) => finals.push(event.text))
+    const off = session.on('interim', (event) => interims.push(event.text))
+    session.on('end', () => ends++)
+
+    fake.options().emit({ type: 'interim', text: 'a' })
+    off()
+    fake.options().emit({ type: 'interim', text: 'b' })
+    await session.close()
+    fake.options().end()
+
+    expect(interims).toEqual(['a'])
+    expect(finals).toEqual(['flushed'])
+    expect(ends).toBe(1)
+  })
+
+  it('keeps no events for a later reader while only on() listens', async () => {
+    const fake = fakeAdapter([{ encoding: 'mulaw' }])
+    const session = await transcriptionSession({
+      adapter: fake.adapter,
+      audio: { encoding: 'mulaw', sampleRate: 8000 },
+    })
+    session.on('final', () => {})
+    fake.options().emit({ type: 'final', text: 'early' })
+    const events: Array<LiveTranscriptionEvent> = []
+    const reading = (async () => {
+      for await (const e of session) events.push(e)
+    })()
+    await session.close()
+    await reading
+    expect(events).toEqual([{ type: 'final', text: 'flushed' }])
+  })
+
   it('drops audio sent while close() is still flushing', async () => {
     const fake = fakeAdapter([{ encoding: 'mulaw' }])
     let finish!: () => void

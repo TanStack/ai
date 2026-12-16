@@ -110,6 +110,7 @@ export type {
   LiveAudioFormat,
   LiveAudioInput,
   TranscriptionSession,
+  TranscriptionSessionHandlers,
   TranscriptionSessionOptions,
   FilesAdapter,
   AnyFilesAdapter,
