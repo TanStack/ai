@@ -94,6 +94,7 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'deepseek/deepseek-v4.1-flash-1017',
   'deepseek/deepseek-v4.1-flash-1017-fast',
   'deepseek/deepseek-v4.1-flash-1017-ultrafast',
+  'deepseek/deepseek-v4.1-flash-1214',
   'deepseek/deepseek-v4.1-flash-fast',
   'elorian/glimpse',
   'fireworks/ember-1',
@@ -276,6 +277,8 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'perplexity/sonar',
   'quiverai/arrow-2',
   'quiverai/arrow-2-telos',
+  'quiverai/arrow-2.5',
+  'quiverai/arrow-2.5-telos',
   'recursive/flint-v1.1',
   'reflection/beam',
   'reflection/beam-contributor',
@@ -478,6 +481,7 @@ export const VERCEL_GATEWAY_IMAGE_MODELS = [
   'bytedance/seedream-5.0-lite',
   'bytedance/seedream-5.0-pro',
   'bytedance/seedream-5.5',
+  'klingai/kling-image-4.0',
   'meta/muse-image-1.0',
   'microsoft/mai-image-2.6',
   'microsoft/mai-image-2.6-flash',
@@ -599,6 +603,8 @@ export const VERCEL_GATEWAY_VIDEO_MODELS = [
   'google/veo-3.1-generate-001',
   'google/veo-3.1-lite-generate-001',
   'heygen/heygen-video-1',
+  'klingai/kling-4.0',
+  'klingai/kling-4.0-flash',
   'klingai/kling-v2.5-turbo-i2v',
   'klingai/kling-v2.5-turbo-t2v',
   'klingai/kling-v2.6-i2v',
@@ -642,6 +648,7 @@ export const VERCEL_GATEWAY_EVALUATION_MODELS = [
   'baseten/mammoth-1',
   'convaiinnovations/laya',
   'google/gemini-decision-1',
+  'google/gemini-decision-2',
   'heygen/heygen-decision-1',
   'heygen/heygen-decision-1-turbo',
   'liquid/d1.2',
@@ -651,6 +658,7 @@ export const VERCEL_GATEWAY_EVALUATION_MODELS = [
   'microsoft/microsoft-decision-1',
   'modaic/mo',
   'nace-ai/drex-max-v1.2',
+  'nace-ai/drex-max-v2',
   'openai/gpt-6-luna-decisions',
   'parallel/parallel-decisions-fast',
   'perplexity/pplx-decider-flash-v1.2',
@@ -658,7 +666,7 @@ export const VERCEL_GATEWAY_EVALUATION_MODELS = [
   'perplexity/pplx-decider-v1.2',
   'perplexity/pplx-decider-v1.3',
   'scaledown/scaledown-classify-1',
-  'subquadratic/subq-snap-1.2',
+  'subquadratic/subq-snap-1.3',
   'typesafe-ai/jev',
   'typesafe-ai/jev-1.13.0',
   'typesafe-ai/jev-1.14.0',
@@ -1379,6 +1387,16 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'structured_outputs'
     >
   'deepseek/deepseek-v4.1-flash-1017-ultrafast': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      | 'max_tokens'
+      | 'max_output_tokens'
+      | 'temperature'
+      | 'stop'
+      | 'response_format'
+      | 'structured_outputs'
+    >
+  'deepseek/deepseek-v4.1-flash-1214': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
       | 'max_tokens'
@@ -3061,6 +3079,16 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       VercelGatewayBaseOptions,
       'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
     >
+  'quiverai/arrow-2.5': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
+    >
+  'quiverai/arrow-2.5-telos': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
+    >
   'recursive/flint-v1.1': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3727,6 +3755,7 @@ export type VercelGatewayModelInputModalitiesByName = {
   'deepseek/deepseek-v4.1-flash-1017': readonly ['text', 'image', 'document']
   'deepseek/deepseek-v4.1-flash-1017-fast': readonly ['text', 'image']
   'deepseek/deepseek-v4.1-flash-1017-ultrafast': readonly ['text', 'image']
+  'deepseek/deepseek-v4.1-flash-1214': readonly ['text', 'image', 'document']
   'deepseek/deepseek-v4.1-flash-fast': readonly ['text', 'image']
   'elorian/glimpse': readonly ['text', 'image', 'video']
   'fireworks/ember-1': readonly ['text', 'image']
@@ -3939,6 +3968,8 @@ export type VercelGatewayModelInputModalitiesByName = {
   'perplexity/sonar': readonly ['text', 'image']
   'quiverai/arrow-2': readonly ['text', 'image']
   'quiverai/arrow-2-telos': readonly ['text', 'image']
+  'quiverai/arrow-2.5': readonly ['text', 'image']
+  'quiverai/arrow-2.5-telos': readonly ['text', 'image']
   'recursive/flint-v1.1': readonly ['text']
   'reflection/beam': readonly ['text']
   'reflection/beam-contributor': readonly ['text']
@@ -4136,6 +4167,8 @@ export type VercelGatewayVideoModelSizeByName = {
   'google/veo-3.1-generate-001': '16:9' | '9:16'
   'google/veo-3.1-lite-generate-001': '9:16' | '16:9'
   'heygen/heygen-video-1': '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'klingai/kling-4.0': '21:9' | '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'klingai/kling-4.0-flash': '21:9' | '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
   'klingai/kling-v2.5-turbo-i2v': '16:9' | '9:16' | '1:1'
   'klingai/kling-v2.5-turbo-t2v': '16:9' | '9:16' | '1:1'
   'klingai/kling-v2.6-i2v': '16:9' | '9:16' | '1:1'
@@ -4527,6 +4560,54 @@ export type VercelGatewayVideoModelDurationByName = {
   'google/veo-3.1-generate-001': 4 | 6 | 8
   'google/veo-3.1-lite-generate-001': 4 | 6 | 8
   'heygen/heygen-video-1': 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'klingai/kling-4.0':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'klingai/kling-4.0-flash':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
   'klingai/kling-v2.5-turbo-i2v': 5 | 10
   'klingai/kling-v2.5-turbo-t2v': 5 | 10
   'klingai/kling-v2.6-i2v': 5 | 10
@@ -4698,6 +4779,8 @@ export type VercelGatewayVideoModelResolutionByName = {
   'google/veo-3.1-generate-001': '720p' | '1080p' | '4k'
   'google/veo-3.1-lite-generate-001': '720p' | '1080p'
   'heygen/heygen-video-1': '480p' | '768p' | '1080p' | '2k'
+  'klingai/kling-4.0': '720p' | '1080p' | '4k'
+  'klingai/kling-4.0-flash': '720p'
   'klingai/kling-v2.5-turbo-i2v': '720p' | '1080p'
   'klingai/kling-v2.5-turbo-t2v': '720p' | '1080p'
   'klingai/kling-v2.6-i2v': '720p' | '1080p'
@@ -4742,6 +4825,8 @@ export type VercelGatewayVideoModelInputModalitiesByName = {
   'google/veo-3.1-generate-001': readonly ['image', 'video']
   'google/veo-3.1-lite-generate-001': readonly ['image', 'video']
   'heygen/heygen-video-1': readonly ['image', 'video']
+  'klingai/kling-4.0': readonly ['image', 'video']
+  'klingai/kling-4.0-flash': readonly ['image', 'video']
   'klingai/kling-v2.5-turbo-i2v': readonly ['image']
   'klingai/kling-v2.5-turbo-t2v': readonly []
   'klingai/kling-v2.6-i2v': readonly ['image']
@@ -4817,6 +4902,13 @@ export const VERCEL_GATEWAY_VIDEO_DURATIONS: Readonly<
   'google/veo-3.1-generate-001': [4, 6, 8],
   'google/veo-3.1-lite-generate-001': [4, 6, 8],
   'heygen/heygen-video-1': [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'klingai/kling-4.0': [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'klingai/kling-4.0-flash': [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  ],
   'klingai/kling-v2.5-turbo-i2v': [5, 10],
   'klingai/kling-v2.5-turbo-t2v': [5, 10],
   'klingai/kling-v2.6-i2v': [5, 10],

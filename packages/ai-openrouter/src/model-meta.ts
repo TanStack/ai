@@ -39,6 +39,10 @@ const EFFORT_HIGH_TO_MAX = {
   levels: { high: 'high', xhigh: 'xhigh', max: 'max' },
   budget: false,
 } as const
+const EFFORT_LOW_HIGH = {
+  levels: { low: 'low', high: 'high' },
+  budget: false,
+} as const
 const EFFORT_LOW_HIGH_MAX = {
   levels: { low: 'low', high: 'high', max: 'max' },
   budget: false,
@@ -77,6 +81,16 @@ const EFFORT_MINIMAL_TO_HIGH = {
   levels: { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' },
   budget: false,
 } as const
+const EFFORT_MINIMAL_TO_HIGH_MAX = {
+  levels: {
+    minimal: 'minimal',
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    max: 'max',
+  },
+  budget: false,
+} as const
 const EFFORT_MINIMAL_TO_MAX = {
   levels: {
     minimal: 'minimal',
@@ -112,6 +126,10 @@ const EFFORT_NONE_LOW_HIGH = {
 } as const
 const EFFORT_NONE_LOW_HIGH_MAX = {
   levels: { off: 'none', low: 'low', high: 'high', max: 'max' },
+  budget: false,
+} as const
+const EFFORT_NONE_LOW_HIGH_XHIGH = {
+  levels: { off: 'none', low: 'low', high: 'high', xhigh: 'xhigh' },
   budget: false,
 } as const
 const EFFORT_NONE_LOW_MEDIUM_XHIGH = {
@@ -359,15 +377,15 @@ const _DEEPSEEK_DEEPSEEK_FLASH_LATEST = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 384000,
+  max_output_tokens: 393216,
   pricing: {
     text: {
       input: {
-        normal: 0.026,
-        cached: 0.0013,
+        normal: 0.3,
+        cached: 0.006,
       },
       output: {
-        normal: 0.26,
+        normal: 1.2,
       },
     },
     image: 0,
@@ -403,6 +421,7 @@ const _DEEPSEEK_DEEPSEEK_FLASH_LATEST_TEE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const _DEEPSEEK_DEEPSEEK_PRO_LATEST = {
   id: '~deepseek/deepseek-pro-latest',
@@ -431,11 +450,11 @@ const _DEEPSEEK_DEEPSEEK_PRO_LATEST = {
   pricing: {
     text: {
       input: {
-        normal: 0.55,
-        cached: 0.3,
+        normal: 1.32,
+        cached: 0.044,
       },
       output: {
-        normal: 2,
+        normal: 3.96,
       },
     },
     image: 0,
@@ -466,15 +485,15 @@ const _DEEPSEEK_DEEPSEEK_V4_FLASH_LATEST = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 943718,
+  max_output_tokens: 384000,
   pricing: {
     text: {
       input: {
-        normal: 0.0458,
-        cached: 0.035,
+        normal: 0.06,
+        cached: 0.015,
       },
       output: {
-        normal: 0.27,
+        normal: 0.18,
       },
     },
     image: 0,
@@ -512,6 +531,7 @@ const _GOOGLE_GEMINI_CARBON_LATEST = {
     },
     image: 0.000004,
   },
+  reasoning: EFFORT_LOW_TO_HIGH,
 } as const
 const _GOOGLE_GEMINI_FLASH_LATEST = {
   id: '~google/gemini-flash-latest',
@@ -577,6 +597,7 @@ const _GOOGLE_GEMINI_HYDROGEN_LATEST = {
     },
     image: 0.0000015,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const _GOOGLE_GEMINI_NEON_LATEST = {
   id: '~google/gemini-neon-latest',
@@ -596,7 +617,7 @@ const _GOOGLE_GEMINI_NEON_LATEST = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 65536,
+  max_output_tokens: 943718,
   pricing: {
     text: {
       input: {
@@ -609,6 +630,7 @@ const _GOOGLE_GEMINI_NEON_LATEST = {
     },
     image: 0.000003,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const _GOOGLE_GEMINI_PRO_LATEST = {
   id: '~google/gemini-pro-latest',
@@ -719,6 +741,7 @@ const _MOONSHOTAI_KIMI_PRO_LATEST = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const _OPENAI_GPT_ASTRA_LATEST = {
   id: '~openai/gpt-astra-latest',
@@ -970,11 +993,11 @@ const _Z_AI_GLM_FLASH_LATEST = {
   pricing: {
     text: {
       input: {
-        normal: 0.0356,
-        cached: 0.03,
+        normal: 0.074,
+        cached: 0.02,
       },
       output: {
-        normal: 0.0815,
+        normal: 0.24,
       },
     },
     image: 0,
@@ -1017,6 +1040,7 @@ const _Z_AI_GLM_FLASH_LATEST_TEE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const
 const _Z_AI_GLM_LATEST = {
   id: '~z-ai/glm-latest',
@@ -1046,11 +1070,46 @@ const _Z_AI_GLM_LATEST = {
   pricing: {
     text: {
       input: {
-        normal: 1.2,
-        cached: 0.22,
+        normal: 1.4,
+        cached: 0.26,
       },
       output: {
-        normal: 4,
+        normal: 4.4,
+      },
+    },
+    image: 0,
+  },
+  reasoning: EFFORT_LOW_HIGH_MAX,
+} as const
+const _Z_AI_GLM_LATEST_FREE = {
+  id: '~z-ai/glm-latest:free',
+  name: 'Z.ai: GLM Latest (free)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'maxCompletionTokens',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 943718,
+  pricing: {
+    text: {
+      input: {
+        normal: 0,
+        cached: 0,
+      },
+      output: {
+        normal: 0,
       },
     },
     image: 0,
@@ -1560,6 +1619,7 @@ const ANTHROPIC_CLAUDE_FABLE_5_2 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const ANTHROPIC_CLAUDE_FABLE_5_2_BATCH = {
   id: 'anthropic/claude-fable-5.2:batch',
@@ -1589,6 +1649,7 @@ const ANTHROPIC_CLAUDE_FABLE_5_2_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const ANTHROPIC_CLAUDE_HAIKU_4_5 = {
   id: 'anthropic/claude-haiku-4.5',
@@ -1684,6 +1745,7 @@ const ANTHROPIC_CLAUDE_HAIKU_5_5 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const
 const ANTHROPIC_CLAUDE_HAIKU_5_5_BATCH = {
   id: 'anthropic/claude-haiku-5.5:batch',
@@ -1713,6 +1775,7 @@ const ANTHROPIC_CLAUDE_HAIKU_5_5_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const
 const ANTHROPIC_CLAUDE_MYTHOS_5 = {
   id: 'anthropic/claude-mythos-5',
@@ -1743,6 +1806,7 @@ const ANTHROPIC_CLAUDE_MYTHOS_5 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const ANTHROPIC_CLAUDE_MYTHOS_5_1 = {
   id: 'anthropic/claude-mythos-5.1',
@@ -1773,6 +1837,7 @@ const ANTHROPIC_CLAUDE_MYTHOS_5_1 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const ANTHROPIC_CLAUDE_MYTHOS_5_2 = {
   id: 'anthropic/claude-mythos-5.2',
@@ -1802,6 +1867,7 @@ const ANTHROPIC_CLAUDE_MYTHOS_5_2 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const ANTHROPIC_CLAUDE_OPUS_4_1 = {
   id: 'anthropic/claude-opus-4.1',
@@ -2485,6 +2551,7 @@ const BAIDU_ERNIE_5_5_FLASH_PREVIEW = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_HIGH,
 } as const
 const BAIDU_ERNIE_LIGHT_DT_1_0_INTL = {
   id: 'baidu/ernie-light-dt-1.0-intl',
@@ -2515,6 +2582,7 @@ const BAIDU_ERNIE_LIGHT_DT_1_0_INTL = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const BYTEDANCE_SEED_SEED_2_1_TURBO = {
   id: 'bytedance-seed/seed-2-1-turbo',
@@ -2867,15 +2935,15 @@ const DEEPSEEK_DEEPSEEK_CHAT = {
     ],
   },
   context_window: 163840,
-  max_output_tokens: 16384,
+  max_output_tokens: 16000,
   pricing: {
     text: {
       input: {
-        normal: 0.32,
+        normal: 0.2574,
         cached: 0,
       },
       output: {
-        normal: 0.89,
+        normal: 1.0287,
       },
     },
     image: 0,
@@ -3201,6 +3269,7 @@ const DEEPSEEK_DEEPSEEK_V4_FLASH_0731_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_FLASH_VISION_EXP = {
   id: 'deepseek/deepseek-v4-flash-vision-exp',
@@ -3266,11 +3335,11 @@ const DEEPSEEK_DEEPSEEK_V4_PRO = {
   pricing: {
     text: {
       input: {
-        normal: 0.87725,
-        cached: 0.2,
+        normal: 0.56122,
+        cached: 0.22,
       },
       output: {
-        normal: 1.5069,
+        normal: 1.5451,
       },
     },
     image: 0,
@@ -3304,11 +3373,11 @@ const DEEPSEEK_DEEPSEEK_V4_PRO_0813 = {
   pricing: {
     text: {
       input: {
-        normal: 0.55,
-        cached: 0.3,
+        normal: 1.32,
+        cached: 0.044,
       },
       output: {
-        normal: 2,
+        normal: 3.96,
       },
     },
     image: 0,
@@ -3380,19 +3449,20 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017 = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 393216,
+  max_output_tokens: 943718,
   pricing: {
     text: {
       input: {
-        normal: 0.3,
-        cached: 0.006,
+        normal: 0.036,
+        cached: 0.01,
       },
       output: {
-        normal: 1.2,
+        normal: 0.5,
       },
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH = {
   id: 'deepseek/deepseek-v4.1-flash-1017:batch',
@@ -3431,6 +3501,7 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE = {
   id: 'deepseek/deepseek-v4.1-flash-1017:tee',
@@ -3461,6 +3532,82 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
+} as const
+const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214 = {
+  id: 'deepseek/deepseek-v4.1-flash-1214',
+  name: 'DeepSeek: DeepSeek V4.1 Flash 1214',
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logitBias',
+      'logprobs',
+      'maxCompletionTokens',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'strict_tool_schemas',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 393216,
+  pricing: {
+    text: {
+      input: {
+        normal: 0.3,
+        cached: 0.006,
+      },
+      output: {
+        normal: 1.2,
+      },
+    },
+    image: 0,
+  },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
+} as const
+const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH = {
+  id: 'deepseek/deepseek-v4.1-flash-1214:batch',
+  name: 'DeepSeek: DeepSeek V4.1 Flash 1214 (batch)',
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logitBias',
+      'maxCompletionTokens',
+      'presencePenalty',
+      'reasoning',
+      'seed',
+      'stop',
+      'temperature',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 943718,
+  pricing: {
+    text: {
+      input: {
+        normal: 0.05,
+        cached: 0.002,
+      },
+      output: {
+        normal: 0.2,
+      },
+    },
+    image: 0,
+  },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH = {
   id: 'deepseek/deepseek-v4.1-flash:batch',
@@ -3955,6 +4102,7 @@ const GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_HIGH,
 } as const
 const GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW = {
   id: 'google/gemini-3.1-flash-lite-preview',
@@ -4472,6 +4620,7 @@ const GOOGLE_GEMINI_4_ARGON = {
     },
     image: 0.000004,
   },
+  reasoning: EFFORT_LOW_TO_HIGH,
 } as const
 const GOOGLE_GEMINI_4_ARGON_BATCH = {
   id: 'google/gemini-4-argon:batch',
@@ -4504,6 +4653,7 @@ const GOOGLE_GEMINI_4_ARGON_BATCH = {
     },
     image: 0.000002,
   },
+  reasoning: EFFORT_LOW_TO_HIGH,
 } as const
 const GOOGLE_GEMINI_4_CARBON = {
   id: 'google/gemini-4-carbon',
@@ -4536,6 +4686,7 @@ const GOOGLE_GEMINI_4_CARBON = {
     },
     image: 0.000004,
   },
+  reasoning: EFFORT_LOW_TO_HIGH,
 } as const
 const GOOGLE_GEMINI_4_CARBON_BATCH = {
   id: 'google/gemini-4-carbon:batch',
@@ -4568,6 +4719,7 @@ const GOOGLE_GEMINI_4_CARBON_BATCH = {
     },
     image: 0.000002,
   },
+  reasoning: EFFORT_LOW_TO_HIGH,
 } as const
 const GOOGLE_GEMINI_4_HYDROGEN = {
   id: 'google/gemini-4-hydrogen',
@@ -4600,6 +4752,7 @@ const GOOGLE_GEMINI_4_HYDROGEN = {
     },
     image: 0.0000015,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const GOOGLE_GEMINI_4_HYDROGEN_BATCH = {
   id: 'google/gemini-4-hydrogen:batch',
@@ -4632,6 +4785,7 @@ const GOOGLE_GEMINI_4_HYDROGEN_BATCH = {
     },
     image: 7.5e-7,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const GOOGLE_GEMINI_4_NEON = {
   id: 'google/gemini-4-neon',
@@ -4664,6 +4818,7 @@ const GOOGLE_GEMINI_4_NEON = {
     },
     image: 0.000003,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const GOOGLE_GEMINI_4_NEON_BATCH = {
   id: 'google/gemini-4-neon:batch',
@@ -4696,6 +4851,7 @@ const GOOGLE_GEMINI_4_NEON_BATCH = {
     },
     image: 0.0000015,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const GOOGLE_GEMINI_NANO_BANANA_2_1 = {
   id: 'google/gemini-nano-banana-2.1',
@@ -4727,6 +4883,7 @@ const GOOGLE_GEMINI_NANO_BANANA_2_1 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_HIGH,
 } as const
 const GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH = {
   id: 'google/gemini-nano-banana-2.1:batch',
@@ -4758,6 +4915,7 @@ const GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_HIGH,
 } as const
 const GOOGLE_GEMINI_NANO_BANANA_3 = {
   id: 'google/gemini-nano-banana-3',
@@ -4788,6 +4946,7 @@ const GOOGLE_GEMINI_NANO_BANANA_3 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_HIGH,
 } as const
 const GOOGLE_GEMINI_OMNI_1_1_FLASH = {
   id: 'google/gemini-omni-1.1-flash',
@@ -4817,6 +4976,7 @@ const GOOGLE_GEMINI_OMNI_1_1_FLASH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_HIGH,
 } as const
 const GOOGLE_GEMINI_OMNI_1_2_FLASH = {
   id: 'google/gemini-omni-1.2-flash',
@@ -4846,6 +5006,7 @@ const GOOGLE_GEMINI_OMNI_1_2_FLASH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_HIGH,
 } as const
 const GOOGLE_GEMMA_2_27B_IT = {
   id: 'google/gemma-2-27b-it',
@@ -5012,11 +5173,11 @@ const GOOGLE_GEMMA_4_26B_A4B_IT = {
   pricing: {
     text: {
       input: {
-        normal: 0.09,
-        cached: 0.045,
+        normal: 0.0765,
+        cached: 0.03825,
       },
       output: {
-        normal: 0.27,
+        normal: 0.2295,
       },
     },
     image: 0,
@@ -5256,6 +5417,35 @@ const GOOGLE_LYRIA_3_PRO_PREVIEW = {
     image: 0,
   },
 } as const
+const GOOGLE_LYRIA_4 = {
+  id: 'google/lyria-4',
+  name: 'Google: Lyria 4',
+  supports: {
+    input: ['text', 'audio'],
+    output: ['text', 'audio'],
+    supports: [
+      'maxCompletionTokens',
+      'responseFormat',
+      'seed',
+      'temperature',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 65536,
+  pricing: {
+    text: {
+      input: {
+        normal: 0,
+        cached: 0,
+      },
+      output: {
+        normal: 0,
+      },
+    },
+    image: 0,
+  },
+} as const
 const GRYPHE_MYTHOMAX_L2_13B = {
   id: 'gryphe/mythomax-l2-13b',
   name: 'MythoMax 13B',
@@ -5335,7 +5525,6 @@ const INCLUSIONAI_LING_3_0_FLASH = {
     output: ['text'],
     supports: [
       'frequencyPenalty',
-      'logitBias',
       'logprobs',
       'maxCompletionTokens',
       'presencePenalty',
@@ -5359,42 +5548,6 @@ const INCLUSIONAI_LING_3_0_FLASH = {
       },
       output: {
         normal: 0.063,
-      },
-    },
-    image: 0,
-  },
-  reasoning: EFFORT_OFF_HIGH,
-} as const
-const INCLUSIONAI_LING_3_0_FLASH_VL = {
-  id: 'inclusionai/ling-3.0-flash-vl',
-  name: 'inclusionAI: Ling 3.0 Flash VL',
-  supports: {
-    input: ['text', 'image', 'video'],
-    output: ['text'],
-    supports: [
-      'frequencyPenalty',
-      'logitBias',
-      'maxCompletionTokens',
-      'presencePenalty',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'stop',
-      'temperature',
-      'toolChoice',
-      'topP',
-    ],
-  },
-  context_window: 131072,
-  max_output_tokens: 32768,
-  pricing: {
-    text: {
-      input: {
-        normal: 0.06,
-        cached: 0.012,
-      },
-      output: {
-        normal: 0.18,
       },
     },
     image: 0,
@@ -5427,11 +5580,11 @@ const INCLUSIONAI_LING_3_1_FLASH = {
   pricing: {
     text: {
       input: {
-        normal: 0.3,
-        cached: 0.06,
+        normal: 0.075,
+        cached: 0.015,
       },
       output: {
-        normal: 0.9,
+        normal: 0.225,
       },
     },
     image: 0,
@@ -5601,6 +5754,29 @@ const INFERENCE_NET_SCHEMATRON_V2_TURBO = {
       },
       output: {
         normal: 0.15,
+      },
+    },
+    image: 0,
+  },
+} as const
+const JUICE_JUICE_1 = {
+  id: 'juice/juice-1',
+  name: 'MagicPath: Juice 1',
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    supports: [],
+  },
+  context_window: 32000,
+  max_output_tokens: 28800,
+  pricing: {
+    text: {
+      input: {
+        normal: 4,
+        cached: 0,
+      },
+      output: {
+        normal: 22,
       },
     },
     image: 0,
@@ -6005,12 +6181,12 @@ const META_MUSE_EMBER = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 943718,
+  max_output_tokens: 524288,
   pricing: {
     text: {
       input: {
         normal: 0.1,
-        cached: 0.129,
+        cached: 0.004,
       },
       output: {
         normal: 0.5,
@@ -6018,6 +6194,7 @@ const META_MUSE_EMBER = {
     },
     image: 0,
   },
+  reasoning: EFFORT_MINIMAL_TO_MAX,
 } as const
 const META_MUSE_EMBER_1_1_FREE = {
   id: 'meta/muse-ember-1.1:free',
@@ -6049,6 +6226,7 @@ const META_MUSE_EMBER_1_1_FREE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_MINIMAL_TO_MAX,
 } as const
 const META_MUSE_GLIMMER_30B = {
   id: 'meta/muse-glimmer-30b',
@@ -6122,6 +6300,7 @@ const META_MUSE_GLIMMER_30B_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const META_MUSE_SPARK_1_1 = {
   id: 'meta/muse-spark-1.1',
@@ -6315,6 +6494,7 @@ const META_MUSE_SPARK_OPEN = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const META_MUSE_WONDER = {
   id: 'meta/muse-wonder',
@@ -6346,6 +6526,7 @@ const META_MUSE_WONDER = {
     },
     image: 0,
   },
+  reasoning: EFFORT_MINIMAL_TO_MAX,
 } as const
 const MICROSOFT_PHI_4 = {
   id: 'microsoft/phi-4',
@@ -6555,6 +6736,7 @@ const MINIMAX_MINIMAX_M3_1_FLASH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const MINIMAX_MINIMAX_M4 = {
   id: 'minimax/minimax-m4',
@@ -6585,6 +6767,7 @@ const MINIMAX_MINIMAX_M4 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const MISTRALAI_CODESTRAL_2508 = {
   id: 'mistralai/codestral-2508',
@@ -6885,6 +7068,7 @@ const MISTRALAI_MISTRAL_LARGE_4_0 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_HIGH,
 } as const
 const MISTRALAI_MISTRAL_MEDIUM_3_5 = {
   id: 'mistralai/mistral-medium-3-5',
@@ -7093,6 +7277,7 @@ const MISTRALAI_MISTRAL_SMALL_2603_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_HIGH,
 } as const
 const MISTRALAI_MISTRAL_SMALL_3_1_24B_INSTRUCT = {
   id: 'mistralai/mistral-small-3.1-24b-instruct',
@@ -7361,11 +7546,11 @@ const MOONSHOTAI_KIMI_K3 = {
   pricing: {
     text: {
       input: {
-        normal: 1.5,
-        cached: 0.15,
+        normal: 0.192,
+        cached: 0.182,
       },
       output: {
-        normal: 7.5,
+        normal: 15.9,
       },
     },
     image: 0,
@@ -7445,6 +7630,7 @@ const MOONSHOTAI_KIMI_K3_1_PRO = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const MOONSHOTAI_KIMI_K3_1_PRO_BATCH = {
   id: 'moonshotai/kimi-k3.1-pro:batch',
@@ -7480,6 +7666,7 @@ const MOONSHOTAI_KIMI_K3_1_PRO_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const MORPH_MORPH_V3_FAST = {
   id: 'morph/morph-v3-fast',
@@ -7791,15 +7978,15 @@ const NVIDIA_NEMOTRON_3_ULTRA_550B_A55B = {
     ],
   },
   context_window: 262144,
-  max_output_tokens: 235929,
+  max_output_tokens: 16384,
   pricing: {
     text: {
       input: {
-        normal: 0.3,
-        cached: 0.06,
+        normal: 0.5,
+        cached: 0.1,
       },
       output: {
-        normal: 1.2,
+        normal: 2.2,
       },
     },
     image: 0,
@@ -7864,11 +8051,11 @@ const NVIDIA_NEMOTRON_3_5_LIGHTNING = {
   pricing: {
     text: {
       input: {
-        normal: 0.02,
-        cached: 0.005,
+        normal: 0.03,
+        cached: 0.006,
       },
       output: {
-        normal: 0.09,
+        normal: 0.15,
       },
     },
     image: 0,
@@ -9287,6 +9474,7 @@ const OPENAI_GPT_5_6_CYBER = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_5_6_LUNA = {
   id: 'openai/gpt-5.6-luna',
@@ -9430,11 +9618,11 @@ const OPENAI_GPT_5_6_SOL = {
   pricing: {
     text: {
       input: {
-        normal: 5.5,
-        cached: 7.425,
+        normal: 5,
+        cached: 6.75,
       },
       output: {
-        normal: 33,
+        normal: 30,
       },
     },
     image: 0,
@@ -10110,6 +10298,7 @@ const OPENAI_GPT_6_1_SOL_PRO_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_SOL_BATCH = {
   id: 'openai/gpt-6.1-sol:batch',
@@ -10139,6 +10328,7 @@ const OPENAI_GPT_6_1_SOL_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_TERRA = {
   id: 'openai/gpt-6.1-terra',
@@ -10169,6 +10359,7 @@ const OPENAI_GPT_6_1_TERRA = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_TERRA_PRO = {
   id: 'openai/gpt-6.1-terra-pro',
@@ -10199,6 +10390,7 @@ const OPENAI_GPT_6_1_TERRA_PRO = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_TERRA_PRO_BATCH = {
   id: 'openai/gpt-6.1-terra-pro:batch',
@@ -10228,6 +10420,7 @@ const OPENAI_GPT_6_1_TERRA_PRO_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_1_TERRA_BATCH = {
   id: 'openai/gpt-6.1-terra:batch',
@@ -10257,6 +10450,7 @@ const OPENAI_GPT_6_1_TERRA_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_ASTRA = {
   id: 'openai/gpt-6.2-astra',
@@ -10287,6 +10481,7 @@ const OPENAI_GPT_6_2_ASTRA = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_ASTRA_PRO = {
   id: 'openai/gpt-6.2-astra-pro',
@@ -10317,6 +10512,7 @@ const OPENAI_GPT_6_2_ASTRA_PRO = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_ASTRA_PRO_BATCH = {
   id: 'openai/gpt-6.2-astra-pro:batch',
@@ -10346,6 +10542,7 @@ const OPENAI_GPT_6_2_ASTRA_PRO_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_ASTRA_BATCH = {
   id: 'openai/gpt-6.2-astra:batch',
@@ -10375,6 +10572,7 @@ const OPENAI_GPT_6_2_ASTRA_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_SOL = {
   id: 'openai/gpt-6.2-sol',
@@ -10405,6 +10603,7 @@ const OPENAI_GPT_6_2_SOL = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_SOL_PRO = {
   id: 'openai/gpt-6.2-sol-pro',
@@ -10435,6 +10634,7 @@ const OPENAI_GPT_6_2_SOL_PRO = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_SOL_PRO_BATCH = {
   id: 'openai/gpt-6.2-sol-pro:batch',
@@ -10464,6 +10664,7 @@ const OPENAI_GPT_6_2_SOL_PRO_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_2_SOL_BATCH = {
   id: 'openai/gpt-6.2-sol:batch',
@@ -10493,6 +10694,7 @@ const OPENAI_GPT_6_2_SOL_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_3_ASTRA = {
   id: 'openai/gpt-6.3-astra',
@@ -10522,6 +10724,7 @@ const OPENAI_GPT_6_3_ASTRA = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_6_3_ASTRA_BATCH = {
   id: 'openai/gpt-6.3-astra:batch',
@@ -10551,6 +10754,7 @@ const OPENAI_GPT_6_3_ASTRA_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const OPENAI_GPT_AUDIO = {
   id: 'openai/gpt-audio',
@@ -10864,6 +11068,7 @@ const PARTICLE_AI_PARTICLE_1 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_TO_MAX,
 } as const
 const PERCEPTRON_PERCEPTRON_MK1 = {
   id: 'perceptron/perceptron-mk1',
@@ -11884,11 +12089,11 @@ const QWEN_QWEN3_5_35B_A3B = {
     ],
   },
   context_window: 262144,
-  max_output_tokens: 81920,
+  max_output_tokens: 235929,
   pricing: {
     text: {
       input: {
-        normal: 0.14,
+        normal: 0.15,
         cached: 0.05,
       },
       output: {
@@ -12480,15 +12685,15 @@ const QWEN_QWEN3_8_27B = {
     ],
   },
   context_window: 1024000,
-  max_output_tokens: 900000,
+  max_output_tokens: 131072,
   pricing: {
     text: {
       input: {
-        normal: 0.45,
-        cached: 0.1,
+        normal: 0.035,
+        cached: 0.0175,
       },
       output: {
-        normal: 3,
+        normal: 1.5,
       },
     },
     image: 0,
@@ -12530,6 +12735,7 @@ const QWEN_QWEN3_8_27B_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_MEDIUM_XHIGH,
 } as const
 const QWEN_QWEN3_8_27B_TEE = {
   id: 'qwen/qwen3.8-27b:tee',
@@ -12567,6 +12773,7 @@ const QWEN_QWEN3_8_27B_TEE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_MEDIUM_XHIGH,
 } as const
 const QWEN_QWEN3_8_FLASH = {
   id: 'qwen/qwen3.8-flash',
@@ -12604,6 +12811,39 @@ const QWEN_QWEN3_8_FLASH = {
     image: 0,
   },
   reasoning: BUDGET_OFF_HIGH,
+} as const
+const QWEN_QWEN3_8_FLASH_NEXT = {
+  id: 'qwen/qwen3.8-flash-next',
+  name: 'Qwen: Qwen3.8 Flash Next',
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'maxCompletionTokens',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'topP',
+    ],
+  },
+  context_window: 262144,
+  max_output_tokens: 32768,
+  pricing: {
+    text: {
+      input: {
+        normal: 0.15,
+        cached: 0.03,
+      },
+      output: {
+        normal: 0.5,
+      },
+    },
+    image: 0,
+  },
 } as const
 const QWEN_QWEN3_8_MAX_0902 = {
   id: 'qwen/qwen3.8-max-0902',
@@ -12677,6 +12917,7 @@ const QWEN_QWEN3_8_MAX_0902_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_MINIMAL_TO_XHIGH,
 } as const
 const QWEN_QWEN3_8_MAX_PRIME = {
   id: 'qwen/qwen3.8-max-prime',
@@ -12789,6 +13030,7 @@ const QWEN_QWEN4_35B_A3B = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_XHIGH,
 } as const
 const QWEN_QWEN4_35B_A3B_TEE = {
   id: 'qwen/qwen4-35b-a3b:tee',
@@ -12825,6 +13067,7 @@ const QWEN_QWEN4_35B_A3B_TEE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_XHIGH,
 } as const
 const QWEN_QWEN4_MAX = {
   id: 'qwen/qwen4-max',
@@ -12861,6 +13104,7 @@ const QWEN_QWEN4_MAX = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH_XHIGH,
 } as const
 const RADIXARK_DAISYROSE_27B = {
   id: 'radixark/daisyrose-27b',
@@ -12896,6 +13140,7 @@ const RADIXARK_DAISYROSE_27B = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_MEDIUM_XHIGH,
 } as const
 const RECURSIVE_FLINT_V1_1_FREE = {
   id: 'recursive/flint-v1.1:free',
@@ -12953,12 +13198,12 @@ const REFLECTION_BEAM_1_0_501B_A23B = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 131072,
+  max_output_tokens: 943718,
   pricing: {
     text: {
       input: {
-        normal: 0.25,
-        cached: 0.05,
+        normal: 0.3,
+        cached: 0.04,
       },
       output: {
         normal: 1,
@@ -12966,6 +13211,7 @@ const REFLECTION_BEAM_1_0_501B_A23B = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const REKAAI_REKA_EDGE = {
   id: 'rekaai/reka-edge',
@@ -13302,6 +13548,29 @@ const SCALEDOWN_SUMMARIZE = {
     image: 0,
   },
 } as const
+const SCALEDOWN_TOOLCALL_FAST_FREE = {
+  id: 'scaledown/toolcall-fast:free',
+  name: 'ScaleDown: Toolcall Fast (free)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: ['toolChoice'],
+  },
+  context_window: 100000,
+  max_output_tokens: 90000,
+  pricing: {
+    text: {
+      input: {
+        normal: 0,
+        cached: 0,
+      },
+      output: {
+        normal: 0,
+      },
+    },
+    image: 0,
+  },
+} as const
 const SCALEDOWN_TOOLCALL_FREE = {
   id: 'scaledown/toolcall:free',
   name: 'ScaleDown: Toolcall (free)',
@@ -13382,7 +13651,7 @@ const STEPFUN_STEP_5 = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 64000,
+  max_output_tokens: 943718,
   pricing: {
     text: {
       input: {
@@ -13395,6 +13664,7 @@ const STEPFUN_STEP_5 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const TENCENT_HY_MT2_1_8B = {
   id: 'tencent/hy-mt2-1.8b',
@@ -13519,6 +13789,7 @@ const TENCENT_HY4 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_LOW_HIGH,
 } as const
 const TENCENT_HY4_FLASH = {
   id: 'tencent/hy4-flash',
@@ -13736,6 +14007,7 @@ const THINKINGMACHINES_INKLING_2_MINI = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
 } as const
 const THINKINGMACHINES_INKLING_2_MINI_TEE = {
   id: 'thinkingmachines/inkling-2-mini:tee',
@@ -13772,6 +14044,7 @@ const THINKINGMACHINES_INKLING_2_MINI_TEE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
 } as const
 const THINKINGMACHINES_INKLING_2_SMALL = {
   id: 'thinkingmachines/inkling-2-small',
@@ -13800,15 +14073,16 @@ const THINKINGMACHINES_INKLING_2_SMALL = {
   pricing: {
     text: {
       input: {
-        normal: 0.3,
+        normal: 0.15,
         cached: 0.03,
       },
       output: {
-        normal: 1,
+        normal: 0.5,
       },
     },
     image: 0,
   },
+  reasoning: EFFORT_MINIMAL_TO_HIGH_MAX,
 } as const
 const THINKINGMACHINES_INKLING_SMALL = {
   id: 'thinkingmachines/inkling-small',
@@ -13878,6 +14152,7 @@ const THINKINGMACHINES_INKLING_SMALL_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
 } as const
 const TNGTECH_DEEPSEEK_R1T2_CHIMERA = {
   id: 'tngtech/deepseek-r1t2-chimera',
@@ -13890,6 +14165,7 @@ const TNGTECH_DEEPSEEK_R1T2_CHIMERA = {
       'maxCompletionTokens',
       'presencePenalty',
       'reasoning',
+      'responseFormat',
       'seed',
       'stop',
       'temperature',
@@ -13934,15 +14210,16 @@ const UPSTAGE_SOLAR_MINI_4_5 = {
   pricing: {
     text: {
       input: {
-        normal: 0.01,
-        cached: 0.001,
+        normal: 0.03,
+        cached: 0.003,
       },
       output: {
-        normal: 0.04,
+        normal: 0.12,
       },
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_TO_MAX,
 } as const
 const UPSTAGE_SOLAR_PRO_4_CONTRIBUTOR = {
   id: 'upstage/solar-pro-4-contributor',
@@ -13976,6 +14253,7 @@ const UPSTAGE_SOLAR_PRO_4_CONTRIBUTOR = {
     },
     image: 0,
   },
+  reasoning: EFFORT_NONE_MINIMAL_TO_MAX,
 } as const
 const UPSTAGE_SOLAR_PRO4 = {
   id: 'upstage/solar-pro4',
@@ -14272,6 +14550,7 @@ const X_AI_GROK_4_6_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const X_AI_GROK_4_7 = {
   id: 'x-ai/grok-4.7',
@@ -14340,6 +14619,7 @@ const X_AI_GROK_4_7_BATCH = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
 const XIAOMI_MIMO_V2_6_FLASH = {
   id: 'xiaomi/mimo-v2.6-flash',
@@ -14391,6 +14671,7 @@ const XIAOMI_MIMO_V2_6_FLASH_MOPD = {
       'maxCompletionTokens',
       'presencePenalty',
       'reasoning',
+      'responseFormat',
       'seed',
       'stop',
       'temperature',
@@ -14669,11 +14950,11 @@ const Z_AI_GLM_4_7 = {
   pricing: {
     text: {
       input: {
-        normal: 0.6,
-        cached: 0.11,
+        normal: 0.4,
+        cached: 0.08,
       },
       output: {
-        normal: 2.2,
+        normal: 1.75,
       },
     },
     image: 0,
@@ -14812,11 +15093,11 @@ const Z_AI_GLM_5_1 = {
   pricing: {
     text: {
       input: {
-        normal: 1.4,
-        cached: 0.26,
+        normal: 0.9394,
+        cached: 0.17446,
       },
       output: {
-        normal: 4.4,
+        normal: 2.9524,
       },
     },
     image: 0,
@@ -15050,6 +15331,7 @@ const Z_AI_GLM_5_3_FLASH_TEE = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const
 const Z_AI_GLM_5_3_FLASHX = {
   id: 'z-ai/glm-5.3-flashx',
@@ -15111,6 +15393,7 @@ const Z_AI_GLM_5_3_FLASHX_LEGAL = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const
 const Z_AI_GLM_5_3_PRIME = {
   id: 'z-ai/glm-5.3-prime',
@@ -15188,6 +15471,41 @@ const Z_AI_GLM_5_3_BATCH = {
   },
   reasoning: EFFORT_LOW_HIGH_MAX,
 } as const
+const Z_AI_GLM_5_3_FREE = {
+  id: 'z-ai/glm-5.3:free',
+  name: 'Z.ai: GLM 5.3 (free)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'maxCompletionTokens',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 943718,
+  pricing: {
+    text: {
+      input: {
+        normal: 0,
+        cached: 0,
+      },
+      output: {
+        normal: 0,
+      },
+    },
+    image: 0,
+  },
+  reasoning: EFFORT_LOW_HIGH_MAX,
+} as const
 const Z_AI_GLM_5_4 = {
   id: 'z-ai/glm-5.4',
   name: 'Z.ai: GLM 5.4',
@@ -15225,6 +15543,7 @@ const Z_AI_GLM_5_4 = {
     },
     image: 0,
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const
 const Z_AI_GLM_5V_TURBO = {
   id: 'z-ai/glm-5v-turbo',
@@ -15557,6 +15876,19 @@ export type OpenRouterModelOptionsByName = {
       | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
+      | 'topP'
+    >
+  [_Z_AI_GLM_LATEST_FREE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'maxCompletionTokens'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
       | 'topP'
     >
   [AION_LABS_AION_2_0.id]: OpenRouterCommonOptions &
@@ -16315,6 +16647,36 @@ export type OpenRouterModelOptionsByName = {
       | 'toolChoice'
       | 'topLogprobs'
     >
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logitBias'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
+      | 'topP'
+    >
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logitBias'
+      | 'maxCompletionTokens'
+      | 'presencePenalty'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'topP'
+    >
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -16880,6 +17242,11 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       'maxCompletionTokens' | 'responseFormat' | 'seed' | 'temperature' | 'topP'
     >
+  [GOOGLE_LYRIA_4.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      'maxCompletionTokens' | 'responseFormat' | 'seed' | 'temperature' | 'topP'
+    >
   [GRYPHE_MYTHOMAX_L2_13B.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -16913,7 +17280,6 @@ export type OpenRouterModelOptionsByName = {
     Pick<
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
-      | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'presencePenalty'
@@ -16923,20 +17289,6 @@ export type OpenRouterModelOptionsByName = {
       | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
-      | 'topP'
-    >
-  [INCLUSIONAI_LING_3_0_FLASH_VL.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'frequencyPenalty'
-      | 'logitBias'
-      | 'maxCompletionTokens'
-      | 'presencePenalty'
-      | 'responseFormat'
-      | 'seed'
-      | 'stop'
-      | 'temperature'
-      | 'toolChoice'
       | 'topP'
     >
   [INCLUSIONAI_LING_3_1_FLASH.id]: OpenRouterCommonOptions &
@@ -17020,6 +17372,7 @@ export type OpenRouterModelOptionsByName = {
       | 'temperature'
       | 'topP'
     >
+  [JUICE_JUICE_1.id]: OpenRouterCommonOptions & OpenRouterBaseOptions
   [KT_MIDM_K_3_0_PRO.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -19378,6 +19731,18 @@ export type OpenRouterModelOptionsByName = {
       | 'topLogprobs'
       | 'topP'
     >
+  [QWEN_QWEN3_8_FLASH_NEXT.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'maxCompletionTokens'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'topP'
+    >
   [QWEN_QWEN3_8_MAX_0902.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -19608,6 +19973,8 @@ export type OpenRouterModelOptionsByName = {
     Pick<OpenRouterBaseOptions, 'maxCompletionTokens'>
   [SCALEDOWN_SUMMARIZE.id]: OpenRouterCommonOptions &
     Pick<OpenRouterBaseOptions, 'maxCompletionTokens'>
+  [SCALEDOWN_TOOLCALL_FAST_FREE.id]: OpenRouterCommonOptions &
+    Pick<OpenRouterBaseOptions, 'toolChoice'>
   [SCALEDOWN_TOOLCALL_FREE.id]: OpenRouterCommonOptions &
     Pick<OpenRouterBaseOptions, 'toolChoice'>
   [STEPFUN_STEP_3_7_FLASH.id]: OpenRouterCommonOptions &
@@ -19834,6 +20201,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
       | 'presencePenalty'
+      | 'responseFormat'
       | 'seed'
       | 'stop'
       | 'temperature'
@@ -20013,6 +20381,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
       | 'presencePenalty'
+      | 'responseFormat'
       | 'seed'
       | 'stop'
       | 'temperature'
@@ -20308,6 +20677,19 @@ export type OpenRouterModelOptionsByName = {
       | 'topLogprobs'
       | 'topP'
     >
+  [Z_AI_GLM_5_3_FREE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'maxCompletionTokens'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topP'
+    >
   [Z_AI_GLM_5_4.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -20382,6 +20764,7 @@ export type OpenRouterModelInputModalitiesByName = {
   [_Z_AI_GLM_FLASH_LATEST.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [_Z_AI_GLM_FLASH_LATEST_TEE.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [_Z_AI_GLM_LATEST.id]: ReadonlyArray<'text' | 'image' | 'video'>
+  [_Z_AI_GLM_LATEST_FREE.id]: ReadonlyArray<'text'>
   [AION_LABS_AION_2_0.id]: ReadonlyArray<'text'>
   [AION_LABS_AION_3_0.id]: ReadonlyArray<'text'>
   [AION_LABS_AION_3_0_MINI.id]: ReadonlyArray<'text'>
@@ -20489,6 +20872,8 @@ export type OpenRouterModelInputModalitiesByName = {
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017.id]: ReadonlyArray<'text' | 'image'>
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH.id]: ReadonlyArray<'text' | 'image'>
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE.id]: ReadonlyArray<'text' | 'image'>
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.id]: ReadonlyArray<'text' | 'image'>
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH.id]: ReadonlyArray<'text' | 'image'>
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.id]: ReadonlyArray<'text' | 'image'>
   [ELORIAN_GLIMPSE.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [FIREWORKS_EMBER_1.id]: ReadonlyArray<'text' | 'image'>
@@ -20600,16 +20985,17 @@ export type OpenRouterModelInputModalitiesByName = {
   [GOOGLE_GEMMA_4_31B_IT_TEE.id]: ReadonlyArray<'image' | 'text' | 'video'>
   [GOOGLE_LYRIA_3_CLIP_PREVIEW.id]: ReadonlyArray<'text' | 'image'>
   [GOOGLE_LYRIA_3_PRO_PREVIEW.id]: ReadonlyArray<'text' | 'image'>
+  [GOOGLE_LYRIA_4.id]: ReadonlyArray<'text' | 'audio'>
   [GRYPHE_MYTHOMAX_L2_13B.id]: ReadonlyArray<'text'>
   [IBM_GRANITE_GRANITE_4_2_8B.id]: ReadonlyArray<'text'>
   [INCLUSIONAI_LING_3_0_FLASH.id]: ReadonlyArray<'text'>
-  [INCLUSIONAI_LING_3_0_FLASH_VL.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [INCLUSIONAI_LING_3_1_FLASH.id]: ReadonlyArray<'text'>
   [INCLUSIONAI_LING_3_2_AIR.id]: ReadonlyArray<'text' | 'image'>
   [INCLUSIONAI_LING_3_2_FLASH.id]: ReadonlyArray<'text' | 'image'>
   [INCLUSIONAI_LINGSANTE_3_1_AIR_VL.id]: ReadonlyArray<'text' | 'image'>
   [INFERENCE_NET_SCHEMATRON_V2_SMALL.id]: ReadonlyArray<'text'>
   [INFERENCE_NET_SCHEMATRON_V2_TURBO.id]: ReadonlyArray<'text'>
+  [JUICE_JUICE_1.id]: ReadonlyArray<'text' | 'image'>
   [KT_MIDM_K_3_0_PRO.id]: ReadonlyArray<'text'>
   [LIQUID_LFM_2_5_24B_A2B.id]: ReadonlyArray<'text'>
   [LIQUID_LFM_3_1_7B.id]: ReadonlyArray<'text'>
@@ -20878,6 +21264,7 @@ export type OpenRouterModelInputModalitiesByName = {
   [QWEN_QWEN3_8_27B_BATCH.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [QWEN_QWEN3_8_27B_TEE.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [QWEN_QWEN3_8_FLASH.id]: ReadonlyArray<'text' | 'image' | 'video'>
+  [QWEN_QWEN3_8_FLASH_NEXT.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [QWEN_QWEN3_8_MAX_0902.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [QWEN_QWEN3_8_MAX_0902_BATCH.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [QWEN_QWEN3_8_MAX_PRIME.id]: ReadonlyArray<'text' | 'image' | 'video'>
@@ -20902,6 +21289,7 @@ export type OpenRouterModelInputModalitiesByName = {
   [SAO10K_L3_LUNARIS_8B.id]: ReadonlyArray<'text'>
   [SCALEDOWN_EXTRACT.id]: ReadonlyArray<'text' | 'image' | 'document'>
   [SCALEDOWN_SUMMARIZE.id]: ReadonlyArray<'text' | 'image' | 'document'>
+  [SCALEDOWN_TOOLCALL_FAST_FREE.id]: ReadonlyArray<'text'>
   [SCALEDOWN_TOOLCALL_FREE.id]: ReadonlyArray<'text'>
   [STEPFUN_STEP_3_7_FLASH.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [STEPFUN_STEP_5.id]: ReadonlyArray<'text' | 'image' | 'video'>
@@ -20965,6 +21353,7 @@ export type OpenRouterModelInputModalitiesByName = {
   [Z_AI_GLM_5_3_FLASHX_LEGAL.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [Z_AI_GLM_5_3_PRIME.id]: ReadonlyArray<'text'>
   [Z_AI_GLM_5_3_BATCH.id]: ReadonlyArray<'text'>
+  [Z_AI_GLM_5_3_FREE.id]: ReadonlyArray<'text'>
   [Z_AI_GLM_5_4.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [Z_AI_GLM_5V_TURBO.id]: ReadonlyArray<'image' | 'text' | 'video'>
   'openrouter/auto': ReadonlyArray<
@@ -20998,6 +21387,7 @@ export const OPENROUTER_CHAT_MODELS = [
   _Z_AI_GLM_FLASH_LATEST.id,
   _Z_AI_GLM_FLASH_LATEST_TEE.id,
   _Z_AI_GLM_LATEST.id,
+  _Z_AI_GLM_LATEST_FREE.id,
   AION_LABS_AION_2_0.id,
   AION_LABS_AION_3_0.id,
   AION_LABS_AION_3_0_MINI.id,
@@ -21073,6 +21463,8 @@ export const OPENROUTER_CHAT_MODELS = [
   DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017.id,
   DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH.id,
   DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE.id,
+  DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.id,
+  DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH.id,
   DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.id,
   ELORIAN_GLIMPSE.id,
   FIREWORKS_EMBER_1.id,
@@ -21129,13 +21521,13 @@ export const OPENROUTER_CHAT_MODELS = [
   GRYPHE_MYTHOMAX_L2_13B.id,
   IBM_GRANITE_GRANITE_4_2_8B.id,
   INCLUSIONAI_LING_3_0_FLASH.id,
-  INCLUSIONAI_LING_3_0_FLASH_VL.id,
   INCLUSIONAI_LING_3_1_FLASH.id,
   INCLUSIONAI_LING_3_2_AIR.id,
   INCLUSIONAI_LING_3_2_FLASH.id,
   INCLUSIONAI_LINGSANTE_3_1_AIR_VL.id,
   INFERENCE_NET_SCHEMATRON_V2_SMALL.id,
   INFERENCE_NET_SCHEMATRON_V2_TURBO.id,
+  JUICE_JUICE_1.id,
   KT_MIDM_K_3_0_PRO.id,
   LIQUID_LFM_2_5_24B_A2B.id,
   LIQUID_LFM_3_1_7B.id,
@@ -21348,6 +21740,7 @@ export const OPENROUTER_CHAT_MODELS = [
   QWEN_QWEN3_8_27B_BATCH.id,
   QWEN_QWEN3_8_27B_TEE.id,
   QWEN_QWEN3_8_FLASH.id,
+  QWEN_QWEN3_8_FLASH_NEXT.id,
   QWEN_QWEN3_8_MAX_0902.id,
   QWEN_QWEN3_8_MAX_0902_BATCH.id,
   QWEN_QWEN3_8_MAX_PRIME.id,
@@ -21370,6 +21763,7 @@ export const OPENROUTER_CHAT_MODELS = [
   SAO10K_L3_LUNARIS_8B.id,
   SCALEDOWN_EXTRACT.id,
   SCALEDOWN_SUMMARIZE.id,
+  SCALEDOWN_TOOLCALL_FAST_FREE.id,
   SCALEDOWN_TOOLCALL_FREE.id,
   STEPFUN_STEP_3_7_FLASH.id,
   STEPFUN_STEP_5.id,
@@ -21425,6 +21819,7 @@ export const OPENROUTER_CHAT_MODELS = [
   Z_AI_GLM_5_3_FLASHX_LEGAL.id,
   Z_AI_GLM_5_3_PRIME.id,
   Z_AI_GLM_5_3_BATCH.id,
+  Z_AI_GLM_5_3_FREE.id,
   Z_AI_GLM_5_4.id,
   Z_AI_GLM_5V_TURBO.id,
   'openrouter/auto',
@@ -21474,6 +21869,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [_Z_AI_GLM_FLASH_LATEST.id]: _Z_AI_GLM_FLASH_LATEST.supports.input,
   [_Z_AI_GLM_FLASH_LATEST_TEE.id]: _Z_AI_GLM_FLASH_LATEST_TEE.supports.input,
   [_Z_AI_GLM_LATEST.id]: _Z_AI_GLM_LATEST.supports.input,
+  [_Z_AI_GLM_LATEST_FREE.id]: _Z_AI_GLM_LATEST_FREE.supports.input,
   [AION_LABS_AION_2_0.id]: AION_LABS_AION_2_0.supports.input,
   [AION_LABS_AION_3_0.id]: AION_LABS_AION_3_0.supports.input,
   [AION_LABS_AION_3_0_MINI.id]: AION_LABS_AION_3_0_MINI.supports.input,
@@ -21582,6 +21978,10 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH.supports.input,
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE.id]:
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE.supports.input,
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.id]:
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.supports.input,
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH.id]:
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH.supports.input,
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.id]:
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.supports.input,
   [ELORIAN_GLIMPSE.id]: ELORIAN_GLIMPSE.supports.input,
@@ -21669,8 +22069,6 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [GRYPHE_MYTHOMAX_L2_13B.id]: GRYPHE_MYTHOMAX_L2_13B.supports.input,
   [IBM_GRANITE_GRANITE_4_2_8B.id]: IBM_GRANITE_GRANITE_4_2_8B.supports.input,
   [INCLUSIONAI_LING_3_0_FLASH.id]: INCLUSIONAI_LING_3_0_FLASH.supports.input,
-  [INCLUSIONAI_LING_3_0_FLASH_VL.id]:
-    INCLUSIONAI_LING_3_0_FLASH_VL.supports.input,
   [INCLUSIONAI_LING_3_1_FLASH.id]: INCLUSIONAI_LING_3_1_FLASH.supports.input,
   [INCLUSIONAI_LING_3_2_AIR.id]: INCLUSIONAI_LING_3_2_AIR.supports.input,
   [INCLUSIONAI_LING_3_2_FLASH.id]: INCLUSIONAI_LING_3_2_FLASH.supports.input,
@@ -21680,6 +22078,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
     INFERENCE_NET_SCHEMATRON_V2_SMALL.supports.input,
   [INFERENCE_NET_SCHEMATRON_V2_TURBO.id]:
     INFERENCE_NET_SCHEMATRON_V2_TURBO.supports.input,
+  [JUICE_JUICE_1.id]: JUICE_JUICE_1.supports.input,
   [KT_MIDM_K_3_0_PRO.id]: KT_MIDM_K_3_0_PRO.supports.input,
   [LIQUID_LFM_2_5_24B_A2B.id]: LIQUID_LFM_2_5_24B_A2B.supports.input,
   [LIQUID_LFM_3_1_7B.id]: LIQUID_LFM_3_1_7B.supports.input,
@@ -21944,6 +22343,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [QWEN_QWEN3_8_27B_BATCH.id]: QWEN_QWEN3_8_27B_BATCH.supports.input,
   [QWEN_QWEN3_8_27B_TEE.id]: QWEN_QWEN3_8_27B_TEE.supports.input,
   [QWEN_QWEN3_8_FLASH.id]: QWEN_QWEN3_8_FLASH.supports.input,
+  [QWEN_QWEN3_8_FLASH_NEXT.id]: QWEN_QWEN3_8_FLASH_NEXT.supports.input,
   [QWEN_QWEN3_8_MAX_0902.id]: QWEN_QWEN3_8_MAX_0902.supports.input,
   [QWEN_QWEN3_8_MAX_0902_BATCH.id]: QWEN_QWEN3_8_MAX_0902_BATCH.supports.input,
   [QWEN_QWEN3_8_MAX_PRIME.id]: QWEN_QWEN3_8_MAX_PRIME.supports.input,
@@ -21968,6 +22368,8 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [SAO10K_L3_LUNARIS_8B.id]: SAO10K_L3_LUNARIS_8B.supports.input,
   [SCALEDOWN_EXTRACT.id]: SCALEDOWN_EXTRACT.supports.input,
   [SCALEDOWN_SUMMARIZE.id]: SCALEDOWN_SUMMARIZE.supports.input,
+  [SCALEDOWN_TOOLCALL_FAST_FREE.id]:
+    SCALEDOWN_TOOLCALL_FAST_FREE.supports.input,
   [SCALEDOWN_TOOLCALL_FREE.id]: SCALEDOWN_TOOLCALL_FREE.supports.input,
   [STEPFUN_STEP_3_7_FLASH.id]: STEPFUN_STEP_3_7_FLASH.supports.input,
   [STEPFUN_STEP_5.id]: STEPFUN_STEP_5.supports.input,
@@ -22031,6 +22433,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [Z_AI_GLM_5_3_FLASHX_LEGAL.id]: Z_AI_GLM_5_3_FLASHX_LEGAL.supports.input,
   [Z_AI_GLM_5_3_PRIME.id]: Z_AI_GLM_5_3_PRIME.supports.input,
   [Z_AI_GLM_5_3_BATCH.id]: Z_AI_GLM_5_3_BATCH.supports.input,
+  [Z_AI_GLM_5_3_FREE.id]: Z_AI_GLM_5_3_FREE.supports.input,
   [Z_AI_GLM_5_4.id]: Z_AI_GLM_5_4.supports.input,
   [Z_AI_GLM_5V_TURBO.id]: Z_AI_GLM_5V_TURBO.supports.input,
   'openrouter/auto': ['text', 'image', 'audio', 'video', 'document'],
@@ -22042,9 +22445,8 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
 //
 // Each model's `reasoning` field holds its data for `chat({ reasoning })`:
 // the levels it has, with the provider value for each, and whether it takes
-// a thinking token budget. The data comes from models.dev. The generator
-// that writes it comes with the model catalog later. Until then,
-// scripts/convert-openrouter-models.ts keeps the entries of the current file.
+// a thinking token budget. The converter keeps existing shapes and uses the
+// OpenRouter catalog to fill in missing effort-based shapes.
 
 const OPENROUTER_REASONING = {
   [_ANTHROPIC_CLAUDE_FABLE_LATEST.id]: _ANTHROPIC_CLAUDE_FABLE_LATEST.reasoning,
@@ -22054,12 +22456,18 @@ const OPENROUTER_REASONING = {
     _ANTHROPIC_CLAUDE_SONNET_LATEST.reasoning,
   [_DEEPSEEK_DEEPSEEK_FLASH_LATEST.id]:
     _DEEPSEEK_DEEPSEEK_FLASH_LATEST.reasoning,
+  [_DEEPSEEK_DEEPSEEK_FLASH_LATEST_TEE.id]:
+    _DEEPSEEK_DEEPSEEK_FLASH_LATEST_TEE.reasoning,
   [_DEEPSEEK_DEEPSEEK_PRO_LATEST.id]: _DEEPSEEK_DEEPSEEK_PRO_LATEST.reasoning,
   [_DEEPSEEK_DEEPSEEK_V4_FLASH_LATEST.id]:
     _DEEPSEEK_DEEPSEEK_V4_FLASH_LATEST.reasoning,
+  [_GOOGLE_GEMINI_CARBON_LATEST.id]: _GOOGLE_GEMINI_CARBON_LATEST.reasoning,
   [_GOOGLE_GEMINI_FLASH_LATEST.id]: _GOOGLE_GEMINI_FLASH_LATEST.reasoning,
+  [_GOOGLE_GEMINI_HYDROGEN_LATEST.id]: _GOOGLE_GEMINI_HYDROGEN_LATEST.reasoning,
+  [_GOOGLE_GEMINI_NEON_LATEST.id]: _GOOGLE_GEMINI_NEON_LATEST.reasoning,
   [_GOOGLE_GEMINI_PRO_LATEST.id]: _GOOGLE_GEMINI_PRO_LATEST.reasoning,
   [_MOONSHOTAI_KIMI_LATEST.id]: _MOONSHOTAI_KIMI_LATEST.reasoning,
+  [_MOONSHOTAI_KIMI_PRO_LATEST.id]: _MOONSHOTAI_KIMI_PRO_LATEST.reasoning,
   [_OPENAI_GPT_ASTRA_LATEST.id]: _OPENAI_GPT_ASTRA_LATEST.reasoning,
   [_OPENAI_GPT_LUNA_LATEST.id]: _OPENAI_GPT_LUNA_LATEST.reasoning,
   [_OPENAI_GPT_MINI_LATEST.id]: _OPENAI_GPT_MINI_LATEST.reasoning,
@@ -22067,7 +22475,9 @@ const OPENROUTER_REASONING = {
   [_OPENAI_GPT_TERRA_LATEST.id]: _OPENAI_GPT_TERRA_LATEST.reasoning,
   [_X_AI_GROK_LATEST.id]: _X_AI_GROK_LATEST.reasoning,
   [_Z_AI_GLM_FLASH_LATEST.id]: _Z_AI_GLM_FLASH_LATEST.reasoning,
+  [_Z_AI_GLM_FLASH_LATEST_TEE.id]: _Z_AI_GLM_FLASH_LATEST_TEE.reasoning,
   [_Z_AI_GLM_LATEST.id]: _Z_AI_GLM_LATEST.reasoning,
+  [_Z_AI_GLM_LATEST_FREE.id]: _Z_AI_GLM_LATEST_FREE.reasoning,
   [AION_LABS_AION_2_0.id]: AION_LABS_AION_2_0.reasoning,
   [AION_LABS_AION_3_0.id]: AION_LABS_AION_3_0.reasoning,
   [AION_LABS_AION_3_0_MINI.id]: AION_LABS_AION_3_0_MINI.reasoning,
@@ -22079,9 +22489,18 @@ const OPENROUTER_REASONING = {
   [ANTHROPIC_CLAUDE_FABLE_5_1.id]: ANTHROPIC_CLAUDE_FABLE_5_1.reasoning,
   [ANTHROPIC_CLAUDE_FABLE_5_1_BATCH.id]:
     ANTHROPIC_CLAUDE_FABLE_5_1_BATCH.reasoning,
+  [ANTHROPIC_CLAUDE_FABLE_5_2.id]: ANTHROPIC_CLAUDE_FABLE_5_2.reasoning,
+  [ANTHROPIC_CLAUDE_FABLE_5_2_BATCH.id]:
+    ANTHROPIC_CLAUDE_FABLE_5_2_BATCH.reasoning,
   [ANTHROPIC_CLAUDE_HAIKU_4_5.id]: ANTHROPIC_CLAUDE_HAIKU_4_5.reasoning,
   [ANTHROPIC_CLAUDE_HAIKU_4_5_BATCH.id]:
     ANTHROPIC_CLAUDE_HAIKU_4_5_BATCH.reasoning,
+  [ANTHROPIC_CLAUDE_HAIKU_5_5.id]: ANTHROPIC_CLAUDE_HAIKU_5_5.reasoning,
+  [ANTHROPIC_CLAUDE_HAIKU_5_5_BATCH.id]:
+    ANTHROPIC_CLAUDE_HAIKU_5_5_BATCH.reasoning,
+  [ANTHROPIC_CLAUDE_MYTHOS_5.id]: ANTHROPIC_CLAUDE_MYTHOS_5.reasoning,
+  [ANTHROPIC_CLAUDE_MYTHOS_5_1.id]: ANTHROPIC_CLAUDE_MYTHOS_5_1.reasoning,
+  [ANTHROPIC_CLAUDE_MYTHOS_5_2.id]: ANTHROPIC_CLAUDE_MYTHOS_5_2.reasoning,
   [ANTHROPIC_CLAUDE_OPUS_4_1.id]: ANTHROPIC_CLAUDE_OPUS_4_1.reasoning,
   [ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.id]:
     ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.reasoning,
@@ -22112,6 +22531,8 @@ const OPENROUTER_REASONING = {
   [ANTHROPIC_CLAUDE_SONNET_5_5.id]: ANTHROPIC_CLAUDE_SONNET_5_5.reasoning,
   [ANTHROPIC_CLAUDE_SONNET_5_5_BATCH.id]:
     ANTHROPIC_CLAUDE_SONNET_5_5_BATCH.reasoning,
+  [BAIDU_ERNIE_5_5_FLASH_PREVIEW.id]: BAIDU_ERNIE_5_5_FLASH_PREVIEW.reasoning,
+  [BAIDU_ERNIE_LIGHT_DT_1_0_INTL.id]: BAIDU_ERNIE_LIGHT_DT_1_0_INTL.reasoning,
   [BYTEDANCE_SEED_SEED_2_1_TURBO.id]: BYTEDANCE_SEED_SEED_2_1_TURBO.reasoning,
   [BYTEDANCE_SEED_SEED_2_0_LITE.id]: BYTEDANCE_SEED_SEED_2_0_LITE.reasoning,
   [BYTEDANCE_SEED_SEED_2_0_MINI.id]: BYTEDANCE_SEED_SEED_2_0_MINI.reasoning,
@@ -22125,11 +22546,23 @@ const OPENROUTER_REASONING = {
   [DEEPSEEK_DEEPSEEK_V4_FLASH.id]: DEEPSEEK_DEEPSEEK_V4_FLASH.reasoning,
   [DEEPSEEK_DEEPSEEK_V4_FLASH_0731.id]:
     DEEPSEEK_DEEPSEEK_V4_FLASH_0731.reasoning,
+  [DEEPSEEK_DEEPSEEK_V4_FLASH_0731_BATCH.id]:
+    DEEPSEEK_DEEPSEEK_V4_FLASH_0731_BATCH.reasoning,
   [DEEPSEEK_DEEPSEEK_V4_FLASH_VISION_EXP.id]:
     DEEPSEEK_DEEPSEEK_V4_FLASH_VISION_EXP.reasoning,
   [DEEPSEEK_DEEPSEEK_V4_PRO.id]: DEEPSEEK_DEEPSEEK_V4_PRO.reasoning,
   [DEEPSEEK_DEEPSEEK_V4_PRO_0813.id]: DEEPSEEK_DEEPSEEK_V4_PRO_0813.reasoning,
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH.id]: DEEPSEEK_DEEPSEEK_V4_1_FLASH.reasoning,
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017.id]:
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017.reasoning,
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH.id]:
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH.reasoning,
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE.id]:
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE.reasoning,
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.id]:
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.reasoning,
+  [DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH.id]:
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH.reasoning,
   [DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.id]:
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.reasoning,
   [FIREWORKS_EMBER_1.id]: FIREWORKS_EMBER_1.reasoning,
@@ -22147,6 +22580,8 @@ const OPENROUTER_REASONING = {
   [GOOGLE_GEMINI_3_1_FLASH_LITE.id]: GOOGLE_GEMINI_3_1_FLASH_LITE.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.reasoning,
+  [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.id]:
+    GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.id]:
@@ -22167,14 +22602,30 @@ const OPENROUTER_REASONING = {
   [GOOGLE_GEMINI_3_7_FLASH_BATCH.id]: GOOGLE_GEMINI_3_7_FLASH_BATCH.reasoning,
   [GOOGLE_GEMINI_3_8_FLASH.id]: GOOGLE_GEMINI_3_8_FLASH.reasoning,
   [GOOGLE_GEMINI_3_8_FLASH_BATCH.id]: GOOGLE_GEMINI_3_8_FLASH_BATCH.reasoning,
+  [GOOGLE_GEMINI_4_ARGON.id]: GOOGLE_GEMINI_4_ARGON.reasoning,
+  [GOOGLE_GEMINI_4_ARGON_BATCH.id]: GOOGLE_GEMINI_4_ARGON_BATCH.reasoning,
+  [GOOGLE_GEMINI_4_CARBON.id]: GOOGLE_GEMINI_4_CARBON.reasoning,
+  [GOOGLE_GEMINI_4_CARBON_BATCH.id]: GOOGLE_GEMINI_4_CARBON_BATCH.reasoning,
+  [GOOGLE_GEMINI_4_HYDROGEN.id]: GOOGLE_GEMINI_4_HYDROGEN.reasoning,
+  [GOOGLE_GEMINI_4_HYDROGEN_BATCH.id]: GOOGLE_GEMINI_4_HYDROGEN_BATCH.reasoning,
+  [GOOGLE_GEMINI_4_NEON.id]: GOOGLE_GEMINI_4_NEON.reasoning,
+  [GOOGLE_GEMINI_4_NEON_BATCH.id]: GOOGLE_GEMINI_4_NEON_BATCH.reasoning,
+  [GOOGLE_GEMINI_NANO_BANANA_2_1.id]: GOOGLE_GEMINI_NANO_BANANA_2_1.reasoning,
+  [GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.id]:
+    GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.reasoning,
+  [GOOGLE_GEMINI_NANO_BANANA_3.id]: GOOGLE_GEMINI_NANO_BANANA_3.reasoning,
+  [GOOGLE_GEMINI_OMNI_1_1_FLASH.id]: GOOGLE_GEMINI_OMNI_1_1_FLASH.reasoning,
+  [GOOGLE_GEMINI_OMNI_1_2_FLASH.id]: GOOGLE_GEMINI_OMNI_1_2_FLASH.reasoning,
   [GOOGLE_GEMMA_4_26B_A4B_IT.id]: GOOGLE_GEMMA_4_26B_A4B_IT.reasoning,
   [GOOGLE_GEMMA_4_26B_A4B_IT_FREE.id]: GOOGLE_GEMMA_4_26B_A4B_IT_FREE.reasoning,
   [GOOGLE_GEMMA_4_31B_IT.id]: GOOGLE_GEMMA_4_31B_IT.reasoning,
   [GOOGLE_GEMMA_4_31B_IT_FREE.id]: GOOGLE_GEMMA_4_31B_IT_FREE.reasoning,
   [IBM_GRANITE_GRANITE_4_2_8B.id]: IBM_GRANITE_GRANITE_4_2_8B.reasoning,
   [INCLUSIONAI_LING_3_0_FLASH.id]: INCLUSIONAI_LING_3_0_FLASH.reasoning,
-  [INCLUSIONAI_LING_3_0_FLASH_VL.id]: INCLUSIONAI_LING_3_0_FLASH_VL.reasoning,
+  [META_MUSE_EMBER.id]: META_MUSE_EMBER.reasoning,
+  [META_MUSE_EMBER_1_1_FREE.id]: META_MUSE_EMBER_1_1_FREE.reasoning,
   [META_MUSE_GLIMMER_30B.id]: META_MUSE_GLIMMER_30B.reasoning,
+  [META_MUSE_GLIMMER_30B_BATCH.id]: META_MUSE_GLIMMER_30B_BATCH.reasoning,
   [META_MUSE_SPARK_1_1.id]: META_MUSE_SPARK_1_1.reasoning,
   [META_MUSE_SPARK_1_2.id]: META_MUSE_SPARK_1_2.reasoning,
   [META_MUSE_SPARK_1_2_CONTRIBUTOR.id]:
@@ -22182,18 +22633,27 @@ const OPENROUTER_REASONING = {
   [META_MUSE_SPARK_1_3.id]: META_MUSE_SPARK_1_3.reasoning,
   [META_MUSE_SPARK_1_3_CONTRIBUTOR.id]:
     META_MUSE_SPARK_1_3_CONTRIBUTOR.reasoning,
+  [META_MUSE_SPARK_OPEN.id]: META_MUSE_SPARK_OPEN.reasoning,
+  [META_MUSE_WONDER.id]: META_MUSE_WONDER.reasoning,
   [MINIMAX_MINIMAX_M2_5.id]: MINIMAX_MINIMAX_M2_5.reasoning,
   [MINIMAX_MINIMAX_M2_7.id]: MINIMAX_MINIMAX_M2_7.reasoning,
   [MINIMAX_MINIMAX_M3.id]: MINIMAX_MINIMAX_M3.reasoning,
+  [MINIMAX_MINIMAX_M3_1_FLASH.id]: MINIMAX_MINIMAX_M3_1_FLASH.reasoning,
+  [MINIMAX_MINIMAX_M4.id]: MINIMAX_MINIMAX_M4.reasoning,
+  [MISTRALAI_MISTRAL_LARGE_4_0.id]: MISTRALAI_MISTRAL_LARGE_4_0.reasoning,
   [MISTRALAI_MISTRAL_MEDIUM_3_5.id]: MISTRALAI_MISTRAL_MEDIUM_3_5.reasoning,
   [MISTRALAI_MISTRAL_MEDIUM_3_5_BATCH.id]:
     MISTRALAI_MISTRAL_MEDIUM_3_5_BATCH.reasoning,
   [MISTRALAI_MISTRAL_SMALL_2603.id]: MISTRALAI_MISTRAL_SMALL_2603.reasoning,
+  [MISTRALAI_MISTRAL_SMALL_2603_BATCH.id]:
+    MISTRALAI_MISTRAL_SMALL_2603_BATCH.reasoning,
   [MOONSHOTAI_KIMI_K2_5.id]: MOONSHOTAI_KIMI_K2_5.reasoning,
   [MOONSHOTAI_KIMI_K2_6.id]: MOONSHOTAI_KIMI_K2_6.reasoning,
   [MOONSHOTAI_KIMI_K2_7_CODE.id]: MOONSHOTAI_KIMI_K2_7_CODE.reasoning,
   [MOONSHOTAI_KIMI_K3.id]: MOONSHOTAI_KIMI_K3.reasoning,
   [MOONSHOTAI_KIMI_K3_BATCH.id]: MOONSHOTAI_KIMI_K3_BATCH.reasoning,
+  [MOONSHOTAI_KIMI_K3_1_PRO.id]: MOONSHOTAI_KIMI_K3_1_PRO.reasoning,
+  [MOONSHOTAI_KIMI_K3_1_PRO_BATCH.id]: MOONSHOTAI_KIMI_K3_1_PRO_BATCH.reasoning,
   [NOUSRESEARCH_HERMES_4_405B.id]: NOUSRESEARCH_HERMES_4_405B.reasoning,
   [NVIDIA_NEMOTRON_3_NANO_30B_A3B.id]: NVIDIA_NEMOTRON_3_NANO_30B_A3B.reasoning,
   [NVIDIA_NEMOTRON_3_NANO_OMNI_30B_A3B_REASONING_FREE.id]:
@@ -22234,6 +22694,7 @@ const OPENROUTER_REASONING = {
   [OPENAI_GPT_5_5_PRO.id]: OPENAI_GPT_5_5_PRO.reasoning,
   [OPENAI_GPT_5_5_PRO_BATCH.id]: OPENAI_GPT_5_5_PRO_BATCH.reasoning,
   [OPENAI_GPT_5_5_BATCH.id]: OPENAI_GPT_5_5_BATCH.reasoning,
+  [OPENAI_GPT_5_6_CYBER.id]: OPENAI_GPT_5_6_CYBER.reasoning,
   [OPENAI_GPT_5_6_LUNA.id]: OPENAI_GPT_5_6_LUNA.reasoning,
   [OPENAI_GPT_5_6_LUNA_PRO.id]: OPENAI_GPT_5_6_LUNA_PRO.reasoning,
   [OPENAI_GPT_5_6_LUNA_PRO_BATCH.id]: OPENAI_GPT_5_6_LUNA_PRO_BATCH.reasoning,
@@ -22260,11 +22721,28 @@ const OPENROUTER_REASONING = {
   [OPENAI_GPT_6_SOL_BATCH.id]: OPENAI_GPT_6_SOL_BATCH.reasoning,
   [OPENAI_GPT_6_1_SOL.id]: OPENAI_GPT_6_1_SOL.reasoning,
   [OPENAI_GPT_6_1_SOL_PRO.id]: OPENAI_GPT_6_1_SOL_PRO.reasoning,
+  [OPENAI_GPT_6_1_SOL_PRO_BATCH.id]: OPENAI_GPT_6_1_SOL_PRO_BATCH.reasoning,
+  [OPENAI_GPT_6_1_SOL_BATCH.id]: OPENAI_GPT_6_1_SOL_BATCH.reasoning,
+  [OPENAI_GPT_6_1_TERRA.id]: OPENAI_GPT_6_1_TERRA.reasoning,
+  [OPENAI_GPT_6_1_TERRA_PRO.id]: OPENAI_GPT_6_1_TERRA_PRO.reasoning,
+  [OPENAI_GPT_6_1_TERRA_PRO_BATCH.id]: OPENAI_GPT_6_1_TERRA_PRO_BATCH.reasoning,
+  [OPENAI_GPT_6_1_TERRA_BATCH.id]: OPENAI_GPT_6_1_TERRA_BATCH.reasoning,
+  [OPENAI_GPT_6_2_ASTRA.id]: OPENAI_GPT_6_2_ASTRA.reasoning,
+  [OPENAI_GPT_6_2_ASTRA_PRO.id]: OPENAI_GPT_6_2_ASTRA_PRO.reasoning,
+  [OPENAI_GPT_6_2_ASTRA_PRO_BATCH.id]: OPENAI_GPT_6_2_ASTRA_PRO_BATCH.reasoning,
+  [OPENAI_GPT_6_2_ASTRA_BATCH.id]: OPENAI_GPT_6_2_ASTRA_BATCH.reasoning,
+  [OPENAI_GPT_6_2_SOL.id]: OPENAI_GPT_6_2_SOL.reasoning,
+  [OPENAI_GPT_6_2_SOL_PRO.id]: OPENAI_GPT_6_2_SOL_PRO.reasoning,
+  [OPENAI_GPT_6_2_SOL_PRO_BATCH.id]: OPENAI_GPT_6_2_SOL_PRO_BATCH.reasoning,
+  [OPENAI_GPT_6_2_SOL_BATCH.id]: OPENAI_GPT_6_2_SOL_BATCH.reasoning,
+  [OPENAI_GPT_6_3_ASTRA.id]: OPENAI_GPT_6_3_ASTRA.reasoning,
+  [OPENAI_GPT_6_3_ASTRA_BATCH.id]: OPENAI_GPT_6_3_ASTRA_BATCH.reasoning,
   [OPENAI_GPT_OSS_120B.id]: OPENAI_GPT_OSS_120B.reasoning,
   [OPENAI_GPT_OSS_120B_BATCH.id]: OPENAI_GPT_OSS_120B_BATCH.reasoning,
   [OPENAI_GPT_OSS_20B.id]: OPENAI_GPT_OSS_20B.reasoning,
   [OPENAI_GPT_OSS_20B_BATCH.id]: OPENAI_GPT_OSS_20B_BATCH.reasoning,
   [OPENAI_GPT_OSS_SAFEGUARD_20B.id]: OPENAI_GPT_OSS_SAFEGUARD_20B.reasoning,
+  [PARTICLE_AI_PARTICLE_1.id]: PARTICLE_AI_PARTICLE_1.reasoning,
   [PERCEPTRON_PERCEPTRON_MK1.id]: PERCEPTRON_PERCEPTRON_MK1.reasoning,
   [PERCEPTRON_PERCEPTRON_MK1_5.id]: PERCEPTRON_PERCEPTRON_MK1_5.reasoning,
   [PERPLEXITY_SONAR_DEEP_RESEARCH.id]: PERPLEXITY_SONAR_DEEP_RESEARCH.reasoning,
@@ -22291,18 +22769,39 @@ const OPENROUTER_REASONING = {
   [QWEN_QWEN3_7_PLUS.id]: QWEN_QWEN3_7_PLUS.reasoning,
   [QWEN_QWEN3_8_2_4T_A95B.id]: QWEN_QWEN3_8_2_4T_A95B.reasoning,
   [QWEN_QWEN3_8_27B.id]: QWEN_QWEN3_8_27B.reasoning,
+  [QWEN_QWEN3_8_27B_BATCH.id]: QWEN_QWEN3_8_27B_BATCH.reasoning,
+  [QWEN_QWEN3_8_27B_TEE.id]: QWEN_QWEN3_8_27B_TEE.reasoning,
   [QWEN_QWEN3_8_FLASH.id]: QWEN_QWEN3_8_FLASH.reasoning,
   [QWEN_QWEN3_8_MAX_0902.id]: QWEN_QWEN3_8_MAX_0902.reasoning,
+  [QWEN_QWEN3_8_MAX_0902_BATCH.id]: QWEN_QWEN3_8_MAX_0902_BATCH.reasoning,
   [QWEN_QWEN3_8_MAX_PRIME.id]: QWEN_QWEN3_8_MAX_PRIME.reasoning,
   [QWEN_QWEN3_8_OMNI_FLASH.id]: QWEN_QWEN3_8_OMNI_FLASH.reasoning,
+  [QWEN_QWEN4_35B_A3B.id]: QWEN_QWEN4_35B_A3B.reasoning,
+  [QWEN_QWEN4_35B_A3B_TEE.id]: QWEN_QWEN4_35B_A3B_TEE.reasoning,
+  [QWEN_QWEN4_MAX.id]: QWEN_QWEN4_MAX.reasoning,
+  [RADIXARK_DAISYROSE_27B.id]: RADIXARK_DAISYROSE_27B.reasoning,
+  [REFLECTION_BEAM_1_0_501B_A23B.id]: REFLECTION_BEAM_1_0_501B_A23B.reasoning,
   [REKAAI_REKA_FLASH_3.id]: REKAAI_REKA_FLASH_3.reasoning,
   [SAKANA_FUGU_MAX.id]: SAKANA_FUGU_MAX.reasoning,
   [SAKANA_FUGU_ULTRA.id]: SAKANA_FUGU_ULTRA.reasoning,
   [SAKANA_FUGU_ULTRA_V2.id]: SAKANA_FUGU_ULTRA_V2.reasoning,
   [SAKANA_SAKANA_NAMAZU.id]: SAKANA_SAKANA_NAMAZU.reasoning,
   [STEPFUN_STEP_3_7_FLASH.id]: STEPFUN_STEP_3_7_FLASH.reasoning,
+  [STEPFUN_STEP_5.id]: STEPFUN_STEP_5.reasoning,
+  [TENCENT_HY4.id]: TENCENT_HY4.reasoning,
   [THINKINGMACHINES_INKLING.id]: THINKINGMACHINES_INKLING.reasoning,
+  [THINKINGMACHINES_INKLING_2_MINI.id]:
+    THINKINGMACHINES_INKLING_2_MINI.reasoning,
+  [THINKINGMACHINES_INKLING_2_MINI_TEE.id]:
+    THINKINGMACHINES_INKLING_2_MINI_TEE.reasoning,
+  [THINKINGMACHINES_INKLING_2_SMALL.id]:
+    THINKINGMACHINES_INKLING_2_SMALL.reasoning,
   [THINKINGMACHINES_INKLING_SMALL.id]: THINKINGMACHINES_INKLING_SMALL.reasoning,
+  [THINKINGMACHINES_INKLING_SMALL_BATCH.id]:
+    THINKINGMACHINES_INKLING_SMALL_BATCH.reasoning,
+  [UPSTAGE_SOLAR_MINI_4_5.id]: UPSTAGE_SOLAR_MINI_4_5.reasoning,
+  [UPSTAGE_SOLAR_PRO_4_CONTRIBUTOR.id]:
+    UPSTAGE_SOLAR_PRO_4_CONTRIBUTOR.reasoning,
   [UPSTAGE_SOLAR_PRO4.id]: UPSTAGE_SOLAR_PRO4.reasoning,
   [X_AI_GROK_4_20.id]: X_AI_GROK_4_20.reasoning,
   [X_AI_GROK_4_20_MULTI_AGENT.id]: X_AI_GROK_4_20_MULTI_AGENT.reasoning,
@@ -22310,7 +22809,9 @@ const OPENROUTER_REASONING = {
   [X_AI_GROK_4_3_BATCH.id]: X_AI_GROK_4_3_BATCH.reasoning,
   [X_AI_GROK_4_5.id]: X_AI_GROK_4_5.reasoning,
   [X_AI_GROK_4_6.id]: X_AI_GROK_4_6.reasoning,
+  [X_AI_GROK_4_6_BATCH.id]: X_AI_GROK_4_6_BATCH.reasoning,
   [X_AI_GROK_4_7.id]: X_AI_GROK_4_7.reasoning,
+  [X_AI_GROK_4_7_BATCH.id]: X_AI_GROK_4_7_BATCH.reasoning,
   [XIAOMI_MIMO_V2_6_FLASH.id]: XIAOMI_MIMO_V2_6_FLASH.reasoning,
   [XIAOMI_MIMO_V2_6_PRO.id]: XIAOMI_MIMO_V2_6_PRO.reasoning,
   [XIAOMI_MIMO_V2_6_PRO_ULTRASPEED.id]:
@@ -22329,9 +22830,13 @@ const OPENROUTER_REASONING = {
   [Z_AI_GLM_5_3.id]: Z_AI_GLM_5_3.reasoning,
   [Z_AI_GLM_5_3_FLASH.id]: Z_AI_GLM_5_3_FLASH.reasoning,
   [Z_AI_GLM_5_3_FLASH_BATCH.id]: Z_AI_GLM_5_3_FLASH_BATCH.reasoning,
+  [Z_AI_GLM_5_3_FLASH_TEE.id]: Z_AI_GLM_5_3_FLASH_TEE.reasoning,
   [Z_AI_GLM_5_3_FLASHX.id]: Z_AI_GLM_5_3_FLASHX.reasoning,
+  [Z_AI_GLM_5_3_FLASHX_LEGAL.id]: Z_AI_GLM_5_3_FLASHX_LEGAL.reasoning,
   [Z_AI_GLM_5_3_PRIME.id]: Z_AI_GLM_5_3_PRIME.reasoning,
   [Z_AI_GLM_5_3_BATCH.id]: Z_AI_GLM_5_3_BATCH.reasoning,
+  [Z_AI_GLM_5_3_FREE.id]: Z_AI_GLM_5_3_FREE.reasoning,
+  [Z_AI_GLM_5_4.id]: Z_AI_GLM_5_4.reasoning,
   [Z_AI_GLM_5V_TURBO.id]: Z_AI_GLM_5V_TURBO.reasoning,
   'openrouter/auto': EFFORT_MINIMAL_TO_HIGH,
 }
@@ -22993,6 +23498,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     _Z_AI_GLM_FLASH_LATEST.id,
     _Z_AI_GLM_FLASH_LATEST_TEE.id,
     _Z_AI_GLM_LATEST.id,
+    _Z_AI_GLM_LATEST_FREE.id,
     AMAZON_ERGO_1_0.id,
     AMAZON_ERGO_1_0_TEE.id,
     ANTHROPIC_CLAUDE_FABLE_5.id,
@@ -23055,6 +23561,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017.id,
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH.id,
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE.id,
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214.id,
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.id,
     ELORIAN_GLIMPSE.id,
     FIREWORKS_EMBER_1.id,
@@ -23097,7 +23604,6 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     GOOGLE_GEMMA_4_31B_IT_TEE.id,
     IBM_GRANITE_GRANITE_4_2_8B.id,
     INCLUSIONAI_LING_3_0_FLASH.id,
-    INCLUSIONAI_LING_3_0_FLASH_VL.id,
     INCLUSIONAI_LING_3_1_FLASH.id,
     INCLUSIONAI_LING_3_2_FLASH.id,
     INCLUSIONAI_LINGSANTE_3_1_AIR_VL.id,
@@ -23318,6 +23824,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     X_AI_GROK_4_7.id,
     X_AI_GROK_4_7_BATCH.id,
     XIAOMI_MIMO_V2_6_FLASH.id,
+    XIAOMI_MIMO_V2_6_FLASH_MOPD.id,
     XIAOMI_MIMO_V2_6_PRO.id,
     XIAOMI_MIMO_V2_6_PRO_ULTRASPEED.id,
     Z_AI_GLM_4_6.id,
@@ -23334,6 +23841,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     Z_AI_GLM_5_3_FLASHX.id,
     Z_AI_GLM_5_3_FLASHX_LEGAL.id,
     Z_AI_GLM_5_3_BATCH.id,
+    Z_AI_GLM_5_3_FREE.id,
     Z_AI_GLM_5_4.id,
   ])
 
