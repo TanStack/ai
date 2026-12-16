@@ -162,7 +162,9 @@ function doneActions(body: {
       ? []
       : message.content
           .filter((block) => block.type === 'tool_use')
-          .map((block) => (block.name === 'left_click' ? 'click' : block.name)),
+          .map((block) =>
+            block.name === 'left_click' ? 'click' : (block.name ?? ''),
+          ),
   )
 }
 
@@ -206,14 +208,14 @@ function anthropicCall(action: Action, index: number, id: string) {
 
 /**
  * A repeatable model endpoint: OpenAI Responses for `single` and `actions`,
- * Anthropic Messages for `calls`. `calls` gets the time of each call.
+ * Anthropic Messages for `calls`. `reasoningCalls` gets the time of each call.
  */
 export function scriptedModel(
   page: Page,
   task: Task,
   modelMs: number,
   plan: Plan,
-  calls: Array<number> = [],
+  reasoningCalls: Array<number> = [],
 ): typeof fetch {
   let turn = 0
   const next = script(page, task, plan !== 'single')
@@ -226,7 +228,7 @@ export function scriptedModel(
     const done = doneActions(body)
     if (plan === 'calls') {
       const actions = await next(done, lastAnthropicImage(body.messages))
-      calls.push(performance.now() - start)
+      reasoningCalls.push(performance.now() - start)
       const calls = (actions ?? []).flatMap((action, index) =>
         anthropicCall(action, index, `toolu_${id}_${index}`),
       )
@@ -240,7 +242,7 @@ export function scriptedModel(
       })
     }
     const actions = await next(done, body.input.at(-1)?.output?.image_url)
-    calls.push(performance.now() - start)
+    reasoningCalls.push(performance.now() - start)
     const output = actions
       ? {
           type: 'computer_call',
