@@ -139,7 +139,8 @@ function createFactory(options: FactoryOptions = {}) {
 }
 
 interface SetupOptions {
-  screenshotDelay?: number
+  screenshotDelay?: number | { quietMs: number; maxMs: number; pollMs: number }
+  guardScreenshots?: boolean
   idleTimeout?: number | false
   actionResolver?: ActionResolver
   maxResolvedTurns?: number
@@ -155,6 +156,7 @@ function setupWith(
   const computer = createComputerUse({
     driver,
     screenshotDelay: options.screenshotDelay ?? 0,
+    guardScreenshots: options.guardScreenshots,
     idleTimeout: options.idleTimeout,
     actionResolver: options.actionResolver,
     maxResolvedTurns: options.maxResolvedTurns,
@@ -406,6 +408,55 @@ describe('createComputerUse tool', () => {
       'X=7,Y=9',
     )
     expect(computer.calls).toEqual([])
+  })
+
+  it('waits for a changed frame to settle and bounds an idle wait', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const frame = new Uint8Array([1])
+    const { driver } = createDriver()
+    driver.screenshot = async () => frame.slice()
+    const computer = setupWith(driver, {
+      screenshotDelay: { quietMs: 10, pollMs: 5, maxMs: 50 },
+    })
+    const first = computer.execute({ action: 'screenshot' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await first).toEqual(screenshotOf('AQ=='))
+    const second = computer.execute(CLICK)
+    await vi.advanceTimersByTimeAsync(10)
+    frame[0] = 2
+    await vi.advanceTimersByTimeAsync(15)
+    expect(await second).toEqual(screenshotOf('Ag=='))
+    const third = computer.execute(CLICK)
+    await vi.advanceTimersByTimeAsync(50)
+    expect(await third).toEqual(screenshotOf('Ag=='))
+    await computer.close()
+  })
+
+  it('guards a provider call against the last full screenshot of that thread', async () => {
+    const screen = new Uint8Array([1])
+    const computer = setup({
+      guardScreenshots: true,
+      screenshot: screen,
+      zoom: true,
+    })
+    await computer.execute({ action: { type: 'screenshot' } })
+    await computer.execute(CLICK)
+    screen[0] = 2
+    await expect(computer.execute({ actions: [CLICK.action] })).rejects.toThrow(
+      'fresh screenshot',
+    )
+    await expect(computer.execute(TYPE, 'call_2', 'other')).rejects.toThrow(
+      'fresh screenshot',
+    )
+    expect(computer.calls.filter((c) => c === 'click:start')).toHaveLength(1)
+    expect(computer.calls).not.toContain('type')
+    await computer.close()
+  })
+
+  it('rejects invalid adaptive delays before starting the driver', () => {
+    expect(() =>
+      setup({ screenshotDelay: { quietMs: 5, pollMs: 0, maxMs: 30 } }),
+    ).toThrow(RangeError)
   })
 
   it('takes the screenshot only after screenshotDelay', async () => {

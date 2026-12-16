@@ -26,3 +26,4 @@ export type {
   ComputerEnvironment,
   MouseButton,
 } from './types'
+export { settleScreenshot, type AdaptiveScreenshotDelay } from './screenshot'

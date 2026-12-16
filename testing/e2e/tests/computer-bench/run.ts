@@ -13,7 +13,7 @@ import { z } from 'zod'
 import { fastResolver, visionChoice } from './fast.ts'
 import { watchScreen } from './screen.ts'
 import { responsesSocket } from './socket.ts'
-import { settle } from './settle.ts'
+import { settleScreenshot as settle } from '@tanstack/ai-computer-use'
 import {
   controlTasks,
   loadTask,

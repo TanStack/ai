@@ -1,7 +1,9 @@
 import { brandProviderTool, toolDefinition } from '@tanstack/ai'
 import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { z } from 'zod'
-import { runComputerAction, sleep, withSignal } from './actions'
+import { isRecord, runComputerAction, sleep, withSignal } from './actions'
+import { checkDelay, sameFrame, settleScreenshot } from './screenshot'
+import type { AdaptiveScreenshotDelay } from './screenshot'
 import { runControlPlan } from './control-plan'
 import { modelControlPlan } from './model-plan'
 import type { ControlPlanner, ControlPermissions } from './model-plan'
@@ -37,7 +39,9 @@ export interface CreateComputerUseOptions {
    * The time in ms between an action and its screenshot. The page or the
    * desktop gets this time to settle. The default is 250.
    */
-  screenshotDelay?: number
+  screenshotDelay?: number | AdaptiveScreenshotDelay
+  /** Require an unchanged full screenshot before each mouse or keyboard call. */
+  guardScreenshots?: boolean
   /**
    * The time in ms that a thread can stay idle. After this time, the state of
    * the thread is dropped, and its machine from the factory is closed. The
@@ -98,6 +102,7 @@ interface ThreadState {
   /** The number of actions in the queue. */
   pending: number
   turnFailed: boolean
+  lastFrame?: Uint8Array
   approved: Set<string>
   declined: Set<string>
   /** The calls of this turn that skip their wait and screenshot. */
@@ -253,6 +258,18 @@ function takesScreenshot(call: ToolCall) {
   )
 }
 
+function onlyObserves(input: unknown) {
+  if (!isRecord(input)) return false
+  if (typeof input.action === 'string')
+    return ['screenshot', 'wait', 'cursor_position', 'zoom'].includes(
+      input.action,
+    )
+  const actions = Array.isArray(input.actions) ? input.actions : [input.action]
+  return actions.every(
+    (a) => isRecord(a) && (a.type === 'screenshot' || a.type === 'wait'),
+  )
+}
+
 const planDefinition = toolDefinition({
   name: 'computer_plan',
   description:
@@ -344,6 +361,7 @@ export function createComputerUse(
   const { driver, idleTimeout = 600_000 } = options
   const {
     screenshotDelay = 250,
+    guardScreenshots = false,
     actionResolver,
     maxResolvedTurns = 3,
     maxResolvedActions = 1,
@@ -358,6 +376,7 @@ export function createComputerUse(
   if (!Number.isSafeInteger(maxResolvedActions) || maxResolvedActions < 1) {
     throw new RangeError('maxResolvedActions must be a positive integer.')
   }
+  if (typeof screenshotDelay !== 'number') checkDelay(screenshotDelay)
   const threads = new Map<string, ThreadState>()
   const sharesOneMachine = !('create' in driver)
   let sharedQueue: Promise<unknown> = Promise.resolve()
@@ -490,6 +509,28 @@ export function createComputerUse(
     },
   } satisfies ComputerUseToolMetadata
 
+  async function takeScreenshot(
+    thread: ThreadState,
+    machine: ComputerDriver,
+    signal?: AbortSignal,
+  ) {
+    let bytes: Uint8Array
+    if (typeof screenshotDelay === 'number') {
+      await sleep(screenshotDelay, signal)
+      bytes = await machine.screenshot()
+    } else {
+      const result = await settleScreenshot(() => machine.screenshot(), {
+        ...screenshotDelay,
+        seen: thread.lastFrame,
+        signal,
+      })
+      bytes = result.frame
+    }
+    if (guardScreenshots || typeof screenshotDelay !== 'number')
+      thread.lastFrame = new Uint8Array(bytes)
+    return imageResult(bytes)
+  }
+
   const computer = brandProviderTool<ComputerTool>({
     name: TOOL_NAME,
     description: 'Use a computer with a mouse and a keyboard.',
@@ -509,13 +550,23 @@ export function createComputerUse(
         }
         const signal = context?.abortSignal
         const machine = withSignal(await machineOf(thread, signal), signal)
+        if (guardScreenshots && !onlyObserves(input)) {
+          if (
+            !thread.lastFrame ||
+            !sameFrame(thread.lastFrame, await machine.screenshot())
+          ) {
+            thread.lastFrame = undefined
+            throw new Error(
+              'No matching screen. Take a fresh screenshot before acting.',
+            )
+          }
+        }
         const result = await runComputerAction(machine, input, signal)
         const isBatched =
           toolCallId !== undefined && thread.batched.delete(toolCallId)
         if (result === undefined && isBatched) return BATCHED_RESULT
         if (result === undefined) {
-          await sleep(screenshotDelay, signal)
-          return imageResult(await machine.screenshot())
+          return takeScreenshot(thread, machine, signal)
         }
         return result.type === 'image' ? imageResult(result.bytes) : result.text
       })
@@ -537,8 +588,7 @@ export function createComputerUse(
       // The call can abort while its machine starts.
       context?.abortSignal?.throwIfAborted()
       await machine.navigate(url)
-      await sleep(screenshotDelay, signal)
-      return imageResult(await machine.screenshot())
+      return takeScreenshot(thread, machine, signal)
     }),
   )
 
@@ -630,7 +680,7 @@ export function createComputerUse(
       const isAnthropicCall =
         toolCall.function.name === TOOL_NAME &&
         anthropicAction(toolCall) !== undefined
-      if (!batchScreenshots || !isAnthropicCall) return
+      if (guardScreenshots || !batchScreenshots || !isAnthropicCall) return
       const calls = turnToolCalls(ctx)
       const index = calls.findIndex((call) => call.id === toolCall.id)
       const hasLaterScreenshot =
