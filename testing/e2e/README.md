@@ -12,7 +12,12 @@ End-to-end tests for TanStack AI using Playwright and [aimock](https://github.co
 
 ## Measure computer use
 
-Run `bench:computer` to time a form and two button tasks in Chromium. The button appears after 180 or 700 ms and changes sides between trials.
+Run `bench:computer` to time five tasks in Chromium:
+
+- `form`: type a name, then click Save.
+- `reveal` and `slow-choice`: click Start, then the green button. The button appears after 180 or 700 ms and changes sides between trials.
+- `no-change`: the first click changes nothing on screen.
+- `animated`: the `reveal` task with a spinner that never stops.
 
 1. From the repo root, build the packages.
 
@@ -20,7 +25,7 @@ Run `bench:computer` to time a form and two button tasks in Chromium. The button
    pnpm nx run-many -t build --projects=@tanstack/ai-computer-playwright,@tanstack/ai-computer-use,@tanstack/ai-openai
    ```
 
-2. Save four trials per task with the default 500 ms screenshot delay.
+2. Save four trials per task with the default 250 ms screenshot delay.
 
    ```sh
    pnpm --filter @tanstack/ai-e2e bench:computer --out before.json
@@ -32,7 +37,7 @@ Run `bench:computer` to time a form and two button tasks in Chromium. The button
    pnpm --filter @tanstack/ai-e2e bench:computer --compare before.json --out after.json
    ```
 
-Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, `--runs 10` for more trials, or `--delay 100` to try a shorter wait.
+Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, `--runs 10` for more trials, or `--delay 100` to try a shorter wait. Add `--wait adaptive` to capture until the page changes and holds still for `--quiet` ms (150), up to `--max-wait` ms (1500).
 
 The default run uses a scripted OpenAI response for each turn. It reads the green button from the latest screenshot. Use `--model-ms 200` to simulate a delay per turn.
 

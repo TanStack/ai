@@ -6,6 +6,7 @@ import { createPlaywrightComputerDriver } from '@tanstack/ai-computer-playwright
 import { createComputerUse } from '@tanstack/ai-computer-use'
 import { createOpenaiChat, openaiText } from '@tanstack/ai-openai'
 import { z } from 'zod'
+import { settle } from './settle'
 import { loadTask, scriptedModel, tasks } from './tasks'
 import type { Task } from './tasks'
 import type { Browser } from '@playwright/test'
@@ -13,7 +14,10 @@ import type { Browser } from '@playwright/test'
 const { values } = parseArgs({
   options: {
     runs: { type: 'string', default: '4' },
-    delay: { type: 'string', default: '500' },
+    delay: { type: 'string', default: '250' },
+    wait: { type: 'string', default: 'fixed' },
+    quiet: { type: 'string', default: '150' },
+    'max-wait': { type: 'string', default: '1500' },
     'model-ms': { type: 'string', default: '0' },
     out: { type: 'string' },
     compare: { type: 'string' },
@@ -25,6 +29,15 @@ const ms = z.coerce.number().int().min(0).max(10000)
 const runs = z.coerce.number().int().min(1).max(100).parse(values.runs)
 const screenshotDelay = ms.parse(values.delay)
 const modelMs = ms.parse(values['model-ms'])
+// `fixed` sleeps `--delay` after each action. `adaptive` captures until the
+// frame differs from the last one the model saw and holds still for
+// `--quiet` ms, up to `--max-wait` ms.
+const wait = z.enum(['fixed', 'adaptive']).parse(values.wait)
+const adaptive = {
+  quietMs: ms.parse(values.quiet),
+  maxMs: ms.parse(values['max-wait']),
+  pollMs: 30,
+}
 const model = 'gpt-6.3-astra'
 if (values.live && (modelMs || !process.env.OPENAI_API_KEY)) {
   throw new Error(
@@ -40,19 +53,33 @@ async function run(browser: Browser, task: Task, trial: number) {
   const driver = createPlaywrightComputerDriver({ page })
   const captures: Array<{ ms: number; bytes: number }> = []
   const tools: Array<{ ms: number; ok: boolean }> = []
+  // Frames sent to the model, and adaptive waits that ended with no change.
+  const frames: Array<{ waitMs: number; idle: boolean }> = []
+  let seen: Uint8Array | undefined
   let turns = 0
+  async function capture(options?: { signal?: AbortSignal }) {
+    const start = performance.now()
+    const frame = await driver.screenshot(options)
+    captures.push({ ms: performance.now() - start, bytes: frame.byteLength })
+    return frame
+  }
   const computer = createComputerUse({
-    screenshotDelay,
+    screenshotDelay: wait === 'fixed' ? screenshotDelay : 0,
     driver: {
       ...driver,
       navigate: undefined,
       async screenshot(options) {
         const start = performance.now()
-        const frame = await driver.screenshot(options)
-        captures.push({
-          ms: performance.now() - start,
-          bytes: frame.byteLength,
-        })
+        const { frame, idle } =
+          wait === 'fixed'
+            ? { frame: await capture(options), idle: false }
+            : await settle(() => capture(options), {
+                ...adaptive,
+                seen,
+                signal: options?.signal,
+              })
+        seen = frame
+        frames.push({ waitMs: performance.now() - start, idle })
         return frame
       },
     },
@@ -122,6 +149,7 @@ async function run(browser: Browser, task: Task, trial: number) {
       nonToolMs: totalMs - tools.reduce((sum, t) => sum + t.ms, 0),
       turns,
       tools,
+      frames,
       captures,
     }
   } finally {
@@ -156,7 +184,12 @@ try {
     }
     before = summary.array().parse(report.summary)
   }
-  console.log({ ...settings, screenshotDelay })
+  console.log({
+    ...settings,
+    screenshotDelay,
+    wait,
+    ...(wait === 'adaptive' && adaptive),
+  })
   for (let i = 0; i < runs; i++) {
     for (const task of tasks) samples.push(await run(browser, task, i))
   }
@@ -185,6 +218,8 @@ const results = tasks.map(({ name }) => {
     reactionMs: median(passed.flatMap((s) => s.reactionMs ?? [])),
     nonToolMs: median(passed.map((s) => s.nonToolMs)),
     turns: median(passed.map((s) => s.turns)),
+    frames: median(passed.map((s) => s.frames.length)),
+    idle: median(passed.map((s) => s.frames.filter((f) => f.idle).length)),
     shots: median(passed.map((s) => s.captures.length)),
     captureMs: median(
       passed.map((s) => s.captures.reduce((sum, c) => sum + c.ms, 0)),
@@ -207,7 +242,7 @@ if (values.out) {
   writeFileSync(
     values.out,
     JSON.stringify(
-      { settings, screenshotDelay, summary: results, samples },
+      { settings, screenshotDelay, wait, adaptive, summary: results, samples },
       null,
       2,
     ) + '\n',
