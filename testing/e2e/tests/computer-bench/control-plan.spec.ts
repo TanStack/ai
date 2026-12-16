@@ -1,0 +1,190 @@
+import { expect, test } from '@playwright/test'
+import { chat } from '@tanstack/ai'
+import { createComputerUse, streamControlPlan } from '@tanstack/ai-computer-use'
+import { openaiControlPlan } from '@tanstack/ai-computer-use/openai'
+import { createPlaywrightComputerDriver } from '@tanstack/ai-computer-playwright'
+import { createOpenaiChat } from '@tanstack/ai-openai'
+import { OPENAI_ANSWER, openaiStream } from '../computer-stream.ts'
+
+// Exercise the chat stream, plan parser and real control effects without a Mac or a live model.
+test('checks each action in a predicted group and stops before a denied press', async ({
+  page,
+}) => {
+  await page.setContent(
+    '<input aria-label="Title"><button onclick="this.remove()">Send</button>',
+  )
+  const title = page.getByRole('textbox')
+  const output = [
+    [
+      ['fill', 1, 'Draft'],
+      ['press', 2],
+    ],
+    { type: 'done' },
+  ]
+    .map((row) => JSON.stringify(row))
+    .join('\n')
+  const adapter = createOpenaiChat('gpt-6.1-terra', 'test', {
+    fetch: async () =>
+      new Response(
+        openaiStream('resp_plan', [
+          {
+            ...OPENAI_ANSWER,
+            content: [{ type: 'output_text', text: output, annotations: [] }],
+          },
+        ])(),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  })
+  const computer = createComputerUse({
+    driver: {
+      ...createPlaywrightComputerDriver({ page }),
+      controls: {
+        observe: async () => [
+          {
+            id: 1,
+            role: 'textbox',
+            name: 'Title',
+            focused: false,
+            actions: ['fill'],
+            value: await title.inputValue(),
+          },
+          {
+            id: 2,
+            role: 'button',
+            name: 'Send',
+            focused: false,
+            actions: ['press'],
+          },
+        ],
+        async perform(action) {
+          if (action.type === 'fill') await title.fill(action.text)
+          if (action.type === 'press') await page.getByRole('button').click()
+          return true
+        },
+        close() {},
+      },
+    },
+  })
+  try {
+    const result = await computer.runPlan({
+      plan: streamControlPlan('Prepare a draft', (prompt) =>
+        chat({
+          adapter,
+          threadId: 'controls',
+          messages: [{ role: 'user', content: prompt }],
+        }),
+      ),
+      allow: (action, control) =>
+        action.type === 'fill' && control.name === 'Title',
+      verify: () => false,
+    })
+    expect(result).toEqual({ status: 'denied', completed: 1 })
+    await expect(title).toHaveValue('Draft')
+    await expect(page.getByRole('button')).toBeVisible()
+  } finally {
+    await computer.close()
+  }
+})
+
+test('Luna fills a field and Terra confirms the checked draft without replaying it', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <form onsubmit="event.preventDefault(); document.querySelector('output').textContent=this.elements.title.value">
+      <input name="title" aria-label="Title" value="Private value">
+    </form><output></output>
+  `)
+  const field = page.getByRole('textbox')
+  const output = page.locator('output')
+  const requests: Array<{
+    model: string
+    store: boolean
+    reasoning: { effort: string }
+    input: unknown
+  }> = []
+  const actions: Array<string> = []
+  const computer = createComputerUse({
+    driver: {
+      ...createPlaywrightComputerDriver({ page }),
+      controls: {
+        observe: async () => [
+          {
+            id: 3,
+            role: 'textbox',
+            name: 'Title',
+            focused: await field.evaluate((e) => document.activeElement === e),
+            actions: ['fill', 'confirm'],
+            value: await field.inputValue(),
+          },
+          {
+            id: 4,
+            role: 'button',
+            name: 'Private label',
+            focused: false,
+            actions: ['press'],
+          },
+        ],
+        async perform(step) {
+          actions.push(step.type)
+          if (step.type === 'fill') await field.fill(step.text)
+          else if (step.type === 'confirm') await field.press('Enter')
+          else return false
+          return true
+        },
+        close() {},
+      },
+    },
+  })
+  try {
+    const result = await computer.runPlan(
+      openaiControlPlan({
+        task: 'Set the title to Draft and confirm it.',
+        apiKey: 'test',
+        fetch: async (_url, init) => {
+          requests.push(JSON.parse(String(init?.body)))
+          const text =
+            requests.length === 1
+              ? '{"type":"fill","name":"Title","text":"Draft"}\n{"type":"stop"}'
+              : '{"type":"confirm","name":"Title"}\n{"type":"done"}'
+          return new Response(
+            openaiStream('resp_' + requests.length, [
+              {
+                ...OPENAI_ANSWER,
+                content: [{ type: 'output_text', text, annotations: [] }],
+              },
+            ])(),
+            { headers: { 'content-type': 'text/event-stream' } },
+          )
+        },
+        maxActions: 2,
+        include: (c) => c.name === 'Title',
+        allow: (step, c) =>
+          step.type === 'fill'
+            ? step.text === 'Draft' && c.value === 'Private value'
+            : step.type === 'confirm' && c.value === 'Draft' && c.focused,
+        verifyStep: async (step, _, after) =>
+          step.type === 'fill'
+            ? after[0]?.value === 'Draft'
+            : (await output.textContent()) === 'Draft',
+        allowResume: (list, done) =>
+          list[0]?.value === 'Draft' &&
+          done.length === 1 &&
+          done[0]?.type === 'fill',
+        verify: async () => (await output.textContent()) === 'Draft',
+      }),
+    )
+    expect(result).toEqual({ status: 'verified', completed: 2 })
+    expect(actions).toEqual(['fill', 'confirm'])
+    expect(requests.map((r) => [r.model, r.reasoning.effort, r.store])).toEqual(
+      [
+        ['gpt-6-luna', 'none', false],
+        ['gpt-6.1-terra', 'low', false],
+      ],
+    )
+    expect(JSON.stringify(requests)).not.toContain('Private')
+    expect(JSON.stringify(requests[1]?.input)).toContain('Already performed')
+    await expect(output).toHaveText('Draft')
+  } finally {
+    await computer.close()
+  }
+})

@@ -1,13 +1,63 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { z } from 'zod'
 import type { Page } from '@playwright/test'
 import type { ActionResolver, ResolvedAction } from '@tanstack/ai-computer-use'
 
 /** One answer of the fast resolver: an action, or a hand-over to the model. */
-export type FastDecision = { resolved: boolean; reason: string; ms: number }
+export type FastDecision = {
+  resolved: boolean
+  reason: string
+  ms: number
+  choice?: string
+  apiMs?: number
+}
 
-// A local double for a small, fast vision model. It sees what the reasoning
-// model sees: the task prompt and the screenshots. It never reads the DOM or
-// the task fixture. `page` only decodes PNG frames.
+const choice = z.enum(['start', 'left', 'right', 'unsure'])
+const result = z.object({
+  answers: z.tuple([z.object({ name: z.literal('button'), choice })]),
+})
+
+// The OpenAI evaluate adapter currently stringifies state. Send real PNG
+// input to Decisions and keep its answer inside a small set of choices.
+export async function visionChoice(frame: Uint8Array, signal: AbortSignal) {
+  const response = await fetch('https://api.openai.com/v1/decisions', {
+    method: 'POST',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]),
+    headers: {
+      Authorization: 'Bearer ' + process.env.OPENAI_API_KEY?.trim(),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-6-luna',
+      input: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'input_image',
+              image_url:
+                'data:image/png;base64,' +
+                Buffer.from(frame).toString('base64'),
+            },
+          ],
+        },
+      ],
+      questions: [
+        {
+          name: 'button',
+          type: 'choice',
+          instructions:
+            'Select start if only the Start button is visible. Otherwise select the position of the single green button in the pair. If neither applies or uncertain, select unsure.',
+          choices: choice.options.map((value) => ({ value })),
+        },
+      ],
+    }),
+  })
+  if (!response.ok) throw new Error('Decisions HTTP ' + response.status)
+  return result.parse(await response.json()).answers[0].choice
+}
+
+// Locate candidate controls in the PNG. Never read the live DOM or fixture.
 async function scan(page: Page, bytes: Uint8Array) {
   const image = 'data:image/png;base64,' + Buffer.from(bytes).toString('base64')
   return page.evaluate(async (src) => {
@@ -25,8 +75,7 @@ async function scan(page: Page, bytes: Uint8Array) {
       frame.width,
       frame.height,
     )
-    // ponytail: an 8 px grid and two fixed colors. A real fast model replaces
-    // this scan, not the bounded choices around it.
+    // ponytail: an 8 px grid and two colors only cover the benchmark controls.
     const step = 8
     const cols = Math.ceil(width / step)
     const rows = Math.ceil(height / step)
@@ -87,7 +136,7 @@ async function scan(page: Page, bytes: Uint8Array) {
     }
     return {
       targets: regions.filter((r) => r.kind === 1),
-      controls: regions.filter((r) => r.kind === 2).length,
+      controls: regions.filter((r) => r.kind === 2),
     }
   }, image)
 }
@@ -96,14 +145,15 @@ async function scan(page: Page, bytes: Uint8Array) {
  * An `actionResolver` with bounded choices from the observed frame: observe,
  * click the one green target after a fresh frame agrees, or wait while no
  * control shows. It hands every other turn to the reasoning model.
- * `createComputerUse` gives the model the turn after each click, and a turn
- * after 3 resolved turns in a row.
+ * With chain enabled, it can also handle the initial Start click.
  */
 export function fastResolver({
   page,
   prompt,
   fastMs,
   decisions,
+  choose,
+  chain = false,
 }: {
   page: Page
   prompt: string
@@ -111,18 +161,23 @@ export function fastResolver({
   fastMs: number
   /** Each answer of the resolver, for the report. */
   decisions: Array<FastDecision>
+  choose?: typeof visionChoice
+  chain?: boolean
 }): ActionResolver {
   // The prompt does not change, so one refusal holds for the whole task.
   let outOfSkill = false
+  let started = false
   const inSkill = /green button/i.test(prompt)
   return async ({ frame, screenshot, signal }) => {
     if (outOfSkill) return undefined
     const start = performance.now()
+    let answer: z.infer<typeof choice> | undefined
+    let apiMs: number | undefined
     const decide = async (): Promise<{
       action?: ResolvedAction
       reason: string
     }> => {
-      await sleep(fastMs, undefined, { signal })
+      if (!choose) await sleep(fastMs, undefined, { signal })
       if (!frame) return { action: { type: 'screenshot' }, reason: 'observe' }
       if (!inSkill) {
         outOfSkill = true
@@ -130,27 +185,70 @@ export function fastResolver({
       }
       const before = await scan(page, frame)
       if (before.targets.length > 1) return { reason: 'ambiguous' }
-      if (before.targets.length === 1) {
-        // The page can change after the frame. Act only if a new frame agrees.
+      if (
+        !before.targets.length &&
+        !before.controls.length &&
+        /\bwait\b/i.test(prompt)
+      ) {
+        return { action: { type: 'screenshot' }, reason: 'wait' }
+      }
+      const startButton =
+        chain &&
+        !started &&
+        /click start/i.test(prompt) &&
+        !before.targets.length &&
+        before.controls.length === 1
+      const candidate = startButton ? before.controls[0] : before.targets[0]
+      if (candidate) {
+        if (choose) {
+          if (!startButton && before.controls.length !== 1)
+            return { reason: 'ambiguous' }
+          const sentAt = performance.now()
+          try {
+            answer = await choose(frame, signal)
+          } catch (error) {
+            signal.throwIfAborted()
+            outOfSkill = true
+            return {
+              reason:
+                error instanceof Error &&
+                error.message.startsWith('Decisions HTTP')
+                  ? error.message
+                  : 'vision unavailable',
+            }
+          } finally {
+            apiMs = performance.now() - sentAt
+          }
+          const expected = startButton
+            ? 'start'
+            : candidate.x < before.controls[0].x
+              ? 'left'
+              : 'right'
+          if (answer !== expected) return { reason: 'uncertain' }
+        }
         const now = await scan(page, await screenshot())
-        const [then] = before.targets
-        const target = now.targets.length === 1 ? now.targets[0] : undefined
-        const moved =
-          !target || Math.hypot(then.x - target.x, then.y - target.y) > 10
-        if (moved) return { reason: 'stale' }
+        const matches = startButton ? now.controls : now.targets
+        const target = matches[0]
+        if (
+          matches.length !== 1 ||
+          now.controls.length !== before.controls.length ||
+          now.targets.length !== before.targets.length ||
+          Math.hypot(candidate.x - target.x, candidate.y - target.y) > 10
+        )
+          return { reason: 'stale' }
+        started = true
         return {
           action: { type: 'click', x: target.x, y: target.y },
-          reason: 'target',
+          reason: startButton ? 'start' : 'target',
         }
-      }
-      if (before.controls === 0 && /\bwait\b/i.test(prompt)) {
-        return { action: { type: 'screenshot' }, reason: 'wait' }
       }
       return { reason: 'novel state' }
     }
     const { action, reason } = await decide()
     decisions.push({
       resolved: !!action,
+      choice: answer,
+      apiMs,
       reason,
       ms: performance.now() - start,
     })
