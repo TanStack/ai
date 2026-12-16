@@ -681,10 +681,11 @@ describe('createHarnessMcpServer', () => {
       arguments: { path: 'a.txt' },
     })
     expect(waiting.isError).toBe(true)
-    const [{ text }] = z
+    const [item] = z
       .array(z.object({ text: z.string() }))
       .parse(waiting.content)
-    expect(JSON.parse(text)).toMatchObject({ status: 'interrupted' })
+    if (item === undefined) throw new Error('The tool returned no content')
+    expect(JSON.parse(item.text)).toMatchObject({ status: 'interrupted' })
 
     const { server: autoServer } = await serve(harness, { approvals: 'auto' })
     const { client: autoClient } = await connect(autoServer)
