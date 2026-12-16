@@ -61,7 +61,12 @@ export const Route = createFileRoute('/api/chat')({
           adapter: openaiText('gpt-5.5'),
           messages,
           middleware: [
-            generativeUiArtifacts({ store, builder, registry: REFERENCE_REGISTRY }),
+            generativeUiArtifacts({
+              store,
+              builder,
+              registry: REFERENCE_REGISTRY,
+              ownerId: 'user_123',
+            }),
           ],
         })
 
@@ -73,6 +78,15 @@ export const Route = createFileRoute('/api/chat')({
 ```
 
 On a successful create or revise, the middleware emits a `genui:artifact` custom event that carries the pinned `{ artifactId, revision }`. The client uses that pin to render the frame. A build failure comes back as the tool result, so the model reads the compiler errors and tries again inside the same run.
+
+### Keep each user's private artifacts private
+
+Pass `ownerId` on `generativeUiArtifacts` for the signed-in user. Private artifacts then stay with that user.
+
+- `list_artifacts` with no scope returns that user's artifacts.
+- `list_artifacts` with scope `pod` or `public-link` returns artifacts in that scope.
+- `read_artifact` returns no record for another user's private artifact.
+- `revise_artifact` returns an error for another user's private artifact. A successful revise keeps the original `ownerId`.
 
 ### Persist artifacts
 

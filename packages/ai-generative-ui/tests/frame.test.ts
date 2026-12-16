@@ -506,6 +506,55 @@ describe('Artifact tools (§8.1)', () => {
     expect(tools.list({ query: 'chord' }).length).toBe(1)
   })
 
+  it('keeps a private artifact with its owner', async () => {
+    const store = new InMemoryArtifactStore()
+    let n = 0
+    const toolsFor = (ownerId: string) =>
+      createArtifactTools({
+        store,
+        builder: fakeBuilder(),
+        registry: REFERENCE_REGISTRY,
+        ownerId,
+        genId: () => `art_${++n}`,
+      })
+    const alice = toolsFor('alice')
+    const bob = toolsFor('bob')
+    await alice.create({
+      kind: 'html-fragment',
+      title: 'Secret',
+      source: '<p>a</p>',
+      fallbackText: 'fb',
+      scope: 'private',
+    })
+    await alice.create({
+      kind: 'html-fragment',
+      title: 'Shared',
+      source: '<p>s</p>',
+      fallbackText: 'fb',
+      scope: 'public-link',
+    })
+    expect(bob.read({ artifactId: 'art_1' })).toBeUndefined()
+    expect(bob.render({ artifactId: 'art_1', revision: 1 })).toBeUndefined()
+    expect(bob.read({ artifactId: 'art_2' })).toMatchObject({ title: 'Shared' })
+    expect(bob.list()).toEqual([])
+    expect(bob.list({ scope: 'public-link' })).toMatchObject([
+      { artifactId: 'art_2' },
+    ])
+    const stolen = await bob.revise({
+      artifactId: 'art_1',
+      source: '<p>b</p>',
+    })
+    expect(stolen).toMatchObject({ error: 'build-failed' })
+    expect(store.latest('art_1')?.revision).toBe(1)
+    expect(store.latest('art_1')?.ownership.ownerId).toBe('alice')
+    const revised = await alice.revise({
+      artifactId: 'art_1',
+      source: '<p>a2</p>',
+    })
+    expect(revised).toMatchObject({ revision: 2 })
+    expect(store.get('art_1', 2)?.ownership.ownerId).toBe('alice')
+  })
+
   it('create_artifact exposes a dataSource param for live binding', () => {
     const create = getArtifactToolDefinitions(REFERENCE_REGISTRY).find(
       (d) => d.name === 'create_artifact',

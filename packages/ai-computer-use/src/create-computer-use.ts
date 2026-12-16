@@ -1,17 +1,21 @@
 import { brandProviderTool, toolDefinition } from '@tanstack/ai'
-import { arrayBufferToBase64 } from '@tanstack/ai-utils'
+import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { z } from 'zod'
 import { runComputerAction, sleep, withSignal } from './actions'
+import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
   ChatMiddleware,
   ChatMiddlewareContext,
   ImagePart,
+  ModelMessage,
   ProviderTool,
+  ToolCall,
   ToolExecutionContext,
 } from '@tanstack/ai'
 import type { ComputerUseToolMetadata } from '@tanstack/ai/adapter-internals'
 import type { ComputerDriver, ComputerDriverFactory } from './types'
+import type { ActionResolver } from './resolve-action'
 
 /** Options for `createComputerUse`. */
 export interface CreateComputerUseOptions {
@@ -27,7 +31,7 @@ export interface CreateComputerUseOptions {
   driver: ComputerDriver | ComputerDriverFactory
   /**
    * The time in ms between an action and its screenshot. The page or the
-   * desktop gets this time to settle. The default is 500.
+   * desktop gets this time to settle. The default is 250.
    */
   screenshotDelay?: number
   /**
@@ -37,9 +41,39 @@ export interface CreateComputerUseOptions {
    * until `close`. The default is 600000 (10 minutes).
    */
   idleTimeout?: number | false
+  /**
+   * Your own code that answers routine turns before the model is called. It
+   * gets the latest screenshot and returns one action, or `undefined` to let
+   * the model take the turn. Works with the OpenAI and Anthropic adapters.
+   *
+   * After an action that changes the page (any action except `screenshot`
+   * and `wait`), the model takes the next turn to check the result.
+   */
+  actionResolver?: ActionResolver
+  /**
+   * The most turns in a row that `actionResolver` answers. Then the model
+   * takes the next turn. The default is 3.
+   */
+  maxResolvedTurns?: number
+  /**
+   * One screenshot for each model turn. When a turn has several Anthropic
+   * computer calls, a call skips its `screenshotDelay` and its screenshot if a
+   * later call of the turn takes a screenshot. The model chose those actions
+   * before it saw any of the screenshots. The call returns a short text. The
+   * actions then run with no wait between them. `false` gives each call its
+   * own wait and screenshot. OpenAI calls always take their screenshot, and
+   * an OpenAI `actions` batch always takes one. The default is `true`.
+   *
+   * This needs the `middleware` in `chat({ middleware })`.
+   */
+  batchScreenshots?: boolean
 }
 
 const TOOL_NAME = 'computer'
+
+/** The result of a call that skips its screenshot for a later call of its turn. */
+const BATCHED_RESULT =
+  'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.'
 
 /** The thread of a direct `execute()` call with no context. */
 const SHARED_THREAD = 'computer-use:shared'
@@ -56,7 +90,18 @@ interface ThreadState {
   turnFailed: boolean
   approved: Set<string>
   declined: Set<string>
+  /** The calls of this turn that skip their wait and screenshot. */
+  batched: Set<string>
   timer: ReturnType<typeof setTimeout> | undefined
+  /** Turns in a row that the action resolver answered. */
+  resolvedTurns: number
+  /** The model takes the next turn to check a resolved action. */
+  review: boolean
+  /**
+   * The run and iteration of a model call that must finish before the
+   * resolver runs again. The same pair is a retry of that call.
+   */
+  heldModelTurn: { runId: string; iteration: number } | undefined
 }
 
 const navigateDefinition = toolDefinition({
@@ -121,11 +166,79 @@ function imageResult(bytes: Uint8Array) {
   return [part]
 }
 
+/** The PNG bytes of a data image, or of a `data:` URL image. */
+function bytesFromImageSource(source: ImagePart['source']) {
+  if (source.type === 'data') return base64ToUint8Array(source.value)
+  if (source.type !== 'url') return undefined
+  const { value } = source
+  if (!value.startsWith('data:')) return undefined
+  const comma = value.indexOf(',')
+  if (comma < 0) return undefined
+  return base64ToUint8Array(value.slice(comma + 1))
+}
+
+/** The tool call that produced a tool result, if the conversation has it. */
+function toolCallOf(
+  messages: ReadonlyArray<ModelMessage>,
+  toolCallId: string | undefined,
+) {
+  if (!toolCallId) return undefined
+  for (const message of messages) {
+    const call = message.toolCalls?.find((item) => item.id === toolCallId)
+    if (call) return call
+  }
+  return undefined
+}
+
+/** True when the call returns a full computer screenshot, not a zoom crop. */
+function isFullComputerScreenshot(call: ToolCall) {
+  if (call.function.name === 'navigate') return true
+  if (call.function.name !== TOOL_NAME) return false
+  const input = parseArguments(call.function.arguments)
+  return input?.action !== 'zoom'
+}
+
+/** The PNG of the latest screenshot in a tool result, if there is one. */
+function latestFrame(messages: ReadonlyArray<ModelMessage>) {
+  for (const message of messages.slice().reverse()) {
+    if (message.role !== 'tool' || !Array.isArray(message.content)) continue
+    const call = toolCallOf(messages, message.toolCallId)
+    if (!call || !isFullComputerScreenshot(call)) continue
+    const image = message.content.findLast((part) => part.type === 'image')
+    if (image?.type !== 'image') continue
+    const bytes = bytesFromImageSource(image.source)
+    if (bytes) return bytes
+  }
+  return undefined
+}
+
+/** The tool calls in the last assistant message: the calls of this turn. */
+function turnToolCalls(ctx: ChatMiddlewareContext) {
+  const message = ctx.messages.findLast((item) => item.role === 'assistant')
+  return message?.toolCalls ?? []
+}
+
 /** The computer tool calls in the last assistant message. */
 function computerToolCalls(ctx: ChatMiddlewareContext) {
-  const message = ctx.messages.findLast((item) => item.role === 'assistant')
-  const toolCalls = message?.toolCalls ?? []
-  return toolCalls.filter((call) => call.function.name === TOOL_NAME)
+  return turnToolCalls(ctx).filter((call) => call.function.name === TOOL_NAME)
+}
+
+/** The Anthropic action of a computer call, or `undefined` for another shape. */
+function anthropicAction(call: ToolCall) {
+  const input = parseArguments(call.function.arguments)
+  const action: unknown = input?.action
+  return typeof action === 'string' ? action : undefined
+}
+
+/** True for a call whose result is a screenshot. */
+function takesScreenshot(call: ToolCall) {
+  if (call.function.name === 'navigate') return true
+  if (call.function.name !== TOOL_NAME) return false
+  const action = anthropicAction(call)
+  // A call with no action is refused, so it takes no screenshot.
+  return (
+    action !== undefined && action !== 'zoom' && action !== 'cursor_position'
+  )
 }
 
 /**
@@ -176,8 +289,11 @@ function computerToolCalls(ctx: ChatMiddlewareContext) {
  */
 export function createComputerUse({
   driver,
-  screenshotDelay = 500,
+  screenshotDelay = 250,
   idleTimeout = 600_000,
+  actionResolver,
+  maxResolvedTurns = 3,
+  batchScreenshots = true,
 }: CreateComputerUseOptions): {
   tools: [ComputerTool] | [ComputerTool, NavigateTool]
   // The .d.ts names typeof computerSafetyCheck here, not a copy of its type.
@@ -223,7 +339,11 @@ export function createComputerUse({
       turnFailed: false,
       approved: new Set(),
       declined: new Set(),
+      batched: new Set(),
       timer: undefined,
+      resolvedTurns: 0,
+      review: false,
+      heldModelTurn: undefined,
     }
     threads.set(threadId, thread)
     startTimer(thread)
@@ -251,29 +371,19 @@ export function createComputerUse({
     return thread.driver
   }
 
-  /** Run `work` in the queue of the thread, with the failed-turn rule. */
-  function runInThread<T>(
-    context: ToolExecutionContext | undefined,
-    work: (thread: ThreadState) => Promise<T>,
+  /** Run `work` in the queue of the thread. It does not use the failed-turn rule. */
+  function queueInThread<T>(
+    thread: ThreadState,
+    signal: AbortSignal | undefined,
+    work: () => Promise<T>,
   ) {
-    const thread = threadOf(context?.threadId ?? SHARED_THREAD)
     clearTimeout(thread.timer)
     thread.pending += 1
     const previous = sharesOneMachine ? sharedQueue : thread.queue
     const run = previous.then(async () => {
       // A call that aborted while it waited in the queue does not run.
-      context?.abortSignal?.throwIfAborted()
-      if (thread.turnFailed) {
-        throw new Error(
-          'Not executed: an earlier computer action in this turn failed.',
-        )
-      }
-      try {
-        return await work(thread)
-      } catch (error) {
-        thread.turnFailed = true
-        throw error
-      }
+      signal?.throwIfAborted()
+      return await work()
     })
     // Swallow here so the next action runs. `run` still rejects for the caller.
     // On a shared driver, `settled` follows the actions of other threads, so
@@ -288,6 +398,27 @@ export function createComputerUse({
     if (sharesOneMachine) sharedQueue = settled
     thread.queue = settled
     return run
+  }
+
+  /** Run `work` in the queue of the thread, with the failed-turn rule. */
+  function runInThread<T>(
+    context: Pick<ToolExecutionContext, 'threadId' | 'abortSignal'> | undefined,
+    work: (thread: ThreadState) => Promise<T>,
+  ) {
+    const thread = threadOf(context?.threadId ?? SHARED_THREAD)
+    return queueInThread(thread, context?.abortSignal, async () => {
+      if (thread.turnFailed) {
+        throw new Error(
+          'Not executed: an earlier computer action in this turn failed.',
+        )
+      }
+      try {
+        return await work(thread)
+      } catch (error) {
+        thread.turnFailed = true
+        throw error
+      }
+    })
   }
 
   const capabilities =
@@ -329,6 +460,9 @@ export function createComputerUse({
         const signal = context?.abortSignal
         const machine = withSignal(await machineOf(thread, signal), signal)
         const result = await runComputerAction(machine, input, signal)
+        const isBatched =
+          toolCallId !== undefined && thread.batched.delete(toolCallId)
+        if (result === undefined && isBatched) return BATCHED_RESULT
         if (result === undefined) {
           await sleep(screenshotDelay, signal)
           return imageResult(await machine.screenshot())
@@ -358,11 +492,81 @@ export function createComputerUse({
     }),
   )
 
+  // ponytail: the resolver counters live in the thread state of this
+  // process, like the approvals. Another server starts them at zero.
+  async function resolveTurn(
+    ctx: ChatMiddlewareContext,
+    messages: ReadonlyArray<ModelMessage>,
+  ) {
+    if (!actionResolver) return undefined
+    const thread = threadOf(ctx.threadId)
+    const held = thread.heldModelTurn
+    if (held?.runId === ctx.runId && held.iteration === ctx.iteration) {
+      return undefined
+    }
+    if (held) {
+      thread.heldModelTurn = undefined
+      thread.review = false
+      thread.resolvedTurns = 0
+    }
+    if (thread.review || thread.resolvedTurns >= maxResolvedTurns) {
+      thread.heldModelTurn = { runId: ctx.runId, iteration: ctx.iteration }
+      return undefined
+    }
+    const signal = ctx.signal ?? new AbortController().signal
+    clearTimeout(thread.timer)
+    thread.pending += 1
+    let action: Awaited<ReturnType<ActionResolver>>
+    try {
+      action = await actionResolver({
+        frame: latestFrame(messages),
+        messages,
+        screenshot: () =>
+          queueInThread(thread, signal, async () => {
+            // A closed thread gets no new machine from the factory.
+            if (threads.get(thread.id) !== thread) {
+              throw new Error('The computer thread closed.')
+            }
+            const machine = withSignal(await machineOf(thread, signal), signal)
+            return machine.screenshot()
+          }),
+        threadId: ctx.threadId,
+        signal,
+      })
+    } finally {
+      thread.pending -= 1
+      if (thread.pending === 0) startTimer(thread)
+    }
+    if (action === undefined) {
+      thread.resolvedTurns = 0
+      return undefined
+    }
+    const call = toProviderCall(ctx.provider, action)
+    thread.resolvedTurns += 1
+    thread.review = action.type !== 'screenshot' && action.type !== 'wait'
+    return { toolCalls: [{ name: TOOL_NAME, ...call }] }
+  }
+
   const middleware: ChatMiddleware<unknown, typeof computerSafetyCheck> = {
     name: 'computer-use',
+    onBeforeModelCall: (ctx, { messages }) => resolveTurn(ctx, messages),
     onConfig(ctx) {
       const thread = threads.get(ctx.threadId)
-      if (ctx.phase === 'beforeModel' && thread) thread.turnFailed = false
+      if (ctx.phase !== 'beforeModel' || !thread) return
+      thread.turnFailed = false
+      thread.batched.clear()
+    },
+    onBeforeToolCall(ctx, { toolCall }) {
+      // OpenAI needs a screenshot in each computer result.
+      const isAnthropicCall =
+        toolCall.function.name === TOOL_NAME &&
+        anthropicAction(toolCall) !== undefined
+      if (!batchScreenshots || !isAnthropicCall) return
+      const calls = turnToolCalls(ctx)
+      const index = calls.findIndex((call) => call.id === toolCall.id)
+      const hasLaterScreenshot =
+        index !== -1 && calls.slice(index + 1).some(takesScreenshot)
+      if (hasLaterScreenshot) threadOf(ctx.threadId).batched.add(toolCall.id)
     },
     onInterruptBoundary(ctx) {
       if (ctx.phase !== 'beforeTools') return undefined

@@ -19,8 +19,8 @@ export interface ElevenLabsCatalogModel {
 
 /**
  * Text-to-speech ids, newest first. Voice-conversion-only rows and rows
- * modelschemas has marked deprecated are omitted. Ids that are not a safe
- * token are omitted so they cannot be written into source.
+ * modelschemas has marked deprecated are omitted. An id that is not a safe
+ * token is kept, so `insertMissingModels` refuses it and the run stops.
  */
 function isListedTtsModel(
   model: ElevenLabsCatalogModel,
@@ -28,8 +28,7 @@ function isListedTtsModel(
   return (
     model.providerMetadata?.canDoTextToSpeech === true &&
     model.deprecatedAt == null &&
-    typeof model.rawId === 'string' &&
-    SAFE_ID.test(model.rawId)
+    typeof model.rawId === 'string'
   )
 }
 
