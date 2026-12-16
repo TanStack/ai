@@ -17,7 +17,7 @@ Run `bench:computer` to time a form and two button tasks in Chromium. The button
 1. From the repo root, build the packages.
 
    ```sh
-   pnpm nx run-many -t build --projects=@tanstack/ai-computer-playwright,@tanstack/ai-computer-use,@tanstack/ai-openai
+   pnpm nx run-many -t build --projects=@tanstack/ai-computer-playwright,@tanstack/ai-computer-use,@tanstack/ai-openai,@tanstack/ai-anthropic
    ```
 
 2. Save four trials per task with the default 500 ms screenshot delay.
@@ -36,11 +36,18 @@ Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, 
 
 The default run uses a scripted OpenAI response for each turn. It reads the green button from the latest screenshot. Use `--model-ms 200` to simulate a delay per turn.
 
+The default script sends one action per turn. Use `--plan` to group the form actions in one turn:
+
+- `--plan actions` sends one OpenAI `actions` array.
+- `--plan calls` sends separate Anthropic computer toolset calls.
+
+The click on Start stays alone, because the script cannot predict when the buttons appear. The next turn reads a new screenshot. These are scripted predictions, not model behavior, so `--plan` works only without `--live`. `actions` counts the actions in each task. `predicted` counts the actions that ran with no new screenshot before them.
+
 Add `--fast` to pass a local double of a fast vision model as the `actionResolver` of `createComputerUse`. It reads only the screenshots and the prompt. It takes the first screenshot, clicks a single green button after a new frame agrees, and waits while no button shows. It gives every other turn to the scripted model. `--fast-ms 30` sets its simulated delay. The tables show the calls of each path and an estimate of the model delay at which the resolver saves time.
 
 **Live runs cost money.** With `OPENAI_API_KEY` set, `--live` sends the task and screenshots to OpenAI. The page stays offline in both modes.
 
-The table shows medians for successful trials. `reactionMs` starts when the page adds the buttons and ends at the click. `toolMs` includes the screenshot delay and capture time. `nonToolMs` includes the model and chat loop. A failed task sets a nonzero exit code. If both runs pass every trial for a task, a negative `deltaMs` shows how much time you saved.
+The table shows medians for successful trials. `reactionMs` starts when the page adds the buttons and ends at the click. `toolMs` is the time that at least one tool runs, with the screenshot delay and capture time. `nonToolMs` includes the model and chat loop. A failed task sets a nonzero exit code. If both runs pass every trial for a task, a negative `deltaMs` shows how much time you saved.
 
 ## What's tested
 

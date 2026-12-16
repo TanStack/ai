@@ -15,6 +15,7 @@ const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
 const PNG_BASE64 = 'iVBORw=='
 const CLICK = { action: { type: 'click', x: 10, y: 20, button: 'left' } }
 const CHECK = { id: 'sc_1', code: 'malicious_instructions', message: 'Look.' }
+const BATCHED = 'Done. The screenshot comes after the last action of this turn.'
 
 const hosts: Array<HarnessHost> = []
 afterEach(async () => {
@@ -253,5 +254,28 @@ describe('computerUse', () => {
     expect(JSON.stringify(requests[1]?.messages)).toContain(
       'Add permissions() to the plugins of the harness.',
     )
+  })
+
+  it('takes one screenshot after two Anthropic calls of one turn', async () => {
+    const { session, clicks } = await open([
+      {
+        toolCalls: [
+          {
+            name: 'computer',
+            input: { action: 'left_click', coordinate: [10, 20] },
+          },
+          { name: 'computer', input: { action: 'type', text: 'hi' } },
+        ],
+      },
+    ])
+
+    await session.send('fill')
+
+    expect(clicks).toEqual(['click'])
+    const results = toolMessages(await session.transcript())
+    expect(results).toHaveLength(2)
+    expect(results[0]?.content).toBe(BATCHED)
+    const [part] = Array.isArray(results[1]?.content) ? results[1].content : []
+    expect(mediaIdOf(part)).toBeDefined()
   })
 })
