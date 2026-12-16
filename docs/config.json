@@ -96,7 +96,7 @@
           "label": "Persisted subagents",
           "to": "tutorials/subagents-persisted",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Build an MCP Server",
@@ -255,19 +255,19 @@
           "label": "Subagents",
           "to": "chat/subagents",
           "addedAt": "2026-09-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Agentic Cycle",
           "to": "chat/agentic-cycle",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-05"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Thinking & Reasoning",
@@ -2361,7 +2361,7 @@
           "label": "Event metadata",
           "to": "protocol/metadata",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Custom Events Reference",

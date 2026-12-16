@@ -234,6 +234,14 @@ Other AG-UI servers can send `TEXT_MESSAGE_CHUNK`, `TOOL_CALL_CHUNK`, or `REASON
 
 The client builds the same message from both forms.
 
+### Ids of unnamed messages
+
+Some model calls send only thinking or tool calls. No text event and no `parentMessageId` names their assistant message. That message gets the id of its first reasoning message or tool call:
+
+- If another message already has that id, the new message gets `-2`, `-3`, and so on, after the id.
+- The live message and the stored message have the same id.
+- A later text event or `parentMessageId` in the same model call replaces the id.
+
 ### Model call steps
 
 `chat()` puts each model call in an AG-UI step. A run with tools calls the model more than once, so it has more than one step. A run with `outputSchema` has a step for the structured-output call too.
@@ -295,6 +303,53 @@ const { messages } = useChat({
     if (chunk.type === "STEP_STARTED") {
       console.log("Model call started:", chunk.stepName);
     }
+  },
+});
+```
+
+### Watch the messages as they change
+
+Pass `events` to `StreamProcessor` to see the messages while the chunks arrive:
+
+- `onMessagesChange` runs only when the messages change. A chunk that changes nothing does not call it.
+- `onStreamEnd` runs one time for each run. It gets the last assistant message that the chat shows. This is also true when a `MESSAGES_SNAPSHOT` replaced the streamed messages, for example at an interrupt.
+- If the run shows no assistant message, `onStreamEnd` does not run.
+- At the end of a run, an assistant message with only blank text is removed. A reload does not show it either. If the run failed, the message stays.
+
+On the server:
+
+```typescript
+import { chat, StreamProcessor } from "@tanstack/ai";
+import { openaiText } from "@tanstack/ai-openai";
+
+const stream = chat({
+  adapter: openaiText("gpt-6.1-sol"),
+  messages: [{ role: "user", content: "Hello!" }],
+  threadId: "thread-1",
+});
+
+const processor = new StreamProcessor({
+  events: {
+    onMessagesChange: (messages) => console.log(messages.length, "messages"),
+    onStreamEnd: (message) => console.log("Last answer:", message.id),
+  },
+});
+for await (const chunk of stream) {
+  processor.processChunk(chunk);
+}
+processor.finalizeStream();
+```
+
+On the client, `useChat` uses the same rules. `onFinish` gets the message that `onStreamEnd` reports:
+
+```typescript
+import { useChat, fetchServerSentEvents } from "@tanstack/ai-react";
+
+const { messages } = useChat({
+  connection: fetchServerSentEvents("/api/chat"),
+  threadId: "support-chat",
+  onFinish: (message) => {
+    console.log("Last answer:", message.id);
   },
 });
 ```
