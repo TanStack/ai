@@ -75,6 +75,13 @@ describe.skipIf(!apiKey)('boxd provider (gated on BOXD_API_KEY)', () => {
         'hi there from /home/boxd/workspace as boxd',
       )
 
+      // A missing cwd stops every statement, not just the first one.
+      const missing = await sbx.process.exec('echo first; echo second', {
+        cwd: '/workspace/no-such-dir',
+      })
+      expect(missing.exitCode).not.toBe(0)
+      expect(missing.stdout).toBe('')
+
       await sbx.fs.write('/workspace/note.txt', 'inside the microvm')
       expect(await sbx.fs.exists('/workspace/note.txt')).toBe(true)
       expect(await sbx.fs.read('/workspace/note.txt')).toBe(

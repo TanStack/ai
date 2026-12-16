@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/require-await -- trivial fixed-value fakes */
+import { spawnSync } from 'node:child_process'
 import { describe, expect, it, vi } from 'vitest'
 import { journalReadStrategy } from '@tanstack/ai-sandbox'
 import { BOXD_CAPS, BoxdHandle } from '../src/handle'
@@ -169,7 +170,9 @@ describe('BoxdHandle.process.exec', () => {
     })
     const result = await handle.process.exec('echo hi')
     expect(result).toEqual({ stdout: 'hi\n', stderr: 'warn\n', exitCode: 7 })
-    expect(bashArg(execCalls[0]!)).toBe(`cd '/home/boxd/workspace' && echo hi`)
+    expect(bashArg(execCalls[0]!)).toBe(
+      `cd '/home/boxd/workspace' || exit; echo hi`,
+    )
   })
 
   it('maps /workspace cwd to the workdir and merges env.set() with per-call env', async () => {
@@ -179,8 +182,23 @@ describe('BoxdHandle.process.exec', () => {
       env: { FOO: 'override' },
       cwd: '/workspace/sub',
     })
-    expect(bashArg(execCalls[0]!)).toBe(`cd '/home/boxd/workspace/sub' && env`)
+    expect(bashArg(execCalls[0]!)).toBe(
+      `cd '/home/boxd/workspace/sub' || exit; env`,
+    )
     expect(execCalls[0]?.env).toEqual({ FOO: 'override', KEEP: '1' })
+  })
+
+  it('runs no part of the command when the cwd is missing', async () => {
+    const { handle, execCalls } = makeHandle()
+    await handle.process.exec('echo first; echo second', {
+      cwd: '/tanstack-no-such-dir',
+    })
+    // Run the generated line in a real local bash.
+    const run = spawnSync('bash', ['-c', bashArg(execCalls[0]!)], {
+      encoding: 'utf8',
+    })
+    expect(run.stdout).toBe('')
+    expect(run.status).toBe(1)
   })
 
   it('refuses to start when the signal is already aborted', async () => {
@@ -306,7 +324,7 @@ describe('BoxdHandle.process.spawn', () => {
     fake.settle(130)
     await killed
     const script = bashArg(execCalls[0]!)
-    expect(script).toContain(`cd '/' && `)
+    expect(script).toContain(`cd '/' || exit; `)
     expect(script).toContain(`pid=$(cat '/tmp/.tanstack-sandbox-spawn-`)
     expect(script).toContain(
       `kill -INT -- -"$pid" 2>/dev/null || kill -INT "$pid"`,

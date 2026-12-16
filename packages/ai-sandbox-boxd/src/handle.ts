@@ -455,6 +455,9 @@ export class BoxdHandle implements SandboxHandle {
    * before the call only; a command already running finishes on its own.
    * There is no client-side deadline: a 65 s command completed (measured), and
    * the server only drops a non-PTY exec after 30 min without output.
+   *
+   * `|| exit` stops the whole command when the cwd is missing. With `&&`, a
+   * command like `a; b` still ran `b`, in the home directory.
    */
   private async exec(
     command: string,
@@ -462,7 +465,7 @@ export class BoxdHandle implements SandboxHandle {
   ): Promise<ExecResult> {
     opts?.signal?.throwIfAborted()
     const r = await this.client.machines.exec(this.id, {
-      command: ['bash', '-c', `cd ${q(this.cwd(opts))} && ${command}`],
+      command: ['bash', '-c', `cd ${q(this.cwd(opts))} || exit; ${command}`],
       env: this.mergedEnv(opts?.env),
     })
     return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode }

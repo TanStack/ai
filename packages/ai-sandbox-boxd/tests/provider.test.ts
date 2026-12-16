@@ -125,7 +125,9 @@ describe('boxdSandbox provider: create', () => {
       string,
       { command: Array<string>; env: Record<string, string> },
     ]
-    expect(mkdir.command[2]).toBe(`cd '/' && mkdir -p '/home/boxd/workspace'`)
+    expect(mkdir.command[2]).toBe(
+      `cd '/' || exit; mkdir -p '/home/boxd/workspace'`,
+    )
     expect(mkdir.env).toEqual({ TOKEN: 't' })
     expect(handle.id).toBe('vm-1')
     expect(handle.provider).toBe('boxd')
