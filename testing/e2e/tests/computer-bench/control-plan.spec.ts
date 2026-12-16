@@ -5,24 +5,15 @@ import { openaiControlPlan } from '@tanstack/ai-computer-use/openai'
 import { createPlaywrightComputerDriver } from '@tanstack/ai-computer-playwright'
 import { createOpenaiChat } from '@tanstack/ai-openai'
 import { OPENAI_ANSWER, openaiStream } from '../computer-stream.ts'
+import type { Page } from '@playwright/test'
 
 // Exercise the chat stream, plan parser and real control effects without a Mac or a live model.
-test('checks each action in a predicted group and stops before a denied press', async ({
-  page,
-}) => {
+async function runDraftPlan(page: Page, row: unknown) {
   await page.setContent(
     '<input aria-label="Title"><button onclick="this.remove()">Send</button>',
   )
   const title = page.getByRole('textbox')
-  const output = [
-    [
-      ['fill', 'Title', 'Draft'],
-      ['press', 'Send'],
-    ],
-    { type: 'done' },
-  ]
-    .map((row) => JSON.stringify(row))
-    .join('\n')
+  const output = JSON.stringify(row) + '\n{"type":"done"}'
   const adapter = createOpenaiChat('gpt-6.1-terra', 'test', {
     fetch: async () =>
       new Response(
@@ -66,7 +57,7 @@ test('checks each action in a predicted group and stops before a denied press', 
     },
   })
   try {
-    const result = await computer.runPlan({
+    return await computer.runPlan({
       plan: streamControlPlan('Prepare a draft', (prompt) =>
         chat({
           adapter,
@@ -78,12 +69,33 @@ test('checks each action in a predicted group and stops before a denied press', 
         action.type === 'fill' && control.name === 'Title',
       verify: () => false,
     })
-    expect(result).toEqual({ status: 'denied', completed: 1 })
-    await expect(title).toHaveValue('Draft')
-    await expect(page.getByRole('button')).toBeVisible()
   } finally {
     await computer.close()
   }
+}
+
+test('checks each action in a predicted group and stops before a denied press', async ({
+  page,
+}) => {
+  const result = await runDraftPlan(page, [
+    ['fill', 'Title', 'Draft'],
+    ['press', 'Send'],
+  ])
+  expect(result).toEqual({ status: 'denied', completed: 1 })
+  await expect(page.getByRole('textbox')).toHaveValue('Draft')
+  await expect(page.getByRole('button')).toBeVisible()
+})
+
+test('a streamed action cannot fill a field by an id omitted from the prompt', async ({
+  page,
+}) => {
+  const result = await runDraftPlan(page, {
+    type: 'fill',
+    id: 1,
+    text: 'Draft',
+  })
+  expect(result).toEqual({ status: 'unverified', completed: 0 })
+  await expect(page.getByRole('textbox')).toHaveValue('')
 })
 
 test('Luna fills a field and Terra confirms the checked draft without replaying it', async ({

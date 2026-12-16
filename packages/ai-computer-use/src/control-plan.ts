@@ -206,7 +206,12 @@ function parseRow(
         return null
       return batch.data.map((name) => ({ type: 'press', name }))
     }
-    if (!Array.isArray(input)) return [action.parse(input)]
+    const shownId = (id: number) => choices.some((c) => c.id === id)
+    if (!Array.isArray(input)) {
+      const step = action.parse(input)
+      if ('id' in step && !shownId(step.id)) return null
+      return [step]
+    }
     // Validate the complete batch before yielding the first action. The
     // runner still checks authorization and the live control for every step.
     const group = Array.isArray(input[0]) ? input : [input]
@@ -225,7 +230,7 @@ function parseRow(
         const name = String(target)
         if (choices.some((c) => c.id === undefined && c.name === name))
           key = { name }
-        else if (choices.some((c) => c.id === target)) key = { id: target }
+        else if (shownId(target)) key = { id: target }
         else return null
       } else return null
       steps.push(

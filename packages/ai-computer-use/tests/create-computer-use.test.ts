@@ -1735,7 +1735,7 @@ describe('runPlan', () => {
         yield {
           type: EventType.TEXT_MESSAGE_CONTENT as const,
           messageId: '1',
-          delta: 'ess","id":1}\n',
+          delta: 'ess","name":"Next"}\n',
         }
         expect(perform).toHaveBeenCalledWith(step, undefined, [button])
         started.open()
@@ -1761,7 +1761,7 @@ describe('runPlan', () => {
     for (const suffix of [
       '',
       'bad\n',
-      '{"type":"press","id":1,"extra":1}\n',
+      '{"type":"press","name":"Next","extra":1}\n',
       '{"type":"stop"}\n',
     ]) {
       const { runPlan, perform } = controls()
@@ -1770,7 +1770,7 @@ describe('runPlan', () => {
         yield {
           type: EventType.TEXT_MESSAGE_CONTENT as const,
           messageId: '1',
-          delta: JSON.stringify(step) + '\n' + suffix,
+          delta: '{"type":"press","name":"Next"}\n' + suffix,
         }
       })
       expect(await runPlan({ ...options, plan, verify })).toEqual({
@@ -1934,6 +1934,26 @@ describe('runPlan', () => {
     )
   })
 
+  it('accepts an explicit streamed id only when the prompt shows it', async () => {
+    const { runPlan, observe, perform } = controls()
+    const allow = vi.fn(() => true)
+    const plan = predicted('{"type":"press","id":1}\n{"type":"done"}')
+    expect(await runPlan({ ...options, plan, allow })).toEqual({
+      status: 'unverified',
+      completed: 0,
+    })
+    expect(allow).not.toHaveBeenCalled()
+    expect(perform).not.toHaveBeenCalled()
+
+    const duplicates = [button, { ...button, id: 2 }]
+    observe.mockResolvedValue(duplicates)
+    expect(await runPlan({ ...options, plan, allow })).toEqual({
+      status: 'verified',
+      completed: 1,
+    })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(step, undefined, duplicates)
+  })
+
   it('uses a unique digit label in a mixed tuple and rejects hidden ids before acting', async () => {
     const { runPlan, observe, perform } = controls()
     observe.mockResolvedValue([
@@ -1941,11 +1961,16 @@ describe('runPlan', () => {
       { ...button, id: 8, name: '1' },
       { ...button, id: 3, name: 'Display', actions: [] },
     ])
-    const hidden = predicted('[["press","Next"],["press",8]]\n{"type":"done"}')
-    expect(await runPlan({ ...options, plan: hidden })).toEqual({
-      status: 'unverified',
-      completed: 0,
-    })
+    for (const row of [
+      '[["press","Next"],["press",8]]',
+      '{"type":"press","id":1}',
+    ]) {
+      const plan = predicted(row + '\n{"type":"done"}')
+      expect(await runPlan({ ...options, plan })).toEqual({
+        status: 'unverified',
+        completed: 0,
+      })
+    }
     expect(perform).not.toHaveBeenCalled()
     const digit = predicted('["press",1]\n{"type":"done"}')
     expect(await runPlan({ ...options, plan: digit })).toEqual({
@@ -2148,7 +2173,7 @@ describe('runPlan', () => {
       yield {
         type: EventType.TEXT_MESSAGE_CONTENT as const,
         messageId: '1',
-        delta: JSON.stringify(step) + '\n',
+        delta: '{"type":"press","name":"Next"}\n',
       }
       throw new Error('offline')
     })

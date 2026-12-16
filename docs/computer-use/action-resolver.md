@@ -277,7 +277,9 @@ For a known sequence, return an array from `plan(controls)`. Use an exact, uniqu
 
 For a custom model, use `streamControlPlan(task, stream)` as the planner. The `stream` function receives the prompt and an optional abort signal. It returns a chat stream. Filter the controls before you pass them to this planner. Its prompt can include field values.
 
-Quote digit labels in action arrays, as in `["press","8"]`. If the model omits the quotes, a unique label takes priority. Otherwise, the runner accepts a numeric ID only if the prompt showed it.
+If the prompt lists only button names, return quoted names such as `["8","Add"]`. For other prompts, quote digit labels in action arrays, as in `["press","8"]`. If the model omits the quotes, a unique digit label takes priority.
+
+Use only numeric IDs from the prompt. `streamControlPlan` shows IDs for controls with missing or duplicate names. If the prompt omits ID 8, the planner rejects `{"type":"press","id":8}` even for a button labeled 8.
 
 Read `status` and `completed` in the result.
 
