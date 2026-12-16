@@ -18,6 +18,7 @@ import {
 } from '@tanstack/ai-computer-playwright'
 import { localComputer } from '@tanstack/ai-computer-local'
 import { createOpenaiChat } from '@tanstack/ai-openai'
+import { OPENAI_ANSWER, openaiStream, sse } from './computer-stream'
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test'
 import type { ModelMessage, StreamChunk } from '@tanstack/ai'
 import type { RobotLike } from '@tanstack/ai-computer-local'
@@ -72,41 +73,6 @@ function mockModel(streams: Array<() => ReadableStream<Uint8Array>>) {
   return { fetch, bodies }
 }
 
-function sse(lines: Array<string>) {
-  const encoder = new TextEncoder()
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const line of lines) controller.enqueue(encoder.encode(line))
-      controller.close()
-    },
-  })
-}
-
-/** An OpenAI Responses stream that completes with `output`. */
-function openaiStream(id: string, output: Array<unknown>) {
-  const events = [
-    {
-      type: 'response.created',
-      response: { id, object: 'response', status: 'in_progress', output: [] },
-    },
-    {
-      type: 'response.completed',
-      response: {
-        id,
-        object: 'response',
-        status: 'completed',
-        output,
-        usage: { input_tokens: 5, output_tokens: 2, total_tokens: 7 },
-      },
-    },
-  ]
-  return () =>
-    sse([
-      ...events.map((event) => `data: ${JSON.stringify(event)}\n\n`),
-      'data: [DONE]\n\n',
-    ])
-}
-
 /** An OpenAI `computer_call` item with one action and no safety checks. */
 function computerCall(
   name: string,
@@ -120,14 +86,6 @@ function computerCall(
     action,
     pending_safety_checks: [],
   }
-}
-
-const OPENAI_ANSWER = {
-  type: 'message',
-  id: 'msg_cu_e2e',
-  role: 'assistant',
-  status: 'completed',
-  content: [{ type: 'output_text', text: 'Done.', annotations: [] }],
 }
 
 /** An Anthropic Messages stream. */
