@@ -82,6 +82,8 @@ export function toAbortError(reason: unknown): Error {
 export interface ActivityAbortControls {
   /** Effective signal, or `undefined` when neither timeout nor caller signal. */
   signal: AbortSignal | undefined
+  /** Timeout-only signal, present only when `timeout` was provided. */
+  timeoutSignal: AbortSignal | undefined
   /** Clear the timeout timer if one was set. Idempotent. */
   clear: () => void
 }
@@ -119,6 +121,7 @@ export function createActivityAbortControls(options: {
 
   return {
     signal: combined.signal,
+    timeoutSignal,
     clear: () => {
       if (timeoutId !== undefined) {
         clearTimeout(timeoutId)
@@ -185,6 +188,68 @@ export function raceWithAbort<T>(
       },
     )
   })
+}
+
+/**
+ * Yield items from `iterable`, racing each `next()` against `signal` so a
+ * stalled provider still unblocks on abort/timeout. Always invokes
+ * `iterator.return()` on early exit; when exiting because `signal` aborted
+ * while a `next()` call is still pending, triggers `iterator.return()` without
+ * awaiting it (a stalled generator queues `return()` behind its pending `next()`).
+ */
+export async function* raceAsyncIterableWithAbort<T>(
+  iterable: AsyncIterable<T>,
+  signal: AbortSignal | undefined,
+): AsyncIterable<T> {
+  if (!signal) {
+    yield* iterable
+    return
+  }
+
+  const iterator = iterable[Symbol.asyncIterator]()
+  let done = false
+  let pendingNext = false
+
+  try {
+    while (true) {
+      if (signal.aborted) {
+        throw toAbortError(signal.reason)
+      }
+      pendingNext = true
+      const nextPromise = iterator.next()
+      let result: IteratorResult<T>
+      try {
+        result = await raceWithAbort(nextPromise, signal)
+      } catch (error) {
+        if (!signal.aborted) {
+          pendingNext = false
+          done = true
+        }
+        throw error
+      }
+      pendingNext = false
+      if (result.done) {
+        done = true
+        return
+      }
+      yield result.value
+    }
+  } finally {
+    if (!done && typeof iterator.return === 'function') {
+      if (pendingNext || signal.aborted) {
+        try {
+          Promise.resolve(iterator.return()).then(
+            () => undefined,
+            () => undefined,
+          )
+        } catch {
+          // Ignore synchronous cleanup errors while unwinding an abort.
+        }
+      } else {
+        await iterator.return()
+      }
+    }
+  }
 }
 
 /**
