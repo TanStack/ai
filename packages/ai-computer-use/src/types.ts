@@ -1,3 +1,5 @@
+import type { ControlSession } from './control-plan'
+
 /** A mouse button a driver can press. */
 export type MouseButton = 'left' | 'right' | 'middle' | 'back' | 'forward'
 
@@ -20,6 +22,8 @@ export type ComputerEnvironment = 'browser' | 'linux' | 'mac' | 'windows'
  * because they release what an aborted action held down.
  */
 export interface ComputerDriver {
+  /** Optional, scoped access to native controls for runPlan. */
+  controls?: ControlSession
   /** The screen size in pixels. Screenshots have this size. */
   display: { width: number; height: number }
   /** The kind of computer the driver controls. */

@@ -2,6 +2,7 @@ import { brandProviderTool, toolDefinition } from '@tanstack/ai'
 import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { z } from 'zod'
 import { runComputerAction, sleep, withSignal } from './actions'
+import { runControlPlan } from './control-plan'
 import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
@@ -15,6 +16,7 @@ import type {
 } from '@tanstack/ai'
 import type { ComputerUseToolMetadata } from '@tanstack/ai/adapter-internals'
 import type { ComputerDriver, ComputerDriverFactory } from './types'
+import type { ControlPlan, ControlPlanResult } from './control-plan'
 import type { ActionResolver } from './resolve-action'
 
 /** Options for `createComputerUse`. */
@@ -46,7 +48,7 @@ export interface CreateComputerUseOptions {
    * gets the latest screenshot and returns one action, or `undefined` to let
    * the model take the turn. Works with the OpenAI and Anthropic adapters.
    *
-   * After an action that changes the page (any action except `screenshot`
+   * By default, after an action that changes the page (any action except `screenshot`
    * and `wait`), the model takes the next turn to check the result.
    */
   actionResolver?: ActionResolver
@@ -55,6 +57,12 @@ export interface CreateComputerUseOptions {
    * takes the next turn. The default is 3.
    */
   maxResolvedTurns?: number
+  /**
+   * How many actions other than `screenshot` and `wait` the resolver can
+   * take before the model checks the result. Defaults to 1. Each action
+   * still gets its own turn and screenshot. `maxResolvedTurns` also applies.
+   */
+  maxResolvedActions?: number
   /**
    * One screenshot for each model turn. When a turn has several Anthropic
    * computer calls, a call skips its `screenshotDelay` and its screenshot if a
@@ -95,8 +103,10 @@ interface ThreadState {
   timer: ReturnType<typeof setTimeout> | undefined
   /** Turns in a row that the action resolver answered. */
   resolvedTurns: number
-  /** The model takes the next turn to check a resolved action. */
-  review: boolean
+  /** Resolved actions since the model last checked the page. */
+  resolvedActions: number
+  /** The resolver must see a new tool result before continuing a sequence. */
+  resolvedFrameId?: string
   /**
    * The run and iteration of a model call that must finish before the
    * resolver runs again. The same pair is a retry of that call.
@@ -293,6 +303,7 @@ export function createComputerUse({
   idleTimeout = 600_000,
   actionResolver,
   maxResolvedTurns = 3,
+  maxResolvedActions = 1,
   batchScreenshots = true,
 }: CreateComputerUseOptions): {
   tools: [ComputerTool] | [ComputerTool, NavigateTool]
@@ -300,6 +311,8 @@ export function createComputerUse({
   // TypeScript 5 sees two copies as different types, and chat() rejects them.
   middleware: ChatMiddleware<unknown, typeof computerSafetyCheck>
   interrupt: typeof computerSafetyCheck
+  /** Run host-authorized actions in the same queue as computer tool calls. */
+  runPlan: (options: ControlPlan) => Promise<ControlPlanResult>
   close: (threadId?: string) => Promise<void>
 } {
   // ponytail: the machines live in this process only. When the next request
@@ -308,6 +321,9 @@ export function createComputerUse({
   // approved action runs on a new machine. Set idleTimeout above that wait.
   // ponytail: one queue for a shared driver. Per-thread queues if two
   // threads on one machine must overlap.
+  if (!Number.isSafeInteger(maxResolvedActions) || maxResolvedActions < 1) {
+    throw new RangeError('maxResolvedActions must be a positive integer.')
+  }
   const threads = new Map<string, ThreadState>()
   const sharesOneMachine = !('create' in driver)
   let sharedQueue: Promise<unknown> = Promise.resolve()
@@ -342,7 +358,7 @@ export function createComputerUse({
       batched: new Set(),
       timer: undefined,
       resolvedTurns: 0,
-      review: false,
+      resolvedActions: 0,
       heldModelTurn: undefined,
     }
     threads.set(threadId, thread)
@@ -506,20 +522,35 @@ export function createComputerUse({
     }
     if (held) {
       thread.heldModelTurn = undefined
-      thread.review = false
+      thread.resolvedActions = 0
       thread.resolvedTurns = 0
     }
-    if (thread.review || thread.resolvedTurns >= maxResolvedTurns) {
+    function review() {
       thread.heldModelTurn = { runId: ctx.runId, iteration: ctx.iteration }
       return undefined
     }
+    if (
+      thread.resolvedActions >= maxResolvedActions ||
+      thread.resolvedTurns >= maxResolvedTurns
+    )
+      return review()
+
+    const last = messages.at(-1)
+    const frameId = last?.role === 'tool' ? last.toolCallId : undefined
+    // Only continue from a new call and its full screenshot. A failed or
+    // skipped action can leave an older image in the conversation.
+    const continuing = thread.resolvedActions > 0
+    if (continuing && (!frameId || frameId === thread.resolvedFrameId))
+      return review()
+    const frame = latestFrame(continuing ? messages.slice(-2) : messages)
+    if (continuing && !frame?.length) return review()
     const signal = ctx.signal ?? new AbortController().signal
     clearTimeout(thread.timer)
     thread.pending += 1
     let action: Awaited<ReturnType<ActionResolver>>
     try {
       action = await actionResolver({
-        frame: latestFrame(messages),
+        frame,
         messages,
         screenshot: () =>
           queueInThread(thread, signal, async () => {
@@ -538,12 +569,16 @@ export function createComputerUse({
       if (thread.pending === 0) startTimer(thread)
     }
     if (action === undefined) {
+      thread.resolvedActions = 0
       thread.resolvedTurns = 0
       return undefined
     }
     const call = toProviderCall(ctx.provider, action)
+    thread.resolvedFrameId = frameId
     thread.resolvedTurns += 1
-    thread.review = action.type !== 'screenshot' && action.type !== 'wait'
+    if (action.type !== 'screenshot' && action.type !== 'wait') {
+      thread.resolvedActions += 1
+    }
     return { toolCalls: [{ name: TOOL_NAME, ...call }] }
   }
 
@@ -627,5 +662,12 @@ export function createComputerUse({
   const tools: [ComputerTool] | [ComputerTool, NavigateTool] =
     capabilities.navigate ? [computer, navigate] : [computer]
 
-  return { tools, middleware, interrupt: computerSafetyCheck, close }
+  function runPlan(options: ControlPlan) {
+    const thread = threadOf(options.threadId ?? SHARED_THREAD)
+    return queueInThread(thread, options.signal, async () =>
+      runControlPlan(await machineOf(thread, options.signal), options),
+    )
+  }
+
+  return { tools, middleware, interrupt: computerSafetyCheck, runPlan, close }
 }

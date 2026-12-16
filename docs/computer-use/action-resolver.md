@@ -106,7 +106,7 @@ To see which turns the resolver answered, read `RUN_FINISHED` in `onChunk`. A re
 The resolver runs before each model call. These rules decide each turn:
 
 - **`undefined`:** the model takes the turn.
-- **An action that changes the page:** after any action except `screenshot` and `wait`, the model takes the next turn. It checks the result of the action.
+- By default, the model checks the result after each action except `screenshot` and `wait`.
 - **Turns in a row:** after `maxResolvedTurns` resolved turns in a row (default 3), the model takes the next turn.
 - **Errors:** a resolver that throws fails the run. An action that is not valid also fails the run.
 - **Providers:** the resolver works with the OpenAI and Anthropic adapters. With another adapter, the first resolved turn throws an error.
@@ -114,6 +114,103 @@ The resolver runs before each model call. These rules decide each turn:
 A resolved turn reaches the model as an ordinary computer tool call in the history. The model sees the action and its screenshot, as if it had picked the action itself.
 
 ## Advanced
+
+### Stream a plan to native controls
+
+Pass `openaiControlPlan` to `computer.runPlan` to start with Luna. If Luna cannot finish, Terra can propose the remaining actions from a fresh list of controls.
+
+**Limit access before you start.** Plans run outside the chat tool approval system. Your app must supply the checks. Control names can contain private information.
+
+1. Install `@tanstack/ai-openai` with the [local driver](./drivers#read-controls-in-one-mac-window).
+2. Set `OPENAI_API_KEY` in the process that runs the driver.
+3. In a Mac window with one Wrap checkbox, call `enableWrap` with the process ID.
+
+```ts
+import { localComputer, macControls } from '@tanstack/ai-computer-local'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { openaiControlPlan } from '@tanstack/ai-computer-use/openai'
+import type { ComputerControl } from '@tanstack/ai-computer-use'
+
+export async function enableWrap(pid: number) {
+  const controls = macControls({ pid })
+  const computer = createComputerUse({ driver: localComputer({ controls }) })
+  const wrap = (c: ComputerControl) =>
+    c.role === 'AXCheckBox' && c.name === 'Wrap'
+  try {
+    return await computer.runPlan(
+      openaiControlPlan({
+        task: 'Turn on Wrap.',
+        maxActions: 1,
+        include: wrap,
+        allow: (step, target, list) =>
+          list.filter(wrap).length === 1 &&
+          target.selected === false &&
+          step.type === 'select' &&
+          step.selected,
+        verifyStep: (step, before, after) =>
+          before.some((c) => c.id === step.id && c.selected === false) &&
+          after.some((c) => c.id === step.id && wrap(c) && c.selected),
+        verify: (list) => {
+          const matches = list.filter(wrap)
+          return matches.length === 1 && matches[0]?.selected === true
+        },
+      }),
+    )
+  } finally {
+    controls.close()
+    await computer.close()
+  }
+}
+```
+
+The runner shares the queue with computer tool calls. Each complete action can run while the model writes the next one.
+
+The model can predict up to eight actions in one group. For example, it can send three digit buttons and Delete together. If the next step depends on a result, the model can stop for a fresh observation.
+
+The runner checks the format of the whole group first. Each action counts toward `maxActions`. If a check fails, the runner skips the rest of the group.
+
+- `include` limits which controls the models see and use. The helper omits field values from both prompts.
+- `allow` checks each action before the driver runs it. The driver receives a control ID.
+- `verifyStep` checks the controls before and after each action. For a button, check the effect of the press.
+- `verify` checks the final state. Its second argument can request a screenshot of the whole main display.
+
+If Luna stops or the final check fails, the runner can ask Terra once. Both models share `maxActions`, which defaults to eight. A denial, a target change or a failed step check stops the run.
+
+After any action, the runner needs your permission to continue with Terra. Only supply `allowResume(controls, completed)` for tasks that you can safely resume. Check the fresh controls against the completed actions. In `allow`, reject any action that can duplicate a previous change.
+
+### Supply your own plan
+
+For a known sequence, return an array from `plan(controls)`. Use an exact, unique name or a control ID. For example, `{ type: 'press', name: '8' }` presses the button labeled 8.
+
+| Action | Effect |
+| --- | --- |
+| `press` | Press a button. |
+| `select` | Set a checkbox or radio button to the requested state. |
+| `focus` | Move focus to a field. |
+| `fill` or `insert` | Replace the field value or add text at the selection. |
+| `confirm` | Submit a focused field that supports this action. |
+
+For a custom model, use `streamControlPlan(task, stream)` as the planner. The `stream` function receives the prompt and an optional abort signal. It returns a chat stream. Filter the controls before you pass them to this planner. Its prompt can include field values.
+
+Read `status` and `completed` in the result.
+
+- `verified` means that `verify` returned true.
+- `unavailable` means that the driver found no controls.
+- `denied` or `limit` means that the runner stopped before the next action.
+- `changed` or `unverified` means that the result needs review. A failed action can still change the app.
+
+Before you retry a submission, check the app for a saved result.
+
+### Let the resolver take two actions
+
+Set `maxResolvedActions: 2` on `createComputerUse` to let the resolver click Start and then select a button. Check the new screenshot before each click. Return `undefined` if you cannot identify the target.
+
+Each action still runs as a separate tool call. The model takes over when either limit applies.
+
+- `maxResolvedActions` counts actions other than `screenshot` and `wait`. It defaults to 1.
+- `maxResolvedTurns` counts every turn the resolver answers. It defaults to 3.
+
+For example, a screenshot, a click, another screenshot and a second click need four turns. Set `maxResolvedTurns: 4` for that sequence. If an action leaves no new screenshot, the model takes over.
 
 ### Check the page again before a click
 

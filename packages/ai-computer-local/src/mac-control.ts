@@ -1,0 +1,182 @@
+/// <reference types="vite/client" />
+import { execFile, spawn } from 'node:child_process'
+import { rmSync } from 'node:fs'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { promisify } from 'node:util'
+import source from './mac-control.swift?raw'
+
+import type {
+  ComputerControl,
+  ControlAction,
+  ControlSession,
+} from '@tanstack/ai-computer-use'
+
+const run = promisify(execFile)
+let helper: Promise<string> | undefined
+
+// Only the first opt-in lookup on a Mac needs the Swift compiler. Keep the
+// executable private to this process and out of the package install.
+async function compile() {
+  const dir = await mkdtemp(join(tmpdir(), 'tanstack-ax-'))
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'main.swift')
+  const binary = join(dir, 'find-control')
+  await writeFile(file, source)
+  await run('/usr/bin/swiftc', [file, '-o', binary], { timeout: 30000 })
+  return binary
+}
+
+/**
+ * Find one visible, enabled control in the first window of a macOS app.
+ * Give the process id and the display of localComputer(). Returns a click
+ * point in driver coordinates or undefined when the match is unsafe or
+ * unavailable. Never clicks or prompts for permission.
+ */
+export async function findMacControl({
+  pid,
+  role,
+  name,
+  display,
+  signal,
+}: {
+  pid: number
+  role:
+    | 'AXButton'
+    | 'AXCheckBox'
+    | 'AXRadioButton'
+    | 'AXLink'
+    | 'AXTextField'
+    | 'AXPopUpButton'
+  name: string
+  display: { width: number; height: number }
+  signal?: AbortSignal
+}): Promise<{ x: number; y: number } | undefined> {
+  signal?.throwIfAborted()
+  const { width, height } = display
+  if (
+    process.platform !== 'darwin' ||
+    !name.trim() ||
+    ![pid, width, height].every((n) => Number.isSafeInteger(n) && n > 0)
+  )
+    return undefined
+  try {
+    helper ??= compile()
+    const binary = await helper
+    signal?.throwIfAborted()
+    const request = run(binary, [], { signal, timeout: 1200, maxBuffer: 4096 })
+    request.child.stdin
+      ?.on('error', () => {})
+      .end(JSON.stringify({ pid, role, name, width, height }) + '\n')
+    const { stdout } = await request
+    const point = JSON.parse(stdout)
+    if (
+      point &&
+      Number.isInteger(point.x) &&
+      point.x >= 0 &&
+      point.x < width &&
+      Number.isInteger(point.y) &&
+      point.y >= 0 &&
+      point.y < height
+    ) {
+      return { x: point.x, y: point.y }
+    }
+  } catch {
+    signal?.throwIfAborted()
+  }
+  return undefined
+}
+
+/**
+ * Pin the first observed focused window of a foreground Mac app. The caller
+ * owns this session. Close it when the task ends, including after cancellation.
+ */
+export function macControls({
+  pid,
+  document,
+  readText = false,
+}: {
+  pid: number
+  /** Require this exact AXDocument URL on the focused window. */
+  document?: string
+  /** Include editable field values and static text in observations. */
+  readText?: boolean
+}): ControlSession {
+  let closed = false
+  let busy = false
+  let channel: ReturnType<typeof connect> | undefined
+
+  function connect(binary: string) {
+    const child = spawn(binary, ['session'], {
+      stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    child.on('error', close)
+    child.stdin.on('error', close)
+    child.stdin.write(JSON.stringify({ pid, readText, document }) + '\n')
+    const output = createInterface({ input: child.stdout })
+    return { child, lines: output[Symbol.asyncIterator]() }
+  }
+
+  function close() {
+    closed = true
+    channel?.child.kill('SIGKILL')
+  }
+
+  async function request(
+    step: ControlAction | { type: 'observe' },
+    signal?: AbortSignal,
+  ) {
+    signal?.throwIfAborted()
+    if (
+      closed ||
+      process.platform !== 'darwin' ||
+      !Number.isSafeInteger(pid) ||
+      pid <= 0 ||
+      pid > 2147483647
+    )
+      return
+    if (busy) throw new Error('Only one control request may run at a time.')
+    busy = true
+    signal?.addEventListener('abort', close, { once: true })
+    let timer
+    try {
+      helper ??= compile()
+      const binary = await helper
+      signal?.throwIfAborted()
+      if (closed) return
+      channel ??= connect(binary)
+      timer = setTimeout(close, 2000)
+      channel.child.stdin.write(JSON.stringify(step) + '\n')
+      const { value, done } = await channel.lines.next()
+      signal?.throwIfAborted()
+      if (done || closed) {
+        close()
+        return
+      }
+      return JSON.parse(value) as unknown
+    } catch {
+      close()
+      signal?.throwIfAborted()
+      return
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', close)
+      busy = false
+    }
+  }
+
+  return {
+    async observe(signal) {
+      const response = await request({ type: 'observe' }, signal)
+      return Array.isArray(response)
+        ? (response as Array<ComputerControl>)
+        : undefined
+    },
+    async perform(step, signal) {
+      return (await request(step, signal)) === true
+    },
+    close,
+  }
+}

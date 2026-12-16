@@ -3151,6 +3151,9 @@ importers:
       '@tanstack/ai-harness':
         specifier: workspace:*
         version: link:../ai-harness
+      '@tanstack/ai-openai':
+        specifier: workspace:*
+        version: link:../ai-openai
       '@tanstack/ai-persistence':
         specifier: workspace:*
         version: link:../ai-persistence

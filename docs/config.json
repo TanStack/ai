@@ -1223,7 +1223,7 @@
           "label": "Drivers",
           "to": "computer-use/drivers",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Safety Checks",
@@ -1240,7 +1240,8 @@
         {
           "label": "Action Resolver",
           "to": "computer-use/action-resolver",
-          "addedAt": "2026-12-16"
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-16"
         }
       ],
       "tab": "guides"

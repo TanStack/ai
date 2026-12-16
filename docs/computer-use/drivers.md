@@ -368,6 +368,119 @@ const computerUse = createComputerUse({
 
 Your app owns this page. `createComputerUse` never closes it.
 
+### Watch a Chromium page for changes
+
+Use `watchBrowserFrames` to receive PNG frames as Chromium paints the page. For example, keep the latest frame while the model decides what to do.
+
+```ts
+import { watchBrowserFrames } from '@tanstack/ai-computer-playwright'
+import type { Page } from 'playwright-core'
+
+export function watchPage(page: Page, signal: AbortSignal) {
+  let latest: Uint8Array | undefined
+  const done = watchBrowserFrames({
+    page,
+    signal,
+    onFrame(png) {
+      latest = png
+    },
+  })
+  return { read: () => latest, done }
+}
+```
+
+1. Pass the page and an `AbortController` signal to `watchPage`.
+2. Call `read()` for the latest frame. Before the first frame, it returns `undefined`.
+3. Before a click, [check the target on a fresh screenshot](./action-resolver#check-the-page-again-before-a-click).
+4. To stop, call `abort()` on the controller. Await `done` to release the Chromium session.
+
+A static page can stay silent. If the page closes during the stream, `done` rejects.
+
+### Find a named control before a click
+
+Use `findBrowserControl` with a Chromium page or `findMacControl` with a macOS process id. Each helper looks up one enabled control by role and exact accessible name. It checks the center point and returns driver coordinates. The helper never clicks.
+
+For example, give an [action resolver](./action-resolver) one chance to click Preview in a task that requests it.
+
+```ts
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { localComputer, findMacControl } from '@tanstack/ai-computer-local'
+
+export function previewOnMac(pid: number) {
+  const driver = localComputer()
+  let tried = false
+  return createComputerUse({
+    driver,
+    async actionResolver({ signal }) {
+      if (tried) return undefined
+      tried = true
+      const point = await findMacControl({
+        pid,
+        display: driver.display,
+        role: 'AXButton',
+        name: 'Preview',
+        signal,
+      })
+      return point ? { type: 'click', ...point } : undefined
+    },
+  })
+}
+```
+
+On macOS, install the Xcode Command Line Tools and grant Accessibility access to the app that runs Node. The first lookup compiles a Swift helper in a temporary directory. Later calls in the same process reuse it. The helper searches up to 1,000 elements in the app's first window on the main display.
+
+For Chromium, pass the same page that you gave to `createPlaywrightComputerDriver`.
+
+```ts
+import { findBrowserControl } from '@tanstack/ai-computer-playwright'
+import type { Page } from 'playwright-core'
+
+export function previewPoint(page: Page, signal: AbortSignal) {
+  return findBrowserControl({ page, role: 'button', name: 'Preview', signal })
+}
+```
+
+A missing, ambiguous or covered control returns `undefined`. An unavailable accessibility tree also returns `undefined`. The resolver can then let the model inspect the page. For visual instructions such as "click the green button", use a screenshot.
+
+The helpers keep the tree local. A computer tool call still returns a screenshot to the model. Use the coordinates immediately because the control can move after the lookup.
+
+### Read controls in one Mac window
+
+Use `macControls({ pid })` to list controls in the focused window of the foreground app. The first observation pins the session to that window. Each session reuses one Swift process.
+
+1. Install the Xcode Command Line Tools.
+2. Grant Accessibility access to the app that runs Node.
+3. Bring the target window to the front. Pass its process ID to `listControls`.
+
+```ts
+import { macControls } from '@tanstack/ai-computer-local'
+
+export async function listControls(pid: number) {
+  const session = macControls({ pid })
+  try {
+    return await session.observe()
+  } finally {
+    session.close()
+  }
+}
+```
+
+Each control has an ID, a role, a name, a focus state and a list of actions. IDs apply only to this session. The helper skips secure text fields. By default, it omits text values. Names can still contain private information.
+
+- To restrict access to a document, pass its exact `AXDocument` URL in `document`.
+- To read field values and static text, set `readText: true`. Only use this option in a trusted window.
+- To [run a plan](./action-resolver#stream-a-plan-to-native-controls), pass the open session to `localComputer({ controls: session })`.
+
+The helper reads several attributes per request. Before each action, it checks the window, the target and the hit point. For text edits and selection changes, it waits up to 400 ms for the expected state.
+
+Use `insert` in a focused Chromium text area when the page listens for input events. The helper sends the text to the browser as Unicode keyboard input and leaves the clipboard alone. It checks the result in the editor. Use `verifyStep` to check how the page responded, such as whether it enabled a Save button.
+
+Only a focused text field with the `AXConfirm` action supports `confirm`. This action can submit a form. Check the field value in `allow` before you permit it. Use `verifyStep` to check the result in the app.
+
+If the app omits `AXValue` for static text, `readText: true` lets the helper read `AXDescription`.
+
+The helper supports the main display. It stops at 1,000 elements or 256 controls. If the window loses focus or the helper cannot read it, an observation can return `undefined`. Close the session before you choose another window.
+
 ### Share one sandbox
 
 You already have a desktop sandbox. Give it to `createSandboxComputerDriver`:

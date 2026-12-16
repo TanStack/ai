@@ -1,6 +1,10 @@
 import { createRequire } from 'node:module'
 import { toPng } from './png'
-import type { ComputerDriver, MouseButton } from '@tanstack/ai-computer-use'
+import type {
+  ComputerDriver,
+  ControlSession,
+  MouseButton,
+} from '@tanstack/ai-computer-use'
 import type { Bitmap } from './png'
 
 /** The parts of `@jitsi/robotjs` that the driver uses. */
@@ -20,6 +24,8 @@ export interface RobotLike {
 
 /** Options for {@link localComputer}. */
 export interface LocalComputerOptions {
+  /** Optional control session for runPlan. The caller closes the session. */
+  controls?: ControlSession
   /**
    * The size of the screenshots that the model sees. The driver scales each
    * screenshot down to this size, and scales each point from the model up to
@@ -121,6 +127,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
   return {
     display,
     environment: currentEnvironment(),
+    ...(options.controls && { controls: options.controls }),
     screenshot: async () =>
       toPng(robot.screen.capture(), display.width, display.height),
     async click(x, y, { button, count }) {
