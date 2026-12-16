@@ -4,9 +4,10 @@ import { chromium } from '@playwright/test'
 import { chat, EventType, maxIterations } from '@tanstack/ai'
 import { createPlaywrightComputerDriver } from '@tanstack/ai-computer-playwright'
 import { createComputerUse } from '@tanstack/ai-computer-use'
+import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createOpenaiChat, openaiText } from '@tanstack/ai-openai'
 import { z } from 'zod'
-import { loadTask, scriptedModel, tasks } from './tasks'
+import { loadTask, plans, scriptedModel, tasks } from './tasks'
 import type { Task } from './tasks'
 import type { Browser } from '@playwright/test'
 
@@ -19,6 +20,7 @@ const { values } = parseArgs({
     compare: { type: 'string' },
     headed: { type: 'boolean', default: false },
     live: { type: 'boolean', default: false },
+    plan: { type: 'string', default: 'single' },
   },
 })
 const ms = z.coerce.number().int().min(0).max(10000)
@@ -31,6 +33,37 @@ if (values.live && (modelMs || !process.env.OPENAI_API_KEY)) {
     'Use --live with OPENAI_API_KEY and no simulated model delay.',
   )
 }
+const scriptedPlan = z.enum(plans).parse(values.plan)
+if (values.live && scriptedPlan !== 'single') {
+  throw new Error('A live model picks its own batches. Remove --plan.')
+}
+// Not in `settings`, so a batch run can compare with a single-action baseline.
+const plan = values.live ? 'model' : scriptedPlan
+
+/** The actions of one computer call, not counting screenshot requests. */
+function actionCount(args: string) {
+  const { action, actions } = JSON.parse(args)
+  // An Anthropic action is a string. An OpenAI action is an object.
+  const list: Array<string | { type?: string }> = actions ?? [action]
+  return list.filter(
+    (item) => (typeof item === 'string' ? item : item?.type) !== 'screenshot',
+  ).length
+}
+
+/**
+ * The time that at least one tool ran. The calls of one turn start together
+ * and wait in the computer queue, so their durations overlap.
+ */
+function busyMs(tools: Array<{ start: number; end: number }>) {
+  const sorted = [...tools].sort((a, b) => a.start - b.start)
+  let total = 0
+  let until = -Infinity
+  for (const { start, end } of sorted) {
+    total += Math.max(0, end - Math.max(start, until))
+    until = Math.max(until, end)
+  }
+  return total
+}
 
 async function run(browser: Browser, task: Task, trial: number) {
   const page = await browser.newPage({
@@ -39,7 +72,9 @@ async function run(browser: Browser, task: Task, trial: number) {
   })
   const driver = createPlaywrightComputerDriver({ page })
   const captures: Array<{ ms: number; bytes: number }> = []
-  const tools: Array<{ ms: number; ok: boolean }> = []
+  const tools: Array<{ start: number; end: number; ok: boolean }> = []
+  // The actions of each model turn.
+  const batches: Array<number> = []
   let turns = 0
   const computer = createComputerUse({
     screenshotDelay,
@@ -59,11 +94,12 @@ async function run(browser: Browser, task: Task, trial: number) {
   })
   try {
     await loadTask(page, task, trial)
+    const fetch = scriptedModel(page, task, modelMs, scriptedPlan)
     const adapter = values.live
       ? openaiText(model)
-      : createOpenaiChat(model, 'scripted', {
-          fetch: scriptedModel(page, task, modelMs),
-        })
+      : scriptedPlan === 'calls'
+        ? createAnthropicChat('claude-opus-5-5', 'scripted', { fetch })
+        : createOpenaiChat(model, 'scripted', { fetch })
     const start = performance.now()
     let error: string | undefined
     const abortController = new AbortController()
@@ -81,9 +117,16 @@ async function run(browser: Browser, task: Task, trial: number) {
             name: 'benchmark',
             onIteration() {
               turns++
+              batches.push(0)
             },
             onAfterToolCall(_, info) {
-              tools.push({ ms: info.duration, ok: info.ok })
+              const end = performance.now()
+              tools.push({ start: end - info.duration, end, ok: info.ok })
+              if (info.toolName === 'computer') {
+                batches[batches.length - 1] += actionCount(
+                  info.toolCall.function.arguments,
+                )
+              }
             },
           },
         ],
@@ -119,8 +162,9 @@ async function run(browser: Browser, task: Task, trial: number) {
       ok,
       totalMs,
       reactionMs,
-      nonToolMs: totalMs - tools.reduce((sum, t) => sum + t.ms, 0),
+      nonToolMs: totalMs - busyMs(tools),
       turns,
+      batches,
       tools,
       captures,
     }
@@ -156,7 +200,7 @@ try {
     }
     before = summary.array().parse(report.summary)
   }
-  console.log({ ...settings, screenshotDelay })
+  console.log({ ...settings, screenshotDelay, plan })
   for (let i = 0; i < runs; i++) {
     for (const task of tasks) samples.push(await run(browser, task, i))
   }
@@ -186,12 +230,15 @@ const results = tasks.map(({ name }) => {
     nonToolMs: median(passed.map((s) => s.nonToolMs)),
     turns: median(passed.map((s) => s.turns)),
     shots: median(passed.map((s) => s.captures.length)),
+    actions: median(passed.map((s) => s.batches.reduce((a, n) => a + n, 0))),
+    // Actions that ran with no new screenshot before them.
+    predicted: median(
+      passed.map((s) => s.batches.reduce((a, n) => a + Math.max(0, n - 1), 0)),
+    ),
     captureMs: median(
       passed.map((s) => s.captures.reduce((sum, c) => sum + c.ms, 0)),
     ),
-    toolMs: median(
-      passed.map((s) => s.tools.reduce((sum, t) => sum + t.ms, 0)),
-    ),
+    toolMs: median(passed.map((s) => busyMs(s.tools))),
     ...(values.compare && {
       beforePassed: previous?.passed,
       beforeMs: previous?.medianMs,
@@ -207,7 +254,7 @@ if (values.out) {
   writeFileSync(
     values.out,
     JSON.stringify(
-      { settings, screenshotDelay, summary: results, samples },
+      { settings, screenshotDelay, plan, summary: results, samples },
       null,
       2,
     ) + '\n',
