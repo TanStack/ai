@@ -53,8 +53,24 @@ export class ChatPersistor {
   // --- storage queue state ---
   private skipNextPersist = false
   private generation = 0
-  private queue: Promise<void> = Promise.resolve()
-  private queuePending = false
+  private inFlight = false
+  private pendingOperation: (() => void | Promise<void>) | null = null
+  private streamingThrottleActive = false
+  private flushTimer: ReturnType<typeof setTimeout> | null = null
+  private pendingFlush = false
+  private disposed = false
+  private unloadListenersAttached = false
+  private readonly onPageHide = (): void => {
+    this.flush()
+  }
+  private readonly onVisibilityChange = (): void => {
+    if (
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'hidden'
+    ) {
+      this.flush()
+    }
+  }
   // Bumped on every message change; lets an in-flight async hydration detect
   // that the message list moved on and avoid clobbering it.
   private messagesGeneration = 0
@@ -80,6 +96,7 @@ export class ChatPersistor {
     private readonly applyResume?: (
       snapshot: ChatResumeSnapshot | null,
     ) => void,
+    private readonly throttleMs: number = 250,
   ) {}
 
   /** Persist the current state as one combined `{ messages, resume? }` record. */
@@ -188,6 +205,84 @@ export class ChatPersistor {
       })
   }
 
+  private attachUnloadListeners(): void {
+    if (this.unloadListenersAttached || this.disposed) return
+    this.unloadListenersAttached = true
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.addEventListener === 'function'
+    ) {
+      window.addEventListener('pagehide', this.onPageHide)
+    }
+    if (
+      typeof document !== 'undefined' &&
+      typeof document.addEventListener === 'function'
+    ) {
+      document.addEventListener('visibilitychange', this.onVisibilityChange)
+    }
+  }
+
+  private detachUnloadListeners(): void {
+    if (!this.unloadListenersAttached) return
+    this.unloadListenersAttached = false
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.removeEventListener === 'function'
+    ) {
+      window.removeEventListener('pagehide', this.onPageHide)
+    }
+    if (
+      typeof document !== 'undefined' &&
+      typeof document.removeEventListener === 'function'
+    ) {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange)
+    }
+  }
+
+  private clearFlushTimer(): void {
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+    }
+  }
+
+  private scheduleFlush(): void {
+    this.pendingFlush = true
+    if (this.flushTimer !== null) return
+    this.attachUnloadListeners()
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null
+      this.flush()
+    }, this.throttleMs)
+  }
+
+  /**
+   * Toggle streaming throttle mode. Turning throttling off flushes any
+   * pending write immediately so terminal states reach storage at once.
+   */
+  setStreaming(active: boolean): void {
+    this.streamingThrottleActive = active
+    if (!active) {
+      this.flush()
+    }
+  }
+
+  /** Flush any deferred message write immediately. */
+  flush(): void {
+    this.clearFlushTimer()
+    if (!this.pendingFlush) return
+    this.pendingFlush = false
+    this.writeState()
+  }
+
+  /** Flush pending writes and detach unload listeners. */
+  dispose(): void {
+    this.disposed = true
+    this.streamingThrottleActive = false
+    this.flush()
+    this.detachUnloadListeners()
+  }
+
   /**
    * Record a message-list change and queue a combined write for it. Skips a
    * single write after {@link beginClear} so the clear's empty snapshot isn't
@@ -200,6 +295,12 @@ export class ChatPersistor {
       this.skipNextPersist = false
       return
     }
+    if (this.streamingThrottleActive && !this.disposed && this.throttleMs > 0) {
+      this.scheduleFlush()
+      return
+    }
+    this.clearFlushTimer()
+    this.pendingFlush = false
     this.writeState()
   }
 
@@ -209,15 +310,23 @@ export class ChatPersistor {
    * once the run reaches a non-interrupt terminal.
    */
   persistResumeSnapshot(snapshot: ChatResumeSnapshot | null): void {
+    if (snapshot === null && this.lastResume === null) {
+      return
+    }
     this.lastResume = snapshot
     if (this.skipNextPersist) {
       return
     }
+    this.clearFlushTimer()
+    this.pendingFlush = false
     this.writeState()
   }
 
   /** Remove the persisted conversation. Invalidates any queued writes. */
   remove(): void {
+    this.clearFlushTimer()
+    this.pendingFlush = false
+    this.streamingThrottleActive = false
     this.legacyStored = false
     this.lastMessages = []
     this.lastResume = null
@@ -231,35 +340,45 @@ export class ChatPersistor {
   }
 
   private runOperation(operation: () => void | Promise<void>): void {
-    if (this.queuePending) {
-      const queued = this.queue.then(operation).catch(() => {
-        // Persistence adapters are best-effort and must not break chat updates.
-      })
-      this.queue = queued
-      void queued.finally(() => {
-        if (this.queue === queued) {
-          this.queuePending = false
-        }
-      })
+    if (this.inFlight) {
+      // Single-slot coalescing: replace any waiting write with the latest one.
+      this.pendingOperation = operation
       return
     }
 
-    try {
-      const result = operation()
-      if (result instanceof Promise) {
-        this.queuePending = true
-        const queued = result.catch(() => {
-          // Persistence adapters are best-effort and must not break chat updates.
-        })
-        this.queue = queued
-        void queued.finally(() => {
-          if (this.queue === queued) {
-            this.queuePending = false
-          }
-        })
+    this.executeOperation(operation)
+  }
+
+  private executeOperation(operation: () => void | Promise<void>): void {
+    let next: (() => void | Promise<void>) | null = operation
+    while (next) {
+      const current = next
+      next = null
+      try {
+        const result = current()
+        if (result instanceof Promise) {
+          this.inFlight = true
+          void result
+            .catch(() => {
+              // Persistence adapters are best-effort and must not break chat updates.
+            })
+            .finally(() => {
+              this.inFlight = false
+              const queued = this.pendingOperation
+              this.pendingOperation = null
+              if (queued) {
+                this.executeOperation(queued)
+              }
+            })
+          return
+        }
+      } catch {
+        // Persistence adapters are best-effort and must not break chat updates.
       }
-    } catch {
-      // Persistence adapters are best-effort and must not break chat updates.
+      if (this.pendingOperation) {
+        next = this.pendingOperation
+        this.pendingOperation = null
+      }
     }
   }
 

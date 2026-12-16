@@ -70,48 +70,49 @@ export function updateToolCallPart(
     metadata?: Record<string, unknown>
   },
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = messages.findIndex((msg) => msg.id === messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const existing = parts.find(
-      (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCall.id,
-    )
+  const parts = [...msg.parts]
+  const existingIndex = parts.findIndex(
+    (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCall.id,
+  )
+  const existing =
+    existingIndex >= 0 ? (parts[existingIndex] as ToolCallPart) : undefined
 
-    // Carry forward metadata from either the new toolCall or the existing
-    // part. Once the adapter has emitted metadata for a tool call (e.g.
-    // Gemini's thoughtSignature on TOOL_CALL_START) we must not lose it on
-    // subsequent updates that don't re-supply it.
-    const metadata = toolCall.metadata ?? existing?.metadata
-    // Same for the parsed input: it's supplied once at completion, so
-    // subsequent arg-less updates (approval, etc.) must not drop it.
-    const input = toolCall.input ?? existing?.input
+  // Carry forward metadata from either the new toolCall or the existing
+  // part. Once the adapter has emitted metadata for a tool call (e.g.
+  // Gemini's thoughtSignature on TOOL_CALL_START) we must not lose it on
+  // subsequent updates that don't re-supply it.
+  const metadata = toolCall.metadata ?? existing?.metadata
+  // Same for the parsed input: it's supplied once at completion, so
+  // subsequent arg-less updates (approval, etc.) must not drop it.
+  const input = toolCall.input ?? existing?.input
 
-    const toolCallPart: ToolCallPart = {
-      type: 'tool-call',
-      id: toolCall.id,
-      name: toolCall.name,
-      arguments: toolCall.arguments,
-      state: toolCall.state,
-      // Carry forward approval, output and parsed input from the existing part
-      ...(existing?.approval && { approval: { ...existing.approval } }),
-      ...(existing?.output !== undefined && { output: existing.output }),
-      ...(input !== undefined && { input }),
-      ...(metadata !== undefined && { metadata }),
-    }
+  const toolCallPart: ToolCallPart = {
+    type: 'tool-call',
+    id: toolCall.id,
+    name: toolCall.name,
+    arguments: toolCall.arguments,
+    state: toolCall.state,
+    // Carry forward approval, output and parsed input from the existing part
+    ...(existing?.approval && { approval: { ...existing.approval } }),
+    ...(existing?.output !== undefined && { output: existing.output }),
+    ...(input !== undefined && { input }),
+    ...(metadata !== undefined && { metadata }),
+  }
 
-    if (existing) {
-      // Update existing tool call
-      parts[parts.indexOf(existing)] = toolCallPart
-    } else {
-      // Add new tool call at the end (preserve natural streaming order)
-      parts.push(toolCallPart)
-    }
+  if (existingIndex >= 0) {
+    parts[existingIndex] = toolCallPart
+  } else {
+    parts.push(toolCallPart)
+  }
 
-    return { ...msg, parts }
-  })
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /** Drop a control outcome left on metadata after the result itself succeeded. */
@@ -241,30 +242,29 @@ export function updateToolCallApproval(
   toolCallId: string,
   approvalId: string,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = messages.findIndex((msg) => msg.id === messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
-      (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
-    )
+  const index = msg.parts.findIndex(
+    (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
+  )
+  if (index === -1) return messages
+  const toolCallPart = msg.parts[index] as ToolCallPart
 
-    if (toolCallPart) {
-      const index = parts.indexOf(toolCallPart)
-      parts[index] = {
-        ...toolCallPart,
-        state: 'approval-requested',
-        approval: {
-          id: approvalId,
-          needsApproval: true,
-        },
-      }
-    }
-
-    return { ...msg, parts }
-  })
+  const parts = [...msg.parts]
+  parts[index] = {
+    ...toolCallPart,
+    state: 'approval-requested',
+    approval: {
+      id: approvalId,
+      needsApproval: true,
+    },
+  }
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /**
@@ -276,23 +276,22 @@ export function updateToolCallState(
   toolCallId: string,
   state: ToolCallState,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = messages.findIndex((msg) => msg.id === messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
-      (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
-    )
+  const index = msg.parts.findIndex(
+    (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
+  )
+  if (index === -1) return messages
+  const toolCallPart = msg.parts[index] as ToolCallPart
 
-    if (toolCallPart) {
-      const index = parts.indexOf(toolCallPart)
-      parts[index] = { ...toolCallPart, state }
-    }
-
-    return { ...msg, parts }
-  })
+  const parts = [...msg.parts]
+  parts[index] = { ...toolCallPart, state }
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /**
@@ -308,26 +307,28 @@ export function updateToolCallWithOutput(
   errorText?: string,
   resultMetadata?: Record<string, unknown>,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
+  let nextMessages: Array<UIMessage> | null = null
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]
+    if (!msg) continue
+    const index = msg.parts.findIndex(
       (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
     )
-
-    if (toolCallPart) {
-      const index = parts.indexOf(toolCallPart)
-      // A new result replaces the old result metadata, also when it has none.
-      const { resultMetadata: _previous, ...rest } = toolCallPart
-      parts[index] = {
-        ...rest,
-        output: errorText ? { error: errorText } : output,
-        state: state ?? (errorText ? 'error' : 'complete'),
-        ...(resultMetadata !== undefined && { resultMetadata }),
-      }
+    if (index === -1) continue
+    const toolCallPart = msg.parts[index] as ToolCallPart
+    const parts = [...msg.parts]
+    // A new result replaces the old result metadata, also when it has none.
+    const { resultMetadata: _previous, ...rest } = toolCallPart
+    parts[index] = {
+      ...rest,
+      output: errorText ? { error: errorText } : output,
+      state: state ?? (errorText ? 'error' : 'complete'),
+      ...(resultMetadata !== undefined && { resultMetadata }),
     }
-
-    return { ...msg, parts }
-  })
+    if (!nextMessages) nextMessages = messages.slice()
+    nextMessages[i] = { ...msg, parts }
+  }
+  return nextMessages ?? messages
 }
 
 /**
@@ -339,24 +340,27 @@ export function updateToolCallApprovalResponse(
   approvalId: string,
   approved: boolean,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
+  let nextMessages: Array<UIMessage> | null = null
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]
+    if (!msg) continue
+    const index = msg.parts.findIndex(
       (p): p is ToolCallPart =>
         p.type === 'tool-call' && p.approval?.id === approvalId,
     )
-
-    if (toolCallPart && toolCallPart.approval) {
-      const index = parts.indexOf(toolCallPart)
-      parts[index] = {
-        ...toolCallPart,
-        approval: { ...toolCallPart.approval, approved },
-        state: 'approval-responded',
-      }
+    if (index === -1) continue
+    const toolCallPart = msg.parts[index] as ToolCallPart
+    if (!toolCallPart.approval) continue
+    const parts = [...msg.parts]
+    parts[index] = {
+      ...toolCallPart,
+      approval: { ...toolCallPart.approval, approved },
+      state: 'approval-responded',
     }
-
-    return { ...msg, parts }
-  })
+    if (!nextMessages) nextMessages = messages.slice()
+    nextMessages[i] = { ...msg, parts }
+  }
+  return nextMessages ?? messages
 }
 
 /**

@@ -24,6 +24,7 @@ export interface InternalToolCallState {
   arguments: string
   state: ToolCallState
   parsedArguments?: any
+  parsedArgumentsDirty?: boolean
   index: number
   /** Provider-specific metadata that round-trips with the tool call
    * (e.g. Gemini's `thoughtSignature`). Untyped at this layer because

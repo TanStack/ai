@@ -30,15 +30,23 @@ async function* readStreamLines(
       const { done, value } = await reader.read()
       if (done) break
 
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
+      const decoded = decoder.decode(value, { stream: true })
+      if (!decoded) continue
+      let searchFrom = buffer.length
+      buffer += decoded
+      let lineStart = 0
+      let newlineIdx: number
 
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
+      while ((newlineIdx = buffer.indexOf('\n', searchFrom)) !== -1) {
+        const line = buffer.slice(lineStart, newlineIdx)
+        lineStart = newlineIdx + 1
+        searchFrom = lineStart
         if (line.trim()) {
           yield line
         }
+      }
+      if (lineStart > 0) {
+        buffer = buffer.slice(lineStart)
       }
     }
 

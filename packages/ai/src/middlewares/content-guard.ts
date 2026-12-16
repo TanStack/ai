@@ -158,46 +158,62 @@ function createDeltaStrategy(
   }
 }
 
+interface BufferedGuardState {
+  pendingRaw: string
+  lastMessageId: string
+  blocked: boolean
+}
+
 function createBufferedStrategy(
   rules: Array<ContentGuardRule>,
   bufferSize: number,
   blockOnMatch: boolean,
   onFiltered?: (info: ContentFilteredInfo) => void,
 ): ChatMiddleware {
-  let rawAccumulated = ''
-  let emittedFilteredLength = 0
-  let lastMessageId = ''
+  const states = new WeakMap<ChatMiddlewareContext, BufferedGuardState>()
 
-  function resetState() {
-    rawAccumulated = ''
-    emittedFilteredLength = 0
-    lastMessageId = ''
+  function getState(ctx: ChatMiddlewareContext): BufferedGuardState {
+    let state = states.get(ctx)
+    if (!state) {
+      state = { pendingRaw: '', lastMessageId: '', blocked: false }
+      states.set(ctx, state)
+    }
+    return state
   }
 
-  function flushBuffer(): StreamChunk | null {
-    if (rawAccumulated.length === 0) return null
+  function resetState(state: BufferedGuardState) {
+    state.pendingRaw = ''
+    state.lastMessageId = ''
+    state.blocked = false
+  }
 
-    const filtered = applyRules(rawAccumulated, rules)
+  function flushBuffer(state: BufferedGuardState): StreamChunk | null {
+    if (state.blocked) {
+      resetState(state)
+      return null
+    }
+    if (state.pendingRaw.length === 0) return null
 
-    if (blockOnMatch && filtered !== rawAccumulated) {
+    const filtered = applyRules(state.pendingRaw, rules)
+
+    if (blockOnMatch && filtered !== state.pendingRaw) {
       if (onFiltered) {
         onFiltered({
-          messageId: lastMessageId,
-          original: rawAccumulated,
+          messageId: state.lastMessageId,
+          original: state.pendingRaw,
           filtered,
           strategy: 'buffered',
         })
       }
-      resetState()
+      resetState(state)
       return null
     }
 
-    const remaining = filtered.slice(emittedFilteredLength)
-    if (remaining.length > 0) {
-      if (filtered !== rawAccumulated && onFiltered) {
+    if (filtered.length > 0) {
+      if (filtered !== state.pendingRaw && onFiltered) {
         onFiltered({
-          messageId: lastMessageId,
-          original: rawAccumulated,
+          messageId: state.lastMessageId,
+          original: state.pendingRaw,
           filtered,
           strategy: 'buffered',
         })
@@ -205,31 +221,32 @@ function createBufferedStrategy(
 
       const flushed = {
         type: 'TEXT_MESSAGE_CONTENT',
-        messageId: lastMessageId,
-        delta: remaining,
-        content: filtered,
+        messageId: state.lastMessageId,
+        delta: filtered,
         timestamp: Date.now(),
       } as StreamChunk
 
-      resetState()
+      resetState(state)
       return flushed
     }
 
-    resetState()
+    resetState(state)
     return null
   }
 
   return {
     name: 'content-guard',
 
-    onStart() {
-      resetState()
+    onStart(ctx: ChatMiddlewareContext) {
+      resetState(getState(ctx))
     },
 
-    onChunk(_ctx: ChatMiddlewareContext, chunk: StreamChunk) {
+    onChunk(ctx: ChatMiddlewareContext, chunk: StreamChunk) {
+      const state = getState(ctx)
+
       // Flush buffer on stream end events
       if (chunk.type === 'TEXT_MESSAGE_END' || chunk.type === 'RUN_FINISHED') {
-        const flushed = flushBuffer()
+        const flushed = flushBuffer(state)
         if (flushed) return [flushed, chunk]
         return // pass through end event
       }
@@ -238,55 +255,62 @@ function createBufferedStrategy(
 
       // Flush buffer on message boundary change
       const pending: Array<StreamChunk> = []
-      if (lastMessageId && chunk.messageId !== lastMessageId) {
-        const flushed = flushBuffer()
+      if (state.lastMessageId && chunk.messageId !== state.lastMessageId) {
+        const flushed = flushBuffer(state)
         if (flushed) pending.push(flushed)
       }
 
-      rawAccumulated += chunk.delta
-      lastMessageId = chunk.messageId
-
-      // Apply rules to full accumulated text, buffer in filtered space
-      const filtered = applyRules(rawAccumulated, rules)
-      const safeFilteredEnd = Math.max(0, filtered.length - bufferSize)
-
-      if (safeFilteredEnd <= emittedFilteredLength) {
+      if (state.blocked) {
         return pending.length > 0 ? pending : null
       }
 
-      if (blockOnMatch && filtered !== rawAccumulated) {
+      state.pendingRaw += chunk.delta
+      state.lastMessageId = chunk.messageId
+
+      // Scan only the unsettled sliding window (retained tail + current delta)
+      const filtered = applyRules(state.pendingRaw, rules)
+
+      if (blockOnMatch && filtered !== state.pendingRaw) {
         if (onFiltered) {
           onFiltered({
             messageId: chunk.messageId,
-            original: rawAccumulated,
+            original: state.pendingRaw,
             filtered,
             strategy: 'buffered',
           })
         }
+        state.blocked = true
+        state.pendingRaw = ''
         return pending.length > 0 ? pending : null
       }
 
-      const newDelta = filtered.slice(emittedFilteredLength, safeFilteredEnd)
+      const safeEnd = Math.max(0, filtered.length - bufferSize)
+      if (safeEnd === 0) {
+        return pending.length > 0 ? pending : null
+      }
 
-      if (filtered !== rawAccumulated && onFiltered) {
+      const newDelta = filtered.slice(0, safeEnd)
+      if (filtered !== state.pendingRaw && onFiltered) {
         onFiltered({
           messageId: chunk.messageId,
-          original: rawAccumulated,
+          original: state.pendingRaw,
           filtered,
           strategy: 'buffered',
         })
       }
 
-      emittedFilteredLength = safeFilteredEnd
+      state.pendingRaw = filtered.slice(safeEnd)
 
+      const { content: _strippedContent, ...rest } = chunk as Extract<
+        AdapterYieldChunk,
+        { type: 'TEXT_MESSAGE_CONTENT' }
+      >
+      void _strippedContent
       const emitChunk = {
-        ...chunk,
+        ...rest,
         delta: newDelta,
-        content: filtered.slice(0, safeFilteredEnd),
       } as StreamChunk
 
-      // `pending` was empty before this push iff `emitChunk` is now the only
-      // entry — return it directly without re-indexing through `pending[0]`.
       const wasEmpty = pending.length === 0
       pending.push(emitChunk)
       return wasEmpty ? emitChunk : pending

@@ -1664,10 +1664,59 @@ export interface AIDevtoolsEventMap {
 }
 
 class AiEventClient extends EventClient<AIDevtoolsEventMap> {
+  private listenerCount = 0
+
   constructor() {
     super({
       pluginId: 'tanstack-ai-devtools',
     })
+  }
+
+  private trackSubscription(unsubscribe: () => void): () => void {
+    this.listenerCount++
+    let active = true
+    return () => {
+      if (!active) return
+      active = false
+      if (this.listenerCount > 0) {
+        this.listenerCount--
+      }
+      unsubscribe()
+    }
+  }
+
+  override on<TEvent extends keyof AIDevtoolsEventMap & string>(
+    eventSuffix: TEvent,
+    cb: (event: {
+      type: TEvent
+      payload: AIDevtoolsEventMap[TEvent]
+      pluginId?: string
+    }) => void,
+    options?: {
+      withEventTarget?: boolean
+    },
+  ): () => void {
+    return this.trackSubscription(super.on(eventSuffix, cb, options))
+  }
+
+  override onAll(
+    cb: Parameters<EventClient<AIDevtoolsEventMap>['onAll']>[0],
+  ): () => void {
+    return this.trackSubscription(super.onAll(cb))
+  }
+
+  override onAllPluginEvents(
+    cb: Parameters<EventClient<AIDevtoolsEventMap>['onAllPluginEvents']>[0],
+  ): () => void {
+    return this.trackSubscription(super.onAllPluginEvents(cb))
+  }
+
+  hasActiveListeners(): boolean {
+    if (this.listenerCount > 0) return true
+    const globalTarget = (
+      globalThis as { __TANSTACK_EVENT_TARGET__?: EventTarget | null }
+    ).__TANSTACK_EVENT_TARGET__
+    return Boolean(globalTarget)
   }
 }
 
@@ -1688,6 +1737,12 @@ function getAiEventClient(): AiEventClient {
 const aiEventClient = getAiEventClient()
 
 export { aiEventClient }
+
+export function hasAIDevtoolsListeners(): boolean {
+  return typeof aiEventClient.hasActiveListeners === 'function'
+    ? aiEventClient.hasActiveListeners()
+    : true
+}
 
 export function emitAIDevtoolsEvent<
   TEvent extends keyof AIDevtoolsEventMap & string,

@@ -313,6 +313,7 @@ export class ToolCallManager<
     : TToolsOrContext,
 > {
   private readonly toolCallsMap = new Map<number, ToolCall>()
+  private readonly toolCallsById = new Map<string, ToolCall>()
   private readonly endedToolCallIds = new Set<string>()
   private readonly tools: TToolsOrContext extends ReadonlyArray<AnyTool>
     ? TToolsOrContext
@@ -336,12 +337,10 @@ export class ToolCallManager<
     // overwrites the slot (wiping any TOOL_CALL_ARGS already accumulated),
     // and a repeat with a missing/different index inserts a duplicate row
     // that getToolCalls() returns twice, running the tool twice.
-    for (const toolCall of this.toolCallsMap.values()) {
-      if (toolCall.id === event.toolCallId) return
-    }
+    if (this.toolCallsById.has(event.toolCallId)) return
     const index = (event as AdapterYieldChunk).index ?? this.toolCallsMap.size
     const name = event.toolCallName
-    this.toolCallsMap.set(index, {
+    const toolCall: ToolCall = {
       id: event.toolCallId,
       type: 'function',
       function: {
@@ -349,7 +348,9 @@ export class ToolCallManager<
         arguments: '',
       },
       ...(event.metadata !== undefined && { metadata: event.metadata }),
-    })
+    }
+    this.toolCallsMap.set(index, toolCall)
+    this.toolCallsById.set(event.toolCallId, toolCall)
   }
 
   /**
@@ -358,16 +359,13 @@ export class ToolCallManager<
   addToolCallArgsEvent(event: ToolCallArgsEvent): void {
     if (this.endedToolCallIds.has(event.toolCallId)) return
 
+    const toolCall = this.toolCallsById.get(event.toolCallId)
+    if (!toolCall) return
     const extra = event as AdapterYieldChunk
-    for (const [, toolCall] of this.toolCallsMap.entries()) {
-      if (toolCall.id === event.toolCallId) {
-        if (typeof extra.args === 'string' && extra.args !== '') {
-          toolCall.function.arguments = extra.args
-        } else {
-          toolCall.function.arguments += event.delta
-        }
-        break
-      }
+    if (typeof extra.args === 'string' && extra.args !== '') {
+      toolCall.function.arguments = extra.args
+    } else {
+      toolCall.function.arguments += event.delta
     }
   }
 
@@ -378,21 +376,25 @@ export class ToolCallManager<
   completeToolCall(
     event: ToolCallEndEvent,
   ): { args: string; input: unknown } | undefined {
-    for (const toolCall of this.toolCallsMap.values()) {
-      if (toolCall.id !== event.toolCallId) continue
-      const final = finishToolCallArguments(toolCall.function.arguments, event)
-      toolCall.function.arguments = final.args
-      this.endedToolCallIds.add(toolCall.id)
-      return final
-    }
-    return undefined
+    const toolCall = this.toolCallsById.get(event.toolCallId)
+    if (!toolCall) return undefined
+    const final = finishToolCallArguments(toolCall.function.arguments, event)
+    toolCall.function.arguments = final.args
+    this.endedToolCallIds.add(toolCall.id)
+    return final
   }
 
   /**
    * Check if there are any complete tool calls to execute
    */
   hasToolCalls(): boolean {
-    return this.getToolCalls().length > 0
+    if (this.toolCallsMap.size === 0) return false
+    for (const tc of this.toolCallsMap.values()) {
+      if (tc.id && tc.function.name && tc.function.name.trim().length > 0) {
+        return true
+      }
+    }
+    return false
   }
 
   /**
@@ -537,6 +539,7 @@ export class ToolCallManager<
    */
   clear(): void {
     this.toolCallsMap.clear()
+    this.toolCallsById.clear()
     this.endedToolCallIds.clear()
   }
 }
@@ -673,6 +676,59 @@ export interface ExecuteToolCallsResult {
   subagentInterrupts: Array<Interrupt>
 }
 
+class PendingEventQueue {
+  private items: Array<CustomEvent | StreamChunk> = []
+  private head = 0
+  private waiter: (() => void) | null = null
+
+  push(...events: Array<CustomEvent | StreamChunk>): number {
+    for (const event of events) {
+      this.items.push(event)
+    }
+    const wake = this.waiter
+    if (wake) {
+      this.waiter = null
+      wake()
+    }
+    return this.items.length - this.head
+  }
+
+  shift(): CustomEvent | StreamChunk | undefined {
+    if (this.head >= this.items.length) {
+      if (this.items.length > 0) {
+        this.items = []
+        this.head = 0
+      }
+      return undefined
+    }
+    const item = this.items[this.head++]
+    if (this.head >= this.items.length) {
+      this.items = []
+      this.head = 0
+    }
+    return item
+  }
+
+  waitForEventOr(done: { current: boolean }): Promise<void> {
+    if (done.current || this.head < this.items.length) {
+      return Promise.resolve()
+    }
+    return new Promise<void>((resolve) => {
+      this.waiter = resolve
+    })
+  }
+
+  wake(): void {
+    const w = this.waiter
+    if (w) {
+      this.waiter = null
+      w()
+    }
+  }
+}
+
+type PendingEventSink = Array<CustomEvent | StreamChunk> | PendingEventQueue
+
 /**
  * Helper that runs a tool execution promise while polling for pending custom events.
  * Yields any custom events that are emitted during execution, then returns the
@@ -680,20 +736,42 @@ export interface ExecuteToolCallsResult {
  */
 async function* executeWithEventPolling<T>(
   executionPromise: Promise<T>,
-  pendingEvents: Array<CustomEvent | StreamChunk>,
+  pendingEvents: PendingEventSink,
 ): AsyncGenerator<CustomEvent | StreamChunk, T, void> {
-  // Use an object to track mutable state across the async boundary
+  if (pendingEvents instanceof PendingEventQueue) {
+    const done = { current: false }
+    const settle = () => {
+      done.current = true
+      pendingEvents.wake()
+    }
+    void executionPromise.then(settle, settle)
+
+    while (!done.current) {
+      let event: CustomEvent | StreamChunk | undefined
+      while ((event = pendingEvents.shift()) !== undefined) {
+        yield event
+      }
+      if (done.current) break
+      await pendingEvents.waitForEventOr(done)
+    }
+
+    let event: CustomEvent | StreamChunk | undefined
+    while ((event = pendingEvents.shift()) !== undefined) {
+      yield event
+    }
+
+    return await executionPromise
+  }
+
+  // Fallback for direct executeServerTool callers passing a plain Array
   const state = { done: false, wake: () => {} }
   const settle = () => {
     state.done = true
     state.wake()
   }
-  // Subscribe once. Racing the execution on every poll would add a reaction
-  // to it each time, and keep them all until the tool settles.
   void executionPromise.then(settle, settle)
 
   while (!state.done) {
-    // Wait for either the execution to complete or a short timeout
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 10)
       state.wake = () => {
@@ -702,14 +780,12 @@ async function* executeWithEventPolling<T>(
       }
     })
 
-    // Flush any pending events
     let event: CustomEvent | StreamChunk | undefined
     while ((event = pendingEvents.shift()) !== undefined) {
       yield event
     }
   }
 
-  // Final flush in case events were emitted right at completion
   let event: CustomEvent | StreamChunk | undefined
   while ((event = pendingEvents.shift()) !== undefined) {
     yield event
@@ -835,7 +911,7 @@ export async function* executeServerTool<TContext = unknown>(
   toolName: string,
   input: unknown,
   context: ToolExecutionContext<TContext>,
-  pendingEvents: Array<CustomEvent | StreamChunk>,
+  pendingEvents: PendingEventSink,
   results: Array<ToolResult>,
   middlewareHooks?: ToolExecutionMiddlewareHooks,
   inputRequired?: Array<McpInputRequest>,
@@ -1147,7 +1223,7 @@ export async function* executeToolCalls<TContext = unknown>(
     toolName: string,
     input: unknown,
     context: ToolExecutionContext<TContext>,
-    pendingEvents: Array<CustomEvent | StreamChunk>,
+    pendingEvents: PendingEventSink,
     getResultMetadata: () => Record<string, unknown> | undefined,
   ): AsyncGenerator<CustomEvent | StreamChunk, void, void> {
     try {
@@ -1276,8 +1352,8 @@ export async function* executeToolCalls<TContext = unknown>(
       }
     }
     if (normalizeToolInput) input = normalizeToolInput(toolName, input)
-    // The input that the model sent, to tell later edits apart from it.
-    const sentInput = JSON.stringify(input)
+    // Snapshot the model input lazily only if an approval edit or middleware rewrites it.
+    let sentInput: string | undefined
 
     const resolution = tool.needsApproval
       ? approvalResolution(approvals, toolCall.id)
@@ -1300,7 +1376,11 @@ export async function* executeToolCalls<TContext = unknown>(
       continue
     }
     if (resolution !== undefined) {
-      input = editedApprovalArgs(resolution) ?? input
+      const edited = editedApprovalArgs(resolution)
+      if (edited !== undefined && edited !== null) {
+        sentInput ??= JSON.stringify(input)
+        input = edited
+      }
     }
     // A client tool whose result came back already ran with the input that
     // the hook and the check gave it before dispatch. Checking the raw model
@@ -1340,7 +1420,10 @@ export async function* executeToolCalls<TContext = unknown>(
         break
       }
       if (!decision.proceed) continue
-      input = decision.input
+      if (decision.input !== input) {
+        sentInput ??= JSON.stringify(input)
+        input = decision.input
+      }
     }
 
     // The final check, after approval edits and middleware: invalid input
@@ -1360,11 +1443,13 @@ export async function* executeToolCalls<TContext = unknown>(
       // in. They stay out of the error, so tracing does not record them.
       // When an edit or middleware changed the input, the model is told so,
       // so it does not retry the same valid call.
-      let changed: boolean
-      try {
-        changed = JSON.stringify(input) !== sentInput
-      } catch {
-        changed = true
+      let changed = false
+      if (sentInput !== undefined) {
+        try {
+          changed = JSON.stringify(input) !== sentInput
+        } catch {
+          changed = true
+        }
       }
       const message = `${
         error instanceof Error ? error.message : 'Validation failed'
@@ -1429,7 +1514,7 @@ export async function* executeToolCalls<TContext = unknown>(
     }
 
     // Create a ToolExecutionContext for this tool call with event emission
-    const pendingEvents: Array<CustomEvent | StreamChunk> = []
+    const pendingEvents = new PendingEventQueue()
     const inputResponse = resumeState?.inputResponses?.get(toolCall.id)
     // One collector per call, so parallel calls never share metadata.
     const resultMetadata = createResultMetadataCollector()

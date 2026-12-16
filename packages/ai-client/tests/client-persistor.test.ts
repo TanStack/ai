@@ -359,6 +359,101 @@ describe('ChatPersistor', () => {
     })
   })
 
+  describe('streaming throttle and coalescing', () => {
+    it('coalesces rapid streaming writes and flushes on timer, flush(), or dispose()', async () => {
+      vi.useFakeTimers()
+      try {
+        const adapter = createMockPersistence()
+        const persistor = new ChatPersistor(
+          adapter,
+          CHAT_ID,
+          vi.fn(),
+          undefined,
+          250,
+        )
+
+        persistor.setStreaming(true)
+        for (let i = 0; i < 50; i++) {
+          persistor.notifyMessagesChanged([createUIMessage(`m-${i}`)])
+        }
+        expect(adapter.setItem).not.toHaveBeenCalled()
+
+        vi.advanceTimersByTime(250)
+        expect(adapter.setItem).toHaveBeenCalledTimes(1)
+        expect(vi.mocked(adapter.setItem).mock.calls[0]?.[1]).toEqual({
+          messages: [createUIMessage('m-49')],
+        })
+
+        persistor.notifyMessagesChanged([createUIMessage('m-50')])
+        persistor.flush()
+        expect(adapter.setItem).toHaveBeenCalledTimes(2)
+
+        persistor.notifyMessagesChanged([createUIMessage('m-51')])
+        persistor.dispose()
+        expect(adapter.setItem).toHaveBeenCalledTimes(3)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('coalesces multiple pending async writes down to the latest state', async () => {
+      const first = createDeferred<void>()
+      const adapter = createMockPersistence()
+      adapter.setItem = vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue(undefined)
+      const { persistor } = createPersistor(adapter)
+
+      persistor.notifyMessagesChanged([createUIMessage('a')])
+      persistor.notifyMessagesChanged([createUIMessage('b')])
+      persistor.notifyMessagesChanged([createUIMessage('c')])
+      persistor.notifyMessagesChanged([createUIMessage('d')])
+
+      expect(adapter.setItem).toHaveBeenCalledTimes(1)
+      first.resolve()
+      await flushAsync()
+
+      expect(adapter.setItem).toHaveBeenCalledTimes(2)
+      expect(vi.mocked(adapter.setItem).mock.calls[1]?.[1]).toEqual({
+        messages: [createUIMessage('d')],
+      })
+    })
+
+    it('skips redundant persistResumeSnapshot(null) when lastResume is already null', () => {
+      const adapter = createMockPersistence()
+      const { persistor } = createPersistor(adapter)
+
+      persistor.persistResumeSnapshot(null)
+      expect(adapter.setItem).not.toHaveBeenCalled()
+      expect(adapter.removeItem).not.toHaveBeenCalled()
+    })
+
+    it('cancels pending throttled write on remove()', () => {
+      vi.useFakeTimers()
+      try {
+        const adapter = createMockPersistence()
+        const persistor = new ChatPersistor(
+          adapter,
+          CHAT_ID,
+          vi.fn(),
+          undefined,
+          250,
+        )
+
+        persistor.setStreaming(true)
+        persistor.notifyMessagesChanged([createUIMessage('a')])
+        persistor.remove()
+        vi.advanceTimersByTime(500)
+
+        expect(adapter.setItem).not.toHaveBeenCalled()
+        expect(adapter.removeItem).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
   describe('clear-during-stream suppression', () => {
     it('does not ignore chunks before a clear', () => {
       const { persistor } = createPersistor(createMockPersistence())

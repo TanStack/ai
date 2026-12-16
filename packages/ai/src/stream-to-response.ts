@@ -216,6 +216,9 @@ function needsTerminalPersistence(
   return !terminalPersisted && (cancelled || failed)
 }
 
+const STREAM_HIGH_WATER_MARK_BYTES = 64 * 1024
+const DETACH_QUEUE_CAP_BYTES = 1024 * 1024
+
 function toEncodedStream(
   stream: AsyncIterable<StreamChunk>,
   abortController: AbortController | undefined,
@@ -235,7 +238,15 @@ function toEncodedStream(
   let pumpPromise: Promise<void> = Promise.resolve()
   let pumpFailure: RecordedFailure | undefined
   let cancelled = false
+  let viewerDetached = false
+  let detachNotified = false
   let resumePump: (() => void) | undefined
+
+  const notifyDetachOnce = (): void => {
+    if (detachNotified) return
+    detachNotified = true
+    onDetachedCancel?.()
+  }
 
   const wakePump = (): void => {
     resumePump?.()
@@ -258,114 +269,123 @@ function toEncodedStream(
     return iteratorCleanup
   }
 
-  return new ReadableStream({
-    start(controller) {
-      iterator = stream[Symbol.asyncIterator]()
-      cancellation.signal.addEventListener('abort', wakePump)
-      pumpPromise = (async () => {
-        let index = 0
-        let iteratorDone = false
+  return new ReadableStream(
+    {
+      start(controller) {
+        iterator = stream[Symbol.asyncIterator]()
+        cancellation.signal.addEventListener('abort', wakePump)
+        pumpPromise = (async () => {
+          let index = 0
+          let iteratorDone = false
 
-        try {
-          while (!isAborted(cancellation.signal)) {
-            // Keep at most the stream's high-water mark queued for a slow
-            // reader. A fresh durable run never waits: its log is the real
-            // destination, so a stalled viewer must not stall the run.
-            while (
-              !detachOnCancel &&
+          try {
+            while (!isAborted(cancellation.signal)) {
+              // Keep at most the stream's high-water mark queued for a slow
+              // reader. A fresh durable run never waits: its log is the real
+              // destination, so a stalled viewer must not stall the run;
+              // instead, cap queued response bytes and detach the slow viewer
+              // so the producer finishes into durability for resume.
+              while (
+                !detachOnCancel &&
+                !cancelled &&
+                !isAborted(cancellation.signal) &&
+                (controller.desiredSize ?? 0) <= 0
+              ) {
+                await new Promise<void>((resolve) => {
+                  resumePump = resolve
+                })
+              }
+              if (
+                detachOnCancel &&
+                !cancelled &&
+                !viewerDetached &&
+                (controller.desiredSize ?? 0) < -DETACH_QUEUE_CAP_BYTES
+              ) {
+                viewerDetached = true
+                notifyDetachOnce()
+                try {
+                  controller.close()
+                } catch {
+                  // Controller already closed/errored
+                }
+              }
+              if (isAborted(cancellation.signal)) break
+              const result = await iterator.next()
+              if (result.done) {
+                iteratorDone = true
+                break
+              }
+              if (isAborted(cancellation.signal)) break
+              // After a detached cancel or slow-viewer detach the reader is
+              // closed, so keep draining into durability without enqueuing.
+              if (!cancelled && !viewerDetached) {
+                controller.enqueue(encodeChunk(result.value, index))
+              }
+              index += 1
+            }
+          } catch (error) {
+            recordPumpFailure(error, 'stream iteration failed')
+          } finally {
+            cancellation.signal.removeEventListener('abort', wakePump)
+            if (!iteratorDone) {
+              try {
+                await closeIterator()
+              } catch (error) {
+                recordPumpFailure(error, 'iterator cleanup failed')
+              }
+            }
+
+            if (
               !cancelled &&
+              !viewerDetached &&
               !isAborted(cancellation.signal) &&
-              (controller.desiredSize ?? 0) <= 0
+              pumpFailure !== undefined
             ) {
-              await new Promise<void>((resolve) => {
-                resumePump = resolve
-              })
+              controller.enqueue(encodeError(pumpFailure.error))
             }
-            if (isAborted(cancellation.signal)) break
-            const result = await iterator.next()
-            if (result.done) {
-              iteratorDone = true
-              break
-            }
-            if (isAborted(cancellation.signal)) break
-            // After a detached cancel the reader is gone but we keep pulling to
-            // drain the producer into the durable log; skip enqueuing to the
-            // closed controller.
-            if (!cancelled) controller.enqueue(encodeChunk(result.value, index))
-            index += 1
+            if (!cancelled && !viewerDetached) controller.close()
           }
-        } catch (error) {
-          recordPumpFailure(error, 'stream iteration failed')
-        } finally {
-          cancellation.signal.removeEventListener('abort', wakePump)
-          if (!iteratorDone) {
-            try {
-              await closeIterator()
-            } catch (error) {
-              recordPumpFailure(error, 'iterator cleanup failed')
-            }
-          }
-
-          if (
-            !cancelled &&
-            !isAborted(cancellation.signal) &&
-            pumpFailure !== undefined
-          ) {
-            controller.enqueue(encodeError(pumpFailure.error))
-          }
-          if (!cancelled) controller.close()
+        })().catch((error: unknown) => {
+          recordPumpFailure(error, 'stream pump failed')
+        })
+      },
+      pull() {
+        wakePump()
+      },
+      async cancel(reason) {
+        cancelled = true
+        wakePump()
+        if (detachOnCancel) {
+          notifyDetachOnce()
+          return
         }
-      })().catch((error: unknown) => {
-        recordPumpFailure(error, 'stream pump failed')
-      })
-    },
-    pull() {
-      wakePump()
-    },
-    async cancel(reason) {
-      cancelled = true
-      wakePump()
-      // Detached durable delivery: the client is gone (e.g. a page reload), but
-      // the run must finish into the durable log so a rejoining client can tail
-      // it to the real terminal. Do NOT abort the producer (that would kill the
-      // run and seal the log with RUN_ERROR) and do NOT await the pump — it
-      // keeps draining `stream` → the log in the background and terminates
-      // normally on its own. A genuine caller-driven stop aborts the producer's
-      // own AbortController instead, which this path never touches.
-      //
-      // Notify the run FIRST, and synchronously. This is the only moment the
-      // socket-closed fact exists anywhere, and the run cannot observe it on its
-      // own: it holds no handle on this response. That notification is what lets a
-      // durable run record itself as detached while it KEEPS RUNNING — the
-      // alternative applications were driven to (mirroring `request.signal` into
-      // `chat()`'s abortController) reaches the middleware only by killing the run,
-      // which for a sandboxed run means the agent is never even launched.
-      if (detachOnCancel) {
-        onDetachedCancel?.()
-        return
-      }
 
-      if (!isAborted(cancellation.signal)) cancellation.abort(reason)
+        if (!isAborted(cancellation.signal)) cancellation.abort(reason)
 
-      let cancellationFailure: RecordedFailure | undefined
-      try {
-        await closeIterator()
-      } catch (error) {
-        cancellationFailure = { error }
-      }
-      await pumpPromise
+        let cancellationFailure: RecordedFailure | undefined
+        try {
+          await closeIterator()
+        } catch (error) {
+          cancellationFailure = { error }
+        }
+        await pumpPromise
 
-      if (pumpFailure !== undefined && cancellationFailure !== undefined) {
-        throw combineFailures(
-          pumpFailure.error,
-          cancellationFailure.error,
-          'iterator cancellation failed',
-        )
-      }
-      if (pumpFailure !== undefined) throw pumpFailure.error
-      if (cancellationFailure !== undefined) throw cancellationFailure.error
+        if (pumpFailure !== undefined && cancellationFailure !== undefined) {
+          throw combineFailures(
+            pumpFailure.error,
+            cancellationFailure.error,
+            'iterator cancellation failed',
+          )
+        }
+        if (pumpFailure !== undefined) throw pumpFailure.error
+        if (cancellationFailure !== undefined) throw cancellationFailure.error
+      },
     },
-  })
+    {
+      highWaterMark: STREAM_HIGH_WATER_MARK_BYTES,
+      size: (chunk) => chunk.byteLength,
+    },
+  )
 }
 
 /** The body `toJsonResponse` and `resumeJsonResponse` send, and `fetchJson` reads. */
@@ -578,31 +598,6 @@ function resolveMaxWaitMs(maxWaitMs: number | undefined): number | undefined {
 }
 
 /**
- * True when `promise` settles within `ms`. The promise is observed either way,
- * so a rejection that loses the race is not reported as unhandled.
- */
-async function settlesWithin(
-  promise: Promise<unknown>,
-  ms: number,
-): Promise<boolean> {
-  if (ms <= 0) return false
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      promise.then(
-        () => true,
-        () => true,
-      ),
-      new Promise<boolean>((resolve) => {
-        timer = setTimeout(() => resolve(false), ms)
-      }),
-    ])
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-/**
  * Resolve and validate the durability batch size. A non-positive-integer (0,
  * negative, fractional, or `NaN`) is rejected rather than clamped: silently
  * `Math.max(1, …)`-ing a `NaN` used to disable size-based flushing entirely
@@ -701,6 +696,8 @@ function isFinalRunTerminal(chunk: StreamChunk): boolean {
   return finishReason !== 'tool_calls'
 }
 
+const MAX_DURABLE_SEEN_OFFSETS = 10_000
+
 export function durableStreamSource<TOffset extends string>(
   stream: AsyncIterable<StreamChunk>,
   durability: StreamDurability<TOffset>,
@@ -746,6 +743,10 @@ export function durableStreamSource<TOffset extends string>(
         `Durability adapter must return a unique offset per chunk: ${JSON.stringify(offset)}`,
       )
     }
+    if (seenOffsets.size >= MAX_DURABLE_SEEN_OFFSETS) {
+      const oldest = seenOffsets.values().next().value
+      if (oldest !== undefined) seenOffsets.delete(oldest)
+    }
     seenOffsets.add(offset)
   }
 
@@ -762,6 +763,55 @@ export function durableStreamSource<TOffset extends string>(
     let failure: RecordedFailure | undefined
     let terminalCause: unknown
     let hasTerminalCause = false
+    let batchTimer: ReturnType<typeof setTimeout> | undefined
+    let batchTimedOut = false
+    let onBatchTimeout: (() => void) | null = null
+
+    const clearBatchTimer = () => {
+      if (batchTimer !== undefined) {
+        clearTimeout(batchTimer)
+        batchTimer = undefined
+      }
+      batchTimedOut = false
+      onBatchTimeout = null
+    }
+
+    const armBatchTimer = () => {
+      if (batchWaitMs <= 0) {
+        batchTimedOut = true
+        return
+      }
+      if (batchTimer !== undefined) return
+      batchTimedOut = false
+      batchTimer = setTimeout(() => {
+        batchTimer = undefined
+        batchTimedOut = true
+        const wake = onBatchTimeout
+        onBatchTimeout = null
+        wake?.()
+      }, batchWaitMs)
+    }
+
+    const waitNextOrBatchTimeout = (
+      next: Promise<unknown>,
+    ): Promise<boolean> => {
+      if (batchTimedOut) return Promise.resolve(false)
+      return new Promise<boolean>((resolve) => {
+        let settled = false
+        onBatchTimeout = () => {
+          if (settled) return
+          settled = true
+          resolve(false)
+        }
+        const onNext = () => {
+          if (settled) return
+          settled = true
+          onBatchTimeout = null
+          resolve(true)
+        }
+        next.then(onNext, onNext)
+      })
+    }
 
     const recordFailure = (error: unknown, phase: string): void => {
       failure = {
@@ -773,6 +823,7 @@ export function durableStreamSource<TOffset extends string>(
     }
 
     async function* flush(): AsyncIterable<StreamChunk> {
+      clearBatchTimer()
       if (batch.length === 0) return
       const toForward = batch.map(stripDurabilityBatchHint)
       batch = []
@@ -805,32 +856,47 @@ export function durableStreamSource<TOffset extends string>(
 
     try {
       if (isAborted(abortController.signal)) return
-      // Make the run joinable BEFORE the producer is first pulled — the pull
-      // is what runs the middleware chain, and middleware may take minutes to
-      // yield a first chunk. See {@link RUN_ACCEPTED_EVENT}.
+      // Make the run joinable BEFORE delivering the first producer chunk, while
+      // overlapping the producer's first pull (`iterator.next()`) with the
+      // initial `RUN_ACCEPTED_EVENT` durability append so provider connection
+      // setup does not wait on a full storage RTT.
       batch.push({
         type: 'CUSTOM',
         name: RUN_ACCEPTED_EVENT,
         value: {},
         timestamp: Date.now(),
       })
-      yield* flush()
-      // Iterated by hand, not with `for await`, so the batch can flush while
-      // the next chunk is still pending. The `finally` does what `for await`
-      // would: close the producer on an early exit, but not after it finished
-      // or threw. After a failed timed flush it closes it in the background.
       const iterator = stream[Symbol.asyncIterator]()
       let iteratorFinished = false
       // A timed flush failed while `next` was still pending.
       let pullPending = false
-      let flushBy = 0
+      let firstPull: Promise<IteratorResult<StreamChunk>> | null = null
+      let firstPullSyncError: unknown
+      let hasFirstPullSyncError = false
+      let sawRunStarted = false
+      let firstVisibleDeltaFlushed = false
       try {
+        try {
+          firstPull = iterator.next()
+          firstPull.catch(() => {})
+        } catch (error) {
+          iteratorFinished = true
+          firstPullSyncError = error
+          hasFirstPullSyncError = true
+        }
+        try {
+          yield* flush()
+        } catch (error) {
+          if (!iteratorFinished) pullPending = true
+          throw error
+        }
+        if (hasFirstPullSyncError) {
+          throw firstPullSyncError
+        }
         for (;;) {
-          const next = iterator.next()
-          if (
-            batch.length > 0 &&
-            !(await settlesWithin(next, flushBy - Date.now()))
-          ) {
+          const next = firstPull ?? iterator.next()
+          firstPull = null
+          if (batch.length > 0 && !(await waitNextOrBatchTimeout(next))) {
             try {
               yield* flush()
             } catch (error) {
@@ -851,15 +917,30 @@ export function durableStreamSource<TOffset extends string>(
           }
           if (isAborted(abortController.signal)) break
           const chunk = result.value
-          if (batch.length === 0) {
-            flushBy = Date.now() + batchWaitMs
+          if (chunk.type === 'RUN_STARTED') {
+            sawRunStarted = true
           }
+          const isFirstVisibleDelta =
+            sawRunStarted &&
+            !firstVisibleDeltaFlushed &&
+            (chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+              chunk.type === 'REASONING_MESSAGE_CONTENT')
+          if (isFirstVisibleDelta) {
+            firstVisibleDeltaFlushed = true
+          }
+          const shouldFlushNow =
+            batch.length + 1 >= batchSize ||
+            isFirstVisibleDelta ||
+            isDurabilityFlushBoundary(chunk)
           batch.push(chunk)
-          if (batch.length >= batchSize || isDurabilityFlushBoundary(chunk)) {
+          if (shouldFlushNow) {
             yield* flush()
+          } else if (batch.length === 1) {
+            armBatchTimer()
           }
         }
       } finally {
+        clearBatchTimer()
         if (pullPending) {
           // An async generator runs `return()` only after its pending pull,
           // so awaiting it here waits for the model's next chunk, maybe

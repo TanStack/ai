@@ -1,4 +1,7 @@
-import { aiEventClient } from '@tanstack/ai-event-client'
+import {
+  aiEventClient,
+  hasAIDevtoolsListeners,
+} from '@tanstack/ai-event-client'
 import type { AgentLoopState, RunErrorEvent, StreamChunk } from '../../../types'
 import type { InternalLogger } from '../../../logger/internal-logger'
 import type {
@@ -85,6 +88,82 @@ export class MiddlewareRunner<
     ChatMiddleware<TContext, TInterruptDefinitions>
   >
   private readonly logger: InternalLogger
+  private readonly setupMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly providesMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onConfigMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onStructuredOutputConfigMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onStartMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onChunkMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly sandboxMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onBeforeToolCallMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onGuardToolCallMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onAfterToolCallMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onUsageMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onFinishMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onAbortMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onErrorMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onIterationMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onShouldContinueMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onModelErrorMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onToolPhaseCompleteMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onInterruptBoundaryMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+  private readonly onInterruptResolutionMws: ReadonlyArray<
+    ChatMiddleware<TContext, TInterruptDefinitions>
+  >
+
+  readonly hasSetup: boolean
+  readonly hasOnConfig: boolean
+  readonly hasOnStructuredOutputConfig: boolean
+  readonly hasOnStart: boolean
+  readonly hasOnChunk: boolean
+  readonly hasOnIteration: boolean
+  readonly hasOnInterruptBoundary: boolean
+  readonly hasOnModelError: boolean
+  readonly hasOnShouldContinue: boolean
+  readonly hasOnToolPhaseComplete: boolean
+  readonly hasOnFinish: boolean
+  readonly hasOnAbort: boolean
+  readonly hasOnError: boolean
+  readonly hasOnUsage: boolean
+  readonly hasSandbox: boolean
 
   constructor(
     middlewares: ReadonlyArray<ChatMiddleware<TContext, TInterruptDefinitions>>,
@@ -92,6 +171,116 @@ export class MiddlewareRunner<
   ) {
     this.middlewares = middlewares
     this.logger = logger
+
+    const setupMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> = []
+    const providesMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onConfigMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onStructuredOutputConfigMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onStartMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onChunkMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const sandboxMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onBeforeToolCallMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onGuardToolCallMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onAfterToolCallMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onUsageMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onFinishMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onAbortMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onErrorMws: Array<ChatMiddleware<TContext, TInterruptDefinitions>> =
+      []
+    const onIterationMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onShouldContinueMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onModelErrorMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onToolPhaseCompleteMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onInterruptBoundaryMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+    const onInterruptResolutionMws: Array<
+      ChatMiddleware<TContext, TInterruptDefinitions>
+    > = []
+
+    for (const mw of middlewares) {
+      if (mw.setup) setupMws.push(mw)
+      if (mw.provides && mw.provides.length > 0) providesMws.push(mw)
+      if (mw.onConfig) onConfigMws.push(mw)
+      if (mw.onStructuredOutputConfig) onStructuredOutputConfigMws.push(mw)
+      if (mw.onStart) onStartMws.push(mw)
+      if (mw.onChunk) onChunkMws.push(mw)
+      if (mw.sandbox) sandboxMws.push(mw)
+      if (mw.onBeforeToolCall) onBeforeToolCallMws.push(mw)
+      if (mw.onGuardToolCall) onGuardToolCallMws.push(mw)
+      if (mw.onAfterToolCall) onAfterToolCallMws.push(mw)
+      if (mw.onUsage) onUsageMws.push(mw)
+      if (mw.onFinish) onFinishMws.push(mw)
+      if (mw.onAbort) onAbortMws.push(mw)
+      if (mw.onError) onErrorMws.push(mw)
+      if (mw.onIteration) onIterationMws.push(mw)
+      if (mw.onShouldContinue) onShouldContinueMws.push(mw)
+      if (mw.onModelError) onModelErrorMws.push(mw)
+      if (mw.onToolPhaseComplete) onToolPhaseCompleteMws.push(mw)
+      if (mw.onInterruptBoundary) onInterruptBoundaryMws.push(mw)
+      if (mw.onInterruptResolution) onInterruptResolutionMws.push(mw)
+    }
+
+    this.setupMws = setupMws
+    this.providesMws = providesMws
+    this.onConfigMws = onConfigMws
+    this.onStructuredOutputConfigMws = onStructuredOutputConfigMws
+    this.onStartMws = onStartMws
+    this.onChunkMws = onChunkMws
+    this.sandboxMws = sandboxMws
+    this.onBeforeToolCallMws = onBeforeToolCallMws
+    this.onGuardToolCallMws = onGuardToolCallMws
+    this.onAfterToolCallMws = onAfterToolCallMws
+    this.onUsageMws = onUsageMws
+    this.onFinishMws = onFinishMws
+    this.onAbortMws = onAbortMws
+    this.onErrorMws = onErrorMws
+    this.onIterationMws = onIterationMws
+    this.onShouldContinueMws = onShouldContinueMws
+    this.onModelErrorMws = onModelErrorMws
+    this.onToolPhaseCompleteMws = onToolPhaseCompleteMws
+    this.onInterruptBoundaryMws = onInterruptBoundaryMws
+    this.onInterruptResolutionMws = onInterruptResolutionMws
+
+    this.hasSetup = setupMws.length > 0 || providesMws.length > 0
+    this.hasOnConfig = onConfigMws.length > 0
+    this.hasOnStructuredOutputConfig = onStructuredOutputConfigMws.length > 0
+    this.hasOnStart = onStartMws.length > 0
+    this.hasOnChunk = onChunkMws.length > 0
+    this.hasOnIteration = onIterationMws.length > 0
+    this.hasOnInterruptBoundary = onInterruptBoundaryMws.length > 0
+    this.hasOnModelError = onModelErrorMws.length > 0
+    this.hasOnShouldContinue = onShouldContinueMws.length > 0
+    this.hasOnToolPhaseComplete = onToolPhaseCompleteMws.length > 0
+    this.hasOnFinish = onFinishMws.length > 0
+    this.hasOnAbort = onAbortMws.length > 0
+    this.hasOnError = onErrorMws.length > 0
+    this.hasOnUsage = onUsageMws.length > 0
+    this.hasSandbox = sandboxMws.length > 0
   }
 
   get hasMiddleware(): boolean {
@@ -99,35 +288,61 @@ export class MiddlewareRunner<
   }
 
   get hasModelErrorHook(): boolean {
-    return this.middlewares.some((mw) => mw.onModelError)
+    return this.hasOnModelError
+  }
+
+  private emitHookExecuted(
+    mw: ChatMiddleware<TContext, TInterruptDefinitions>,
+    ctx: ChatMiddlewareContext<TContext>,
+    hookName: string,
+    start: number,
+    hasTransform: boolean,
+  ): void {
+    aiEventClient.emit('middleware:hook:executed', {
+      ...instrumentCtx(ctx),
+      middlewareName: mw.name || 'unnamed',
+      hookName,
+      iteration: ctx.iteration,
+      duration: Date.now() - start,
+      hasTransform,
+    })
+  }
+
+  private logMiddlewareHook(
+    mw: ChatMiddleware<TContext, TInterruptDefinitions>,
+    hookName: string,
+    extra?: Record<string, unknown>,
+  ): void {
+    if (!this.logger.isEnabled('middleware')) return
+    this.logger.middleware(
+      `hook=${hookName} middleware=${mw.name ?? 'unnamed'}`,
+      { middleware: mw.name ?? 'unnamed', hook: hookName, ...extra },
+    )
   }
 
   async runOnInterruptBoundary(
     ctx: ChatMiddlewareContext<TContext> & { phase: InterruptBoundaryPhase },
   ): Promise<ReadonlyArray<GenericInterruptRequest<TInterruptDefinitions>>> {
+    if (this.onInterruptBoundaryMws.length === 0) return []
     const requests: Array<GenericInterruptRequest<TInterruptDefinitions>> = []
-    for (const mw of this.middlewares) {
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onInterruptBoundaryMws) {
       if (mw.onInterruptBoundary) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const result = await mw.onInterruptBoundary(ctx)
         if (result?.interrupts) requests.push(...result.interrupts)
         if (!skip) {
-          this.logger.middleware(
-            `hook=onInterruptBoundary middleware=${mw.name ?? 'unnamed'}`,
-            {
-              middleware: mw.name ?? 'unnamed',
-              hook: 'onInterruptBoundary',
-            },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onInterruptBoundary',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: result?.interrupts !== undefined,
-          })
+          this.logMiddlewareHook(mw, 'onInterruptBoundary')
+          if (devtoolsActive) {
+            this.emitHookExecuted(
+              mw,
+              ctx,
+              'onInterruptBoundary',
+              start,
+              result?.interrupts !== undefined,
+            )
+          }
         }
       }
     }
@@ -138,11 +353,13 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     resolutions: InterruptResolutionCollection<TInterruptDefinitions>,
   ): Promise<{ toolResume?: InterruptToolResume }> {
+    if (this.onInterruptResolutionMws.length === 0) return {}
     let toolResume: InterruptToolResume | undefined
-    for (const mw of this.middlewares) {
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onInterruptResolutionMws) {
       if (mw.onInterruptResolution) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const next = await mw.onInterruptResolution(ctx, resolutions)
         if (next?.toolResume !== undefined) {
           const priority: Record<InterruptToolResume, number> = {
@@ -158,21 +375,16 @@ export class MiddlewareRunner<
           }
         }
         if (!skip) {
-          this.logger.middleware(
-            `hook=onInterruptResolution middleware=${mw.name ?? 'unnamed'}`,
-            {
-              middleware: mw.name ?? 'unnamed',
-              hook: 'onInterruptResolution',
-            },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onInterruptResolution',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: next !== undefined,
-          })
+          this.logMiddlewareHook(mw, 'onInterruptResolution')
+          if (devtoolsActive) {
+            this.emitHookExecuted(
+              mw,
+              ctx,
+              'onInterruptResolution',
+              start,
+              next !== undefined,
+            )
+          }
         }
       }
     }
@@ -188,16 +400,19 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     config: ChatMiddlewareConfig,
   ): Promise<ChatMiddlewareConfig> {
+    if (this.onConfigMws.length === 0) return config
     let current = config
-    for (const mw of this.middlewares) {
+    const devtoolsActive = hasAIDevtoolsListeners()
+    const configLogEnabled = this.logger.isEnabled('config')
+    for (const mw of this.onConfigMws) {
       if (mw.onConfig) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const result = await mw.onConfig(ctx, current)
         const hasTransform = result !== undefined && result !== null
         if (hasTransform) {
           current = mergeConfig(current, result)
-          if (!skip) {
+          if (!skip && configLogEnabled) {
             this.logger.config(
               `middleware=${mw.name ?? 'unnamed'} keys=${Object.keys(result).join(',')}`,
               {
@@ -207,7 +422,7 @@ export class MiddlewareRunner<
             )
           }
         }
-        if (!skip) {
+        if (!skip && devtoolsActive) {
           const base = instrumentCtx(ctx)
           aiEventClient.emit('middleware:hook:executed', {
             ...base,
@@ -243,16 +458,19 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     config: StructuredOutputMiddlewareConfig,
   ): Promise<StructuredOutputMiddlewareConfig> {
+    if (this.onStructuredOutputConfigMws.length === 0) return config
     let current = config
-    for (const mw of this.middlewares) {
+    const devtoolsActive = hasAIDevtoolsListeners()
+    const configLogEnabled = this.logger.isEnabled('config')
+    for (const mw of this.onStructuredOutputConfigMws) {
       if (mw.onStructuredOutputConfig) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const result = await mw.onStructuredOutputConfig(ctx, current)
         const hasTransform = result !== undefined && result !== null
         if (hasTransform) {
           current = mergeConfig(current, result)
-          if (!skip) {
+          if (!skip && configLogEnabled) {
             this.logger.config(
               `middleware=${mw.name ?? 'unnamed'} keys=${Object.keys(result).join(',')}`,
               {
@@ -262,7 +480,7 @@ export class MiddlewareRunner<
             )
           }
         }
-        if (!skip) {
+        if (!skip && devtoolsActive) {
           const base = instrumentCtx(ctx)
           aiEventClient.emit('middleware:hook:executed', {
             ...base,
@@ -300,6 +518,7 @@ export class MiddlewareRunner<
    * `setup` hook and emits instrumentation events from it.
    */
   async runSetup(ctx: ChatMiddlewareContext<TContext>): Promise<void> {
+    if (!this.hasSetup) return
     ctx.capabilities.setOnDuplicate((name) => {
       this.logger.warn(
         `capability "${name}" was provided more than once; last provider wins`,
@@ -307,29 +526,22 @@ export class MiddlewareRunner<
       )
     })
 
-    for (const mw of this.middlewares) {
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.setupMws) {
       if (mw.setup) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         await mw.setup(ctx)
         if (!skip) {
-          this.logger.middleware(
-            `hook=setup middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'setup' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'setup',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'setup')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'setup', start, false)
+          }
         }
       }
     }
 
-    for (const mw of this.middlewares) {
+    for (const mw of this.providesMws) {
       for (const handle of mw.provides ?? []) {
         if (!ctx.capabilities.has(handle)) {
           throw new Error(
@@ -345,24 +557,18 @@ export class MiddlewareRunner<
    * Call onStart on all middleware in order.
    */
   async runOnStart(ctx: ChatMiddlewareContext<TContext>): Promise<void> {
-    for (const mw of this.middlewares) {
+    if (this.onStartMws.length === 0) return
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onStartMws) {
       if (mw.onStart) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         await mw.onStart(ctx)
         if (!skip) {
-          this.logger.middleware(
-            `hook=onStart middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onStart' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onStart',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onStart')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onStart', start, false)
+          }
         }
       }
     }
@@ -381,17 +587,22 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     chunk: StreamChunk,
   ): Promise<Array<StreamChunk>> {
+    if (this.onChunkMws.length === 0) return [chunk]
     let chunks: Array<StreamChunk> = [chunk]
+    const logEnabled = this.logger.isEnabled('middleware')
+    const devtoolsActive = hasAIDevtoolsListeners()
 
-    for (const mw of this.middlewares) {
+    for (const mw of this.onChunkMws) {
       if (!mw.onChunk) continue
       const skip = shouldSkipInstrumentation(mw)
+      const shouldLog = !skip && logEnabled
+      const shouldEmit = !skip && devtoolsActive
 
       const nextChunks: Array<StreamChunk> = []
       for (const c of chunks) {
         // Cast: @ag-ui/core Zod passthrough types prevent direct `.type` access
         const chunkType = c.type
-        if (!skip) {
+        if (shouldLog) {
           this.logger.middleware(
             `hook=onChunk middleware=${mw.name ?? 'unnamed'} in=${chunkType}`,
             { middleware: mw.name ?? 'unnamed', hook: 'onChunk', in: c },
@@ -400,7 +611,7 @@ export class MiddlewareRunner<
         const result = await mw.onChunk(ctx, c)
         if (result === null) {
           // Drop this chunk
-          if (!skip) {
+          if (shouldLog) {
             this.logger.middleware(
               `hook=onChunk middleware=${mw.name ?? 'unnamed'} in=${chunkType} out=<dropped>`,
               {
@@ -409,6 +620,8 @@ export class MiddlewareRunner<
                 dropped: true,
               },
             )
+          }
+          if (shouldEmit) {
             aiEventClient.emit('middleware:chunk:transformed', {
               ...instrumentCtx(ctx),
               middlewareName: mw.name || 'unnamed',
@@ -424,7 +637,7 @@ export class MiddlewareRunner<
         } else if (Array.isArray(result)) {
           // Expand
           nextChunks.push(...result)
-          if (!skip) {
+          if (shouldLog) {
             this.logger.middleware(
               `hook=onChunk middleware=${mw.name ?? 'unnamed'} in=${chunkType} out=[${result.map((r: StreamChunk) => r.type).join(',')}]`,
               {
@@ -434,6 +647,8 @@ export class MiddlewareRunner<
                 out: result,
               },
             )
+          }
+          if (shouldEmit) {
             aiEventClient.emit('middleware:chunk:transformed', {
               ...instrumentCtx(ctx),
               middlewareName: mw.name || 'unnamed',
@@ -445,7 +660,7 @@ export class MiddlewareRunner<
         } else {
           // Replace
           nextChunks.push(result)
-          if (!skip) {
+          if (shouldLog) {
             this.logger.middleware(
               `hook=onChunk middleware=${mw.name ?? 'unnamed'} in=${chunkType} out=${result.type}`,
               {
@@ -455,6 +670,8 @@ export class MiddlewareRunner<
                 out: result,
               },
             )
+          }
+          if (shouldEmit) {
             aiEventClient.emit('middleware:chunk:transformed', {
               ...instrumentCtx(ctx),
               middlewareName: mw.name || 'unnamed',
@@ -480,6 +697,7 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     event: SandboxFileHookEvent,
   ): Promise<void> {
+    if (this.sandboxMws.length === 0) return
     const typed = (
       {
         create: 'onFileCreate',
@@ -487,7 +705,7 @@ export class MiddlewareRunner<
         delete: 'onFileDelete',
       } as const
     )[event.type]
-    for (const mw of this.middlewares) {
+    for (const mw of this.sandboxMws) {
       const hooks = mw.sandbox
       if (!hooks) continue
       for (const fn of [hooks.onFile, hooks[typed]]) {
@@ -512,25 +730,25 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     hookCtx: ToolCallHookContext,
   ): Promise<BeforeToolCallDecision> {
-    for (const mw of this.middlewares) {
+    if (this.onBeforeToolCallMws.length === 0) return undefined
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onBeforeToolCallMws) {
       if (mw.onBeforeToolCall) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const decision = await mw.onBeforeToolCall(ctx, hookCtx)
         const hasTransform = decision !== undefined && decision !== null
         if (!skip) {
-          this.logger.middleware(
-            `hook=onBeforeToolCall middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onBeforeToolCall' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onBeforeToolCall',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform,
-          })
+          this.logMiddlewareHook(mw, 'onBeforeToolCall')
+          if (devtoolsActive) {
+            this.emitHookExecuted(
+              mw,
+              ctx,
+              'onBeforeToolCall',
+              start,
+              hasTransform,
+            )
+          }
         }
         if (hasTransform) {
           return decision
@@ -549,25 +767,19 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     hookCtx: ToolCallHookContext,
   ): Promise<GuardToolCallDecision> {
-    for (const mw of this.middlewares) {
+    if (this.onGuardToolCallMws.length === 0) return undefined
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onGuardToolCallMws) {
       if (mw.onGuardToolCall) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const decision = await mw.onGuardToolCall(ctx, hookCtx)
         const decided = decision !== undefined && decision !== null
         if (!skip) {
-          this.logger.middleware(
-            `hook=onGuardToolCall middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onGuardToolCall' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onGuardToolCall',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: decided,
-          })
+          this.logMiddlewareHook(mw, 'onGuardToolCall')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onGuardToolCall', start, decided)
+          }
         }
         if (decided) {
           return decision
@@ -589,12 +801,14 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     info: AfterToolCallInfo,
   ): Promise<AfterToolCallDecision> {
+    if (this.onAfterToolCallMws.length === 0) return undefined
     let current = info
     let replacement: AfterToolCallDecision = undefined
-    for (const mw of this.middlewares) {
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onAfterToolCallMws) {
       if (mw.onAfterToolCall) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const decision = await mw.onAfterToolCall(ctx, current)
         // Check the type: a hook written before this decision existed can
         // return any value, and that must not replace the result.
@@ -612,18 +826,10 @@ export class MiddlewareRunner<
           }
         }
         if (!skip) {
-          this.logger.middleware(
-            `hook=onAfterToolCall middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onAfterToolCall' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onAfterToolCall',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: replaces,
-          })
+          this.logMiddlewareHook(mw, 'onAfterToolCall')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onAfterToolCall', start, replaces)
+          }
         }
       }
     }
@@ -637,24 +843,18 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     usage: UsageInfo,
   ): Promise<void> {
-    for (const mw of this.middlewares) {
+    if (this.onUsageMws.length === 0) return
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onUsageMws) {
       if (mw.onUsage) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         await mw.onUsage(ctx, usage)
         if (!skip) {
-          this.logger.middleware(
-            `hook=onUsage middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onUsage' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onUsage',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onUsage')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onUsage', start, false)
+          }
         }
       }
     }
@@ -744,14 +944,16 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     info: FinishInfo,
   ): Promise<void> {
+    if (this.onFinishMws.length === 0) return
     const failures: Array<HookFailure> = []
     let firstFailure: HookFailure | undefined
 
-    for (const mw of this.middlewares) {
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onFinishMws) {
       const hook = mw.onFinish
       if (hook) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const failure = await this.captureTerminalHook(mw, 'onFinish', () =>
           hook.call(mw, ctx, info),
         )
@@ -761,18 +963,10 @@ export class MiddlewareRunner<
           continue
         }
         if (!skip) {
-          this.logger.middleware(
-            `hook=onFinish middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onFinish' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onFinish',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onFinish')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onFinish', start, false)
+          }
         }
       }
     }
@@ -810,27 +1004,21 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     info: AbortInfo,
   ): Promise<void> {
-    for (const mw of this.middlewares) {
+    if (this.onAbortMws.length === 0) return
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onAbortMws) {
       const hook = mw.onAbort
       if (hook) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const failure = await this.captureTerminalHook(mw, 'onAbort', () =>
           hook.call(mw, ctx, info),
         )
         if (failure === undefined && !skip) {
-          this.logger.middleware(
-            `hook=onAbort middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onAbort' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onAbort',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onAbort')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onAbort', start, false)
+          }
         }
       }
     }
@@ -855,27 +1043,21 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     info: ErrorInfo,
   ): Promise<void> {
-    for (const mw of this.middlewares) {
+    if (this.onErrorMws.length === 0) return
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onErrorMws) {
       const hook = mw.onError
       if (hook) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const failure = await this.captureTerminalHook(mw, 'onError', () =>
           hook.call(mw, ctx, info),
         )
         if (failure === undefined && !skip) {
-          this.logger.middleware(
-            `hook=onError middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onError' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onError',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onError')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onError', start, false)
+          }
         }
       }
     }
@@ -889,24 +1071,18 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     info: IterationInfo,
   ): Promise<void> {
-    for (const mw of this.middlewares) {
+    if (this.onIterationMws.length === 0) return
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onIterationMws) {
       if (mw.onIteration) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         await mw.onIteration(ctx, info)
         if (!skip) {
-          this.logger.middleware(
-            `hook=onIteration middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onIteration' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onIteration',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onIteration')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onIteration', start, false)
+          }
         }
       }
     }
@@ -921,28 +1097,24 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     state: AgentLoopState,
   ): Promise<boolean> {
-    for (const mw of this.middlewares) {
+    if (this.onShouldContinueMws.length === 0) return true
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onShouldContinueMws) {
       if (mw.onShouldContinue) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         const result = await mw.onShouldContinue(ctx, state)
         if (!skip) {
-          this.logger.middleware(
-            `hook=onShouldContinue middleware=${mw.name ?? 'unnamed'}`,
-            {
-              middleware: mw.name ?? 'unnamed',
-              hook: 'onShouldContinue',
-              result,
-            },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onShouldContinue',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: result === false,
-          })
+          this.logMiddlewareHook(mw, 'onShouldContinue', { result })
+          if (devtoolsActive) {
+            this.emitHookExecuted(
+              mw,
+              ctx,
+              'onShouldContinue',
+              start,
+              result === false,
+            )
+          }
         }
         if (result === false) {
           return false
@@ -960,24 +1132,18 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     error: RunErrorEvent,
   ): Promise<void> {
-    for (const mw of this.middlewares) {
+    if (this.onModelErrorMws.length === 0) return
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onModelErrorMws) {
       if (mw.onModelError) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         await mw.onModelError(ctx, error)
         if (!skip) {
-          this.logger.middleware(
-            `hook=onModelError middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onModelError' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onModelError',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onModelError')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onModelError', start, false)
+          }
         }
       }
     }
@@ -991,24 +1157,18 @@ export class MiddlewareRunner<
     ctx: ChatMiddlewareContext<TContext>,
     info: ToolPhaseCompleteInfo,
   ): Promise<void> {
-    for (const mw of this.middlewares) {
+    if (this.onToolPhaseCompleteMws.length === 0) return
+    const devtoolsActive = hasAIDevtoolsListeners()
+    for (const mw of this.onToolPhaseCompleteMws) {
       if (mw.onToolPhaseComplete) {
         const skip = shouldSkipInstrumentation(mw)
-        const start = Date.now()
+        const start = !skip && devtoolsActive ? Date.now() : 0
         await mw.onToolPhaseComplete(ctx, info)
         if (!skip) {
-          this.logger.middleware(
-            `hook=onToolPhaseComplete middleware=${mw.name ?? 'unnamed'}`,
-            { middleware: mw.name ?? 'unnamed', hook: 'onToolPhaseComplete' },
-          )
-          aiEventClient.emit('middleware:hook:executed', {
-            ...instrumentCtx(ctx),
-            middlewareName: mw.name || 'unnamed',
-            hookName: 'onToolPhaseComplete',
-            iteration: ctx.iteration,
-            duration: Date.now() - start,
-            hasTransform: false,
-          })
+          this.logMiddlewareHook(mw, 'onToolPhaseComplete')
+          if (devtoolsActive) {
+            this.emitHookExecuted(mw, ctx, 'onToolPhaseComplete', start, false)
+          }
         }
       }
     }

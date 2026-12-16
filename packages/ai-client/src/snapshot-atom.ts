@@ -162,14 +162,13 @@ export function patchAtom<T extends object>(
   patch: Partial<T>,
 ): void {
   atom.set((prev) => {
-    let changed = false
-    const next = { ...prev }
+    let next: T | undefined
     for (const key of Object.keys(patch) as Array<keyof T>) {
       if (Object.is(prev[key], patch[key])) continue
+      next ??= { ...prev }
       next[key] = patch[key] as T[keyof T]
-      changed = true
     }
-    return changed ? Object.freeze(next) : prev
+    return next ? Object.freeze(next) : prev
   })
 }
 

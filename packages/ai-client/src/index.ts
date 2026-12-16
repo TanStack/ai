@@ -145,7 +145,7 @@ export {
   type AIDevtoolsGenerationPreview,
   type AIDevtoolsGenerationProgress,
   type AIDevtoolsGenerationVideoJob,
-} from './devtools'
+} from './devtools-preview'
 export type {
   ExtractToolNames,
   ExtractToolInput,
