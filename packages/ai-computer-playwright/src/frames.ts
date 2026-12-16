@@ -16,14 +16,17 @@ export async function watchBrowserFrames({
   signal.throwIfAborted()
   const session = await page.context().newCDPSession(page)
   let stop: (() => void) | undefined
+  let closed: (() => void) | undefined
   try {
     if (signal.aborted) return
     await new Promise<void>((resolve, reject) => {
       stop = () => resolve()
       signal.addEventListener('abort', stop, { once: true })
-      session.once('close', () =>
-        reject(new Error('Browser frame stream closed')),
-      )
+      closed = () => reject(new Error('Browser frame stream closed'))
+      // Older Playwright sessions do not emit close when their page closes.
+      if (page.isClosed()) return closed()
+      page.once('close', closed)
+      session.once('close', closed)
       session.on('Page.screencastFrame', ({ data, sessionId }) => {
         if (signal.aborted || !stop) return
         try {
@@ -44,6 +47,10 @@ export async function watchBrowserFrames({
         .catch(reject)
     })
   } finally {
+    if (closed) {
+      page.off('close', closed)
+      session.off('close', closed)
+    }
     if (stop) signal.removeEventListener('abort', stop)
     stop = undefined
     await session.detach().catch(() => {})

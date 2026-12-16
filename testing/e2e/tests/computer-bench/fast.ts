@@ -6,6 +6,7 @@ import type { ActionResolver, ResolvedAction } from '@tanstack/ai-computer-use'
 
 /** One answer of the fast resolver: an action, or a hand-over to the model. */
 export type FastDecision = {
+  source: 'accessibility' | 'fast' | 'vision'
   resolved: boolean
   reason: string
   ms: number
@@ -226,6 +227,7 @@ export function fastResolver({
     }
     const { action, reason } = await decide()
     decisions.push({
+      source: choose ? 'vision' : 'fast',
       resolved: !!action,
       choice: answer,
       apiMs,

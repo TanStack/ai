@@ -59,8 +59,7 @@ async function sameView(
   )
 }
 
-// Sample serially while the model thinks. Keep only the latest frame and
-// the one the model saw. After an action, take a fresh frame immediately.
+// Sample serially while the model thinks. After an action, take a fresh frame.
 export function watchScreen(
   capture: ComputerDriver['screenshot'],
   controller: AbortController,
@@ -74,12 +73,16 @@ export function watchScreen(
   let sent: Buffer | undefined
   let observeOnly = true
   let waitAfterClick = false
+  let feedback: Buffer | undefined
   let timer: NodeJS.Timeout | undefined
   let pending: Promise<Buffer | undefined> | undefined
 
   function update(bytes: Uint8Array) {
     const frame = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes)
-    if (!latest?.equals(frame)) stats.changes++
+    if (!latest?.equals(frame)) {
+      stats.changes++
+      if (waitAfterClick) feedback ??= frame
+    }
     latest = frame
     frames.emit('frame')
     return frame
@@ -138,6 +141,7 @@ export function watchScreen(
     // for the next action. Preserve the provider's approval metadata.
     waitForChange(args: unknown) {
       waitAfterClick = false
+      feedback = undefined
       if (!args || typeof args !== 'object') return
       const actions =
         'actions' in args ? args.actions : 'action' in args ? [args.action] : []
@@ -182,7 +186,10 @@ export function watchScreen(
         Number.isFinite(click.y)
           ? { x: click.x, y: click.y }
           : false
-      if (await sameView(page, sent, current, point)) return
+      if (await sameView(page, sent, current, point)) {
+        feedback = undefined
+        return
+      }
       controller.abort(new Error('Screen changed during inference'))
       return {
         type: 'abort' as const,
@@ -193,7 +200,8 @@ export function watchScreen(
       if (!observeOnly || mode === 'manual' || (stream && !sent)) await fresh()
       // For click + wait, observe the transition after the click feedback.
       const waitForTransition = waitAfterClick || observeOnly
-      const initial = waitAfterClick ? latest : sent
+      const initial = waitAfterClick ? (feedback ?? latest) : sent
+      feedback = undefined
       waitAfterClick = false
       // A click can intentionally leave the page unchanged. Only wait
       // for a transition when the caller is explicitly observing.

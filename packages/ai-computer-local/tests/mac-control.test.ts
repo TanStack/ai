@@ -10,6 +10,8 @@ import {
 const { childProcess, harness } = vi.hoisted(() => {
   type Reply = 'auto' | 'hang' | 'invalid' | 'drop'
   const state = {
+    compile: vi.fn<() => Promise<void>>(async () => {}),
+    listing: vi.fn<(signal?: AbortSignal) => Promise<void>>(async () => {}),
     apps: [
       {
         pid: 42,
@@ -54,12 +56,21 @@ const { childProcess, harness } = vi.hoisted(() => {
     queueMicrotask(() => {
       if (!done) return
       if (file === '/usr/bin/swiftc') {
-        done(null, '', '')
+        void state.compile().then(
+          () => done(null, '', ''),
+          (error) => done(error, '', ''),
+        )
         return
       }
       if (argv[0] === 'applications') {
-        if (state.appsError) done(state.appsError, '', '')
-        else done(null, JSON.stringify(state.apps), '')
+        const signal =
+          'signal' in options && options.signal instanceof AbortSignal
+            ? options.signal
+            : undefined
+        void state.listing(signal).then(
+          () => done(state.appsError ?? null, JSON.stringify(state.apps), ''),
+          (error) => done(error, '', ''),
+        )
         return
       }
       if (state.findError) {
@@ -145,6 +156,16 @@ function setPlatform(platform: NodeJS.Platform) {
   Object.defineProperty(process, 'platform', { value: platform })
 }
 
+function holdCompile() {
+  let finish = () => {}
+  harness.compile.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finish = resolve
+    }),
+  )
+  return finish
+}
+
 const display = { width: 100, height: 80 }
 const query = {
   pid: 7,
@@ -154,6 +175,8 @@ const query = {
 }
 
 afterEach(() => {
+  harness.compile.mockReset()
+  harness.listing.mockReset()
   if (realPlatform) Object.defineProperty(process, 'platform', realPlatform)
   harness.appsError = undefined
   harness.point = { x: 10, y: 20 }
@@ -244,10 +267,20 @@ describe('macOS helper', () => {
   it('cancels listing after the helper starts', async () => {
     setPlatform('darwin')
     const controller = new AbortController()
-    queueMicrotask(() => controller.abort(new Error('cancelled')))
-    await expect(listMacApplications(controller.signal)).rejects.toThrow(
-      'cancelled',
+    harness.listing.mockImplementationOnce(
+      (signal) =>
+        new Promise((_, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason), {
+            once: true,
+          })
+        }),
     )
+    const pending = listMacApplications(controller.signal)
+    await vi.waitFor(() =>
+      expect(harness.listing).toHaveBeenCalledWith(controller.signal),
+    )
+    controller.abort(new Error('cancelled'))
+    await expect(pending).rejects.toThrow('cancelled')
   })
 
   it('returns a point inside the display', async () => {
@@ -303,6 +336,18 @@ describe('macOS helper', () => {
     session.close()
   })
 
+  it('rejects approval from an older observation even for the same id', async () => {
+    setPlatform('darwin')
+    const session = macControls({ pid: 9 })
+    const approved = await session.observe()
+    const current = await session.observe()
+    const step = { type: 'press', id: 1 } as const
+    expect(await session.perform(step, undefined, approved)).toBe(false)
+    expect(harness.messages).not.toContainEqual(step)
+    expect(await session.perform(step, undefined, current)).toBe(true)
+    session.close()
+  })
+
   it('returns undefined when observe is not an array', async () => {
     setPlatform('darwin')
     harness.observe = { ok: true } as never
@@ -354,9 +399,53 @@ describe('macOS helper', () => {
 
   it('does not start a helper after close during compile', async () => {
     setPlatform('darwin')
-    const session = macControls({ pid: 9 })
+    vi.resetModules()
+    const fresh = await import('../src/mac-control')
+    const finish = holdCompile()
+    const session = fresh.macControls({ pid: 9 })
     const pending = session.observe()
+    await vi.waitFor(() => expect(harness.compile).toHaveBeenCalledOnce())
     session.close()
+    finish()
     expect(await pending).toBeUndefined()
+    expect(harness.children).toHaveLength(0)
+  })
+
+  it('shares a cold compile and retries after it fails', async () => {
+    setPlatform('darwin')
+    vi.resetModules()
+    const fresh = await import('../src/mac-control')
+    harness.compile.mockRejectedValueOnce(new Error('compiler failed'))
+    const listing = fresh.listMacApplications()
+    const point = fresh.findMacControl(query)
+    await expect(listing).rejects.toThrow('compiler failed')
+    expect(await point).toBeUndefined()
+    expect(harness.compile).toHaveBeenCalledOnce()
+    expect(await fresh.findMacControl(query)).toEqual(harness.point)
+    expect(await fresh.listMacApplications()).toEqual(harness.apps)
+    expect(harness.compile).toHaveBeenCalledTimes(2)
+  })
+
+  it('aborts each cold caller without stopping another caller’s compile', async () => {
+    setPlatform('darwin')
+    vi.resetModules()
+    const fresh = await import('../src/mac-control')
+    const finish = holdCompile()
+    const controller = new AbortController()
+    const { signal } = controller
+    const other = fresh.listMacApplications()
+    const pending = [
+      fresh.listMacApplications(signal),
+      fresh.findMacControl({ ...query, signal }),
+      fresh.macControls({ pid: 9 }).observe(signal),
+    ]
+    await vi.waitFor(() => expect(harness.compile).toHaveBeenCalledOnce())
+    const reason = new Error('stopped')
+    controller.abort(reason)
+    await Promise.all(pending.map((call) => expect(call).rejects.toBe(reason)))
+    expect(harness.children).toHaveLength(0)
+    finish()
+    expect(await other).toEqual(harness.apps)
+    expect(harness.compile).toHaveBeenCalledOnce()
   })
 })

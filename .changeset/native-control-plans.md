@@ -7,7 +7,7 @@ Use `macControls` to discover controls in a focused Mac window. Pass the session
 
 Target controls by name and check each action with `verifyStep`. Use `openaiControlPlan` from `@tanstack/ai-computer-use/openai` to start with Luna and let Terra finish an unresolved task. The Mac driver batches accessibility reads and supports `confirm` on focused fields.
 
-In focused Chromium text areas, `insert` sends Unicode keyboard input so the page receives input events without using the clipboard.
+In Chromium, `insert` writes directly to an empty or fully selected plain text area. It sends no keystrokes and leaves the clipboard alone.
 
 `streamControlPlan` accepts groups of up to eight predicted actions. The runner checks each action against live controls and the shared action limit.
 

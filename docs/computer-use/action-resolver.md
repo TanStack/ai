@@ -170,7 +170,7 @@ The model can predict up to eight actions in one group. For example, it can send
 The runner checks the format of the whole group first. Each action counts toward `maxActions`. If a check fails, the runner skips the rest of the group.
 
 - `include` limits which controls the models see and use. The helper omits field values from both prompts.
-- `allow` checks each action before the driver runs it. The driver receives a control ID.
+- The runner reads the controls again before it calls `allow` for each action. If you call `observe()` on the same Mac session during approval, the runner stops with `changed`.
 - `verifyStep` checks the controls before and after each action. For a button, check the effect of the press.
 - `verify` checks the final state. Its second argument can request a screenshot of the whole main display.
 

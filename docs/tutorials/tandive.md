@@ -50,7 +50,7 @@ React sends the draft text and shows the progress. The server owns Chromium, the
 Start `src/routes/index.tsx` with this code. `useChat` sends the task to `/api/chat`. Each `frame` event adds one screenshot to the list. The page keeps earlier screenshots so you can inspect a step without running it again.
 
 ```tsx fixture=tandive group=tandive-client
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
 import { z } from 'zod'
@@ -58,6 +58,7 @@ import { z } from 'zod'
 export const Route = createFileRoute('/')({ component: TanDive })
 
 const frame = z.object({
+  token: z.uuid(),
   label: z.string(),
   image: z.string(),
   ms: z.number(),
@@ -65,6 +66,7 @@ const frame = z.object({
 })
 
 function useDraft() {
+  const active = useRef<string | undefined>(undefined)
   const [text, setText] = useState(
     'Hello from TanDive! My agent just wrote its first draft.',
   )
@@ -78,6 +80,7 @@ function useDraft() {
     onCustomEvent(name, data) {
       if (name === 'frame') {
         const next = frame.parse(data)
+        if (next.token !== active.current) return
         setFrames((previous) => [...previous, next])
       }
     },
@@ -86,12 +89,15 @@ function useDraft() {
   const shown = selected === undefined ? latest : frames[selected]
   function run() {
     clear()
+    const token = crypto.randomUUID()
+    active.current = token
     setFrames([])
     setSelected(undefined)
     setStopped(false)
-    void sendMessage('Save this draft', { body: { text, mode } })
+    void sendMessage('Save this draft', { body: { text, mode, token } })
   }
   function cancel() {
+    active.current = undefined
     setStopped(true)
     stop()
   }
@@ -120,7 +126,9 @@ function useDraft() {
 }
 ```
 
-`sendMessage` puts `text` and `mode` in the request body. On the server, `chatParamsFromRequest` reads them from `forwardedProps`. The server checks both fields before it opens a browser.
+`sendMessage` sends the draft text, the mode and a unique token for each run. The server reads them from `forwardedProps` and checks all three before it opens a browser.
+
+The server includes the token in each screenshot event. The client ignores screenshots from a run that you stopped or replaced.
 
 ## 3. Show the editor and the steps
 
@@ -363,6 +371,7 @@ import type { ControlPlan } from '@tanstack/ai-computer-use'
 import type { StreamChunk } from '@tanstack/ai'
 
 const task = z.object({
+  token: z.uuid(),
   text: z
     .string()
     .max(280)
@@ -454,7 +463,7 @@ async function runDraft(
       emit({
         type: EventType.CUSTOM,
         name: 'frame',
-        value: { label, image, ms, calls },
+        value: { token: input.token, label, image, ms, calls },
       })
     }
     try {

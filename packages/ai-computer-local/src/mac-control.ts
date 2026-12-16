@@ -21,12 +21,38 @@ let helper: Promise<string> | undefined
 // executable private to this process and out of the package install.
 async function compile() {
   const dir = await mkdtemp(join(tmpdir(), 'tanstack-ax-'))
-  process.once('exit', () => rmSync(dir, { recursive: true, force: true }))
+  const cleanup = () => rmSync(dir, { recursive: true, force: true })
   const file = join(dir, 'main.swift')
   const binary = join(dir, 'find-control')
-  await writeFile(file, source)
-  await run('/usr/bin/swiftc', [file, '-o', binary], { timeout: 30000 })
+  try {
+    await writeFile(file, source)
+    await run('/usr/bin/swiftc', [file, '-o', binary], { timeout: 30000 })
+  } catch (error) {
+    cleanup()
+    throw error
+  }
+  process.once('exit', cleanup)
   return binary
+}
+
+// A caller may stop waiting without cancelling another session's compiler.
+async function getHelper(signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  helper ??= compile().catch((error) => {
+    helper = undefined
+    throw error
+  })
+  if (!signal) return helper
+  let abort: (() => void) | undefined
+  const stopped = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+  })
+  try {
+    return await Promise.race([helper, stopped])
+  } finally {
+    if (abort) signal.removeEventListener('abort', abort)
+  }
 }
 
 export interface MacApplication {
@@ -42,8 +68,7 @@ export async function listMacApplications(
 ): Promise<Array<MacApplication>> {
   signal?.throwIfAborted()
   if (process.platform !== 'darwin') return []
-  helper ??= compile()
-  const binary = await helper
+  const binary = await getHelper(signal)
   signal?.throwIfAborted()
   const { stdout } = await run(binary, ['applications'], {
     signal,
@@ -86,8 +111,7 @@ export async function findMacControl({
   )
     return undefined
   try {
-    helper ??= compile()
-    const binary = await helper
+    const binary = await getHelper(signal)
     signal?.throwIfAborted()
     const request = run(binary, [], { signal, timeout: 1200, maxBuffer: 4096 })
     request.child.stdin
@@ -130,6 +154,7 @@ export function macControls({
   let closed = false
   let busy = false
   let channel: ReturnType<typeof connect> | undefined
+  let latest: ReadonlyArray<ComputerControl> | undefined
 
   function connect(binary: string) {
     const child = spawn(binary, ['session'], {
@@ -165,8 +190,7 @@ export function macControls({
     signal?.addEventListener('abort', close, { once: true })
     let timer
     try {
-      helper ??= compile()
-      const binary = await helper
+      const binary = await getHelper(signal)
       signal?.throwIfAborted()
       if (closed) return
       channel ??= connect(binary)
@@ -192,12 +216,18 @@ export function macControls({
 
   return {
     async observe(signal) {
+      latest = undefined
       const response = await request({ type: 'observe' }, signal)
-      return Array.isArray(response)
+      latest = Array.isArray(response)
         ? (response as Array<ComputerControl>)
         : undefined
+      return latest
     },
-    async perform(step, signal) {
+    async perform(step, signal, observation) {
+      // Each JSON reply is a distinct snapshot, even for unchanged ids.
+      signal?.throwIfAborted()
+      if (observation && observation !== latest) return false
+      latest = undefined
       return (await request(step, signal)) === true
     },
     close,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 import { macControls } from '@tanstack/ai-computer-local'
 
@@ -15,15 +16,13 @@ try {
   const browser = await chromium.connect(server.wsEndpoint())
   const page = await browser.newPage({ viewport: null })
   await page.setContent(`
-    <style>
-      [contenteditable] { white-space: pre-wrap; width: 500px; min-height: 100px }
-      #nested > div { min-height: 100px }
-    </style>
-    <div id="editor" role="textbox" aria-multiline="true" aria-label="Draft"
-      contenteditable="true"><div><span><br></span></div></div>
+    <style>textarea, #nested > div { display: block; width: 500px; height: 80px }</style>
+    <textarea aria-label="Draft"></textarea>
+    <textarea aria-label="Break"></textarea>
     <div id="nested" role="textbox" aria-multiline="true" aria-label="Nested"
       contenteditable="true"><div><span><br></span></div></div>
     <textarea aria-label="Other"></textarea>
+    <textarea aria-label="Blocked"></textarea>
     <script>
       document.addEventListener('input', e => {
         if (e.isTrusted) e.target.dataset.edited = 'true'
@@ -35,16 +34,37 @@ try {
   `)
   await page.bringToFront()
   await page.waitForFunction(() => document.hasFocus())
+  // The DOM focus event can precede the Mac accessibility update.
+  async function focused(
+    session: ReturnType<typeof macControls>,
+    name: string,
+    canInsert?: boolean,
+  ) {
+    const signal = AbortSignal.timeout(3000)
+    for (;;) {
+      const controls = await session.observe(signal)
+      assert.ok(controls)
+      const field = controls.find((c) => c.name === name && c.focused)
+      if (
+        field &&
+        (canInsert === undefined ||
+          field.actions.includes('insert') === canInsert)
+      )
+        return field
+      await delay(16, undefined, { signal })
+    }
+  }
+  const other = page.getByRole('textbox', { name: 'Other' })
+  const blockedField = page.getByRole('textbox', { name: 'Blocked' })
   const session = macControls({ pid })
   try {
-    // The center hits the editor itself, then its empty child paragraph.
-    for (const name of ['Draft', 'Nested']) {
+    for (const name of ['Draft', 'Break']) {
       const editor = page.getByRole('textbox', { name })
       await editor.focus()
-      const controls = await session.observe()
-      const field = controls?.find((c) => c.name === name && c.focused)
-      assert.ok(field && field.actions.includes('insert'))
-      const text = 'First paragraph 👩‍💻\n\nSecond paragraph'
+      const field = await focused(session, name)
+      assert.ok(field.actions.includes('insert'))
+      const text =
+        name === 'Break' ? '\n' : 'First paragraph 👩‍💻\n\nSecond paragraph'
       const start = performance.now()
       const inserted = await session.perform({
         type: 'insert',
@@ -54,47 +74,80 @@ try {
       const insertMs = Math.round(performance.now() - start)
       assert.equal(inserted, true)
       assert.equal(await editor.getAttribute('data-edited'), 'true')
-      await editor.selectText()
-      assert.equal(await page.evaluate(() => getSelection()?.toString()), text)
+      assert.equal(await editor.inputValue(), text)
       assert.notEqual(await page.title(), 'Submitted')
       console.log({ name, insertMs })
     }
 
-    const current = (await session.observe())?.find(
-      (c) => c.focused && c.name === 'Nested',
+    // Never replace an editor's formatting or the text outside a selection.
+    const nested = page.getByRole('textbox', { name: 'Nested' })
+    await nested.focus()
+    const rich = await focused(session, 'Nested')
+    assert.ok(!rich.actions.includes('insert'))
+    assert.equal(
+      await session.perform({ type: 'fill', id: rich.id, text: 'Whole draft' }),
+      true,
     )
-    assert.ok(current)
-    const other = page.locator('textarea')
+    assert.equal(await nested.innerText(), 'Whole draft')
+    const draft = page.getByRole('textbox', { name: 'Draft' })
+    await draft.focus()
+    await draft.evaluate((el: HTMLTextAreaElement) =>
+      el.setSelectionRange(0, 2),
+    )
+    await focused(session, 'Draft', false)
+    await draft.selectText()
+    const all = await focused(session, 'Draft', true)
+    assert.equal(
+      await session.perform({
+        type: 'insert',
+        id: all.id,
+        text: 'Replacement',
+      }),
+      true,
+    )
+    assert.equal(await draft.inputValue(), 'Replacement')
+
     await other.focus()
+    const current = await focused(session, 'Other')
+    assert.ok(current.actions.includes('insert'))
+    await blockedField.focus()
     assert.equal(
       await session.perform({ type: 'insert', id: current.id, text: 'unsafe' }),
       false,
     )
     assert.equal(await other.inputValue(), '')
+    assert.equal(await blockedField.inputValue(), '')
   } finally {
     session.close()
   }
 
-  // A page can cancel the edit. A delivered key event alone is not success.
+  // The app can reset the value and move focus during input. Never retry.
   await page.evaluate(() => {
     let attempts = 0
-    document.addEventListener('beforeinput', (event) => {
+    const moveFocus = () =>
+      document
+        .querySelector<HTMLTextAreaElement>('textarea[aria-label="Other"]')
+        ?.focus()
+    document.addEventListener('beforeinput', moveFocus)
+    document.addEventListener('input', (event) => {
       document.title = String(++attempts)
-      event.preventDefault()
+      if (event.target instanceof HTMLTextAreaElement) event.target.value = ''
+      moveFocus()
     })
   })
   const blocked = macControls({ pid })
   try {
-    const field = (await blocked.observe())?.find(
-      (c) => c.focused && c.name === 'Other',
-    )
-    assert.ok(field)
+    const field = await focused(blocked, 'Blocked')
+    assert.ok(field.actions.includes('insert'))
     assert.equal(
       await blocked.perform({ type: 'insert', id: field.id, text: 'blocked' }),
       false,
     )
     assert.equal(await page.title(), '1')
-    assert.equal(await page.locator('textarea').inputValue(), '')
+    assert.equal(await blockedField.getAttribute('data-edited'), 'true')
+    assert.equal(await other.getAttribute('data-edited'), null)
+    assert.equal(await blockedField.inputValue(), '')
+    assert.equal(await other.inputValue(), '')
   } finally {
     blocked.close()
   }

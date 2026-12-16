@@ -43,7 +43,12 @@ type Controls = ReadonlyArray<ComputerControl>
 /** Revalidate the native target before acting. Return false if the outcome is uncertain. */
 export interface ControlSession {
   observe: (signal?: AbortSignal) => Promise<Controls | undefined>
-  perform: (step: ControlAction, signal?: AbortSignal) => Promise<boolean>
+  /** Reject a superseded observation before using its native handles. */
+  perform: (
+    step: ControlAction,
+    signal?: AbortSignal,
+    observation?: Controls,
+  ) => Promise<boolean>
   close: () => void
 }
 
@@ -277,13 +282,17 @@ export async function runControlPlan(
       start.map((c) => [c.id, { role: c.role, name: c.name }]),
     )
     if (targets.size !== start.length) return 'changed'
-    let controls = start
     for await (const input of await planner(start, signal)) {
       signal?.throwIfAborted()
       if (completed.length >= maxActions) return 'limit'
       if (input === null) return 'unverified'
       const parsed = action.safeParse(input)
       if (!parsed.success) return 'denied'
+      // The planner can pause between steps. Permissions can also depend on
+      // sibling controls, such as the text beside a Save button.
+      const controls = await session.observe(signal)
+      signal?.throwIfAborted()
+      if (!controls) return 'changed'
       let request: ControlAction
       if ('name' in parsed.data) {
         const { name, ...fields } = parsed.data
@@ -310,17 +319,17 @@ export async function runControlPlan(
         return 'changed'
       if ((await allow(step, current, controls)) !== true) return 'denied'
       signal?.throwIfAborted()
-      const confirmed = await session.perform(step, signal)
+      const confirmed = await session.perform(step, signal, controls)
       signal?.throwIfAborted()
       if (!confirmed) return 'changed'
       completed.push(step)
-      const next = await session.observe(signal)
-      signal?.throwIfAborted()
-      if (!next) return 'changed'
-      if (verifyStep && (await verifyStep(step, controls, next)) !== true)
-        return 'changed'
-      signal?.throwIfAborted()
-      controls = next
+      if (verifyStep) {
+        const next = await session.observe(signal)
+        signal?.throwIfAborted()
+        if (!next || (await verifyStep(step, controls, next)) !== true)
+          return 'changed'
+        signal?.throwIfAborted()
+      }
     }
     // The model may have spent time finishing the stream after the last action.
     signal?.throwIfAborted()

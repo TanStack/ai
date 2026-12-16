@@ -3935,6 +3935,9 @@ importers:
       '@tanstack/openai-base':
         specifier: workspace:^
         version: link:../openai-base
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.1
       openai:
         specifier: ^7.30.0
         version: 7.30.0(@aws-sdk/credential-provider-node@3.972.58)(@smithy/signature-v4@5.5.2)(undici@8.10.2)(ws@8.21.3)(zod@4.3.6)
@@ -3942,9 +3945,6 @@ importers:
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../ai
-      '@types/ws':
-        specifier: ^8.18.1
-        version: 8.18.1
       '@vitest/coverage-v8':
         specifier: 4.1.12
         version: 4.1.12(vitest@4.1.12)

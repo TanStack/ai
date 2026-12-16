@@ -34,6 +34,7 @@ export interface ComputerUsePluginOptions extends CreateComputerUseOptions {
  * `@unsaved:` makes it ask each time: an `always` answer saves no rule.
  */
 const SAFETY_CHECK = 'computer-safety-check@unsaved:'
+const PLAN_APPROVAL = 'computer-plan@unsaved:'
 
 /**
  * A 1x1 PNG. It replaces an old screenshot, because the OpenAI computer call
@@ -251,7 +252,9 @@ export function computerUse({
             kind: 'execute',
           }),
           PermissionRules.item({ tool: SAFETY_CHECK, decision: 'ask' }),
+          PermissionRules.item({ tool: PLAN_APPROVAL, decision: 'ask' }),
           PermissionResources.item({
+            computer_plan: { actions: () => [PLAN_APPROVAL] },
             computer: {
               actions: (input) =>
                 hasSafetyChecks(input) ? [SAFETY_CHECK] : [],

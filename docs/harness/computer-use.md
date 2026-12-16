@@ -115,7 +115,7 @@ The media store keeps every screenshot, so a client can still show all of them. 
 
 Pass the [planner and permissions options](../computer-use/action-resolver#give-chat-a-restricted-task) to `computerUse`. The plugin registers only `computer_plan`.
 
-1. Include `permissions()` in the plugins. By default, it asks the user before each task. Plan mode blocks the task.
+1. Include `permissions()` in the plugins. By default, it asks the user before each task. An `always` answer applies only to that request. Plan mode blocks the task.
 2. Use `permissions(task, context)` on `computerUse` to check which task the host authorized for that thread.
 3. Check each proposed step with `allow` and the result with `verify`.
 

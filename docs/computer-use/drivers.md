@@ -413,8 +413,11 @@ export function previewOnMac(pid: number) {
   let tried = false
   return createComputerUse({
     driver,
-    async actionResolver({ signal }) {
-      if (tried) return undefined
+    async actionResolver({ messages, signal }) {
+      const task = messages.at(-1)
+      if (tried || task?.role !== 'user' || task.content !== 'Click Preview.') {
+        return undefined
+      }
       tried = true
       const point = await findMacControl({
         pid,
@@ -480,7 +483,9 @@ Each control has an ID, a role, a name, a focus state and a list of actions. IDs
 
 The helper reads several attributes per request. Before each action, it checks the window, the target and the hit point. For text edits and selection changes, it waits up to 400 ms for the expected state.
 
-Use `insert` in a focused Chromium text area when the page listens for input events. The helper sends the text to the browser as Unicode keyboard input and leaves the clipboard alone. It checks the result in the editor. Use `verifyStep` to check how the page responded, such as whether it enabled a Save button.
+Check the actions on the focused field before you request `insert`. In Chromium, the helper can write directly to a plain text area that is empty or has all its text selected. It sends no keystrokes. A partial selection or a rich text editor can leave `insert` unavailable.
+
+Use `fill` only when you intend to replace the whole value. A rich text editor can display the text without updating the app. Use `verifyStep` to check the result, such as whether the app enabled the Save button.
 
 Only a focused text field with the `AXConfirm` action supports `confirm`. This action can submit a form. Check the field value in `allow` before you permit it. Use `verifyStep` to check the result in the app.
 

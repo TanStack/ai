@@ -6,43 +6,81 @@ import { createOpenaiChat } from '@tanstack/ai-openai'
 import { OPENAI_ANSWER, openaiEvents } from '../computer-stream.ts'
 import { fastResolver } from './fast.ts'
 import { watchScreen } from './screen.ts'
-import { responsesSocket } from './socket.ts'
+import { openSharedSocket, responsesSocket } from './socket.ts'
 import { loadTask, scriptedTurns, tasks } from './tasks.ts'
 
-test('reuses one connection with independent prompts, histories and timings', async () => {
+test('a task deadline stops a pending handshake', async () => {
   const lifetime = new AbortController()
-  const inputs: Array<unknown> = []
-  try {
-    const socket = await responsesSocket(lifetime.signal, async (input) => {
-      inputs.push(input.slice())
-      return openaiEvents('resp_' + inputs.length, [OPENAI_ANSWER])
-    })
-    const ask = async (text: string) => {
-      const response = await socket.fetch(
-        'https://api.openai.com/v1/responses',
-        {
-          method: 'POST',
-          body: JSON.stringify({ input: [{ role: 'user', content: text }] }),
-        },
-      )
-      expect(await response.text()).toContain('response.completed')
-    }
-    await ask('First task')
-    const first = socket.requests
-    expect(socket.nextTask()).toBe(true)
-    expect(socket.connectMs).toBe(0)
-    expect(socket.requests).toEqual([])
-    await ask('Second task')
-    expect(inputs).toEqual([
-      [{ role: 'user', content: 'First task' }],
-      [{ role: 'user', content: 'Second task' }],
-    ])
-    expect(first).toHaveLength(1)
-    expect(socket.requests).toHaveLength(1)
-  } finally {
-    lifetime.abort()
-  }
+  const task = new AbortController()
+  const pending = openSharedSocket(
+    lifetime.signal,
+    task.signal,
+    (signal) =>
+      new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        })
+      }),
+  )
+  task.abort(new Error('Task timed out'))
+  await expect(pending).rejects.toThrow('Task timed out')
+  expect(lifetime.signal.aborted).toBe(false)
 })
+
+for (const end of ['message', 'computer_call']) {
+  test(`starts a new task after a ${end} with independent history and timings`, async () => {
+    const lifetime = new AbortController()
+    const inputs: Array<unknown> = []
+    try {
+      const task = new AbortController()
+      const socket = await openSharedSocket(
+        lifetime.signal,
+        task.signal,
+        (signal) =>
+          responsesSocket(signal, async (input) => {
+            inputs.push(input.slice())
+            return openaiEvents('resp_' + inputs.length, [
+              end === 'computer_call' && inputs.length === 1
+                ? {
+                    type: 'computer_call',
+                    call_id: 'pending',
+                    id: 'cu_1',
+                    status: 'completed',
+                    pending_safety_checks: [],
+                    actions: [{ type: 'screenshot' }],
+                  }
+                : OPENAI_ANSWER,
+            ])
+          }),
+      )
+      const ask = async (text: string) => {
+        const response = await socket.fetch(
+          'https://api.openai.com/v1/responses',
+          {
+            method: 'POST',
+            body: JSON.stringify({ input: [{ role: 'user', content: text }] }),
+          },
+        )
+        expect(await response.text()).toContain('response.completed')
+      }
+      await ask('First task')
+      task.abort()
+      const first = socket.requests
+      expect(socket.nextTask()).toBe(true)
+      expect(socket.connectMs).toBe(0)
+      expect(socket.requests).toEqual([])
+      await ask('Second task')
+      expect(inputs).toEqual([
+        [{ role: 'user', content: 'First task' }],
+        [{ role: 'user', content: 'Second task' }],
+      ])
+      expect(first).toHaveLength(1)
+      expect(socket.requests).toHaveLength(1)
+    } finally {
+      lifetime.abort()
+    }
+  })
+}
 
 test('a repaint reaches the stream during inference and a fresh check blocks a stale click', async ({
   page,
@@ -212,6 +250,32 @@ test('stop interrupts a pending frame and a model turn', async ({ page }) => {
     controller.abort()
     await expect(pending).rejects.toThrow()
     await expect(response.text()).rejects.toThrow()
+  } finally {
+    controller.abort()
+    await screen.done
+  }
+})
+
+test('does not wait for a third repaint when the transition finished during capture', async () => {
+  const controller = new AbortController()
+  let value = 1
+  const screen = watchScreen(
+    async () => Buffer.from([value]),
+    controller,
+    undefined,
+    'manual',
+  )
+  try {
+    await screen.screenshot()
+    const args = screen.waitForChange({
+      actions: [{ type: 'click' }, { type: 'wait' }],
+    })?.args
+    await screen.guard(args)
+    value = 2
+    await screen.fresh()
+    value = 3
+    expect(await screen.screenshot()).toEqual(Buffer.from([3]))
+    expect(screen.stats.timeouts).toBe(0)
   } finally {
     controller.abort()
     await screen.done

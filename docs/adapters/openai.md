@@ -377,7 +377,7 @@ try {
       adapter,
       threadId,
       messages: [{ role: 'user', content: task }],
-      tools: computer.tools,
+      tools: [computer.tools[0]],
       middleware: [computer.middleware],
       interrupts: [computer.interrupt],
       abortController: controller,
@@ -394,6 +394,7 @@ try {
 }
 ```
 
+- Pass only the `computer` tool. The socket expects computer results and cannot continue after a `navigate` call.
 - Finish one stream before you start the next. `nextTask()` clears the previous response ID and timings. The connection stays open.
 - Within a task, the transport sends the new computer results with `previous_response_id`. It sets `store: false`.
 - Read `socket.requests` after each task for request sizes and timings. Read `socket.connectMs` before the first reset.

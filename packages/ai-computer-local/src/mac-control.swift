@@ -129,43 +129,6 @@ func writable(_ item: AXUIElement, _ key: String) -> Bool {
     && result.boolValue
 }
 
-// Chrome can acknowledge AXSelectedText without editing a contenteditable.
-// Send one Unicode string to the owning process, without using the clipboard.
-func insertUnicode(_ text: String, into pid: pid_t) -> Bool {
-  // An unmapped key avoids sending a physical key like A or Return.
-  guard text.contains(where: { $0 != "\n" }),
-    text.unicodeScalars.allSatisfy({ $0 == "\n" || $0.properties.generalCategory != .control }),
-    let down = CGEvent(keyboardEventSource: nil, virtualKey: .max, keyDown: true),
-    let up = CGEvent(keyboardEventSource: nil, virtualKey: .max, keyDown: false)
-  else { return false }
-  let units = Array(text.utf16)
-  for event in [down, up] {
-    event.flags = []
-    event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-    event.postToPid(pid)
-  }
-  return true
-}
-
-// Chrome reports a placeholder newline for one empty block and can omit
-// blank lines from AXValue. Check the contents of each paragraph.
-func matchesBlocks(_ item: AXUIElement, _ text: String) -> Bool {
-  let lines = text.components(separatedBy: "\n")
-  guard let blocks = attribute(item, kAXChildrenAttribute) as? [AXUIElement],
-    blocks.count == lines.count, blocks.count <= 256
-  else { return false }
-  for (block, line) in zip(blocks, lines) {
-    guard attribute(block, kAXRoleAttribute) as? String == "AXGroup",
-      let children = attribute(block, kAXChildrenAttribute) as? [AXUIElement]
-    else { return false }
-    if children.isEmpty && line.isEmpty { continue }
-    guard children.count == 1, attribute(children[0], kAXRoleAttribute) as? String == "AXStaticText",
-      attribute(children[0], kAXValueAttribute) as? String == line
-    else { return false }
-  }
-  return true
-}
-
 // One round trip per node for metadata. Read values only after checking the role and protection.
 let metadataKeys = [
   kAXRoleAttribute, "AXProtectedContent", kAXEnabledAttribute,
@@ -200,6 +163,7 @@ struct Target {
   let control: Control
   let text: String?
   let range: NSRange?
+  let chromium: Bool
 
   init?(_ item: AXUIElement, _ id: Int, _ readText: Bool, _ info: [String: CFTypeRef]) {
     guard let role = info[kAXRoleAttribute] as? String,
@@ -223,6 +187,7 @@ struct Target {
     var selected: Bool?
     var text: String?
     var range: NSRange?
+    var chromium = false
     let focused = info[kAXFocusedAttribute] as? Bool == true
     switch role {
     case "AXStaticText":
@@ -238,7 +203,22 @@ struct Target {
       range = editableRange(item)
       if writable(item, kAXFocusedAttribute) { actions.append("focus") }
       if writable(item, kAXValueAttribute) { actions.append("fill") }
-      if range != nil && writable(item, kAXSelectedTextAttribute) { actions.append("insert") }
+      chromium = attribute(item, "ChromeAXNodeId") != nil
+      if let range {
+        if chromium {
+          // Chrome can acknowledge AXSelectedText without editing. AXValue
+          // writes to this element, but replaces the entire value. Only use
+          // it for a leaf text area when that is exactly the selected range.
+          if focused && role == "AXTextArea" && actions.contains("fill"),
+            range == NSRange(location: 0, length: value.utf16.count),
+            (info[kAXChildrenAttribute] as? [AXUIElement])?.isEmpty == true
+          {
+            actions.append("insert")
+          }
+        } else if writable(item, kAXSelectedTextAttribute) {
+          actions.append("insert")
+        }
+      }
       if role == "AXTextField" && focused {
         var names: CFArray?
         if AXUIElementCopyActionNames(item, &names) == .success,
@@ -257,6 +237,7 @@ struct Target {
     }
     self.text = text
     self.range = range
+    self.chromium = chromium
     control = Control(
       id: id, role: role, name: name, actions: actions, focused: focused, selected: selected,
       value: readText ? text : nil)
@@ -265,7 +246,8 @@ struct Target {
   func stillMatches(_ old: Target) -> Bool {
     CFEqual(item, old.item) && control.role == old.control.role && control.name == old.control.name
       && control.selected == old.control.selected && control.focused == old.control.focused
-      && text == old.text && range == old.range
+      && text == old.text && range == old.range && chromium == old.chromium
+      && control.actions == old.control.actions
   }
 }
 
@@ -353,8 +335,6 @@ final class Session {
       let frame = bounds(old.item)
     else { return false }
     let item = old.item
-    let chromiumInsert = step.type == "insert" && current.control.role == "AXTextArea"
-      && attribute(item, "ChromeAXNodeId") != nil
     var hit: AXUIElement?
     guard
       AXUIElementCopyElementAtPosition(
@@ -363,7 +343,8 @@ final class Session {
     else { return false }
     if !CFEqual(hit, item) {
       // Chromium can hit the editor's own empty paragraph.
-      guard chromiumInsert, attribute(hit, kAXSubroleAttribute) as? String == "AXEmptyGroup",
+      guard current.chromium, step.type == "fill", current.control.role == "AXTextArea",
+        attribute(hit, kAXSubroleAttribute) as? String == "AXEmptyGroup",
         let parent = attribute(hit, kAXParentAttribute), CFEqual(parent, item),
         let editor = attribute(hit, "AXEditableAncestor"), CFEqual(editor, item)
       else { return false }
@@ -398,28 +379,16 @@ final class Session {
           range.location <= before.utf16.count, range.length <= before.utf16.count - range.location,
           let span = Range(range, in: before)
         else { return false }
-        let placeholder = chromiumInsert && before == "\n" && range == NSRange(location: 0, length: 0)
-          && matchesBlocks(item, "")
-        expected = placeholder ? text : before.replacingCharacters(in: span, with: text)
-        guard expected.utf16.count <= 16384 else { return false }
-        if chromiumInsert {
-          var pid: pid_t = 0
-          guard AXUIElementGetPid(app, &pid) == .success, pid > 0,
-            let editor = attribute(item, "AXEditableAncestor"), CFEqual(editor, item),
-            active(), let focus = attribute(app, kAXFocusedUIElementAttribute), CFEqual(focus, item),
-            insertUnicode(text, into: pid)
-          else { return false }
-        } else if !set(kAXSelectedTextAttribute, text as CFString) {
-          return false
-        }
+        expected = before.replacingCharacters(in: span, with: text)
+        guard expected.utf16.count <= 16384, active(),
+          let focus = attribute(app, kAXFocusedUIElementAttribute), CFEqual(focus, item),
+          set(current.chromium ? kAXValueAttribute : kAXSelectedTextAttribute, text as CFString)
+        else { return false }
       } else {
         expected = text
         guard set(kAXValueAttribute, text as CFString) else { return false }
       }
-      confirmed = {
-        attribute(item, kAXValueAttribute) as? String == expected
-          || (chromiumInsert && expected.contains("\n\n") && matchesBlocks(item, expected))
-      }
+      confirmed = { attribute(item, kAXValueAttribute) as? String == expected }
     default: return false
     }
     // Most apps update synchronously. Wake early on AX events and bound the

@@ -21,7 +21,7 @@ async function localPeer(
     peer.on('message', async (raw) => {
       try {
         const body = JSON.parse(raw.toString())
-        if (history.at(-1)?.type === 'message') {
+        if (body.previous_response_id === undefined) {
           previous = undefined
           history.length = 0
         }
@@ -62,4 +62,26 @@ export async function responsesSocket(
   const socket = new WebSocket(local.url)
   socket.once('close', () => local.server.close())
   return openaiResponsesSocket({ signal, socket })
+}
+
+// A task owns the handshake. Once connected, only the run owns the socket.
+export async function openSharedSocket(
+  lifetime: AbortSignal,
+  task: AbortSignal,
+  connect = responsesSocket,
+) {
+  task.throwIfAborted()
+  const opening = new AbortController()
+  const cancel = () => opening.abort(task.reason)
+  task.addEventListener('abort', cancel, { once: true })
+  try {
+    const socket = await connect(AbortSignal.any([lifetime, opening.signal]))
+    if (task.aborted) {
+      socket.close()
+      task.throwIfAborted()
+    }
+    return socket
+  } finally {
+    task.removeEventListener('abort', cancel)
+  }
 }

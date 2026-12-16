@@ -100,9 +100,27 @@ try {
     })
     assert.deepEqual(result, { status: 'verified', completed: 3 })
     console.log({ planMs: Math.round(performance.now() - started) })
-    await command('change')
+    const privateField = (await privateSession.observe())?.find(
+      (c) => c.role === 'AXTextField',
+    )
+    assert.ok(privateField)
+    // Another observer must not replace the snapshot while approval is pending.
+    const interrupted = await computer.runPlan({
+      plan: () => [{ type: 'fill', id: field.id, text: 'unsafe' }],
+      async allow() {
+        await command('change')
+        assert.ok(await controls.observe())
+        return true
+      },
+      verify: () => true,
+    })
+    assert.deepEqual(interrupted, { status: 'changed', completed: 0 })
     assert.equal(
-      await controls.perform({ type: 'fill', id: field.id, text: 'unsafe' }),
+      await privateSession.perform({
+        type: 'fill',
+        id: privateField.id,
+        text: 'unsafe',
+      }),
       false,
     )
     const changed = macControls({ pid, readText: true })

@@ -350,6 +350,12 @@ describe('computer_plan', () => {
         ],
       },
       { text: 'ok' },
+      {
+        toolCalls: [
+          { name: 'computer_plan', input: { task: 'Focus another field' } },
+        ],
+      },
+      { text: 'done' },
     ])
     const quick = fakeText()
     const fallback = fakeText()
@@ -413,5 +419,13 @@ describe('computer_plan', () => {
     )
     expect(perform).not.toHaveBeenCalled()
     expect(prompts).toEqual([])
+  })
+
+  it('asks about the next task even after an always answer', async () => {
+    const { session, perform } = await setup(true)
+    await answer(session, { answer: 'always' })
+    await session.send('Focus another field')
+    expect(session.snapshot().pendingWaits).toHaveLength(1)
+    expect(perform).toHaveBeenCalledOnce()
   })
 })

@@ -6,14 +6,16 @@ import {
   createPlaywrightComputerDriver,
   findBrowserControl,
 } from '@tanstack/ai-computer-playwright'
-import { createComputerUse } from '@tanstack/ai-computer-use'
+import {
+  createComputerUse,
+  settleScreenshot as settle,
+} from '@tanstack/ai-computer-use'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createOpenaiChat, openaiText } from '@tanstack/ai-openai'
 import { z } from 'zod'
 import { fastResolver, visionChoice } from './fast.ts'
 import { watchScreen } from './screen.ts'
-import { responsesSocket } from './socket.ts'
-import { settleScreenshot as settle } from '@tanstack/ai-computer-use'
+import { openSharedSocket, responsesSocket } from './socket.ts'
 import {
   controlTasks,
   loadTask,
@@ -187,7 +189,11 @@ async function run(browser: Browser, task: Task, trial: number) {
               : 'poll',
         )
       if (mode === 'stream' && values.live) {
-        if (!shared?.nextTask()) shared = await responsesSocket(lifetime.signal)
+        if (!shared?.nextTask())
+          shared = await openSharedSocket(
+            lifetime.signal,
+            abortController.signal,
+          )
         socket = shared
       } else if (mode !== 'baseline')
         socket = await responsesSocket(
@@ -259,6 +265,7 @@ async function run(browser: Browser, task: Task, trial: number) {
                   if (point) {
                     pendingClick = point
                     decisions.push({
+                      source: 'accessibility',
                       reason: 'accessibility',
                       resolved: true,
                       ms: performance.now() - began,
@@ -476,12 +483,12 @@ const results = tasks.map(({ name }) => {
     }),
     ...(values.accessibility && {
       axHits: passed.filter((s) =>
-        s.decisions.some((d) => d.reason === 'accessibility'),
+        s.decisions.some((d) => d.source === 'accessibility'),
       ).length,
       axMs: median(
         passed.flatMap((s) =>
           s.decisions
-            .filter((d) => d.reason === 'accessibility')
+            .filter((d) => d.source === 'accessibility')
             .map((d) => d.ms),
         ),
       ),
@@ -506,7 +513,12 @@ const results = tasks.map(({ name }) => {
         .flatMap((s) => s.decisions)
         .filter((d) => d.apiMs !== undefined && !d.choice).length,
     }),
-    fastCalls: median(passed.map((s) => resolvedCount(s.decisions, true))),
+    fastCalls: median(
+      passed.map(
+        (s) =>
+          s.decisions.filter((d) => d.source === 'fast' && d.resolved).length,
+      ),
+    ),
     handedOver: median(passed.map((s) => resolvedCount(s.decisions, false))),
     frames: median(passed.map((s) => s.frames.length)),
     idle: median(passed.map((s) => s.frames.filter((f) => f.idle).length)),
@@ -541,9 +553,12 @@ console.table(results)
 const breakEven = values.fast
   ? tasks.map(({ name }) => {
       const passed = samples.filter((s) => s.task === name && s.ok)
-      const hits = median(passed.map((s) => resolvedCount(s.decisions, true)))
+      const fast = passed.map((s) =>
+        s.decisions.filter((d) => d.source === 'fast'),
+      )
+      const hits = median(fast.map((attempts) => resolvedCount(attempts, true)))
       const costMs = median(
-        passed.map((s) => s.decisions.reduce((sum, d) => sum + d.ms, 0)),
+        fast.map((attempts) => attempts.reduce((sum, d) => sum + d.ms, 0)),
       )
       if (!hits || costMs === null)
         return { task: name, breakEvenModelMs: null }

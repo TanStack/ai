@@ -15,6 +15,7 @@ import type { ControlPlan } from '@tanstack/ai-computer-use'
 import type { StreamChunk } from '@tanstack/ai'
 
 const task = z.object({
+  token: z.uuid(),
   text: z
     .string()
     .max(280)
@@ -86,7 +87,7 @@ async function runDraft(
       emit({
         type: EventType.CUSTOM,
         name: 'frame',
-        value: { label, image, ms, calls },
+        value: { token: input.token, label, image, ms, calls },
       })
     }
     try {

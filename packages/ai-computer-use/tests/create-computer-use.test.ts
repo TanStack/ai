@@ -1737,7 +1737,7 @@ describe('runPlan', () => {
           messageId: '1',
           delta: 'ess","id":1}\n',
         }
-        expect(perform).toHaveBeenCalledWith(step, undefined)
+        expect(perform).toHaveBeenCalledWith(step, undefined, [button])
         started.open()
         await gate.gate
         yield {
@@ -1797,7 +1797,7 @@ describe('runPlan', () => {
       status: 'verified',
       completed: 1,
     })
-    expect(perform).toHaveBeenCalledExactlyOnceWith(step, undefined)
+    expect(perform).toHaveBeenCalledExactlyOnceWith(step, undefined, [button])
     observe.mockResolvedValue([
       button,
       { ...button, id: 2, name: 'Draft', actions: ['fill'] },
@@ -1838,6 +1838,26 @@ describe('runPlan', () => {
       completed: 1,
     })
     expect(perform).toHaveBeenCalledTimes(3)
+  })
+
+  it('authorizes the current sibling values after a planner pauses', async () => {
+    const { runPlan, observe, perform } = controls()
+    let value = 'Draft'
+    observe.mockImplementation(async () => [
+      button,
+      { ...button, id: 2, name: 'Title', actions: ['fill'], value },
+    ])
+    const result = await runPlan({
+      ...options,
+      plan: async function* () {
+        yield step
+        value = 'Other'
+        yield step
+      },
+      allow: (_, __, controls) => controls[1]?.value === 'Draft',
+    })
+    expect(result).toEqual({ status: 'denied', completed: 1 })
+    expect(perform).toHaveBeenCalledOnce()
   })
 
   it('rejects a malformed or unknown press anywhere in the prediction before acting', async () => {
@@ -1910,6 +1930,7 @@ describe('runPlan', () => {
     expect(perform).toHaveBeenCalledExactlyOnceWith(
       { type: 'select', id: 1, selected: true },
       undefined,
+      expect.any(Array),
     )
   })
 
@@ -1934,6 +1955,7 @@ describe('runPlan', () => {
     expect(perform).toHaveBeenCalledExactlyOnceWith(
       { type: 'press', id: 8 },
       undefined,
+      expect.any(Array),
     )
   })
 
@@ -1948,6 +1970,7 @@ describe('runPlan', () => {
       actions: [],
     }
     observe
+      .mockResolvedValueOnce([button, digit, display])
       .mockResolvedValueOnce([button, digit, display])
       .mockResolvedValue([button, digit, { ...display, value: '1' }])
     const verifyStep = vi.fn(() => false)
@@ -1970,6 +1993,7 @@ describe('runPlan', () => {
     expect(perform).toHaveBeenCalledExactlyOnceWith(
       { type: 'press', id: 8 },
       undefined,
+      expect.any(Array),
     )
     expect(verifyStep).toHaveBeenCalledWith(
       { type: 'press', id: 8 },
@@ -1995,6 +2019,7 @@ describe('runPlan', () => {
     expect(perform).toHaveBeenCalledExactlyOnceWith(
       { type: 'press', id: 2 },
       undefined,
+      expect.any(Array),
     )
     observe.mockResolvedValue([button, other])
     const ambiguous = () => [{ type: 'press', name: 'Next' } as const]
@@ -2029,7 +2054,8 @@ describe('runPlan', () => {
     ).rejects.toThrow()
     observe
       .mockResolvedValueOnce([button])
-      .mockResolvedValueOnce([button, { ...button, id: 2 }])
+      .mockResolvedValueOnce([button])
+      .mockResolvedValue([button, { ...button, id: 2 }])
     expect(
       await runPlan({
         ...opts,
@@ -2106,14 +2132,14 @@ describe('runPlan', () => {
     observe
       .mockResolvedValueOnce([button])
       .mockResolvedValueOnce([{ ...button, name: 'Delete' }])
-    expect(await runPlan(options)).toEqual({ status: 'changed', completed: 1 })
+    expect(await runPlan(options)).toEqual({ status: 'changed', completed: 0 })
     expect(await runPlan({ ...options, maxActions: 1 })).toEqual({
       status: 'limit',
       completed: 1,
     })
     perform.mockResolvedValueOnce(false)
     expect(await runPlan(options)).toEqual({ status: 'changed', completed: 0 })
-    expect(perform).toHaveBeenCalledTimes(3)
+    expect(perform).toHaveBeenCalledTimes(2)
   })
 
   it('reports applied actions if the stream disconnects', async () => {

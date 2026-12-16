@@ -54,22 +54,45 @@ export async function settleScreenshot(
   checkDelay({ quietMs, maxMs, pollMs })
   signal?.throwIfAborted()
   const start = performance.now()
-  let frame = await capture()
+  const previous = seen && new Uint8Array(seen)
+  // A capture can stall even when polling has stopped. Bound each wait by
+  // the same deadline, and ignore a late completion.
+  function read() {
+    let timer: ReturnType<typeof setTimeout>
+    let abort: () => void
+    return new Promise<Uint8Array | undefined>((resolve, reject) => {
+      abort = () => reject(signal?.reason)
+      signal?.addEventListener('abort', abort, { once: true })
+      timer = setTimeout(
+        () => resolve(undefined),
+        Math.ceil(maxMs - (performance.now() - start)),
+      )
+      capture().then(resolve, reject)
+    }).finally(() => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+    })
+  }
+  const first = await read()
   signal?.throwIfAborted()
+  if (!first) throw new Error('Screenshot timed out before the first frame.')
+  let frame = new Uint8Array(first)
   let stableAt = performance.now()
-  let changed = !seen || !sameFrame(frame, seen)
+  let changed = !previous || !sameFrame(frame, previous)
   while (performance.now() - start < maxMs) {
     if (changed && performance.now() - stableAt >= quietMs) {
       return { frame, idle: false }
     }
     await sleep(Math.min(pollMs, maxMs - (performance.now() - start)), signal)
     signal?.throwIfAborted()
-    const next = await capture()
+    if (performance.now() - start >= maxMs) break
+    const next = await read()
     signal?.throwIfAborted()
+    if (!next) break
     if (sameFrame(next, frame)) continue
-    frame = next
+    frame = new Uint8Array(next)
     stableAt = performance.now()
-    changed ||= !seen || !sameFrame(frame, seen)
+    changed ||= !previous || !sameFrame(frame, previous)
   }
   return { frame, idle: !changed }
 }

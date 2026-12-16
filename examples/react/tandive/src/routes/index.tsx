@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
 import { z } from 'zod'
@@ -6,6 +6,7 @@ import { z } from 'zod'
 export const Route = createFileRoute('/')({ component: TanDive })
 
 const frame = z.object({
+  token: z.uuid(),
   label: z.string(),
   image: z.string(),
   ms: z.number(),
@@ -13,6 +14,7 @@ const frame = z.object({
 })
 
 function useDraft() {
+  const active = useRef<string | undefined>(undefined)
   const [text, setText] = useState(
     'Hello from TanDive! My agent just wrote its first draft.',
   )
@@ -26,6 +28,7 @@ function useDraft() {
     onCustomEvent(name, data) {
       if (name === 'frame') {
         const next = frame.parse(data)
+        if (next.token !== active.current) return
         setFrames((previous) => [...previous, next])
       }
     },
@@ -34,12 +37,15 @@ function useDraft() {
   const shown = selected === undefined ? latest : frames[selected]
   function run() {
     clear()
+    const token = crypto.randomUUID()
+    active.current = token
     setFrames([])
     setSelected(undefined)
     setStopped(false)
-    void sendMessage('Save this draft', { body: { text, mode } })
+    void sendMessage('Save this draft', { body: { text, mode, token } })
   }
   function cancel() {
+    active.current = undefined
     setStopped(true)
     stop()
   }

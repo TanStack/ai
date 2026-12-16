@@ -74,7 +74,13 @@ For a paid comparison, replace `--model-ms 200` in both commands with `--live --
 
 On the original tasks, add `--accessibility` to `--vision --chain --mode realtime` to find Start locally. Luna still selects the green button.
 
-On a Mac with Accessibility permission and the Xcode Command Line Tools, run the native check separately.
+Both native checks need a Mac with Accessibility permission and the Xcode Command Line Tools. Build the packages from the repo root before you run either check.
+
+```sh
+pnpm --filter @tanstack/ai-computer-local... build
+```
+
+Run the AppKit check in its own window.
 
 ```sh
 node testing/e2e/tests/computer-bench/mac.check.ts
@@ -82,7 +88,7 @@ node testing/e2e/tests/computer-bench/mac.check.ts
 
 The check opens its own test window. It measures the first lookup and nine warm lookups without moving the mouse. It also checks scaling and rejects duplicate, missing and disabled buttons. The second part brings the test window to the front. It times a plan that focuses and fills a field and selects a checkbox. It checks that the session hides a password and refuses to overwrite an external edit.
 
-To test native text input in a separate Chromium window, run the following command. The check verifies the input event and both paragraphs in two local editors. It also checks that a focus change stops the next edit and that the driver makes only one attempt when a page cancels the edit.
+To test native text input in a separate Chromium window, run the following command. The check verifies input events for multiline text and a single newline. It checks that the driver skips partial selections and rich text editors, stops after a focus change and makes one attempt when the page resets the field.
 
 ```sh
 node testing/e2e/tests/computer-bench/mac-chromium.check.ts
@@ -144,7 +150,7 @@ pnpm --filter @tanstack/ai-e2e bench:computer --mode realtime --vision --chain -
 
 Luna chooses Start, left, right or unsure. A local check compares the choice with the button colors and positions in a fresh screenshot. The resolver gives the turn back on a mismatch, an error or a timeout. Only the green-button tasks use vision. The color check is specific to these tasks.
 
-Check `visionCalls`, `visionMs` and `visionErrors` for API use. `fastCalls` also counts local steps such as taking a screenshot. The JSON report includes each choice and the reason for each handoff.
+Check `visionCalls`, `visionMs` and `visionErrors` for API use. `fastCalls` counts turns that the simulated resolver handles with `--fast`. The break-even estimate uses only its attempts. Accessibility matches count toward `axHits`. The JSON report includes each choice and the reason for each handoff.
 
 ### Time live computer calls
 

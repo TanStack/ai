@@ -21,18 +21,36 @@ class FakeCdp extends EventEmitter {
   }
 }
 
-function pageOf(session: FakeCdp | Promise<FakeCdp>, fail = false): Page {
-  return {
+function pageOf(session: FakeCdp | Promise<FakeCdp>, fail = false) {
+  return Object.assign(new EventEmitter(), {
+    isClosed: () => false,
     context: () => ({
       newCDPSession: async () => {
         if (fail) throw new Error('no cdp')
         return await session
       },
     }),
-  } as unknown as Page
+  }) as unknown as Page & EventEmitter
 }
 
 describe('watchBrowserFrames', () => {
+  it('stops when only the page reports closure', async () => {
+    const session = new FakeCdp()
+    const page = pageOf(session)
+    const controller = new AbortController()
+    const watching = watchBrowserFrames({
+      page,
+      signal: controller.signal,
+      onFrame: () => {},
+    })
+    await vi.waitFor(() => expect(session.sends).toHaveLength(1))
+    page.emit('close', page)
+    controller.abort()
+    await expect(watching).rejects.toThrow('Browser frame stream closed')
+    expect(page.listenerCount('close')).toBe(0)
+    expect(session.detached).toBe(true)
+  })
+
   it('throws when the call is already cancelled', async () => {
     await expect(
       watchBrowserFrames({
