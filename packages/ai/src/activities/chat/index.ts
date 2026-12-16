@@ -1357,6 +1357,9 @@ class TextEngine<
   } | null = null
   private structuredOutputMessageId: string | null = null
   private structuredOutputMessageCreatedAt: Date | null = null
+  // Reasoning message id → text, from the finalization stream. The live chat
+  // shows it as thinking parts of the structured-output message.
+  private readonly structuredReasoning = new Map<string, string>()
   // Native combined mode: tracks whether we've already emitted the synthetic
   // `structured-output.start` event before the schema-constrained final-turn
   // text begins streaming. The event must precede the first
@@ -3883,6 +3886,9 @@ class TextEngine<
     )
     const thinking =
       this.accumulatedThinking.length > 0 ? this.accumulatedThinking : undefined
+    const structuredThinking = [...this.structuredReasoning.values()]
+      .filter((content) => content !== '')
+      .map((content) => ({ content }))
     const startedLength = messages.length
 
     if (structuredOutput && existingStructuredIndex >= 0) {
@@ -3917,14 +3923,22 @@ class TextEngine<
             this.structuredOutputMessageCreatedAt ??
             new Date(),
           structuredOutput,
-          ...(thinking ? { thinking } : {}),
+          ...(thinking || structuredThinking.length > 0
+            ? { thinking: [...(thinking ?? []), ...structuredThinking] }
+            : {}),
         })
       }
     } else {
-      if (
+      const hasAgentTurn =
         !currentTurnAlreadyRecorded &&
-        (this.accumulatedContent !== '' || thinking)
-      ) {
+        (this.accumulatedContent !== '' || thinking !== undefined)
+      // Thinking with no text opens the structured answer. The live chat
+      // shows them as one message, so the transcript keeps one row.
+      const joinsStructured =
+        hasAgentTurn &&
+        structuredOutput !== undefined &&
+        this.accumulatedContent === ''
+      if (hasAgentTurn && !joinsStructured) {
         const id = this.currentMessageId ?? this.createId('msg')
         const createdAt = this.currentMessageCreatedAt ?? new Date()
         messages.push(
@@ -3950,9 +3964,22 @@ class TextEngine<
         messages.push({
           role: 'assistant',
           content: raw || null,
-          metadata: { tanstack: { ...this.structuredCallMetadata } },
+          metadata: {
+            tanstack: joinsStructured
+              ? { ...this.currentCallMetadata, ...this.structuredCallMetadata }
+              : { ...this.structuredCallMetadata },
+          },
           id: structuredId,
-          createdAt: this.structuredOutputMessageCreatedAt ?? new Date(),
+          createdAt:
+            (joinsStructured ? this.currentMessageCreatedAt : null) ??
+            this.structuredOutputMessageCreatedAt ??
+            new Date(),
+          ...((joinsStructured || structuredThinking.length > 0) && {
+            thinking: [
+              ...((joinsStructured && thinking) || []),
+              ...structuredThinking,
+            ],
+          }),
           structuredOutput,
         })
       }
@@ -5590,6 +5617,11 @@ class TextEngine<
 
         if (chunk.type === EventType.TEXT_MESSAGE_CONTENT) {
           rawText += chunk.delta
+        }
+        if (chunk.type === EventType.REASONING_MESSAGE_CONTENT) {
+          const { messageId, delta } = chunk
+          const before = this.structuredReasoning.get(messageId) ?? ''
+          this.structuredReasoning.set(messageId, before + delta)
         }
 
         if (chunk.type === EventType.RUN_ERROR) {

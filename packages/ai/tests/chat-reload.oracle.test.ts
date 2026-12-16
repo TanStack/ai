@@ -38,7 +38,8 @@
  * Reload equals live: for every `chat()` run (text or multimodal user
  * content, thinking, text, server tools that succeed or throw and emit
  * ui-resources, over one to three model calls, optionally ending in client
- * tool calls that the client answers), the reload equals the live chat.
+ * tool calls that the client answers, or in a structured output when the run
+ * has an `outputSchema`), the reload equals the live chat.
  * `ModelMessage.id` documents that "a hydrated message keeps the same
  * identity as its live stream"; the whole message is decision by Alem Tuzlak
  * (GitHub AlemTuzlak), 2026-11-12. The comparison leaves out `createdAt`,
@@ -76,7 +77,10 @@
  * the tool calls (so `chat()` stores a block order). A run that ends on
  * client calls ends with a `MESSAGES_SNAPSHOT`, so the live chat then comes
  * from the snapshot path; a plain answer keeps a live chat built from events
- * alone. Observations keep keys whose value is `undefined`. Constructed
+ * alone. A structured output comes from the adapter's own stream (with
+ * optional reasoning, as OpenAI sends it) or from chat()'s fallback around
+ * `adapter.structuredOutput`; Math.random counts, so the ids chat() makes up
+ * repeat. Observations keep keys whose value is `undefined`. Constructed
  * histories reach each state in `STATES`, each malformed emission and each
  * kind of stored junk.
  *
@@ -85,8 +89,8 @@
  * process. Tool values are JSON values without `-0`, since JSON has no
  * `-0` (decision, 2026-11-12), and not the exact approval reply object,
  * which an unmarked row reads as a reply (decision, 2026-12-15). Approvals,
- * subagents, structured-output endings and `RUN_ERROR` runs are not
- * generated. Stored junk goes into the assistant row of the first server
+ * subagents, `RUN_ERROR` runs, a failed structured output and an
+ * `outputSchema` run without tools (no agent loop) are not generated. Stored junk goes into the assistant row of the first server
  * call only. Warnings are counted only on foreign streams.
  * `Date` is frozen during a run, so every `createdAt` is the same instant.
  */
@@ -95,6 +99,7 @@ import { vi } from 'vitest'
 import { differs, oracleProperty, pass, violation } from '@tanstack/oracles'
 import type { Observation, Verdict } from '@tanstack/oracles'
 import { chat } from '../src/activities/chat/index'
+import type { AnyTextAdapter } from '../src/activities/chat/adapter'
 import {
   convertMessagesToModelMessages,
   modelMessagesToUIMessages,
@@ -187,14 +192,27 @@ interface Blocks {
 interface Round extends Blocks {
   calls: Array<ServerCall>
 }
+/** The run has an `outputSchema`: after the agent loop, one more model call
+ * answers with this JSON object. */
+interface Structured {
+  value: { [k: string]: Json }
+  /** The adapter streams that call itself, as the OpenAI and Gemini adapters
+   * do. Otherwise chat() wraps `adapter.structuredOutput` in events. */
+  native: boolean
+  /** Reasoning the native stream sends before the JSON. */
+  reasoning: string | null
+}
 interface Ending extends Blocks {
-  /** Required when there are no client calls: the run ends with an answer. */
+  /** Required when there are no client calls and no structured output: the
+   * run ends with an answer. */
   text: string | null
   /** Client tool calls the run ends on. */
   clientCalls: Array<ClientCall>
   /** The client answers them with `addToolResult` before the reload. When
    * false, the chat reloads while they wait. */
   answered: boolean
+  /** A run that waits on client calls never reaches the structured output. */
+  structured: Structured | null
 }
 interface History {
   /** The user's message: text, or text and media parts. */
@@ -370,14 +388,31 @@ const round: fc.Arbitrary<Round> = fc.record({
     { minLength: 1, maxLength: 2 },
   ),
 })
+const structuredAnswer: fc.Arbitrary<Structured> = fc.record({
+  value: toolInput,
+  native: fc.boolean(),
+  reasoning: maybeWords,
+})
+const noClientCalls = fc.array(
+  fc.record({ input: toolInput, value: toolValue }),
+  { maxLength: 0 },
+)
 const ending: fc.Arbitrary<Ending> = fc.oneof(
   fc.record({
     ...blocks,
     text,
-    clientCalls: fc.array(fc.record({ input: toolInput, value: toolValue }), {
-      maxLength: 0,
-    }),
+    clientCalls: noClientCalls,
     answered: fc.constant(true),
+    structured: fc.option(structuredAnswer, { nil: null }),
+  }),
+  // With an outputSchema the structured output is the answer, so the last
+  // agent turn may have no text.
+  fc.record({
+    ...blocks,
+    text: maybeText,
+    clientCalls: noClientCalls,
+    answered: fc.constant(true),
+    structured: structuredAnswer,
   }),
   fc.record({
     ...blocks,
@@ -387,6 +422,7 @@ const ending: fc.Arbitrary<Ending> = fc.oneof(
       maxLength: 2,
     }),
     answered: fc.boolean(),
+    structured: fc.option(structuredAnswer, { nil: null }),
   }),
 )
 const foreignStep: fc.Arbitrary<ForeignStep> = fc.oneof(
@@ -451,6 +487,11 @@ const STATES = [
   'foreign ui-resource on the active message',
   'foreign ui-resource with no message',
   'owned ui-resource while another message is active',
+  'structured-output ending',
+  'native structured output with reasoning',
+  'thinking-only turn before a structured output',
+  'structured output after a server round',
+  'outputSchema run that waits on a client call',
 ] as const
 const isObject = (value: Json): value is { [k: string]: Json } =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -531,6 +572,19 @@ function reachedStates(plan: History): Array<string> {
     states.push(STATES[4])
   if (plan.rounds.length === 2) states.push(STATES[5])
   if (!plan.ending.answered) states.push(STATES[6])
+  const ends = end.structured !== null && end.clientCalls.length === 0
+  if (ends) states.push(STATES[27])
+  if (ends && end.structured?.native && end.structured.reasoning !== null)
+    states.push(STATES[28])
+  if (
+    ends &&
+    `${end.text ?? ''}${end.after ?? ''}` === '' &&
+    (end.thinking !== null || end.redacted !== null)
+  )
+    states.push(STATES[29])
+  if (ends && plan.rounds.length > 0) states.push(STATES[30])
+  if (end.structured !== null && end.clientCalls.length > 0)
+    states.push(STATES[31])
   return [...new Set(states)]
 }
 
@@ -578,6 +632,12 @@ const plainAnswer: Ending = {
   text: 'done',
   clientCalls: [],
   answered: true,
+  structured: null,
+}
+const fallbackJson: Structured = {
+  value: { a: 1 },
+  native: false,
+  reasoning: null,
 }
 const constructed = [
   {
@@ -859,6 +919,66 @@ const constructed = [
     }),
   },
   {
+    name: 'a structured output follows a plain answer',
+    enters: [STATES[7], STATES[27]],
+    build: (g: History): History => ({
+      ...g,
+      ending: { ...plainAnswer, structured: fallbackJson },
+    }),
+  },
+  {
+    name: 'a native structured output with reasoning follows a server round',
+    enters: [STATES[7], STATES[27], STATES[28], STATES[30]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: {
+        ...plainAnswer,
+        structured: { value: { a: [1] }, native: true, reasoning: 'why' },
+      },
+    }),
+  },
+  {
+    name: 'thinking with no text before a structured output',
+    enters: [STATES[4], STATES[7], STATES[27], STATES[29]],
+    build: (g: History): History => ({
+      ...g,
+      ending: {
+        ...plainAnswer,
+        thinking: 'hmm',
+        text: null,
+        structured: fallbackJson,
+      },
+    }),
+  },
+  {
+    name: 'redacted thinking with no text before a native structured output',
+    enters: [STATES[7], STATES[11], STATES[27], STATES[29], STATES[30]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: {
+        ...plainAnswer,
+        redacted: 'data',
+        text: null,
+        structured: { value: {}, native: true, reasoning: null },
+      },
+    }),
+  },
+  {
+    name: 'an outputSchema run waits on a client call',
+    enters: [STATES[6], STATES[31]],
+    build: (g: History): History => ({
+      ...g,
+      ending: {
+        ...g.ending,
+        clientCalls: [{ input: {}, value: 'unused' }],
+        answered: false,
+        structured: fallbackJson,
+      },
+    }),
+  },
+  {
     name: 'a foreign stream sends ui-resources for unmapped tool calls',
     enters: [STATES[24], STATES[25], STATES[26]],
     build: (g: History): History => ({
@@ -1101,6 +1221,10 @@ function responses(plan: History): Array<FakeResponse> {
         input: c.input,
       })),
     ),
+    // chat() falls back to `adapter.structuredOutput`, which reads the queue.
+    ...(plan.ending.structured && !plan.ending.structured.native
+      ? [{ text: JSON.stringify(plan.ending.structured.value) }]
+      : []),
   ]
 }
 
@@ -1111,14 +1235,78 @@ function responses(plan: History): Array<FakeResponse> {
  * fakeText cannot send, as the Anthropic adapter sends them: a redacted
  * thinking block first (its own reasoning message, whose id prefix marks the
  * data as redacted), the thinking signature before its reasoning message
- * ends, and text after the tool calls in the same text message.
+ * ends, and text after the tool calls in the same text message. A native
+ * structured output streams as the OpenAI adapter streams it: reasoning, the
+ * JSON as text, `structured-output.complete`, then `RUN_FINISHED`.
  */
 function asRealAdapter(
   fake: ReturnType<typeof fakeText>,
   steps: ReadonlyArray<Blocks>,
+  structured: Structured | null,
 ) {
   let call = 0
-  const adapter = Object.create(fake) as typeof fake
+  const adapter: typeof fake & Pick<AnyTextAdapter, 'structuredOutputStream'> =
+    Object.create(fake)
+  if (structured?.native)
+    adapter.structuredOutputStream = async function* ({ chatOptions }) {
+      const run = {
+        runId: chatOptions.runId ?? 'structured',
+        threadId: chatOptions.threadId ?? 'thread',
+      }
+      const at = { model: fake.model, timestamp: 0 }
+      const raw = JSON.stringify(structured.value)
+      yield { ...at, ...run, type: EventType.RUN_STARTED }
+      if (structured.reasoning !== null) {
+        const messageId = `${run.runId}-structured-thinking`
+        yield { ...at, type: EventType.REASONING_START, messageId }
+        yield {
+          ...at,
+          type: EventType.REASONING_MESSAGE_START,
+          messageId,
+          role: 'reasoning',
+        }
+        yield {
+          ...at,
+          type: EventType.REASONING_MESSAGE_CONTENT,
+          messageId,
+          delta: structured.reasoning,
+        }
+        yield { ...at, type: EventType.REASONING_MESSAGE_END, messageId }
+        yield { ...at, type: EventType.REASONING_END, messageId }
+      }
+      const messageId = `${run.runId}-structured`
+      yield {
+        ...at,
+        type: EventType.TEXT_MESSAGE_START,
+        messageId,
+        role: 'assistant',
+      }
+      yield {
+        ...at,
+        type: EventType.TEXT_MESSAGE_CONTENT,
+        messageId,
+        delta: raw,
+      }
+      yield { ...at, type: EventType.TEXT_MESSAGE_END, messageId }
+      yield {
+        ...at,
+        type: EventType.CUSTOM,
+        name: 'structured-output.complete',
+        value: {
+          object: structured.value,
+          raw,
+          ...(structured.reasoning !== null && {
+            reasoning: structured.reasoning,
+          }),
+        },
+      }
+      yield {
+        ...at,
+        ...run,
+        type: EventType.RUN_FINISHED,
+        finishReason: 'stop',
+      }
+    }
   adapter.chatStream = async function* (options) {
     const n = ++call
     const step = steps[n - 1] ?? noBlocks
@@ -1237,16 +1425,25 @@ async function driver(
   const fake = fakeText()
   fake.setResponses(responses(plan))
 
-  // A fixed user id, run id and a frozen Date keep two runs of one history
-  // equal.
+  // A fixed user id, run id, a frozen Date and a counting Math.random (for
+  // the ids chat() makes up) keep two runs of one history equal.
   vi.useFakeTimers({ toFake: ['Date'], now: 0 })
+  let draws = 0
+  const random = vi
+    .spyOn(Math, 'random')
+    .mockImplementation(() => (++draws % 1000) / 1000)
   try {
     await runAndReload(plan, observe, tools, fake)
     runForeign(plan.foreign, observe)
   } finally {
+    random.mockRestore()
     vi.useRealTimers()
   }
 }
+
+/** Any JSON object: the oracle compares the reload with the live chat, not
+ * the value with a schema. */
+const OUTPUT_SCHEMA = { type: 'object' }
 
 async function runAndReload(
   plan: History,
@@ -1278,21 +1475,29 @@ async function runAndReload(
   let transcript: Array<ModelMessage> = []
   const runErrors: Array<string> = []
   try {
-    for await (const chunk of chat({
+    const options = {
       threadId: 'thread',
       runId: 'run-1',
-      adapter: asRealAdapter(fake, [...plan.rounds, plan.ending]),
-      messages: [{ role: 'user', content: plan.user, id: userId }],
+      adapter: asRealAdapter(
+        fake,
+        [...plan.rounds, plan.ending],
+        plan.ending.structured,
+      ),
+      messages: [{ role: 'user' as const, content: plan.user, id: userId }],
       tools,
       middleware: [
         {
           name: 'capture-transcript',
-          onFinish(ctx) {
+          onFinish(ctx: { messages: ReadonlyArray<ModelMessage> }) {
             transcript = [...ctx.messages]
           },
         },
       ],
-    })) {
+    }
+    const stream = plan.ending.structured
+      ? chat({ ...options, outputSchema: OUTPUT_SCHEMA, stream: true })
+      : chat(options)
+    for await (const chunk of stream) {
       if (chunk.type === 'RUN_ERROR') runErrors.push(chunk.message)
       processor.processChunk(chunk)
       if (chunk.type === 'TOOL_CALL_RESULT') showOutput(chunk.toolCallId)
@@ -1534,9 +1739,9 @@ oracleProperty<History, Expected>({
     statement:
       'For every chat() run, modelMessagesToUIMessages over the stored transcript equals the chat StreamProcessor built live, leaving out createdAt and the live-only hints (tool-call metadata.tanstack.model and .index, assistant metadata.tanstack.index, tool-result metadata.tanstack.state "output-error").',
     authority:
-      'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId. 2026-12-15: the domain includes multimodal user content, ContentPart[] tool results and ui-resource emissions; message parts are the source of truth, so metadata.tanstack.uiResources and .structuredOutput do not stay on a message once they are parts.',
+      'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId. 2026-12-15: the domain includes multimodal user content, ContentPart[] tool results, ui-resource emissions and structured-output (outputSchema) endings; message parts are the source of truth, so metadata.tanstack.uiResources and .structuredOutput do not stay on a message once they are parts.',
     limits:
-      'In-process transcript, not the HTTP wire. No approvals, subagents, structured-output endings or RUN_ERROR runs.',
+      'In-process transcript, not the HTTP wire. No approvals, subagents, RUN_ERROR runs, failed structured outputs or outputSchema runs without tools.',
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',

@@ -3596,6 +3596,27 @@ describe('StreamProcessor', () => {
       expect((msgAfter.parts[0] as any).content).toBe('Buffered')
     })
 
+    it('drops a whitespace-only answer that is not the last message of the stream', () => {
+      // An outputSchema run: the agent answers only a newline, then the
+      // structured output streams on a message of its own.
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent(' \n', 'msg-1'),
+        ev.textEnd('msg-1'),
+        ev.textStart('msg-2'),
+        ev.textContent('Hi', 'msg-2'),
+        ev.textEnd('msg-2'),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(processor.getMessages().map((m) => [m.id, m.parts])).toEqual([
+        ['msg-2', [{ type: 'text', content: 'Hi' }]],
+      ])
+    })
+
     it('finalizeStream should not fire onStreamEnd if no message was created', () => {
       const events = spyEvents()
       const processor = new StreamProcessor({ events })

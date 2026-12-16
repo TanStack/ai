@@ -3656,6 +3656,7 @@ export class StreamProcessor {
     for (const event of this.closeChunk()) this.dispatchChunk(event)
     this.closeChildChunkLanes()
     let lastAssistantMessage: UIMessage | undefined
+    const blankIds = new Set<string>()
 
     // Finalize ALL active messages
     for (const messageId of this.activeMessageIds) {
@@ -3675,6 +3676,7 @@ export class StreamProcessor {
       const msg = this.messages.find((m) => m.id === messageId)
       if (msg && msg.role === 'assistant') {
         lastAssistantMessage = msg
+        if (isWhitespaceOnlyMessage(msg)) blankIds.add(messageId)
       }
     }
 
@@ -3705,16 +3707,13 @@ export class StreamProcessor {
     this.activeMessageIds.clear()
 
     // Remove whitespace-only assistant messages (handles models like Gemini
-    // that sometimes return just "\n" during auto-continuation).
-    // Preserve the message on errors so the UI can show error state.
-    if (lastAssistantMessage && !this.hasError) {
-      if (isWhitespaceOnlyMessage(lastAssistantMessage)) {
-        this.messages = this.messages.filter(
-          (m) => m.id !== lastAssistantMessage.id,
-        )
-        this.emitMessagesChange()
-        return
-      }
+    // that sometimes return just "\n" during auto-continuation). A blank
+    // agent answer before a structured output is not the last one.
+    // Preserve the messages on errors so the UI can show error state.
+    if (blankIds.size > 0 && !this.hasError) {
+      this.messages = this.messages.filter((m) => !blankIds.has(m.id))
+      this.emitMessagesChange()
+      if (lastAssistantMessage && blankIds.has(lastAssistantMessage.id)) return
     }
 
     // Emit stream end for the last assistant message
