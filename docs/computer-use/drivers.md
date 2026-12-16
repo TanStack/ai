@@ -395,6 +395,45 @@ export async function inspect() {
 
 `playwrightAdapter()` accepts the same options as `playwrightComputer()`. For [named browser controls](#use-named-browser-controls), pass `controls` to the adapter and set `target: 'browser'` on `runPlan`.
 
+### Let the model switch between your desktop and a browser
+
+Add `browser: playwrightAdapter()` to `localComputer`. Register the same tools, middleware and interrupt with `chat`. Use a [compatible model](./computer-use#model-support).
+
+```ts
+import { chat, maxIterations } from '@tanstack/ai'
+import { localComputer } from '@tanstack/ai-computer-local'
+import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { openaiText } from '@tanstack/ai-openai'
+
+const computer = createComputerUse({
+  driver: localComputer({
+    accessibility: true,
+    browser: playwrightAdapter(),
+  }),
+})
+
+export function run(task: string, threadId: string) {
+  return chat({
+    adapter: openaiText('gpt-6.3-astra'),
+    messages: [{ role: 'user', content: task }],
+    threadId,
+    tools: computer.tools,
+    middleware: [computer.middleware],
+    interrupts: [computer.interrupt],
+    agentLoopStrategy: maxIterations(15),
+  })
+}
+```
+
+Try “Open tanstack.com/ai in the separate browser. Put the page title in a new desktop text document. Leave it unsaved.”
+
+The model calls `switch_computer` alone and gets a screenshot. The next turn uses that screen's dimensions and tools. The browser offers `navigate`. On macOS and Windows, the desktop offers `accessibility`. If a switch fails, the model must choose a screen again.
+
+**This gives the model access to both screens.** To limit a task to the separate browser, use `computer.run({ target: 'browser', adapter, task })`. For browser-only chat, [use a Playwright driver](./computer-use#2-give-the-model-a-browser).
+
+Reuse the computer across requests. Call `await computer.close(threadId)` when the conversation ends. Call `await computer.close()` at shutdown.
+
 ### Use the foreground window
 
 With `accessibility: true`, the model can call `accessibility` to observe the front window. Each action returns fresh controls. A new observation can follow a switch to another window. Old control IDs expire.

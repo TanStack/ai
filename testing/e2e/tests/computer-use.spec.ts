@@ -4,6 +4,7 @@ import {
   INTERRUPT_PAYLOAD_METADATA_KEY,
   chat,
   genericInterruptContinuationFromDescriptor,
+  maxIterations,
   wrapGenericInterruptContinuation,
 } from '@tanstack/ai'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
@@ -840,7 +841,177 @@ function screenshotSize(body: unknown) {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
 
+function functionTurn(id: string, name: string, args: object) {
+  return openaiStream(id, [
+    {
+      type: 'function_call',
+      id: 'fc_' + id,
+      call_id: 'call_' + id,
+      name,
+      arguments: JSON.stringify(args),
+      status: 'completed',
+    },
+  ])
+}
+
 test.describe('computer use with localComputer', () => {
+  test('chat switches from a separate browser to the desktop in one conversation', async ({
+    browser,
+    page,
+  }) => {
+    const { robot, calls } = fakeRobot()
+    const { button } = await openForm(page)
+    const contexts: Array<BrowserContext> = []
+    const computerUse = createComputerUse({
+      screenshotDelay: 0,
+      driver: localComputer({
+        robot,
+        accessibility: true,
+        browser: playwrightAdapter({
+          browser: {
+            async newContext(options) {
+              const context = await browser.newContext(options)
+              await context.route(FORM_URL, (route) =>
+                route.fulfill({ contentType: 'text/html', body: PAGE_HTML }),
+              )
+              contexts.push(context)
+              return context
+            },
+            close: () => browser.close(),
+          },
+        }),
+      }),
+    })
+    const model = mockModel([
+      functionTurn('web', 'switch_computer', { target: 'browser' }),
+      functionTurn('nav', 'navigate', { url: FORM_URL }),
+      openaiStream('web_click', [
+        computerCall('web', { type: 'click', button: 'left', ...button }),
+      ]),
+      functionTurn('local', 'switch_computer', { target: 'desktop' }),
+      openaiStream('local_click', [
+        computerCall('local', { type: 'click', button: 'left', x: 50, y: 50 }),
+      ]),
+      openaiStream('done', [OPENAI_ANSWER]),
+    ])
+    try {
+      expect(contexts).toHaveLength(0)
+      const chunks = await drain(
+        chat({
+          adapter: openaiAdapter(model),
+          tools: computerUse.tools,
+          middleware: [computerUse.middleware],
+          interrupts: [computerUse.interrupt],
+          threadId: 'switch',
+          messages: [USER_MESSAGE],
+          agentLoopStrategy: maxIterations(8),
+        }),
+      )
+      expect(
+        chunks.filter((chunk) => chunk.type === EventType.RUN_ERROR),
+      ).toEqual([])
+      expect(model.bodies[0]).toMatchObject({
+        tools: [{ name: 'switch_computer' }],
+      })
+      expect(model.bodies[1]).toMatchObject({
+        tools: [
+          { name: 'switch_computer' },
+          { type: 'computer' },
+          OPENAI_NAVIGATE_TOOL,
+        ],
+      })
+      expect(screenshotSize(model.bodies[1])).toEqual({
+        width: 1280,
+        height: 800,
+      })
+      expect(model.bodies[4]).toMatchObject({
+        tools: expect.not.arrayContaining([
+          expect.objectContaining(OPENAI_NAVIGATE_TOOL),
+        ]),
+      })
+      expect(contexts).toHaveLength(1)
+      const form = pageOf(contexts[0])
+      await expect(form.locator('#status')).toHaveText('clicked')
+      expect(calls.filter((call) => call.startsWith('mouseClick'))).toEqual([
+        'mouseClick left',
+      ])
+      await computerUse.close('switch')
+      expect(form.isClosed()).toBe(true)
+    } finally {
+      await computerUse.close()
+    }
+  })
+
+  test('an approval for a browser click cannot move to the desktop', async ({
+    browser,
+  }) => {
+    const { robot, calls } = fakeRobot()
+    const computerUse = createComputerUse({
+      screenshotDelay: 0,
+      driver: localComputer({
+        robot,
+        browser: playwrightAdapter({ browser }),
+      }),
+    })
+    const model = mockModel([
+      functionTurn('web', 'switch_computer', { target: 'browser' }),
+      openaiStream('ready', [OPENAI_ANSWER]),
+      openaiStream('pending', [
+        {
+          ...computerCall('checked', {
+            type: 'click',
+            button: 'left',
+            x: 20,
+            y: 30,
+          }),
+          pending_safety_checks: [SAFETY_CHECK],
+        },
+      ]),
+      functionTurn('local', 'switch_computer', { target: 'desktop' }),
+      openaiStream('switched', [OPENAI_ANSWER]),
+      openaiStream('done', [OPENAI_ANSWER]),
+    ])
+    const options = {
+      adapter: openaiAdapter(model),
+      threadId: 'approval',
+      tools: computerUse.tools,
+      middleware: [computerUse.middleware],
+      interrupts: [computerUse.interrupt],
+      messages: [USER_MESSAGE],
+    }
+    try {
+      await drain(chat(options))
+      const waiting = await drain(chat({ ...options, runId: 'pending' }))
+      const [paused] = interruptOutcome(waiting)
+      if (!paused) throw new Error('No interrupt in the outcome.')
+      const continuation = genericInterruptContinuationFromDescriptor(paused)
+      if (!continuation) throw new Error('The interrupt has no continuation.')
+      await drain(chat(options))
+      expect(model.bodies).toHaveLength(5)
+      const resumed = await drain(
+        chat({
+          ...options,
+          messages: [USER_MESSAGE, assistantFromChunks(waiting)],
+          parentRunId: 'pending',
+          resume: [
+            {
+              interruptId: paused.id,
+              status: 'resolved',
+              payload: { approved: true },
+              metadata: wrapGenericInterruptContinuation(continuation),
+            },
+          ],
+        }),
+      )
+      expect(
+        resumed.filter((chunk) => chunk.type === EventType.RUN_ERROR),
+      ).toEqual([])
+      expect(calls).toEqual([])
+    } finally {
+      await computerUse.close()
+    }
+  })
+
   test('one setup keeps browser actions, screenshots and plans off the desktop', async ({
     browser,
     page,

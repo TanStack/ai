@@ -1,3 +1,4 @@
+import { chat, toolDefinition } from '@tanstack/ai'
 import { fakeText } from '@tanstack/ai/testing'
 import { expect, it, vi } from 'vitest'
 import { createComputerUse } from '../src/index'
@@ -126,4 +127,121 @@ it('falls back before tools and never replays a tool after a model failure', asy
     computer.run({ target: 'browser', task, adapter }),
   ).rejects.toThrow('browser adapter')
   await computer.close()
+})
+
+const browser = { name: 'switch_computer', input: { target: 'browser' } }
+const selectDesktop = { name: 'switch_computer', input: { target: 'desktop' } }
+
+function bothTargets() {
+  const { driver, session } = desktop()
+  const web = createDriver().driver
+  const create = vi.fn(async () => web)
+  driver.browser = {
+    display: web.display,
+    environment: 'browser',
+    capabilities: { zoom: false, cursorPosition: false, navigate: false },
+    create,
+  }
+  const computerUse = createComputerUse({ driver, screenshotDelay: 0 })
+  const adapter = fakeText()
+  const request = {
+    adapter,
+    tools: computerUse.tools,
+    middleware: [computerUse.middleware],
+    interrupts: [computerUse.interrupt],
+    stream: false as const,
+    threadId: 'chat',
+    messages: [{ role: 'user' as const, content: task }],
+  }
+  return { adapter, create, session, request, driver, computerUse }
+}
+
+it('combines chat tools and middleware, isolates targets by thread and drops them on close', async () => {
+  const { adapter, session, request, computerUse } = bothTargets()
+  const onBeforeToolCall = vi.fn()
+  const other = toolDefinition({
+    name: 'extra',
+    description: 'An app tool',
+  }).server(() => 'ok')
+  const tools = Object.freeze([other, ...computerUse.tools])
+  const names = ({
+    request: model,
+  }: {
+    request: { tools?: ReadonlyArray<{ name: string }> }
+  }) => ({
+    text: model.tools?.map((t) => t.name).join(',') ?? '',
+  })
+  adapter.setResponses([
+    { toolCalls: [selectDesktop] },
+    { toolCalls: [observe] },
+    names,
+    names,
+    names,
+    names,
+  ])
+  const result = await chat({
+    ...request,
+    tools,
+    middleware: [computerUse.middleware, { name: 'app', onBeforeToolCall }],
+    interrupts: [computerUse.interrupt],
+  })
+  expect(result.text).toBe('extra,switch_computer,computer,accessibility')
+  expect(onBeforeToolCall).toHaveBeenCalledTimes(2)
+  expect(session.observe).toHaveBeenCalledOnce()
+  expect((await chat({ ...request, threadId: 'other' })).text).toBe(
+    'switch_computer',
+  )
+  expect((await chat(request)).text).toContain('accessibility')
+  await computerUse.close('chat')
+  expect(session.close).toHaveBeenCalledOnce()
+  expect((await chat(request)).text).toBe('switch_computer')
+  await computerUse.close()
+})
+
+it('blocks mixed turns and removes desktop access if the requested browser fails', async () => {
+  const { adapter, session, request, computerUse, create } = bothTargets()
+  create.mockRejectedValueOnce(new Error('browser failed'))
+  adapter.setResponses([
+    { toolCalls: [selectDesktop] },
+    { toolCalls: [browser, observe] },
+    { toolCalls: [browser] },
+    ({ request: model }) => {
+      expect(model.tools?.map((tool) => tool.name)).toEqual(['switch_computer'])
+      return { toolCalls: [browser] }
+    },
+    { text: 'ready' },
+  ])
+  expect((await chat(request)).text).toBe('ready')
+  expect(session.observe).not.toHaveBeenCalled()
+  expect(create).toHaveBeenCalledTimes(2)
+  await computerUse.close()
+})
+
+it('keeps the planner permission boundary when the local driver also has a browser', async () => {
+  const { adapter, driver, request, create } = bothTargets()
+  const permissions = vi.fn(() => undefined)
+  const computerUse = createComputerUse({
+    driver,
+    planner: { adapter },
+    permissions,
+  })
+  adapter.setResponses([
+    ({ request: model }) => {
+      expect(model.tools?.map((tool) => tool.name)).toEqual(['computer_plan'])
+      return { toolCalls: [{ name: 'computer_plan', input: { task } }] }
+    },
+    { text: 'denied' },
+  ])
+  expect(
+    (
+      await chat({
+        ...request,
+        tools: computerUse.tools,
+        middleware: [computerUse.middleware],
+      })
+    ).text,
+  ).toBe('denied')
+  expect(permissions).toHaveBeenCalledOnce()
+  expect(create).not.toHaveBeenCalled()
+  await computerUse.close()
 })

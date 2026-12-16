@@ -24,12 +24,14 @@ import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
   AnyTextAdapter,
+  AnyTool,
   ChatResult,
   ChatMiddleware,
   ChatMiddlewareContext,
   ImagePart,
   ModelMessage,
   ProviderTool,
+  Tool,
   ToolCall,
   ToolExecutionContext,
 } from '@tanstack/ai'
@@ -113,6 +115,8 @@ const SHARED_THREAD = 'computer-use:shared'
 /** The state of one thread. */
 interface ThreadState {
   id: string
+  target?: Target['target']
+  pendingChecks?: Set<string>
   /** The machine from the factory. It stays unset for a driver that the app passed in. */
   driver: Promise<ComputerDriver> | undefined
   /** This thread's last queued action. A shared driver uses one queue for every thread. */
@@ -152,6 +156,14 @@ const navigateDefinition = toolDefinition({
   }),
 })
 
+const switchDefinition = toolDefinition({
+  name: 'switch_computer',
+  description:
+    'Choose the real desktop (including its signed-in apps) or a separate browser. Call this tool alone. It returns a screenshot. Use computer on that screen until you switch again.',
+  inputSchema: z.object({ target: z.enum(['desktop', 'browser']) }),
+})
+
+type SwitchTool = Tool & { name: 'switch_computer' }
 type ComputerTool = ProviderTool<string, 'computer'>
 type NavigateTool = ReturnType<typeof navigateDefinition.server>
 
@@ -228,7 +240,11 @@ function toolCallOf(
 
 /** True when the call returns a full computer screenshot, not a zoom crop. */
 function isFullComputerScreenshot(call: ToolCall) {
-  if (call.function.name === 'navigate') return true
+  if (
+    call.function.name === 'navigate' ||
+    call.function.name === 'switch_computer'
+  )
+    return true
   if (call.function.name !== TOOL_NAME) return false
   const input = parseArguments(call.function.arguments)
   return input?.action !== 'zoom'
@@ -311,6 +327,7 @@ const planDefinition = toolDefinition({
 type PlanTools = [ReturnType<typeof planDefinition.server>]
 type AccessibilityTool = ReturnType<typeof accessibilityDefinition.server>
 type ComputerTools =
+  | [SwitchTool]
   | [ComputerTool]
   | [ComputerTool, NavigateTool]
   | [ComputerTool, AccessibilityTool]
@@ -370,8 +387,10 @@ export function createComputerUse(
  * image, and `cursor_position` returns text. Those two do not take another
  * screenshot.
  *
- * - `tools`: pass it to `chat({ tools })`. It is `[computer]`. When the
- *   driver can navigate, it adds `navigate`. Automatic foreground controls add `accessibility`.
+ * - `tools`: pass it to `chat({ tools })`. A local driver with a separate
+ *   browser starts with `switch_computer`. The middleware adds `computer` and
+ *   the selected screen's tools, such as `navigate` or `accessibility`.
+ *   A single driver starts with its own tools.
  * - `run`: run a task with the tools, middleware and interrupt wired into chat.
  * - `middleware`: pass it to `chat({ middleware })`. It runs the failed-turn
  *   rule and the OpenAI safety checks.
@@ -412,12 +431,13 @@ export function createComputerUse(
 export function createComputerUse(
   options: CreateComputerUseOptions | PlannedComputerUseOptions,
 ): ComputerUse<ComputerTools | PlanTools> {
-  return openComputer(options)
+  return openComputer(options, 'chat')
 }
 
 /** The harness accepts both modes and wraps their tools the same way. */
 export function openComputer(
   options: CreateComputerUseOptions | PlannedComputerUseOptions,
+  mode: 'chat' | 'pinned' = 'pinned',
 ): ComputerUse<ComputerTools | PlanTools> {
   if (
     ('planner' in options || 'permissions' in options) &&
@@ -470,7 +490,11 @@ export function openComputer(
 
   function threadOf(threadId: string) {
     const known = threads.get(threadId)
-    if (known) return known
+    if (known) {
+      // Browser actions run in their own queue. Keep the choice alive too.
+      if (known.target === 'browser' && !known.pending) startTimer(known)
+      return known
+    }
     const thread: ThreadState = {
       id: threadId,
       driver: undefined,
@@ -959,5 +983,107 @@ export function openComputer(
   } else {
     tools = capabilities.navigate ? [computer, navigate] : [computer]
   }
+  // Keep run(), runPlan() and the harness pinned to their explicit drivers.
+  if (mode === 'chat' && web && !options.planner) {
+    const desktop = { tools, middleware }
+    return { ...api, ...bindTargets(threadOf, desktop, web) }
+  }
   return { ...api, tools }
+}
+
+type Surface = Pick<
+  ComputerUse<ComputerTools | PlanTools>,
+  'tools' | 'middleware'
+>
+
+/** Swap the native tool together with its display, queue and safety checks. */
+function bindTargets(
+  threadOf: (threadId: string) => ThreadState,
+  desktop: Surface,
+  browser: Surface,
+): Pick<ComputerUse<[SwitchTool]>, 'tools' | 'middleware'> {
+  const targets = { desktop, browser }
+  function active(ctx: ChatMiddlewareContext) {
+    const { target } = threadOf(ctx.threadId)
+    return target && targets[target]
+  }
+  const select = switchDefinition.server(async ({ target }, context) => {
+    const thread = threadOf(context?.threadId ?? SHARED_THREAD)
+    const tool = targets[target].tools[0]
+    if (tool.name !== TOOL_NAME || !tool.execute)
+      throw new Error('No computer tool.')
+    // On failure, require a fresh selection before accepting input.
+    thread.target = undefined
+    thread.pendingChecks?.clear()
+    const frame = await tool.execute({ action: 'screenshot' }, context)
+    context?.abortSignal?.throwIfAborted()
+    thread.target = target
+    return frame
+  })
+  const owned = new Set<AnyTool>([...desktop.tools, ...browser.tools])
+  const middleware: Surface['middleware'] = {
+    name: 'computer-use',
+    async onConfig(ctx, config) {
+      if (ctx.phase !== 'init' && ctx.phase !== 'beforeModel') return
+      // Reset failed turns even on the inactive side so a failed switch can retry.
+      await desktop.middleware.onConfig?.(ctx, config)
+      await browser.middleware.onConfig?.(ctx, config)
+      if (!config.tools.includes(select)) return
+      const current = active(ctx)
+      return {
+        tools: [
+          ...config.tools.filter((tool) => !owned.has(tool)),
+          ...(current?.tools ?? []),
+        ],
+      }
+    },
+    onBeforeModelCall: (ctx, info) =>
+      active(ctx)?.middleware.onBeforeModelCall?.(ctx, info),
+    onBeforeToolCall: (ctx, info) =>
+      active(ctx)?.middleware.onBeforeToolCall?.(ctx, info),
+    onGuardToolCall(ctx, { tool }) {
+      const calls = turnToolCalls(ctx)
+      if (
+        calls.length > 1 &&
+        calls.some((call) => call.function.name === select.name)
+      )
+        return {
+          type: 'skip',
+          result: 'Call switch_computer alone, then inspect the screenshot.',
+        }
+      if (
+        tool &&
+        owned.has(tool) &&
+        !active(ctx)?.tools.some((item) => item === tool)
+      )
+        return {
+          type: 'skip',
+          result: 'The screen changed. Choose a screen again.',
+        }
+      return undefined
+    },
+    async onInterruptBoundary(ctx) {
+      const thread = threadOf(ctx.threadId)
+      const { target } = thread
+      if (!target) return
+      const decision =
+        await targets[target].middleware.onInterruptBoundary?.(ctx)
+      if (decision?.interrupts?.length) {
+        const pending = (thread.pendingChecks ??= new Set())
+        for (const request of decision.interrupts) pending.add(request.key)
+      }
+      return decision
+    },
+    onInterruptResolution(ctx, results) {
+      const thread = threadOf(ctx.threadId)
+      const checks = results.for(computerSafetyCheck)
+      // A switch invalidates pending approvals, even if the model switches back.
+      for (const { request } of checks) {
+        if (!thread.pendingChecks?.delete(request.key))
+          return { toolResume: 'cancel' }
+      }
+      return active(ctx)?.middleware.onInterruptResolution?.(ctx, results)
+    },
+  }
+  return { tools: [select], middleware }
 }
