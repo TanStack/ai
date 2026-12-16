@@ -313,10 +313,24 @@ await session.updateThreadSettings({ settings: { cwd: 'web-app' } })
 
 [Store settings per thread](./thread-settings) shows how a client sets `cwd`.
 
+### A default working folder
+
+Set `cwd` on `workspaceTools()` to start every thread in one folder of `root`:
+
+```ts group=harness-coding-tools-cwd
+export const webApp = workspaceTools({ root: '/srv/repos', cwd: 'web-app' })
+```
+
+- A thread with no `cwd` setting works in `/srv/repos/web-app`. Relative paths, `bash`, and the system prompt start there.
+- The `cwd` thread setting wins over the option. `cwd: null` takes the thread back to the option.
+- The thread does not store the option. When you change the option, every thread with no `cwd` setting uses the new folder.
+- `formatter()` uses the same working folder.
+- The option is relative to `root`, like the setting. The tools refuse a folder outside `root`.
+
 ## What you have now
 
 - An agent that reads, searches, and changes the files of one folder, and runs commands in it.
 - A question before each edit, command, and web fetch.
-- A working folder for each thread, and a question before a path outside `root`.
+- A default working folder, a working folder for each thread, and a question before a path outside `root`.
 
 Next: run the same tools in a sandbox, or format each file after a write. See [Sandbox and extend the coding tools](./coding-tools-backends). To give each thread its own folder on a server, see [Run the coding tools for many threads](./coding-workspaces).
