@@ -136,7 +136,9 @@ The model calls `navigate`, reads the screenshot, and answers in the chat. You n
 
 ## How it works
 
-`createComputerUse` gives you three things:
+For a single task, [call `computer.run({ adapter, task })`](./drivers#run-desktop-and-browser-tasks). It calls `chat` and returns the text and chunks. Set `maxIterations` to change the default limit of 15.
+
+For streaming or [approval and resume](./safety-checks), pass these parts of `createComputerUse` to `chat`.
 
 - `tools`: the `computer` tool and the `navigate` tool. With `computer`, the model clicks, types, and takes screenshots. With `navigate`, it opens a URL.
 - `middleware`: stops the rest of a turn after a failed action. It also handles [safety checks](./safety-checks) when the provider sends them.

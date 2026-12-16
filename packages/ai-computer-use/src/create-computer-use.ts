@@ -1,7 +1,18 @@
-import { brandProviderTool, toolDefinition } from '@tanstack/ai'
-import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
+import {
+  brandProviderTool,
+  chat,
+  maxIterations,
+  toolDefinition,
+} from '@tanstack/ai'
+import {
+  arrayBufferToBase64,
+  base64ToUint8Array,
+  generateId,
+} from '@tanstack/ai-utils'
 import { z } from 'zod'
 import { isRecord, runComputerAction, sleep, withSignal } from './actions'
+import { accessibilityDefinition, useAccessibility } from './accessibility'
+import type { Observation } from './accessibility'
 import { checkDelay, sameFrame, settleScreenshot } from './screenshot'
 import type { AdaptiveScreenshotDelay } from './screenshot'
 import { runControlPlan } from './control-plan'
@@ -12,6 +23,8 @@ import type { ControlSequence, StepPermissions } from './sequence'
 import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
+  AnyTextAdapter,
+  ChatResult,
   ChatMiddleware,
   ChatMiddlewareContext,
   ImagePart,
@@ -108,6 +121,7 @@ interface ThreadState {
   pending: number
   turnFailed: boolean
   lastFrame?: Uint8Array
+  observation?: Observation
   approved: Set<string>
   declined: Set<string>
   /** The calls of this turn that skip their wait and screenshot. */
@@ -295,7 +309,12 @@ const planDefinition = toolDefinition({
 })
 
 type PlanTools = [ReturnType<typeof planDefinition.server>]
-type ComputerTools = [ComputerTool] | [ComputerTool, NavigateTool]
+type AccessibilityTool = ReturnType<typeof accessibilityDefinition.server>
+type ComputerTools =
+  | [ComputerTool]
+  | [ComputerTool, NavigateTool]
+  | [ComputerTool, AccessibilityTool]
+  | [ComputerTool, NavigateTool, AccessibilityTool]
 type PlanContext = Pick<ToolExecutionContext, 'threadId' | 'abortSignal'>
 type TaskPermissions = ControlPermissions | StepPermissions | undefined
 
@@ -312,13 +331,27 @@ export interface PlannedComputerUseOptions extends Pick<
   actionResolver?: never
 }
 
+type Target = { target?: 'browser' | 'desktop' }
+
+/** One self-contained chat task. A browser task stays in the configured browser. */
+export interface ComputerTask extends Target {
+  task: string
+  adapter: AnyTextAdapter
+  /** Retry a failed model request only before the first tool call. */
+  fallbackAdapter?: AnyTextAdapter
+  threadId?: string
+  abortController?: AbortController
+  maxIterations?: number
+}
+
 interface ComputerUse<T> {
   tools: T
   middleware: ChatMiddleware<unknown, typeof computerSafetyCheck>
   interrupt: typeof computerSafetyCheck
+  run: (task: ComputerTask) => Promise<ChatResult>
   /** Run host-authorized actions in the same queue as computer tool calls. */
   runPlan: (
-    options: ControlPlan | ControlSequence,
+    options: (ControlPlan | ControlSequence) & Target,
   ) => Promise<ControlPlanResult>
   close: (threadId?: string) => Promise<void>
 }
@@ -338,7 +371,8 @@ export function createComputerUse(
  * screenshot.
  *
  * - `tools`: pass it to `chat({ tools })`. It is `[computer]`. When the
- *   driver can navigate, it is `[computer, navigate]`.
+ *   driver can navigate, it adds `navigate`. Automatic foreground controls add `accessibility`.
+ * - `run`: run a task with the tools, middleware and interrupt wired into chat.
  * - `middleware`: pass it to `chat({ middleware })`. It runs the failed-turn
  *   rule and the OpenAI safety checks.
  * - `interrupt`: pass it to `chat({ interrupts })`. It is the same object as
@@ -410,6 +444,10 @@ export function openComputer(
     throw new RangeError('maxResolvedActions must be a positive integer.')
   }
   if (typeof screenshotDelay !== 'number') checkDelay(screenshotDelay)
+  const browser = !('create' in driver) ? driver.browser : undefined
+  if (browser && browser.environment !== 'browser')
+    throw new TypeError('The browser adapter must control a browser.')
+  const web = browser && openComputer({ ...options, driver: browser })
   const threads = new Map<string, ThreadState>()
   const sharesOneMachine = !('create' in driver)
   let sharedQueue: Promise<unknown> = Promise.resolve()
@@ -452,11 +490,17 @@ export function openComputer(
     return thread
   }
 
+  function discardObservation(thread: ThreadState) {
+    thread.observation?.session.close()
+    thread.observation = undefined
+  }
+
   /** Drop the thread, wait for its queue, then close its machine from the factory. */
   async function closeThread(thread: ThreadState) {
     if (threads.get(thread.id) === thread) threads.delete(thread.id)
     clearTimeout(thread.timer)
     await thread.queue
+    discardObservation(thread)
     const machine = await thread.driver
     await machine?.close?.()
   }
@@ -594,6 +638,7 @@ export function openComputer(
             )
           }
         }
+        discardObservation(thread)
         const result = await runComputerAction(machine, input, signal)
         const isBatched =
           toolCallId !== undefined && thread.batched.delete(toolCallId)
@@ -620,6 +665,7 @@ export function openComputer(
       }
       // The call can abort while its machine starts.
       context?.abortSignal?.throwIfAborted()
+      discardObservation(thread)
       await machine.navigate(url)
       return takeScreenshot(thread, machine, signal)
     }),
@@ -759,7 +805,7 @@ export function openComputer(
     },
   }
 
-  async function close(threadId?: string) {
+  async function closeLocal(threadId?: string) {
     if (threadId !== undefined) {
       const thread = threads.get(threadId)
       if (thread) await closeThread(thread)
@@ -776,18 +822,94 @@ export function openComputer(
     if (failed) throw failed.reason
   }
 
-  const tools: [ComputerTool] | [ComputerTool, NavigateTool] =
-    capabilities.navigate ? [computer, navigate] : [computer]
-
-  function runPlan(request: ControlPlan | ControlSequence) {
-    const plan = 'steps' in request ? sequencePlan(request) : request
-    const thread = threadOf(request.threadId ?? SHARED_THREAD)
-    return queueInThread(thread, request.signal, async () =>
-      runControlPlan(await machineOf(thread, request.signal), plan),
-    )
+  async function close(threadId?: string) {
+    await Promise.all([closeLocal(threadId), web?.close(threadId)])
   }
 
-  const api = { middleware, interrupt: computerSafetyCheck, runPlan, close }
+  function selectBrowser(target: Target['target']) {
+    if (target === undefined) return
+    if (target === 'browser') {
+      if (web) return web
+      if (driver.environment === 'browser') return
+      throw new Error('Configure a browser adapter for browser tasks.')
+    }
+    if (target !== 'desktop' || driver.environment === 'browser')
+      throw new Error('Invalid computer target.')
+    return undefined
+  }
+
+  function runPlan({
+    target,
+    ...request
+  }: (ControlPlan | ControlSequence) & Target): Promise<ControlPlanResult> {
+    const selected = selectBrowser(target)
+    if (selected) return selected.runPlan(request)
+    const plan = 'steps' in request ? sequencePlan(request) : request
+    const thread = threadOf(request.threadId ?? SHARED_THREAD)
+    return queueInThread(thread, request.signal, async () => {
+      discardObservation(thread)
+      thread.lastFrame = undefined
+      return runControlPlan(await machineOf(thread, request.signal), plan)
+    })
+  }
+
+  async function runTask({
+    target,
+    ...request
+  }: ComputerTask): Promise<ChatResult> {
+    const selected = selectBrowser(target)
+    if (selected) return selected.run(request)
+    const {
+      task,
+      threadId,
+      adapter,
+      fallbackAdapter,
+      abortController,
+      maxIterations: limit = 15,
+    } = request
+    if (!Number.isSafeInteger(limit) || limit < 1)
+      throw new RangeError('maxIterations must be a positive integer.')
+    const id = threadId ?? generateId('computer')
+    let started = false
+    const attempt = (model: AnyTextAdapter) =>
+      chat({
+        adapter: model,
+        threadId: id,
+        messages: [{ role: 'user', content: task }],
+        tools,
+        middleware: [
+          middleware,
+          {
+            name: 'computer-task',
+            onBeforeToolCall() {
+              started = true
+            },
+          },
+        ],
+        interrupts: [computerSafetyCheck],
+        agentLoopStrategy: maxIterations(limit),
+        abortController,
+        stream: false,
+      })
+    try {
+      return await attempt(adapter)
+    } catch (error) {
+      if (!fallbackAdapter || started || abortController?.signal.aborted)
+        throw error
+      return await attempt(fallbackAdapter)
+    } finally {
+      if (threadId === undefined) await closeLocal(id)
+    }
+  }
+
+  const api = {
+    middleware,
+    interrupt: computerSafetyCheck,
+    runPlan,
+    run: runTask,
+    close,
+  }
+  let tools: PlanTools | ComputerTools
   if (options.planner) {
     const plan = planDefinition.server(({ task }, context) =>
       runInThread(context, async (thread): Promise<ControlPlanResult> => {
@@ -823,7 +945,19 @@ export function openComputer(
         return result
       }),
     )
-    return { ...api, tools: [plan] }
+    tools = [plan]
+  } else if ('openControls' in driver && driver.openControls) {
+    const open = driver.openControls
+    const accessibility = accessibilityDefinition.server((input, context) =>
+      runInThread(context, (thread) =>
+        useAccessibility(thread, open, input, context?.abortSignal),
+      ),
+    )
+    tools = capabilities.navigate
+      ? [computer, navigate, accessibility]
+      : [computer, accessibility]
+  } else {
+    tools = capabilities.navigate ? [computer, navigate] : [computer]
   }
   return { ...api, tools }
 }

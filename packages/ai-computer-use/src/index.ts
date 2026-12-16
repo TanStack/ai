@@ -16,6 +16,7 @@ export type {
   ModelControlPlanOptions,
 } from './model-plan'
 export type {
+  ComputerTask,
   CreateComputerUseOptions,
   PlannedComputerUseOptions,
 } from './create-computer-use'

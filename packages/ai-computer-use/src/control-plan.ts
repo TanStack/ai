@@ -253,6 +253,19 @@ function parseRow(
 
 export async function runControlPlan(
   driver: ComputerDriver,
+  request: ControlPlan,
+): Promise<ControlPlanResult> {
+  const owned = driver.openControls?.()
+  try {
+    return await runSession(driver, owned ?? driver.controls, request)
+  } finally {
+    owned?.close()
+  }
+}
+
+async function runSession(
+  driver: ComputerDriver,
+  session: ControlSession | undefined,
   {
     plan,
     fallback,
@@ -269,7 +282,6 @@ export async function runControlPlan(
   if (typeof allow !== 'function' || typeof verify !== 'function')
     throw new TypeError('runPlan requires allow and verify functions.')
   signal?.throwIfAborted()
-  const session = driver.controls
   const initial = await session?.observe(signal)
   signal?.throwIfAborted()
   if (!session || !initial?.length)

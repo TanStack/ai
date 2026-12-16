@@ -3,6 +3,10 @@
 '@tanstack/ai-computer-local': minor
 ---
 
+Use `localComputer({ accessibility: true })` to let a model inspect and operate the foreground window on macOS and Windows. Field values stay out of the tool result. Desktop screenshots and input remain available.
+
+Call `computer.run({ adapter, task, fallbackAdapter })` for one chat task. The optional fallback runs only on failure before the first tool call. Add `browser: playwrightAdapter()` to the local driver and pass `target: 'browser'` to `run` or `runPlan` for a separate browser context.
+
 Pass `controls: { mac, windows }` to `localComputer`. Each entry accepts native options, a window selector or a session. Only the current platform's selector runs. You can still pass a single session.
 
 Use `runPlan({ steps })` for an approved sequence. The runner checks names, order, arguments and visible field values. Provide a `verify` function for button presses, insertions and submissions. Add a `planner` with a streaming text adapter and an optional fallback to request actions from a model.

@@ -10,6 +10,8 @@ keywords:
   - playwrightComputer
   - sandboxComputer
   - localComputer
+  - playwrightAdapter
+  - accessibility
   - playwright
   - e2b
   - daytona
@@ -332,8 +334,10 @@ const computerUse = createComputerUse({
 })
 ```
 
-`localComputer()` accepts three optional settings.
+`localComputer()` accepts five optional settings.
 
+- `accessibility: true` lets the model use controls in the foreground window on macOS and Windows.
+- `browser` accepts a [separate browser](#run-desktop-and-browser-tasks) for web tasks.
 - `controls` takes a session or [targets for both platforms](#choose-controls-for-macos-and-windows).
 - `display`: the size of the screenshots that the model sees. The driver scales each screenshot down to this size, and scales each click up to the screen. The default is your screen size, scaled down to fit in 1280 x 800. Keep the aspect ratio of your screen.
 - `robot`: the object that moves the mouse and presses the keys. The default is `@jitsi/robotjs`. A test can give a fake with the same methods.
@@ -342,12 +346,65 @@ Your computer is one machine:
 
 - Every thread shares it, so it serves one conversation at a time.
 - The model sees only the main screen.
-- There is no `navigate` tool. The model opens the browser on your desktop.
+- On the desktop, the model uses the browser window and address bar like any other app.
 - There are no `back` and `forward` mouse buttons.
+
+### Run desktop and browser tasks
+
+Use `computer.run()` to give a model one task. For both targets, install the [Playwright packages and Chromium](#playwright) alongside the local driver. Pass two [compatible adapters](./computer-use#model-support) to this function.
+
+```ts
+import type { AnyTextAdapter } from '@tanstack/ai'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { localComputer } from '@tanstack/ai-computer-local'
+import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
+
+export async function inspect(adapter: AnyTextAdapter, fallbackAdapter: AnyTextAdapter) {
+  const computer = createComputerUse({
+    driver: localComputer({
+      accessibility: true,
+      browser: playwrightAdapter(),
+    }),
+  })
+
+  try {
+    const desktop = await computer.run({
+      adapter,
+      fallbackAdapter,
+      task: 'List the buttons in the front window. Leave them untouched.',
+    })
+    const web = await computer.run({
+      adapter,
+      fallbackAdapter,
+      target: 'browser',
+      task: 'Open https://tanstack.com and report the page title.',
+    })
+    return [desktop.text, web.text]
+  } finally {
+    await computer.close()
+  }
+}
+```
+
+- **Desktop** is the default for `localComputer`. Use it for an existing Chrome window with your own sign-in. The model can use your whole desktop.
+- **Browser** opens a separate Chromium context on the first tool call. It has its own cookies. Only this target gets `navigate`. Its screenshots and clicks stay in that context.
+- To keep the same page across calls, pass the same `threadId` to `run` or `runPlan`. Without a thread ID, `run` closes its page after the task.
+- If the first request fails before any tool runs, `run` tries `fallbackAdapter` once. You can omit it. A failed browser task never switches to the desktop.
+
+`playwrightAdapter()` accepts the same options as `playwrightComputer()`. For [named browser controls](#use-named-browser-controls), pass `controls` to the adapter and set `target: 'browser'` on `runPlan`.
+
+### Use the foreground window
+
+With `accessibility: true`, the model can call `accessibility` to observe the front window. Each action returns fresh controls. A new observation can follow a switch to another window. Old control IDs expire.
+
+- The model sees control names, roles and available actions. Names and screenshots can contain private information. The tool omits field values.
+- For local [step checks](./action-resolver#stream-a-plan-to-native-controls) that need field values, use `accessibility: { readText: true }`. Each plan stays with one window.
+- If no controls are available, the model can use screenshots and input. On Linux, only the desktop tools are available. A plan returns `unavailable`.
+- To restrict the model to approved steps, use [a planner with permissions](./action-resolver#give-chat-a-restricted-task). This mode exposes only `computer_plan`.
 
 ### Choose controls for macOS and Windows
 
-Pass both targets in `controls`. The machine running Node selects its own entry. Only that selector runs, once, on the first observation. You can ship one configuration without checking the operating system yourself.
+For a specific app or document, pass both targets in `controls`. This setting takes precedence over `accessibility`. The machine running Node selects its own entry. Only that selector runs, once, on the first observation. You can ship one configuration without checking the operating system yourself.
 
 This example uses the foreground Chrome window. Pass a trusted URL from your app. Turn on `readText` only when the user allows the app to read fields on that page.
 

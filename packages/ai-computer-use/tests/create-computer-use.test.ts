@@ -177,7 +177,8 @@ function setupWith(
     })
   }
   const navigate = (url: string, threadId = THREAD) => {
-    if (!navigateTool?.execute) throw new Error('There is no navigate tool.')
+    if (navigateTool?.name !== 'navigate' || !navigateTool.execute)
+      throw new Error('There is no navigate tool.')
     return navigateTool.execute(
       { url },
       { toolCallId: 'call_nav', threadId, emitCustomEvent() {} },
@@ -1243,7 +1244,8 @@ describe('tool call signal', () => {
       screenshotDelay: 0,
     }).tools
     const controller = new AbortController()
-    await navigateTool!.execute!(
+    if (navigateTool?.name !== 'navigate') throw new Error('Missing navigate')
+    await navigateTool.execute!(
       { url: 'https://tanstack.com' },
       {
         toolCallId: 'call_nav',
@@ -1334,7 +1336,8 @@ describe('the abort signal of a computer action', () => {
       },
     })
     const [, navigateTool] = setupWith(factory).tools
-    if (!navigateTool?.execute) throw new Error('There is no navigate tool.')
+    if (navigateTool?.name !== 'navigate' || !navigateTool.execute)
+      throw new Error('There is no navigate tool.')
 
     await expect(
       Promise.resolve(

@@ -121,17 +121,17 @@ Pass `steps` to `computer.runPlan()` when the user approves a known sequence. Th
 
 **Get approval in your app first.** A direct call runs outside chat approvals. Only use controls and text the user agreed to share.
 
-This function turns on a checkbox named Wrap. Call it with your Mac and Windows targets. Omit `planner` to run it locally.
+Bring the editor to the front on macOS or Windows. This function turns on a checkbox named Wrap in that window. Omit `planner` to run it locally.
 
 ```ts
 import { localComputer } from '@tanstack/ai-computer-local'
 import { createComputerUse } from '@tanstack/ai-computer-use'
-import type { PlatformControls } from '@tanstack/ai-computer-local'
 import type { ControlPlanner } from '@tanstack/ai-computer-use'
 
-export async function enableWrap(controls: PlatformControls, planner?: ControlPlanner) {
-  const driver = localComputer({ controls })
-  const computer = createComputerUse({ driver })
+export async function enableWrap(planner?: ControlPlanner) {
+  const computer = createComputerUse({
+    driver: localComputer({ accessibility: true }),
+  })
   try {
     return await computer.runPlan({
       steps: [{ type: 'select', name: 'Wrap', selected: true }],
@@ -139,7 +139,6 @@ export async function enableWrap(controls: PlatformControls, planner?: ControlPl
       maxActions: 1,
     })
   } finally {
-    driver.controls?.close()
     await computer.close()
   }
 }

@@ -492,7 +492,7 @@ Set `POST` to `withModels(quick, reasoning)` with your two adapters. The [exampl
 
 - **AI planner** sends the draft text and the named controls to your model. Screenshots stay out of the prompt.
 - If the first model stops before acting, the fallback gets one attempt. After a write, TanDive stops on uncertainty.
-- To [use desktop controls](../computer-use/drivers#choose-controls-for-macos-and-windows), pass the Mac and Windows targets to the local driver.
+- To try the front window on macOS or Windows, use `localComputer({ accessibility: true })`. See [Run desktop and browser tasks](../computer-use/drivers#run-desktop-and-browser-tasks) for one setup with both targets.
 
 Restart the app. Select **AI planner** and run the same draft. A successful first attempt shows three screenshots and one model call.
 

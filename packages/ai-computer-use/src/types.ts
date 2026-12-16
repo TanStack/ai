@@ -22,6 +22,10 @@ export type ComputerEnvironment = 'browser' | 'linux' | 'mac' | 'windows'
  * because they release what an aborted action held down.
  */
 export interface ComputerDriver {
+  /** Open a fresh foreground session for a plan or an accessibility observation. */
+  openControls?: () => ControlSession
+  /** Separate browser target for run and runPlan. */
+  browser?: ComputerDriverFactory
   /** Optional, scoped access to native controls for runPlan. */
   controls?: ControlSession
   /** The screen size in pixels. Screenshots have this size. */

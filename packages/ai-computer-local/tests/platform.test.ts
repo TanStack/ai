@@ -99,3 +99,65 @@ it('does not pick a window later if selection failed or the session closed', asy
   expect(await pending).toBeUndefined()
   expect(macControls).not.toHaveBeenCalled()
 })
+
+it.each(['win32', 'darwin'] as const)(
+  'accessibility binds only the foreground window per session on %s',
+  async (platform) => {
+    vi.stubGlobal(
+      'process',
+      Object.create(process, { platform: { value: platform } }),
+    )
+    const native: ControlSession = {
+      observe: vi.fn(async () => []),
+      perform: vi.fn(async () => true),
+      close: vi.fn(),
+    }
+    vi.mocked(macControls).mockReturnValue(native)
+    vi.mocked(windowsControls).mockReturnValue(native)
+    vi.mocked(listMacApplications)
+      .mockResolvedValueOnce([{ ...mac, frontmost: false }, mac])
+      .mockResolvedValue([])
+    vi.mocked(listWindowsApplications)
+      .mockResolvedValueOnce([{ ...windows, frontmost: false }, windows])
+      .mockResolvedValue([windows, windows])
+    const { openControls } = localComputer({ robot, accessibility: true })
+    const session = openControls?.()
+    await session?.observe()
+    await session?.observe()
+    session?.close()
+    expect(await openControls?.().observe()).toBeUndefined()
+    if (platform === 'darwin') {
+      expect(macControls).toHaveBeenCalledExactlyOnceWith({
+        pid: 1,
+        readText: false,
+      })
+      expect(listWindowsApplications).not.toHaveBeenCalled()
+    } else {
+      expect(windowsControls).toHaveBeenCalledExactlyOnceWith({
+        pid: 2,
+        hwnd: 4,
+        readText: false,
+      })
+      expect(listMacApplications).not.toHaveBeenCalled()
+    }
+  },
+)
+
+it('keeps automatic controls opt-in and honors explicit scopes', () => {
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'darwin' } }),
+  )
+  expect(localComputer({ robot }).openControls).toBeUndefined()
+  expect(
+    localComputer({ robot, accessibility: true, controls: { windows } })
+      .openControls,
+  ).toBeUndefined()
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'linux' } }),
+  )
+  expect(
+    localComputer({ robot, accessibility: true }).openControls,
+  ).toBeUndefined()
+})

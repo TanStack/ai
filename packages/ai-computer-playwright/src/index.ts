@@ -1,4 +1,8 @@
-export { createPlaywrightComputerDriver, playwrightComputer } from './driver'
+export {
+  createPlaywrightComputerDriver,
+  playwrightComputer,
+  playwrightComputer as playwrightAdapter,
+} from './driver'
 export type {
   PlaywrightBrowserLike,
   PlaywrightComputerDriverOptions,

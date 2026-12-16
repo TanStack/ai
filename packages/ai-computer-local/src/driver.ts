@@ -6,6 +6,7 @@ import type { MacApplication } from './mac-control'
 import type { WindowsApplication } from './windows-control'
 import type {
   ComputerDriver,
+  ComputerDriverFactory,
   ControlSession,
   MouseButton,
 } from '@tanstack/ai-computer-use'
@@ -39,6 +40,10 @@ export interface PlatformControls {
 
 /** Options for {@link localComputer}. */
 export interface LocalComputerOptions {
+  /** Use the foreground Mac or Windows window. Explicit controls take precedence. */
+  accessibility?: boolean | { readText?: boolean }
+  /** Optional isolated browser for tasks with target: 'browser'. */
+  browser?: ComputerDriverFactory
   /** A session or per-platform targets. Close driver.controls after use. */
   controls?: ControlSession | PlatformControls
   /**
@@ -90,6 +95,14 @@ function nativeControls<App, Options extends object>(
 ): ControlSession | undefined {
   if (!target || 'observe' in target) return target
   if (typeof target !== 'function') return open(target)
+  return lazyControls(target, list, open)
+}
+
+function lazyControls<App, Options extends object>(
+  target: (apps: ReadonlyArray<App>) => Options | undefined,
+  list: (signal?: AbortSignal) => Promise<Array<App>>,
+  open: (options: Options) => ControlSession,
+): ControlSession {
   let session: ControlSession | undefined
   let started = false
   let closed = false
@@ -131,6 +144,40 @@ function selectControls(controls: LocalComputerOptions['controls']) {
       listWindowsApplications,
       windowsControls,
     )
+  }
+  return undefined
+}
+
+function foreground<T extends { frontmost: boolean }>(apps: ReadonlyArray<T>) {
+  const active = apps.filter((app) => app.frontmost)
+  return active.length === 1 ? active[0] : undefined
+}
+
+function automaticControls({ accessibility, controls }: LocalComputerOptions) {
+  if (!accessibility || controls) return
+  const readText =
+    typeof accessibility === 'object' && accessibility.readText === true
+  if (process.platform === 'darwin') {
+    return () =>
+      lazyControls(
+        (apps) => {
+          const app = foreground(apps)
+          return app && { pid: app.pid, readText }
+        },
+        listMacApplications,
+        macControls,
+      )
+  }
+  if (process.platform === 'win32') {
+    return () =>
+      lazyControls(
+        (apps) => {
+          const app = foreground(apps)
+          return app && { pid: app.pid, hwnd: app.hwnd, readText }
+        },
+        listWindowsApplications,
+        windowsControls,
+      )
   }
   return undefined
 }
@@ -181,6 +228,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
   const screen = robot.getScreenSize()
   const display = options.display ?? fitDisplay(screen)
   const controls = selectControls(options.controls)
+  const openControls = automaticControls(options)
 
   /** Scale a point or a size from the display to the screen. */
   const toScreen = (x: number, y: number) => ({
@@ -196,6 +244,8 @@ export function localComputer(options: LocalComputerOptions = {}) {
     display,
     environment: currentEnvironment(),
     ...(controls && { controls }),
+    ...(openControls && { openControls }),
+    ...(options.browser && { browser: options.browser }),
     screenshot: async () =>
       toPng(robot.screen.capture(), display.width, display.height),
     async click(x, y, { button, count }) {

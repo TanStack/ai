@@ -15,6 +15,7 @@ import { memoryPersistence } from '@tanstack/ai-persistence'
 import {
   createPlaywrightComputerDriver,
   playwrightComputer,
+  playwrightAdapter,
 } from '@tanstack/ai-computer-playwright'
 import { localComputer } from '@tanstack/ai-computer-local'
 import { createOpenaiChat } from '@tanstack/ai-openai'
@@ -840,6 +841,94 @@ function screenshotSize(body: unknown) {
 }
 
 test.describe('computer use with localComputer', () => {
+  test('one setup keeps browser actions, screenshots and plans off the desktop', async ({
+    browser,
+    page,
+  }) => {
+    const { robot, calls } = fakeRobot()
+    const { button } = await openForm(page)
+    const contexts: Array<BrowserContext> = []
+    const computer = createComputerUse({
+      driver: localComputer({
+        robot,
+        accessibility: true,
+        browser: playwrightAdapter({
+          browser: {
+            async newContext(options) {
+              const context = await browser.newContext(options)
+              await context.route(FORM_URL, (route) =>
+                route.fulfill({
+                  contentType: 'text/html',
+                  body: PAGE_HTML + '<input aria-label="Title">',
+                }),
+              )
+              contexts.push(context)
+              return context
+            },
+            close: () => browser.close(),
+          },
+          controls: { Title: 'textbox' },
+        }),
+      }),
+      screenshotDelay: 0,
+    })
+    const threadId = 'both'
+    const model = mockModel([
+      openaiStream('resp_nav', [
+        {
+          type: 'function_call',
+          id: 'fc_nav',
+          call_id: 'call_nav',
+          name: 'navigate',
+          arguments: JSON.stringify({ url: FORM_URL }),
+          status: 'completed',
+        },
+      ]),
+      openaiStream('resp_click', [
+        computerCall('click', { type: 'click', button: 'left', ...button }),
+      ]),
+      openaiStream('resp_done', [OPENAI_ANSWER]),
+      openaiStream('resp_desktop', [
+        computerCall('click', { type: 'click', button: 'left', x: 50, y: 50 }),
+      ]),
+      openaiStream('resp_finish', [OPENAI_ANSWER]),
+    ])
+    const adapter = openaiAdapter(model)
+    try {
+      expect(contexts).toHaveLength(0)
+      await computer.run({
+        task: 'Open the form and click Go',
+        target: 'browser',
+        adapter,
+        threadId,
+      })
+      expect(contexts).toHaveLength(1)
+      const form = pageOf(contexts[0])
+      await expect(form.locator('#status')).toHaveText('clicked')
+      expect(model.bodies[0]).toMatchObject({
+        tools: [{ type: 'computer' }, OPENAI_NAVIGATE_TOOL],
+      })
+      expect(screenshotSize(model.bodies[1])).toEqual({
+        width: 1280,
+        height: 800,
+      })
+      const result = await computer.runPlan({
+        target: 'browser',
+        threadId,
+        steps: [{ type: 'fill', name: 'Title', text: 'Draft' }],
+      })
+      expect(result.status).toBe('verified')
+      await expect(form.getByLabel('Title')).toHaveValue('Draft')
+      expect(calls).toEqual([])
+      await computer.run({ task: 'Click the desktop', adapter, threadId })
+      expect(calls).toContain('mouseClick left')
+      await computer.close(threadId)
+      expect(form.isClosed()).toBe(true)
+    } finally {
+      await computer.close()
+    }
+  })
+
   test('chat requests an approved sequence through the selected driver', async ({
     page,
   }) => {
