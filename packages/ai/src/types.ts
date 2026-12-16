@@ -824,6 +824,11 @@ export interface TanStackRunMetadata {
    * the reason of the last model call.
    */
   loopStopped?: boolean
+  /**
+   * The name of the middleware that answered this model call with
+   * `onBeforeModelCall`. Not set when the model answered.
+   */
+  answeredBy?: string
   /** TokenUsage fields that have no AG-UI `usage[]` equivalent. */
   usage?: TokenUsageLeftover
   interruptErrors?: ReadonlyArray<InterruptSubmissionError>
@@ -3764,6 +3769,11 @@ export interface TranscriptionOptions<
    * supported. Request-specific — never store on a global client config.
    */
   abortSignal?: AbortSignal
+  /**
+   * Wraps the fetch of this request. An adapter that supports it calls
+   * `wrapFetch(baseFetch)` and sends the request with the result.
+   */
+  wrapFetch?: FetchWrapper
 }
 
 /**

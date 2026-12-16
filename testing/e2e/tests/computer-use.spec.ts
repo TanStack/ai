@@ -18,9 +18,18 @@ import {
 } from '@tanstack/ai-computer-playwright'
 import { localComputer } from '@tanstack/ai-computer-local'
 import { createOpenaiChat } from '@tanstack/ai-openai'
+import {
+  ANTHROPIC_START,
+  OPENAI_ANSWER,
+  anthropicEnd,
+  anthropicStream,
+  openaiStream,
+  toolsetCall,
+} from './computer-stream'
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test'
 import type { ModelMessage, StreamChunk } from '@tanstack/ai'
 import type { RobotLike } from '@tanstack/ai-computer-local'
+import type { ActionResolver } from '@tanstack/ai-computer-use'
 
 /**
  * Computer use from end to end. A real Playwright page is the computer.
@@ -72,41 +81,6 @@ function mockModel(streams: Array<() => ReadableStream<Uint8Array>>) {
   return { fetch, bodies }
 }
 
-function sse(lines: Array<string>) {
-  const encoder = new TextEncoder()
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const line of lines) controller.enqueue(encoder.encode(line))
-      controller.close()
-    },
-  })
-}
-
-/** An OpenAI Responses stream that completes with `output`. */
-function openaiStream(id: string, output: Array<unknown>) {
-  const events = [
-    {
-      type: 'response.created',
-      response: { id, object: 'response', status: 'in_progress', output: [] },
-    },
-    {
-      type: 'response.completed',
-      response: {
-        id,
-        object: 'response',
-        status: 'completed',
-        output,
-        usage: { input_tokens: 5, output_tokens: 2, total_tokens: 7 },
-      },
-    },
-  ]
-  return () =>
-    sse([
-      ...events.map((event) => `data: ${JSON.stringify(event)}\n\n`),
-      'data: [DONE]\n\n',
-    ])
-}
-
 /** An OpenAI `computer_call` item with one action and no safety checks. */
 function computerCall(
   name: string,
@@ -120,72 +94,6 @@ function computerCall(
     action,
     pending_safety_checks: [],
   }
-}
-
-const OPENAI_ANSWER = {
-  type: 'message',
-  id: 'msg_cu_e2e',
-  role: 'assistant',
-  status: 'completed',
-  content: [{ type: 'output_text', text: 'Done.', annotations: [] }],
-}
-
-/** An Anthropic Messages stream. */
-function anthropicStream(events: Array<{ type: string }>) {
-  return () =>
-    sse(
-      events.map(
-        (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
-      ),
-    )
-}
-
-const ANTHROPIC_START = {
-  type: 'message_start',
-  message: {
-    id: 'msg_cu_e2e',
-    type: 'message',
-    role: 'assistant',
-    content: [],
-    model: 'claude-opus-5-5',
-    stop_reason: null,
-    stop_sequence: null,
-    usage: { input_tokens: 5, output_tokens: 0 },
-  },
-}
-
-function anthropicEnd(stopReason: string) {
-  return [
-    {
-      type: 'message_delta',
-      delta: { stop_reason: stopReason, stop_sequence: null },
-      usage: { output_tokens: 1 },
-    },
-    { type: 'message_stop' },
-  ]
-}
-
-/** The blocks of one toolset call of the `computer` toolset. */
-function toolsetCall(index: number, id: string, name: string, input: unknown) {
-  return [
-    {
-      type: 'content_block_start',
-      index,
-      content_block: {
-        type: 'tool_use',
-        id,
-        name,
-        toolset_name: 'computer',
-        input: {},
-      },
-    },
-    {
-      type: 'content_block_delta',
-      index,
-      delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) },
-    },
-    { type: 'content_block_stop', index },
-  ]
 }
 
 async function openForm(page: Page) {
@@ -205,11 +113,124 @@ async function centerOf(locator: Locator) {
   }
 }
 
-function computerUseFor(page: Page) {
+function computerUseFor(
+  page: Page,
+  options: { batchScreenshots?: boolean; actionResolver?: ActionResolver } = {},
+) {
   return createComputerUse({
     driver: createPlaywrightComputerDriver({ page }),
     screenshotDelay: 0,
+    ...options,
   })
+}
+
+/**
+ * One Anthropic turn with three computer toolset calls: click the button,
+ * click the input, type `hello`. Returns the request bodies.
+ */
+async function runToolsetTurn(
+  page: Page,
+  options: { batchScreenshots?: boolean } = {},
+) {
+  const { button, input } = await openForm(page)
+  const computer = computerUseFor(page, options)
+  const model = mockModel([
+    anthropicStream([
+      ANTHROPIC_START,
+      ...toolsetCall(0, 'toolu_button', 'left_click', {
+        coordinate: [button.x, button.y],
+      }),
+      ...toolsetCall(1, 'toolu_input', 'left_click', {
+        coordinate: [input.x, input.y],
+      }),
+      ...toolsetCall(2, 'toolu_type', 'type', { text: 'hello' }),
+      ...anthropicEnd('tool_use'),
+    ]),
+    anthropicStream([ANTHROPIC_START, ...anthropicEnd('end_turn')]),
+  ])
+  await drain(
+    chat({
+      adapter: createAnthropicChat('claude-opus-5-5', 'sk-ant-e2e-dummy', {
+        fetch: model.fetch,
+      }),
+      messages: [USER_MESSAGE],
+      threadId: 'thread-cu-toolset',
+      tools: computer.tools,
+      middleware: [computer.middleware],
+      interrupts: [computer.interrupt],
+    }),
+  )
+  await expect(page.locator('#status')).toHaveText('clicked')
+  await expect(page.locator('#name')).toHaveValue('hello')
+  expect(model.bodies).toHaveLength(2)
+  return model.bodies
+}
+
+/** An Anthropic tool result with a screenshot. */
+function screenshotResult(toolUseId: string) {
+  return expect.objectContaining({
+    type: 'tool_result',
+    tool_use_id: toolUseId,
+    content: expect.arrayContaining([
+      expect.objectContaining({
+        type: 'image',
+        source: expect.objectContaining({
+          type: 'base64',
+          data: expect.stringMatching(/^./),
+        }),
+      }),
+    ]),
+  })
+}
+
+/** An Anthropic tool result that waits for the screenshot of a later call. */
+function batchedResult(toolUseId: string) {
+  return expect.objectContaining({
+    type: 'tool_result',
+    tool_use_id: toolUseId,
+    content:
+      'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.',
+  })
+}
+
+/** The tool results in the second request. */
+function expectResults(body: unknown, results: Array<unknown>) {
+  expect(body).toMatchObject({
+    messages: expect.arrayContaining([
+      expect.objectContaining({
+        role: 'user',
+        content: expect.arrayContaining(results),
+      }),
+    ]),
+  })
+}
+
+/**
+ * The run has no error, and the model answered a turn of its own: a
+ * `RUN_FINISHED` that no middleware answered.
+ */
+function expectModelReview(chunks: Array<StreamChunk>) {
+  expect(chunks.some((chunk) => chunk.type === EventType.RUN_ERROR)).toBe(false)
+  const finished = chunks.filter(
+    (chunk) => chunk.type === EventType.RUN_FINISHED,
+  )
+  const fromModel = finished.filter(
+    (chunk) => !JSON.stringify(chunk.metadata ?? {}).includes('answeredBy'),
+  )
+  expect(fromModel.length).toBeGreaterThan(0)
+}
+/**
+ * A resolver that takes the first screenshot, then clicks `target` once, then
+ * gives every turn to the model.
+ */
+function clickOnce(target: { x: number; y: number }): ActionResolver {
+  let clicked = false
+  return ({ frame }) => {
+    if (!frame) return { type: 'screenshot' }
+    if (clicked) return undefined
+    clicked = true
+    return { type: 'click', ...target }
+  }
 }
 
 /**
@@ -410,45 +431,14 @@ test.describe('computer use with a Playwright page', () => {
     await expect(page.locator('#status')).toHaveText('idle')
   })
 
-  test('anthropic computer toolset runs each call on the page', async ({
+  test('anthropic computer toolset runs each call on the page and sends one screenshot', async ({
     page,
   }) => {
-    const { button, input } = await openForm(page)
-    const computerUse = computerUseFor(page)
-    const model = mockModel([
-      anthropicStream([
-        ANTHROPIC_START,
-        ...toolsetCall(0, 'toolu_button', 'left_click', {
-          coordinate: [button.x, button.y],
-        }),
-        ...toolsetCall(1, 'toolu_input', 'left_click', {
-          coordinate: [input.x, input.y],
-        }),
-        ...toolsetCall(2, 'toolu_type', 'type', { text: 'hello' }),
-        ...anthropicEnd('tool_use'),
-      ]),
-      anthropicStream([ANTHROPIC_START, ...anthropicEnd('end_turn')]),
-    ])
+    const bodies = await runToolsetTurn(page)
 
-    await drain(
-      chat({
-        adapter: createAnthropicChat('claude-opus-5-5', 'sk-ant-e2e-dummy', {
-          fetch: model.fetch,
-        }),
-        messages: [USER_MESSAGE],
-        threadId: 'thread-cu-toolset',
-        tools: computerUse.tools,
-        middleware: [computerUse.middleware],
-        interrupts: [computerUse.interrupt],
-      }),
-    )
-
-    await expect(page.locator('#status')).toHaveText('clicked')
-    await expect(page.locator('#name')).toHaveValue('hello')
-    expect(model.bodies).toHaveLength(2)
     // The Playwright driver has zoom and no cursor position. It can
     // navigate, so the `navigate` tool goes too, as a custom tool.
-    expect(model.bodies[0]).toMatchObject({
+    expect(bodies[0]).toMatchObject({
       tools: [
         {
           type: 'computer_toolset_20260801',
@@ -460,32 +450,23 @@ test.describe('computer use with a Playwright page', () => {
         { type: 'custom', name: 'navigate' },
       ],
     })
-    const screenshotResult = (toolUseId: string) =>
-      expect.objectContaining({
-        type: 'tool_result',
-        tool_use_id: toolUseId,
-        content: expect.arrayContaining([
-          expect.objectContaining({
-            type: 'image',
-            source: expect.objectContaining({
-              type: 'base64',
-              data: expect.stringMatching(/^./),
-            }),
-          }),
-        ]),
-      })
-    expect(model.bodies[1]).toMatchObject({
-      messages: expect.arrayContaining([
-        expect.objectContaining({
-          role: 'user',
-          content: expect.arrayContaining([
-            screenshotResult('toolu_button'),
-            screenshotResult('toolu_input'),
-            screenshotResult('toolu_type'),
-          ]),
-        }),
-      ]),
-    })
+    expectResults(bodies[1], [
+      batchedResult('toolu_button'),
+      batchedResult('toolu_input'),
+      screenshotResult('toolu_type'),
+    ])
+  })
+
+  test('anthropic computer toolset sends a screenshot for each call with batchScreenshots false', async ({
+    page,
+  }) => {
+    const bodies = await runToolsetTurn(page, { batchScreenshots: false })
+
+    expectResults(bodies[1], [
+      screenshotResult('toolu_button'),
+      screenshotResult('toolu_input'),
+      screenshotResult('toolu_type'),
+    ])
   })
 
   test('openai safety check pauses the action until a person approves it', async ({
@@ -823,6 +804,95 @@ test.describe('computer use with localComputer', () => {
     expect(screenshotSize(model.bodies[1])).toEqual({
       width: 1280,
       height: 800,
+    })
+  })
+})
+
+test.describe('computer use with an action resolver', () => {
+  test('openai: the resolver clicks, then the model checks the page', async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    const computerUse = computerUseFor(page, {
+      actionResolver: clickOnce(button),
+    })
+    const model = mockModel([openaiStream('resp_review', [OPENAI_ANSWER])])
+
+    const chunks = await drain(
+      chat({
+        adapter: createOpenaiChat('gpt-6.1-sol', 'sk-e2e-dummy', {
+          fetch: model.fetch,
+        }),
+        messages: [USER_MESSAGE],
+        threadId: 'thread-resolver-openai',
+        tools: computerUse.tools,
+        middleware: [computerUse.middleware],
+        interrupts: [computerUse.interrupt],
+      }),
+    )
+
+    await expect(page.locator('#status')).toHaveText('clicked')
+    expectModelReview(chunks)
+    // The model is called once, for the review turn. Its request has both
+    // resolved calls, as OpenAI computer calls with `cu` item ids.
+    expect(model.bodies).toHaveLength(1)
+    expect(model.bodies[0]).toMatchObject({
+      input: expect.arrayContaining([
+        expect.objectContaining({
+          type: 'computer_call',
+          id: expect.stringMatching(/^cu_/),
+          actions: [{ type: 'screenshot' }],
+        }),
+        expect.objectContaining({
+          type: 'computer_call',
+          id: expect.stringMatching(/^cu_/),
+          actions: [{ type: 'click', button: 'left', ...button }],
+        }),
+      ]),
+    })
+  })
+
+  test('anthropic: the resolver clicks, then the model checks the page', async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    const computerUse = computerUseFor(page, {
+      actionResolver: clickOnce(button),
+    })
+    const model = mockModel([
+      anthropicStream([ANTHROPIC_START, ...anthropicEnd('end_turn')]),
+    ])
+
+    const chunks = await drain(
+      chat({
+        adapter: createAnthropicChat('claude-opus-5-5', 'sk-ant-e2e-dummy', {
+          fetch: model.fetch,
+        }),
+        messages: [USER_MESSAGE],
+        threadId: 'thread-resolver-anthropic',
+        tools: computerUse.tools,
+        middleware: [computerUse.middleware],
+        interrupts: [computerUse.interrupt],
+      }),
+    )
+
+    await expect(page.locator('#status')).toHaveText('clicked')
+    expectModelReview(chunks)
+    expect(model.bodies).toHaveLength(1)
+    expect(model.bodies[0]).toMatchObject({
+      messages: expect.arrayContaining([
+        expect.objectContaining({
+          role: 'assistant',
+          content: expect.arrayContaining([
+            expect.objectContaining({
+              type: 'tool_use',
+              name: 'left_click',
+              toolset_name: 'computer',
+              input: { coordinate: [button.x, button.y] },
+            }),
+          ]),
+        }),
+      ]),
     })
   })
 })

@@ -347,6 +347,8 @@ export type {
   AfterToolCallDecision,
   AfterToolCallInfo,
   IterationInfo,
+  ModelCallRequest,
+  ModelCallTurn,
   ToolPhaseCompleteInfo,
   SubagentUsageInfo,
   UsageInfo,
@@ -721,6 +723,7 @@ export {
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
+  parseToolOutput,
 } from './utilities/tool-result'
 export {
   assertMessagesFileSourceSupport,

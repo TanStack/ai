@@ -143,6 +143,7 @@ import {
   uiResourcePartFromCustomValue,
 } from './messages'
 import { MiddlewareRunner } from './middleware/compose'
+import { modelCallChunks } from './middleware/model-call'
 import { getRunDetached } from './middleware/run-store'
 import { LoadChildCapability } from './middleware/load-child'
 import { publishRunDetachedSignal } from '../../delivery-detach'
@@ -2316,6 +2317,14 @@ class TextEngine<
 
     this.middlewareCtx.phase = 'modelStream'
 
+    // A middleware can answer this call, and then the model is not called.
+    const answered = yield* this.runWhileYielding(
+      this.middlewareRunner.runOnBeforeModelCall(this.middlewareCtx, {
+        messages: this.providerMessages,
+        tools,
+      }),
+    )
+
     const providerName =
       (this.adapter as { provider?: string }).provider ?? this.adapter.name
     this.logger.request(
@@ -2373,7 +2382,7 @@ class TextEngine<
     // on. Every other adapter gets today's request and no new field.
     const channels = this.adapter.midConversationChannels
     const midConversation =
-      channels?.tools || channels?.systemPrompts
+      !answered && (channels?.tools || channels?.systemPrompts)
         ? planMidConversationChanges({
             messages: replayMessages,
             toolNames: tools.map((tool) => tool.name),
@@ -2411,12 +2420,26 @@ class TextEngine<
     const modelScope = this.middlewareRunner.modelExecutionScope(
       this.middlewareCtx,
     )
+    // The hook can abort the run. Then no model call starts.
+    if (this.isCancelled()) return
+    const source = answered
+      ? modelCallChunks(answered.turn, {
+          runId: this.runIdOverride ?? this.requestId,
+          threadId: this.threadId,
+          model: this.params.model,
+          answeredBy: answered.middleware,
+          createId: (prefix) => this.createId(prefix),
+          parentMessageId: this.currentMessageId ?? undefined,
+          parentRunId: this.parentRunIdOverride,
+          structuredOutputEvent: this.finalStructuredOutput?.source === 'event',
+        })
+      : this.retryRateLimited(() =>
+          withExecutionScope(modelScope, () =>
+            this.adapter.chatStream(streamOptions),
+          ),
+        )
     const step = this.modelStep()
-    for await (const adapterChunk of this.retryRateLimited(() =>
-      withExecutionScope(modelScope, () =>
-        this.adapter.chatStream(streamOptions),
-      ),
-    )) {
+    for await (const adapterChunk of source) {
       const raw = markAdapterChild(
         this.withCallMetadata(adapterChunk, this.currentCallMetadata),
       )

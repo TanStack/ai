@@ -210,6 +210,11 @@ export function createArtifactTools(ctx: ArtifactToolContext) {
   const genId = ctx.genId ?? defaultGenId
   const baseUrl = ctx.baseUrl ?? ''
   const pageUrl = (artifactId: string) => `${baseUrl}/a/${artifactId}`
+  // Same fallback as create, so a missing ownerId is one shared owner.
+  const actorId = () => ctx.ownerId ?? 'anon'
+  const visibleToActor = (record: ArtifactRecord) =>
+    record.ownership.scope !== 'private' ||
+    record.ownership.ownerId === actorId()
 
   async function buildAndRecord(partial: {
     artifactId: string
@@ -223,6 +228,7 @@ export function createArtifactTools(ctx: ArtifactToolContext) {
     networkGrants?: Array<string>
     data?: unknown
     dataSource?: ArtifactRecord['dataSource']
+    ownerId?: string
   }): Promise<ArtifactToolResult> {
     const build = await ctx.builder.build({
       kind: partial.kind,
@@ -262,7 +268,7 @@ export function createArtifactTools(ctx: ArtifactToolContext) {
       dataSource: partial.dataSource,
       provenance: { driver: 'live', ...ctx.provenance },
       ownership: {
-        ownerId: ctx.ownerId ?? 'anon',
+        ownerId: partial.ownerId ?? actorId(),
         scope: partial.scope,
         channelId: ctx.channelId,
       },
@@ -299,7 +305,7 @@ export function createArtifactTools(ctx: ArtifactToolContext) {
 
     async revise(input: ReviseArtifactInput): Promise<ArtifactToolResult> {
       const prev = ctx.store.latest(input.artifactId)
-      if (!prev)
+      if (!prev || !visibleToActor(prev))
         return {
           error: 'build-failed',
           buildLog: `Unknown artifact ${input.artifactId}`,
@@ -317,6 +323,7 @@ export function createArtifactTools(ctx: ArtifactToolContext) {
         networkGrants: prev.networkGrants,
         data: prev.data,
         dataSource: prev.dataSource,
+        ownerId: prev.ownership.ownerId,
       })
     },
 
@@ -324,7 +331,9 @@ export function createArtifactTools(ctx: ArtifactToolContext) {
       artifactId: string
       revision?: number
     }): ArtifactRecord | undefined {
-      return ctx.store.get(input.artifactId, input.revision)
+      const record = ctx.store.get(input.artifactId, input.revision)
+      if (!record || !visibleToActor(record)) return undefined
+      return record
     },
 
     list(
@@ -333,14 +342,21 @@ export function createArtifactTools(ctx: ArtifactToolContext) {
         query?: string
       } = {},
     ): Array<ArtifactRecord> {
-      return ctx.store.list({ scope: input.scope, query: input.query })
+      const sharedScope = input.scope === 'pod' || input.scope === 'public-link'
+      return ctx.store.list({
+        scope: input.scope,
+        query: input.query,
+        ...(sharedScope ? {} : { ownerId: actorId() }),
+      })
     },
 
     render(input: {
       artifactId: string
       revision: number
     }): ArtifactRecord | undefined {
-      return ctx.store.get(input.artifactId, input.revision)
+      const record = ctx.store.get(input.artifactId, input.revision)
+      if (!record || !visibleToActor(record)) return undefined
+      return record
     },
   }
 }

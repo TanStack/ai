@@ -61,7 +61,12 @@ import type {
   SessionIndexStore,
 } from '@tanstack/ai-persistence'
 import type { CredentialStore } from '@tanstack/ai/byok'
-import type { AuthRequiredError, CredentialsAccess } from '../auth'
+import type {
+  AuthRequiredError,
+  CredentialsAccess,
+  Redactor,
+  SecretValues,
+} from '../auth'
 import type { EventListener, ListenedFeed } from '../feed'
 import type { LogWriter, RevertState, engineMessageStore } from '../log'
 import type { logChatStores } from '../log-stores'
@@ -513,9 +518,11 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   /**
    * Each secret value that a credentials access or the keys of this session
    * handed out. Every log record, feed event, and model call of the session
-   * goes through it. Call `redactor.add` for a new secret value.
+   * goes through it. Call `redactor.add` for a new secret value. A child
+   * session shares the redactor of its parent, so the whole tree scrubs
+   * the same values.
    */
-  protected readonly redactor = createRedactor()
+  protected readonly redactor: Redactor
   /** The credential store of the app, for secret answers. See `SessionDependencies`. */
   protected readonly sharedCredentials: CredentialStore | undefined
   /**
@@ -568,6 +575,8 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   protected readonly logger: Logger
 
   constructor(deps: SessionDependencies) {
+    this.redactor = deps.child?.redactor ?? createRedactor()
+    this.redactor.add(deps.secrets, true)
     this.harness = deps.harness as THarness
     this.threadId = deps.threadId
     this.tenantId = deps.tenantId
@@ -756,6 +765,42 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
   /** `text` without the credential values this session handed out. */
   protected scrub(text: string) {
     return this.redactor.scrub(text)
+  }
+
+  /**
+   * Scrub `values` from the log, the events, and the model context from now
+   * on. Text already written stays as it is. See {@link SecretValues}. A
+   * string shorter than 6 characters is not scrubbed. The same value again
+   * does nothing.
+   *
+   * The values are dropped when this session closes. The next open of the
+   * thread starts without them: pass `secrets` to `host.open` on each open.
+   * For workspace secrets, pass `resolveAllSecrets(workspace.secrets)`.
+   *
+   * @example
+   * ```ts
+   * await session.addSecrets({ DEPLOY_TOKEN: deployToken })
+   * ```
+   */
+  addSecrets(values: SecretValues): Promise<void> {
+    this.redactor.add(values, true)
+    return Promise.resolve()
+  }
+
+  /**
+   * Stop scrubbing `values` that `addSecrets` or the `secrets` of
+   * `host.open` registered. Takes the same shapes as `addSecrets`. A
+   * credential, a provider key, or a secret answer stays scrubbed, also when
+   * you registered the same value. Text already written stays as it is.
+   *
+   * @example
+   * ```ts
+   * await session.removeSecrets({ DEPLOY_TOKEN: deployToken })
+   * ```
+   */
+  removeSecrets(values: SecretValues): Promise<void> {
+    this.redactor.remove(values)
+    return Promise.resolve()
   }
 
   /** {@link OnEvent} for the events of every operation of this session. */
