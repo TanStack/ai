@@ -155,3 +155,30 @@ describe('mergeStoredMessages: tool result metadata', () => {
     expect(merged[2]).not.toHaveProperty('metadata')
   })
 })
+
+describe('mergeStoredMessages: routed run host row', () => {
+  const host: ModelMessage = {
+    id: 'assistant:run-1',
+    role: 'assistant',
+    content: 'researcher:\nNotes',
+    metadata: { tanstack: { runId: 'run-1' } },
+  }
+
+  it('keeps the stored runId when the client copy has none', () => {
+    const merged = mergeStoredMessages(
+      [user, host],
+      [user, { ...host, metadata: undefined }],
+    )
+
+    expect(merged[1]?.metadata).toEqual({ tanstack: { runId: 'run-1' } })
+  })
+
+  it('keeps the runId the client copy sends', () => {
+    const merged = mergeStoredMessages(
+      [user, host],
+      [user, { ...host, metadata: { tanstack: { runId: 'run-2' } } }],
+    )
+
+    expect(merged[1]?.metadata).toEqual({ tanstack: { runId: 'run-2' } })
+  })
+})

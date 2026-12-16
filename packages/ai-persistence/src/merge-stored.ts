@@ -102,16 +102,32 @@ export function mergeStoredMessages(
 // none), so keep the stored one. Without it, each turn starts a new start
 // point and the prompt cache breaks once per turn.
 function keepStoredRecord(incoming: ModelMessage, stored: ModelMessage) {
-  const record =
+  const record = keepStoredRunId(
     incoming.midConversationChange || !stored.midConversationChange
       ? incoming
-      : { ...incoming, midConversationChange: stored.midConversationChange }
+      : { ...incoming, midConversationChange: stored.midConversationChange },
+    stored,
+  )
   // Copy app metadata only onto the result of the same tool call.
   const isSameToolResult =
     incoming.role === 'tool' &&
     stored.role === 'tool' &&
     incoming.toolCallId === stored.toolCallId
   return isSameToolResult ? keepStoredAppMetadata(record, stored) : record
+}
+
+// The server writes `metadata.tanstack.runId` on the host row of a routed
+// run. A client copy without it keeps it, so the cards still rebuild.
+function keepStoredRunId(incoming: ModelMessage, stored: ModelMessage) {
+  const runId: unknown = stored.metadata?.tanstack?.runId
+  const tanstack = incoming.metadata?.tanstack
+  if (typeof runId !== 'string' || tanstack?.runId !== undefined) {
+    return incoming
+  }
+  return {
+    ...incoming,
+    metadata: { ...incoming.metadata, tanstack: { ...tanstack, runId } },
+  }
 }
 
 // The server owns the app keys of tool result metadata. The client removes

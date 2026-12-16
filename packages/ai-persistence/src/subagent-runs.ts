@@ -294,6 +294,29 @@ function messageRunId(message: UIMessage) {
 
 type Runs = NonNullable<ChatTranscriptStores['runs']>
 
+/**
+ * A child message as the live card shows it: without the card data and the
+ * marker that the stored head message keeps.
+ */
+function withoutStoredCard(message: UIMessage): UIMessage {
+  if (!message.metadata) return message
+  const { [CHILD_KEY]: _marker, ...metadata } = message.metadata
+  const tanstack: unknown = metadata.tanstack
+  if (tanstack !== null && typeof tanstack === 'object') {
+    const { subagent: _card, ...rest } = tanstack as Record<string, unknown>
+    if (Object.keys(rest).length > 0) metadata.tanstack = rest
+    else delete metadata.tanstack
+  }
+  const { metadata: _old, ...plain } = message
+  return Object.keys(metadata).length > 0 ? { ...plain, metadata } : plain
+}
+
+/** `metadata.tanstack.run.id`: the run that wrote the message. */
+function runTagOf(message: UIMessage): string | undefined {
+  const id: unknown = message.metadata?.tanstack?.run?.id
+  return typeof id === 'string' && id !== '' ? id : undefined
+}
+
 async function childCard(
   child: RunRecord,
   runs: Runs,
@@ -308,7 +331,7 @@ async function childCard(
     stored.filter(
       (message) => storedSubagentInfo([message])?.placeholder !== true,
     ),
-  )
+  ).map(withoutStoredCard)
   const nested =
     runs.listByParentRun && depth < 8
       ? await runs.listByParentRun(subagentRunId)
@@ -348,8 +371,14 @@ async function childCard(
           : child.status === 'interrupted'
             ? 'suspended'
             : 'finished',
+      ...(info?.description !== undefined && {
+        description: info.description,
+      }),
       ...(child.parentRunId !== undefined && {
         parentRunId: child.parentRunId,
+      }),
+      ...(info?.parentSubagentRunId !== undefined && {
+        parentSubagentRunId: info.parentSubagentRunId,
       }),
       ...(info?.parentToolCallId !== undefined && {
         parentToolCallId: info.parentToolCallId,
@@ -402,21 +431,43 @@ export async function attachSubagentCards(
   }
   if (cardsByRun.size === 0 && cardsByToolCall.size === 0) return messages
 
-  return messages.map((message) => {
-    if (message.role !== 'assistant') return message
+  // After a handoff, main answers in the same run. Live, that answer takes
+  // over the cards' message, so the cards go on it and the host row goes.
+  const answerOf = new Map<string, UIMessage>()
+  messages.forEach((message, index) => {
     const runId = messageRunId(message)
+    if (runId === undefined || !cardsByRun.has(runId)) return
+    const answer = messages
+      .slice(index + 1)
+      .find((item) => item.role === 'assistant' && runTagOf(item) === runId)
+    if (answer) answerOf.set(runId, answer)
+  })
+  const hostOf = new Map(
+    [...answerOf].map(([runId, answer]) => [answer, runId] as const),
+  )
+
+  return messages.flatMap((message) => {
+    if (message.role !== 'assistant') return [message]
+    const hostRunId = messageRunId(message)
+    if (hostRunId !== undefined && answerOf.has(hostRunId)) return []
+    const runId = hostOf.get(message) ?? hostRunId
     const routed = runId !== undefined ? cardsByRun.get(runId) : undefined
     const started = message.parts.flatMap((part) =>
       part.type === 'tool-call' ? (cardsByToolCall.get(part.id) ?? []) : [],
     )
-    if (!routed && started.length === 0) return message
-    const parts = routed
-      ? message.parts.filter((part) => part.type !== 'text')
-      : message.parts
-    return {
-      ...message,
-      parts: [...(routed ?? []), ...parts, ...started],
-    }
+    if (!routed && started.length === 0) return [message]
+    // The host row's text is the children's text, for the model. The cards
+    // show it. A handoff answer keeps its own text.
+    const parts =
+      routed && !hostOf.has(message)
+        ? message.parts.filter((part) => part.type !== 'text')
+        : message.parts
+    return [
+      {
+        ...message,
+        parts: [...(routed ?? []), ...parts, ...started],
+      },
+    ]
   })
 }
 
@@ -429,6 +480,7 @@ function withoutPlaceholder(messages: ReadonlyArray<ModelMessage>) {
 
 type ChildNote = {
   name: string
+  description?: string
   /** The thread and run that feed this note now. */
   threadId: string
   runId: string
@@ -509,6 +561,7 @@ export function createSubagentRunRecorder(stores: {
     note.savedAt = Date.now()
     const info: SubagentWireInfo = {
       name: note.name,
+      ...(note.description !== undefined && { description: note.description }),
       status: note.status,
       ...(note.parentSubagentRunId !== undefined && {
         parentSubagentRunId: note.parentSubagentRunId,
@@ -654,6 +707,9 @@ export function createSubagentRunRecorder(stores: {
             ]
       children.set(id, {
         name: chunk.name,
+        ...(chunk.description !== undefined && {
+          description: chunk.description,
+        }),
         threadId: input.threadId,
         runId: input.runId,
         savedAt: 0,

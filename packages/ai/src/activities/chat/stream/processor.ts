@@ -1563,7 +1563,21 @@ export class StreamProcessor {
       })
       return
     }
-    const { messageId } = this.ensureAssistantMessage()
+    // A child that a tool call started sits on the message of that call. A
+    // routed run names the card's message as its stored host row, and the
+    // parent's answer can still take that message over.
+    const caller = this.messages.find(
+      (message) =>
+        chunk.parentToolCallId !== undefined &&
+        message.parts.some(
+          (part) =>
+            part.type === 'tool-call' && part.id === chunk.parentToolCallId,
+        ),
+    )
+    const messageId =
+      caller?.id ??
+      this.ensureAssistantMessage(undefined, true, chunk.parentMessageId)
+        .messageId
     const part: SubagentPart = {
       type: 'subagent',
       subagent: {
@@ -1621,7 +1635,7 @@ export class StreamProcessor {
     subagentRunId: string,
     patch: (subagent: SubagentPart['subagent']) => void,
   ): void {
-    this.messages = this.messages.map((message) => {
+    const messages = this.messages.map((message) => {
       const index = message.parts.findIndex(
         (part) =>
           part.type === 'subagent' && part.subagent.id === subagentRunId,
@@ -1634,10 +1648,15 @@ export class StreamProcessor {
         subagent: { ...part.subagent },
       }
       patch(next.subagent)
+      // A card is plain data: a patch that leaves it equal is no change.
+      if (JSON.stringify(next.subagent) === JSON.stringify(part.subagent))
+        return message
       const parts = [...message.parts]
       parts[index] = next
       return { ...message, parts }
     })
+    if (messages.every((message, i) => message === this.messages[i])) return
+    this.messages = messages
     this.emitMessagesChange()
   }
 
@@ -2876,11 +2895,14 @@ export class StreamProcessor {
       for (const id of this.callMessageIds.get(run) ?? []) ids.add(id)
     // Reasoning that no message named yet stays open: the next call's
     // reasoning and named message join it. A placeholder that took tool calls
-    // is that call's message and closes.
+    // is that call's message and closes. A child's card is not the call's
+    // own content.
     const open = this.pendingManualMessageId
     const isOnlyReasoning = this.messages
       .find((message) => message.id === open)
-      ?.parts.every((part) => part.type === 'thinking')
+      ?.parts.every(
+        (part) => part.type === 'thinking' || part.type === 'subagent',
+      )
     const pending = isOnlyReasoning === true ? open : null
     this.pendingManualMessageId = pending
     for (const id of ids) {

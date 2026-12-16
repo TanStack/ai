@@ -301,6 +301,12 @@ const CHILD_RESUME_IDS = Symbol('tanstack.ai.childResumeIds')
 const CHILD_USAGE = Symbol('tanstack.ai.childUsage')
 
 /**
+ * Main does not answer a routed turn: the run only finishes, through the
+ * middleware `onStart` and `onFinish`, as a run with a model answer does.
+ */
+const FINISH_ONLY = Symbol('tanstack.ai.finishOnly')
+
+/**
  * A durable resume check that `withPersistence` leaves on the init config.
  * The run calls it after the whole `onConfig` chain, so it checks the resume
  * against the tools that a later middleware added too.
@@ -1457,6 +1463,8 @@ class TextEngine<
     this.runIdOverride = config.params.runId
     this.parentRunIdOverride = config.params.parentRunId
     this.subagentRunIdOverride = config.params.subagentRunId
+    this.earlyTermination =
+      (config.params as { [FINISH_ONLY]?: boolean })[FINISH_ONLY] === true
 
     // Initialize middleware — devtools first. Spec stripping for the AG-UI
     // wire happens in toServerSentEventsStream, so in-process chat()
@@ -2417,11 +2425,12 @@ class TextEngine<
       // A harness adapter sends each decision again at the start of each run.
       // A delta that changes no row is not sent and not saved again.
       if (isUnchangedActivityDelta(this.activities, raw)) continue
-      if (isAdapterStep(raw)) continue
+      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
 
       yield* step.started(raw)
       yield* step.finished(raw)
-      this.handleStreamChunk(raw)
+      // A child's chunks belong to its card, never to this call's message.
+      if (!isSubagentChunk(raw)) this.handleStreamChunk(raw)
 
       // Native combined mode: synthesize `structured-output.start` BEFORE
       // the first TEXT_MESSAGE_START so the client-side StreamProcessor
@@ -7439,6 +7448,29 @@ async function* streamWithChildUsage(
   }
 }
 
+/**
+ * The routed run's host row. Same id as the recorder's parent row, so the
+ * stored thread keeps one host message for the cards.
+ */
+function hostRow(runId: string, childText: string): ModelMessage {
+  return {
+    id: subagentHostMessageId(runId),
+    role: 'assistant',
+    content: childText || 'Subagent finished.',
+    metadata: { tanstack: { runId } },
+  }
+}
+
+/** Main continues the routed run, which already sent its RUN_STARTED. */
+async function* continueRun(
+  stream: AsyncIterable<StreamChunk>,
+  sink: SubagentSink,
+): AsyncIterable<StreamChunk> {
+  for await (const chunk of streamWithChildUsage(stream, sink)) {
+    if (chunk.type !== EventType.RUN_STARTED) yield chunk
+  }
+}
+
 async function* runRoutedSubagents(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
@@ -7552,6 +7584,8 @@ async function* runRoutedSubagents(
     }
     const sink = createSubagentSink()
     const stepTexts: Array<string> = []
+    // Each child's text under its name, as the recorder writes the host row.
+    const namedTexts: Array<string> = []
     let stepMessages = turnMessages
     let failure:
       | Extract<StreamChunk, { type: EventType.SUBAGENT_ERROR }>
@@ -7598,7 +7632,7 @@ async function* runRoutedSubagents(
           },
           sink,
         )) {
-          const tagged = withPlan(chunk, plan)
+          const tagged = withPlan(chunk, plan, runId)
           stepChunks.push(tagged)
           await subagentPersistence?.chunk({ threadId, runId, chunk: tagged })
           yield tagged
@@ -7620,6 +7654,10 @@ async function* runRoutedSubagents(
         .map((name) => textByName.get(name)?.trim() ?? '')
         .filter((block) => block !== '')
         .join('\n\n')
+      for (const name of step.names) {
+        const named = textByName.get(name)?.trim()
+        if (named) namedTexts.push(`${name}:\n${named}`)
+      }
       if (text) {
         stepTexts.push(text)
         stepMessages = [...stepMessages, { role: 'assistant', content: text }]
@@ -7706,7 +7744,7 @@ async function* runRoutedSubagents(
         handoffToMain: true,
         usage: sink.total,
       })
-      yield* streamWithChildUsage(
+      yield* continueRun(
         runChatEngine(
           {
             ...options,
@@ -7714,17 +7752,7 @@ async function* runRoutedSubagents(
             runId,
             subagents: undefined,
             ...(turn && { resume: turn.rest }),
-            messages: [
-              ...turnMessages,
-              {
-                // Same id as the recorder's parent row, so the stored thread
-                // keeps one host message for the cards.
-                id: subagentHostMessageId(runId),
-                role: 'assistant',
-                content: childText || 'Subagent finished.',
-                metadata: { tanstack: { runId } },
-              },
-            ],
+            messages: [...turnMessages, hostRow(runId, childText)],
           },
           engineRef,
         ),
@@ -7733,14 +7761,35 @@ async function* runRoutedSubagents(
       return
     }
 
-    await subagentPersistence?.finish({ threadId, runId, usage: sink.total })
-    yield withChildUsage(
-      {
-        type: EventType.RUN_FINISHED,
-        threadId,
-        runId,
-        timestamp: Date.now(),
-      },
+    // Main does not answer, but the run still ends through the middleware,
+    // so `onFinish` runs as after a handoff.
+    await subagentPersistence?.finish({
+      threadId,
+      runId,
+      handoffToMain: true,
+      usage: sink.total,
+    })
+    yield* continueRun(
+      runChatEngine(
+        {
+          ...options,
+          threadId,
+          runId,
+          subagents: undefined,
+          resume: undefined,
+          // A resume keeps the host row of the run that started the children.
+          messages: [
+            ...turnMessages,
+            hostRow(
+              turn ? (parentRunId ?? runId) : runId,
+              namedTexts.join('\n\n'),
+            ),
+          ],
+          // A spread, as for CHILD_USAGE: the key is not a public option.
+          ...{ [FINISH_ONLY]: true },
+        },
+        engineRef,
+      ),
       sink,
     )
   } catch (error) {
@@ -7849,7 +7898,11 @@ async function checkRoutedInputs(
  * Put the router plan on a direct child's SUBAGENT_STARTED metadata: names
  * and order only. The plan goes to the client, and an input stays here.
  */
-function withPlan(chunk: StreamChunk, plan: RoutedPlan): StreamChunk {
+function withPlan(
+  chunk: StreamChunk,
+  plan: RoutedPlan,
+  runId: string,
+): StreamChunk {
   if (
     chunk.type !== EventType.SUBAGENT_STARTED ||
     chunk.parentSubagentRunId !== undefined
@@ -7860,7 +7913,11 @@ function withPlan(chunk: StreamChunk, plan: RoutedPlan): StreamChunk {
     names,
     ...(order !== undefined && { order }),
   }))
-  return withTanstackMetadata(chunk, { [SUBAGENT_PLAN_KEY]: { steps } })
+  // The card's message: the host row the stored thread keeps, live too.
+  return withTanstackMetadata(
+    { parentMessageId: subagentHostMessageId(runId), ...chunk },
+    { [SUBAGENT_PLAN_KEY]: { steps } },
+  )
 }
 
 /** A middleware provides `loadChild`, so agent tools take `sessionId`. */
@@ -8096,6 +8153,20 @@ function readStructuredOutputCompleteValue(
 /** A chunk a subagent sent, which belongs to its card. */
 function isSubagentChunk(chunk: object): boolean {
   return 'subagentRunId' in chunk && typeof chunk.subagentRunId === 'string'
+}
+
+/**
+ * A child run's own lifecycle event in an adapter stream (a harness passing a
+ * child through). As for a native subagent, the SUBAGENT_* events carry it to
+ * the parent, so it never reads as this run's start or finish.
+ */
+function isChildRunEvent(chunk: AdapterYieldChunk): boolean {
+  const isRunScoped =
+    chunk.type === EventType.RUN_STARTED ||
+    chunk.type === EventType.RUN_FINISHED ||
+    chunk.type === EventType.RUN_ERROR ||
+    chunk.type === EventType.MESSAGES_SNAPSHOT
+  return isRunScoped && isSubagentChunk(chunk)
 }
 
 /**

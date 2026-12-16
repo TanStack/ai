@@ -1197,3 +1197,156 @@ describe('subagent guards', () => {
     ).toThrow('does not support subagents together with outputSchema')
   })
 })
+
+describe('chat({ subagents }) routed run lifecycle', () => {
+  /** Run one routed turn, counting the parent's onFinish. */
+  async function routedTurn(strategy: 'exclusive' | 'handoff') {
+    const main = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted('main-run'),
+          ev.textStart('main-answer'),
+          ev.textContent('Main says', 'main-answer'),
+          ev.textEnd('main-answer'),
+          ev.runFinished('stop', 'main-run'),
+        ],
+      ],
+    })
+    let finishes = 0
+    const chunks = await collectChunks(
+      chat({
+        threadId: 'thread-1',
+        runId: 'run-1',
+        adapter: main.adapter,
+        messages: [{ role: 'user', content: 'Go' }],
+        middleware: [{ name: 'count', onFinish: () => void finishes++ }],
+        subagents: {
+          agents: [researcherAgent('Paris')],
+          strategy,
+          router: () => 'researcher',
+        },
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const own = chunks.filter(
+      (chunk) => !('subagentRunId' in chunk) || !chunk.subagentRunId,
+    )
+    const lifecycle = own
+      .map((chunk) => chunk.type)
+      .filter(
+        (type) =>
+          type === EventType.RUN_STARTED ||
+          type === EventType.RUN_FINISHED ||
+          type === EventType.RUN_ERROR,
+      )
+    return { chunks, lifecycle, finishes, calls: main.calls }
+  }
+
+  it.each(['exclusive', 'handoff'] as const)(
+    'a %s run sends one RUN_STARTED and one RUN_FINISHED',
+    async (strategy) => {
+      const { lifecycle } = await routedTurn(strategy)
+
+      expect(lifecycle).toEqual([EventType.RUN_STARTED, EventType.RUN_FINISHED])
+    },
+  )
+
+  it.each(['exclusive', 'handoff'] as const)(
+    "a %s run calls the parent's onFinish once",
+    async (strategy) => {
+      const { finishes } = await routedTurn(strategy)
+
+      expect(finishes).toBe(1)
+    },
+  )
+
+  it('an exclusive run still makes no model call for main', async () => {
+    const { calls } = await routedTurn('exclusive')
+
+    expect(calls).toHaveLength(0)
+  })
+
+  it("names the child's card message with the run's host id", async () => {
+    const { chunks } = await routedTurn('exclusive')
+
+    expect(
+      chunks.find((chunk) => chunk.type === EventType.SUBAGENT_STARTED),
+    ).toMatchObject({ parentMessageId: 'assistant:run-1' })
+  })
+})
+
+describe('chat() with child chunks in the adapter stream', () => {
+  const child = { subagentRunId: 'sa-1' }
+  const tagged = <T extends StreamChunk>(chunk: T): T => ({
+    ...chunk,
+    ...child,
+  })
+
+  async function run() {
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted('call-1'),
+          {
+            type: EventType.SUBAGENT_STARTED,
+            subagentRunId: 'sa-1',
+            name: 'helper',
+            timestamp: Date.now(),
+          } as StreamChunk,
+          tagged(ev.runStarted('sa-run')),
+          tagged(ev.textStart('sa-msg')),
+          tagged(ev.textContent('Child says hi.', 'sa-msg')),
+          tagged(ev.textEnd('sa-msg')),
+          tagged(ev.runFinished('stop', 'sa-run')),
+          {
+            type: EventType.SUBAGENT_FINISHED,
+            subagentRunId: 'sa-1',
+            timestamp: Date.now(),
+          } as StreamChunk,
+          ev.textStart('answer'),
+          ev.textContent('Parent answers.', 'answer'),
+          ev.textEnd('answer'),
+          ev.runFinished('stop', 'call-1'),
+        ],
+      ],
+    })
+    let stored: Array<unknown> = []
+    const chunks = await collectChunks(
+      chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Go' }],
+        middleware: [
+          {
+            name: 'store',
+            onFinish: (ctx) => void (stored = [...ctx.messages]),
+          },
+        ],
+      }) as AsyncIterable<StreamChunk>,
+    )
+    return { chunks, stored }
+  }
+
+  it("does not send the child's run events", async () => {
+    const { chunks } = await run()
+
+    expect(
+      chunks.filter(
+        (chunk) =>
+          (chunk.type === EventType.RUN_STARTED ||
+            chunk.type === EventType.RUN_FINISHED) &&
+          'subagentRunId' in chunk &&
+          chunk.subagentRunId !== undefined,
+      ),
+    ).toEqual([])
+    expect(
+      chunks.filter((chunk) => chunk.type === EventType.RUN_FINISHED),
+    ).toHaveLength(1)
+  })
+
+  it("keeps the child's text out of the parent's stored message", async () => {
+    const { stored } = await run()
+
+    expect(JSON.stringify(stored)).not.toContain('Child says hi.')
+    expect(JSON.stringify(stored)).toContain('Parent answers.')
+  })
+})

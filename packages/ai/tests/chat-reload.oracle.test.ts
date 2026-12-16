@@ -256,6 +256,10 @@ interface History {
   /** The adapter names no tool-call parent and gives every model call's
    * reasoning the same message id. */
   plainIds: boolean
+  /** The first model call passes a child run through, as a harness adapter
+   * does: SUBAGENT_STARTED, the child's chunks tagged with its
+   * subagentRunId (with or without thinking), SUBAGENT_FINISHED. */
+  harnessChild: 'none' | 'text' | 'thinking'
   /** `agentLoopStrategy: maxIterations(rounds)`: the loop stops after the
    * server rounds, before the last agent call. */
   stopsAfterRounds: boolean
@@ -267,7 +271,7 @@ interface History {
  * message 0 or 1 owns them; `f1` and `f2` are never mapped.
  */
 type ForeignStep =
-  | { kind: 'message'; call: boolean }
+  | { kind: 'message'; call: boolean; late: boolean }
   | { kind: 'ui'; toolCallId: string; uri: string; broken: Broken | null }
 
 const hasNegativeZero = (value: unknown): boolean =>
@@ -458,7 +462,11 @@ const ending: fc.Arbitrary<Ending> = fc.oneof(
   }),
 )
 const foreignStep: fc.Arbitrary<ForeignStep> = fc.oneof(
-  fc.record({ kind: fc.constant('message' as const), call: fc.boolean() }),
+  fc.record({
+    kind: fc.constant('message' as const),
+    call: fc.boolean(),
+    late: fc.boolean(),
+  }),
   fc.record({
     kind: fc.constant('ui' as const),
     toolCallId: fc.constantFrom('c0', 'c1', 'f1', 'f2'),
@@ -477,6 +485,13 @@ const history: fc.Arbitrary<History> = fc.record({
   foreign: fc.array(foreignStep, { maxLength: 8 }),
   adapterSteps: fc.boolean(),
   plainIds: fc.boolean(),
+  harnessChild: fc.oneof(
+    { arbitrary: fc.constant('none' as const), weight: 2 },
+    {
+      arbitrary: fc.constantFrom('text' as const, 'thinking' as const),
+      weight: 1,
+    },
+  ),
   stopsAfterRounds: fc.boolean(),
 })
 
@@ -487,6 +502,13 @@ const skipsAgentLoop = (plan: History) =>
   plan.ending.structured?.withoutTools === true &&
   plan.rounds.length === 0 &&
   plan.ending.clientCalls.length === 0
+/** A first model call runs and passes a child run through. */
+const hasHarnessChild = (plan: History) =>
+  plan.harnessChild !== 'none' && !skipsAgentLoop(plan)
+/** The last agent call is the first one and passes the child through: the
+ * child's chunks are that call's output. */
+const isFirstCallChild = (plan: History) =>
+  plan.rounds.length === 0 && hasHarnessChild(plan)
 /** The loop strategy stops the run after its server rounds. */
 const stopsLoop = (plan: History) =>
   plan.stopsAfterRounds && plan.rounds.length > 0
@@ -577,6 +599,7 @@ const STATES = [
   'tool turn cut off at the output limit',
   'cut tool turn stops the loop',
   'adapter with no tool-call parent and one reasoning id',
+  'harness child run in an adapter stream',
 ] as const
 const isObject = (value: Json): value is { [k: string]: Json } =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -684,6 +707,7 @@ function reachedStates(planned: History): Array<string> {
   if (plan.adapterSteps) states.push(STATES[35])
   if (stopsLoop(planned)) states.push(STATES[36])
   if (plan.plainIds && plan.rounds.length > 0) states.push(STATES[39])
+  if (hasHarnessChild(planned)) states.push(STATES[40])
   if (plan.rounds.some((r) => r.cut)) states.push(STATES[37])
   if (roundsBeforeStop(planned) !== null && plan.rounds.at(-1)?.cut)
     states.push(STATES[38])
@@ -1258,6 +1282,26 @@ const constructedHistories = [
     }),
   },
   {
+    name: 'a harness child thinks in a tool round',
+    enters: [STATES[40]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: plainAnswer,
+      harnessChild: 'thinking',
+    }),
+  },
+  {
+    name: 'a harness child is the only output of the answer',
+    enters: [STATES[40]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [],
+      ending: { ...plainAnswer, text: null },
+      harnessChild: 'text',
+    }),
+  },
+  {
     name: 'an outputSchema run waits on a client call',
     enters: [STATES[6], STATES[31]],
     build: (g: History): History => ({
@@ -1278,10 +1322,10 @@ const constructedHistories = [
       ...g,
       foreign: [
         foreignUi('f1', 'ui://a'),
-        { kind: 'message', call: true },
+        { kind: 'message', call: true, late: true },
         foreignUi('f1', 'ui://a'),
         foreignUi('f1', 'ui://a'),
-        { kind: 'message', call: false },
+        { kind: 'message', call: false, late: false },
         foreignUi('c0', 'ui://b'),
         foreignUi('f2', 'ui://b'),
         foreignUi('f1', 'ui://b', 'no mimeType'),
@@ -1483,7 +1527,7 @@ function model(planned: History): Expected {
     steps: [
       ...plan.rounds.map((r) => (r.cut ? 'length' : 'tool_calls')),
       ...(skipsAgentLoop(plan) ||
-      !sendsOutput(plan.ending) ||
+      !(sendsOutput(plan.ending) || isFirstCallChild(plan)) ||
       lastCallFails(plan)
         ? []
         : [plan.ending.clientCalls.length > 0 ? 'tool_calls' : 'stop']),
@@ -1606,6 +1650,73 @@ function responses(plan: History): Array<FakeResponse> {
   ]
 }
 
+const CHILD = { subagentRunId: 'sa-1' }
+const CHILD_TEXT = 'Child says hi.'
+const CHILD_THINKING = 'Child thinks.'
+/** The child's stop reason. No parent run in these histories stops so. */
+const CHILD_STOP = 'aborted'
+/** A child run as a harness adapter passes it through its own stream. */
+function childRun(thinks: boolean, threadId: string | undefined) {
+  const at = { model: 'child-model', timestamp: 0, ...CHILD }
+  const run = { runId: 'sa-run', threadId: threadId ?? 'thread' }
+  // The child's own call data, which the parent's message must not take.
+  const childCall = {
+    metadata: { tanstack: { stopReason: CHILD_STOP as typeof CHILD_STOP } },
+  }
+  const thinking: Array<StreamChunk> = [
+    { ...at, type: EventType.REASONING_START, messageId: 'sa-thinking' },
+    {
+      ...at,
+      type: EventType.REASONING_MESSAGE_START,
+      messageId: 'sa-thinking',
+      role: 'reasoning',
+    },
+    {
+      ...at,
+      type: EventType.REASONING_MESSAGE_CONTENT,
+      messageId: 'sa-thinking',
+      delta: CHILD_THINKING,
+    },
+    { ...at, type: EventType.REASONING_MESSAGE_END, messageId: 'sa-thinking' },
+    { ...at, type: EventType.REASONING_END, messageId: 'sa-thinking' },
+  ]
+  const events: Array<StreamChunk> = [
+    {
+      ...at,
+      type: EventType.SUBAGENT_STARTED,
+      name: 'helper',
+      description: 'Helps',
+    },
+    { ...at, ...run, type: EventType.RUN_STARTED },
+    // The child's own model call is its own step.
+    { ...at, type: EventType.STEP_STARTED, stepName: 'sa-step' },
+    ...(thinks ? thinking : []),
+    {
+      ...at,
+      ...childCall,
+      type: EventType.TEXT_MESSAGE_START,
+      messageId: 'sa-msg',
+      role: 'assistant',
+    },
+    {
+      ...at,
+      type: EventType.TEXT_MESSAGE_CONTENT,
+      messageId: 'sa-msg',
+      delta: CHILD_TEXT,
+    },
+    { ...at, type: EventType.TEXT_MESSAGE_END, messageId: 'sa-msg' },
+    {
+      ...at,
+      type: EventType.STEP_FINISHED,
+      stepName: 'sa-step',
+      metadata: { tanstack: { finishReason: 'stop' } },
+    },
+    { ...at, ...run, type: EventType.RUN_FINISHED, finishReason: 'stop' },
+    { ...at, type: EventType.SUBAGENT_FINISHED },
+  ]
+  return events
+}
+
 /**
  * The adapter as real providers send it: each model call has its own message
  * ids (fakeText derives them from the run id, which every call of one run
@@ -1624,6 +1735,7 @@ function asRealAdapter(
   structured: Structured | null,
   adapterSteps: boolean,
   plainIds: boolean,
+  harnessChild: History['harnessChild'],
 ) {
   let call = 0
   const adapter: typeof fake & Pick<AnyTextAdapter, 'structuredOutputStream'> =
@@ -1768,6 +1880,8 @@ function asRealAdapter(
         }
         yield { ...at, type: EventType.TEXT_MESSAGE_END, messageId }
       }
+      if (event.type === 'RUN_FINISHED' && n === 1 && harnessChild !== 'none')
+        yield* childRun(harnessChild === 'thinking', options.threadId)
       if (event.type === 'RUN_FINISHED' && adapterSteps)
         yield { ...at, type: EventType.STEP_FINISHED, stepName: `adapter-${n}` }
       if (event.type === 'RUN_FINISHED' && step.fails) {
@@ -1786,6 +1900,17 @@ function asRealAdapter(
       else if (event.type === 'RUN_FINISHED')
         yield { ...event, responseId: `resp-${n}` }
       else yield event
+    }
+  }
+  if (plainIds) {
+    // A plain adapter also writes its optional keys, unset, on its own
+    // chunks: `subagentRunId: undefined` names no child.
+    const own = adapter.chatStream
+    adapter.chatStream = async function* (options) {
+      for await (const chunk of own.call(this, options))
+        yield 'subagentRunId' in chunk
+          ? chunk
+          : { ...chunk, subagentRunId: undefined }
     }
   }
   return adapter
@@ -1922,6 +2047,7 @@ async function runAndReload(
         plan.ending.structured,
         plan.adapterSteps,
         plan.plainIds,
+        plan.harnessChild,
       ),
       messages: [{ role: 'user' as const, content: plan.user, id: userId }],
       tools: skipsAgentLoop(plan) ? [] : tools,
@@ -2025,6 +2151,9 @@ const MODEL_OUTPUT: ReadonlySet<string> = new Set([
  * nothing for the rest (tool results, custom events).
  */
 function lifecycleEvent(chunk: StreamChunk): string | undefined {
+  // A child's events are the child's lifecycle, not the parent run's.
+  if ('subagentRunId' in chunk && chunk.subagentRunId !== undefined)
+    return undefined
   switch (chunk.type) {
     case EventType.RUN_STARTED:
     case EventType.RUN_FINISHED:
@@ -2082,14 +2211,21 @@ function runForeign(
       ]
     const n = messages++
     const messageId = `a${n}`
+    const start: StreamChunk = {
+      ...at,
+      type: EventType.TEXT_MESSAGE_START,
+      messageId,
+      role: 'assistant',
+    }
+    const content: StreamChunk = {
+      ...at,
+      type: EventType.TEXT_MESSAGE_CONTENT,
+      messageId,
+      delta: 'hi',
+    }
+    // A late start: the text arrives before TEXT_MESSAGE_START names it.
     return [
-      {
-        ...at,
-        type: EventType.TEXT_MESSAGE_START,
-        messageId,
-        role: 'assistant',
-      },
-      { ...at, type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: 'hi' },
+      ...(step.late ? [content, start] : [start, content]),
       { ...at, type: EventType.TEXT_MESSAGE_END, messageId },
       ...(step.call ? toolCall(`c${n}`, messageId) : []),
     ]
@@ -2190,7 +2326,19 @@ function withoutLiveOnlyHints(messages: Chat): unknown {
     if (Object.keys(tanstack).length === 0) delete holder.metadata!.tanstack
     if (Object.keys(holder.metadata!).length === 0) delete holder.metadata
   }
-  const copy = structuredClone(messages)
+  // ai-persistence restores subagent cards; the transcript holds none.
+  // Without its card, a message whose other parts are blank text is a blank
+  // answer, which the reload does not show.
+  const isOnlyCards = (message: Chat[number]) =>
+    message.parts.some((part) => part.type === 'subagent') &&
+    message.parts.every(
+      (part) =>
+        part.type === 'subagent' ||
+        (part.type === 'text' && String(part.content).trim() === ''),
+    )
+  const copy = structuredClone(messages).filter((m) => !isOnlyCards(m))
+  for (const message of copy)
+    message.parts = message.parts.filter((part) => part.type !== 'subagent')
   for (const message of copy) {
     delete message.createdAt
     if (message.role === 'assistant') prune(message, ['index'])
@@ -3030,6 +3178,110 @@ oracleProperty<History, Expected>({
                   ...row,
                   thinking: [],
                 })),
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+const CHILD_APART = "a child's chunks stay out of the parent's own message"
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/harness-child',
+  law: {
+    statement:
+      "For every chat() run whose adapter passes a child run through (chunks tagged with its subagentRunId), the child's chunks never enter the parent's own message, live or stored: the live chat shows them only on the child's card, and no stored row holds the child's text, message ids or call data (model, stop reason).",
+    authority:
+      "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16 (SL2, subagent C): chunks tagged with subagentRunId never enter the parent's own message, live or stored; ai-persistence stores the child's card, as for native subagents.",
+    limits:
+      'One child run with text, with or without thinking, in the first model call; the card itself is restored by ai-persistence (its own oracle).',
+  },
+  owns: [
+    'src/activities/chat/index.ts#TextEngine.addTerminalAssistantMessages',
+  ],
+  ...shared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, CHILD_APART, expected)
+    if (failed) return failed
+    if (!hasHarnessChild(plan)) return pass
+    const live = seen(observations, 'live chat')?.value as Chat
+    const cards = live.flatMap((m) =>
+      m.parts.filter((part) => part.type === 'subagent'),
+    )
+    const card = (cards[0]?.subagent ?? {}) as {
+      name?: string
+      status?: string
+      messages?: Chat
+    }
+    const childParts = (card.messages ?? []).flatMap((m) =>
+      m.parts.map((part) => part.content),
+    )
+    // The child's step ends its call on the card: its finish reason.
+    const childFinish = (card.messages ?? []).map(
+      (m) => m.metadata?.tanstack?.finishReason,
+    )
+    const own = JSON.stringify(
+      live.map((m) => ({
+        id: m.id,
+        metadata: m.metadata,
+        parts: m.parts.filter((part) => part.type !== 'subagent'),
+      })),
+    )
+    const stored = JSON.stringify(
+      seen(observations, 'stored transcript')?.value,
+    )
+    const leaked = [
+      CHILD_TEXT,
+      CHILD_THINKING,
+      'sa-msg',
+      'sa-thinking',
+      `"stopReason":"${CHILD_STOP}"`,
+      'child-model',
+    ].find((mark) => own.includes(mark) || stored.includes(mark))
+    return (
+      differs(
+        'live chat',
+        CHILD_APART,
+        {
+          cards: cards.length,
+          name: card.name,
+          status: card.status,
+          childParts,
+          childFinish,
+        },
+        {
+          cards: 1,
+          name: 'helper',
+          status: 'finished',
+          childParts:
+            plan.harnessChild === 'thinking'
+              ? [CHILD_THINKING, CHILD_TEXT]
+              : [CHILD_TEXT],
+          childFinish: ['stop'],
+        },
+        "the child's card does not hold exactly its messages",
+      ) ??
+      (leaked === undefined
+        ? pass
+        : violation(
+            'stored transcript',
+            `the parent's own message holds the child's ${leaked}`,
+            CHILD_APART,
+          ))
+    )
+  },
+  calibrations: [
+    {
+      name: "the stored parent row takes the child's text",
+      law: CHILD_APART,
+      history: { constructed: 'a harness child thinks in a tool round' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'stored transcript'
+            ? {
+                ...o,
+                value: [...(o.value as Array<object>), { content: CHILD_TEXT }],
               }
             : o,
         ),

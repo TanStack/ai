@@ -1652,9 +1652,12 @@ export function freeMessageId(
     ? firstId.slice(REDACTED_THINKING_ID_PREFIX.length)
     : firstId
   let id = base
-  for (let n = 2; isTaken(id); n++) id = `${base}-${n}`
+  for (let n = 2; n <= MAX_ID_NUMBER && isTaken(id); n++) id = `${base}-${n}`
   return id
 }
+
+/** ponytail: a chat never holds this many messages named after one id. */
+const MAX_ID_NUMBER = 1000
 
 /**
  * Generate a unique message ID

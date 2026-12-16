@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   aguiSnapshotMessageToUIMessage,
   convertMessagesToModelMessages,
+  freeMessageId,
   uiMessageToModelMessages,
 } from '../src/activities/chat/messages'
 import type { ModelMessage, UIMessage } from '../src/types'
@@ -386,5 +387,20 @@ describe('convertMessagesToModelMessages — MCP Apps ui-resource exclusion', ()
     })
     expect(content).toContain('Here is the weather')
     expect(result.some((msg) => msg.role === 'tool')).toBe(true)
+  })
+})
+
+describe('freeMessageId', () => {
+  it('numbers a taken id', () => {
+    const taken = new Set(['m1', 'm1-2'])
+
+    expect(freeMessageId('m1', (id) => taken.has(id))).toBe('m1-3')
+  })
+
+  it('stops numbering at a fixed bound', () => {
+    // Every id up to m1-5000 is taken. An unbounded loop would go past them.
+    let checks = 0
+
+    expect(freeMessageId('m1', () => ++checks <= 5000)).toBe('m1-1000')
   })
 })

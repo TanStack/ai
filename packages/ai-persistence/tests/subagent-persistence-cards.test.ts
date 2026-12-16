@@ -567,6 +567,108 @@ describe('persisted subagent cards', () => {
       .flatMap((part) => (part.type === 'text' ? [part.content] : []))
     expect(texts.filter((text) => text.includes('All clean.'))).toHaveLength(1)
   })
+
+  it("shows a handoff as one message, the cards on main's answer, as live", async () => {
+    const persistence = memoryPersistence()
+    const { agent } = noteTaker()
+    const main = scriptedAdapter([
+      [
+        {
+          type: EventType.RUN_STARTED,
+          runId: 'm',
+          threadId: 'desk',
+          timestamp: t,
+        },
+        ...textMessage('m1', 'All noted.'),
+        {
+          type: EventType.RUN_FINISHED,
+          runId: 'm',
+          threadId: 'desk',
+          finishReason: 'stop',
+          timestamp: t,
+        },
+      ],
+    ])
+    await collect(
+      chat({
+        adapter: main,
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: {
+          agents: [agent],
+          router: () => 'writer',
+          strategy: 'handoff',
+        },
+      }),
+    )
+
+    const desk = await loadDesk(persistence)
+    expect(
+      desk.messages
+        .filter((message) => message.role === 'assistant')
+        .map((message) => ({
+          id: message.id,
+          parts: message.parts.map((part) => part.type),
+        })),
+    ).toEqual([{ id: 'm1', parts: ['subagent', 'text'] }])
+  })
+
+  it('restores the description and the parent child of a nested card, without stored card data on its messages', async () => {
+    const persistence = memoryPersistence()
+    const inner = defineAgent({
+      name: 'inner',
+      description: 'Writes inner notes',
+      run: async function* () {
+        yield* textMessage('g1', 'Inner note')
+      },
+    })
+    const outer = defineAgent({
+      name: 'outer',
+      description: 'Routes notes',
+      run: (ctx) =>
+        chat({
+          adapter: scriptedAdapter([]),
+          messages: ctx.messages,
+          threadId: ctx.threadId,
+          runId: ctx.runId,
+          parentRunId: ctx.parentRunId,
+          subagentRunId: ctx.subagentRunId,
+          resume: ctx.resume,
+          subagents: { agents: [inner], router: () => 'inner' },
+        }),
+    })
+    await collect(
+      chat({
+        adapter: scriptedAdapter([]),
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: { agents: [outer], router: () => 'outer' },
+      }),
+    )
+
+    const card = cardOf((await loadDesk(persistence)).messages)
+    expect(card.subagent).toMatchObject({
+      name: 'outer',
+      description: 'Routes notes',
+    })
+    const nested = cardOf(card.subagent.messages)
+    expect(nested.subagent).toMatchObject({
+      name: 'inner',
+      description: 'Writes inner notes',
+      parentSubagentRunId: card.subagent.id,
+    })
+    for (const message of [
+      ...card.subagent.messages,
+      ...nested.subagent.messages,
+    ]) {
+      expect(message.metadata?.['tanstack:subagentChild']).toBeUndefined()
+      expect(message.metadata?.tanstack?.subagent).toBeUndefined()
+    }
+  })
 })
 
 describe('subagent run recorder', () => {

@@ -298,3 +298,112 @@ describe('StreamProcessor subagent parts', () => {
     },
   )
 })
+
+describe('StreamProcessor routed subagent host', () => {
+  const started = (fields: Record<string, unknown> = {}) =>
+    ({
+      type: EventType.SUBAGENT_STARTED,
+      subagentRunId: 'sub-1',
+      name: 'researcher',
+      timestamp: Date.now(),
+      ...fields,
+    }) as StreamChunk
+  const finished = () =>
+    ({
+      type: EventType.SUBAGENT_FINISHED,
+      subagentRunId: 'sub-1',
+      timestamp: Date.now(),
+    }) as StreamChunk
+  const assistants = (processor: StreamProcessor) =>
+    processor
+      .getMessages()
+      .filter((message) => message.role === 'assistant')
+      .map((message) => ({
+        id: message.id,
+        parts: message.parts.map((part) => part.type),
+      }))
+
+  it('names the card message with the parentMessageId of SUBAGENT_STARTED', () => {
+    const processor = new StreamProcessor()
+    processor.processChunk(ev.runStarted())
+    processor.processChunk(started({ parentMessageId: 'assistant:run-1' }))
+    processor.processChunk(finished())
+    processor.processChunk(ev.runFinished())
+    processor.finalizeStream()
+
+    expect(assistants(processor)).toEqual([
+      { id: 'assistant:run-1', parts: ['subagent'] },
+    ])
+  })
+
+  it("lets the parent's answer take over the named card message", () => {
+    const processor = new StreamProcessor()
+    processor.processChunk(ev.runStarted())
+    processor.processChunk(started({ parentMessageId: 'assistant:run-1' }))
+    processor.processChunk(finished())
+    processor.processChunk(ev.textStart('answer'))
+    processor.processChunk(ev.textContent('Done', 'answer'))
+    processor.processChunk(ev.textEnd('answer'))
+    processor.processChunk(ev.runFinished())
+    processor.finalizeStream()
+
+    expect(assistants(processor)).toEqual([
+      { id: 'answer', parts: ['subagent', 'text'] },
+    ])
+  })
+
+  it('puts a child that a tool call started on the message of that call', () => {
+    const processor = new StreamProcessor()
+    processor.processChunk(ev.runStarted())
+    processor.processChunk(ev.stepStarted())
+    processor.processChunk(ev.toolStart('call-1', 'researcher'))
+    processor.processChunk(ev.toolArgs('call-1', '{}'))
+    processor.processChunk(ev.toolEnd('call-1', 'researcher'))
+    processor.processChunk(ev.stepFinished(''))
+    processor.processChunk(started({ parentToolCallId: 'call-1' }))
+    processor.processChunk(finished())
+    processor.processChunk(ev.runFinished())
+    processor.finalizeStream()
+
+    expect(assistants(processor)).toEqual([
+      { id: 'call-1', parts: ['tool-call', 'subagent'] },
+    ])
+  })
+
+  it('does not report a change when a card event changes nothing', () => {
+    const onMessagesChange = vi.fn()
+    const processor = new StreamProcessor({ events: { onMessagesChange } })
+    processor.processChunk(ev.runStarted())
+    processor.processChunk(started())
+    processor.processChunk(finished())
+    onMessagesChange.mockClear()
+
+    processor.processChunk(finished())
+
+    expect(onMessagesChange).not.toHaveBeenCalled()
+  })
+
+  it("keeps a placeholder with only thinking and a child's card open at STEP_FINISHED", () => {
+    const processor = new StreamProcessor()
+    processor.processChunk(ev.runStarted())
+    processor.processChunk(ev.stepStarted())
+    processor.processChunk({
+      type: EventType.REASONING_MESSAGE_CONTENT,
+      messageId: 'r-1',
+      delta: 'Thinking',
+      timestamp: Date.now(),
+    } as StreamChunk)
+    processor.processChunk(started())
+    processor.processChunk(finished())
+    processor.processChunk(ev.stepFinished(''))
+    processor.processChunk(ev.textStart('answer'))
+    processor.processChunk(ev.textContent('Done', 'answer'))
+    processor.processChunk(ev.textEnd('answer'))
+    processor.processChunk(ev.runFinished())
+    processor.finalizeStream()
+
+    expect(assistants(processor)).toEqual([
+      { id: 'answer', parts: ['thinking', 'subagent', 'text'] },
+    ])
+  })
+})
