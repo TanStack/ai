@@ -46,6 +46,23 @@ export function subagentInputOf(metadata: unknown): unknown {
   return metadata.tanstack[SUBAGENT_INPUT_KEY]
 }
 
+/**
+ * Key in `SUBAGENT_STARTED` metadata (`metadata.tanstack`), and so on the
+ * card: the child ran inside the adapter (a harness passes its child run
+ * through), not as a chat() subagent. Its text is not folded into the
+ * parent's model history: the adapter keeps its own.
+ */
+export const ADAPTER_CHILD_KEY = 'adapterChild'
+
+/** The card or `SUBAGENT_STARTED` metadata marks a child of the adapter. */
+export function isAdapterChild(metadata: unknown): boolean {
+  return (
+    isRecord(metadata) &&
+    isRecord(metadata.tanstack) &&
+    metadata.tanstack[ADAPTER_CHILD_KEY] === true
+  )
+}
+
 export function wireSubagentRunId(message: unknown): string | undefined {
   if (!isRecord(message) || 'parts' in message) return undefined
   const id = message.subagentRunId

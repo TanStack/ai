@@ -671,6 +671,82 @@ describe('persisted subagent cards', () => {
   })
 })
 
+describe('persisted cards of agent tool calls', () => {
+  it('puts the cards before the tool results, in start order', async () => {
+    const persistence = memoryPersistence()
+    const writer = (name: string) =>
+      defineAgent({
+        name,
+        description: `Writes as ${name}`,
+        run: async function* () {
+          yield* textMessage(`${name}-note`, `Note of ${name}`)
+        },
+      })
+    const call = (toolCallId: string, name: string) =>
+      [
+        {
+          type: EventType.TOOL_CALL_START,
+          toolCallId,
+          toolCallName: name,
+          parentMessageId: 'calls',
+          timestamp: t,
+        },
+        {
+          type: EventType.TOOL_CALL_ARGS,
+          toolCallId,
+          delta: '{"prompt":"Go"}',
+          timestamp: t,
+        },
+        { type: EventType.TOOL_CALL_END, toolCallId, timestamp: t },
+      ] satisfies Array<StreamChunk>
+    const finish = (finishReason: 'tool_calls' | 'stop') =>
+      ({
+        type: EventType.RUN_FINISHED,
+        runId: 'model',
+        threadId: 'desk',
+        finishReason,
+        timestamp: t,
+      }) satisfies StreamChunk
+    const chunks = await collect(
+      chat({
+        adapter: scriptedAdapter([
+          [
+            ...call('call_a', 'first'),
+            ...call('call_b', 'second'),
+            finish('tool_calls'),
+          ],
+          [finish('stop')],
+        ]),
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: { agents: [writer('first'), writer('second')] },
+      }),
+    )
+    const startOrder = chunks.flatMap((chunk) =>
+      chunk.type === EventType.SUBAGENT_STARTED ? [chunk.name] : [],
+    )
+
+    const calls = (await loadDesk(persistence)).messages.find(
+      (message) => message.id === 'calls',
+    )
+    expect(calls?.parts.map((part) => part.type)).toEqual([
+      'tool-call',
+      'tool-call',
+      'subagent',
+      'subagent',
+      'tool-result',
+      'tool-result',
+    ])
+    expect(
+      calls?.parts.flatMap((part) =>
+        part.type === 'subagent' ? [part.subagent.name] : [],
+      ),
+    ).toEqual(startOrder)
+  })
+})
+
 describe('subagent run recorder', () => {
   it('keeps each thread child text in that thread', async () => {
     const { stores } = memoryPersistence()

@@ -394,7 +394,8 @@ async function childCard(
 /**
  * Put stored subagent cards back on the transcript. A routed child sits on
  * the parent assistant message of its run. A child that a tool call started
- * sits on the message that holds that tool call.
+ * sits on the message that holds that tool call, before the tool results, in
+ * start order, as the live chat shows it.
  */
 export async function attachSubagentCards(
   messages: Array<UIMessage>,
@@ -420,9 +421,12 @@ export async function attachSubagentCards(
 
   const cardsByRun = new Map<string, Array<SubagentPart>>()
   const cardsByToolCall = new Map<string, Array<SubagentPart>>()
+  // Start order: start time, then the order the store lists the children.
+  const startOf = new Map<SubagentPart, [number, number]>()
   for (const runId of parentRunIds) {
     for (const child of await runs.listByParentRun(runId)) {
       const card = await childCard(child, runs, messageStore, pending, 0)
+      startOf.set(card, [child.startedAt, startOf.size])
       const toolCallId = card.subagent.parentToolCallId
       const target = toolCallId === undefined ? cardsByRun : cardsByToolCall
       const key = toolCallId ?? runId
@@ -452,9 +456,15 @@ export async function attachSubagentCards(
     if (hostRunId !== undefined && answerOf.has(hostRunId)) return []
     const runId = hostOf.get(message) ?? hostRunId
     const routed = runId !== undefined ? cardsByRun.get(runId) : undefined
-    const started = message.parts.flatMap((part) =>
-      part.type === 'tool-call' ? (cardsByToolCall.get(part.id) ?? []) : [],
-    )
+    const started = message.parts
+      .flatMap((part) =>
+        part.type === 'tool-call' ? (cardsByToolCall.get(part.id) ?? []) : [],
+      )
+      .sort((a, b) => {
+        const [aTime = 0, aIndex = 0] = startOf.get(a) ?? []
+        const [bTime = 0, bIndex = 0] = startOf.get(b) ?? []
+        return aTime - bTime || aIndex - bIndex
+      })
     if (!routed && started.length === 0) return [message]
     // The host row's text is the children's text, for the model. The cards
     // show it. A handoff answer keeps its own text.
@@ -462,10 +472,18 @@ export async function attachSubagentCards(
       routed && !hostOf.has(message)
         ? message.parts.filter((part) => part.type !== 'text')
         : message.parts
+    // A child starts before its tool call has a result.
+    const firstResult = parts.findIndex((part) => part.type === 'tool-result')
+    const cut = firstResult === -1 ? parts.length : firstResult
     return [
       {
         ...message,
-        parts: [...(routed ?? []), ...parts, ...started],
+        parts: [
+          ...(routed ?? []),
+          ...parts.slice(0, cut),
+          ...started,
+          ...parts.slice(cut),
+        ],
       },
     ]
   })

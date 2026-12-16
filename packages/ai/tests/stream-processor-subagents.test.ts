@@ -370,6 +370,46 @@ describe('StreamProcessor routed subagent host', () => {
     ])
   })
 
+  it('names the run that started a card, or the child that started it', () => {
+    const processor = new StreamProcessor()
+    processor.processChunk(ev.runStarted('run-7'))
+    processor.processChunk(started())
+    processor.processChunk(
+      started({ subagentRunId: 'sub-2', parentSubagentRunId: 'sub-1' }),
+    )
+
+    const card = processor
+      .getMessages()
+      .flatMap((message) => message.parts)
+      .find((part) => part.type === 'subagent')
+    if (card?.type !== 'subagent') throw new Error('expected a card')
+    expect(card.subagent.parentRunId).toBe('run-7')
+    const nested = card.subagent.messages
+      .flatMap((message) => message.parts)
+      .find((part) => part.type === 'subagent')
+    if (nested?.type !== 'subagent') throw new Error('expected a nested card')
+    expect(nested.subagent.parentRunId).toBe('sub-1')
+  })
+
+  it('keeps the cards on the host message when the answer is blank', () => {
+    const processor = new StreamProcessor()
+    processor.processChunk(ev.runStarted())
+    processor.processChunk(started({ parentMessageId: 'assistant:run-1' }))
+    processor.processChunk(finished())
+    processor.processChunk(ev.textStart('answer'))
+    processor.processChunk(ev.textContent(' ', 'answer'))
+    processor.processChunk(ev.textEnd('answer'))
+    processor.processChunk(ev.runFinished())
+    processor.finalizeStream()
+
+    expect(assistants(processor)).toEqual([
+      { id: 'assistant:run-1', parts: ['subagent'] },
+    ])
+    expect(
+      processor.getMessages().find((m) => m.id === 'assistant:run-1')?.metadata,
+    ).toBeUndefined()
+  })
+
   it('does not report a change when a card event changes nothing', () => {
     const onMessagesChange = vi.fn()
     const processor = new StreamProcessor({ events: { onMessagesChange } })

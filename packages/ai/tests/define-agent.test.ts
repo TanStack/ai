@@ -1213,13 +1213,22 @@ describe('chat({ subagents }) routed run lifecycle', () => {
       ],
     })
     let finishes = 0
+    let stored: Array<{ id?: string; content?: unknown }> = []
     const chunks = await collectChunks(
       chat({
         threadId: 'thread-1',
         runId: 'run-1',
         adapter: main.adapter,
         messages: [{ role: 'user', content: 'Go' }],
-        middleware: [{ name: 'count', onFinish: () => void finishes++ }],
+        middleware: [
+          {
+            name: 'count',
+            onFinish: (ctx) => {
+              finishes++
+              stored = [...ctx.messages]
+            },
+          },
+        ],
         subagents: {
           agents: [researcherAgent('Paris')],
           strategy,
@@ -1238,8 +1247,19 @@ describe('chat({ subagents }) routed run lifecycle', () => {
           type === EventType.RUN_FINISHED ||
           type === EventType.RUN_ERROR,
       )
-    return { chunks, lifecycle, finishes, calls: main.calls }
+    return { chunks, lifecycle, finishes, calls: main.calls, stored }
   }
+
+  it.each(['exclusive', 'handoff'] as const)(
+    "a %s run stores the child's text under its name on the host row",
+    async (strategy) => {
+      const { stored } = await routedTurn(strategy)
+
+      expect(stored.find((m) => m.id === 'assistant:run-1')?.content).toBe(
+        'researcher:\nParis',
+      )
+    },
+  )
 
   it.each(['exclusive', 'handoff'] as const)(
     'a %s run sends one RUN_STARTED and one RUN_FINISHED',
@@ -1341,6 +1361,77 @@ describe('chat() with child chunks in the adapter stream', () => {
     expect(
       chunks.filter((chunk) => chunk.type === EventType.RUN_FINISHED),
     ).toHaveLength(1)
+  })
+
+  it("marks the adapter's child on its SUBAGENT_STARTED", async () => {
+    const { chunks } = await run()
+
+    expect(
+      chunks.find((chunk) => chunk.type === EventType.SUBAGENT_STARTED),
+    ).toMatchObject({ metadata: { tanstack: { adapterChild: true } } })
+  })
+
+  it('keeps a child out of the native outputSchema answer', async () => {
+    const childRun: Array<StreamChunk> = [
+      {
+        type: EventType.SUBAGENT_STARTED,
+        subagentRunId: 'sa-1',
+        name: 'helper',
+        timestamp: Date.now(),
+      } as StreamChunk,
+      tagged(ev.runStarted('sa-run')),
+      tagged(ev.textStart('sa-msg')),
+      tagged(ev.textContent('Child says hi.', 'sa-msg')),
+      tagged(ev.textEnd('sa-msg')),
+      tagged(ev.runFinished('stop', 'sa-run')),
+      {
+        type: EventType.SUBAGENT_FINISHED,
+        subagentRunId: 'sa-1',
+        timestamp: Date.now(),
+      } as StreamChunk,
+    ]
+    const raw = '{"a":1}'
+    const { adapter } = createMockAdapter({
+      iterations: [],
+      structuredOutputStream: () =>
+        (async function* () {
+          yield ev.runStarted('structured')
+          yield* childRun
+          yield ev.textStart('json')
+          yield ev.textContent(raw, 'json')
+          yield ev.textEnd('json')
+          yield {
+            type: EventType.CUSTOM,
+            name: 'structured-output.complete',
+            value: { object: { a: 1 }, raw },
+            timestamp: Date.now(),
+          } as StreamChunk
+          yield ev.runFinished('stop', 'structured')
+        })(),
+    })
+    let stored: Array<unknown> = []
+    const chunks = await collectChunks(
+      chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Go' }],
+        outputSchema: { type: 'object' },
+        stream: true,
+        middleware: [
+          {
+            name: 'store',
+            onFinish: (ctx) => void (stored = [...ctx.messages]),
+          },
+        ],
+      }) as AsyncIterable<StreamChunk>,
+    )
+
+    expect(chunks.filter((c) => c.type === EventType.RUN_ERROR)).toEqual([])
+    expect(
+      chunks.filter((c) => c.type === EventType.RUN_FINISHED),
+    ).toHaveLength(1)
+    expect(JSON.stringify(stored)).not.toContain('Child says hi.')
+    expect(JSON.stringify(stored)).not.toContain('sa-msg')
   })
 
   it("keeps the child's text out of the parent's stored message", async () => {

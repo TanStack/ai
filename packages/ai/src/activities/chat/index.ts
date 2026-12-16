@@ -49,7 +49,10 @@ import {
   tanstackMetadata,
   withTanstackMetadata,
 } from '../../utilities/merge-metadata'
-import { subagentHostMessageId } from '../../utilities/subagent-wire'
+import {
+  ADAPTER_CHILD_KEY,
+  subagentHostMessageId,
+} from '../../utilities/subagent-wire'
 import { withDurabilityBatchHint } from '../../utilities/durability-batch'
 import { normalizeStreamChunk } from '../../utilities/normalize-stream-chunk'
 import { isRedactedThinkingId } from '../../utilities/reasoning-encrypted-value'
@@ -2414,7 +2417,9 @@ class TextEngine<
         this.adapter.chatStream(streamOptions),
       ),
     )) {
-      const raw = this.withCallMetadata(adapterChunk, this.currentCallMetadata)
+      const raw = markAdapterChild(
+        this.withCallMetadata(adapterChunk, this.currentCallMetadata),
+      )
       // An abandoned retry still sends its start and its rate-limit error.
       if (this.isCancelled() && !this.retryAbandoned) {
         break
@@ -2594,12 +2599,9 @@ class TextEngine<
         })
       },
       async *finished(chunk: AdapterYieldChunk) {
-        // A harness passes its child runs through: their RUN_FINISHED does
-        // not end this call.
-        const endsCall =
-          chunk.type === EventType.RUN_FINISHED && !isSubagentChunk(chunk)
-        // One model call has one RUN_FINISHED of its own.
-        if (!open || !endsCall) return
+        // One model call has one RUN_FINISHED of its own. A child run's
+        // RUN_FINISHED never gets here: the call drops it.
+        if (!open || chunk.type !== EventType.RUN_FINISHED) return
         yield* engine.pipeThroughMiddleware({
           type: EventType.STEP_FINISHED,
           stepName,
@@ -2840,9 +2842,7 @@ class TextEngine<
   private adoptUnnamedIdentity(messageId: string): void {
     if (this.streamIdentityCaptured || this.hasAdoptedIdentity) return
     this.hasAdoptedIdentity = true
-    const id = freeMessageId(messageId, (taken) =>
-      this.messages.some((message) => message.id === taken),
-    )
+    const id = freeMessageId(messageId, this.messages)
     this.currentMessageId = id
     this.middlewareCtx.currentMessageId = id
   }
@@ -5567,7 +5567,18 @@ class TextEngine<
         continue
       }
 
-      if (isAdapterStep(raw)) continue
+      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      // A child's chunks go to its card, never into the structured answer:
+      // they pass through, and nothing here reads them.
+      if (isSubagentChunk(raw)) {
+        const childChunks = await this.middlewareRunner.runOnChunk(
+          this.middlewareCtx,
+          markAdapterChild(raw),
+        )
+        if (this.finalStructuredOutput.yieldChunks)
+          for (const spec of this.emitPublicChunks(childChunks)) yield spec
+        continue
+      }
       {
         const chunk = this.withCallMetadata(raw, this.structuredCallMetadata)
         // Detect adapter-emitted structured-output.start so we don't duplicate
@@ -7583,7 +7594,6 @@ async function* runRoutedSubagents(
       return index === -1 ? undefined : earlier.splice(index, 1)[0]
     }
     const sink = createSubagentSink()
-    const stepTexts: Array<string> = []
     // Each child's text under its name, as the recorder writes the host row.
     const namedTexts: Array<string> = []
     let stepMessages = turnMessages
@@ -7659,7 +7669,6 @@ async function* runRoutedSubagents(
         if (named) namedTexts.push(`${name}:\n${named}`)
       }
       if (text) {
-        stepTexts.push(text)
         stepMessages = [...stepMessages, { role: 'assistant', content: text }]
       }
     }
@@ -7734,7 +7743,6 @@ async function* runRoutedSubagents(
 
     const strategy = bag.strategy ?? 'exclusive'
     if (strategy === 'handoff') {
-      const childText = stepTexts.join('\n\n')
       // The children are done. Commit only their answers and keep the parent
       // run open so main can commit or interrupt the rest.
       await subagentPersistence?.finish({
@@ -7752,7 +7760,10 @@ async function* runRoutedSubagents(
             runId,
             subagents: undefined,
             ...(turn && { resume: turn.rest }),
-            messages: [...turnMessages, hostRow(runId, childText)],
+            messages: [
+              ...turnMessages,
+              hostRow(runId, namedTexts.join('\n\n')),
+            ],
           },
           engineRef,
         ),
@@ -7773,9 +7784,7 @@ async function* runRoutedSubagents(
       runChatEngine(
         {
           ...options,
-          threadId,
           runId,
-          subagents: undefined,
           resume: undefined,
           // A resume keeps the host row of the run that started the children.
           messages: [
@@ -8160,6 +8169,16 @@ function isSubagentChunk(chunk: object): boolean {
  * child through). As for a native subagent, the SUBAGENT_* events carry it to
  * the parent, so it never reads as this run's start or finish.
  */
+/**
+ * A child that starts in the adapter's own stream: its card says so, so the
+ * parent's model history does not take its text.
+ */
+function markAdapterChild(chunk: AdapterYieldChunk): AdapterYieldChunk {
+  return chunk.type === EventType.SUBAGENT_STARTED
+    ? withTanstackMetadata(chunk, { [ADAPTER_CHILD_KEY]: true })
+    : chunk
+}
+
 function isChildRunEvent(chunk: AdapterYieldChunk): boolean {
   const isRunScoped =
     chunk.type === EventType.RUN_STARTED ||

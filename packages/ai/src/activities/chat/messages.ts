@@ -29,6 +29,7 @@ import {
 import type { BlockOrderEntry } from '../../utilities/block-order'
 import {
   splitSubagentWire,
+  isAdapterChild,
   subagentWireText,
 } from '../../utilities/subagent-wire'
 import type { Message as AGUIMessage } from '@ag-ui/core'
@@ -177,7 +178,10 @@ function historyTextFromParts(parts: ReadonlyArray<MessagePart>): string {
       part.raw !== ''
     ) {
       blocks.push(part.raw)
-    } else if (part.type === 'subagent') {
+    } else if (
+      part.type === 'subagent' &&
+      !isAdapterChild(part.subagent.metadata)
+    ) {
       const nested = subagentHistoryText(part)
       if (nested !== '') blocks.push(nested)
     }
@@ -218,7 +222,12 @@ export function convertMessagesToModelMessages(
   // result instead.
   const blocks = new Map<string | undefined, Array<string>>()
   for (const group of groups) {
-    if (group.info.parentToolCallId !== undefined) continue
+    // A child of the adapter stays out: the adapter keeps its own history.
+    if (
+      group.info.parentToolCallId !== undefined ||
+      isAdapterChild(group.info.metadata)
+    )
+      continue
     const text = subagentWireText(group.messages)
     if (text === '') continue
     // A `continues` row was joined into the row before it, so it is no host.
@@ -959,8 +968,11 @@ function buildAssistantMessages(uiMessage: UIMessage): Array<ModelMessage> {
 
       case 'subagent': {
         // A child that a tool call started reports through the tool result.
+        // A child of the adapter stays a card: the adapter keeps its own
+        // history.
         const block =
-          part.subagent.parentToolCallId === undefined
+          part.subagent.parentToolCallId === undefined &&
+          !isAdapterChild(part.subagent.metadata)
             ? subagentHistoryText(part)
             : ''
         if (block !== '') {
@@ -1646,18 +1658,17 @@ export function normalizeToUIMessage(
  */
 export function freeMessageId(
   firstId: string,
-  isTaken: (id: string) => boolean,
+  messages: ReadonlyArray<{ id?: string }>,
 ): string {
   const base = isRedactedThinkingId(firstId)
     ? firstId.slice(REDACTED_THINKING_ID_PREFIX.length)
     : firstId
+  const taken = new Set(messages.map((message) => message.id))
+  // Of the first `taken.size + 1` names, one is free: the loop ends there.
   let id = base
-  for (let n = 2; n <= MAX_ID_NUMBER && isTaken(id); n++) id = `${base}-${n}`
+  for (let n = 2; n <= taken.size + 1 && taken.has(id); n++) id = `${base}-${n}`
   return id
 }
-
-/** ponytail: a chat never holds this many messages named after one id. */
-const MAX_ID_NUMBER = 1000
 
 /**
  * Generate a unique message ID

@@ -2,23 +2,24 @@
  * This oracle owns the promise that a chat with native subagents reloads as
  * the user saw it live: `reconstructChat` over the thread that
  * `withPersistence` stored gives the same messages, ids and subagent cards
- * that `StreamProcessor` built from the stream. It owns the card restore in
- * `subagent-runs.ts` and the thread rebuild in `reconstruct.ts`.
+ * that `StreamProcessor` built from the stream. It owns the card restore,
+ * `attachSubagentCards` in `subagent-runs.ts`.
  *
  * ```ts
  * chat({ subagents: { agents, router, strategy: 'exclusive' } })
  * reconstructChat(persistence, request)    // → the live chat: one host message 'assistant:<runId>' with the cards
  * chat({ subagents: { agents, router, strategy: 'handoff' } })
  * reconstructChat(persistence, request)    // → the live chat: one message, the cards on the parent's answer
- * the public stream                        // → one RUN_STARTED first, one final RUN_FINISHED
- * middleware onFinish                       // → runs once, also after a routed subagent run
+ * chat({ subagents: { agents } })           // the model calls the agent tools
+ * reconstructChat(persistence, request)    // → the live chat: the cards on the call's message, before the results
  * ```
  *
  * Why does a handoff show one message, not two? The parent run streams the
  * child's card first, then the main model's answer. Live, the answer takes
  * over the card's host message. The stored thread keeps a host row for the
  * main model to read the child's text; the reload must still show the one
- * message the user saw.
+ * message the user saw. A blank answer takes nothing over: the cards stay on
+ * the host row.
  *
  * Three parts make the promise hard. The live chat is built by
  * `StreamProcessor` from the stream, child events tagged with their
@@ -28,14 +29,14 @@
  * and puts them on the parent's messages.
  *
  * Reload equals live: for every chat() run with native subagents (one or two
- * children, routed or handed off to main, a child that thinks or calls a
- * tool, a child that routes to a grandchild), `reconstructChat` equals the
- * live chat, leaving out `createdAt` (decision by Alem Tuzlak, GitHub
- * AlemTuzlak, 2026-12-16, SL1). A handoff is one message with the cards on
- * the parent's answer; a routed run's host message has the id chat() sends,
- * live and stored; the parent's `onFinish` middleware runs after a subagent
- * run (decisions, 2026-12-16). The public stream has one RUN_STARTED, first,
- * and one final RUN_FINISHED (SL3, 2026-12-16).
+ * children, routed, handed off to main or started by agent tool calls, a
+ * child that thinks or calls a tool, a child that routes to a grandchild),
+ * `reconstructChat` equals the live chat, leaving out `createdAt` (decision
+ * by Alem Tuzlak, GitHub AlemTuzlak, 2026-12-16, SL1). A handoff is one
+ * message with the cards on the parent's answer, or on the host row when the
+ * answer is blank; a routed run's host message has the id chat() sends, live
+ * and stored; a card started by a tool call sits on the call's message,
+ * before the tool results, in start order (decisions, 2026-12-16).
  *
  * The model reads the plan: the children's names give the cards, the
  * strategy gives the host message and its id. Reload equality is a relation
@@ -45,12 +46,10 @@
  *
  * Limits: one run per thread; no interrupts, resumes or failing children;
  * children answer with text after an optional thinking block or one tool
- * call; no children that the model starts with agent tool calls. The
- * comparison leaves out the reload's documented run data
+ * call. The comparison leaves out the reload's documented run data
  * (`metadata.tanstack.run`, and `metadata.tanstack.runId` on a routed host
- * row) and a card's `parentRunId`, which the live stream does not carry
- * (open question). The run and onFinish laws watch chat() in `@tanstack/ai`,
- * which this package cannot own.
+ * row; decision, 2026-12-16). The run lifecycle and onFinish laws of these
+ * runs live in the packages/ai reload oracle, which owns chat().
  */
 import fc from 'fast-check'
 import { vi } from 'vitest'
@@ -78,7 +77,8 @@ interface Child {
   text: string
 }
 interface History {
-  strategy: 'exclusive' | 'handoff'
+  /** Routed alone, routed then main, or started by the model's tool calls. */
+  strategy: 'exclusive' | 'handoff' | 'tool'
   children: Array<Child>
   /** The first child routes to a grandchild instead of answering. */
   nested: boolean
@@ -93,7 +93,11 @@ const child: fc.Arbitrary<Child> = fc.record({
   text: words,
 })
 const history: fc.Arbitrary<History> = fc.record({
-  strategy: fc.constantFrom('exclusive' as const, 'handoff' as const),
+  strategy: fc.constantFrom(
+    'exclusive' as const,
+    'handoff' as const,
+    'tool' as const,
+  ),
   children: fc.array(child, { minLength: 1, maxLength: 2 }),
   nested: fc.boolean(),
   mainText: words,
@@ -106,6 +110,7 @@ const STATES = [
   'nested grandchild',
   'child thinks',
   'child calls a tool',
+  'agent tool call',
 ] as const
 
 function reachedStates(plan: History): Array<string> {
@@ -116,6 +121,7 @@ function reachedStates(plan: History): Array<string> {
   if (plan.nested) states.push(STATES[3])
   if (plan.children.some((c) => c.thinks)) states.push(STATES[4])
   if (plan.children.some((c) => c.callsTool)) states.push(STATES[5])
+  if (plan.strategy === 'tool') states.push(STATES[6])
   return states
 }
 
@@ -164,6 +170,16 @@ const constructed = [
     }),
   },
   {
+    name: 'two agent tool calls start a thinking child and a nested one',
+    enters: [STATES[6], STATES[2], STATES[3], STATES[4]],
+    build: (g: History): History => ({
+      ...g,
+      strategy: 'tool',
+      children: [answer, { ...answer, thinks: true }],
+      nested: true,
+    }),
+  },
+  {
     name: 'a nested child hands off to main',
     enters: [STATES[0], STATES[3]],
     build: (g: History): History => ({
@@ -189,11 +205,25 @@ interface Expected {
 
 function model(plan: History): Expected {
   const cards = plan.children.map((_, i) => childName(i))
+  const host = { id: `assistant:${RUN_ID}`, cards }
+  const blank = plan.mainText.trim() === ''
   // A routed run shows its cards on the host message chat() names. A
-  // handoff shows them on the parent's answer.
-  return plan.strategy === 'exclusive'
-    ? { assistants: [{ id: `assistant:${RUN_ID}`, cards }] }
-    : { assistants: [{ id: 'main-answer', cards, text: plan.mainText }] }
+  // handoff shows them on the parent's answer, unless that answer is blank.
+  // Agent tool calls put the cards on the call's message; a blank answer
+  // after them is no message.
+  if (plan.strategy === 'exclusive') return { assistants: [host] }
+  if (plan.strategy === 'handoff')
+    return {
+      assistants: [
+        blank ? host : { id: 'main-answer', cards, text: plan.mainText },
+      ],
+    }
+  return {
+    assistants: [
+      { id: 'main-calls', cards },
+      ...(blank ? [] : [{ id: 'main-answer', cards: [], text: plan.mainText }]),
+    ],
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -326,6 +356,26 @@ function childAgent(name: string, spec: Child): DefinedAgent {
   })
 }
 
+/** The model calls each agent tool, in one message. */
+function agentCalls(agents: Array<DefinedAgent>): Array<StreamChunk> {
+  return agents.flatMap((agent, i) => [
+    {
+      ...at,
+      type: EventType.TOOL_CALL_START,
+      toolCallId: `call-${i}`,
+      toolCallName: agent.name,
+      parentMessageId: 'main-calls',
+    },
+    {
+      ...at,
+      type: EventType.TOOL_CALL_ARGS,
+      toolCallId: `call-${i}`,
+      delta: JSON.stringify({ prompt: 'Go' }),
+    },
+    { ...at, type: EventType.TOOL_CALL_END, toolCallId: `call-${i}` },
+  ])
+}
+
 /** A child that routes to its own grandchild. */
 function routingAgent(name: string): DefinedAgent {
   const grand = childAgent(`${name}-grand`, answer)
@@ -349,17 +399,6 @@ function routingAgent(name: string): DefinedAgent {
 const data = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 const errorText = (error: unknown) =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-
-/** A public event as the lifecycle law reads it; a child's events are its own. */
-function lifecycleEvent(chunk: StreamChunk): string | undefined {
-  if ('subagentRunId' in chunk && chunk.subagentRunId !== undefined)
-    return undefined
-  return chunk.type === EventType.RUN_STARTED ||
-    chunk.type === EventType.RUN_FINISHED ||
-    chunk.type === EventType.RUN_ERROR
-    ? chunk.type
-    : undefined
-}
 
 async function driver(
   plan: History,
@@ -390,32 +429,33 @@ async function runAndReload(
       ? routingAgent(childName(i))
       : childAgent(childName(i), spec),
   )
+  const answers = [
+    modelCall(RUN_ID, text('main-answer', plan.mainText), 'stop'),
+  ]
   const main = scripted(
-    plan.strategy === 'handoff'
-      ? [modelCall(RUN_ID, text('main-answer', plan.mainText), 'stop')]
-      : [],
+    plan.strategy === 'exclusive'
+      ? []
+      : plan.strategy === 'handoff'
+        ? answers
+        : [modelCall(RUN_ID, agentCalls(agents), 'tool_calls'), ...answers],
   )
-  const lifecycle: Array<string> = []
   const runErrors: Array<string> = []
-  let finishes = 0
   try {
     for await (const chunk of chat({
       adapter: main,
       threadId: 'desk',
       runId: RUN_ID,
       messages: [{ id: 'u1', role: 'user', content: 'Go' }],
-      middleware: [
-        withPersistence(persistence),
-        { name: 'count-finish', onFinish: () => void finishes++ },
-      ],
-      subagents: {
-        agents,
-        router: () => agents.map((agent) => agent.name),
-        strategy: plan.strategy,
-      },
+      middleware: [withPersistence(persistence)],
+      subagents:
+        plan.strategy === 'tool'
+          ? { agents }
+          : {
+              agents,
+              router: () => agents.map((agent) => agent.name),
+              strategy: plan.strategy,
+            },
     })) {
-      const event = lifecycleEvent(chunk)
-      if (event !== undefined) lifecycle.push(event)
       if (chunk.type === EventType.RUN_ERROR) runErrors.push(chunk.message)
       processor.processChunk(chunk)
     }
@@ -424,8 +464,6 @@ async function runAndReload(
     runErrors.push(errorText(error))
   }
   observe('run errors', runErrors)
-  observe('stream lifecycle', lifecycle)
-  observe('finishes', finishes)
   observe('live chat', data(processor.getMessages()))
   try {
     const response = await reconstructChat(
@@ -452,7 +490,6 @@ type Chat = Array<{
     subagent?: {
       name?: string
       status?: string
-      parentRunId?: string
       messages?: unknown
     }
   }>
@@ -488,17 +525,18 @@ function withoutTimes(value: unknown): unknown {
 
 /**
  * The chat as both sides must show it. The reload alone has the documented
- * run data of a stored message (`metadata.tanstack.run`, the run timings,
- * and `metadata.tanstack.runId` of a routed run's host row), and the
- * `parentRunId` of a card, which the live stream does not carry (open
- * question to the maintainer).
+ * run data of a stored message: `metadata.tanstack.run`, the run timings,
+ * and `metadata.tanstack.runId` of a routed run's host row.
  */
 function comparable(value: unknown): unknown {
   return withoutReloadData(withoutTimes(value) as Chat)
 }
 
 function withoutReloadData(messages: Chat): Chat {
+  // A broken reload (a message that is no message) stays as it is: the
+  // comparison then reports it.
   return messages.map((message) => {
+    if (!Array.isArray(message?.parts)) return message
     const { metadata, ...rest } = message as Chat[number] & {
       metadata?: { tanstack?: Record<string, unknown> }
     }
@@ -513,7 +551,7 @@ function withoutReloadData(messages: Chat): Chat {
       ...(Object.keys(kept).length > 0 && { metadata: kept }),
       parts: message.parts.map((part) => {
         if (part.type !== 'subagent' || !part.subagent) return part
-        const { parentRunId: _parent, ...card } = part.subagent
+        const card = part.subagent
         return {
           ...part,
           subagent: {
@@ -529,7 +567,7 @@ function withoutReloadData(messages: Chat): Chat {
 /** The assistant messages: id, card names, and the text after the cards. */
 function shapeOf(messages: Chat) {
   return messages
-    .filter((m) => m.role === 'assistant')
+    .filter((m) => m?.role === 'assistant' && Array.isArray(m.parts))
     .map((m) => {
       const texts = m.parts.flatMap((p) =>
         p.type === 'text' ? [String(p.content)] : [],
@@ -546,8 +584,6 @@ function shapeOf(messages: Chat) {
 
 const RELOAD_EQUALS_LIVE = 'reload equals live with subagents'
 const ONE_HOST = 'one host message with the cards'
-const ONE_RUN = 'one run per stream'
-const FINISH = 'onFinish runs after a subagent run'
 
 const shared = {
   histories: {
@@ -568,15 +604,13 @@ oracleProperty<History, Expected>({
     statement:
       'For every chat() run with native subagents, reconstructChat over the stored thread equals the chat StreamProcessor built live: messages, ids and subagent cards, leaving out createdAt.',
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16 (SL1): reconstructChat over the stored thread equals the live chat for native subagents, routed or handoff, possibly nested: messages, ids, cards.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16 (SL1): reconstructChat over the stored thread equals the live chat for native subagents, routed or handoff, possibly nested: messages, ids, cards; widened to children started by agent tool calls, whose cards sit where live shows them (before the tool results, in start order); live cards carry parentRunId too.',
     limits:
-      "One run per thread; no interrupts, resumes or failing children. Left out: createdAt (two clocks), the reload's documented run data (metadata.tanstack.run and the host row's metadata.tanstack.runId), and a card's parentRunId, which only the reload has (open question).",
+      "One run per thread; no interrupts, resumes or failing children. Left out: createdAt (two clocks) and the reload's documented run data (metadata.tanstack.run and the host row's metadata.tanstack.runId; decision, 2026-12-16).",
   },
-  owns: [
-    'src/subagent-runs.ts#attachSubagentCards',
-    'src/subagent-runs.ts#createSubagentRunRecorder',
-    'src/reconstruct.ts#reconstructChat',
-  ],
+  // The card restore. The recorder and the rest of reconstructChat (pages,
+  // interrupts, run timings) serve promises these histories do not reach.
+  owns: ['src/subagent-runs.ts#attachSubagentCards'],
   ...shared,
   check: (_plan, observations) => {
     const failed = setupFailure(observations, RELOAD_EQUALS_LIVE)
@@ -623,23 +657,29 @@ oracleProperty<History, Expected>({
   id: 'subagent-reload/one-host',
   law: {
     statement:
-      "For every chat() run with native subagents, the live chat and the reload show one assistant message with the children's cards: a routed run's host message has the id chat() sends, and a handoff puts the cards on the parent's answer.",
+      "For every chat() run with native subagents, the live chat and the reload show the children's cards on one assistant message: a routed run's host message has the id chat() sends, a handoff puts the cards on the parent's answer, or keeps them on the host row when that answer is blank, and agent tool calls put them on the message of the calls.",
     authority:
-      "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: subagent A (handoff to main) is ONE message, the card on the parent's answer, as live shows; subagent B (routed) uses the same host id live and stored, the one chat() sends.",
+      "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: subagent A (handoff to main) is ONE message, the card on the parent's answer, as live shows; subagent B (routed) uses the same host id live and stored, the one chat() sends; a blank handoff answer leaves the cards on the host row assistant:<runId>; a card started by a tool call sits on the call's message.",
     limits: 'Same runs as reload equals live with subagents.',
   },
   owns: ['src/subagent-runs.ts#attachSubagentCards'],
   ...shared,
-  check: (_plan, observations, expected) => {
+  check: (plan, observations, expected) => {
     const failed = setupFailure(observations, ONE_HOST)
     if (failed) return failed
+    // Children that tool calls start run at once: their start order is not
+    // the plan's. Reload equals live compares the order itself.
+    const inOrder = (shape: Expected['assistants']) =>
+      plan.strategy === 'tool'
+        ? shape.map((m) => ({ ...m, cards: [...m.cards].sort() }))
+        : shape
     for (const checkpoint of ['live chat', 'restored chat']) {
       const messages = seen(observations, checkpoint)?.value as Chat | undefined
       const verdict = differs(
         checkpoint,
         ONE_HOST,
-        shapeOf(messages ?? []),
-        expected.assistants,
+        inOrder(shapeOf(messages ?? [])),
+        inOrder(expected.assistants),
         'the assistant messages are not the one host message with the cards',
       )
       if (verdict) return verdict
@@ -662,84 +702,6 @@ oracleProperty<History, Expected>({
                 ],
               }
             : o,
-        ),
-    },
-  ],
-})
-
-oracleProperty<History, Expected>({
-  id: 'subagent-reload/one-run',
-  law: {
-    statement:
-      'For every chat() run with native subagents, the public stream starts with its one RUN_STARTED and ends with its one RUN_FINISHED; the children report through their SUBAGENT_* events.',
-    authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16 (SL3): model-call-steps widened to subagent runs: one RUN_STARTED and one final RUN_FINISHED per run; the stream must not send a second RUN_STARTED without a RUN_FINISHED between.',
-    limits: 'Same runs as reload equals live with subagents.',
-  },
-  // chat() in @tanstack/ai sends the stream. This package cannot own that
-  // code, so the law owns nothing here.
-  ...shared,
-  check: (_plan, observations) => {
-    const failed = setupFailure(observations, ONE_RUN)
-    if (failed) return failed
-    return (
-      differs(
-        'stream lifecycle',
-        ONE_RUN,
-        seen(observations, 'stream lifecycle')?.value,
-        ['RUN_STARTED', 'RUN_FINISHED'],
-        'the stream does not have exactly one run',
-      ) ?? pass
-    )
-  },
-  calibrations: [
-    {
-      name: 'the handoff starts the run again',
-      law: ONE_RUN,
-      history: { constructed: 'two children hand off to main' },
-      corrupt: (trace) =>
-        trace.map((o) =>
-          o.checkpoint === 'stream lifecycle'
-            ? { ...o, value: ['RUN_STARTED', 'RUN_STARTED', 'RUN_FINISHED'] }
-            : o,
-        ),
-    },
-  ],
-})
-
-oracleProperty<History, Expected>({
-  id: 'subagent-reload/on-finish',
-  law: {
-    statement:
-      "For every chat() run with native subagents, the parent's onFinish middleware runs once.",
-    authority:
-      "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: the parent's onFinish middleware always runs after a subagent run.",
-    limits: 'Same runs as reload equals live with subagents.',
-  },
-  // chat() in @tanstack/ai runs the middleware. This package cannot own that
-  // code, so the law owns nothing here.
-  ...shared,
-  check: (_plan, observations) => {
-    const failed = setupFailure(observations, FINISH)
-    if (failed) return failed
-    return (
-      differs(
-        'finishes',
-        FINISH,
-        seen(observations, 'finishes')?.value,
-        1,
-        "the parent's onFinish did not run once",
-      ) ?? pass
-    )
-  },
-  calibrations: [
-    {
-      name: 'onFinish never runs',
-      law: FINISH,
-      history: { constructed: 'two children hand off to main' },
-      corrupt: (trace) =>
-        trace.map((o) =>
-          o.checkpoint === 'finishes' ? { ...o, value: 0 } : o,
         ),
     },
   ],

@@ -279,6 +279,11 @@ export class StreamProcessor {
 
   // Run tracking (for concurrent run safety)
   private readonly activeRuns = new Set<string>()
+  /**
+   * A routed run's card message: its current id, and the host id chat()
+   * named it with. The parent's answer can take the message over.
+   */
+  private readonly cardHostIds = new Map<string, string>()
   // The messages each model call (run) wrote to, so its terminal event tags
   // only them. Messages written with no known run wait in the unassigned set.
   private readonly callMessageIds = new Map<string, Set<string>>()
@@ -1356,13 +1361,11 @@ export class StreamProcessor {
     }
 
     // Auto-create an assistant message (content before TEXT_MESSAGE_START)
-    const isTaken = (taken: string) =>
-      this.messages.some((message) => message.id === taken)
     const id =
       preferredId ||
       (namingId === undefined
         ? generateMessageId()
-        : freeMessageId(namingId, isTaken))
+        : freeMessageId(namingId, this.messages))
     const assistantMessage: UIMessage = {
       id,
       role: 'assistant',
@@ -1578,6 +1581,16 @@ export class StreamProcessor {
       caller?.id ??
       this.ensureAssistantMessage(undefined, true, chunk.parentMessageId)
         .messageId
+    if (!caller && chunk.parentMessageId !== undefined)
+      this.cardHostIds.set(
+        messageId,
+        this.cardHostIds.get(messageId) ?? messageId,
+      )
+    // The run that started the child: the child that started it, or this
+    // stream's run.
+    const parentRunId =
+      chunk.parentSubagentRunId ??
+      (this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined)
     const part: SubagentPart = {
       type: 'subagent',
       subagent: {
@@ -1587,6 +1600,7 @@ export class StreamProcessor {
           description: chunk.description,
         }),
         status: 'running',
+        ...(parentRunId !== undefined && { parentRunId }),
         ...(chunk.parentSubagentRunId !== undefined && {
           parentSubagentRunId: chunk.parentSubagentRunId,
         }),
@@ -1734,6 +1748,11 @@ export class StreamProcessor {
    * `fromId` were added to it.
    */
   private renameMessage(fromId: string, toId: string, partOffset = 0): void {
+    const hostId = this.cardHostIds.get(fromId)
+    if (hostId !== undefined) {
+      this.cardHostIds.delete(fromId)
+      this.cardHostIds.set(toId, hostId)
+    }
     // Update the message's ID in the messages array
     this.messages = this.messages.map((msg) =>
       msg.id === fromId ? { ...msg, id: toId } : msg,
@@ -3805,6 +3824,8 @@ export class StreamProcessor {
 
     this.activeMessageIds.clear()
 
+    if (!this.hasError) this.restoreBlankCardHosts()
+
     // Remove whitespace-only assistant messages (handles models like Gemini
     // that sometimes return just "\n" during auto-continuation). A blank
     // agent answer before a structured output is not the last one.
@@ -3826,6 +3847,37 @@ export class StreamProcessor {
       this.streamEndEmitted = true
       this.events.onStreamEnd?.(lastShown)
     }
+  }
+
+  /**
+   * A blank answer takes no card message over: a message that the parent's
+   * answer renamed, but that holds only cards and blank text, gets its host
+   * id back and loses the blank answer's text and call metadata, as the
+   * stored host row shows it.
+   */
+  private restoreBlankCardHosts(): void {
+    for (const [id, hostId] of [...this.cardHostIds]) {
+      const message = this.messages.find((m) => m.id === id)
+      const isBlankAnswer =
+        id !== hostId &&
+        message?.parts.every(
+          (part) =>
+            part.type === 'subagent' ||
+            (part.type === 'text' && part.content.trim() === ''),
+        ) === true
+      if (!isBlankAnswer) continue
+      this.renameMessage(id, hostId)
+      this.messages = this.messages.map((m) => {
+        if (m.id !== hostId) return m
+        const { metadata: _answerCall, ...host } = m
+        return {
+          ...host,
+          parts: m.parts.filter((part) => part.type === 'subagent'),
+        }
+      })
+      this.emitMessagesChange()
+    }
+    this.cardHostIds.clear()
   }
 
   /**
@@ -3936,6 +3988,7 @@ export class StreamProcessor {
     this.unassignedCallMessageIds.clear()
     this.activeMessageIds.clear()
     this.activeRuns.clear()
+    this.cardHostIds.clear()
     this.toolCallToMessage.clear()
     this.structuredMessageIds.clear()
     this.structuredOutputUpdateBatches.clear()
