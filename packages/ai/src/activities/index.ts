@@ -409,6 +409,7 @@ export {
   createAudioConverter,
   pickAudioFormat,
   type TranscriptionSession,
+  type TranscriptionSessionHandlers,
   type TranscriptionSessionOptions,
   type LiveTranscriptionProviderOptions,
   type LiveAudioEncoding,

@@ -162,6 +162,34 @@ The session yields four kinds of event:
 | `turn-end` | The provider thinks the speaker finished their turn.                          |
 | `error`    | A provider or connection error. The session can end after it.                 |
 
+## Use callbacks instead of a loop
+
+Call `session.on()` with an event type to get each event of that type. It returns a function that removes the handler. The `end` handler runs once, when the session ends:
+
+```typescript
+import { transcriptionSession } from '@tanstack/ai'
+import { deepgramLiveTranscription } from '@tanstack/ai-deepgram'
+
+export async function captions(audio: AsyncIterable<string>) {
+  const session = await transcriptionSession({
+    adapter: deepgramLiveTranscription('nova-3'),
+    audio: { encoding: 'mulaw', sampleRate: 8000 },
+  })
+  session.on('interim', (event) => console.log('...', event.text))
+  const stop = session.on('final', (event) => console.log(event.text))
+  session.on('error', (event) => console.error(event.error))
+  session.on('end', () => {
+    stop()
+    console.log('Session ended')
+  })
+
+  for await (const chunk of audio) session.send(chunk)
+  await session.close()
+}
+```
+
+You can use `on()` and a `for await` loop on the same session. Start the loop first: while only `on()` handlers listen, the session does not keep events for a loop that starts later.
+
 ## Pick a provider
 
 Swap the adapter to change provider. The rest of the code stays the same. Cloudflare is the exception: it needs the `env.AI` binding, so it runs inside a Worker.

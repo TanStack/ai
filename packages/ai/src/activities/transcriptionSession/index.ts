@@ -54,8 +54,19 @@ export interface TranscriptionSessionOptions<
 }
 
 /**
- * An open live transcription session. Iterate it for events. The iteration
- * ends after `close()` flushes the last text, or when the provider disconnects.
+ * The handler for each event name of `session.on()`. `end` fires once, when
+ * the session ends.
+ */
+export type TranscriptionSessionHandlers = {
+  [T in LiveTranscriptionEvent['type']]: (
+    event: Extract<LiveTranscriptionEvent, { type: T }>,
+  ) => void
+} & { end: () => void }
+
+/**
+ * An open live transcription session. Iterate it for events, or subscribe
+ * with `on()`. The session ends after `close()` flushes the last text, or
+ * when the provider disconnects.
  */
 export interface TranscriptionSession extends AsyncIterable<LiveTranscriptionEvent> {
   /**
@@ -66,6 +77,15 @@ export interface TranscriptionSession extends AsyncIterable<LiveTranscriptionEve
   send: (audio: string | Uint8Array | ArrayBuffer) => void
   /** Flush the last text and close the session. */
   close: () => Promise<void>
+  /**
+   * Call `handler` for each event of this type. Returns a function that
+   * removes the handler. While only handlers listen, events are not kept for
+   * a later `for await`.
+   */
+  on: <T extends keyof TranscriptionSessionHandlers>(
+    type: T,
+    handler: TranscriptionSessionHandlers[T],
+  ) => () => void
 }
 
 /**
@@ -81,6 +101,11 @@ export interface TranscriptionSession extends AsyncIterable<LiveTranscriptionEve
  *   audio: { encoding: 'mulaw', sampleRate: 8000 },
  * })
  * twilio.on('media', (m) => session.send(m.payload))
+ * session.on('final', (event) => console.log(event.text))
+ * ```
+ *
+ * @example The same session as an async iterator
+ * ```ts
  * for await (const event of session) {
  *   if (event.type === 'final') console.log(event.text)
  * }
@@ -107,6 +132,14 @@ export async function transcriptionSession<
   const convert = createAudioConverter(audio, target)
 
   const queue: Array<LiveTranscriptionEvent> = []
+  // Stored as `never` so each typed handler fits; `fire` passes the matching event.
+  const handlers = new Map<string, Set<(event: never) => void>>()
+  const fire = (type: string, event?: LiveTranscriptionEvent) => {
+    for (const handler of handlers.get(type) ?? []) handler(event as never)
+  }
+  let listeners = 0
+  // One `wake` slot: a second reader would wait forever.
+  let reading = false
   let done = false
   let wake: (() => void) | undefined
   const notify = () => {
@@ -124,12 +157,16 @@ export async function transcriptionSession<
     closeHandshakeMs: closeHandshakeMs ?? 1000,
     emit: (event) => {
       if (done) return
-      queue.push(event)
+      fire(event.type, event)
+      // With only `on()` handlers and no reader, a queue would grow for the whole call.
+      if (reading || listeners === 0) queue.push(event)
       notify()
     },
     end: () => {
+      if (done) return
       done = true
       notify()
+      fire('end')
     },
   })
 
@@ -150,8 +187,6 @@ export async function transcriptionSession<
   // After close() starts, audio would go out after the provider's last
   // commit or end message, so it is dropped.
   let closing = false
-  // One `wake` slot: a second reader would wait forever.
-  let reading = false
   return {
     send: (chunk) => {
       if (done || closing) return
@@ -176,6 +211,15 @@ export async function transcriptionSession<
       }
       reading = true
       return events()
+    },
+    on: (type, handler) => {
+      let set = handlers.get(type)
+      if (!set) handlers.set(type, (set = new Set()))
+      if (!set.has(handler)) listeners++
+      set.add(handler)
+      return () => {
+        if (set.delete(handler)) listeners--
+      }
     },
   }
 }

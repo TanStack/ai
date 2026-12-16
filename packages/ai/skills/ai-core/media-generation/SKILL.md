@@ -743,6 +743,11 @@ export async function handleCall(twilio: WebSocket) {
 }
 ```
 
+Callback style, same events: `session.on('final', (event) => ...)` returns an
+unsubscribe function; `session.on('end', () => ...)` fires once when the
+session ends. While only `on()` handlers listen and nothing iterates, events
+are not buffered, so start any `for await` loop before events arrive.
+
 Adapters (each declares `audioInputs`; anything else is converted to
 linear16 PCM automatically, including G.711 decode and resampling):
 
