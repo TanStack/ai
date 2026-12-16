@@ -1,6 +1,7 @@
 import {
   EventType,
   convertSchemaToJsonSchema,
+  parseToolOutput,
   toolDefinition,
 } from '@tanstack/ai'
 import {
@@ -33,6 +34,7 @@ import { toCallToolResult } from './server/tasks'
 import type {
   ContentPart,
   Interrupt,
+  ToolCallResultEvent,
   JSONSchema,
   ToolExecutionContext,
 } from '@tanstack/ai'
@@ -375,10 +377,12 @@ export async function createHarnessMcpServer<
 
   // Waits for the work. A chat turn that stops for approvals continues while
   // the approval mode decides them. The result gets the media of the work.
+  // With `output`, a chat turn that completed answers with `output(turn)`.
   async function finish(
     session: HarnessSession,
     work: Operation<unknown>,
     context: MCPToolContext,
+    output?: (turn: Operation<unknown>) => Promise<void>,
   ) {
     let operation = work
     // The media of every operation that this call waited for.
@@ -401,6 +405,9 @@ export async function createHarnessMcpServer<
         operation.status() === 'interrupted' && interrupts.length > 0
       const answers = stopped ? await decide(interrupts, context) : undefined
       if (answers === undefined) {
+        if (output !== undefined && operation.status() === 'completed') {
+          return output(operation)
+        }
         const result = {
           status: operation.status(),
           text: turnText(outcome.value),
@@ -723,13 +730,26 @@ export async function createHarnessMcpServer<
         name: toolName,
         description,
         inputSchema: withThreadId(convertSchemaToJsonSchema(tool.inputSchema)),
+        outputSchema: tool.outputSchema,
+        metadata: tool.metadata,
       }).server<CallContext>(
         onSession(async (target, args, context) => {
           const operation = target.runTool({
             name: tool.name,
             args: inputOf(args),
           })
-          return finish(target, operation, context)
+          let output: unknown
+          const state = await finish(
+            target,
+            operation,
+            context,
+            async (turn) => {
+              output = await toolOutputOf(turn, tool.outputSchema !== undefined)
+            },
+          )
+          // A turn that did not run the tool (it waits, or stopped) answers
+          // with its state, as an error: it is not the output of the tool.
+          return output ?? stateResult(state)
         }),
       ),
   )
@@ -1362,4 +1382,32 @@ function isJsonSchema(value: unknown): value is JSONSchema {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// The output of the tool of a `runTool` turn, from its TOOL_CALL_RESULT. A
+// tool that threw answers with `isError` and its error text.
+async function toolOutputOf(turn: Operation<unknown>, structured: boolean) {
+  let result: ToolCallResultEvent | undefined
+  for await (const { event } of turn.events()) {
+    if (event.type === EventType.TOOL_CALL_RESULT) result = event
+  }
+  if (result === undefined) return stateResult({ status: turn.status() })
+  const { content, metadata } = result
+  const output =
+    typeof content === 'string' ? parseToolOutput(content, metadata) : content
+  if (result.metadata?.tanstack?.state !== 'output-error') {
+    return toCallToolResult(output, structured)
+  }
+  const text =
+    isRecord(output) && typeof output.error === 'string'
+      ? output.error
+      : JSON.stringify(output)
+  return { content: [{ type: 'text', text }], isError: true }
+}
+
+function stateResult(state: unknown) {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(state) }],
+    isError: true,
+  }
 }
