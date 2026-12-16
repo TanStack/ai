@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import {
+  AccessDeniedError,
   createHarnessHost,
   createPluginEvent,
   defineCommand,
@@ -14,6 +15,7 @@ import {
   definePlugin,
   durableTool,
   logIdOf,
+  membersOnly,
   scrubSecrets,
 } from '../src'
 import { createRedactor, redactMiddleware } from '../src/auth'
@@ -378,6 +380,155 @@ describe('the edges of a session', () => {
     expect(stored).toContain('[redacted]')
     expect(stored).toContain('harness.plugin.event')
     expect(stored).not.toContain('eee555')
+    await host.close()
+  })
+
+  it('does not register secrets from a refused nonmember while setup still runs', async () => {
+    const FROM_STRANGER = 'from-stranger-secret-hhh888'
+    const pendingEvent = createPluginEvent<{ token: string }>(
+      'test/stranger-secret',
+    )
+    const started = gate()
+    const hold = gate()
+    const echo = definePlugin({
+      name: 'test/stranger-secrets',
+      setup: async (ctx) => {
+        started.open()
+        await hold.opened
+        ctx.emit(pendingEvent, { token: FROM_STRANGER })
+        return {}
+      },
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({
+      persistence,
+      access: { getUser: () => null, rules: membersOnly() },
+    })
+    const harness = defineHarness({
+      name: 'test/redaction-stranger',
+      adapter: mockAdapter([() => text('done')]).adapter,
+      plugins: () => [echo],
+    })
+    const first = host.open(harness, { threadId: THREAD, user: ada })
+    await started.opened
+    const second = host.open(harness, {
+      threadId: THREAD,
+      user: { id: 'cid' },
+      secrets: FROM_STRANGER,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hold.open()
+    await first
+    await expect(second).rejects.toBeInstanceOf(AccessDeniedError)
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).toContain('hhh888')
+    expect(stored).toContain('harness.plugin.event')
+    await host.close()
+  })
+
+  it('scrubs secrets a second open of the owner registers while setup still runs', async () => {
+    const FROM_AGAIN = 'from-owner-pending-secret-jjj000'
+    const pendingEvent = createPluginEvent<{ token: string }>(
+      'test/owner-pending-secret',
+    )
+    const started = gate()
+    const hold = gate()
+    const echo = definePlugin({
+      name: 'test/owner-pending-secrets',
+      setup: async (ctx) => {
+        started.open()
+        await hold.opened
+        ctx.emit(pendingEvent, { token: FROM_AGAIN })
+        return {}
+      },
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({
+      persistence,
+      access: { getUser: () => null, rules: membersOnly() },
+    })
+    const harness = defineHarness({
+      name: 'test/redaction-owner-pending',
+      adapter: mockAdapter([() => text('done')]).adapter,
+      plugins: () => [echo],
+    })
+    const first = host.open(harness, { threadId: THREAD, user: ada })
+    await started.opened
+    const second = host.open(harness, {
+      threadId: THREAD,
+      user: ada,
+      secrets: FROM_AGAIN,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    hold.open()
+    await first
+    await second
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).toContain('[redacted]')
+    expect(stored).toContain('harness.plugin.event')
+    expect(stored).not.toContain('jjj000')
+    await host.close()
+  })
+
+  it('lets a viewer add secrets, and refuses a viewer remove and a stranger add', async () => {
+    const FROM_VIEWER = 'from-viewer-secret-iii999'
+    const echo = definePlugin({
+      name: 'test/secret-access',
+      setup: () => ({
+        tools: [
+          toolDefinition({
+            name: 'echo',
+            description: 'Echo a value',
+            inputSchema: z.object({}),
+          }).server(() => Promise.resolve({ token: FROM_VIEWER })),
+        ],
+      }),
+    })
+    const persistence = memoryPersistence()
+    const host = createHarnessHost({
+      persistence,
+      access: { getUser: () => null, rules: membersOnly() },
+    })
+    const harness = defineHarness({
+      name: 'test/redaction-access',
+      adapter: mockAdapter([() => toolCall('echo', {}), () => text('done')])
+        .adapter,
+      plugins: () => [echo],
+    })
+    const vic = { id: 'vic' }
+    const cid = { id: 'cid' }
+    const session = await host.open(harness, { threadId: THREAD, user: ada })
+    await host.sessions.share({
+      threadId: THREAD,
+      userId: vic.id,
+      role: 'viewer',
+      user: ada,
+    })
+    const viewer = await host.open(harness, { threadId: THREAD, user: vic })
+
+    await viewer.addSecrets(FROM_VIEWER)
+    await expect(viewer.removeSecrets(FROM_VIEWER)).rejects.toBeInstanceOf(
+      AccessDeniedError,
+    )
+    await expect(
+      host.open(harness, { threadId: THREAD, user: cid }).then((handle) =>
+        handle.addSecrets(FROM_VIEWER),
+      ),
+    ).rejects.toBeInstanceOf(AccessDeniedError)
+
+    await session.send('Echo the value.')
+
+    const stored = JSON.stringify(
+      await persistence.stores.log.read({ logId: LOG }),
+    )
+    expect(stored).not.toContain('iii999')
+    expect(stored).toContain('[redacted]')
     await host.close()
   })
 

@@ -1794,6 +1794,8 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
    * `open()` still runs, so a later open registers its `secrets` at once.
    */
   const instances = new Map<string, SessionImpl>()
+  /** The user that created each instance, for a read check before secrets. */
+  const instanceOpeners = new WeakMap<SessionImpl, HarnessUser | undefined>()
   /**
    * The threads that `host.sessions.delete` purges now, by `logIdOf`. No
    * session of them opens until the purge ends, so no handle writes to a
@@ -2197,6 +2199,7 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
           }),
       })
       instances.set(key, created)
+      instanceOpeners.set(created, user)
       // A session under this key may still close: it lets go of the thread
       // first.
       const closed = closing.get(key) ?? Promise.resolve()
@@ -2523,6 +2526,30 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
     // it learns why the open refuses a child.
     if (before) {
       await allow({ user, action: 'read', threadId, entry: before })
+    } else if (openOptions.secrets !== undefined) {
+      // A later open of a session that still opens has no index entry
+      // yet. Check read now so a refused user cannot change the redactor.
+      const key = sessionKey(harness.name, user.tenantId, threadId)
+      const pending = instances.get(key)
+      if (pending) {
+        const opener = instanceOpeners.get(pending)
+        await allow({
+          user,
+          action: 'read',
+          threadId,
+          entry: {
+            ...(user.tenantId !== undefined
+              ? { tenantId: user.tenantId }
+              : {}),
+            threadId,
+            members: opener
+              ? [{ userId: opener.id, role: 'owner' as const }]
+              : [],
+            createdAt: 0,
+            updatedAt: 0,
+          },
+        })
+      }
     }
     const session = await openSession(harness, openOptions, user.tenantId)
     if (!before) {
