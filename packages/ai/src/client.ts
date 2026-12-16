@@ -365,6 +365,15 @@ export type {
   SandboxStatusContent,
   TypedActivityPart,
 } from './activity-types'
+export type {
+  GenUIAdapter,
+  GenUIClientAdapter,
+  GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
+  InferGenUISurface,
+} from './middlewares/gen-ui'
 export {
   INTERRUPT_CONTINUATION_METADATA_KEY,
   INTERRUPT_CONTINUATION_VERSION,

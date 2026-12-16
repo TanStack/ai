@@ -508,6 +508,182 @@ export const VERCEL_GATEWAY_IMAGE_MODELS = [
 export type VercelGatewayImageModel =
   (typeof VERCEL_GATEWAY_IMAGE_MODELS)[number]
 
+export const VERCEL_GATEWAY_SPEECH_MODELS = [
+  'assemblyai/tts-1',
+  'assemblyai/tts-1.1',
+  'elevenlabs/eleven-flash-v2',
+  'elevenlabs/eleven-flash-v2.5',
+  'elevenlabs/eleven-multilingual-v2',
+  'elevenlabs/eleven-v3',
+  'elevenlabs/eleven-v3-conversational',
+  'elevenlabs/eleven-v4',
+  'elevenlabs/eleven-v4-turbo',
+  'elevenlabs/music-v2',
+  'elevenlabs/music-v2.5',
+  'elevenlabs/sound-effects-v2',
+  'fish-audio/drama-3',
+  'fish-audio/s1',
+  'fish-audio/s2-pro',
+  'fish-audio/s2.1-pro',
+  'fish-audio/s3-pro',
+  'fish-audio/s3-pro-free',
+  'google/gemini-3.8-flash-lite-tts',
+  'google/gemini-3.8-flash-tts',
+  'inworld/inworld-tts-2',
+  'inworld/inworld-tts-2-flash',
+  'microsoft/mai-voice-2',
+  'microsoft/mai-voice-2-flash',
+  'microsoft/mai-voice-2.1',
+  'microsoft/mai-voice-2.1-flash',
+  'mistral/voxtral-mini-tts-3',
+  'openai/tts-1',
+  'openai/tts-1-hd',
+  'spacexai/grok-tts',
+] as const
+
+export type VercelGatewaySpeechModel =
+  (typeof VERCEL_GATEWAY_SPEECH_MODELS)[number]
+
+export const VERCEL_GATEWAY_TRANSCRIPTION_MODELS = [
+  'assemblyai/stt-3.7',
+  'assemblyai/universal-2',
+  'elevenlabs/scribe-v2',
+  'elevenlabs/scribe-v2-realtime',
+  'fish-audio/transcribe-1',
+  'fish-audio/transcribe-2-pro',
+  'google/gemini-3.5-transcribe',
+  'google/gemini-3.5-transcribe-live',
+  'google/gemini-transcribe-1',
+  'google/gemini-transcribe-live-1',
+  'inworld/inworld-stt-1',
+  'microsoft/mai-transcribe-2',
+  'microsoft/mai-transcribe-2-streaming',
+  'microsoft/mai-transcribe-2.5',
+  'mistral/voxtral-mini-transcribe-3',
+  'mistral/voxtral-small-transcribe-3',
+  'openai/gpt-4o-mini-transcribe',
+  'openai/gpt-4o-transcribe',
+  'openai/gpt-live-transcribe',
+  'openai/gpt-realtime-whisper',
+  'openai/gpt-transcribe',
+  'openai/whisper-1',
+  'spacexai/grok-stt',
+] as const
+
+export type VercelGatewayTranscriptionModel =
+  (typeof VERCEL_GATEWAY_TRANSCRIPTION_MODELS)[number]
+
+export const VERCEL_GATEWAY_VIDEO_MODELS = [
+  'alibaba/happywan',
+  'alibaba/happywan-prime',
+  'alibaba/wan-v2.5-t2v-preview',
+  'alibaba/wan-v2.6-i2v',
+  'alibaba/wan-v2.6-i2v-flash',
+  'alibaba/wan-v2.6-r2v',
+  'alibaba/wan-v2.6-r2v-flash',
+  'alibaba/wan-v2.6-t2v',
+  'alibaba/wan-v2.7-r2v',
+  'alibaba/wan-v2.7-t2v',
+  'alibaba/wan-v3.0-video',
+  'alibaba/wan-v3.0-video-prime',
+  'bfl/flux-3-video',
+  'bfl/flux-3.1-video',
+  'bytedance/seedance-2.0',
+  'bytedance/seedance-2.0-fast',
+  'bytedance/seedance-2.0-mini',
+  'bytedance/seedance-2.5',
+  'bytedance/seedance-2.5-flash',
+  'bytedance/seedance-v1.0-pro',
+  'bytedance/seedance-v1.0-pro-fast',
+  'google/veo-3.1-fast-generate-001',
+  'google/veo-3.1-generate-001',
+  'google/veo-3.1-lite-generate-001',
+  'heygen/heygen-video-1',
+  'klingai/kling-v2.5-turbo-i2v',
+  'klingai/kling-v2.5-turbo-t2v',
+  'klingai/kling-v2.6-i2v',
+  'klingai/kling-v2.6-motion-control',
+  'klingai/kling-v2.6-t2v',
+  'klingai/kling-v3.0-i2v',
+  'klingai/kling-v3.0-motion-control',
+  'klingai/kling-v3.0-t2v',
+  'minimax/minimax-h3',
+  'minimax/minimax-h3-max',
+  'spacexai/grok-imagine-video',
+  'spacexai/grok-imagine-video-1.5',
+  'spacexai/grok-imagine-video-1.5-lite',
+  'topaz/proteus',
+  'topaz/starlight-precise-2.6',
+] as const
+
+export type VercelGatewayVideoModel =
+  (typeof VERCEL_GATEWAY_VIDEO_MODELS)[number]
+
+export const VERCEL_GATEWAY_RERANKING_MODELS = [
+  'cohere/rerank-v3.5',
+  'cohere/rerank-v4-fast',
+  'cohere/rerank-v4-pro',
+  'cohere/rerank-v5-fast',
+  'cohere/rerank-v5-pro',
+  'voyage/rerank-2.5',
+  'voyage/rerank-2.5-lite',
+  'voyage/rerank-3',
+  'voyage/rerank-3-lite',
+] as const
+
+export type VercelGatewayRerankingModel =
+  (typeof VERCEL_GATEWAY_RERANKING_MODELS)[number]
+
+export const VERCEL_GATEWAY_EVALUATION_MODELS = [
+  'baseten/bison-1',
+  'baseten/elephant-1',
+  'baseten/groundhog-1',
+  'baseten/joey-1',
+  'baseten/mammoth-1',
+  'convaiinnovations/laya',
+  'google/gemini-decision-1',
+  'heygen/heygen-decision-1',
+  'heygen/heygen-decision-1-turbo',
+  'liquid/d1.2',
+  'liquid/d1.2-ultra',
+  'liquid/d1.3-ultra',
+  'microsoft/decision-1.1',
+  'microsoft/microsoft-decision-1',
+  'modaic/mo',
+  'nace-ai/drex-max-v1.2',
+  'openai/gpt-6-luna-decisions',
+  'parallel/parallel-decisions-fast',
+  'perplexity/pplx-decider-flash-v1.2',
+  'perplexity/pplx-decider-flash-v1.3',
+  'perplexity/pplx-decider-v1.2',
+  'perplexity/pplx-decider-v1.3',
+  'scaledown/scaledown-classify-1',
+  'subquadratic/subq-snap-1.2',
+  'typesafe-ai/jev',
+  'typesafe-ai/jev-1.13.0',
+  'typesafe-ai/jev-1.14.0',
+] as const
+
+export type VercelGatewayEvaluationModel =
+  (typeof VERCEL_GATEWAY_EVALUATION_MODELS)[number]
+
+export const VERCEL_GATEWAY_REALTIME_MODELS = [
+  'elevenlabs/eleven-realtime-v1-max',
+  'elevenlabs/eleven-realtime-v1-mini',
+  'google/gemini-3.8-live',
+  'google/gemini-3.8-live-extended-thinking',
+  'openai/gpt-live-1',
+  'openai/gpt-live-1.1',
+  'openai/gpt-realtime-1.5',
+  'openai/gpt-realtime-2',
+  'openai/gpt-realtime-2.1',
+  'openai/gpt-realtime-mini',
+  'spacexai/grok-voice-3.0',
+] as const
+
+export type VercelGatewayRealtimeModel =
+  (typeof VERCEL_GATEWAY_REALTIME_MODELS)[number]
+
 export type VercelGatewayChatModelProviderOptionsByName = {
   'alibaba/qwen-3-14b': VercelGatewayCommonOptions &
     Pick<
@@ -3862,6 +4038,812 @@ export type VercelGatewayImageModelSizeByName = {
 
 export type VercelGatewayImageModelInputModalitiesByName = {
   [K in VercelGatewayImageModel]: readonly []
+}
+
+/**
+ * Each video model's aspect ratios, the core `size` field. A model with no
+ * catalog data takes any `string`.
+ */
+export type VercelGatewayVideoModelSizeByName = {
+  'alibaba/happywan':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | 'adaptive'
+    | '21:9'
+  'alibaba/happywan-prime':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | 'adaptive'
+    | '21:9'
+  'alibaba/wan-v2.5-t2v-preview': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-i2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-i2v-flash': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-r2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-r2v-flash': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.6-t2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.7-r2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v2.7-t2v': '16:9' | '9:16' | '1:1' | '4:3' | '3:4'
+  'alibaba/wan-v3.0-video': '16:9' | '4:3' | '1:1' | '3:4' | '9:16' | 'adaptive'
+  'alibaba/wan-v3.0-video-prime':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | 'adaptive'
+  'bfl/flux-3-video': '21:9' | '2:1' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'bfl/flux-3.1-video':
+    | '21:9'
+    | '2:1'
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '9:21'
+  'bytedance/seedance-2.0': '16:9' | '4:3' | '1:1' | '3:4' | '9:16' | '21:9'
+  'bytedance/seedance-2.0-fast':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'bytedance/seedance-2.0-mini':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'bytedance/seedance-2.5':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+    | 'adaptive'
+  'bytedance/seedance-2.5-flash':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+    | 'adaptive'
+  'bytedance/seedance-v1.0-pro':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'bytedance/seedance-v1.0-pro-fast':
+    | '16:9'
+    | '4:3'
+    | '1:1'
+    | '3:4'
+    | '9:16'
+    | '21:9'
+  'google/veo-3.1-fast-generate-001': '16:9' | '9:16'
+  'google/veo-3.1-generate-001': '16:9' | '9:16'
+  'google/veo-3.1-lite-generate-001': '9:16' | '16:9'
+  'heygen/heygen-video-1': '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'klingai/kling-v2.5-turbo-i2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.5-turbo-t2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.6-i2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.6-motion-control': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v2.6-t2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v3.0-i2v': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v3.0-motion-control': '16:9' | '9:16' | '1:1'
+  'klingai/kling-v3.0-t2v': '16:9' | '9:16' | '1:1'
+  'minimax/minimax-h3': '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'minimax/minimax-h3-max': '21:9' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16'
+  'spacexai/grok-imagine-video':
+    | '1:1'
+    | '16:9'
+    | '9:16'
+    | '4:3'
+    | '3:4'
+    | '3:2'
+    | '2:3'
+  'spacexai/grok-imagine-video-1.5':
+    | '1:1'
+    | '16:9'
+    | '9:16'
+    | '4:3'
+    | '3:4'
+    | '3:2'
+    | '2:3'
+  'spacexai/grok-imagine-video-1.5-lite':
+    | '1:1'
+    | '16:9'
+    | '9:16'
+    | '4:3'
+    | '3:4'
+    | '3:2'
+    | '2:3'
+  'topaz/proteus': string
+  'topaz/starlight-precise-2.6': string
+}
+
+/**
+ * Each video model's clip lengths in seconds. A model with no catalog data
+ * takes any `number`.
+ */
+export type VercelGatewayVideoModelDurationByName = {
+  'alibaba/happywan':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+    | 31
+    | 32
+    | 33
+    | 34
+    | 35
+    | 36
+    | 37
+    | 38
+    | 39
+    | 40
+    | 41
+    | 42
+    | 43
+    | 44
+    | 45
+  'alibaba/happywan-prime':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+    | 31
+    | 32
+    | 33
+    | 34
+    | 35
+    | 36
+    | 37
+    | 38
+    | 39
+    | 40
+    | 41
+    | 42
+    | 43
+    | 44
+    | 45
+  'alibaba/wan-v2.5-t2v-preview': 5 | 10
+  'alibaba/wan-v2.6-i2v':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v2.6-i2v-flash':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v2.6-r2v': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+  'alibaba/wan-v2.6-r2v-flash': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+  'alibaba/wan-v2.6-t2v':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v2.7-r2v': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+  'alibaba/wan-v2.7-t2v':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'alibaba/wan-v3.0-video':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'alibaba/wan-v3.0-video-prime':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'bfl/flux-3-video':
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+  'bfl/flux-3.1-video':
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+  'bytedance/seedance-2.0': 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'bytedance/seedance-2.0-fast':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'bytedance/seedance-2.0-mini':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'bytedance/seedance-2.5':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'bytedance/seedance-2.5-flash':
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'bytedance/seedance-v1.0-pro': 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
+  'bytedance/seedance-v1.0-pro-fast':
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+  'google/veo-3.1-fast-generate-001': 4 | 6 | 8
+  'google/veo-3.1-generate-001': 4 | 6 | 8
+  'google/veo-3.1-lite-generate-001': 4 | 6 | 8
+  'heygen/heygen-video-1': 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'klingai/kling-v2.5-turbo-i2v': 5 | 10
+  'klingai/kling-v2.5-turbo-t2v': 5 | 10
+  'klingai/kling-v2.6-i2v': 5 | 10
+  'klingai/kling-v2.6-motion-control':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'klingai/kling-v2.6-t2v': 5 | 10
+  'klingai/kling-v3.0-i2v':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'klingai/kling-v3.0-motion-control':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+  'klingai/kling-v3.0-t2v':
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'minimax/minimax-h3': 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'minimax/minimax-h3-max': 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  'spacexai/grok-imagine-video':
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'spacexai/grok-imagine-video-1.5':
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'spacexai/grok-imagine-video-1.5-lite':
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+  'topaz/proteus': number
+  'topaz/starlight-precise-2.6': number
+}
+
+/** Each video model's output resolutions. */
+export type VercelGatewayVideoModelResolutionByName = {
+  'alibaba/happywan': '480p' | '720p' | '1080p'
+  'alibaba/happywan-prime': '480p' | '720p' | '1080p'
+  'alibaba/wan-v2.5-t2v-preview': '480p' | '720p' | '1080p'
+  'alibaba/wan-v2.6-i2v': '720p' | '1080p'
+  'alibaba/wan-v2.6-i2v-flash': '720p' | '1080p'
+  'alibaba/wan-v2.6-r2v': '720p' | '1080p'
+  'alibaba/wan-v2.6-r2v-flash': '720p' | '1080p'
+  'alibaba/wan-v2.6-t2v': '720p' | '1080p'
+  'alibaba/wan-v2.7-r2v': '720p' | '1080p'
+  'alibaba/wan-v2.7-t2v': '720p' | '1080p'
+  'alibaba/wan-v3.0-video': '480p' | '720p' | '1080p'
+  'alibaba/wan-v3.0-video-prime': '480p' | '720p' | '1080p'
+  'bfl/flux-3-video': 'hd' | 'fhd'
+  'bfl/flux-3.1-video': 'hd' | 'fhd' | 'qhd' | 'uhd'
+  'bytedance/seedance-2.0': '480p' | '720p' | '1080p' | '4k'
+  'bytedance/seedance-2.0-fast': '480p' | '720p'
+  'bytedance/seedance-2.0-mini': '480p' | '720p'
+  'bytedance/seedance-2.5': '480p' | '720p' | '1080p'
+  'bytedance/seedance-2.5-flash': '480p' | '720p'
+  'bytedance/seedance-v1.0-pro': '480p' | '720p' | '1080p'
+  'bytedance/seedance-v1.0-pro-fast': '480p' | '720p' | '1080p'
+  'google/veo-3.1-fast-generate-001': '720p' | '1080p' | '4k'
+  'google/veo-3.1-generate-001': '720p' | '1080p' | '4k'
+  'google/veo-3.1-lite-generate-001': '720p' | '1080p'
+  'heygen/heygen-video-1': '480p' | '768p' | '1080p' | '2k'
+  'klingai/kling-v2.5-turbo-i2v': '720p' | '1080p'
+  'klingai/kling-v2.5-turbo-t2v': '720p' | '1080p'
+  'klingai/kling-v2.6-i2v': '720p' | '1080p'
+  'klingai/kling-v2.6-motion-control': '720p' | '1080p'
+  'klingai/kling-v2.6-t2v': '720p' | '1080p'
+  'klingai/kling-v3.0-i2v': '720p' | '1080p' | '4k'
+  'klingai/kling-v3.0-motion-control': '720p' | '1080p'
+  'klingai/kling-v3.0-t2v': '720p' | '1080p' | '4k'
+  'minimax/minimax-h3': '2k' | '768p'
+  'minimax/minimax-h3-max': '480p' | '768p'
+  'spacexai/grok-imagine-video': '480p' | '720p'
+  'spacexai/grok-imagine-video-1.5': '480p' | '720p' | '1080p'
+  'spacexai/grok-imagine-video-1.5-lite': '480p' | '720p' | '1080p'
+  'topaz/proteus': '1080p' | '4k'
+  'topaz/starlight-precise-2.6': '1080p' | '4k'
+}
+
+/** Each video model's media prompt inputs. Text prompts always work. */
+export type VercelGatewayVideoModelInputModalitiesByName = {
+  'alibaba/happywan': readonly ['image', 'video']
+  'alibaba/happywan-prime': readonly ['image', 'video']
+  'alibaba/wan-v2.5-t2v-preview': readonly []
+  'alibaba/wan-v2.6-i2v': readonly ['image']
+  'alibaba/wan-v2.6-i2v-flash': readonly ['image']
+  'alibaba/wan-v2.6-r2v': readonly ['image', 'video']
+  'alibaba/wan-v2.6-r2v-flash': readonly ['image', 'video']
+  'alibaba/wan-v2.6-t2v': readonly []
+  'alibaba/wan-v2.7-r2v': readonly ['image', 'video']
+  'alibaba/wan-v2.7-t2v': readonly []
+  'alibaba/wan-v3.0-video': readonly ['image', 'video']
+  'alibaba/wan-v3.0-video-prime': readonly ['image', 'video']
+  'bfl/flux-3-video': readonly ['image', 'video']
+  'bfl/flux-3.1-video': readonly ['image', 'video']
+  'bytedance/seedance-2.0': readonly ['image', 'video']
+  'bytedance/seedance-2.0-fast': readonly ['image', 'video']
+  'bytedance/seedance-2.0-mini': readonly ['image', 'video']
+  'bytedance/seedance-2.5': readonly ['image', 'video']
+  'bytedance/seedance-2.5-flash': readonly ['image', 'video']
+  'bytedance/seedance-v1.0-pro': readonly ['image']
+  'bytedance/seedance-v1.0-pro-fast': readonly ['image']
+  'google/veo-3.1-fast-generate-001': readonly ['image', 'video']
+  'google/veo-3.1-generate-001': readonly ['image', 'video']
+  'google/veo-3.1-lite-generate-001': readonly ['image', 'video']
+  'heygen/heygen-video-1': readonly ['image', 'video']
+  'klingai/kling-v2.5-turbo-i2v': readonly ['image']
+  'klingai/kling-v2.5-turbo-t2v': readonly []
+  'klingai/kling-v2.6-i2v': readonly ['image']
+  'klingai/kling-v2.6-motion-control': readonly ['image', 'video']
+  'klingai/kling-v2.6-t2v': readonly []
+  'klingai/kling-v3.0-i2v': readonly ['image']
+  'klingai/kling-v3.0-motion-control': readonly ['image', 'video']
+  'klingai/kling-v3.0-t2v': readonly []
+  'minimax/minimax-h3': readonly ['image', 'video']
+  'minimax/minimax-h3-max': readonly ['image']
+  'spacexai/grok-imagine-video': readonly ['image', 'video']
+  'spacexai/grok-imagine-video-1.5': readonly ['image']
+  'spacexai/grok-imagine-video-1.5-lite': readonly ['image']
+  'topaz/proteus': readonly ['video']
+  'topaz/starlight-precise-2.6': readonly ['video']
+}
+
+/**
+ * Runtime map from video model id to its clip lengths in seconds, for
+ * `availableDurations()`. An empty array means the catalog lists none.
+ */
+export const VERCEL_GATEWAY_VIDEO_DURATIONS: Readonly<
+  Record<VercelGatewayVideoModel, ReadonlyArray<number>>
+> = {
+  'alibaba/happywan': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+    42, 43, 44, 45,
+  ],
+  'alibaba/happywan-prime': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+    42, 43, 44, 45,
+  ],
+  'alibaba/wan-v2.5-t2v-preview': [5, 10],
+  'alibaba/wan-v2.6-i2v': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'alibaba/wan-v2.6-i2v-flash': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'alibaba/wan-v2.6-r2v': [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  'alibaba/wan-v2.6-r2v-flash': [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  'alibaba/wan-v2.6-t2v': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'alibaba/wan-v2.7-r2v': [2, 3, 4, 5, 6, 7, 8, 9, 10],
+  'alibaba/wan-v2.7-t2v': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'alibaba/wan-v3.0-video': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30,
+  ],
+  'alibaba/wan-v3.0-video-prime': [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    23, 24, 25, 26, 27, 28, 29, 30,
+  ],
+  'bfl/flux-3-video': [
+    5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  ],
+  'bfl/flux-3.1-video': [
+    5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  ],
+  'bytedance/seedance-2.0': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'bytedance/seedance-2.0-fast': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'bytedance/seedance-2.0-mini': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'bytedance/seedance-2.5': [
+    4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'bytedance/seedance-2.5-flash': [
+    4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'bytedance/seedance-v1.0-pro': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  'bytedance/seedance-v1.0-pro-fast': [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  'google/veo-3.1-fast-generate-001': [4, 6, 8],
+  'google/veo-3.1-generate-001': [4, 6, 8],
+  'google/veo-3.1-lite-generate-001': [4, 6, 8],
+  'heygen/heygen-video-1': [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'klingai/kling-v2.5-turbo-i2v': [5, 10],
+  'klingai/kling-v2.5-turbo-t2v': [5, 10],
+  'klingai/kling-v2.6-i2v': [5, 10],
+  'klingai/kling-v2.6-motion-control': [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'klingai/kling-v2.6-t2v': [5, 10],
+  'klingai/kling-v3.0-i2v': [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'klingai/kling-v3.0-motion-control': [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+    24, 25, 26, 27, 28, 29, 30,
+  ],
+  'klingai/kling-v3.0-t2v': [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'minimax/minimax-h3': [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'minimax/minimax-h3-max': [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  'spacexai/grok-imagine-video': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'spacexai/grok-imagine-video-1.5': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'spacexai/grok-imagine-video-1.5-lite': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  ],
+  'topaz/proteus': [],
+  'topaz/starlight-precise-2.6': [],
 }
 
 export type ResolveProviderOptions<TModel extends string> =
