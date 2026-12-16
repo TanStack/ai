@@ -18,6 +18,14 @@ export const tasks = [
   },
   { name: 'reveal', prompt: choose, delay: 180 },
   { name: 'slow-choice', prompt: choose, delay: 700 },
+  // Worst cases. The first click changes nothing on screen.
+  {
+    name: 'no-change',
+    prompt: 'Click the Note label, then click Save.',
+    delay: 0,
+  },
+  // A spinner keeps moving, so no two frames are the same.
+  { name: 'animated', prompt: choose, delay: 180 },
 ] as const
 export type Task = (typeof tasks)[number]
 
@@ -25,13 +33,19 @@ export async function loadTask(page: Page, task: Task, trial: number) {
   await page.setContent(`
     <style>
       body { margin: 40px; font: 18px system-ui; color: #132345 }
-      button, input { position: absolute; top: 120px; left: 40px; width: 160px;
+      button, input, .note { position: absolute; top: 120px; left: 40px; width: 160px;
         height: 60px; box-sizing: border-box; font: inherit; border: 1px solid #64748b; border-radius: 8px }
       button { background: #e2e8f0 }
       .right { left: 240px }
       .target { background: #008040; color: white }
+      .note { border: none; padding: 16px }
+      .spin { position: absolute; top: 20px; left: 720px; width: 24px; height: 24px;
+        border: 4px solid #64748b; border-top-color: transparent; border-radius: 50%;
+        animation: spin 1s linear infinite }
+      @keyframes spin { to { transform: rotate(360deg) } }
     </style>
     <p>${task.prompt}</p>
+    ${task.name === 'animated' ? '<div class="spin"></div>' : ''}
     <main></main>
   `)
   await page.evaluate(
@@ -45,6 +59,19 @@ export async function loadTask(page: Page, task: Task, trial: number) {
             area.querySelector('input')!.value === 'TanStack'
               ? 'Done'
               : 'Wrong answer'
+        }
+        return
+      }
+      if (name === 'no-change') {
+        area.innerHTML =
+          '<span class="note">Note</span><button class="right">Save</button>'
+        let noted = false
+        area.querySelector<HTMLElement>('.note')!.onclick = () => {
+          noted = true
+        }
+        area.querySelector('button')!.onclick = () => {
+          if (!noted) return
+          area.textContent = 'Done'
         }
         return
       }
@@ -123,6 +150,8 @@ function script(page: Page, task: Task, batch: boolean) {
     { type: 'type', text: 'TanStack' },
     click(320),
   ]
+  // The Note click changes nothing, so both clicks are predictable.
+  const noChange: Array<Action> = [click(120), click(320)]
   const shot: Array<Action> = [{ type: 'screenshot' }]
   // It reads its step from the actions in the conversation, so it also works
   // after an action resolver took some turns.
@@ -132,6 +161,10 @@ function script(page: Page, task: Task, batch: boolean) {
     if (task.name === 'form') {
       const left = form.slice(done.filter((a) => a !== 'screenshot').length)
       const actions = batch ? left : left.slice(0, 1)
+      return actions.length ? actions : undefined
+    }
+    if (task.name === 'no-change') {
+      const actions = batch ? noChange.splice(0) : noChange.splice(0, 1)
       return actions.length ? actions : undefined
     }
     // Checkpoint: Start shows the buttons after a delay that the script

@@ -417,6 +417,20 @@ describe('createComputerUse tool', () => {
     expect(computer.calls).toEqual(['click:start', 'click:end', 'screenshot'])
   })
 
+  it('takes the screenshot 250 ms after the action by default', async () => {
+    vi.useFakeTimers()
+    const { driver, calls } = createDriver()
+    const [computerTool] = createComputerUse({ driver }).tools
+
+    const result = computerTool.execute!(CLICK)
+    await vi.advanceTimersByTimeAsync(249)
+    expect(calls).toEqual(['click:start', 'click:end'])
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(result).resolves.toEqual(screenshotOf(PNG_BASE64))
+    expect(calls).toEqual(['click:start', 'click:end', 'screenshot'])
+  })
+
   it('runs concurrent calls one at a time, in call order', async () => {
     const { gate, open } = createGate()
     const computer = setup({ clickGate: gate })
