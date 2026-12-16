@@ -1,5 +1,15 @@
 import type { Page } from 'playwright-core'
 
+const labelRoles = new Set([
+  'none',
+  'generic',
+  'StaticText',
+  'strong',
+  'emphasis',
+  'image',
+  'img',
+])
+
 /**
  * Locate one enabled Chromium control by its exact accessible name and role.
  * Returns viewport coordinates for the computer driver. Unknown, ambiguous,
@@ -69,7 +79,31 @@ export async function findBrowserControl({
       if (!(x >= 0 && y >= 0 && x < viewport.width && y < viewport.height))
         return undefined
       const hit = await session.send('DOM.getNodeForLocation', { x, y })
-      return hit.backendNodeId === id ? { id, x, y } : undefined
+      if (hit.backendNodeId !== id) {
+        // Chromium can omit a label's span from the full accessibility tree.
+        // Follow only passive descendants, never a nested link or an overlay.
+        const { nodes: branch } = await session.send(
+          'Accessibility.getPartialAXTree',
+          {
+            backendNodeId: hit.backendNodeId,
+          },
+        )
+        const byId = new Map(branch.map((node) => [node.nodeId, node]))
+        let node = branch.find((n) => n.backendDOMNodeId === hit.backendNodeId)
+        while (node && node.backendDOMNodeId !== id) {
+          if (
+            !labelRoles.has(node.role?.value) ||
+            node.properties?.some(
+              (prop) => prop.name === 'focusable' && prop.value.value,
+            )
+          )
+            return undefined
+          byId.delete(node.nodeId)
+          node = node.parentId ? byId.get(node.parentId) : undefined
+        }
+        if (!node) return undefined
+      }
+      return { id, x, y }
     }
     const before = await locate()
     if (!before) return undefined

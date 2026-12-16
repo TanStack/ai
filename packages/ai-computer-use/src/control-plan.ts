@@ -137,7 +137,7 @@ export function streamControlPlan(
               JSON.stringify(choices.map((c) => c.name)),
           ]
         : [
-            'Write [action,target] or [action,target,argument]. You can group up to 8 actions on one line. Target the exact name or the numeric id when shown. Use only listed actions.',
+            'Write [action,target] or [action,target,argument]. You can group up to 8 actions on one line. Quote exact names, including digits. Use numeric ids only when shown. Use only listed actions.',
             'press, confirm and focus take no argument. select takes a boolean, e.g. ["select","Wrap",true]. fill replaces text, insert types at the caret, e.g. ["insert",5,"Hi"].',
             'For styled text, ALWAYS select the style first, then insert, then deselect before regular text. Group adjacent text of the same style. Escape newlines inside strings.',
             'Controls: ' + JSON.stringify(choices),
@@ -163,7 +163,7 @@ export function streamControlPlan(
         }
         for (const row of rows) {
           if (!row.trim()) continue
-          const steps = parseRow(row, pressOnly ? names : undefined)
+          const steps = parseRow(row, choices, pressOnly ? names : undefined)
           if (steps === 'done') return
           if (!steps) {
             yield null
@@ -179,12 +179,13 @@ export function streamControlPlan(
       yield null
       return
     }
-    if (parseRow(buffer) !== 'done') yield null
+    if (parseRow(buffer, choices) !== 'done') yield null
   }
 }
 
 function parseRow(
   row: string,
+  choices: ReadonlyArray<{ name: string; id: number | undefined }>,
   buttons?: Set<string>,
 ): Array<ControlRequest> | 'done' | null {
   if (row.length > 100000) return null
@@ -210,10 +211,21 @@ function parseRow(
       const [type, target, argument] = tuple
       const text = type === 'fill' || type === 'insert'
       if (tuple.length !== (text || type === 'select' ? 3 : 2)) return null
+      // A model can drop the quotes around a digit button. Never turn that
+      // label into the hidden id of a different control.
+      let key: { name: string } | { id: number }
+      if (typeof target === 'string') key = { name: target }
+      else if (typeof target === 'number') {
+        const name = String(target)
+        if (choices.some((c) => c.id === undefined && c.name === name))
+          key = { name }
+        else if (choices.some((c) => c.id === target)) key = { id: target }
+        else return null
+      } else return null
       steps.push(
         action.parse({
           type,
-          ...(typeof target === 'string' ? { name: target } : { id: target }),
+          ...key,
           ...(text
             ? { text: argument }
             : type === 'select'

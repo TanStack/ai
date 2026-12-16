@@ -7,7 +7,7 @@ import {
   macControls,
 } from '../src/mac-control'
 
-const { execFile, spawn, harness } = vi.hoisted(() => {
+const { childProcess, harness } = vi.hoisted(() => {
   type Reply = 'auto' | 'hang' | 'invalid' | 'drop'
   const state = {
     apps: [
@@ -32,6 +32,7 @@ const { execFile, spawn, harness } = vi.hoisted(() => {
       },
     ],
     perform: true as unknown,
+    messages: [] as Array<unknown>,
     children: [] as Array<{
       kill: () => void
       emitError: () => void
@@ -108,6 +109,7 @@ const { execFile, spawn, harness } = vi.hoisted(() => {
       for (const line of String(chunk).split('\n')) {
         if (!line) continue
         const message = JSON.parse(line) as { type?: string }
+        state.messages.push(message)
         if (!message.type) continue
         if (state.reply === 'hang') return
         if (state.reply === 'drop') {
@@ -132,13 +134,10 @@ const { execFile, spawn, harness } = vi.hoisted(() => {
     return child
   }
 
-  return { execFile, spawn, harness: state }
+  return { childProcess: { execFile, spawn }, harness: state }
 })
 
-vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:child_process')>()
-  return { ...actual, execFile, spawn }
-})
+vi.mock('node:child_process', () => childProcess)
 
 const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
 
@@ -161,6 +160,7 @@ afterEach(() => {
   harness.findError = undefined
   harness.reply = 'auto'
   harness.perform = true
+  harness.messages = []
   harness.observe = [
     {
       id: 1,
@@ -205,10 +205,18 @@ it('propagates cancellation before starting a helper', async () => {
   session.close()
 })
 
-it('returns no applications off macOS', async () => {
-  setPlatform('linux')
-  expect(await listMacApplications()).toEqual([])
-})
+it.each(['linux', 'win32'] as const)(
+  'skips Mac control lookup and sessions on %s',
+  async (platform) => {
+    setPlatform(platform)
+    expect(await listMacApplications()).toEqual([])
+    expect(await findMacControl(query)).toBeUndefined()
+    const session = macControls({ pid: 7 })
+    expect(await session.observe()).toBeUndefined()
+    expect(await session.perform({ type: 'press', id: 1 })).toBe(false)
+    expect(harness.children).toHaveLength(0)
+  },
+)
 
 it('rejects empty names and invalid sizes without a helper', async () => {
   setPlatform('darwin')
@@ -285,6 +293,11 @@ describe('macOS helper', () => {
     })
     expect(await session.observe()).toEqual(harness.observe)
     expect(await session.perform({ type: 'press', id: 1 })).toBe(true)
+    expect(harness.messages).toEqual([
+      { pid: 9, document: 'file:///tmp/doc', readText: true },
+      { type: 'observe' },
+      { type: 'press', id: 1 },
+    ])
     harness.perform = false
     expect(await session.perform({ type: 'press', id: 1 })).toBe(false)
     session.close()

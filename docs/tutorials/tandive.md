@@ -49,7 +49,7 @@ React sends the draft text and shows the progress. The server owns Chromium, the
 
 Start `src/routes/index.tsx` with this code. `useChat` sends the task to `/api/chat`. Each `frame` event adds one screenshot to the list. The page keeps earlier screenshots so you can inspect a step without running it again.
 
-```tsx
+```tsx fixture=tandive group=tandive-client
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
@@ -126,7 +126,7 @@ function useDraft() {
 
 Append this component to `src/routes/index.tsx`. During a run, **Stop** cancels the request. Select a step to see its screenshot. Each time is cumulative from the start of the server task.
 
-```tsx
+```tsx fixture=tandive group=tandive-client
 function TanDive() {
   const {
     text,
@@ -345,7 +345,7 @@ Start `src/routes/api.chat.ts` with the code below. TanStack Start maps this fil
 
 The local plan shows the two actions explicitly. The AI plan sends the task and the controls to a quick model. The server keeps the screenshots out of the model prompt.
 
-```ts
+```ts fixture=tandive group=tandive-server
 import { ReadableStream } from 'node:stream/web'
 import { createFileRoute } from '@tanstack/react-router'
 import {
@@ -428,7 +428,7 @@ Append `runDraft` to `src/routes/api.chat.ts`. A valid plan can still contain th
 2. `verifyStep` reads the field after each action. After a press, it also checks the saved copy.
 3. `verify` checks the saved copy again at the end. Only a verified run produces the **Save verified** frame.
 
-```ts
+```ts fixture=tandive group=tandive-server
 async function runDraft(
   input: z.infer<typeof task>,
   threadId: string,
@@ -500,7 +500,7 @@ Both models share the two-action limit. If a check fails, the runner skips the r
 
 Finish `src/routes/api.chat.ts` with the POST handler. It sends a `CUSTOM` event for each screenshot, followed by a final success or error event.
 
-```ts
+```ts fixture=tandive group=tandive-server
 export async function POST({ request }: { request: Request }) {
   const { threadId, runId, forwardedProps } =
     await chatParamsFromRequest(request)

@@ -31,6 +31,13 @@ test('reads a computed name and refuses duplicate, disabled, missing or covered 
     '<span id="name">Preview draft</span><button aria-labelledby="name">+</button>',
   )
   expect(await find()).toBeDefined()
+  await page.setContent(
+    '<button onclick="this.textContent=\'Opened\'"><span>Preview draft</span></button>',
+  )
+  const point = await find()
+  if (!point) throw new Error('Missing button with a nested label')
+  await page.mouse.click(point.x, point.y)
+  await expect(page.getByRole('button')).toHaveText('Opened')
   for (const html of [
     '<button>Preview draft</button><button>Preview draft</button>',
     '<button disabled>Preview draft</button>',
@@ -39,6 +46,7 @@ test('reads a computed name and refuses duplicate, disabled, missing or covered 
     '<button>Preview drafts</button>',
     '<button style="position:absolute;left:-500px">Preview draft</button>',
     '<button>Preview draft</button><div style="position:fixed;inset:0"></div>',
+    '<button aria-label="Preview draft"><a href="#">Other action</a></button>',
     '<a href="#">Preview draft</a>',
   ]) {
     await page.setContent(html)

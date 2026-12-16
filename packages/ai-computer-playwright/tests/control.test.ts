@@ -220,9 +220,60 @@ describe('findBrowserControl', () => {
     }
   })
 
-  it('rejects a covered control', async () => {
+  it('follows the hit through a nested label to the same button twice', async () => {
     const session = new FakeSession()
-    stable(session, button(), BORDER, 99)
+    const target = button({ nodeId: 'target' })
+    stable(session, target, BORDER, 99)
+    let reads = 0
+    session.onSend('Accessibility.getPartialAXTree', () => {
+      reads++
+      return {
+        nodes: [
+          {
+            nodeId: 'text',
+            parentId: 'wrapper',
+            backendDOMNodeId: 99,
+            role: { value: 'strong' },
+          },
+          { nodeId: 'wrapper', parentId: 'target', role: { value: 'none' } },
+          target,
+        ],
+      }
+    })
+    expect(
+      await findBrowserControl({
+        page: pageOf(session),
+        role: 'button',
+        name: NAME,
+      }),
+    ).toEqual(CENTER)
+    expect(reads).toBe(2)
+  })
+
+  it.each([
+    ['an overlay', { parentId: 'other' }],
+    ['a nested link', { role: { value: 'link' } }],
+    [
+      'a focusable span',
+      { properties: [{ name: 'focusable', value: { value: true } }] },
+    ],
+    ['a cycle', { parentId: 'hit' }],
+  ])('rejects a control covered by %s', async (_, extra) => {
+    const session = new FakeSession()
+    const target = button({ nodeId: 'target' })
+    stable(session, target, BORDER, 99)
+    session.onSend('Accessibility.getPartialAXTree', () => ({
+      nodes: [
+        {
+          nodeId: 'hit',
+          parentId: 'target',
+          backendDOMNodeId: 99,
+          role: { value: 'generic' },
+          ...extra,
+        },
+        target,
+      ],
+    }))
     expect(
       await findBrowserControl({
         page: pageOf(session),

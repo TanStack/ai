@@ -1913,6 +1913,30 @@ describe('runPlan', () => {
     )
   })
 
+  it('uses a unique digit label in a mixed tuple and rejects hidden ids before acting', async () => {
+    const { runPlan, observe, perform } = controls()
+    observe.mockResolvedValue([
+      button,
+      { ...button, id: 8, name: '1' },
+      { ...button, id: 3, name: 'Display', actions: [] },
+    ])
+    const hidden = predicted('[["press","Next"],["press",8]]\n{"type":"done"}')
+    expect(await runPlan({ ...options, plan: hidden })).toEqual({
+      status: 'unverified',
+      completed: 0,
+    })
+    expect(perform).not.toHaveBeenCalled()
+    const digit = predicted('["press",1]\n{"type":"done"}')
+    expect(await runPlan({ ...options, plan: digit })).toEqual({
+      status: 'verified',
+      completed: 1,
+    })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(
+      { type: 'press', id: 8 },
+      undefined,
+    )
+  })
+
   it('resolves a numeric label locally and checks the effect before the next step', async () => {
     const { runPlan, observe, perform } = controls()
     const digit = { ...button, id: 8, name: '1' }

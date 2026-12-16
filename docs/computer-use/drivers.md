@@ -400,6 +400,8 @@ A static page can stay silent. If the page closes during the stream, `done` reje
 
 Use `findBrowserControl` with a Chromium page or `findMacControl` with a macOS process id. Each helper looks up one enabled control by role and exact accessible name. It checks the center point and returns driver coordinates. The helper never clicks.
 
+In Chromium, a button can wrap its label in a `<span>`. The lookup follows the label back to the button. It rejects a nested link or an overlay at the same point.
+
 For example, give an [action resolver](./action-resolver) one chance to click Preview in a task that requests it.
 
 ```ts

@@ -16,8 +16,8 @@ test('checks each action in a predicted group and stops before a denied press', 
   const title = page.getByRole('textbox')
   const output = [
     [
-      ['fill', 1, 'Draft'],
-      ['press', 2],
+      ['fill', 'Title', 'Draft'],
+      ['press', 'Send'],
     ],
     { type: 'done' },
   ]

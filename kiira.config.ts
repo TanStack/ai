@@ -31,6 +31,13 @@ export default defineConfig({
     'docs/superpowers/**',
   ],
   defaultValidate: 'type',
+  // Start generates the route types used by both halves of the tutorial.
+  fixtures: {
+    tandive: {
+      type: 'prepend',
+      content: "import '../../examples/react/tandive/src/routeTree.gen'",
+    },
+  },
   languages: ['ts', 'tsx', 'js', 'jsx'],
   // Third-party packages the docs import but the workspace doesn't depend on.
   // kiira installs these into an isolated cache (node_modules/.kiira) and
