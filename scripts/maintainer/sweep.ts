@@ -115,6 +115,13 @@ export function planSweep(
       continue
     }
     if (pr.isDraft) continue
+    // files: null becomes [] with null counts. Skip that missing diff so
+    // routePR does not assign on no paths. A truncated list still has paths.
+    if (
+      (pr.additions === null || pr.deletions === null) &&
+      pr.files.length === 0
+    )
+      continue
 
     let assignee = pr.assignees[0] ?? null
     if (assignee === null) {

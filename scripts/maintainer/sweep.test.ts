@@ -125,6 +125,13 @@ describe('planSweep', () => {
     expect(kinds).toContain('add-labels')
   })
 
+  it('plans no mutations when line counts are null and files are empty', () => {
+    const snapshot = makeSnapshot({
+      prs: [makePR({ additions: null, deletions: null, files: [] })],
+    })
+    expect(planSweep(snapshot, config).mutations).toHaveLength(0)
+  })
+
   it('assigns roster-authored PRs to someone else without acking', () => {
     const snapshot = makeSnapshot({
       prs: [
