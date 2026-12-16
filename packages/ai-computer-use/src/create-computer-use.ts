@@ -28,7 +28,7 @@ export interface CreateComputerUseOptions {
   driver: ComputerDriver | ComputerDriverFactory
   /**
    * The time in ms between an action and its screenshot. The page or the
-   * desktop gets this time to settle. The default is 500.
+   * desktop gets this time to settle. The default is 250.
    */
   screenshotDelay?: number
   /**
@@ -217,7 +217,7 @@ function takesScreenshot(call: ToolCall) {
  */
 export function createComputerUse({
   driver,
-  screenshotDelay = 500,
+  screenshotDelay = 250,
   idleTimeout = 600_000,
   batchScreenshots = true,
 }: CreateComputerUseOptions): {
