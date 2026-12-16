@@ -177,7 +177,7 @@ export function createApiClient(options: GoogleGenAIOptions) {
     options.httpOptions?.baseUrl ?? readEnv('GOOGLE_GEMINI_BASE_URL')
   const clientHttpOptions: ClientHttpOptions = patchHttpOptions(
     {
-      apiVersion: options.apiVersion ?? 'v1',
+      apiVersion: options.apiVersion ?? 'v1beta',
       baseUrl: DEFAULT_BASE_URL,
       headers: { 'Content-Type': 'application/json' },
     },

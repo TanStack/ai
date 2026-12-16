@@ -215,16 +215,15 @@ describe('Gemini adapters abort the provider request', () => {
   })
 
   it('video create (Veo)', async () => {
+    const wire = stubFetch()
     const adapter = createGeminiVideo('veo-3.1-generate-preview', 'test-key')
-    await expect(
+    await expectAbortReachesFetch(wire, (abortSignal) =>
       adapter.createVideoJob({
         model: 'veo-3.1-generate-preview',
         prompt: 'a cat',
-        abortSignal: new AbortController().signal,
+        abortSignal,
         logger,
       }),
-    ).rejects.toThrow(
-      'This method is only supported by the Gemini Enterprise Agent Platform (previously known as Vertex AI).',
     )
   })
 
@@ -256,7 +255,7 @@ describe('Gemini adapters abort the provider request', () => {
     const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input)
       // The start request answers with the upload URL. Chunks hang.
-      if (url.includes('upload/v1/files')) {
+      if (url.includes('upload/v1beta/files')) {
         return Promise.resolve(
           new Response('{}', {
             headers: { 'x-goog-upload-url': 'https://upload.test/session' },
@@ -277,7 +276,7 @@ describe('Gemini adapters abort the provider request', () => {
     // before it retries.
     const fetch = vi.fn((input: RequestInfo | URL) => {
       const url = input instanceof Request ? input.url : String(input)
-      const headers: Record<string, string> = url.includes('upload/v1/files')
+      const headers: Record<string, string> = url.includes('upload/v1beta')
         ? { 'x-goog-upload-url': 'https://upload.test/session' }
         : {}
       return Promise.resolve(new Response('{}', { headers }))

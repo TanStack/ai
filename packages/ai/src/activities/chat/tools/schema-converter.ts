@@ -312,6 +312,36 @@ export interface ConvertSchemaOptions {
   io?: 'input' | 'output'
 }
 
+/** Zod 4.6 emits `type: [T, 'null']` for `.nullable()`. Restore the
+ *  `anyOf` form that strict converters and E2E wire assertions expect. */
+function jsonSchemaNullTypeToAnyOf(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(jsonSchemaNullTypeToAnyOf)
+  if (node === null || typeof node !== 'object') return node
+  const mapped: Record<string, unknown> = Object.fromEntries(
+    Object.entries(node as Record<string, unknown>).map(([key, value]) => [
+      key,
+      jsonSchemaNullTypeToAnyOf(value),
+    ]),
+  )
+  if (
+    Array.isArray(mapped.type) &&
+    mapped.type.includes('null') &&
+    mapped.type.length > 1 &&
+    mapped.anyOf === undefined
+  ) {
+    const types = mapped.type.filter((entry) => entry !== 'null')
+    const { type: _type, ...rest } = mapped
+    return {
+      ...rest,
+      anyOf: [
+        types.length === 1 ? { type: types[0] } : { type: types },
+        { type: 'null' },
+      ],
+    }
+  }
+  return mapped
+}
+
 /**
  * Normalize any supported schema input to a typed, UN-widened `JSONSchema` —
  * the shared first half of conversion, before any structured-output widening.
@@ -326,6 +356,7 @@ export interface ConvertSchemaOptions {
  *   with actionable guidance, rather than shipping `{ '~standard': … }` to the
  *   provider and producing an opaque downstream error.
  */
+
 function toTypedJsonSchema(
   schema: SchemaInput,
   io: 'input' | 'output' = 'input',
@@ -342,7 +373,7 @@ function toTypedJsonSchema(
     if (result.type === 'object' && !('required' in result)) {
       result.required = []
     }
-    return result
+    return jsonSchemaNullTypeToAnyOf(result) as JSONSchema
   }
 
   if (isStandardSchema(schema)) {
@@ -355,7 +386,7 @@ function toTypedJsonSchema(
   }
 
   if (typeof schema !== 'object') return schema
-  return toJsonSchema(schema)
+  return jsonSchemaNullTypeToAnyOf(toJsonSchema(schema)) as JSONSchema
 }
 
 /**

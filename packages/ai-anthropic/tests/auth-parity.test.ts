@@ -144,7 +144,7 @@ function authOf(request: { headers: Headers }) {
 }
 
 describe('createAnthropicChat', () => {
-  it('sends the explicit key as Authorization: Bearer and ignores the environment', async () => {
+  it('sends the explicit key as x-api-key and ignores the environment', async () => {
     vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'environment-token')
     vi.stubEnv('ANTHROPIC_OAUTH_TOKEN', 'environment-oauth')
     vi.stubEnv('ANTHROPIC_API_KEY', 'environment-key')
@@ -153,8 +153,8 @@ describe('createAnthropicChat', () => {
     )
     expect(request.url).toBe('https://api.anthropic.com/v1/messages')
     expect(authOf(request)).toEqual({
-      authorization: 'Bearer explicit-key',
-      xApiKey: null,
+      authorization: null,
+      xApiKey: 'explicit-key',
       xApp: null,
       anthropicBeta: null,
     })
@@ -176,8 +176,8 @@ describe('createAnthropicChat', () => {
       createAnthropicChat('claude-sonnet-5', '', { fetch }),
     )
     expect(authOf(request)).toEqual({
-      authorization: 'Bearer',
-      xApiKey: null,
+      authorization: null,
+      xApiKey: '',
       xApp: null,
       anthropicBeta: null,
     })
@@ -321,13 +321,9 @@ describe('anthropicText', () => {
       { authorization: 'Bearer oauth-token', xApiKey: null, xApp: 'cli' },
     ],
     [
-      'ANTHROPIC_API_KEY as a bearer token',
+      'ANTHROPIC_API_KEY as api-key',
       { ANTHROPIC_API_KEY: 'environment-key' },
-      {
-        authorization: 'Bearer environment-key',
-        xApiKey: null,
-        xApp: null,
-      },
+      { authorization: null, xApiKey: 'environment-key', xApp: null },
     ],
   ])('reads %s', async (_name, env, expected) => {
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
@@ -357,8 +353,8 @@ describe('anthropicText', () => {
       anthropicText('claude-sonnet-5', { fetch }),
     )
     expect(authOf(request)).toMatchObject({
-      authorization: 'Bearer window-key',
-      xApiKey: null,
+      authorization: null,
+      xApiKey: 'window-key',
     })
   })
 
@@ -406,8 +402,8 @@ describe('summarize factories', () => {
       logger: createSilentLogger(),
     })
     expect(authOf(requests[0]!)).toMatchObject({
-      authorization: 'Bearer summarize-key',
-      xApiKey: null,
+      authorization: null,
+      xApiKey: 'summarize-key',
     })
     // claude-sonnet-5 rejects non-default sampling — summarize must not
     // inject temperature: 0.3 (#1703).
@@ -469,13 +465,13 @@ describe('files factories', () => {
     expect(file).toEqual(FILE)
   })
 
-  it('anthropicFiles sends ANTHROPIC_API_KEY as Authorization: Bearer', async () => {
+  it('anthropicFiles sends ANTHROPIC_API_KEY as x-api-key', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'files-key')
     const { fetch, requests } = captureTransport()
     const file = await anthropicFiles({ fetch }).get('file_1')
     expect(authOf(requests[0]!)).toEqual({
-      authorization: 'Bearer files-key',
-      xApiKey: null,
+      authorization: null,
+      xApiKey: 'files-key',
       xApp: null,
       anthropicBeta: 'files-api-2025-04-14',
     })

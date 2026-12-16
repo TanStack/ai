@@ -4,8 +4,8 @@ import type { ClientOptions } from '@anthropic-ai/sdk'
 
 /**
  * How the adapter sends the credential.
- * - `'api-key'`: `Authorization: Bearer`.
- * - `'bearer'`: the same header, and a caller `x-api-key` is removed.
+ * - `'api-key'`: the `x-api-key` header.
+ * - `'bearer'`: `Authorization: Bearer`, and no `x-api-key`.
  * - `'oauth'`: the same as `'bearer'`, plus the Claude Code identity that a
  *   Claude OAuth token needs.
  */
@@ -62,13 +62,19 @@ export function createAnthropicClient(config: AnthropicClientConfig) {
   const token = resolveAnthropicAuth(config) !== 'api-key'
   // Explicit nulls stop the client from reading `ANTHROPIC_API_KEY` and
   // `ANTHROPIC_AUTH_TOKEN` on its own.
+  // api-key mode still uses the `x-api-key` header. The SDK fetch client
+  // now sends `Authorization: Bearer` for `apiKey`, so this path omits
+  // both SDK credentials and sets the header itself.
   return createClient({
     ...options,
-    apiKey: token ? null : apiKey,
+    apiKey: null,
     authToken: token ? apiKey : null,
-    ...(token && {
-      defaultHeaders: { ...options.defaultHeaders, 'x-api-key': null },
-    }),
+    defaultHeaders: {
+      ...options.defaultHeaders,
+      ...(token
+        ? { 'x-api-key': null }
+        : { 'x-api-key': apiKey, authorization: null }),
+    },
   })
 }
 

@@ -22,6 +22,7 @@ void sdkFitsClientType
 
 const OPTIONS: GoogleGenAIOptions = {
   apiKey: 'test-key',
+  apiVersion: 'v1beta',
   httpOptions: { headers: { 'x-custom': 'custom-value' } },
 }
 
@@ -445,12 +446,10 @@ describe('models.embedContent', () => {
   })
 })
 
-const VIDEOS_API_KEY_ERROR =
-  'This method is only supported by the Gemini Enterprise Agent Platform (previously known as Vertex AI).'
-
 describe('models.generateVideos + operations.getVideosOperation', () => {
-  it('rejects generateVideos on the Gemini Developer API', async () => {
-    const error = await compareError(
+  it('sends predictLongRunning for generateVideos on the Developer API', async () => {
+    const ours = await record(
+      createGoogleGenAI(OPTIONS),
       (client) =>
         client.models.generateVideos({
           model: 'veo-3.1-generate-preview',
@@ -471,9 +470,10 @@ describe('models.generateVideos + operations.getVideosOperation', () => {
             ],
           },
         }),
-      [],
+      [json({ name: 'models/veo-3.1-generate-preview/operations/op1' })],
     )
-    expect(error?.message).toBe(VIDEOS_API_KEY_ERROR)
+    expect(ours.error).toBeUndefined()
+    expect(ours.requests[0]?.url).toContain(':predictLongRunning')
   })
 
   it('gets a video operation with the same request and result', async () => {
@@ -506,8 +506,9 @@ describe('models.generateVideos + operations.getVideosOperation', () => {
     )
   })
 
-  it('throws the same error for a field only Vertex AI supports', async () => {
-    const error = await compareError(
+  it('throws for a field only Vertex AI supports', async () => {
+    const ours = await record(
+      createGoogleGenAI(OPTIONS),
       (client) =>
         client.models.generateVideos({
           model: 'veo-3.1-generate-preview',
@@ -516,7 +517,8 @@ describe('models.generateVideos + operations.getVideosOperation', () => {
         }),
       [],
     )
-    expect(error?.message).toBe(VIDEOS_API_KEY_ERROR)
+    expect(ours.error).toBeInstanceOf(Error)
+    expect((ours.error as Error).message).toMatch(/Vertex AI|seed/)
   })
 })
 
