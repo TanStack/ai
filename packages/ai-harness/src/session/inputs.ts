@@ -837,7 +837,8 @@ export abstract class SessionInputs<
    * `duplicate` or `conflict` for an input id that is known, else
    * `undefined`. The log keeps an input without the secrets of the session,
    * so both sides are compared without them: a retry with a secret in it is
-   * a duplicate.
+   * a duplicate. Values that `removeSecrets` dropped still count here, so a
+   * retry matches the logged `[redacted]`. New writes do not use them.
    */
   private knownAdmission(inputId: string, payload: string) {
     const logged = this.writer.state.inputs.get(inputId)
@@ -845,8 +846,10 @@ export abstract class SessionInputs<
       this.admitted.get(inputId) ??
       (logged ? inputKey(logged.input, logged.user) : undefined)
     if (known === undefined) return undefined
-    const { scrub } = this.redactor
-    return scrub(known) === scrub(payload) ? 'duplicate' : 'conflict'
+    const { scrubLogged } = this.redactor
+    return scrubLogged(known) === scrubLogged(payload)
+      ? 'duplicate'
+      : 'conflict'
   }
 
   /**

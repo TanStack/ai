@@ -395,25 +395,52 @@ export function createRedactor() {
   }
 
   /**
+   * Values that `remove` dropped. `scrubLogged` still replaces them, so a
+   * retry matches a logged `[redacted]`. New writes use `scrub` only.
+   */
+  const dropped: Array<string> = []
+
+  /**
    * Stop scrubbing each string of `value` that `add` took as `removable`. A
    * value that was also added without `removable` stays.
    */
   const remove = (value: unknown): void => {
     const gone = new Set(stringsOf(value).filter((item) => !pinned.has(item)))
     if (gone.size === 0) return
+    for (const item of values) {
+      if (gone.has(item) && !dropped.includes(item)) dropped.push(item)
+    }
     const kept = values.filter((item) => !gone.has(item))
     values.splice(0, values.length, ...kept)
     forms = [...new Set(kept.flatMap(formsOf))]
   }
 
-  /** `text` without the secrets. The same string when it has none. */
-  const scrub = (text: string): string => {
-    // A quick check first, so a text without a secret makes no copy.
-    for (const form of forms) {
-      if (text.includes(form)) return scrubSecrets(text, values)
+  /** `text` without `secrets`. The same string when it has none of `secretForms`. */
+  const scrubWith = (
+    text: string,
+    secrets: Array<string>,
+    secretForms: Array<string>,
+  ): string => {
+    for (const form of secretForms) {
+      if (text.includes(form)) return scrubSecrets(text, secrets)
     }
     return text
   }
+
+  /** `text` without the secrets. The same string when it has none. */
+  const scrub = (text: string): string => scrubWith(text, values, forms)
+
+  /**
+   * Like `scrub`, and also each value that `remove` dropped. The log already
+   * stored `[redacted]` for those. A retry of the same input still matches.
+   */
+  const scrubLogged = (text: string): string =>
+    dropped.length === 0
+      ? scrub(text)
+      : scrubWith(text, [...values, ...dropped], [
+          ...forms,
+          ...dropped.flatMap(formsOf),
+        ])
 
   /** `items` with their secrets scrubbed, or `undefined` when none changed. */
   const walkAll = (items: Array<unknown>) => {
@@ -466,6 +493,7 @@ export function createRedactor() {
     add,
     remove,
     scrub,
+    scrubLogged,
     /**
      * `value` with each string in it scrubbed, in arrays, plain objects,
      * `Map`s, and `Set`s at any depth. A changed container is a copy. Other

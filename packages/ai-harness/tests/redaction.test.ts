@@ -556,6 +556,28 @@ describe('the edges of a session', () => {
     await host.close()
   })
 
+  it('takes a retry of the same inputId as a duplicate after removeSecrets', async () => {
+    const TOKEN = 'note-secret-kkk111'
+    const note = definePlugin({
+      name: 'test/note-removed',
+      setup: () => ({
+        commands: {
+          note: defineCommand({ description: 'Note it', run: () => 'noted' }),
+        },
+      }),
+    })
+    const { host, session } = await open({ fail: false, plugins: [note] })
+    await session.addSecrets(TOKEN)
+    const options = { name: 'note', input: { text: TOKEN }, inputId: 'note-1' }
+    expect(await session.runCommand(options)).toBe('noted')
+    await session.removeSecrets(TOKEN)
+
+    await expect(Promise.resolve(session.runCommand(options))).resolves.toBe(
+      undefined,
+    )
+    await host.close()
+  })
+
   it('scrubs the error that the HTTP handler sends, when it has the session', async () => {
     const { host, harness, session } = await open({ fail: false })
     await session.send('Leak it.')
