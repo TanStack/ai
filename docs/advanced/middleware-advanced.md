@@ -378,6 +378,41 @@ When the hook runs:
 
 `withCompaction` uses this hook to [compact and retry after a context overflow](./compaction#when-the-chat-is-still-too-long).
 
+### onModelCall
+
+Some turns do not need the model. A fixed answer, a cached answer, or a rule can answer them faster. `onModelCall` runs right before each model call. Return a turn to answer the call yourself. Return nothing to call the model.
+
+This middleware answers one fixed question without a model call:
+
+```typescript
+import type { ChatMiddleware } from "@tanstack/ai";
+
+const answerOpeningHours: ChatMiddleware = {
+  name: "opening-hours",
+  onModelCall: (ctx, { messages }) => {
+    const last = messages.at(-1);
+    if (last?.role !== "user") return;
+    if (last.content !== "When are you open?") return;
+    return { text: "We are open from 9:00 to 17:00, Monday to Friday." };
+  },
+};
+```
+
+A turn is one of these two:
+
+- `{ text }`: a text answer. The run ends as after a model answer.
+- `{ toolCalls: [{ name, input, metadata }] }`: tool calls. The tools run, and the agent loop goes on. `metadata` goes on the `TOOL_CALL_START` chunk, like the provider metadata of a model's tool call.
+
+What `chat()` does with the turn:
+
+- It sends the turn as the chunks of a model call. `onChunk`, the client, and the history see an ordinary model turn.
+- The turn counts as an iteration for `maxIterations`. It reports no usage.
+- Its `RUN_FINISHED` has `metadata.tanstack.answeredBy`, the name of the middleware.
+- The first middleware that returns a turn answers the call. Later middleware is not called for it.
+- Retries and `onModelError` do not apply to the turn.
+
+The [action resolver](../computer-use/action-resolver) of computer use is built on this hook.
+
 ### onInterruptBoundary and onInterruptResolution
 
 Use these hooks when middleware needs data from the client. Define the request with `defineInterrupt()`. Register it with `chat({ interrupts })` and `useChat({ interrupts })`. Do not send raw AG-UI events from middleware.

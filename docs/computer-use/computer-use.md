@@ -150,6 +150,8 @@ const adapter = anthropicText('claude-opus-5-5')
 
 Chromium starts on the first action. Each thread gets a new page on its own first action, and that page opens `startUrl`. After each action, the model gets a new screenshot.
 
+Do simple steps, like a wait for a page to load, still wait on the model? An [action resolver](./action-resolver) answers them with your own fast code.
+
 Do you need a full Linux desktop or your own computer, and not a browser page? See [Drivers](./drivers). For a machine that no driver controls, see [Custom driver](./custom-driver).
 
 ## Advanced
