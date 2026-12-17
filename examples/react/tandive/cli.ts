@@ -26,8 +26,6 @@ try {
         console.log('Choose /browser, /desktop or /quit.')
         continue
       }
-      if (target === 'desktop')
-        console.log('Switch to your app in the next 3 seconds.')
       console.log(await agent.run(task, target, abortController))
     } catch (error) {
       if (signal.aborted) break

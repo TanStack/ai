@@ -357,6 +357,11 @@ export function windowsControls({
       close()
       return undefined
     },
+    async selectMenu(path, signal, observation) {
+      if (!latest || latest !== observation) return false
+      latest = undefined
+      return (await request({ type: 'menu', path }, signal, session)) === true
+    },
     async perform(step: ControlAction, signal, observation) {
       signal?.throwIfAborted()
       if (observation && observation !== latest) return false

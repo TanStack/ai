@@ -383,7 +383,7 @@ try {
       adapter,
       threadId,
       messages: [{ role: 'user', content: task }],
-      tools: [computer.tools[0]],
+      tools: computer.tools,
       middleware: [computer.middleware],
       interrupts: [computer.interrupt],
       abortController: controller,
@@ -400,13 +400,13 @@ try {
 }
 ```
 
-- Pass only the `computer` tool. The socket expects computer results and cannot continue after a `navigate` call.
+- The socket accepts computer and function results, including `navigate` and `accessibility`. Each result must match its call ID and type.
 - Finish one stream before you start the next. `nextTask()` clears the previous response ID and timings. The connection stays open.
-- Within a task, the transport sends the new computer results with `previous_response_id`. It sets `store: false`.
+- Within a task, the transport sends the new tool results with `previous_response_id`. It sets `store: false`.
 - Read `socket.requests` after each task for request sizes and timings. Read `socket.connectMs` before the first reset.
 - To cancel, abort the controller. Cancellation closes the connection. Check the screen before you retry an interrupted action.
 
-The transport supports streaming requests to the OpenAI Responses endpoint. Use it for a [computer session](../computer-use/computer-use) that continues with computer results.
+The transport supports streaming requests to the OpenAI Responses endpoint. Use it for a [computer session](../computer-use/computer-use) that continues with tool results.
 
 ## Provider tools
 

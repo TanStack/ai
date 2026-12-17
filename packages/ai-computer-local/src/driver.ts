@@ -1,5 +1,12 @@
 import { createRequire } from 'node:module'
-import { listMacApplications, macControls } from './mac-control'
+import { release } from 'node:os'
+import {
+  captureMacScreen,
+  macFrames,
+  listMacApplications,
+  macControls,
+} from './mac-control'
+import { liveControls } from './live-controls'
 import { toPng } from './png'
 import { listWindowsApplications, windowsControls } from './windows-control'
 import type { MacApplication } from './mac-control'
@@ -21,6 +28,7 @@ export interface RobotLike {
   mouseToggle: (down?: string, button?: string) => void
   scrollMouse: (x: number, y: number) => void
   keyToggle: (key: string, down: string) => void
+  keyTap?: (key: string, modifiers: Array<string>) => void
   typeString: (text: string) => void
   screen: {
     capture: (x?: number, y?: number, width?: number, height?: number) => Bitmap
@@ -42,6 +50,10 @@ export interface PlatformControls {
 export interface LocalComputerOptions {
   /** Use the foreground Mac or Windows window. Explicit controls take precedence. */
   accessibility?: boolean | { readText?: boolean }
+  /** Keep controls and Mac frames warm during a task. Call close() when done. */
+  realtime?: boolean
+  /** Authorize a full native menu path before invoking it. */
+  allowMenu?: (path: ReadonlyArray<string>) => boolean
   /** Optional isolated browser for tasks with target: 'browser'. */
   browser?: ComputerDriverFactory
   /** A session or per-platform targets. Close driver.controls after use. */
@@ -127,6 +139,16 @@ function lazyControls<App, Options extends object>(
         if (selected) session = open(selected)
       }
       return session?.observe(signal)
+    },
+    async switchTo(destination, signal, observation) {
+      signal?.throwIfAborted()
+      if (!session?.switchTo || closed) return false
+      return session.switchTo(destination, signal, observation)
+    },
+    async selectMenu(path, signal, observation) {
+      signal?.throwIfAborted()
+      if (!session?.selectMenu || closed) return false
+      return session.selectMenu(path, signal, observation)
     },
     async perform(step, signal, observation) {
       signal?.throwIfAborted()
@@ -232,10 +254,24 @@ function loadRobot() {
  */
 export function localComputer(options: LocalComputerOptions = {}) {
   const robot: RobotLike = options.robot ?? loadRobot()
+  // Only the opt-in accessibility driver already requires the Swift helper.
+  const useScreenCaptureKit =
+    process.platform === 'darwin' &&
+    options.accessibility &&
+    !options.robot &&
+    Number.parseInt(release(), 10) >= 23
   const screen = robot.getScreenSize()
   const display = options.display ?? fitDisplay(screen)
   const controls = selectControls(options.controls)
-  const openControls = automaticControls(options)
+  const automatic = automaticControls(options)
+  const live =
+    options.realtime && automatic ? liveControls(automatic) : undefined
+  const frames =
+    options.realtime && useScreenCaptureKit
+      ? macFrames(display.width, display.height)
+      : undefined
+  const openControls = live?.open ?? automatic
+  const allowMenu = options.allowMenu
 
   /** Scale a point or a size from the display to the screen. */
   const toScreen = (x: number, y: number) => ({
@@ -252,9 +288,24 @@ export function localComputer(options: LocalComputerOptions = {}) {
     environment: currentEnvironment(),
     ...(controls && { controls }),
     ...(openControls && { openControls }),
+    ...(live && { warmup: live.start }),
+    ...(frames && { stopCapture: frames.close }),
     ...(options.browser && { browser: options.browser }),
-    screenshot: async () =>
-      toPng(robot.screen.capture(), display.width, display.height),
+    ...(live && allowMenu && { allowMenu }),
+    ...(options.realtime && {
+      async close() {
+        live?.close()
+        frames?.close()
+      },
+    }),
+    async screenshot({ signal }: { signal?: AbortSignal } = {}) {
+      signal?.throwIfAborted()
+      live?.start()
+      if (frames) return frames.capture(signal)
+      return useScreenCaptureKit
+        ? captureMacScreen(display.width, display.height)
+        : toPng(robot.screen.capture(), display.width, display.height)
+    },
     async click(x, y, { button, count }) {
       const name = toRobotButton(button)
       moveTo(x, y)
@@ -285,6 +336,24 @@ export function localComputer(options: LocalComputerOptions = {}) {
       robot.keyToggle(toRobotKey(key), 'up')
     },
     async press(keys) {
+      // macOS reads flags on the key event itself. RobotJS clears them on
+      // a separate keyToggle, so Command+A would type a literal "a".
+      if (process.platform === 'darwin' && robot.keyTap && keys.length > 1) {
+        const modifiers = keys.map(toRobotKey)
+        const key = modifiers.pop()
+        const isModifier = (candidate: string) =>
+          ['command', 'shift', 'control', 'alt'].includes(candidate)
+        if (key && modifiers.every(isModifier) && !isModifier(key)) {
+          try {
+            robot.keyTap(key, modifiers)
+          } finally {
+            // keyTap also sets the flags on key-up. Clear them before typing.
+            for (const modifier of modifiers.reverse())
+              robot.keyToggle(modifier, 'up')
+          }
+          return
+        }
+      }
       // Release the pressed keys also when a later key is not valid.
       const pressed: Array<string> = []
       try {
@@ -312,12 +381,10 @@ export function localComputer(options: LocalComputerOptions = {}) {
       const end = toScreen(region.x + region.width, region.y + region.height)
       const x = Math.min(Math.max(start.x, 0), screen.width - 1)
       const y = Math.min(Math.max(start.y, 0), screen.height - 1)
-      const bitmap = robot.screen.capture(
-        x,
-        y,
-        Math.max(1, Math.min(end.x, screen.width) - x),
-        Math.max(1, Math.min(end.y, screen.height) - y),
-      )
+      const width = Math.max(1, Math.min(end.x, screen.width) - x)
+      const height = Math.max(1, Math.min(end.y, screen.height) - y)
+      if (useScreenCaptureKit) return captureMacScreen(width, height, { x, y })
+      const bitmap = robot.screen.capture(x, y, width, height)
       return toPng(bitmap, bitmap.width, bitmap.height)
     },
   } satisfies ComputerDriver

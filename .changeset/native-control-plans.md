@@ -3,9 +3,9 @@
 '@tanstack/ai-computer-local': minor
 ---
 
-Use `localComputer({ accessibility: true })` to let a model inspect and operate the foreground window on macOS and Windows. Field values stay out of the tool result. Desktop screenshots and input remain available.
+Use `localComputer({ accessibility: true })` to let a model inspect and operate the foreground window on macOS and Windows. Field values stay out of the tool result. By default, `computer.run()` reads available native controls before the first model call. Pass `initialObservation: false` to skip this read or `'screenshot'` for an image. With `readText`, the model can see static text and fill up to eight empty fields in one call. Each edit gets a local check. Desktop screenshots and input remain available.
 
-Call `computer.run({ adapter, task, fallbackAdapter })` for one chat task. The optional fallback runs only on failure before the first tool call. Add `browser: playwrightAdapter()` to the local driver and pass `target: 'browser'` to `run` or `runPlan` for a separate browser context.
+Call `computer.run({ adapter, task, fallbackAdapter })` for one chat task. The optional fallback runs only on failure before the first tool call. Set `reasoning` and `fallbackReasoning` to tune the two models separately. Add `browser: playwrightAdapter()` to the local driver and pass `target: 'browser'` to `run` or `runPlan` for a separate browser context.
 
 With `browser: playwrightAdapter()` on a local driver, the model can switch between the desktop and a separate browser in one chat. Register `computer.tools`, `computer.middleware` and `computer.interrupt` as usual. A task with an explicit target stays on that target.
 
@@ -22,3 +22,11 @@ In Chromium on a Mac, `insert` writes directly to an empty or fully selected pla
 `streamControlPlan` accepts groups of up to eight predicted actions. The runner checks each action against live controls and the shared action limit.
 
 Call `listMacApplications()` to find the foreground app. Choose which controls to expose with `modelControlPlan`. Pass `planner` and `permissions` to `createComputerUse` or the harness plugin to give a chat model only the `computer_plan` tool.
+
+Send Mac keyboard shortcuts with their modifier flags. With accessibility enabled on macOS 14 or later, the local driver uses ScreenCaptureKit for screenshots and zoom.
+
+With adaptive screenshot timing, a screenshot-only request returns after the quiet period even when the screen has not changed.
+
+Set `planner.predictive` to read one action ahead while the current control action runs. With `localComputer({ realtime: true, accessibility: true })`, the driver monitors native controls and streams Mac screen frames on macOS 14 or later. Use `allowMenu` to approve native menu paths. Call `driver.close()` after each task.
+
+Use `execution: { strategy: 'predictive', planner, fallback }` to stream draft actions from a user command. The driver verifies blank field edits locally. On macOS it can also switch tabs and running apps and select Chromium list options. Use `driver.warmup?.()` to start foreground control checks before the first command and `driver.stopCapture?.()` to stop screen capture between commands.

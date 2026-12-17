@@ -334,13 +334,38 @@ const computerUse = createComputerUse({
 })
 ```
 
-`localComputer()` accepts five optional settings.
+### Keep the desktop ready during a task
+
+Set `realtime: true` with `accessibility: true` for macOS or Windows. Call `driver.warmup?.()` to start checking foreground controls every 300 ms. If you skip this call, the first screenshot starts the checks. Checks pause while a plan owns the window. On macOS 14 or later, ScreenCaptureKit keeps the latest frame in memory. A screenshot request reads the frame from that stream. Zoom still captures a region at full resolution.
+
+```ts
+import { localComputer } from '@tanstack/ai-computer-local'
+
+const driver = localComputer({
+  accessibility: true,
+  realtime: true,
+  allowMenu: (path) =>
+    path.length === 2 && path[0] === 'File' && path[1] === 'Page Setup',
+})
+
+try {
+  await driver.screenshot()
+} finally {
+  await driver.close?.()
+}
+```
+
+Pass this driver to `createComputerUse` to give the model the `select_menu` tool. It follows a path of 2 to 8 labels. The host must return `true` for that path. If a label is missing or ambiguous, check the screen before you retry. This permission only limits the menu tool. The model can still use the mouse and keyboard.
+
+For multiple commands, call `driver.stopCapture?.()` after each one to stop the Mac screen stream. Foreground control checks continue between commands. Call `driver.close?.()` when the session ends. The caller owns a shared driver. Closing the computer session alone leaves that driver open.
+
+### Local driver settings
 
 - `accessibility: true` lets the model use controls in the foreground window on macOS and Windows.
 - `browser` accepts a [separate browser](#run-desktop-and-browser-tasks) for web tasks.
 - `controls` takes a session or [targets for both platforms](#choose-controls-for-macos-and-windows).
 - `display`: the size of the screenshots that the model sees. The driver scales each screenshot down to this size, and scales each click up to the screen. The default is your screen size, scaled down to fit in 1280 x 800. Keep the aspect ratio of your screen.
-- `robot`: the object that moves the mouse and presses the keys. The default is `@jitsi/robotjs`. A test can give a fake with the same methods.
+- `robot`: the object that moves the mouse and presses the keys. The default is `@jitsi/robotjs`. A test can give a fake with the same methods. On macOS, the driver uses `keyTap` when available to send shortcuts like Command+A with the modifier held.
 
 Your computer is one machine:
 
@@ -391,7 +416,8 @@ export async function inspect() {
 - **Desktop** is the default for `localComputer`. Use it for an existing Chrome window with your own sign-in. The model can use your whole desktop.
 - **Browser** opens a separate Chromium context on the first tool call. It has its own cookies. Only this target gets `navigate`. Its screenshots and clicks stay in that context.
 - To keep the same page across calls, pass the same `threadId` to `run` or `runPlan`. Without a thread ID, `run` closes its page after the task.
-- If the first request fails before any tool runs, `run` tries `fallbackAdapter` once. You can omit it. A failed browser task never switches to the desktop.
+- To tune the [reasoning effort](../chat/reasoning), set `reasoning` for the first adapter and `fallbackReasoning` for the fallback. Choose levels each model supports.
+- If the first model request fails, `run` can retry once with `fallbackAdapter` after the automatic control read. A model tool call stops retries. You can omit it. A failed browser task never switches to the desktop.
 
 `playwrightAdapter()` accepts the same options as `playwrightComputer()`. For [named browser controls](#use-named-browser-controls), pass `controls` to the adapter and set `target: 'browser'` on `runPlan`.
 
@@ -436,10 +462,15 @@ Reuse the computer across requests. Call `await computer.close(threadId)` when t
 
 ### Use the foreground window
 
-With `accessibility: true`, the model can call `accessibility` to observe the front window. Each action returns fresh controls. A new observation can follow a switch to another window. Old control IDs expire.
+With `accessibility: true`, `computer.run()` reads the front window on macOS and Windows before the first model request. On macOS, a focused web dialog limits the scan to that dialog.
+
+To start with an image, pass `initialObservation: 'screenshot'` to `run`. To skip the initial read, pass `initialObservation: false`. A custom `actionResolver` takes precedence. The restricted planner keeps its own permission checks.
+
+In `chat()`, the model can call `accessibility` to observe the front window. Each action returns fresh controls. A new observation can follow a switch to another window. Old control IDs expire.
 
 - The model sees control names, roles and available actions. Names and screenshots can contain private information. The tool omits field values.
-- For local [step checks](./action-resolver#stream-a-plan-to-native-controls) that need field values, use `accessibility: { readText: true }`. Each plan stays with one window.
+- Set `accessibility: { readText: true }` only in trusted windows. The model can see static text and which fields are empty. The driver uses field values for local [step checks](./action-resolver#stream-a-plan-to-native-controls).
+- The `fill_fields` action accepts up to eight distinct empty fields from one observation. The driver checks each edit. If the form changes unexpectedly, check for partial edits before you retry.
 - If no controls are available, the model can use screenshots and input. On Linux, only the desktop tools are available. A plan returns `unavailable`.
 - To restrict the model to approved steps, use [a planner with permissions](./action-resolver#give-chat-a-restricted-task). This mode exposes only `computer_plan`.
 
@@ -616,6 +647,8 @@ If the helper cannot find one visible match, it returns `undefined`. An unavaila
 The helpers keep the tree local. A computer tool call still returns a screenshot to the model.
 
 ### Read controls in one Mac window
+
+On macOS 14 and later, `localComputer({ accessibility: true })` uses ScreenCaptureKit for screenshots and zoom. The first capture compiles the same Swift helper as the accessibility controls. A custom `robot` still supplies its own screenshots.
 
 Use `macControls({ pid })` to list controls in the focused window of the foreground app. The first observation pins the session to that window. Each session reuses one Swift process.
 

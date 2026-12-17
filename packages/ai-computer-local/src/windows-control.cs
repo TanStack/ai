@@ -32,6 +32,7 @@ class WindowsControl
     class Request
     {
         public string type { get; set; }
+        public string[] path { get; set; }
         public int pid { get; set; }
         public long hwnd { get; set; }
         public string url { get; set; }
@@ -435,10 +436,35 @@ class WindowsControl
         return CheckPoint(target, scope.width, scope.height);
     }
 
+    bool Menu(string[] path)
+    {
+        Require(path != null && path.Length >= 2 && path.Length <= 8);
+        CheckWindow();
+        var parent = window.FindAll(TreeScope.Children,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuBar))
+            .Cast<AutomationElement>().Single();
+        for (int i = 0; i < path.Length; ++i)
+        {
+            CheckWindow();
+            var item = parent.FindAll(TreeScope.Children,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem))
+                .Cast<AutomationElement>().Single(x => x.Current.Name == path[i]);
+            Require(item.Current.IsEnabled && item.Current.ProcessId == scope.pid);
+            CheckWindow();
+            if (i == path.Length - 1)
+            {
+                ((InvokePattern)item.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                return true;
+            }
+            var expand = (ExpandCollapsePattern)item.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+            if (expand.Current.ExpandCollapseState != ExpandCollapseState.Expanded) expand.Expand();
+            parent = item;
+        }
+        return false;
+    }
+
     bool Perform(Request step)
     {
-        var target = targets.Values.Single(t => t.id == step.id);
-        Require(target.actions.Contains(step.type));
         // Approval can depend on sibling fields, even when their values stay private.
         var live = ReadTargets();
         Require(live.Count == targets.Count);
@@ -448,6 +474,9 @@ class WindowsControl
             Require(live.TryGetValue(pair.Key, out current) && pair.Value.id == current.id
                 && pair.Value.Matches(current));
         }
+        if (step.type == "menu") return Menu(step.path);
+        var target = targets.Values.Single(t => t.id == step.id);
+        Require(target.actions.Contains(step.type));
         var item = target.item;
         CheckPoint(target, screen.Width, screen.Height);
         Func<Target, bool> confirmed;

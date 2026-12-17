@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  captureMacScreen,
   findMacControl,
   listMacApplications,
   macControls,
@@ -60,6 +61,10 @@ const { childProcess, harness } = vi.hoisted(() => {
           () => done(null, '', ''),
           (error) => done(error, '', ''),
         )
+        return
+      }
+      if (argv[0] === 'capture') {
+        done(null, argv.join(' '), '')
         return
       }
       if (argv[0] === 'applications') {
@@ -448,4 +453,11 @@ describe('macOS helper', () => {
     expect(await other).toEqual(harness.apps)
     expect(harness.compile).toHaveBeenCalledOnce()
   })
+})
+
+it('sends display dimensions or a bounded zoom region to the Mac helper', async () => {
+  expect(await captureMacScreen(1280, 800)).toBe('capture 1280 800')
+  expect(await captureMacScreen(80, 40, { x: 100, y: 20 })).toBe(
+    'capture 80 40 100 20',
+  )
 })

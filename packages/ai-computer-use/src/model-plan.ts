@@ -4,6 +4,8 @@ import type { AnyTextAdapter } from '@tanstack/ai'
 import type { ComputerControl, ControlPlan } from './control-plan'
 
 export interface ControlPlanner {
+  /** Read one complete future action while checking the current action. */
+  predictive?: boolean
   adapter: AnyTextAdapter
   reasoning?: 'low' | 'off'
   /** At most one further attempt with fresh controls. */
@@ -65,6 +67,7 @@ export function modelControlPlan({
   reasoning,
   fallbackReasoning,
   onPlan,
+  predictive,
   include,
   allow,
   verifyStep,
@@ -99,25 +102,32 @@ export function modelControlPlan({
           '\nOnly finish the remaining steps. Already performed (do not repeat): ' +
           JSON.stringify(history)
         : task
-      return streamControlPlan(goal, async function* (prompt) {
-        signal?.throwIfAborted()
-        const abortController = new AbortController()
-        const abort = () => abortController.abort(signal?.reason)
-        signal?.addEventListener('abort', abort, { once: true })
-        try {
-          onPlan?.(attempt)
-          yield* chat({
-            adapter: model,
-            abortController,
-            threadId: options.threadId ?? 'control-plan',
-            reasoning: effort,
-            messages: [{ role: 'user', content: prompt }],
-          })
-        } finally {
-          signal?.removeEventListener('abort', abort)
-          abortController.abort()
-        }
-      })(visible, signal)
+      const stream = streamControlPlan(
+        goal,
+        async function* (prompt, planningSignal) {
+          signal?.throwIfAborted()
+          const abortController = new AbortController()
+          const abort = () => abortController.abort(planningSignal?.reason)
+          planningSignal?.throwIfAborted()
+          planningSignal?.addEventListener('abort', abort, { once: true })
+          try {
+            onPlan?.(attempt)
+            yield* chat({
+              adapter: model,
+              abortController,
+              threadId: options.threadId ?? 'control-plan',
+              reasoning: effort,
+              messages: [{ role: 'user', content: prompt }],
+            })
+          } finally {
+            planningSignal?.removeEventListener('abort', abort)
+            abortController.abort()
+          }
+        },
+      )
+      return predictive
+        ? predictNext(stream, visible, signal)
+        : stream(visible, signal)
     }
   }
 
@@ -140,5 +150,44 @@ export function modelControlPlan({
       return allow(step, target, controls)
     },
     verifyStep: verifyStep ?? checkState,
+  }
+}
+
+// Only the runner can authorize an action. A prediction never touches the UI.
+async function* predictNext(
+  plan: ControlPlan['plan'],
+  controls: ReadonlyArray<ComputerControl>,
+  signal?: AbortSignal,
+) {
+  const controller = new AbortController()
+  const abort = () => controller.abort(signal?.reason)
+  signal?.throwIfAborted()
+  signal?.addEventListener('abort', abort, { once: true })
+  try {
+    const steps = await plan(controls, controller.signal)
+    if (!(Symbol.asyncIterator in steps)) {
+      yield* steps
+      return
+    }
+    const iterator = steps[Symbol.asyncIterator]()
+    try {
+      const read = () =>
+        iterator.next().catch(() => ({ done: false as const, value: null }))
+      let next = await read()
+      while (!next.done) {
+        if (next.value === null) {
+          yield null
+          return
+        }
+        const prediction = read()
+        yield next.value
+        next = await prediction
+      }
+    } finally {
+      controller.abort()
+      await iterator.return?.()
+    }
+  } finally {
+    signal?.removeEventListener('abort', abort)
   }
 }

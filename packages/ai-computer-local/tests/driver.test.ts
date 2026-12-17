@@ -254,6 +254,25 @@ describe('localComputer mouse', () => {
 })
 
 describe('localComputer keyboard', () => {
+  it('sends Mac shortcut flags with the key, preserving plain key events', async () => {
+    setPlatform('darwin')
+    const { robot, calls } = fakeRobot()
+    robot.keyTap = (key, flags) => calls.push([key, ...flags].join(' '))
+    const driver = localComputer({ robot })
+    await driver.press(['Meta', 'a'])
+    await driver.press(['Meta', 'Shift', 'g'])
+    await driver.press(['Enter'])
+    expect(calls).toEqual([
+      'a command',
+      'keyToggle command up',
+      'g command shift',
+      'keyToggle shift up',
+      'keyToggle command up',
+      'keyToggle enter down',
+      'keyToggle enter up',
+    ])
+  })
+
   it('presses a combo in order, then releases it in reverse', async () => {
     const { robot, calls } = fakeRobot()
     await localComputer({ robot }).press(['Control', 'Shift', 'ArrowLeft'])

@@ -23,6 +23,7 @@
     "playwright-core": "^1.65.1",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "ws": "^8.18.3",
     "zod": "^4.2.0"
   },
   "devDependencies": {

@@ -3,6 +3,7 @@ export { streamControlPlan } from './control-plan'
 export type {
   ComputerControl,
   ControlAction,
+  ControlDestination,
   ControlPlan,
   ControlPlanResult,
   ControlRequest,
@@ -17,6 +18,7 @@ export type {
 } from './model-plan'
 export type {
   ComputerTask,
+  PredictiveComputerUseOptions,
   CreateComputerUseOptions,
   PlannedComputerUseOptions,
 } from './create-computer-use'
@@ -29,3 +31,4 @@ export type {
   MouseButton,
 } from './types'
 export { settleScreenshot, type AdaptiveScreenshotDelay } from './screenshot'
+export type { PredictiveExecution } from './predictive'

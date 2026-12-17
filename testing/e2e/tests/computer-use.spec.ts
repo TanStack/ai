@@ -1361,6 +1361,136 @@ test.describe('computer use with localComputer', () => {
     }
   })
 
+  test('sends native controls before the first model call and falls back to the screen on request', async () => {
+    const { robot, calls } = fakeRobot()
+    const computer = createComputerUse({
+      driver: {
+        ...localComputer({ robot }),
+        openControls: () => ({
+          observe: async () => [
+            {
+              id: 1,
+              role: 'AXStaticText',
+              name: '',
+              value: 'Export problem',
+              focused: false,
+              actions: [],
+            },
+            {
+              id: 2,
+              role: 'AXTextField',
+              name: 'Title',
+              value: 'private field',
+              focused: true,
+              actions: ['fill'],
+            },
+          ],
+          perform: async () => false,
+          close() {},
+        }),
+      },
+      screenshotDelay: 0,
+    })
+    const model = mockModel([
+      openaiStream('resp_read', [OPENAI_ANSWER]),
+      openaiStream('resp_screen', [OPENAI_ANSWER]),
+    ])
+    try {
+      const adapter = openaiAdapter(model)
+      await computer.run({ task: 'Read the report', adapter })
+      expect(calls).toEqual([])
+      const first = JSON.stringify(model.bodies[0])
+      expect(first).toContain('Export problem')
+      expect(first).not.toContain('private field')
+      expect(first).not.toContain('computer_screenshot')
+      await computer.run({
+        task: 'Check the color',
+        adapter,
+        initialObservation: 'screenshot',
+      })
+      expect(JSON.stringify(model.bodies[1])).toContain('computer_screenshot')
+    } finally {
+      await computer.close()
+    }
+  })
+
+  test('drafts from one prediction and leaves the submit button alone', async ({
+    page,
+  }) => {
+    const { fakeText } = await import('@tanstack/ai/testing')
+    await page.setContent(
+      '<label>Title<input></label><label>Reply<textarea></textarea></label><button onclick="this.remove()">Send</button>',
+    )
+    const driver = createPlaywrightComputerDriver({
+      page,
+      controls: { Title: 'textbox', Reply: 'textbox', Send: 'button' },
+    })
+    const session = driver.controls
+    if (!session) throw new Error('Expected named controls')
+    const planner = fakeText()
+    planner.setResponses([
+      {
+        text: '[["fill","Title","Export stalled"],["fill","Reply","Try Chrome"],["done"]]',
+      },
+    ])
+    const computer = createComputerUse({
+      driver: { ...driver, openControls: () => session },
+      execution: { strategy: 'predictive', planner },
+    })
+    try {
+      const { text } = await computer.run({
+        task: 'Draft a ticket and reply',
+        adapter: fakeText(),
+      })
+      expect(text).toContain('Checked 2 actions')
+      await expect(page.getByLabel('Title')).toHaveValue('Export stalled')
+      await expect(page.getByLabel('Reply')).toHaveValue('Try Chrome')
+      await expect(page.getByRole('button')).toBeVisible()
+    } finally {
+      await computer.close()
+    }
+  })
+
+  test('executes streamed field predictions only while the form still matches', async ({
+    page,
+  }) => {
+    const { fakeText } = await import('@tanstack/ai/testing')
+    await page.setContent(
+      '<label>Client<input></label><label>Service<input></label>',
+    )
+    const driver = createPlaywrightComputerDriver({
+      page,
+      controls: { Client: 'textbox', Service: 'textbox' },
+    })
+    const computer = createComputerUse({ driver })
+    const adapter = fakeText()
+    adapter.setResponses([
+      {
+        text: '["fill","Client","Northstar"]\n["fill","Service","Design"]\n{"type":"done"}',
+      },
+    ])
+    try {
+      const result = await computer.runPlan({
+        planner: { adapter, predictive: true, task: 'Fill client and service' },
+        steps: [
+          { type: 'fill', name: 'Client', text: 'Northstar' },
+          { type: 'fill', name: 'Service', text: 'Design' },
+        ],
+        async onStep(step) {
+          if (step.name === 'Client')
+            await page.getByLabel('Service').fill('Edited by user')
+        },
+      })
+      expect(result.completed).toBe(1)
+      expect(result.status).not.toBe('verified')
+      await expect(page.getByLabel('Client')).toHaveValue('Northstar')
+      await expect(page.getByLabel('Service')).toHaveValue('Edited by user')
+    } finally {
+      await computer.close()
+      driver.controls?.close()
+    }
+  })
+
   test('chat requests an approved sequence through the selected driver', async ({
     page,
   }) => {

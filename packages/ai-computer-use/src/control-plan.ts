@@ -41,14 +41,29 @@ export interface ComputerControl {
 
 type Controls = ReadonlyArray<ComputerControl>
 
+/** An existing tab (one-based) or the exact name of a running app. */
+export type ControlDestination = { tab: number } | { app: string }
+
 /** Revalidate the native target before acting. Return false if the outcome is uncertain. */
 export interface ControlSession {
+  /** Verify the source observation and switch to one existing tab or app. */
+  switchTo?: (
+    target: ControlDestination,
+    signal: AbortSignal | undefined,
+    observation: Controls,
+  ) => Promise<boolean>
   observe: (signal?: AbortSignal) => Promise<Controls | undefined>
   /** Reject a superseded observation before using its native handles. */
   perform: (
     step: ControlAction,
     signal?: AbortSignal,
     observation?: Controls,
+  ) => Promise<boolean>
+  /** Follow an exact path from the native menu bar of the pinned window. */
+  selectMenu?: (
+    path: ReadonlyArray<string>,
+    signal: AbortSignal | undefined,
+    observation: Controls,
   ) => Promise<boolean>
   close: () => void
 }

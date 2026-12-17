@@ -1,6 +1,6 @@
 # TanDive - SkyDive with TanStack AI
 
-Give TanDive a task in the local web app or your terminal. Both use [the same agent](agent.ts) with `openaiText`, automatic accessibility and a separate Playwright browser.
+Give TanDive a task in the local web app or your terminal. Both use [the same agent](agent.ts) with Luna and Astra, native accessibility and a separate Playwright browser.
 
 ## Set up
 
@@ -14,7 +14,7 @@ pnpm --filter tandive... build
 pnpm --filter tandive exec playwright-core install chromium
 ```
 
-Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Model calls can cost money. Close sensitive windows. Screenshots and control names can reach the model.
+Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Model calls can cost money. Close sensitive windows. Screenshots, control names and static text can reach the model.
 
 ## Run your own commands
 
@@ -23,7 +23,25 @@ Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Model calls can cos
 
 For a browser task, try “Open tanstack.com/ai and find the Computer Use guide.” Chromium opens with a separate profile. It keeps the page between commands.
 
-For a desktop task, try “Open Calculator and calculate 128 times 37.” You have three seconds to bring an app to the front. The model can use your real mouse, keyboard and signed-in accounts. Watch each task. Press **Ctrl+C** in the terminal to end the session. Check for partial changes before you retry.
+For a desktop task, try “Open Calculator and calculate 128 times 37.” The task starts immediately. The model can use your real mouse, keyboard and signed-in accounts. Watch each task. Press **Ctrl+C** in the terminal to end the session. Check for partial changes before you retry.
+
+## Try the fast routes
+
+On macOS and Windows, TanDive reads the foreground controls before the first model request. It can fill up to eight blank fields together. It checks each edit locally. A visual task or a keyboard shortcut can still require screenshots.
+
+Luna handles routine steps. A tool error or an unchanged screenshot sends the next turn to Astra. TanDive makes this choice locally. The desktop driver keeps native controls ready on macOS and Windows. On macOS 14 or later, it keeps a live screen stream during the command.
+
+For a Mac draft, set `TANDIVE_SELF` to your exact assignee label and `TANDIVE_FOCUS_MS=2000` in `.env.local`. Restart TanDive. Open a blank Linear issue in Chrome tab 1 and a sample email with an empty **Reply draft** field in tab 2. Enter this command on Desktop and switch to tab 2.
+
+> Turn this email into a Linear issue draft. Switch to tab 1, fill Issue title and Issue description with concise repro, impact and workaround. Choose Priority based on severity and set Assignee to me. Return to tab 2 and fill Reply draft with a short helpful answer. Leave both as drafts.
+
+Luna streams the steps in one request. The Mac checks each edit. Astra can repair an incomplete plan once. An uncertain edit stops the task. Check both drafts before you retry. TanDive polls foreground controls locally between commands. Quit to stop polling.
+
+Try `Menu: File > Export To > PDF; Show the settings and stop.` The native menu tool requires the exact path in your command. The model can still click and type.
+
+For a desktop form, set `TANDIVE_FOCUS_MS=2000` in `.env.local` and restart. Enter `Fill the blank fields: Client = Northstar, Service = Design, Quantity = 4`. Switch to your form within two seconds. Use the exact labels from your form.
+
+Luna streams a plan for up to eight blank fields. The local driver reads field values to check each change. TanDive reads the next step while it checks the current one. Astra can retry before the first action. Check the form yourself before submitting.
 
 ## Run the optional draft demo without a key
 

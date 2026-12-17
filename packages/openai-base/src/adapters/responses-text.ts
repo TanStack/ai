@@ -50,6 +50,7 @@ import { convertToolsToResponsesFormat } from './responses-tool-converter'
 import {
   hostedShellCallIds,
   readUserExecutedCall,
+  readUserToolName,
   userToolRequestItem,
   userToolResultItem,
 } from './responses-user-tools'
@@ -3404,6 +3405,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       model: targetModel,
     }
     const itemIds = new Map<string, string>()
+    const computerCalls = new Set<string>()
     const usedCallIds = new Set<string>()
     const usedItemIds = new Set<string>()
     const normalizedCompositeIds = new Set<string>()
@@ -3424,6 +3426,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           typeof metadata.itemId === 'string'
             ? metadata.itemId
             : undefined
+        if (readUserToolName(metadata) === 'computer')
+          computerCalls.add(call.id)
         if (itemId) itemIds.set(call.id, itemId)
         if (sameSource && itemId) usedItemIds.add(itemId)
       }
@@ -3453,17 +3457,19 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         }
         usedCallIds.add(callId)
         if (item === undefined) return callId
+        const prefix = computerCalls.has(id) ? 'cu' : 'fc'
         let itemId =
           source &&
           (source.provider !== target.provider || source.api !== target.api)
-            ? `fc_${hashToolCallId(item)}`
+            ? `${prefix}_${hashToolCallId(item)}`
             : normalizePart(item)
-        if (!itemId.startsWith('fc_')) itemId = normalizePart(`fc_${itemId}`)
-        if (itemId === 'fc') itemId = `fc_${hashToolCallId(item)}`
+        if (!itemId.startsWith(`${prefix}_`))
+          itemId = normalizePart(`${prefix}_${itemId}`)
+        if (itemId === prefix) itemId = `${prefix}_${hashToolCallId(item)}`
         let itemRetry = attempt
         while (usedItemIds.has(itemId)) {
           itemRetry++
-          itemId = `fc_${hashToolCallId(`${item}:${itemRetry}`)}`
+          itemId = `${prefix}_${hashToolCallId(`${item}:${itemRetry}`)}`
         }
         usedItemIds.add(itemId)
         const composite = `${callId}|${itemId}`

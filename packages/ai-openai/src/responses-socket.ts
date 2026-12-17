@@ -18,7 +18,7 @@ export interface TurnTiming {
 /**
  * One Node Responses connection per caller. Use its fetch with openaiText
  * and maxRetries: 0. Call nextTask() before each new conversation.
- * Only a computer task can continue from the previous response.
+ * Continue computer calls and function calls from the previous response.
  */
 export async function openaiResponsesSocket({
   signal,
@@ -63,7 +63,7 @@ export async function openaiResponsesSocket({
     throw error
   }
   let previous: string | undefined
-  let expected = new Set<string>()
+  const expected = new Map<string, string>()
   let connectMs = performance.now() - connectStart
   let requests: Array<TurnTiming> = []
   let busy = false
@@ -97,7 +97,8 @@ export async function openaiResponsesSocket({
     if (previous) {
       const outputs = body.input.filter(
         (item: { type: string; call_id: string }) =>
-          item.type === 'computer_call_output' && expected.has(item.call_id),
+          expected.has(item.call_id) &&
+          expected.get(item.call_id) === item.type,
       )
       if (
         !expected.size ||
@@ -105,7 +106,7 @@ export async function openaiResponsesSocket({
         new Set(outputs.map((item: { call_id: string }) => item.call_id))
           .size !== expected.size
       ) {
-        throw new Error('Missing or duplicate computer output')
+        throw new Error('Missing or duplicate tool output for the expected call type')
       }
       body.previous_response_id = previous
       // A resolver can insert local computer calls and results after the
@@ -166,14 +167,18 @@ export async function openaiResponsesSocket({
                   usage.output_tokens_details?.reasoning_tokens
               }
               previous = event.response.id
-              expected = new Set(
-                event.response.output
-                  .filter(
-                    (item: { type: string }) => item.type === 'computer_call',
-                  )
-                  .map((item: { call_id: string }) => item.call_id),
-              )
-              if (expected.size) {
+              expected.clear()
+              let hasComputerCall = false
+              for (const item of event.response.output) {
+                if (item.type === 'computer_call') hasComputerCall = true
+                if (
+                  item.type === 'computer_call' ||
+                  item.type === 'function_call'
+                ) {
+                  expected.set(item.call_id, item.type + '_output')
+                }
+              }
+              if (hasComputerCall) {
                 timing.computerCallMs ??= elapsed
                 timing.actions = event.response.output.flatMap(
                   (item: {

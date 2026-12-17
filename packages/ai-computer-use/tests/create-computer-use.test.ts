@@ -422,6 +422,9 @@ describe('createComputerUse tool', () => {
     const first = computer.execute({ action: 'screenshot' })
     await vi.advanceTimersByTimeAsync(10)
     expect(await first).toEqual(screenshotOf('AQ=='))
+    const again = computer.execute({ actions: [{ type: 'screenshot' }] })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await again).toEqual(screenshotOf('AQ=='))
     const second = computer.execute(CLICK)
     await vi.advanceTimersByTimeAsync(10)
     frame[0] = 2

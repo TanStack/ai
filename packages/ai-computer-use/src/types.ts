@@ -22,6 +22,10 @@ export type ComputerEnvironment = 'browser' | 'linux' | 'mac' | 'windows'
  * because they release what an aborted action held down.
  */
 export interface ComputerDriver {
+  /** Start the native observer ahead of a task. Release it with close(). */
+  warmup?: () => void
+  /** Expose select_menu only for paths approved by the host. */
+  allowMenu?: (path: ReadonlyArray<string>) => boolean
   /** Open a fresh foreground session for a plan or an accessibility observation. */
   openControls?: () => ControlSession
   /** Separate browser target for run and runPlan. */

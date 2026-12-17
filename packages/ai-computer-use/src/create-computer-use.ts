@@ -24,6 +24,8 @@ import type { AdaptiveScreenshotDelay } from './screenshot'
 import { runControlPlan } from './control-plan'
 import { modelControlPlan } from './model-plan'
 import type { ControlPlanner, ControlPermissions } from './model-plan'
+import { executePrediction } from './predictive'
+import type { PredictiveExecution } from './predictive'
 import { sequencePlan } from './sequence'
 import type { ControlSequence, StepPermissions } from './sequence'
 import { toProviderCall } from './resolve-action'
@@ -37,6 +39,7 @@ import type {
   ImagePart,
   ModelMessage,
   ProviderTool,
+  ReasoningOption,
   Tool,
   ToolCall,
   ToolExecutionContext,
@@ -120,6 +123,7 @@ const SHARED_THREAD = 'computer-use:shared'
 
 /** The state of one thread. */
 interface ThreadState {
+  prediction?: { task: string; callId?: string }
   id: string
   target?: Target['target']
   pendingChecks?: Set<string>
@@ -160,6 +164,16 @@ const navigateDefinition = toolDefinition({
         'The full URL that starts with https:// or http://, like https://tanstack.com.',
       ),
   }),
+})
+
+const menuInput = z
+  .object({ path: z.array(z.string().trim().min(1).max(256)).min(2).max(8) })
+  .strict()
+const menuDefinition = toolDefinition({
+  name: 'select_menu',
+  description:
+    'Choose a full native menu path from the foreground app, e.g. ["File","Export To","PDF"]. Use only a path the user requested. Check the new screen before continuing.',
+  inputSchema: menuInput,
 })
 
 const switchDefinition = toolDefinition({
@@ -237,6 +251,7 @@ function toolCallOf(
 /** True when the call returns a full computer screenshot, not a zoom crop. */
 function isFullComputerScreenshot(call: ToolCall) {
   if (
+    call.function.name === 'select_menu' ||
     call.function.name === 'navigate' ||
     call.function.name === 'switch_computer'
   )
@@ -280,12 +295,26 @@ function anthropicAction(call: ToolCall) {
 
 /** True for a call whose result is a screenshot. */
 function takesScreenshot(call: ToolCall) {
-  if (call.function.name === 'navigate') return true
+  if (call.function.name === 'navigate' || call.function.name === 'select_menu')
+    return true
   if (call.function.name !== TOOL_NAME) return false
   const action = anthropicAction(call)
   // A call with no action is refused, so it takes no screenshot.
   return (
     action !== undefined && action !== 'zoom' && action !== 'cursor_position'
+  )
+}
+
+// A request to see the current screen does not imply the UI should change.
+function onlyScreenshots(input: unknown) {
+  if (!isRecord(input)) return false
+  if (input.action === 'screenshot') return true
+  const actions = Array.isArray(input.actions) ? input.actions : [input.action]
+  return actions.every(
+    (action) =>
+      isRecord(action) &&
+      (action.type === 'screenshot' ||
+        (action.type === 'gemini' && action.name === 'take_screenshot')),
   )
 }
 
@@ -333,6 +362,7 @@ type ComputerTools =
   | [ComputerTool]
   | [ComputerTool, NavigateTool]
   | [ComputerTool, AccessibilityTool]
+  | [ComputerTool, AccessibilityTool, ReturnType<typeof menuDefinition.server>]
   | [ComputerTool, NavigateTool, AccessibilityTool]
 type PlanContext = Pick<ToolExecutionContext, 'threadId' | 'abortSignal'>
 type TaskPermissions = ControlPermissions | StepPermissions | undefined
@@ -350,14 +380,29 @@ export interface PlannedComputerUseOptions extends Pick<
   actionResolver?: never
 }
 
+export interface PredictiveComputerUseOptions extends Pick<
+  CreateComputerUseOptions,
+  'driver' | 'idleTimeout' | 'screenshotDelay'
+> {
+  execution: PredictiveExecution
+  planner?: never
+  permissions?: never
+  actionResolver?: never
+}
+
 type Target = { target?: 'browser' | 'desktop' }
 
 /** One self-contained chat task. A browser task stays in the configured browser. */
 export interface ComputerTask extends Target {
+  /** Start with available native controls, request a screenshot, or skip the initial read. */
+  initialObservation?: 'controls' | 'screenshot' | false
   task: string
   adapter: AnyTextAdapter
+  /** Reasoning effort for the task model. Leave unset for its default. */
+  reasoning?: ReasoningOption
   /** Retry a failed model request only before the first tool call. */
   fallbackAdapter?: AnyTextAdapter
+  fallbackReasoning?: ReasoningOption
   threadId?: string
   abortController?: AbortController
   maxIterations?: number
@@ -375,6 +420,9 @@ interface ComputerUse<T> {
   close: (threadId?: string) => Promise<void>
 }
 
+export function createComputerUse(
+  options: PredictiveComputerUseOptions,
+): ComputerUse<PlanTools>
 export function createComputerUse(
   options: PlannedComputerUseOptions,
 ): ComputerUse<PlanTools>
@@ -431,14 +479,20 @@ export function createComputerUse(
   options: CreateComputerUseOptions,
 ): ComputerUse<ComputerTools>
 export function createComputerUse(
-  options: CreateComputerUseOptions | PlannedComputerUseOptions,
+  options:
+    | CreateComputerUseOptions
+    | PlannedComputerUseOptions
+    | PredictiveComputerUseOptions,
 ): ComputerUse<ComputerTools | PlanTools> {
   return openComputer(options, 'chat')
 }
 
 /** The harness accepts both modes and wraps their tools the same way. */
 export function openComputer(
-  options: CreateComputerUseOptions | PlannedComputerUseOptions,
+  options:
+    | CreateComputerUseOptions
+    | PlannedComputerUseOptions
+    | PredictiveComputerUseOptions,
   mode: 'chat' | 'pinned' = 'pinned',
 ): ComputerUse<ComputerTools | PlanTools> {
   if (
@@ -447,6 +501,18 @@ export function openComputer(
   ) {
     throw new TypeError('Computer tasks require both planner and permissions.')
   }
+  const execution = 'execution' in options ? options.execution : undefined
+  if (
+    execution &&
+    (execution.strategy !== 'predictive' ||
+      options.planner ||
+      !('openControls' in options.driver) ||
+      !options.driver.openControls ||
+      mode !== 'chat')
+  )
+    throw new TypeError(
+      'Predictive execution needs a desktop driver with accessibility.',
+    )
   const { driver, idleTimeout = 600_000 } = options
   const {
     screenshotDelay = 250,
@@ -455,7 +521,7 @@ export function openComputer(
     maxResolvedTurns = 3,
     maxResolvedActions = 1,
     batchScreenshots = true,
-  } = options.planner ? {} : options
+  } = options.planner || 'execution' in options ? {} : options
   // ponytail: the machines live in this process only. When the next request
   // of a thread reaches another server, the thread gets a new machine there.
   // ponytail: when a person answers a safety check after idleTimeout, the
@@ -469,7 +535,17 @@ export function openComputer(
   const browser = !('create' in driver) ? driver.browser : undefined
   if (browser && browser.environment !== 'browser')
     throw new TypeError('The browser adapter must control a browser.')
-  const web = browser && openComputer({ ...options, driver: browser })
+  const web =
+    browser &&
+    openComputer(
+      'execution' in options
+        ? {
+            driver: browser,
+            idleTimeout,
+            screenshotDelay: options.screenshotDelay,
+          }
+        : { ...options, driver: browser },
+    )
   const threads = new Map<string, ThreadState>()
   const sharesOneMachine = !('create' in driver)
   let sharedQueue: Promise<unknown> = Promise.resolve()
@@ -616,6 +692,7 @@ export function openComputer(
     thread: ThreadState,
     machine: ComputerDriver,
     signal?: AbortSignal,
+    seen?: Uint8Array,
   ) {
     let bytes: Uint8Array
     if (typeof screenshotDelay === 'number') {
@@ -624,7 +701,7 @@ export function openComputer(
     } else {
       const result = await settleScreenshot(() => machine.screenshot(), {
         ...screenshotDelay,
-        seen: thread.lastFrame,
+        seen,
         signal,
       })
       bytes = result.frame
@@ -670,7 +747,12 @@ export function openComputer(
           toolCallId !== undefined && thread.batched.delete(toolCallId)
         if (result === undefined && isBatched) return BATCHED_RESULT
         if (result === undefined) {
-          return takeScreenshot(thread, machine, signal)
+          return takeScreenshot(
+            thread,
+            machine,
+            signal,
+            onlyScreenshots(input) ? undefined : thread.lastFrame,
+          )
         }
         return result.type === 'image' ? imageResult(result.bytes) : result.text
       })
@@ -693,7 +775,7 @@ export function openComputer(
       context?.abortSignal?.throwIfAborted()
       discardObservation(thread)
       await machine.navigate(url)
-      return takeScreenshot(thread, machine, signal)
+      return takeScreenshot(thread, machine, signal, thread.lastFrame)
     }),
   )
 
@@ -776,12 +858,56 @@ export function openComputer(
 
   const middleware: ChatMiddleware<unknown, typeof computerSafetyCheck> = {
     name: 'computer-use',
-    onBeforeModelCall: (ctx, { messages }) => resolveTurn(ctx, messages),
+    onBeforeModelCall(ctx, { messages, tools: registered }) {
+      if (!execution) return resolveTurn(ctx, messages)
+      if (!registered.includes(tools[0])) return
+      const thread = threadOf(ctx.threadId)
+      thread.prediction = undefined
+      const last = messages.at(-1)
+      if (last?.role === 'user' && typeof last.content === 'string') {
+        const parsed = planInput.safeParse({ task: last.content })
+        if (!parsed.success)
+          return { text: 'Use a task of up to 4096 characters.' }
+        thread.prediction = { task: parsed.data.task }
+        return { toolCalls: [{ name: 'computer_plan', input: parsed.data }] }
+      }
+      if (
+        last?.role === 'tool' &&
+        messages
+          .at(-2)
+          ?.toolCalls?.some(
+            (call) =>
+              call.id === last.toolCallId &&
+              call.function.name === 'computer_plan',
+          )
+      ) {
+        return {
+          text:
+            typeof last.content === 'string'
+              ? last.content
+              : 'Check the result before continuing.',
+        }
+      }
+      return
+    },
     onConfig(ctx) {
       const thread = threads.get(ctx.threadId)
       if (ctx.phase !== 'beforeModel' || !thread) return
       thread.turnFailed = false
       thread.batched.clear()
+    },
+    onGuardToolCall(ctx, { toolCallId, toolName, args }) {
+      if (!execution || toolName !== 'computer_plan') return
+      const approval = threads.get(ctx.threadId)?.prediction
+      if (
+        !approval ||
+        approval.callId ||
+        !isRecord(args) ||
+        args.task !== approval.task
+      )
+        return { type: 'skip', result: 'Use the original user command.' }
+      approval.callId = toolCallId
+      return
     },
     onBeforeToolCall(ctx, { toolCall }) {
       // OpenAI and Gemini need a screenshot in each computer result.
@@ -899,10 +1025,20 @@ export function openComputer(
     if (!Number.isSafeInteger(limit) || limit < 1)
       throw new RangeError('maxIterations must be a positive integer.')
     const id = threadId ?? generateId('computer')
+    const initial =
+      request.initialObservation ?? (actionResolver ? false : 'controls')
+    const observe =
+      initial === 'controls' &&
+      tools.some((tool) => tool.name === 'accessibility')
+    const capture = initial === 'screenshot' && !options.planner && !execution
     let started = false
-    const attempt = (model: AnyTextAdapter) =>
+    const attempt = (
+      model: AnyTextAdapter,
+      reasoning?: ComputerTask['reasoning'],
+    ) =>
       chat({
         adapter: model,
+        reasoning,
         threadId: id,
         messages: [{ role: 'user', content: task }],
         tools,
@@ -910,22 +1046,54 @@ export function openComputer(
           middleware,
           {
             name: 'computer-task',
-            onBeforeToolCall() {
+            onBeforeModelCall(ctx, { messages }) {
+              if (messages.length !== 1) return
+              if (observe)
+                return {
+                  toolCalls: [
+                    { name: 'accessibility', input: { action: 'observe' } },
+                  ],
+                }
+              if (capture)
+                return {
+                  toolCalls: [
+                    {
+                      name: TOOL_NAME,
+                      ...toProviderCall(
+                        ctx.provider,
+                        { type: 'screenshot' },
+                        driver.display,
+                      ),
+                    },
+                  ],
+                }
+              return
+            },
+            onBeforeToolCall(ctx, { toolCall }) {
+              // An automatic read can safely run again on the fallback adapter.
+              if (
+                observe &&
+                ctx.iteration === 0 &&
+                toolCall.function.name === 'accessibility'
+              )
+                return
               started = true
             },
           },
         ],
         interrupts: [computerSafetyCheck],
-        agentLoopStrategy: maxIterations(limit),
+        agentLoopStrategy: maxIterations(
+          limit + (observe || capture || execution ? 1 : 0),
+        ),
         abortController,
         stream: false,
       })
     try {
-      return await attempt(adapter)
+      return await attempt(adapter, request.reasoning)
     } catch (error) {
       if (!fallbackAdapter || started || abortController?.signal.aborted)
         throw error
-      return await attempt(fallbackAdapter)
+      return await attempt(fallbackAdapter, request.fallbackReasoning)
     } finally {
       if (threadId === undefined) await closeLocal(id)
     }
@@ -939,7 +1107,25 @@ export function openComputer(
     close,
   }
   let tools: PlanTools | ComputerTools
-  if (options.planner) {
+  if (execution && 'openControls' in driver && driver.openControls) {
+    const open = driver.openControls
+    const plan = planDefinition.server(({ task }, context) =>
+      runInThread(context, (thread) => {
+        const approval = thread.prediction
+        thread.prediction = undefined
+        if (
+          !approval?.callId ||
+          approval.callId !== context?.toolCallId ||
+          approval.task !== task
+        )
+          throw new Error(
+            'Register the computer middleware with the original user command.',
+          )
+        return executePrediction(open, task, execution, context.abortSignal)
+      }),
+    )
+    tools = [plan]
+  } else if (options.planner) {
     const plan = planDefinition.server(({ task }, context) =>
       runInThread(context, async (thread): Promise<ControlPlanResult> => {
         const signal = context?.abortSignal
@@ -982,14 +1168,57 @@ export function openComputer(
         useAccessibility(thread, open, input, context?.abortSignal),
       ),
     )
-    tools = capabilities.navigate
-      ? [computer, navigate, accessibility]
-      : [computer, accessibility]
+    const allowMenu = driver.allowMenu
+    if (allowMenu && !capabilities.navigate) {
+      const menu = menuDefinition.server((input, context) =>
+        runInThread(context, async (thread) => {
+          const path = Object.freeze(menuInput.parse(input).path)
+          const signal = context?.abortSignal
+          if (allowMenu(path) !== true)
+            throw new Error('Menu path not approved.')
+          discardObservation(thread)
+          const session = open()
+          try {
+            const controls = await session.observe(signal)
+            signal?.throwIfAborted()
+            if (!controls || !session.selectMenu)
+              throw new Error('Menu unavailable.')
+            if (
+              guardScreenshots &&
+              (!thread.lastFrame ||
+                !sameFrame(
+                  thread.lastFrame,
+                  await driver.screenshot({ signal }),
+                ))
+            )
+              throw new Error('Screen changed before menu selection.')
+            const before = thread.lastFrame
+            thread.lastFrame = undefined
+            if (!(await session.selectMenu(path, signal, controls)))
+              throw new Error(
+                'Menu selection uncertain. Check the screen before continuing.',
+              )
+            return takeScreenshot(
+              thread,
+              withSignal(driver, signal),
+              signal,
+              before,
+            )
+          } finally {
+            session.close()
+          }
+        }),
+      )
+      tools = [computer, accessibility, menu]
+    } else
+      tools = capabilities.navigate
+        ? [computer, navigate, accessibility]
+        : [computer, accessibility]
   } else {
     tools = capabilities.navigate ? [computer, navigate] : [computer]
   }
   // Keep run(), runPlan() and the harness pinned to their explicit drivers.
-  if (mode === 'chat' && web && !options.planner) {
+  if (mode === 'chat' && web && !options.planner && !execution) {
     const desktop = { tools, middleware }
     return { ...api, ...bindTargets(threadOf, desktop, web) }
   }

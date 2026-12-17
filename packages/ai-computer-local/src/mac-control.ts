@@ -55,6 +55,22 @@ async function getHelper(signal?: AbortSignal) {
   }
 }
 
+export async function captureMacScreen(
+  width: number,
+  height: number,
+  origin?: { x: number; y: number },
+) {
+  const binary = await getHelper()
+  const args = ['capture', String(width), String(height)]
+  if (origin) args.push(String(origin.x), String(origin.y))
+  const { stdout } = await run(binary, args, {
+    encoding: 'buffer',
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 5000,
+  })
+  return stdout
+}
+
 export interface MacApplication {
   pid: number
   bundleId: string
@@ -173,7 +189,12 @@ export function macControls({
   }
 
   async function request(
-    step: ControlAction | { type: 'observe' },
+    step:
+      | ControlAction
+      | { type: 'observe' }
+      | { type: 'switch'; tab: number }
+      | { type: 'switch'; app: string }
+      | { type: 'menu'; path: ReadonlyArray<string> },
     signal?: AbortSignal,
   ) {
     signal?.throwIfAborted()
@@ -223,6 +244,16 @@ export function macControls({
         : undefined
       return latest
     },
+    async switchTo(target, signal, observation) {
+      if (!latest || latest !== observation) return false
+      latest = undefined
+      return (await request({ ...target, type: 'switch' }, signal)) === true
+    },
+    async selectMenu(path, signal, observation) {
+      if (!latest || latest !== observation) return false
+      latest = undefined
+      return (await request({ type: 'menu', path }, signal)) === true
+    },
     async perform(step, signal, observation) {
       // Each JSON reply is a distinct snapshot, even for unchanged ids.
       signal?.throwIfAborted()
@@ -231,5 +262,70 @@ export function macControls({
       return (await request(step, signal)) === true
     },
     close,
+  }
+}
+
+// A single request at a time keeps each PNG paired with its own capture.
+export function macFrames(width: number, height: number) {
+  function start(binary: string) {
+    const child = spawn(binary, ['stream', String(width), String(height)], {
+      stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    const lines = createInterface({ input: child.stdout })[
+      Symbol.asyncIterator
+    ]()
+    const close = () => {
+      if (current?.child === child) current = undefined
+      child.kill('SIGKILL')
+    }
+    child.on('error', close)
+    child.stdin.on('error', close)
+    child.once('exit', () => {
+      if (current?.child === child) current = undefined
+    })
+    return { child, lines, close }
+  }
+  let current: ReturnType<typeof start> | undefined
+  let queue = Promise.resolve()
+  let generation = 0
+  return {
+    capture(signal?: AbortSignal) {
+      const version = generation
+      const pending = queue.then(async () => {
+        const binary = await getHelper(signal)
+        signal?.throwIfAborted()
+        if (version !== generation) throw new Error('Screen capture closed.')
+        const stream = (current ??= start(binary))
+        const timer = setTimeout(stream.close, 3000)
+        signal?.addEventListener('abort', stream.close, { once: true })
+        try {
+          stream.child.stdin.write('frame\n')
+          const line = await stream.lines.next()
+          signal?.throwIfAborted()
+          if (
+            line.done ||
+            current !== stream ||
+            !line.value.startsWith('iVBORw0KGgo')
+          )
+            throw new Error('No screen frame available.')
+          return Buffer.from(line.value, 'base64')
+        } catch (error) {
+          stream.close()
+          throw error
+        } finally {
+          clearTimeout(timer)
+          signal?.removeEventListener('abort', stream.close)
+        }
+      })
+      queue = pending.then(
+        () => {},
+        () => {},
+      )
+      return pending
+    },
+    close() {
+      generation++
+      current?.close()
+    },
   }
 }

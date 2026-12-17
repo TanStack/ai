@@ -30,7 +30,7 @@ export function Commands() {
     setRunning(true)
     setResult(
       target === 'desktop'
-        ? 'Switch to your app within 3 seconds. Watch the desktop as TanDive works.'
+        ? 'Watch the desktop as TanDive works.'
         : 'Watch the Chromium window as TanDive works.',
     )
     try {

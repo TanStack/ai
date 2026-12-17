@@ -243,7 +243,7 @@ const computer = createComputerUse({
 ```
 
 1. The driver checks the screen every `pollMs` milliseconds.
-2. After a change, the driver waits for `quietMs` milliseconds with identical PNG bytes. The first screenshot needs only the quiet period.
+2. After a change, the driver waits for `quietMs` milliseconds with identical PNG bytes. The first screenshot and calls that only request screenshots need just the quiet period. They can return the same image as the previous call.
 3. At `maxMs`, the driver returns the last complete frame. If the first capture still has no result, the call fails with a timeout.
 
 Use `settleScreenshot(capture, options)` for the same timing outside chat. Pass the previous frame as `options.seen`. The result includes the `frame` and an `idle` flag for an unchanged screen.
