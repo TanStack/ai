@@ -692,8 +692,12 @@ describe('active operation context', () => {
 
   it('preserves lifecycle boundaries across sequential turns and reports', async () => {
     const { tracer, spans, operations } = fakeTracer()
-    const reportSpans: Array<{ phase: string; active: Span | undefined }> = []
-    let finishedEventSpan: Span | undefined
+    const reportSpans: Array<{
+      id: string
+      phase: string
+      active: Span | undefined
+    }> = []
+    const finishedEventSpans: Array<Span | undefined> = []
     const harness = defineHarness({
       name: 'test/tracing-lifecycle',
       adapter: mockAdapter([() => text('One.'), () => text('Two.')]).adapter,
@@ -705,6 +709,7 @@ describe('active operation context', () => {
         tracer,
         onOperation: (report) => {
           reportSpans.push({
+            id: report.operation.id,
             phase: report.phase,
             active: trace.getSpan(otelContext.active()),
           })
@@ -714,7 +719,7 @@ describe('active operation context', () => {
     const session = await host.open(harness, { threadId: THREAD })
     session.onEvent(EventType.CUSTOM, ({ event }) => {
       if (event.name === 'harness.operation.finished') {
-        finishedEventSpan = trace.getSpan(otelContext.active())
+        finishedEventSpans.push(trace.getSpan(otelContext.active()))
       }
     })
 
@@ -723,6 +728,7 @@ describe('active operation context', () => {
     await waitFor(() =>
       expect(operations().filter((span) => span.ended)).toHaveLength(2),
     )
+    await waitFor(() => expect(reportSpans).toHaveLength(4))
 
     const [op1, op2] = operations()
     expect(op1?.parent).toBeUndefined()
@@ -737,8 +743,29 @@ describe('active operation context', () => {
     expect(chatSpans[0]?.parent).toBe(op1)
     expect(chatSpans[1]?.parent).toBe(op2)
 
-    expect(finishedEventSpan).toBeUndefined()
-    expect(reportSpans.every((entry) => entry.active === undefined)).toBe(true)
+    expect(finishedEventSpans).toEqual([undefined, undefined])
+    expect(reportSpans).toEqual([
+      {
+        id: op1?.attributes['harness.run_id'],
+        phase: 'started',
+        active: undefined,
+      },
+      {
+        id: op1?.attributes['harness.run_id'],
+        phase: 'settled',
+        active: undefined,
+      },
+      {
+        id: op2?.attributes['harness.run_id'],
+        phase: 'started',
+        active: undefined,
+      },
+      {
+        id: op2?.attributes['harness.run_id'],
+        phase: 'settled',
+        active: undefined,
+      },
+    ])
     expect(trace.getSpan(otelContext.active())).toBeUndefined()
     await host.close()
   })

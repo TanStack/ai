@@ -423,6 +423,27 @@ async function tracing(
   }
 }
 
+let activeOtelContextRuns = 0
+let ownsOtelContextManager = false
+
+async function withAlsContextManager<T>(fn: () => PromiseLike<T>): Promise<T> {
+  if (activeOtelContextRuns === 0) {
+    ownsOtelContextManager = otelContext.setGlobalContextManager(
+      createAlsContextManager(),
+    )
+  }
+  activeOtelContextRuns += 1
+  try {
+    return await fn()
+  } finally {
+    activeOtelContextRuns -= 1
+    if (activeOtelContextRuns === 0 && ownsOtelContextManager) {
+      ownsOtelContextManager = false
+      otelContext.disable()
+    }
+  }
+}
+
 async function otelContextScenario(threadId: string): Promise<Setup> {
   const obs = fakeObservability()
   const { adapter } = scriptedModel(['Nested under operation.'])
@@ -437,14 +458,9 @@ async function otelContextScenario(threadId: string): Promise<Setup> {
   })
   try {
     const session = await host.open(harness, { threadId })
-    const ownsContextManager = otelContext.setGlobalContextManager(
-      createAlsContextManager(),
+    await withAlsContextManager(() =>
+      session.send('[harness-observability] otel-context'),
     )
-    try {
-      await session.send('[harness-observability] otel-context')
-    } finally {
-      if (ownsContextManager) otelContext.disable()
-    }
     return {
       handler: createHarnessHandler({ host, harness, openAccess: true }),
       report: async () => obs.read(),

@@ -391,39 +391,44 @@ test.describe('harness observability', () => {
   test('otelMiddleware chat spans nest under harness.operation when a context manager is registered', async ({
     request,
   }) => {
-    const { runId } = await start(request, 'otelContext')
+    const started = await Promise.all([
+      start(request, 'otelContext'),
+      start(request, 'otelContext'),
+    ])
     try {
-      let traces: Traces | undefined
-      await expect
-        .poll(
-          async () => {
-            traces = await report<Traces>(request, runId)
-            return traces.spans.filter(
-              (span) => span.name === 'harness.operation' && span.ended,
-            ).length
-          },
-          { timeout: 20_000 },
-        )
-        .toBe(1)
+      for (const { runId } of started) {
+        let traces: Traces | undefined
+        await expect
+          .poll(
+            async () => {
+              traces = await report<Traces>(request, runId)
+              return traces.spans.filter(
+                (span) => span.name === 'harness.operation' && span.ended,
+              ).length
+            },
+            { timeout: 20_000 },
+          )
+          .toBe(1)
 
-      const opSpan = traces!.spans.find(
-        (span) => span.name === 'harness.operation',
-      )
-      const chatRootSpan = traces!.spans.find(
-        (span) => span.name.startsWith('chat ') && span.kind === 0,
-      )
-      const chatIterationSpan = traces!.spans.find(
-        (span) => span.name.startsWith('chat ') && span.kind === 2,
-      )
-      expect(opSpan).toBeDefined()
-      expect(opSpan?.hasParent).toBe(false)
-      expect(chatRootSpan).toBeDefined()
-      expect(chatRootSpan?.hasParent).toBe(true)
-      expect(chatRootSpan?.parentName).toBe('harness.operation')
-      expect(chatIterationSpan).toBeDefined()
-      expect(chatIterationSpan?.parentName).toBe(chatRootSpan?.name)
+        const opSpan = traces!.spans.find(
+          (span) => span.name === 'harness.operation',
+        )
+        const chatRootSpan = traces!.spans.find(
+          (span) => span.name.startsWith('chat ') && span.kind === 0,
+        )
+        const chatIterationSpan = traces!.spans.find(
+          (span) => span.name.startsWith('chat ') && span.kind === 2,
+        )
+        expect(opSpan).toBeDefined()
+        expect(opSpan?.hasParent).toBe(false)
+        expect(chatRootSpan).toBeDefined()
+        expect(chatRootSpan?.hasParent).toBe(true)
+        expect(chatRootSpan?.parentName).toBe('harness.operation')
+        expect(chatIterationSpan).toBeDefined()
+        expect(chatIterationSpan?.parentName).toBe(chatRootSpan?.name)
+      }
     } finally {
-      await stop(request, runId)
+      await Promise.all(started.map(({ runId }) => stop(request, runId)))
     }
   })
 })
