@@ -350,4 +350,54 @@ describe('InMemoryRunStore', () => {
     expect(await store.findActiveRun('t1')).toBeNull()
     expect(await store.findActiveRun('nope')).toBeNull()
   })
+
+  it('evicts oldest terminal runs when maxRuns is exceeded while preserving active runs', async () => {
+    const store = new InMemoryRunStore({ maxRuns: 2 })
+
+    await store.createOrResume({
+      runId: 'term-1',
+      threadId: 'thread-a',
+      startedAt: 10,
+    })
+    await store.update('term-1', { status: 'completed', finishedAt: 11 })
+
+    await store.createOrResume({
+      runId: 'active-1',
+      threadId: 'thread-a',
+      startedAt: 20,
+    })
+
+    await store.createOrResume({
+      runId: 'term-2',
+      threadId: 'thread-b',
+      startedAt: 30,
+    })
+    await store.update('term-2', { status: 'failed', finishedAt: 31 })
+
+    await store.createOrResume({
+      runId: 'term-3',
+      threadId: 'thread-a',
+      startedAt: 40,
+    })
+    await store.update('term-3', { status: 'aborted', finishedAt: 41 })
+
+    expect(await store.get('term-1')).toBeNull()
+    expect(await store.get('active-1')).not.toBeNull()
+    expect(await store.get('term-2')).toBeNull()
+    expect(await store.get('term-3')).not.toBeNull()
+    expect((await store.findActiveRun('thread-a'))?.runId).toBe('active-1')
+  })
+
+  it('retains all runs when maxRuns is omitted', async () => {
+    const store = new InMemoryRunStore()
+    for (let i = 0; i < 5; i++) {
+      await store.createOrResume({
+        runId: `r-${i}`,
+        threadId: 'thread-a',
+        startedAt: i,
+      })
+      await store.update(`r-${i}`, { status: 'completed', finishedAt: i + 1 })
+    }
+    expect((await store.listByThread('thread-a')).length).toBe(5)
+  })
 })
