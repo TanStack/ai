@@ -45,6 +45,7 @@
     "test:build": "publint --strict",
     "test:coverage": "vitest run --coverage --coverage.include='src/**' --coverage.reporter=text-summary --coverage.reporter=json-summary",
     "test:lib": "vitest",
+    "test:oracles": "vitest run --config vitest.oracle.config.ts",
     "test:lib:dev": "pnpm test:lib --watch",
     "test:types": "tsc",
     "test:oxlint": "oxlint src --type-aware"

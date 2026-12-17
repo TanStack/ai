@@ -99,7 +99,7 @@ describe('Message Converters', () => {
       ])
     })
 
-    it('should convert multiple text parts to single string', () => {
+    it('keeps multiple user text parts as parts', () => {
       const uiMessage: UIMessage = {
         id: 'msg-1',
         role: 'user',
@@ -115,7 +115,10 @@ describe('Message Converters', () => {
         {
           id: 'msg-1',
           role: 'user',
-          content: 'Hello world!',
+          content: [
+            { type: 'text', content: 'Hello ' },
+            { type: 'text', content: 'world!' },
+          ],
         },
       ])
     })
@@ -1494,6 +1497,198 @@ describe('Message Converters', () => {
   })
 
   describe('modelMessagesToUIMessages', () => {
+    const callThen = (tool: ModelMessage) =>
+      modelMessagesToUIMessages([
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: null,
+          toolCalls: [
+            {
+              id: 'call_1',
+              type: 'function',
+              function: { name: 'act', arguments: '{}' },
+            },
+          ],
+        },
+        tool,
+      ])[0]?.parts
+
+    it('gives a repeated stored id a free name, and keeps it on a second reload', () => {
+      const stored: Array<ModelMessage> = [
+        { id: 'm1', role: 'user', content: 'first' },
+        { id: 'm1', role: 'assistant', content: 'answer' },
+        { id: 'm1', role: 'user', content: 'second' },
+        { id: 'm1-2', role: 'assistant', content: 'again' },
+      ]
+
+      const reloaded = modelMessagesToUIMessages(stored)
+      const twice = modelMessagesToUIMessages(
+        convertMessagesToModelMessages(reloaded),
+      )
+
+      expect(reloaded.map((m) => m.id)).toEqual([
+        'm1',
+        'm1-2',
+        'm1-3',
+        'm1-2-2',
+      ])
+      expect(twice.map((m) => m.id)).toEqual(['m1', 'm1-2', 'm1-3', 'm1-2-2'])
+    })
+
+    it('still merges the later rows of an assistant message whose id was repeated', () => {
+      const reloaded = modelMessagesToUIMessages([
+        { id: 'm1', role: 'user', content: 'question' },
+        { id: 'm1', role: 'assistant', content: 'one' },
+        { id: 'm1', role: 'assistant', content: 'two' },
+      ])
+
+      expect(reloaded).toEqual([
+        {
+          id: 'm1',
+          role: 'user',
+          parts: [{ type: 'text', content: 'question' }],
+        },
+        {
+          id: 'm1-2',
+          role: 'assistant',
+          parts: [
+            { type: 'text', content: 'one' },
+            { type: 'text', content: 'two' },
+          ],
+        },
+      ])
+    })
+
+    it('restores a denial reply as a denied call that has not run', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{"approved":false,"message":"User denied this action"}',
+        metadata: { tanstack: { toolResultOutcome: 'denied' } },
+      })
+
+      expect(parts).toEqual([
+        {
+          type: 'tool-call',
+          id: 'call_1',
+          name: 'act',
+          arguments: '{}',
+          input: {},
+          state: 'approval-responded',
+          approval: {
+            id: 'approval_call_1',
+            needsApproval: true,
+            approved: false,
+          },
+        },
+      ])
+    })
+
+    it('keeps an approval reply whose call the store lost, as a result', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_2',
+        content: '{}',
+        metadata: { tanstack: { toolResultKind: 'approval' } },
+      })
+
+      expect(parts?.map((part) => part.type)).toEqual([
+        'tool-call',
+        'tool-result',
+      ])
+      expect(parts?.[1]).toMatchObject({ toolCallId: 'call_2', content: '{}' })
+    })
+
+    it('rebuilds the approval of a call from its stored tool row', () => {
+      const approved = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: 'done',
+        metadata: {
+          tanstack: {
+            toolResultKind: 'text',
+            approval: { id: 'approval_call_1', approved: true },
+          },
+        },
+      })
+      const cancelled = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{"error":"Tool execution cancelled"}',
+        error: 'Tool execution cancelled',
+        metadata: {
+          tanstack: {
+            toolResultOutcome: 'cancelled',
+            approval: { id: 'approval_call_1' },
+          },
+        },
+      })
+
+      expect(approved?.[0]).toMatchObject({
+        approval: {
+          id: 'approval_call_1',
+          needsApproval: true,
+          approved: true,
+        },
+      })
+      expect(cancelled?.[0]).toMatchObject({
+        approval: { id: 'approval_call_1', needsApproval: true },
+      })
+      expect(cancelled?.[0]).not.toHaveProperty('approval.approved')
+    })
+
+    it('restores an approval reply as an approved call that has not run', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{}',
+        metadata: { tanstack: { toolResultKind: 'approval' } },
+      })
+
+      expect(parts).toEqual([
+        {
+          type: 'tool-call',
+          id: 'call_1',
+          name: 'act',
+          arguments: '{}',
+          input: {},
+          state: 'approval-responded',
+          approval: {
+            id: 'approval_call_1',
+            needsApproval: true,
+            approved: true,
+          },
+        },
+      ])
+    })
+
+    it('keeps a tool value with pendingExecution as the output', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{"pendingExecution":true}',
+      })
+
+      expect(parts).toEqual([
+        {
+          type: 'tool-call',
+          id: 'call_1',
+          name: 'act',
+          arguments: '{}',
+          input: {},
+          state: 'complete',
+          output: { pendingExecution: true },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'call_1',
+          content: '{"pendingExecution":true}',
+          state: 'complete',
+        },
+      ])
+    })
+
     it('drops an assistant answer that is only whitespace', () => {
       const reloaded = modelMessagesToUIMessages([
         { role: 'user', content: 'hi' },
@@ -2628,6 +2823,9 @@ describe('Message Converters', () => {
       const content = JSON.parse(toolMsg!.content as string)
       expect(content.approved).toBe(true)
       expect(content.pendingExecution).toBe(true)
+      expect(toolMsg!.metadata).toEqual({
+        tanstack: { toolResultKind: 'approval' },
+      })
     })
 
     it('should emit concrete output instead of pendingExecution when tool-call has both output and approval', () => {

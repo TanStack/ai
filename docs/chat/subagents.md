@@ -186,6 +186,8 @@ The router returns `'main'` to keep the turn on the parent, or an agent name. `s
 - `exclusive` (default): the chosen child owns the turn. Main does not answer after it.
 - `handoff`: the child streams first. Then main runs with the new child text in the messages.
 
+A handoff is one run. The stream has one `RUN_STARTED`, and the `RUN_FINISHED` of main ends it. The cards of the children sit on the answer message of main. If main answers with blank text, the cards stay on the host message `assistant:<runId>`.
+
 A router can also start several agents, in parallel or one after another, and give each one an input. See [Router picks](./subagents-advanced#router-picks).
 
 ## Let the model write the brief

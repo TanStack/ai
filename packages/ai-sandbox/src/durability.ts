@@ -9,7 +9,7 @@
  * capability exists or it does not — there is no half-configured state, and
  * every existing app (which wires neither) keeps today's behavior untouched.
  */
-import { createCapability } from '@tanstack/ai'
+import { EventType, createCapability } from '@tanstack/ai'
 import { isActivityChunk } from '@tanstack/ai/adapter-internals'
 import { DEFAULT_JOURNAL_DIR } from './journal'
 import { alignToStoredLog, isBridgeCustomChunk } from './align'
@@ -303,6 +303,10 @@ export function journalOptionsFor(
  *   the `sandbox.status` rows during setup, but none on an attach. An adapter
  *   sends approval rows for live permission requests and for the decisions in
  *   the run's `approvals`.
+ * - Step chunks (`STEP_STARTED` and `STEP_FINISHED`). `chat()` adds them
+ *   around each model call, so the log holds them and the adapter replay does
+ *   not. `chat()` marks the step events of the replayed prefix, so they are
+ *   not sent or stored again.
  *
  * A skip happens only on a mismatch. If a replay does send the same chunk at
  * the same place, the chunk still matches.
@@ -321,7 +325,10 @@ export function alignedIfAttaching(
   return alignToStoredLog(chunks, {
     durability: durability.adapter,
     isOutOfBand: (chunk) =>
-      isBridgeCustomChunk(chunk) || isActivityChunk(chunk),
+      isBridgeCustomChunk(chunk) ||
+      isActivityChunk(chunk) ||
+      chunk.type === EventType.STEP_STARTED ||
+      chunk.type === EventType.STEP_FINISHED,
     yieldStored: true,
     ...(logger === undefined ? {} : { logger }),
   })

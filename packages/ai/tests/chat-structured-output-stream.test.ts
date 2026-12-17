@@ -17,10 +17,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { chat } from '../src/activities/chat/index'
+import { modelMessagesToUIMessages } from '../src/activities/chat/messages'
+import { fakeText } from '../src/testing'
 import { EventType } from '../src/types'
 import { tanstackMetadata } from '../src/utilities/merge-metadata'
-import { collectChunks } from './test-utils'
-import type { StreamChunk, TokenUsage } from '../src/types'
+import { collectChunks, serverTool } from './test-utils'
+import type { ModelMessage, StreamChunk, TokenUsage } from '../src/types'
 import type { AdapterYieldChunk } from '../src/utilities/adapter-yield-chunk'
 import type { AnyTextAdapter } from '../src/activities/chat/adapter'
 
@@ -706,6 +708,46 @@ describe('chat({ outputSchema, stream: true })', () => {
   })
 
   describe('lifecycle ordering', () => {
+    it('starts the run before the agent loop and wraps each model call in a step', async () => {
+      const adapter = fakeText()
+      adapter.setResponses([
+        { text: 'Looking.' },
+        { text: JSON.stringify(validPerson) },
+      ])
+      const chunks = await collectChunks(
+        chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'extract' }],
+          tools: [serverTool('echo', () => 'ok')],
+          outputSchema: PersonSchema,
+          stream: true,
+        }),
+      )
+
+      expect(
+        chunks
+          .filter(
+            (c) =>
+              /^(RUN|STEP)_/.test(c.type) || c.type === 'TEXT_MESSAGE_START',
+          )
+          .map((c) =>
+            c.type === EventType.STEP_FINISHED
+              ? `${c.type}:${tanstackMetadata(c)?.finishReason}`
+              : c.type,
+          ),
+      ).toEqual([
+        'RUN_STARTED',
+        'STEP_STARTED',
+        'TEXT_MESSAGE_START',
+        'STEP_FINISHED:stop',
+        'STEP_STARTED',
+        'TEXT_MESSAGE_START',
+        'STEP_FINISHED:stop',
+        'RUN_FINISHED',
+      ])
+    })
+
     it('emits structured-output.start before the first TEXT_MESSAGE_CONTENT', async () => {
       // Client-side routing (PR #577) requires `structured-output.start`
       // BEFORE any TEXT_MESSAGE_CONTENT. Without it, JSON deltas would land
@@ -881,6 +923,85 @@ describe('chat({ outputSchema, stream: true })', () => {
       expect(firstContentIndex).toBeGreaterThanOrEqual(0)
       expect(completeIndex).toBeGreaterThanOrEqual(0)
       expect(firstContentIndex).toBeLessThan(completeIndex)
+    })
+  })
+
+  describe('the stored transcript', () => {
+    /** Run with a tool, so the agent loop runs before the structured call,
+     * and give the part types of each reloaded assistant message. */
+    async function reloadedAssistantParts(adapter: AnyTextAdapter) {
+      let stored: Array<ModelMessage> = []
+      await collectChunks(
+        chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'extract' }],
+          tools: [serverTool('echo', () => 'ok')],
+          outputSchema: PersonSchema,
+          stream: true,
+          middleware: [
+            {
+              name: 'capture',
+              onFinish(ctx) {
+                stored = [...ctx.messages]
+              },
+            },
+          ],
+        }),
+      )
+      return modelMessagesToUIMessages(stored)
+        .filter((m) => m.role === 'assistant')
+        .map((m) =>
+          m.parts.map((p) =>
+            p.type === 'thinking' ? `thinking:${p.content}` : p.type,
+          ),
+        )
+    }
+
+    it('keeps thinking with no text and the structured output on one message', async () => {
+      // The live chat shows them as one message.
+      const adapter = fakeText()
+      adapter.setResponses([
+        { thinking: 'hmm' },
+        { text: JSON.stringify(validPerson) },
+      ])
+
+      expect(await reloadedAssistantParts(adapter)).toEqual([
+        ['thinking:hmm', 'structured-output'],
+      ])
+    })
+
+    it('keeps the reasoning of a native structured stream as thinking', async () => {
+      // REASONING_MESSAGE_CONTENT is a thinking part of the structured
+      // message (docs/structured-outputs/streaming.md).
+      const fake = fakeText()
+      fake.setResponses([{ text: 'Done.' }])
+      const adapter: typeof fake &
+        Pick<AnyTextAdapter, 'structuredOutputStream'> = Object.create(fake)
+      adapter.structuredOutputStream = async function* () {
+        const [started, ...rest] = structuredStreamChunks(
+          JSON.stringify(validPerson),
+          validPerson,
+          'why',
+        )
+        const at = { messageId: 'r-1', timestamp: Date.now() }
+        if (started) yield started
+        yield { ...at, type: EventType.REASONING_START }
+        yield {
+          ...at,
+          type: EventType.REASONING_MESSAGE_START,
+          role: 'reasoning',
+        }
+        yield { ...at, type: EventType.REASONING_MESSAGE_CONTENT, delta: 'why' }
+        yield { ...at, type: EventType.REASONING_MESSAGE_END }
+        yield { ...at, type: EventType.REASONING_END }
+        yield* rest
+      }
+
+      expect(await reloadedAssistantParts(adapter)).toEqual([
+        ['text'],
+        ['thinking:why', 'structured-output'],
+      ])
     })
   })
 

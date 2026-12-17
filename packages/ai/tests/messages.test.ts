@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   aguiSnapshotMessageToUIMessage,
   convertMessagesToModelMessages,
+  freeMessageId,
   uiMessageToModelMessages,
 } from '../src/activities/chat/messages'
 import type { ModelMessage, UIMessage } from '../src/types'
@@ -386,5 +387,61 @@ describe('convertMessagesToModelMessages — MCP Apps ui-resource exclusion', ()
     })
     expect(content).toContain('Here is the weather')
     expect(result.some((msg) => msg.role === 'tool')).toBe(true)
+  })
+})
+
+describe('freeMessageId', () => {
+  it('numbers a taken id', () => {
+    expect(freeMessageId('m1', [{ id: 'm1' }, { id: 'm1-2' }])).toBe('m1-3')
+  })
+
+  it('finds a free id past 1000 taken names', () => {
+    const messages = [
+      { id: 'm1' },
+      ...Array.from({ length: 1500 }, (_, i) => ({ id: `m1-${i + 2}` })),
+    ]
+
+    expect(freeMessageId('m1', messages)).toBe('m1-1502')
+  })
+})
+
+describe('convertMessagesToModelMessages: subagent cards', () => {
+  const card = (metadata?: Record<string, unknown>): UIMessage => ({
+    id: 'a1',
+    role: 'assistant',
+    parts: [
+      {
+        type: 'subagent',
+        subagent: {
+          id: 'sa-1',
+          name: 'helper',
+          status: 'finished',
+          ...(metadata && { metadata }),
+          messages: [
+            {
+              id: 'c1',
+              role: 'assistant',
+              parts: [{ type: 'text', content: 'Child says hi.' }],
+            },
+          ],
+        },
+      },
+    ],
+  })
+
+  it("folds a native child's text into the parent's message", () => {
+    expect(JSON.stringify(convertMessagesToModelMessages([card()]))).toContain(
+      'Child says hi.',
+    )
+  })
+
+  it("keeps an adapter child's text out of the parent's message", () => {
+    expect(
+      JSON.stringify(
+        convertMessagesToModelMessages([
+          card({ tanstack: { adapterChild: true } }),
+        ]),
+      ),
+    ).not.toContain('Child says hi.')
   })
 })

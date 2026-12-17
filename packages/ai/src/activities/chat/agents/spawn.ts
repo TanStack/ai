@@ -315,7 +315,7 @@ function isAbortError(error: unknown, signal?: AbortSignal) {
   )
 }
 
-function stoppedEvent(subagentRunId: string) {
+export function stoppedEvent(subagentRunId: string) {
   return {
     type: SUBAGENT_ERROR,
     subagentRunId,

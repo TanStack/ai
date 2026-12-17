@@ -263,6 +263,52 @@ describe('subagent interrupts', () => {
     expect(childParts).toContainEqual({ type: 'text', content: 'Deleted a' })
   })
 
+  it('stops a waiting routed child when its sibling fails the run', async () => {
+    const { agent } = cleanerAgent()
+    const breaker = defineAgent({
+      name: 'breaker',
+      description: 'Breaks',
+      run: () => {
+        throw new Error('breaker broke')
+      },
+    })
+    const parent = createMockAdapter({ iterations: [] }).adapter
+
+    const chunks = await collectChunks(
+      chat({
+        adapter: parent,
+        threadId: 't',
+        runId: 'run-1',
+        messages: [user],
+        subagents: {
+          agents: [agent, breaker],
+          router: () => ['cleaner', 'breaker'],
+        },
+      }) as AsyncIterable<StreamChunk>,
+    )
+
+    const cleanerStart = chunks.find(
+      (chunk) =>
+        chunk.type === EventType.SUBAGENT_STARTED && chunk.name === 'cleaner',
+    )
+    const cleanerId =
+      cleanerStart?.type === EventType.SUBAGENT_STARTED
+        ? cleanerStart.subagentRunId
+        : ''
+    // The failure ends the run, so nobody can answer the cleaner's approval.
+    expect(
+      chunks.filter(
+        (chunk) =>
+          chunk.type === EventType.SUBAGENT_ERROR &&
+          chunk.subagentRunId === cleanerId,
+      ),
+    ).toMatchObject([{ message: 'Stopped' }])
+    expect(chunks.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      message: 'breaker broke',
+    })
+  })
+
   it('rejects a child resume that has no parentRunId', async () => {
     const { agent, execute } = cleanerAgent()
     const parent = createMockAdapter({ iterations: [] }).adapter

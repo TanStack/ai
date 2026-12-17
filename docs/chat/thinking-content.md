@@ -150,7 +150,7 @@ interface ThinkingPart {
 }
 ```
 
-The thinking content comes from the `REASONING_*` events and from `REASONING_ENCRYPTED_VALUE`. `STEP_STARTED` and `STEP_FINISHED` carry only `stepName`. They do not carry thinking text.
+The thinking content comes from the `REASONING_*` events and from `REASONING_ENCRYPTED_VALUE`. `STEP_STARTED` and `STEP_FINISHED` mark one model call. They do not carry thinking text. See [Model call steps](./stream-events#model-call-steps).
 
 ### Signed thinking
 

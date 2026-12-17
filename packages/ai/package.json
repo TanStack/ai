@@ -81,6 +81,7 @@
     "test:coverage:watch": "vitest --coverage --watch",
     "test:lib": "vitest",
     "test:lib:dev": "pnpm test:lib --watch",
+    "test:oracles": "vitest run --config vitest.oracle.config.ts",
     "test:types": "tsc"
   },
   "keywords": [

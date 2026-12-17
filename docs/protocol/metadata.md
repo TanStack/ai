@@ -125,8 +125,16 @@ Put the provider error type in `metadata.tanstack.errorType` and the request id 
 
 When you use one of these features, add its field:
 
+On events:
+
 - **Extra usage.** Spec `usage[]` also accepts `cachedInputTokens` and `reasoningTokens`. Put `cost` and other usage fields without a spec slot in `metadata.tanstack.usage`. The client merges them into `TokenUsage`.
 - **Interrupt errors.** On `RUN_ERROR`, set `metadata.tanstack.interruptErrors`. Then `ChatClient` can match a failed interrupt submit.
 - **Tool output error.** On `TOOL_CALL_RESULT`, set `metadata.tanstack.state` to `"output-error"` when the tool result is an error payload.
-- **Message timestamps.** On wire messages, `metadata.tanstack.createdAt` is an ISO-8601 string.
 - **Signatures.** Stream thinking signatures on `REASONING_ENCRYPTED_VALUE`. In the next-turn body, set the spec `encryptedValue` on `role: "reasoning"` messages and on `toolCalls`. Other provider fields for a tool call go in `metadata.tanstack.toolCallMetadata`. See [Thinking & Reasoning](../chat/thinking-content).
+- **Adapter children.** On `SUBAGENT_STARTED`, `metadata.tanstack.adapterChild: true` marks a child that ran in the adapter's own stream. Its card keeps the mark, and its text does not go into the model history of the parent.
+
+On wire messages:
+
+- **Message timestamps.** `metadata.tanstack.createdAt` is an ISO-8601 string.
+- **Approval replies.** On a `role: "tool"` message, `metadata.tanstack.toolResultKind: "approval"` marks the reply that the approval flow writes for an approved tool that has not run yet.
+- **Approval decisions.** On the `role: "tool"` message and the `TOOL_CALL_RESULT` of a call whose approval the user answered or cancelled, `metadata.tanstack.approval` is `{ id, approved? }`. `approved` is not set after a cancel. For a client tool, the client puts it on the tool-result part when it adds the result. A reload rebuilds `part.approval` from it.

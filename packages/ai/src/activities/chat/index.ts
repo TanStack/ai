@@ -49,7 +49,15 @@ import {
   tanstackMetadata,
   withTanstackMetadata,
 } from '../../utilities/merge-metadata'
-import { subagentHostMessageId } from '../../utilities/subagent-wire'
+import {
+  asStoredReplay,
+  isStoredReplayChunk,
+  withoutStoredReplay,
+} from '../../utilities/stored-replay'
+import {
+  ADAPTER_CHILD_KEY,
+  subagentHostMessageId,
+} from '../../utilities/subagent-wire'
 import { withDurabilityBatchHint } from '../../utilities/durability-batch'
 import { normalizeStreamChunk } from '../../utilities/normalize-stream-chunk'
 import { isRedactedThinkingId } from '../../utilities/reasoning-encrypted-value'
@@ -57,6 +65,10 @@ import { restorePublicUsage } from '../../utilities/restore-inbound-chunk'
 import type { AdapterYieldChunk } from '../../utilities/adapter-yield-chunk'
 import type { ChatResult } from '../../stream-to-response.js'
 import {
+  APPROVAL_REPLY_MARK,
+  approvalReplyContent,
+  isApprovalReply,
+  isDenialReply,
   normalizeToolResult,
   parseToolOutput,
   textToolResultMark,
@@ -84,6 +96,7 @@ import {
   rebindInterrupts,
   spawnNamedAgents,
   stepInput,
+  stoppedEvent,
   subagentCallMessages,
   withChildUsage,
 } from './agents/spawn'
@@ -132,6 +145,7 @@ import {
 import {
   appendUiResourceToModelMessages,
   convertMessagesToModelMessages,
+  freeMessageId,
   generateMessageId,
   modelMessagesToUIMessages,
   safeJsonStringify,
@@ -298,6 +312,12 @@ const MAX_MODEL_ERROR_RETRIES = 2
 const CHILD_RESUME_IDS = Symbol('tanstack.ai.childResumeIds')
 /** What the child runs of the last tool phase spent. The engine empties it. */
 const CHILD_USAGE = Symbol('tanstack.ai.childUsage')
+
+/**
+ * Main does not answer a routed turn: the run only finishes, through the
+ * middleware `onStart` and `onFinish`, as a run with a model answer does.
+ */
+const FINISH_ONLY = Symbol('tanstack.ai.finishOnly')
 
 /**
  * A durable resume check that `withPersistence` leaves on the init config.
@@ -1208,6 +1228,8 @@ class TextEngine<
   private readonly lazyToolManager: LazyToolManager
   /** A public interruption terminal must always have this run's start event. */
   private hasPublicRunStarted = false
+  /** Model calls so far, for the AG-UI step names. */
+  private modelCallCount = 0
   private readonly initialMessageCount: number
   private readonly requestId: string
   private readonly streamId: string
@@ -1234,6 +1256,7 @@ class TextEngine<
   private currentMessageId: string | null = null
   private currentMessageCreatedAt: Date | null = null
   private streamIdentityCaptured = false
+  private hasAdoptedIdentity = false
   private accumulatedContent = ''
   private accumulatedThinking: NonNullable<ModelMessage['thinking']> = []
   private thinkingStepIds: Array<string | null> = []
@@ -1357,6 +1380,9 @@ class TextEngine<
   } | null = null
   private structuredOutputMessageId: string | null = null
   private structuredOutputMessageCreatedAt: Date | null = null
+  // Reasoning message id → text, from the finalization stream. The live chat
+  // shows it as thinking parts of the structured-output message.
+  private readonly structuredReasoning = new Map<string, string>()
   // Native combined mode: tracks whether we've already emitted the synthetic
   // `structured-output.start` event before the schema-constrained final-turn
   // text begins streaming. The event must precede the first
@@ -1450,6 +1476,8 @@ class TextEngine<
     this.runIdOverride = config.params.runId
     this.parentRunIdOverride = config.params.parentRunId
     this.subagentRunIdOverride = config.params.subagentRunId
+    this.earlyTermination =
+      (config.params as { [FINISH_ONLY]?: boolean })[FINISH_ONLY] === true
 
     // Initialize middleware — devtools first. Spec stripping for the AG-UI
     // wire happens in toServerSentEventsStream, so in-process chat()
@@ -1855,7 +1883,8 @@ class TextEngine<
         ))
       if (isStoppedAfterResume) {
         this.loopStopped = true
-        this.markLoopStoppedMessage()
+        // A streamed finalization marks its own row, the run's last.
+        if (!this.finalizationOwnsLifecycle()) this.markLoopStoppedMessage()
         if (!this.finalStructuredOutput) {
           this.loopStoppedFinishSent = true
           yield* this.emitSuccessfulEarlyTermination()
@@ -1935,6 +1964,9 @@ class TextEngine<
                 ...this.deferredModelRunFinishedChunks,
               )
               this.deferredModelRunFinishedChunks = []
+            } else if (this.finalizationOwnsLifecycle()) {
+              // The finalization sends the RUN_FINISHED that ends the run.
+              this.deferredModelRunFinishedChunks = []
             } else if (!this.finalStructuredOutput?.nativeCombined) {
               yield* this.flushDeferredModelRunFinishedChunks()
             }
@@ -1960,8 +1992,8 @@ class TextEngine<
         !this.loopStoppedFinishSent &&
         !this.isCancelled()
       ) {
-        this.markLoopStoppedMessage()
         if (!this.finalizationOwnsLifecycle()) {
+          this.markLoopStoppedMessage()
           yield* this.pipeThroughMiddleware(
             withTanstackMetadata(this.createSyntheticFinishedEvent(), {
               loopStopped: true,
@@ -2141,8 +2173,10 @@ class TextEngine<
     }
     this.middlewareCtx.callMetadata = this.currentCallMetadata
     this.currentMessageId = this.createId('msg')
-    this.currentMessageCreatedAt = new Date()
+    // The call has not started yet: its first chunk sets the time.
+    this.currentMessageCreatedAt = null
     this.streamIdentityCaptured = false
+    this.hasAdoptedIdentity = false
     this.accumulatedContent = ''
     this.accumulatedThinking = []
     this.thinkingStepIds = []
@@ -2414,8 +2448,12 @@ class TextEngine<
             this.adapter.chatStream(streamOptions),
           ),
         )
+    const step = this.modelStep()
     for await (const adapterChunk of source) {
-      const raw = this.withCallMetadata(adapterChunk, this.currentCallMetadata)
+      this.currentMessageCreatedAt ??= new Date()
+      const raw = markAdapterChild(
+        this.withCallMetadata(adapterChunk, this.currentCallMetadata),
+      )
       // An abandoned retry still sends its start and its rate-limit error.
       if (this.isCancelled() && !this.retryAbandoned) {
         break
@@ -2426,8 +2464,12 @@ class TextEngine<
       // A harness adapter sends each decision again at the start of each run.
       // A delta that changes no row is not sent and not saved again.
       if (isUnchangedActivityDelta(this.activities, raw)) continue
+      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
 
-      this.handleStreamChunk(raw)
+      yield* step.started(raw)
+      yield* step.finished(raw)
+      // A child's chunks belong to its card, never to this call's message.
+      if (!isSubagentChunk(raw)) this.handleStreamChunk(raw)
 
       // Native combined mode: synthesize `structured-output.start` BEFORE
       // the first TEXT_MESSAGE_START so the client-side StreamProcessor
@@ -2516,27 +2558,12 @@ class TextEngine<
       if (raw.type === EventType.RUN_ERROR) {
         await this.runOnUsageFromChunk(raw)
       }
-      // When a streaming structured-output finalization step will run after
-      // the agent loop, suppress the agent-loop's RUN_STARTED/RUN_FINISHED
-      // here — the finalization step emits the single outer lifecycle pair
-      // that reaches the consumer.
-      //
-      // Native combined mode does NOT issue a second adapter stream — the
-      // agent loop's lifecycle IS the outer pair the consumer sees.
-      const suppressAgentLifecycle = this.finalizationOwnsLifecycle()
       for (const outputChunk of outputChunks) {
         this.recordPublicActivity(outputChunk, raw)
         for (const spec of normalizeStreamChunk(
           outputChunk as AdapterYieldChunk,
         )) {
           restorePublicUsage(spec)
-          if (
-            suppressAgentLifecycle &&
-            (spec.type === EventType.RUN_STARTED ||
-              spec.type === EventType.RUN_FINISHED)
-          ) {
-            continue
-          }
           if (spec.type === EventType.RUN_FINISHED) {
             this.deferredModelRunFinishedChunks.push(spec)
             continue
@@ -2561,6 +2588,11 @@ class TextEngine<
           this.middlewareCtx.chunkIndex++
         }
       }
+      // On a takeover the event log holds the run's RUN_STARTED, also when
+      // middleware drops the stored copy (withSandbox does).
+      if (raw.type === EventType.RUN_STARTED && isStoredReplayChunk(raw)) {
+        this.hasPublicRunStarted = true
+      }
 
       if (raw.type === EventType.RUN_FINISHED) {
         await this.runOnUsageFromChunk(raw)
@@ -2578,6 +2610,54 @@ class TextEngine<
     // Drain any remaining sandbox.file events emitted after the stream ended.
     yield* this.drainSandboxFileQueue()
     yield* this.drainMiddlewareCustomQueue()
+  }
+
+  /**
+   * The AG-UI step of one model call. STEP_STARTED goes out before the
+   * call's first output event, so a call that only fails has no step.
+   * STEP_FINISHED goes out when the call's RUN_FINISHED arrives, before
+   * middleware sees it, and carries its metadata (finish reason, model,
+   * response id): a client puts that on the call's messages and starts the
+   * next call on a new message.
+   *
+   * On a takeover, the adapter replays the stored prefix as chunks marked
+   * with `asStoredReplay`. A step event that a stored chunk opens or closes
+   * is in the event log too (it went out just before that chunk), so it gets
+   * the same mark: the log and the live stream do not get it a second time.
+   */
+  private modelStep() {
+    const engine = this
+    const stepName = `model-call-${++this.modelCallCount}`
+    let open = false
+    const sameReplay = <TChunk extends object>(
+      trigger: AdapterYieldChunk,
+      event: TChunk,
+    ): TChunk => (isStoredReplayChunk(trigger) ? asStoredReplay(event) : event)
+    return {
+      async *started(chunk: AdapterYieldChunk) {
+        const isLifecycle =
+          chunk.type === EventType.RUN_STARTED ||
+          chunk.type === EventType.RUN_FINISHED ||
+          chunk.type === EventType.RUN_ERROR
+        if (open || isLifecycle) return
+        open = true
+        yield* engine.pipeThroughMiddleware(
+          sameReplay(chunk, { type: EventType.STEP_STARTED, stepName }),
+        )
+      },
+      async *finished(chunk: AdapterYieldChunk) {
+        // One model call has one RUN_FINISHED of its own. A child run's
+        // RUN_FINISHED never gets here: the call drops it.
+        if (!open || chunk.type !== EventType.RUN_FINISHED) return
+        yield* engine.pipeThroughMiddleware(
+          sameReplay(chunk, {
+            type: EventType.STEP_FINISHED,
+            stepName,
+            ...(chunk.metadata !== undefined && { metadata: chunk.metadata }),
+          }),
+        )
+      },
+    }
   }
 
   private handleStreamChunk(chunk: AdapterYieldChunk): void {
@@ -2716,8 +2796,7 @@ class TextEngine<
     chunk: AdapterYieldChunk,
     metadata: TanStackMessageMetadata,
   ) {
-    if ('subagentRunId' in chunk && typeof chunk.subagentRunId === 'string')
-      return chunk
+    if (isSubagentChunk(chunk)) return chunk
     // Activity records keep their own metadata. The call metadata is for the
     // assistant message.
     if (isActivityChunk(chunk)) return chunk
@@ -2803,6 +2882,20 @@ class TextEngine<
     }
   }
 
+  /**
+   * A turn that no text or tool-call parent names takes the id of its first
+   * reasoning message (AG-UI starts each with REASONING_MESSAGE_START) or
+   * tool call, as StreamProcessor names its placeholder. A later text or
+   * tool-call parent id still replaces it.
+   */
+  private adoptUnnamedIdentity(messageId: string): void {
+    if (this.streamIdentityCaptured || this.hasAdoptedIdentity) return
+    this.hasAdoptedIdentity = true
+    const id = freeMessageId(messageId, this.messages)
+    this.currentMessageId = id
+    this.middlewareCtx.currentMessageId = id
+  }
+
   private captureStructuredOutputMessageIdentity(messageId: string): void {
     this.structuredOutputMessageId = messageId
     this.structuredOutputMessageCreatedAt ??= new Date()
@@ -2814,6 +2907,8 @@ class TextEngine<
       chunk.parentMessageId !== ''
     ) {
       this.captureStreamMessageIdentity(chunk.parentMessageId)
+    } else {
+      this.adoptUnnamedIdentity(chunk.toolCallId)
     }
     this.toolCallManager.addToolCallStartEvent(chunk)
     if (
@@ -2914,7 +3009,9 @@ class TextEngine<
   }
 
   private handleRunFinishedEvent(chunk: AdapterYieldChunk): void {
-    this.finishedEvent = chunk as RunFinishedEvent
+    // The run's own events made from it (an interrupt's RUN_FINISHED) are
+    // new, also on a takeover that replays this one from the log.
+    this.finishedEvent = withoutStoredReplay(chunk) as RunFinishedEvent
     const raw = chunk
     const top = raw.finishReason
     this.lastFinishReason =
@@ -2968,6 +3065,7 @@ class TextEngine<
   private handleReasoningMessageStartEvent(
     chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_START' }>,
   ): void {
+    this.adoptUnnamedIdentity(chunk.messageId)
     this.finalizeCurrentThinkingStep()
     this.currentThinkingMessageId = chunk.messageId
     this.noteThinkingStepPosition()
@@ -3253,7 +3351,16 @@ class TextEngine<
       return 'stop'
     }
 
-    const allResults = [...executionResult.results, ...deferredErrorResults]
+    // The client sent its answers with the request: they came in before the
+    // results this run makes, as the client's chat shows them.
+    const sentByClient = ({ toolCallId }: ToolResult) =>
+      this.resumeClientToolResults.has(toolCallId) ||
+      this.resumeClientToolErrors.has(toolCallId)
+    const allResults = [
+      ...executionResult.results.filter(sentByClient),
+      ...executionResult.results.filter((result) => !sentByClient(result)),
+      ...deferredErrorResults,
+    ]
 
     // Notify middleware of tool phase completion (devtools emits aggregate events here)
     yield* this.runWhileYielding(
@@ -3282,6 +3389,7 @@ class TextEngine<
           yield* this.pipeThroughMiddleware(chunk)
         }
       }
+      this.keepApprovalReplies(executionResult.needsClientExecution)
 
       const emitted = yield* this.emitActionableInterruptBoundary(
         finishEvent,
@@ -3397,7 +3505,7 @@ class TextEngine<
       // drops it when the harvest fails.
       if (!continues) {
         this.loopStopped = true
-        this.markLoopStoppedMessage()
+        if (!this.finalizationOwnsLifecycle()) this.markLoopStoppedMessage()
         this.deferredToolCallRunFinishedChunks =
           this.deferredToolCallRunFinishedChunks.map((chunk) =>
             chunk.type === EventType.RUN_FINISHED
@@ -3413,7 +3521,11 @@ class TextEngine<
         this.deferredToolCallRunFinishedChunks = []
       } else if (!continues) {
         this.loopStoppedFinishSent = true
-        yield* this.flushDeferredToolCallRunFinishedChunks()
+        // A streamed finalization sends the RUN_FINISHED that ends the run,
+        // with the loop stop on it.
+        if (this.finalizationOwnsLifecycle())
+          this.discardDeferredToolCallRunFinishedChunks()
+        else yield* this.flushDeferredToolCallRunFinishedChunks()
       }
       this.toolCallManager.clear()
       this.setToolPhase(continues ? 'continue' : 'stop')
@@ -3905,6 +4017,9 @@ class TextEngine<
     )
     const thinking =
       this.accumulatedThinking.length > 0 ? this.accumulatedThinking : undefined
+    const structuredThinking = [...this.structuredReasoning.values()]
+      .filter((content) => content !== '')
+      .map((content) => ({ content }))
     const startedLength = messages.length
 
     if (structuredOutput && existingStructuredIndex >= 0) {
@@ -3939,14 +4054,22 @@ class TextEngine<
             this.structuredOutputMessageCreatedAt ??
             new Date(),
           structuredOutput,
-          ...(thinking ? { thinking } : {}),
+          ...(thinking || structuredThinking.length > 0
+            ? { thinking: [...(thinking ?? []), ...structuredThinking] }
+            : {}),
         })
       }
     } else {
-      if (
+      const hasAgentTurn =
         !currentTurnAlreadyRecorded &&
-        (this.accumulatedContent !== '' || thinking)
-      ) {
+        (this.accumulatedContent !== '' || thinking !== undefined)
+      // Thinking with no text opens the structured answer. The live chat
+      // shows them as one message, so the transcript keeps one row.
+      const joinsStructured =
+        hasAgentTurn &&
+        structuredOutput !== undefined &&
+        this.accumulatedContent === ''
+      if (hasAgentTurn && !joinsStructured) {
         const id = this.currentMessageId ?? this.createId('msg')
         const createdAt = this.currentMessageCreatedAt ?? new Date()
         messages.push(
@@ -3972,9 +4095,22 @@ class TextEngine<
         messages.push({
           role: 'assistant',
           content: raw || null,
-          metadata: { tanstack: { ...this.structuredCallMetadata } },
+          metadata: {
+            tanstack: joinsStructured
+              ? { ...this.currentCallMetadata, ...this.structuredCallMetadata }
+              : { ...this.structuredCallMetadata },
+          },
           id: structuredId,
-          createdAt: this.structuredOutputMessageCreatedAt ?? new Date(),
+          createdAt:
+            (joinsStructured ? this.currentMessageCreatedAt : null) ??
+            this.structuredOutputMessageCreatedAt ??
+            new Date(),
+          ...((joinsStructured || structuredThinking.length > 0) && {
+            thinking: [
+              ...((joinsStructured && thinking) || []),
+              ...structuredThinking,
+            ],
+          }),
           structuredOutput,
         })
       }
@@ -4074,24 +4210,17 @@ class TextEngine<
       // Check for ModelMessage format (role: 'tool' messages contain tool results)
       // This handles results sent back from the client after executing client-side tools
       if (message.role === 'tool' && message.toolCallId) {
+        // Skip approval replies. They are NOT real client tool results:
+        // uiMessageToModelMessages writes them for approved-but-not-yet-executed
+        // tools. Treating them as results would prevent the server from
+        // requesting actual client-side execution after approval (#225).
+        if (isApprovalReply(message)) continue
         // Parse content back to original output (was stringified by
         // uiMessageToModelMessages). Multimodal results carry an
         // Array<ContentPart> directly — pass it through without parsing.
         const output: unknown = Array.isArray(message.content)
           ? message.content
           : parseToolOutput(message.content as string, message.metadata)
-        // Skip approval response messages (they have pendingExecution marker)
-        // These are NOT real client tool results — they are synthetic tool messages
-        // created by uiMessageToModelMessages for approved-but-not-yet-executed tools.
-        // Treating them as results would prevent the server from requesting actual
-        // client-side execution after approval (see GitHub issue #225).
-        if (
-          output &&
-          typeof output === 'object' &&
-          (output as any).pendingExecution === true
-        ) {
-          continue
-        }
         clientToolResults.set(message.toolCallId, output)
       }
     }
@@ -4750,6 +4879,57 @@ class TextEngine<
     }
   }
 
+  /**
+   * An approved tool that the client still has to run keeps the user's
+   * answer as the reply the approval flow writes. The client's chat holds
+   * that row; when the request sends the stored thread and the answer came in
+   * a resume entry, the run writes it, so the snapshot and the stored thread
+   * keep the approval until the client's result takes its place.
+   */
+  private keepApprovalReplies(requests: ReadonlyArray<ClientToolRequest>) {
+    const hasRow = (toolCallId: string) =>
+      this.messages.some(
+        (message) =>
+          message.role === 'tool' && message.toolCallId === toolCallId,
+      )
+    const replies = requests
+      .filter(
+        ({ toolCallId, toolName }) =>
+          this.approvalOf({ toolCallId, toolName })?.approved === true &&
+          !hasRow(toolCallId),
+      )
+      .map(({ toolCallId }) => ({
+        role: 'tool' as const,
+        content: approvalReplyContent(true),
+        toolCallId,
+        metadata: { tanstack: APPROVAL_REPLY_MARK },
+      }))
+    this.messages = [...this.messages, ...replies]
+    this.middlewareCtx.messages = this.messages
+  }
+
+  /**
+   * The approval of a result's call, when the user answered it: the id the
+   * live chat shows, and `approved` unless the user cancelled it. A call
+   * that never asked (an answer cut at the output limit) has none.
+   */
+  private approvalOf(result: Pick<ToolResult, 'toolCallId' | 'toolName'>) {
+    const tool = this.tools.find((t) => t.name === result.toolName)
+    if (!tool?.needsApproval) return undefined
+    const resolution = approvalResolution(
+      this.collectClientState().approvals,
+      result.toolCallId,
+    )
+    const approved =
+      typeof resolution === 'object' ? resolution.approved : resolution
+    const id = `approval_${result.toolCallId}`
+    if (approved !== undefined) return { id, approved }
+    // A cancelled approval has no answer.
+    return this.resumeCancelledToolCallIds.has(result.toolCallId)
+      ? { id }
+      : undefined
+  }
+
   private buildToolResultChunks(
     results: Array<ToolResult>,
     _finishEvent: RunFinishedEvent,
@@ -4810,8 +4990,10 @@ class TextEngine<
         }),
       }
       // An outcome always comes with output-error. A string result says so,
-      // or the client would parse '42' into 42.
+      // or the client would parse '42' into 42. The user's approval travels
+      // with the result, so a stored thread keeps it.
       const textMark = textToolResultMark(result.result)
+      const approval = this.approvalOf(result)
       const resultMetadata = {
         ...(result.state === 'output-error' && {
           state: result.state,
@@ -4820,6 +5002,7 @@ class TextEngine<
           }),
         }),
         ...textMark,
+        ...(approval && { approval }),
       }
       chunks.push(
         (Object.keys(resultMetadata).length > 0
@@ -4827,42 +5010,18 @@ class TextEngine<
           : resultChunk) as StreamChunk,
       )
 
-      // If a placeholder tool message exists for this toolCallId (created by
-      // uiMessageToModelMessages for an approval-responded part with no
-      // output yet), replace it with the real result. Otherwise the LLM sees
-      // both messages — and since the Anthropic adapter dedupes tool_result
-      // blocks by tool_use_id keeping the first match, the placeholder wins
-      // and the real result is dropped (see issue #532).
-      const placeholderIdx = this.messages.findIndex((m) => {
-        if (m.role !== 'tool' || m.toolCallId !== result.toolCallId) {
-          return false
-        }
-        if (typeof m.content !== 'string') return false
-        const parsed = parseToolOutput(m.content, m.metadata)
-        return (
-          typeof parsed === 'object' &&
-          parsed !== null &&
-          (parsed as { pendingExecution?: unknown }).pendingExecution === true
-        )
-      })
+      // An earlier row of this call: the approval reply that
+      // uiMessageToModelMessages writes for an approval-responded part with
+      // no output yet, a denial, or a cut call's text. Only a denied result
+      // or `replaceExisting` (the cut calls of an answer at the output limit)
+      // keeps the old message's fields: an approval reply must not leak into
+      // the real result.
+      const isRowOfThisCall = (message: ModelMessage) =>
+        message.role === 'tool' && message.toolCallId === result.toolCallId
       const isDeniedResult = result.outcome === 'denied'
-      const existingToolResultIdx =
-        isDeniedResult || replaceExisting
-          ? this.messages.findIndex(
-              (message) =>
-                message.role === 'tool' &&
-                message.toolCallId === result.toolCallId,
-            )
-          : -1
-      const resultMessageIdx =
-        existingToolResultIdx >= 0 ? existingToolResultIdx : placeholderIdx
-
-      // Only a denied result or `replaceExisting` (the cut calls of an answer
-      // at the output limit) keeps the old message's fields. A replaced
-      // pendingExecution placeholder must not leak into the real result.
       const existingToolMessage =
-        existingToolResultIdx >= 0
-          ? this.messages[existingToolResultIdx]
+        isDeniedResult || replaceExisting
+          ? this.messages.find(isRowOfThisCall)
           : undefined
       // Stored error uses the original result, so a text-marked JSON string
       // stays that string live and after reload. Adapter { error } JSON is
@@ -4896,31 +5055,21 @@ class TextEngine<
           toolResultOutcome: result.outcome,
         }),
         ...textMark,
+        ...(approval && { approval }),
       }
       const newToolMessage: ModelMessage =
         Object.keys(messageMetadata).length > 0
           ? withTanstackMetadata(replacementMessage, messageMetadata)
           : replacementMessage
 
-      if (resultMessageIdx >= 0) {
-        const replacedMessages = [
-          ...this.messages.slice(0, resultMessageIdx),
-          newToolMessage,
-          ...this.messages.slice(resultMessageIdx + 1),
-        ]
-        this.messages = isDeniedResult
-          ? replacedMessages.filter(
-              (message, index) =>
-                index === resultMessageIdx ||
-                !(
-                  message.role === 'tool' &&
-                  message.toolCallId === result.toolCallId
-                ),
-            )
-          : replacedMessages
-      } else {
-        this.messages = [...this.messages, newToolMessage]
-      }
+      // One row per answered call: the earlier rows give way to the result,
+      // which follows the results before it, as the live chat shows it. With
+      // both, the model sees two results, and the Anthropic adapter keeps the
+      // first (issue #532).
+      this.messages = [
+        ...this.messages.filter((message) => !isRowOfThisCall(message)),
+        newToolMessage,
+      ]
       this.middlewareCtx.messages = this.messages
     }
 
@@ -4928,32 +5077,19 @@ class TextEngine<
   }
 
   private getPendingToolCallsFromMessages(): Array<ToolCall> {
-    // Build a set of completed tool IDs, but exclude tools with pendingExecution marker
-    // (these are approved tools that still need to execute)
+    // Completed tool IDs. An approval reply is not a result: that approved
+    // tool still needs to execute, and a denied one its denied result.
     const completedToolIds = new Set<string>()
 
     for (const message of this.messages) {
-      if (message.role === 'tool' && message.toolCallId) {
-        // Check if this is an approval response with pendingExecution marker
-        let hasPendingExecution = false
-        if (typeof message.content === 'string') {
-          const parsed = parseToolOutput(message.content, message.metadata)
-          if (
-            typeof parsed === 'object' &&
-            parsed !== null &&
-            (parsed as { pendingExecution?: unknown }).pendingExecution === true
-          ) {
-            hasPendingExecution = true
-          }
-        }
-
-        // Only mark as complete if NOT pending execution
-        if (
-          !hasPendingExecution &&
-          !this.resumeDeniedToolResults.has(message.toolCallId)
-        ) {
-          completedToolIds.add(message.toolCallId)
-        }
+      if (
+        message.role === 'tool' &&
+        message.toolCallId &&
+        !isApprovalReply(message) &&
+        !isDenialReply(message) &&
+        !this.resumeDeniedToolResults.has(message.toolCallId)
+      ) {
+        completedToolIds.add(message.toolCallId)
       }
     }
 
@@ -5131,8 +5267,9 @@ class TextEngine<
   }
 
   /**
-   * A streamed structured-output finalization sends the one outer
-   * RUN_STARTED / RUN_FINISHED pair, not the agent loop.
+   * A streamed structured-output finalization sends the RUN_FINISHED that
+   * ends the run. The agent loop sends RUN_STARTED first, and the
+   * RUN_FINISHED of each tool turn, as a run without a schema does.
    */
   private finalizationOwnsLifecycle(): boolean {
     return (
@@ -5441,6 +5578,7 @@ class TextEngine<
     // an errored structured-output placeholder).
     let startEmitted = false
     let structuredMessageId: string | null = null
+    const step = this.modelStep()
 
     const extractMessageId = (c: StreamChunk): string | null => {
       if (
@@ -5517,6 +5655,18 @@ class TextEngine<
         continue
       }
 
+      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      // A child's chunks go to its card, never into the structured answer:
+      // they pass through, and nothing here reads them.
+      if (isSubagentChunk(raw)) {
+        const childChunks = await this.middlewareRunner.runOnChunk(
+          this.middlewareCtx,
+          markAdapterChild(raw),
+        )
+        if (this.finalStructuredOutput.yieldChunks)
+          for (const spec of this.emitPublicChunks(childChunks)) yield spec
+        continue
+      }
       {
         const chunk = this.withCallMetadata(raw, this.structuredCallMetadata)
         // Detect adapter-emitted structured-output.start so we don't duplicate
@@ -5542,6 +5692,9 @@ class TextEngine<
         // Promise path consumes chunks internally and returns a Promise, so
         // there's no client-side StreamProcessor to route deltas for.
         if (this.finalStructuredOutput.yieldChunks) {
+          // The structured call is a model call, so it is a step too.
+          yield* step.started(chunk)
+          yield* step.finished(chunk)
           // Synthesize start before the FIRST TEXT_MESSAGE_* event
           if (
             !startEmitted &&
@@ -5640,6 +5793,11 @@ class TextEngine<
         if (chunk.type === EventType.TEXT_MESSAGE_CONTENT) {
           rawText += chunk.delta
         }
+        if (chunk.type === EventType.REASONING_MESSAGE_CONTENT) {
+          const { messageId, delta } = chunk
+          const before = this.structuredReasoning.get(messageId) ?? ''
+          this.structuredReasoning.set(messageId, before + delta)
+        }
 
         if (chunk.type === EventType.RUN_ERROR) {
           // RunErrorEvent already exposes `message` and `code` after narrowing.
@@ -5660,10 +5818,8 @@ class TextEngine<
         )
 
         // 7c. Decide consumer visibility — only yieldChunks=true callers get them.
-        // We do NOT strip the finalization stream's RUN_STARTED/RUN_FINISHED:
-        // they are the single outer lifecycle pair the consumer sees (the
-        // agent-loop's pair was suppressed in streamModelResponse when
-        // finalStructuredOutput.yieldChunks is true).
+        // The run already started, so emitPublicChunks drops this stream's
+        // RUN_STARTED. Its RUN_FINISHED is the one that ends the run.
         if (this.finalStructuredOutput.yieldChunks) {
           for (const spec of this.emitPublicChunks(outputChunks)) {
             if (spec.type === EventType.RUN_ERROR) {
@@ -7391,6 +7547,29 @@ async function* streamWithChildUsage(
   }
 }
 
+/**
+ * The routed run's host row. Same id as the recorder's parent row, so the
+ * stored thread keeps one host message for the cards.
+ */
+function hostRow(runId: string, childText: string): ModelMessage {
+  return {
+    id: subagentHostMessageId(runId),
+    role: 'assistant',
+    content: childText || 'Subagent finished.',
+    metadata: { tanstack: { runId } },
+  }
+}
+
+/** Main continues the routed run, which already sent its RUN_STARTED. */
+async function* continueRun(
+  stream: AsyncIterable<StreamChunk>,
+  sink: SubagentSink,
+): AsyncIterable<StreamChunk> {
+  for await (const chunk of streamWithChildUsage(stream, sink)) {
+    if (chunk.type !== EventType.RUN_STARTED) yield chunk
+  }
+}
+
 async function* runRoutedSubagents(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
@@ -7503,7 +7682,8 @@ async function* runRoutedSubagents(
       return index === -1 ? undefined : earlier.splice(index, 1)[0]
     }
     const sink = createSubagentSink()
-    const stepTexts: Array<string> = []
+    // Each child's text under its name, as the recorder writes the host row.
+    const namedTexts: Array<string> = []
     let stepMessages = turnMessages
     let failure:
       | Extract<StreamChunk, { type: EventType.SUBAGENT_ERROR }>
@@ -7550,7 +7730,7 @@ async function* runRoutedSubagents(
           },
           sink,
         )) {
-          const tagged = withPlan(chunk, plan)
+          const tagged = withPlan(chunk, plan, runId)
           stepChunks.push(tagged)
           await subagentPersistence?.chunk({ threadId, runId, chunk: tagged })
           yield tagged
@@ -7559,7 +7739,21 @@ async function* runRoutedSubagents(
       failure = stepChunks.find(
         (chunk) => chunk.type === EventType.SUBAGENT_ERROR,
       )
-      if (failure) break
+      if (failure) {
+        // The failure ends the run before the interrupts of the children
+        // that wait are stored, so nobody could answer them. Their cards stop
+        // too, in stream order: a nested child stops before its parent.
+        for (const chunk of stepChunks) {
+          const waits =
+            chunk.type === EventType.SUBAGENT_FINISHED &&
+            chunk.outcome?.type === 'suspended'
+          if (!waits) continue
+          const stopped = stoppedEvent(chunk.subagentRunId)
+          await subagentPersistence?.chunk({ threadId, runId, chunk: stopped })
+          yield stopped
+        }
+        break
+      }
       if (sink.interrupts.length > 0) break
       for (const entry of entries) {
         const text = collectNamedText(stepChunks, [entry.name])
@@ -7572,8 +7766,11 @@ async function* runRoutedSubagents(
         .map((name) => textByName.get(name)?.trim() ?? '')
         .filter((block) => block !== '')
         .join('\n\n')
+      for (const name of step.names) {
+        const named = textByName.get(name)?.trim()
+        if (named) namedTexts.push(`${name}:\n${named}`)
+      }
       if (text) {
-        stepTexts.push(text)
         stepMessages = [...stepMessages, { role: 'assistant', content: text }]
       }
     }
@@ -7648,7 +7845,6 @@ async function* runRoutedSubagents(
 
     const strategy = bag.strategy ?? 'exclusive'
     if (strategy === 'handoff') {
-      const childText = stepTexts.join('\n\n')
       // The children are done. Commit only their answers and keep the parent
       // run open so main can commit or interrupt the rest.
       await subagentPersistence?.finish({
@@ -7658,7 +7854,7 @@ async function* runRoutedSubagents(
         handoffToMain: true,
         usage: sink.total,
       })
-      yield* streamWithChildUsage(
+      yield* continueRun(
         runChatEngine(
           {
             ...options,
@@ -7668,14 +7864,7 @@ async function* runRoutedSubagents(
             ...(turn && { resume: turn.rest }),
             messages: [
               ...turnMessages,
-              {
-                // Same id as the recorder's parent row, so the stored thread
-                // keeps one host message for the cards.
-                id: subagentHostMessageId(runId),
-                role: 'assistant',
-                content: childText || 'Subagent finished.',
-                metadata: { tanstack: { runId } },
-              },
+              hostRow(runId, namedTexts.join('\n\n')),
             ],
           },
           engineRef,
@@ -7685,14 +7874,33 @@ async function* runRoutedSubagents(
       return
     }
 
-    await subagentPersistence?.finish({ threadId, runId, usage: sink.total })
-    yield withChildUsage(
-      {
-        type: EventType.RUN_FINISHED,
-        threadId,
-        runId,
-        timestamp: Date.now(),
-      },
+    // Main does not answer, but the run still ends through the middleware,
+    // so `onFinish` runs as after a handoff.
+    await subagentPersistence?.finish({
+      threadId,
+      runId,
+      handoffToMain: true,
+      usage: sink.total,
+    })
+    yield* continueRun(
+      runChatEngine(
+        {
+          ...options,
+          runId,
+          resume: undefined,
+          // A resume keeps the host row of the run that started the children.
+          messages: [
+            ...turnMessages,
+            hostRow(
+              turn ? (parentRunId ?? runId) : runId,
+              namedTexts.join('\n\n'),
+            ),
+          ],
+          // A spread, as for CHILD_USAGE: the key is not a public option.
+          ...{ [FINISH_ONLY]: true },
+        },
+        engineRef,
+      ),
       sink,
     )
   } catch (error) {
@@ -7801,7 +8009,11 @@ async function checkRoutedInputs(
  * Put the router plan on a direct child's SUBAGENT_STARTED metadata: names
  * and order only. The plan goes to the client, and an input stays here.
  */
-function withPlan(chunk: StreamChunk, plan: RoutedPlan): StreamChunk {
+function withPlan(
+  chunk: StreamChunk,
+  plan: RoutedPlan,
+  runId: string,
+): StreamChunk {
   if (
     chunk.type !== EventType.SUBAGENT_STARTED ||
     chunk.parentSubagentRunId !== undefined
@@ -7812,7 +8024,11 @@ function withPlan(chunk: StreamChunk, plan: RoutedPlan): StreamChunk {
     names,
     ...(order !== undefined && { order }),
   }))
-  return withTanstackMetadata(chunk, { [SUBAGENT_PLAN_KEY]: { steps } })
+  // The card's message: the host row the stored thread keeps, live too.
+  return withTanstackMetadata(
+    { parentMessageId: subagentHostMessageId(runId), ...chunk },
+    { [SUBAGENT_PLAN_KEY]: { steps } },
+  )
 }
 
 /** A middleware provides `loadChild`, so agent tools take `sessionId`. */
@@ -8045,6 +8261,46 @@ function readStructuredOutputCompleteValue(
  * `finalizationError.cause`. The synthesized `RUN_ERROR` also carries the
  * provider code, raw body, `retryAfterMs`, and HTTP `status`.
  */
+/** A chunk a subagent sent, which belongs to its card. */
+function isSubagentChunk(chunk: object): boolean {
+  return 'subagentRunId' in chunk && typeof chunk.subagentRunId === 'string'
+}
+
+/**
+ * A child run's own lifecycle event in an adapter stream (a harness passing a
+ * child through). As for a native subagent, the SUBAGENT_* events carry it to
+ * the parent, so it never reads as this run's start or finish.
+ */
+/**
+ * A child that starts in the adapter's own stream: its card says so, so the
+ * parent's model history does not take its text.
+ */
+function markAdapterChild(chunk: AdapterYieldChunk): AdapterYieldChunk {
+  return chunk.type === EventType.SUBAGENT_STARTED
+    ? withTanstackMetadata(chunk, { [ADAPTER_CHILD_KEY]: true })
+    : chunk
+}
+
+function isChildRunEvent(chunk: AdapterYieldChunk): boolean {
+  const isRunScoped =
+    chunk.type === EventType.RUN_STARTED ||
+    chunk.type === EventType.RUN_FINISHED ||
+    chunk.type === EventType.RUN_ERROR ||
+    chunk.type === EventType.MESSAGES_SNAPSHOT
+  return isRunScoped && isSubagentChunk(chunk)
+}
+
+/**
+ * A step event the adapter sent itself. chat() owns the step boundaries
+ * (one step per model call), so it drops these. A child run keeps its own.
+ */
+function isAdapterStep(chunk: AdapterYieldChunk): boolean {
+  const isStep =
+    chunk.type === EventType.STEP_STARTED ||
+    chunk.type === EventType.STEP_FINISHED
+  return isStep && !isSubagentChunk(chunk)
+}
+
 async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
   options: StructuredOutputOptions<Record<string, unknown>>,

@@ -13,8 +13,6 @@ import type { StepContext } from '@tanstack-source/ci'
 // and the Playwright CDNs when the locked Playwright changes.
 const egress = [
   'registry.npmjs.org',
-  // The pinned @tanstack/oracles tarball in pnpm-lock.yaml.
-  'pkg.pr.new',
   'nodejs.org',
   'cdn.playwright.dev',
   // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.

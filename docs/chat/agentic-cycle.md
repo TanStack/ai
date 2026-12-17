@@ -271,7 +271,9 @@ export function Chat() {
 }
 ```
 
-The last assistant message that `chat()` stores on the server also gets `metadata.tanstack.loopStopped: true`. So a saved transcript keeps the signal.
+The last assistant message that `chat()` stores on the server also gets `metadata.tanstack.loopStopped: true`. So a saved transcript keeps the signal. Only that one message gets the mark.
+
+With a streamed `outputSchema`, the structured-output call runs after the loop stops. Its message is the last one, so it gets the mark. Its `RUN_FINISHED` is the last one too.
 
 ## Advanced
 

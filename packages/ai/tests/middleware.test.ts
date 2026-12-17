@@ -479,9 +479,11 @@ describe('chat() middleware', () => {
 
       expect(chunkTypes).toEqual([
         'RUN_STARTED',
+        'STEP_STARTED',
         'TEXT_MESSAGE_START',
         'TEXT_MESSAGE_CONTENT',
         'TEXT_MESSAGE_END',
+        'STEP_FINISHED',
         'RUN_FINISHED',
       ])
     })
@@ -1166,12 +1168,13 @@ describe('chat() middleware', () => {
 
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      expect(chunks.length).toBe(5)
       expect(chunks.map((c) => c.type)).toEqual([
         'RUN_STARTED',
+        'STEP_STARTED',
         'TEXT_MESSAGE_START',
         'TEXT_MESSAGE_CONTENT',
         'TEXT_MESSAGE_END',
+        'STEP_FINISHED',
         'RUN_FINISHED',
       ])
     })
@@ -1192,7 +1195,13 @@ describe('chat() middleware', () => {
 
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      expect(chunks.length).toBe(3)
+      expect(chunks.map((c) => c.type)).toEqual([
+        'RUN_STARTED',
+        'STEP_STARTED',
+        'TEXT_MESSAGE_CONTENT',
+        'STEP_FINISHED',
+        'RUN_FINISHED',
+      ])
     })
   })
 
@@ -1912,8 +1921,9 @@ describe('chat() middleware', () => {
       })
       await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      // Should be sequential indices starting from 0
-      expect(indices).toEqual([0, 1, 2, 3])
+      // Sequential from 0: RUN_STARTED, STEP_STARTED, A, B, STEP_FINISHED,
+      // RUN_FINISHED.
+      expect(indices).toEqual([0, 1, 2, 3, 4, 5])
     })
   })
 
@@ -2028,9 +2038,11 @@ describe('chat() middleware', () => {
         // First model call (beforeModel phase)
         'onConfig:beforeModel',
         'onChunk:RUN_STARTED',
+        'onChunk:STEP_STARTED',
         'onChunk:TOOL_CALL_START',
         'onChunk:TOOL_CALL_ARGS',
         'onChunk:TOOL_CALL_END',
+        'onChunk:STEP_FINISHED',
         'onChunk:RUN_FINISHED',
         'onUsage',
         // Tool execution phase
@@ -2041,7 +2053,9 @@ describe('chat() middleware', () => {
         // Second model call (beforeModel phase)
         'onConfig:beforeModel',
         'onChunk:RUN_STARTED',
+        'onChunk:STEP_STARTED',
         'onChunk:TEXT_MESSAGE_CONTENT',
+        'onChunk:STEP_FINISHED',
         'onChunk:RUN_FINISHED',
         'onUsage',
         // Terminal

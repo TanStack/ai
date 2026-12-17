@@ -10,6 +10,7 @@ import {
 import { defineChatMiddleware } from '../src/activities/chat/middleware/define'
 import { modelMessagesToUIMessages } from '../src/activities/chat/messages'
 import { StreamProcessor } from '../src/activities/chat/stream/processor'
+import { fakeText } from '../src/testing'
 import { DISCOVERY_TOOL_NAME } from '../src/activities/chat/tools/lazy-tool-manager'
 import { EventType } from '../src/types'
 import {
@@ -21,7 +22,17 @@ import {
   serverTool,
 } from './test-utils'
 import { tanstackMetadata } from '../src/utilities/merge-metadata'
-import type { ModelMessage, StreamChunk, Tool, UIMessage } from '../src/types'
+import {
+  asStoredReplay,
+  isStoredReplayChunk,
+} from '../src/utilities/stored-replay'
+import type {
+  ModelMessage,
+  RunAgentResumeItem,
+  StreamChunk,
+  Tool,
+  UIMessage,
+} from '../src/types'
 import type {
   ChatMiddleware,
   ChatResumeToolState,
@@ -246,13 +257,129 @@ describe('chat()', () => {
 
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      expect(chunks.length).toBe(6)
-      expect(chunks[0]!.type).toBe('RUN_STARTED')
-      expect(chunks[1]!.type).toBe('TEXT_MESSAGE_START')
-      expect(chunks[2]!.type).toBe('TEXT_MESSAGE_CONTENT')
-      expect(chunks[3]!.type).toBe('TEXT_MESSAGE_CONTENT')
-      expect(chunks[4]!.type).toBe('TEXT_MESSAGE_END')
-      expect(chunks[5]!.type).toBe('RUN_FINISHED')
+      // The model call is an AG-UI step.
+      expect(chunks.map((c) => c.type)).toEqual([
+        'RUN_STARTED',
+        'STEP_STARTED',
+        'TEXT_MESSAGE_START',
+        'TEXT_MESSAGE_CONTENT',
+        'TEXT_MESSAGE_CONTENT',
+        'TEXT_MESSAGE_END',
+        'STEP_FINISHED',
+        'RUN_FINISHED',
+      ])
+    })
+
+    it('marks the step events of a replayed stored prefix as stored too', async () => {
+      // A takeover: the adapter replays the stored prefix marked, then goes
+      // on live. The log already holds the STEP_STARTED that went out just
+      // before the stored TEXT_MESSAGE_START, so chat() must mark its copy.
+      // Middleware is where the mark is read (withSandbox drops marked chunks).
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            asStoredReplay(ev.runStarted()),
+            asStoredReplay(ev.textStart()),
+            asStoredReplay(ev.textContent('Hello')),
+            ev.textContent(' world!'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+      const stepMarks: Array<[string, boolean]> = []
+      const recorder = defineChatMiddleware({
+        name: 'test-step-replay-marks',
+        onChunk(_ctx, value) {
+          if (
+            value.type === EventType.STEP_STARTED ||
+            value.type === EventType.STEP_FINISHED
+          ) {
+            stepMarks.push([value.type, isStoredReplayChunk(value)])
+          }
+        },
+      })
+
+      await collectChunks(
+        chat({
+          threadId: 'thread-1',
+          adapter,
+          messages: [{ role: 'user', content: 'Hi' }],
+          middleware: [recorder],
+        }) as AsyncIterable<StreamChunk>,
+      )
+
+      expect(stepMarks).toEqual([
+        ['STEP_STARTED', true],
+        ['STEP_FINISHED', false],
+      ])
+    })
+
+    describe('a takeover whose middleware drops the stored chunks', () => {
+      /** Drops each chunk the log already holds, as withSandbox does. */
+      const dropStored = defineChatMiddleware({
+        name: 'test-drop-stored-replays',
+        onChunk: (_ctx, value) =>
+          isStoredReplayChunk(value) ? null : undefined,
+      })
+      const takeOver = (
+        iterations: Array<Array<StreamChunk>>,
+        tools: Array<Tool>,
+      ) =>
+        collectChunks(
+          chat({
+            threadId: 'thread-1',
+            adapter: createMockAdapter({ iterations }).adapter,
+            messages: [{ role: 'user', content: 'Hi' }],
+            tools,
+            middleware: [dropStored],
+          }) as AsyncIterable<StreamChunk>,
+        )
+
+      it('sends no second RUN_STARTED when the log holds the first', async () => {
+        const chunks = await takeOver(
+          [
+            [
+              asStoredReplay(ev.runStarted()),
+              ev.toolStart('call_1', 'echo'),
+              ev.toolArgs('call_1', '{}'),
+              ev.runFinished('tool_calls'),
+            ],
+            [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+          ],
+          [serverTool('echo', () => 'ok')],
+        )
+
+        expect(chunks.filter((c) => c.type === EventType.RUN_STARTED)).toEqual(
+          [],
+        )
+      })
+
+      it('sends the interrupt of a model call that the log holds whole', async () => {
+        const chunks = await takeOver(
+          [
+            [
+              asStoredReplay(ev.runStarted()),
+              asStoredReplay(ev.toolStart('call_1', 'guarded')),
+              asStoredReplay(ev.toolArgs('call_1', '{}')),
+              asStoredReplay(ev.runFinished('tool_calls')),
+            ],
+          ],
+          [{ ...serverTool('guarded', () => 'ran'), needsApproval: true }],
+        )
+
+        expect(chunks.map((c) => c.type)).toEqual([
+          EventType.MESSAGES_SNAPSHOT,
+          EventType.RUN_FINISHED,
+        ])
+        const finished = chunks.at(-1)
+        expect(
+          finished?.type === EventType.RUN_FINISHED &&
+            finished.outcome?.type === 'interrupt'
+            ? finished.outcome.interrupts.map((i) => i.id)
+            : [],
+        ).toEqual(['approval_call_1'])
+      })
     })
 
     it('should pass messages to the adapter', async () => {
@@ -348,10 +475,12 @@ describe('chat()', () => {
       expect(result.text).toBe('Hello world!')
       expect(result.chunks.map((c) => c.type)).toEqual([
         'RUN_STARTED',
+        'STEP_STARTED',
         'TEXT_MESSAGE_START',
         'TEXT_MESSAGE_CONTENT',
         'TEXT_MESSAGE_CONTENT',
         'TEXT_MESSAGE_END',
+        'STEP_FINISHED',
         'RUN_FINISHED',
       ])
     })
@@ -1560,6 +1689,221 @@ describe('chat()', () => {
       ).toBe(false)
     })
 
+    it('stores the result of an approved call after the results that came before it', async () => {
+      const fake = fakeText()
+      fake.setResponses([
+        {
+          toolCalls: [
+            { id: 'call_server', name: 'getWeather' },
+            { id: 'call_gate', name: 'dangerousTool' },
+          ],
+        },
+        { text: 'Done.' },
+      ])
+      const processor = new StreamProcessor()
+      processor.addUserMessage('Check, then delete', 'user-1')
+      let stored: Array<ModelMessage> = []
+      const request = async (options: {
+        runId: string
+        parentRunId?: string
+        resume?: Array<RunAgentResumeItem>
+      }) => {
+        const chunks = await collectChunks(
+          chat({
+            adapter: fake,
+            threadId: 'thread-1',
+            messages: processor.getMessages(),
+            tools: [
+              serverTool('getWeather', () => 'sunny'),
+              {
+                ...serverTool('dangerousTool', () => 'deleted'),
+                needsApproval: true,
+              },
+            ],
+            middleware: [
+              {
+                name: 'capture',
+                onFinish(ctx) {
+                  stored = [...ctx.messages]
+                },
+              },
+            ],
+            ...options,
+          }) as AsyncIterable<StreamChunk>,
+        )
+        for (const chunk of chunks) processor.processChunk(chunk)
+        processor.finalizeStream()
+        return chunks
+      }
+
+      await request({ runId: 'run-1' })
+      processor.addToolApprovalResponse('approval_call_gate', true)
+      const resumed = await request({
+        runId: 'run-2',
+        parentRunId: 'run-1',
+        resume: [
+          {
+            interruptId: 'approval_call_gate',
+            status: 'resolved',
+            payload: true,
+          },
+        ],
+      })
+
+      const results = resumed.flatMap((chunk) =>
+        chunk.type === EventType.TOOL_CALL_RESULT ? [chunk.toolCallId] : [],
+      )
+      expect(results).toEqual(['call_server', 'call_gate'])
+      expect(
+        stored.flatMap((message) =>
+          message.role === 'tool' ? [message.toolCallId] : [],
+        ),
+      ).toEqual(['call_server', 'call_gate'])
+    })
+
+    it('writes the denied result when the chat alone carries the denial', async () => {
+      const execute = vi.fn(() => 'ran')
+      const { adapter } = createMockAdapter({
+        iterations: [[ev.runStarted(), ev.runFinished('stop')]],
+      })
+      let stored: Array<ModelMessage> = []
+      const chunks = await collectChunks(
+        chat({
+          adapter,
+          threadId: 'thread-1',
+          messages: [
+            {
+              id: 'user-1',
+              role: 'user',
+              parts: [{ type: 'text', content: 'Delete something' }],
+            },
+            {
+              id: 'assistant-1',
+              role: 'assistant',
+              parts: [
+                {
+                  type: 'tool-call',
+                  id: 'call_1',
+                  name: 'dangerousTool',
+                  arguments: '{}',
+                  input: {},
+                  state: 'approval-responded',
+                  approval: {
+                    id: 'approval_call_1',
+                    needsApproval: true,
+                    approved: false,
+                  },
+                },
+              ],
+            },
+          ],
+          tools: [
+            { ...serverTool('dangerousTool', execute), needsApproval: true },
+          ],
+          middleware: [
+            {
+              name: 'capture',
+              onFinish(ctx) {
+                stored = [...ctx.messages]
+              },
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      )
+
+      const denial = JSON.stringify({ error: 'User declined tool execution' })
+      expect(execute).not.toHaveBeenCalled()
+      expect(
+        chunks.filter((chunk) => chunk.type === EventType.TOOL_CALL_RESULT),
+      ).toEqual([
+        expect.objectContaining({ toolCallId: 'call_1', content: denial }),
+      ])
+      expect(stored.filter((message) => message.role === 'tool')).toEqual([
+        {
+          role: 'tool',
+          toolCallId: 'call_1',
+          content: denial,
+          error: 'User declined tool execution',
+          metadata: {
+            tanstack: {
+              toolResultOutcome: 'denied',
+              approval: { id: 'approval_call_1', approved: false },
+            },
+          },
+        },
+      ])
+    })
+
+    it.each([
+      [
+        'approved',
+        { status: 'resolved', payload: true },
+        { id: 'approval_call_1', approved: true },
+      ],
+      [
+        'denied',
+        { status: 'resolved', payload: false },
+        { id: 'approval_call_1', approved: false },
+      ],
+      ['cancelled', { status: 'cancelled' }, { id: 'approval_call_1' }],
+    ] as const)(
+      'stores the %s approval on the tool row',
+      async (_decision, answer, approval) => {
+        const { adapter } = createMockAdapter({
+          iterations: [[ev.runStarted(), ev.runFinished('stop')]],
+        })
+        let stored: Array<ModelMessage> = []
+        await collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread-1',
+            runId: 'continuation-run',
+            parentRunId: 'interrupted-run',
+            messages: [
+              {
+                id: 'user-1',
+                role: 'user',
+                parts: [{ type: 'text', content: 'Delete something' }],
+              },
+              {
+                id: 'assistant-1',
+                role: 'assistant',
+                parts: [
+                  {
+                    type: 'tool-call',
+                    id: 'call_1',
+                    name: 'dangerousTool',
+                    arguments: '{}',
+                    input: {},
+                    state: 'approval-requested',
+                    approval: { id: 'approval_call_1', needsApproval: true },
+                  },
+                ],
+              },
+            ],
+            tools: [
+              {
+                ...serverTool('dangerousTool', () => 'done'),
+                needsApproval: true,
+              },
+            ],
+            resume: [{ interruptId: 'approval_call_1', ...answer }],
+            middleware: [
+              {
+                name: 'capture',
+                onFinish(ctx) {
+                  stored = [...ctx.messages]
+                },
+              },
+            ],
+          }) as AsyncIterable<StreamChunk>,
+        )
+
+        const toolRow = stored.find((message) => message.role === 'tool')
+        expect(toolRow?.metadata?.tanstack?.approval).toEqual(approval)
+      },
+    )
+
     it('resumes an ephemeral approval from an approval-requested UIMessage tool call', async () => {
       const execute = vi.fn().mockReturnValue({ ok: true })
       const { adapter } = createMockAdapter({
@@ -1944,6 +2288,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'denied',
+                approval: { id: 'approval_call_reject', approved: false },
               },
             },
           }),
@@ -1954,6 +2299,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'cancelled',
+                approval: { id: 'approval_call_cancel' },
               },
             },
           }),
@@ -2036,6 +2382,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'denied',
+                approval: { id: 'approval_call_denied', approved: false },
               },
             },
           }),
@@ -2110,9 +2457,11 @@ describe('chat()', () => {
               id: 'placeholder-id',
               name: 'deleteData',
               role: 'tool',
+              // The reply the approval flow writes, stored without the mark.
               content: JSON.stringify({
                 approved: true,
                 pendingExecution: true,
+                message: 'User approved this action',
               }),
               toolCallId: 'call_ok',
               metadata: { placeholder: true },
@@ -2143,6 +2492,9 @@ describe('chat()', () => {
           role: 'tool',
           content: JSON.stringify({ ok: true }),
           toolCallId: 'call_ok',
+          metadata: {
+            tanstack: { approval: { id: 'approval_call_ok', approved: true } },
+          },
         },
       ])
     })
@@ -2282,6 +2634,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'denied',
+                approval: { id: 'approval_call_denied', approved: false },
               },
             },
           }),
@@ -3333,6 +3686,129 @@ describe('chat()', () => {
   })
 
   // ==========================================================================
+  // A request that sends the thread the server stored
+  // ==========================================================================
+  describe('a request that sends the stored thread', () => {
+    /**
+     * Resume a run from the thread a server stored when the run asked about
+     * these calls, with the client's answers only in `resume`. Returns the
+     * stream and the tool rows the run stores (onFinish's ctx.messages).
+     */
+    async function resumeStoredThread(options: {
+      calls: Array<{ id: string; name: string }>
+      tools: Array<Tool>
+      resume: Array<RunAgentResumeItem>
+    }) {
+      const stored: Array<ModelMessage> = []
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+        ],
+      })
+      const chunks = await collectChunks(
+        chat({
+          adapter,
+          threadId: 'thread-1',
+          runId: 'continuation-run',
+          parentRunId: 'interrupted-run',
+          messages: [
+            { role: 'user', content: 'Go' },
+            {
+              role: 'assistant',
+              content: '',
+              toolCalls: options.calls.map(({ id, name }) => ({
+                id,
+                type: 'function' as const,
+                function: { name, arguments: '{}' },
+              })),
+            },
+          ],
+          tools: options.tools,
+          resume: options.resume,
+          middleware: [
+            {
+              name: 'store-thread',
+              onFinish: (ctx) => {
+                stored.push(...ctx.messages)
+              },
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      )
+      return { chunks, toolRows: stored.filter((m) => m.role === 'tool') }
+    }
+
+    it('keeps the approval of a client tool that the client still has to run', async () => {
+      const { chunks, toolRows } = await resumeStoredThread({
+        calls: [{ id: 'call_ask', name: 'askUser' }],
+        tools: [clientTool('askUser', { needsApproval: true })],
+        resume: [
+          {
+            interruptId: 'approval_call_ask',
+            status: 'resolved',
+            payload: true,
+          },
+        ],
+      })
+
+      const finished = chunks.findLast((c) => c.type === EventType.RUN_FINISHED)
+      expect(
+        finished?.type === EventType.RUN_FINISHED &&
+          finished.outcome?.type === 'interrupt'
+          ? finished.outcome.interrupts.map((i) => i.id)
+          : [],
+      ).toEqual(['client_tool_call_ask'])
+      // The client's chat holds this reply too: the thread keeps the user's
+      // approval until the client's result takes its place.
+      expect(toolRows).toEqual([
+        expect.objectContaining({
+          role: 'tool',
+          toolCallId: 'call_ask',
+          content:
+            '{"approved":true,"pendingExecution":true,"message":"User approved this action"}',
+          metadata: { tanstack: { toolResultKind: 'approval' } },
+        }),
+      ])
+    })
+
+    it('stores the answers the client sent before the results the run makes', async () => {
+      const { chunks, toolRows } = await resumeStoredThread({
+        calls: [
+          { id: 'call_gate', name: 'guarded' },
+          { id: 'call_ask', name: 'askUser' },
+        ],
+        tools: [
+          { ...serverTool('guarded', () => 'ran'), needsApproval: true },
+          clientTool('askUser'),
+        ],
+        resume: [
+          {
+            interruptId: 'approval_call_gate',
+            status: 'resolved',
+            payload: true,
+          },
+          {
+            interruptId: 'client_tool_call_ask',
+            status: 'resolved',
+            payload: 'answer',
+          },
+        ],
+      })
+
+      // The client had its answer before the request, as its chat shows it.
+      expect(toolRows.map((row) => row.toolCallId)).toEqual([
+        'call_ask',
+        'call_gate',
+      ])
+      expect(
+        chunks.flatMap((c) =>
+          c.type === EventType.TOOL_CALL_RESULT ? [c.toolCallId] : [],
+        ),
+      ).toEqual(['call_ask', 'call_gate'])
+    })
+  })
+
+  // ==========================================================================
   // Pending tool calls from messages
   // ==========================================================================
   describe('pending tool calls from messages', () => {
@@ -3490,52 +3966,61 @@ describe('chat()', () => {
       expect(calls).toHaveLength(1)
     })
 
-    it('does not treat a marked JSON-text string as pendingExecution', async () => {
-      const executeSpy = vi.fn().mockReturnValue({ ok: true })
+    it.each([
+      {
+        name: 'a marked JSON-text string',
+        content: '{"pendingExecution":true}',
+        metadata: { tanstack: { toolResultKind: 'text' as const } },
+      },
+      {
+        name: 'an unmarked tool value with pendingExecution',
+        content: '{"pendingExecution":true,"approved":true}',
+        metadata: undefined,
+      },
+    ])(
+      'does not treat $name as an approval reply',
+      async ({ content, metadata }) => {
+        const executeSpy = vi.fn().mockReturnValue({ ok: true })
 
-      const { adapter, calls } = createMockAdapter({
-        iterations: [
-          [
-            ev.runStarted(),
-            ev.textStart(),
-            ev.textContent('Already answered.'),
-            ev.textEnd(),
-            ev.runFinished('stop'),
+        const { adapter, calls } = createMockAdapter({
+          iterations: [
+            [
+              ev.runStarted(),
+              ev.textStart(),
+              ev.textContent('Already answered.'),
+              ev.textEnd(),
+              ev.runFinished('stop'),
+            ],
           ],
-        ],
-      })
+        })
 
-      await collectChunks(
-        chat({
-          threadId: 'thread-1',
-          adapter,
-          messages: [
-            { role: 'user', content: 'Look it up' },
-            {
-              role: 'assistant',
-              content: 'Let me check.',
-              toolCalls: [
-                {
-                  id: 'call_1',
-                  type: 'function' as const,
-                  function: { name: 'lookup', arguments: '{}' },
-                },
-              ],
-            },
-            {
-              role: 'tool',
-              content: '{"pendingExecution":true}',
-              toolCallId: 'call_1',
-              metadata: { tanstack: { toolResultKind: 'text' } },
-            },
-          ],
-          tools: [serverTool('lookup', executeSpy)],
-        }) as AsyncIterable<StreamChunk>,
-      )
+        await collectChunks(
+          chat({
+            threadId: 'thread-1',
+            adapter,
+            messages: [
+              { role: 'user', content: 'Look it up' },
+              {
+                role: 'assistant',
+                content: 'Let me check.',
+                toolCalls: [
+                  {
+                    id: 'call_1',
+                    type: 'function' as const,
+                    function: { name: 'lookup', arguments: '{}' },
+                  },
+                ],
+              },
+              { role: 'tool', content, toolCallId: 'call_1', metadata },
+            ],
+            tools: [serverTool('lookup', executeSpy)],
+          }) as AsyncIterable<StreamChunk>,
+        )
 
-      expect(executeSpy).not.toHaveBeenCalled()
-      expect(calls).toHaveLength(1)
-    })
+        expect(executeSpy).not.toHaveBeenCalled()
+        expect(calls).toHaveLength(1)
+      },
+    )
 
     it('should emit only TOOL_CALL_RESULT for pending tool calls', async () => {
       const executeSpy = vi.fn().mockReturnValue({ temp: 72 })
@@ -4487,11 +4972,26 @@ describe('chat()', () => {
           }) as AsyncIterable<StreamChunk>,
         )
 
-        const finished = expectSingleRunFinished(chunks)
-        expect(chunks.at(-1)).toBe(finished)
-        expect(tanstackMetadata(finished)?.loopStopped).toBe(true)
-        const lastAssistant = transcript.findLast((m) => m.role === 'assistant')
-        expect(tanstackMetadata(lastAssistant)?.loopStopped).toBe(true)
+        // Each tool turn sends its RUN_FINISHED, as a run without a schema
+        // does. The finalization sends the one that ends the run.
+        const finishes = chunks.filter((c) => c.type === EventType.RUN_FINISHED)
+        expect(
+          finishes.map((c) => [
+            tanstackMetadata(c)?.finishReason,
+            tanstackMetadata(c)?.loopStopped,
+          ]),
+        ).toEqual([
+          ['tool_calls', undefined],
+          ['tool_calls', undefined],
+          ['stop', true],
+        ])
+        expect(chunks.at(-1)).toBe(finishes.at(-1))
+        // Only the row of the RUN_FINISHED that carries the stop: the last.
+        const stopped = transcript.map(
+          (m) => m.role === 'assistant' && tanstackMetadata(m)?.loopStopped,
+        )
+        expect(stopped.lastIndexOf(true)).toBe(transcript.length - 1)
+        expect(stopped.filter((mark) => mark === true)).toHaveLength(1)
       })
     })
 
@@ -5013,7 +5513,85 @@ describe('chat()', () => {
   // Thinking/step events
   // ==========================================================================
   describe('thinking/step events', () => {
-    it('should yield STEP_FINISHED chunks through', async () => {
+    it.each([
+      {
+        label: 'a tool turn with no text, then a text answer',
+        responses: [
+          { toolCalls: [{ id: 'c-1', name: 'echo', input: {} }] },
+          { text: 'Done.' },
+        ],
+        ids: ['c-1', 'run-1-text'],
+      },
+      {
+        label: 'thinking in both calls under one reasoning id',
+        responses: [
+          {
+            thinking: 'A.',
+            toolCalls: [{ id: 'c-1', name: 'echo', input: {} }],
+          },
+          { thinking: 'B.' },
+        ],
+        ids: ['run-1-thinking', 'run-1-thinking-2'],
+      },
+    ])(
+      'names unnamed turns the same live and stored: $label',
+      async ({ responses, ids }) => {
+        // fakeText names no tool-call parent and reuses its reasoning id.
+        const adapter = fakeText()
+        adapter.setResponses(responses)
+        const processor = new StreamProcessor()
+        let stored: Array<ModelMessage> = []
+        for await (const chunk of chat({
+          threadId: 'thread-1',
+          runId: 'run-1',
+          adapter,
+          messages: [{ role: 'user', content: 'Go' }],
+          tools: [serverTool('echo', () => 'ok')],
+          middleware: [
+            defineChatMiddleware({
+              onFinish(ctx) {
+                stored = [...ctx.messages]
+              },
+            }),
+          ],
+        }))
+          processor.processChunk(chunk)
+
+        const assistantIds = (messages: Array<{ role: string; id?: string }>) =>
+          messages.filter((m) => m.role === 'assistant').map((m) => m.id)
+        expect(assistantIds(processor.getMessages())).toEqual(ids)
+        expect(assistantIds(stored)).toEqual(ids)
+      },
+    )
+
+    it('gives an answer that is only thinking the id of its reasoning message, live and stored', async () => {
+      // No text names the message, so both sides use the reasoning id.
+      const adapter = fakeText()
+      adapter.setResponses([{ thinking: 'Hmm.' }])
+      const processor = new StreamProcessor()
+      let stored: Array<ModelMessage> = []
+      for await (const chunk of chat({
+        threadId: 'thread-1',
+        runId: 'run-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Think' }],
+        middleware: [
+          defineChatMiddleware({
+            onFinish(ctx) {
+              stored = [...ctx.messages]
+            },
+          }),
+        ],
+      }))
+        processor.processChunk(chunk)
+
+      const id = (messages: Array<{ role: string; id?: string }>) =>
+        messages.findLast((m) => m.role === 'assistant')?.id
+      expect(id(processor.getMessages())).toBe('run-1-thinking')
+      expect(id(stored)).toBe('run-1-thinking')
+    })
+
+    it("drops the adapter's step events and sends one step for the model call", async () => {
       const { adapter } = createMockAdapter({
         iterations: [
           [
@@ -5036,12 +5614,16 @@ describe('chat()', () => {
 
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
 
-      const stepChunks = chunks.filter((c) => c.type === 'STEP_FINISHED')
-      expect(stepChunks).toHaveLength(2)
-      // After strip-to-spec middleware, delta is removed from STEP_FINISHED (internal extension)
-      // Verify the events pass through with spec fields
-      expect((stepChunks[0] as any).stepName).toBeDefined()
-      expect((stepChunks[1] as any).stepName).toBeDefined()
+      // chat() owns the step boundaries: one step per model call.
+      const steps = chunks.flatMap((c) =>
+        c.type === EventType.STEP_STARTED || c.type === EventType.STEP_FINISHED
+          ? [`${c.type} ${c.stepName}`]
+          : [],
+      )
+      expect(steps).toEqual([
+        'STEP_STARTED model-call-1',
+        'STEP_FINISHED model-call-1',
+      ])
     })
 
     it('should preserve REASONING content in terminal message history', async () => {
@@ -5273,6 +5855,55 @@ describe('chat()', () => {
                 ...ev.toolStart('call_1', 'getInventory'),
                 parentMessageId: 'stream-assistant',
               }
+              yield ev.toolArgs('call_1', '{}')
+              yield ev.runFinished('tool_calls')
+              return
+            }
+            yield ev.runStarted()
+            yield ev.textStart('stream-final')
+            yield ev.textContent('done')
+            yield ev.textEnd('stream-final')
+            yield ev.runFinished('stop')
+          },
+        })
+
+        await collectChunks(
+          chat({
+            threadId: 'thread-1',
+            adapter,
+            messages: [{ role: 'user', content: 'Check inventory' }],
+            tools: [serverTool('getInventory', () => ({ result: 'ok' }))],
+          }) as AsyncIterable<StreamChunk>,
+        )
+
+        const assistantToolMessage = calls[1]!.messages.find(
+          (message: ModelMessage) =>
+            message.role === 'assistant' &&
+            message.toolCalls?.[0]?.id === 'call_1',
+        )
+
+        expect(assistantToolMessage?.createdAt).toEqual(
+          new Date('2026-01-01T00:00:05.000Z'),
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('stamps createdAt when the model call starts, for a turn that names no message', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+
+      try {
+        let call = 0
+        const { adapter, calls } = createMockAdapter({
+          chatStreamFn: async function* () {
+            call += 1
+            if (call === 1) {
+              // The provider answers 5 seconds after chat() begins the turn.
+              await vi.advanceTimersByTimeAsync(5_000)
+              yield ev.runStarted()
+              yield ev.toolStart('call_1', 'getInventory')
               yield ev.toolArgs('call_1', '{}')
               yield ev.runFinished('tool_calls')
               return

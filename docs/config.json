@@ -96,7 +96,7 @@
           "label": "Persisted subagents",
           "to": "tutorials/subagents-persisted",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Build an MCP Server",
@@ -249,25 +249,25 @@
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subagents",
           "to": "chat/subagents",
           "addedAt": "2026-09-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Agentic Cycle",
           "to": "chat/agentic-cycle",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-05"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Thinking & Reasoning",
@@ -375,7 +375,7 @@
           "label": "Streaming UIs",
           "to": "structured-outputs/streaming",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Multi-Turn Chat",
@@ -387,7 +387,7 @@
           "label": "With Tools",
           "to": "structured-outputs/with-tools",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Harness Agents",
@@ -451,7 +451,7 @@
           "label": "Tool Approval Flow",
           "to": "tools/tool-approval",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Provider Tools",
@@ -923,7 +923,7 @@
           "label": "Chat Persistence: Advanced",
           "to": "persistence/chat-persistence-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Client Persistence",
@@ -2168,7 +2168,7 @@
           "label": "Community Adapters Guide",
           "to": "community-adapters/guide",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Decart",
@@ -2215,7 +2215,7 @@
           "label": "Upgrade to 1.0",
           "to": "migration/v1",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Migration Guide",
@@ -2248,7 +2248,8 @@
         {
           "label": "AI SDK bridge compatibility",
           "to": "migration/ai-sdk-compatibility",
-          "addedAt": "2026-10-23"
+          "addedAt": "2026-10-23",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "AG-UI Client Compliance",
@@ -2360,7 +2361,7 @@
           "label": "Event metadata",
           "to": "protocol/metadata",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Custom Events Reference",
