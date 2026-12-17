@@ -210,7 +210,7 @@ An oracle test checks a law: a rule that the code must keep for every generated 
 - `packages/ai/tests/chat-snapshot.oracle.test.ts`
 - `packages/ai-persistence/tests/subagent-reload.oracle.test.ts`
 
-The `oracles` CI job checks each package that has oracles, when your PR affects that package. It runs `oracle-gaps`, which also makes small changes to the code that the oracles own. A gap is one of these changes that no law notices. The job fails when:
+The `oracles` CI job checks each package that has oracles, when your PR affects that package. It runs `oracle-gaps`, which also makes small changes to the code that the oracles own. On a PR it judges only the lines the PR changes. The `oracles-sweep` workflow judges every owned line after each push to `main`. A gap is one of these changes that no law notices. The job fails when:
 
 - `oracle-gaps` exits with a code that is not 0.
 - A law fails. The report is then provisional.
@@ -222,7 +222,7 @@ The `oracles` CI job checks each package that has oracles, when your PR affects 
 2. For a failed law, copy the `Replay:` line from the log. Run it from the repository root. It runs `pnpm exec oracle-replay` with the seed of the failure.
 3. Fix the production code. Then run the `Replay:` line again until it passes.
 4. For a gap, widen the histories or the check of the oracle until a law notices the change.
-5. Run the gap check again on your machine. Copy the `check` line for your package from `oracleGapCheck` in `.source/workflows/pr.ts`. Add `--only <id>` to check one gap, or `--diff-base origin/main` to check only your changed lines. For `packages/ai`:
+5. Run the gap check again on your machine. Copy the `check` line for your package from `oracleGapCheck` in `.source/oracle-gap-check.ts`. Add `--only <id>` to check one gap, or `--diff-base origin/main` to check only your changed lines. For `packages/ai`:
 
    ```bash
    pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts,src/activities/chat/index.ts,src/utilities/subagent-wire.ts --config vitest.oracle.config.ts --seed 1 --contexts 2
@@ -235,7 +235,7 @@ Never weaken an oracle. Do not add a skip, a `test.fails`, or a loosened expecta
 1. Name the file `packages/<pkg>/tests/<name>.oracle.test.ts`. When the package's `vite.config.ts` includes `tests/**/*.test.ts`, `test:lib` also runs the file.
 2. Copy `packages/ai/vitest.oracle.config.ts` into the package. It selects only the oracle files.
 3. Add the script `"test:oracles": "vitest run --config vitest.oracle.config.ts"` to the package's `package.json`.
-4. Add a `check` line to `oracleGapCheck` in `.source/workflows/pr.ts`: the project name, the package folder, the owned source files, and the workspace packages to build first.
+4. Add a `check` line to `oracleGapCheck` in `.source/oracle-gap-check.ts`: the project name, the package folder, the owned source files, and the workspace packages to build first.
 
 For the agent workflow and the oracle skills, read the oracles block in [AGENTS.md](./AGENTS.md).
 
