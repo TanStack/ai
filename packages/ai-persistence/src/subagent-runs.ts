@@ -311,6 +311,29 @@ function withoutStoredCard(message: UIMessage): UIMessage {
   return Object.keys(metadata).length > 0 ? { ...plain, metadata } : plain
 }
 
+/**
+ * `messages` with each tool call that waits for the user's approval as the
+ * live chat shows it: `approval-requested`, with its approval. The flow
+ * names an approval after its call.
+ */
+export function withPendingApprovals(
+  messages: Array<UIMessage>,
+  interruptIds: ReadonlyArray<string>,
+) {
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      part.type === 'tool-call' && interruptIds.includes(`approval_${part.id}`)
+        ? {
+            ...part,
+            state: 'approval-requested' as const,
+            approval: { id: `approval_${part.id}`, needsApproval: true },
+          }
+        : part,
+    ),
+  }))
+}
+
 async function childCard(
   child: RunRecord,
   runs: Runs,
@@ -324,25 +347,11 @@ async function childCard(
   const interruptIds = pending
     .filter((record) => record.payload.subagentRunId === subagentRunId)
     .map((record) => record.interruptId)
-  // A call that waits for the user's approval shows it, as live. The flow
-  // names the approval after its call.
-  const waiting = new Set(interruptIds)
-  const messages = modelMessagesToUIMessages(withoutPlaceholder(stored)).map(
-    (message) => {
-      const plain = withoutStoredCard(message)
-      return {
-        ...plain,
-        parts: plain.parts.map((part) =>
-          part.type === 'tool-call' && waiting.has(`approval_${part.id}`)
-            ? {
-                ...part,
-                state: 'approval-requested' as const,
-                approval: { id: `approval_${part.id}`, needsApproval: true },
-              }
-            : part,
-        ),
-      }
-    },
+  const messages = withPendingApprovals(
+    modelMessagesToUIMessages(withoutPlaceholder(stored)).map(
+      withoutStoredCard,
+    ),
+    interruptIds,
   )
   const nested =
     runs.listByParentRun && depth < 8

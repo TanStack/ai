@@ -5,7 +5,7 @@ import {
 } from '@tanstack/ai'
 import type { ModelMessage, TerminalRunStatus, UIMessage } from '@tanstack/ai'
 import { isChatOwnedPendingInterrupt } from './interrupt-ownership'
-import { attachSubagentCards } from './subagent-runs'
+import { attachSubagentCards, withPendingApprovals } from './subagent-runs'
 import { validateReconstructChatStores } from './types'
 import type {
   AIPersistence,
@@ -227,12 +227,17 @@ export async function reconstructChat(
             before,
           })
         : windowFromMessagePage(stored, pageSize)
-  const messages = await attachSubagentCards(
-    transcript.messages,
-    persistence.stores.runs,
-    messageStore,
-    threadId,
-    activePending,
+  // A call that waits for the user's approval shows it, as live, also before
+  // a client marks it from `interrupts`.
+  const messages = withPendingApprovals(
+    await attachSubagentCards(
+      transcript.messages,
+      persistence.stores.runs,
+      messageStore,
+      threadId,
+      activePending,
+    ),
+    activePending.map((record) => record.interruptId),
   )
   const runStore = persistence.stores.runs
   const runs =
