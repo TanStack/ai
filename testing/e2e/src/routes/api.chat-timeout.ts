@@ -18,6 +18,7 @@ export const Route = createFileRoute('/api/chat-timeout')({
             | 'mcp-close-stalled'
             | 'finish-error-overrun'
             | 'routed-main-finish-error'
+            | 'routed-main-provider-error'
           timeout?: number
           aimockPort?: number
           testId?: string
@@ -41,6 +42,15 @@ export const Route = createFileRoute('/api/chat-timeout')({
           body.aimockPort,
           body.testId,
         )
+        const effectiveAdapter =
+          mode === 'routed-main-provider-error'
+            ? Object.assign(adapter, {
+                chatStream: async function* () {
+                  yield* []
+                  throw new Error('routed main provider failed')
+                },
+              })
+            : adapter
 
         if (mode === 'sse') {
           const stream = chat({
@@ -57,7 +67,8 @@ export const Route = createFileRoute('/api/chat-timeout')({
         let finishCount = 0
 
         const abortController =
-          mode === 'routed-main-finish-error'
+          mode === 'routed-main-finish-error' ||
+          mode === 'routed-main-provider-error'
             ? new AbortController()
             : undefined
         const observerMiddleware = [
@@ -66,8 +77,12 @@ export const Route = createFileRoute('/api/chat-timeout')({
             onAbort: (_ctx: unknown, info: AbortInfo) => {
               abortInfos.push(info)
             },
-            onError: () => {
+            onError: async () => {
               errorCount++
+              if (mode === 'routed-main-provider-error') {
+                abortController?.abort(new Error('late caller abort'))
+                await Promise.resolve()
+              }
             },
             onFinish: async () => {
               finishCount++
@@ -92,16 +107,18 @@ export const Route = createFileRoute('/api/chat-timeout')({
             mode === 'mcp-stalled' ||
             mode === 'mcp-close-stalled' ||
             mode === 'finish-error-overrun' ||
-            mode === 'routed-main-finish-error'
+            mode === 'routed-main-finish-error' ||
+            mode === 'routed-main-provider-error'
           ) {
             await chat({
-              adapter,
+              adapter: effectiveAdapter,
               threadId: `chat-timeout-${mode}`,
               messages,
               stream: false,
               timeout,
               ...(abortController ? { abortController } : {}),
-              ...(mode === 'routed-main-finish-error'
+              ...(mode === 'routed-main-finish-error' ||
+              mode === 'routed-main-provider-error'
                 ? {
                     subagents: {
                       agents: [

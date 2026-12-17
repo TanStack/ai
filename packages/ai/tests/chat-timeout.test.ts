@@ -1812,4 +1812,293 @@ describe('chat() timeout option', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(metaReadCalled).toBe(false)
   })
+
+  it('preserves live-signal provider error identity when onError triggers caller abort or deadline across modes', async () => {
+    vi.useFakeTimers()
+
+    const schema = z.object({ answer: z.string() })
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Unused worker',
+      run: async () => 'worker',
+    })
+    const modes = [
+      'stream',
+      'text',
+      'structured',
+      'router-main',
+      'handoff-main',
+    ] as const
+    const triggers = ['caller-abort', 'deadline'] as const
+
+    for (const mode of modes) {
+      for (const trigger of triggers) {
+        const providerErr = new Error(`${mode} provider boom (${trigger})`)
+        const abortController = new AbortController()
+        let onErrorCount = 0
+        let onAbortCount = 0
+        const { adapter } = createMockAdapter({
+          ...(mode === 'structured'
+            ? {
+                iterations: [
+                  [
+                    ev.runStarted(),
+                    ev.textStart(),
+                    ev.textContent('thinking'),
+                    ev.textEnd(),
+                    ev.runFinished('stop'),
+                  ],
+                ],
+                structuredOutput: async () => {
+                  throw providerErr
+                },
+              }
+            : {
+                chatStreamFn: async function* () {
+                  yield* []
+                  throw providerErr
+                },
+              }),
+        })
+        const middleware: Array<ChatMiddleware> = [
+          {
+            name: `abort-in-on-error-${mode}-${trigger}`,
+            onError: async () => {
+              onErrorCount++
+              if (trigger === 'caller-abort') {
+                abortController.abort(new Error('late caller abort'))
+              } else {
+                await new Promise((r) => setTimeout(r, 80))
+              }
+            },
+            onAbort: () => {
+              onAbortCount++
+            },
+          },
+        ]
+
+        const base = {
+          threadId: `thread-${mode}-err-${trigger}`,
+          adapter,
+          messages: [{ role: 'user' as const, content: 'hi' }],
+          abortController,
+          timeout: 40,
+          middleware,
+        }
+
+        const run: Promise<unknown> =
+          mode === 'stream'
+            ? collectChunks(chat(base) as AsyncIterable<StreamChunk>)
+            : mode === 'text'
+              ? chat({ ...base, stream: false })
+              : mode === 'structured'
+                ? chat({ ...base, outputSchema: schema })
+                : chat({
+                    ...base,
+                    stream: false,
+                    subagents:
+                      mode === 'router-main'
+                        ? { agents: [worker], router: () => ['main'] }
+                        : {
+                            agents: [worker],
+                            strategy: 'handoff',
+                            router: () => ['worker'],
+                          },
+                  })
+
+        const assertion =
+          mode === 'structured'
+            ? expect(run).rejects.toThrow(providerErr.message)
+            : expect(run).rejects.toBe(providerErr)
+        if (trigger === 'deadline') {
+          await vi.advanceTimersByTimeAsync(100)
+        }
+        await assertion
+        expect(onErrorCount).toBe(1)
+        expect(onAbortCount).toBe(0)
+      }
+    }
+  })
+
+  it('preserves structured validation failure when onError triggers caller abort or deadline', async () => {
+    vi.useFakeTimers()
+
+    const schema = z.object({ answer: z.string() })
+
+    for (const trigger of ['caller-abort', 'deadline'] as const) {
+      const abortController = new AbortController()
+      let onErrorCount = 0
+      let onAbortCount = 0
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('{"wrong":123}'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+        structuredOutput: async () => ({
+          data: { wrong: 123 },
+          rawText: '{"wrong":123}',
+        }),
+      })
+      const run = chat({
+        threadId: `thread-structured-val-${trigger}`,
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        outputSchema: schema,
+        abortController,
+        timeout: 40,
+        middleware: [
+          {
+            name: `abort-in-validation-on-error-${trigger}`,
+            onError: async () => {
+              onErrorCount++
+              if (trigger === 'caller-abort') {
+                abortController.abort(new Error('late caller abort'))
+              } else {
+                await new Promise((r) => setTimeout(r, 80))
+              }
+            },
+            onAbort: () => {
+              onAbortCount++
+            },
+          },
+        ],
+      })
+
+      let caught: unknown
+      const handled = run.catch((err) => {
+        caught = err
+      })
+      if (trigger === 'deadline') {
+        await vi.advanceTimersByTimeAsync(100)
+      }
+      await handled
+
+      expect(caught).toBeInstanceOf(Error)
+      expect((caught as Error).name).not.toBe('AbortError')
+      expect((caught as Error).name).not.toBe('TimeoutError')
+      expect((caught as Error).message).toMatch(/validation|answer|string/i)
+      expect(onErrorCount).toBe(1)
+      expect(onAbortCount).toBe(0)
+    }
+  })
+
+  it('tracks async MCP onDiscoveryError per source, skips remaining handlers after abort, and preserves keep-alive', async () => {
+    vi.useFakeTimers()
+
+    const { adapter } = createMockAdapter({
+      iterations: [[ev.runStarted(), ev.runFinished('stop')]],
+    })
+
+    // 1. In-flight onDiscoveryError defers its own source.close() until it settles,
+    //    closes settled siblings promptly, and skips subsequent failed sources after abort.
+    const lateErrorWork = deferred<void>()
+    let source1Connected = false
+    let source1CloseCalls = 0
+    let siblingCloseCalls = 0
+    let source3CloseCalls = 0
+    let onDiscoveryErrorCalls = 0
+
+    const source1: MCPToolSource = {
+      tools: async () => {
+        throw new Error('source1 discovery failed')
+      },
+      close: async () => {
+        source1CloseCalls++
+        if (source1Connected) source1Connected = false
+      },
+    }
+    const sibling: MCPToolSource = {
+      tools: async () => [],
+      close: async () => {
+        siblingCloseCalls++
+      },
+    }
+    const source3: MCPToolSource = {
+      tools: async () => {
+        throw new Error('source3 discovery failed')
+      },
+      close: async () => {
+        source3CloseCalls++
+      },
+    }
+
+    const run = chat({
+      threadId: 'thread-mcp-late-on-discovery-error',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: {
+        clients: [source1, sibling, source3],
+        onDiscoveryError: async (_err, source) => {
+          onDiscoveryErrorCalls++
+          if (source === source1) {
+            await lateErrorWork.promise
+            source1Connected = true
+          }
+        },
+      },
+      timeout: 40,
+    })
+
+    const assertion = expect(run).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await assertion
+
+    // Bounded settlement: sibling and source3 already closed, source1 waits for onDiscoveryError
+    expect(siblingCloseCalls).toBe(1)
+    expect(source3CloseCalls).toBe(1)
+    expect(source1CloseCalls).toBe(0)
+    expect(onDiscoveryErrorCalls).toBe(1)
+
+    // Once onDiscoveryError finishes and opens a late connection, source1 closes once
+    lateErrorWork.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(source1Connected).toBe(false)
+    expect(source1CloseCalls).toBe(1)
+    // source3's onDiscoveryError must not have started after abort
+    expect(onDiscoveryErrorCalls).toBe(1)
+
+    // 2. keep-alive never calls close() even after async onDiscoveryError settles
+    const keepAliveWork = deferred<void>()
+    let keepAliveCloseCalls = 0
+    const keepAliveSource: MCPToolSource = {
+      tools: async () => {
+        throw new Error('keep-alive discovery failed')
+      },
+      close: async () => {
+        keepAliveCloseCalls++
+      },
+    }
+
+    const keepAliveRun = chat({
+      threadId: 'thread-mcp-late-on-discovery-error-keep-alive',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: {
+        clients: [keepAliveSource],
+        connection: 'keep-alive',
+        onDiscoveryError: async () => {
+          await keepAliveWork.promise
+        },
+      },
+      timeout: 40,
+    })
+
+    const keepAliveAssert = expect(keepAliveRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await keepAliveAssert
+    keepAliveWork.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(keepAliveCloseCalls).toBe(0)
+  })
 })

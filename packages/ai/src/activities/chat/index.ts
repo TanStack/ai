@@ -1336,7 +1336,7 @@ class TextEngine<
   private readonly toolAbortSignal?: AbortSignal
   private readonly disposeToolAbortSignal: () => void
   private terminalHookCalled = false
-  private finishedNormally = false
+  private committedNonAbort = false
   /** The consumer stopped iterating (`break` or `return()`), so nothing may yield. */
   private consumerStopped = false
   /**
@@ -1671,6 +1671,7 @@ class TextEngine<
     this.terminalHookCalled = true
 
     if (this.finalizationError) {
+      this.committedNonAbort = true
       const errForHook = errorFromRunDetails(this.finalizationError)
       yield* this.runWhileYielding(
         this.middlewareRunner.runOnError(this.middlewareCtx, {
@@ -1681,7 +1682,7 @@ class TextEngine<
       return
     }
 
-    this.finishedNormally = true
+    this.committedNonAbort = true
     this.addTerminalAssistantMessages()
     yield* this.runWhileYielding(
       this.middlewareRunner.runOnFinish(this.middlewareCtx, {
@@ -1823,7 +1824,7 @@ class TextEngine<
         yield* this.emitSuccessfulEarlyTermination()
         if (!this.terminalHookCalled) {
           this.terminalHookCalled = true
-          this.finishedNormally = true
+          this.committedNonAbort = true
           yield* this.runWhileYielding(
             this.middlewareRunner.runOnFinish(this.middlewareCtx, {
               finishReason: this.lastFinishReason,
@@ -2085,7 +2086,9 @@ class TextEngine<
             yield* this.runWhileYielding(onAbort)
           }
         } else {
-          // Genuine error — call onError
+          // Genuine error — commit before awaiting onError so a later abort or
+          // deadline inside onError cannot mask or swallow this error.
+          this.committedNonAbort = true
           this.logger.errors('chat run failed', {
             error,
             threadId: this.middlewareCtx.threadId,
@@ -2098,12 +2101,12 @@ class TextEngine<
           )
         }
       }
-      // Once terminal handling has committed to `onFinish`, propagate any
-      // finish-hook error as-is even if a timeout or caller abort landed during
-      // `onFinish`. Otherwise: don't rethrow middleware abort errors; timeouts
-      // reject with TimeoutError; caller aborts on a timeout-raced stream stop
-      // cleanly to preserve durable detach and existing callers.
-      if (this.finishedNormally) {
+      // Once terminal handling has committed to `onFinish` or `onError`,
+      // propagate the error as-is even if a timeout or caller abort landed
+      // during the hook. Otherwise: don't rethrow middleware abort errors;
+      // timeouts reject with TimeoutError; caller aborts on a timeout-raced
+      // stream stop cleanly to preserve durable detach and existing callers.
+      if (this.committedNonAbort) {
         throw error
       } else if (error instanceof MiddlewareAbortError) {
         // stop gracefully
@@ -5322,9 +5325,9 @@ class TextEngine<
     return getRunDetached(this.middlewareCtx, { optional: true }) === true
   }
 
-  /** Whether this run reached `onFinish`. */
-  wasFinished(): boolean {
-    return this.finishedNormally
+  /** Whether this run committed to `onFinish` or `onError` (not `onAbort`). */
+  hasCommittedNonAbort(): boolean {
+    return this.committedNonAbort
   }
 
   /**
@@ -7216,7 +7219,7 @@ function validateInterruptDefinitions(
 interface DeliveryEngineRef {
   current?: {
     wasDetached: () => boolean
-    wasFinished: () => boolean
+    hasCommittedNonAbort: () => boolean
     notifyDisconnected: () => void
   }
 }
@@ -7313,9 +7316,10 @@ async function applyMcpToTextOptions(
   raceAbort = false,
 ): Promise<void> {
   const race = <T>(p: Promise<T>) => (raceAbort ? raceWithAbort(p, signal) : p)
+  const stopOption = raceAbort && signal ? { stopOnAbort: signal } : undefined
   let mcpTools
   try {
-    mcpTools = await race(mcpManager.discover(signal))
+    mcpTools = await race(mcpManager.discover(signal, stopOption))
   } catch (error) {
     if (signal?.aborted) return
     throw error
@@ -7328,12 +7332,7 @@ async function applyMcpToTextOptions(
   }
 
   try {
-    const context = await race(
-      mcpManager.resolveContext(
-        signal,
-        raceAbort && signal ? { stopOnAbort: signal } : undefined,
-      ),
-    )
+    const context = await race(mcpManager.resolveContext(signal, stopOption))
     if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
       ;(textOptions as { messages?: Array<any> }).messages =
         mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
@@ -7931,7 +7930,7 @@ async function* runRoutedSubagents(
   } catch (error) {
     await subagentPersistence?.abort({ threadId, runId, error })
     if (
-      engineRef.current?.wasFinished() !== true &&
+      engineRef.current?.hasCommittedNonAbort() !== true &&
       timeoutSignal !== undefined &&
       abortSignal?.aborted &&
       !isTimedOut()
@@ -8099,7 +8098,7 @@ async function runNonStreamingText(
   if (
     (options.timeout !== undefined ||
       readParentTimeoutSignal(options) !== undefined) &&
-    engineRef.current?.wasFinished() !== true &&
+    engineRef.current?.hasCommittedNonAbort() !== true &&
     options.abortController?.signal.aborted
   ) {
     throw toAbortError(options.abortController.signal.reason)
@@ -8239,7 +8238,7 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
     if (
       abortControls.timeoutSignal &&
-      !engine.wasFinished() &&
+      !engine.hasCommittedNonAbort() &&
       abortControls.signal?.aborted
     ) {
       throw toAbortError(abortControls.signal.reason)

@@ -203,21 +203,30 @@ export class MCPManager {
    * `signal` (the chat run signal) and `requestMeta` (when set) go to each
    * source's `tools()`.
    */
-  async discover(signal?: AbortSignal): Promise<Array<AnyServerTool>> {
+  async discover(
+    signal?: AbortSignal,
+    options?: { stopOnAbort?: AbortSignal },
+  ): Promise<Array<AnyServerTool>> {
     if (this.#sources.length === 0) return []
+    const stopOnAbort = options?.stopOnAbort
     const requestMeta = this.#requestMeta
+    const onDiscoveryError = this.#onDiscoveryError
     try {
       const settled = await Promise.allSettled(
         this.#sources.map((s) =>
-          this.#trackSourceOp(s, () =>
-            s.tools({
-              lazy: this.#lazyTools,
-              ...(signal && { signal }),
-              ...(requestMeta && { requestMeta }),
-            }),
+          this.#trackSourceOp(
+            s,
+            () =>
+              s.tools({
+                lazy: this.#lazyTools,
+                ...(signal && { signal }),
+                ...(requestMeta && { requestMeta }),
+              }),
+            stopOnAbort,
           ),
         ),
       )
+      stopOnAbort?.throwIfAborted()
       const tools: Array<AnyServerTool> = []
       const zipped = this.#sources.map(
         (source, i) => [source, settled[i]] as const,
@@ -229,13 +238,20 @@ export class MCPManager {
             bindReadResource(t, source, requestMeta)
             tools.push(t)
           }
-        } else if (this.#onDiscoveryError) {
+        } else if (onDiscoveryError) {
+          stopOnAbort?.throwIfAborted()
           // throw/reject inside handler ⇒ propagate (fail-fast); return ⇒ skip
-          await this.#onDiscoveryError(result.reason, source)
+          await this.#trackSourceOp(
+            source,
+            () => Promise.resolve(onDiscoveryError(result.reason, source)),
+            stopOnAbort,
+          )
         } else {
+          stopOnAbort?.throwIfAborted()
           throw result.reason
         }
       }
+      stopOnAbort?.throwIfAborted()
       const seen = new Set<string>()
       for (const t of tools) {
         if (seen.has(t.name)) throw new MCPDuplicateToolNameError(t.name)
@@ -244,7 +260,9 @@ export class MCPManager {
       const ranked = rankTools(tools, this.#rankTools)
       return applyMaxTools(ranked, this.#maxTools)
     } catch (err) {
-      await this.dispose() // cleanup-on-failure (no-op if keep-alive)
+      if (!stopOnAbort?.aborted) {
+        await this.dispose() // cleanup-on-failure (no-op if keep-alive)
+      }
       throw err
     }
   }

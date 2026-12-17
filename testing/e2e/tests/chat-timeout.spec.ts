@@ -207,4 +207,27 @@ test.describe('chat() timeout', () => {
     expect(result.abortInfos).toHaveLength(0)
     expect(result.errorCount).toBe(0)
   })
+
+  test('routed main preserves provider error when caller aborts inside onError', async ({
+    request,
+    aimockPort,
+    testId,
+  }) => {
+    const response = await request.post('/api/chat-timeout', {
+      data: {
+        provider: 'openai',
+        mode: 'routed-main-provider-error',
+        timeout: 400,
+        aimockPort,
+        testId,
+      },
+    })
+    const result = (await response.json()) as ChatTimeoutResult
+
+    expect(result.errorName).toBe('Error')
+    expect(result.errorMessage).toBe('routed main provider failed')
+    expect(result.errorCount).toBe(1)
+    expect(result.abortInfos).toHaveLength(0)
+    expect(result.finishCount).toBe(0)
+  })
 })
