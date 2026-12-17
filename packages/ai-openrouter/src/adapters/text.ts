@@ -1979,6 +1979,7 @@ function extractReasoningText(chunk: ChatStreamChunk): string {
       .reasoningDetails
     if (!Array.isArray(details)) continue
     for (const detail of details) {
+      if (!detail || typeof detail !== 'object') continue
       const d = detail as { type?: string; text?: unknown; summary?: unknown }
       if (d.type === 'reasoning.text' && typeof d.text === 'string') {
         text += d.text

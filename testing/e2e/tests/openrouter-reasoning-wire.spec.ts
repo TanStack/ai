@@ -14,6 +14,7 @@ test.describe('openrouter — reasoning wire format', () => {
     'malformed',
     'fallback',
     'conflict',
+    'null-entry',
   ] as const) {
     test(`handles ${replay} reasoning on the next tool iteration (#2191)`, async ({
       request,

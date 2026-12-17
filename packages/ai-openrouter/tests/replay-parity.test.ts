@@ -310,6 +310,37 @@ describe('native OpenRouter replay parity', () => {
     expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
   })
 
+  it('ignores null entries during reasoning text extraction while still dropping malformed replay', async () => {
+    const mock = sdk('chat', [
+      chatChunk(
+        {
+          reasoning: 'plain-fallback',
+          reasoning_details: [null, { type: 'reasoning.text', text: 'Plan' }],
+          content: 'Done',
+        },
+        'stop',
+      ),
+    ])
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(false)
+    expect(
+      chunks.find((c) => c.type === EventType.REASONING_MESSAGE_CONTENT),
+    ).toMatchObject({ delta: 'Plan' })
+    expect(
+      chunks.find((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
+    ).toMatchObject({ delta: 'Done' })
+    const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
+    expect(finished).toBeDefined()
+    expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
+  })
+
   it.each([
     {
       name: 'same index with conflicting ids',

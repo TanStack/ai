@@ -612,7 +612,7 @@ function openRouterReasoningReplayMount(): Mountable {
   return {
     async handleRequest(req, res, pathname) {
       const match = pathname.match(
-        /^\/(details|text|malformed|fallback|conflict)\/v1\/chat\/completions$/,
+        /^\/(details|text|malformed|fallback|conflict|null-entry)\/v1\/chat\/completions$/,
       )
       if (req.method !== 'POST' || !match) return false
       const scenario = match[1]
@@ -634,6 +634,7 @@ function openRouterReasoningReplayMount(): Mountable {
                   ? {
                       reasoning: 'Look up ',
                       reasoning_details: [
+                        ...(scenario === 'null-entry' ? [null] : []),
                         {
                           type: 'reasoning.text',
                           index: 0,
