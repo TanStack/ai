@@ -583,6 +583,28 @@ final class Session {
   }
 }
 
+// Keys go to the focused element of any process, also Spotlight, which does
+// not become the frontmost app. nil when macOS cannot tell.
+func focusOnMainDisplay() -> Bool? {
+  guard AXIsProcessTrusted() else { return nil }
+  let system = AXUIElementCreateSystemWide()
+  AXUIElementSetMessagingTimeout(system, 0.15)
+  guard let focused = try? readAttribute(system, kAXFocusedUIElementAttribute),
+    CFGetTypeID(focused) == AXUIElementGetTypeID()
+  else { return nil }
+  let element = focused as! AXUIElement
+  let frame = { (item: AXUIElement) in
+    bounds(try? readAttribute(item, kAXPositionAttribute), try? readAttribute(item, kAXSizeAttribute))
+  }
+  var area = frame(element)
+  if area == nil, let window = try? readAttribute(element, kAXWindowAttribute),
+    CFGetTypeID(window) == AXUIElementGetTypeID() {
+    area = frame(window as! AXUIElement)
+  }
+  guard let area else { return nil }
+  return CGDisplayBounds(CGMainDisplayID()).contains(CGPoint(x: area.midX, y: area.midY))
+}
+
 func reply<T: Encodable>(_ response: T) throws {
   print(String(decoding: try JSONEncoder().encode(response), as: UTF8.self))
   fflush(stdout)
@@ -702,6 +724,8 @@ if let mode = CommandLine.arguments.dropFirst().first, mode == "capture" || mode
     return Application(pid: app.processIdentifier, bundleId: id, name: name,
                        frontmost: app.processIdentifier == frontmost)
   })
+} else if CommandLine.arguments.dropFirst().first == "focus" {
+  try reply(focusOnMainDisplay())
 } else if CommandLine.arguments.count == 1 {
   try reply(locate())
 } else {

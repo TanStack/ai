@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localComputer } from '../src/index'
 import type { RobotLike } from '../src/index'
 
-// The driver asks the native Windows helper for the taskbar and the focused
-// window. Do not start it here.
+// The driver asks the native helpers for the taskbar and the focused window.
+// Do not start them here.
 const { focusOnDisplay } = vi.hoisted(() => ({
   focusOnDisplay: vi.fn(async (): Promise<boolean | undefined> => undefined),
 }))
@@ -12,6 +12,10 @@ vi.mock('../src/windows-control', async (original) => ({
   ...(await original<typeof import('../src/windows-control')>()),
   windowsTaskbar: async () => undefined,
   windowsFocusOnDisplay: focusOnDisplay,
+}))
+vi.mock('../src/mac-control', async (original) => ({
+  ...(await original<typeof import('../src/mac-control')>()),
+  macFocusOnDisplay: focusOnDisplay,
 }))
 
 type Size = { width: number; height: number }
@@ -351,21 +355,38 @@ describe('localComputer keyboard', () => {
     expect(calls).toEqual(['typeString hello world'])
   })
 
-  it('refuses text for a window on another Windows monitor but still presses keys', async () => {
-    setPlatform('win32')
-    focusOnDisplay.mockResolvedValue(false)
-    const { robot, calls } = fakeRobot()
-    const driver = localComputer({ robot, realtime: false })
-    await expect(driver.type('secret')).rejects.toThrow(
-      'The focused window is on another monitor. Click the target window first.',
-    )
-    await driver.press(['Meta'])
-    expect(calls).toEqual(['keyToggle command down', 'keyToggle command up'])
+  it.each(['win32', 'darwin'] as const)(
+    'refuses text for a window on another monitor on %s but still presses keys',
+    async (platform) => {
+      setPlatform(platform)
+      focusOnDisplay.mockResolvedValue(false)
+      const { robot, calls } = fakeRobot()
+      const driver = localComputer({ robot, realtime: false })
+      await expect(driver.type('secret')).rejects.toThrow(
+        'The focused window is on another monitor. Click the target window first.',
+      )
+      await driver.press(['Meta'])
+      expect(calls).toEqual(['keyToggle command down', 'keyToggle command up'])
 
-    focusOnDisplay.mockResolvedValue(true)
-    await driver.type('calculator')
-    expect(calls.at(-1)).toBe('typeString calculator')
-  })
+      focusOnDisplay.mockResolvedValue(true)
+      await driver.type('calculator')
+      expect(calls.at(-1)).toBe('typeString calculator')
+
+      // The helper cannot start: type as before.
+      focusOnDisplay.mockRejectedValue(new Error('no helper'))
+      await driver.type('again')
+      expect(calls.at(-1)).toBe('typeString again')
+
+      // Without accessibility, no helper is asked.
+      focusOnDisplay.mockClear()
+      await localComputer({
+        robot,
+        accessibility: false,
+        realtime: false,
+      }).type('x')
+      expect(focusOnDisplay).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('localComputer screen', () => {

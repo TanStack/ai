@@ -5,6 +5,7 @@ import {
   captureMacScreen,
   findMacControl,
   listMacApplications,
+  macFocusOnDisplay,
   macControls,
 } from '../src/mac-control'
 
@@ -23,6 +24,7 @@ const { childProcess, harness } = vi.hoisted(() => {
     ],
     appsError: undefined as Error | undefined,
     point: { x: 10, y: 20 } as unknown,
+    focus: 'true',
     findError: undefined as Error | undefined,
     reply: 'auto' as Reply,
     observe: [
@@ -65,6 +67,10 @@ const { childProcess, harness } = vi.hoisted(() => {
       }
       if (argv[0] === 'capture') {
         done(null, argv.join(' '), '')
+        return
+      }
+      if (argv[0] === 'focus') {
+        done(null, state.focus, '')
         return
       }
       if (argv[0] === 'applications') {
@@ -185,6 +191,7 @@ afterEach(() => {
   if (realPlatform) Object.defineProperty(process, 'platform', realPlatform)
   harness.appsError = undefined
   harness.point = { x: 10, y: 20 }
+  harness.focus = 'true'
   harness.findError = undefined
   harness.reply = 'auto'
   harness.perform = true
@@ -261,6 +268,20 @@ it('rejects empty names and invalid sizes without a helper', async () => {
 })
 
 describe('macOS helper', () => {
+  it('tells whether the element that gets keys is on the main display', async () => {
+    setPlatform('darwin')
+    for (const [reply, expected] of [
+      ['true', true],
+      ['false', false],
+      ['null', undefined],
+    ] as const) {
+      harness.focus = reply
+      expect(await macFocusOnDisplay()).toBe(expected)
+    }
+    setPlatform('win32')
+    expect(await macFocusOnDisplay()).toBeUndefined()
+  })
+
   it('lists running applications', async () => {
     setPlatform('darwin')
     expect(await listMacApplications()).toEqual(harness.apps)
@@ -291,6 +312,7 @@ describe('macOS helper', () => {
   it('returns a point inside the display', async () => {
     setPlatform('darwin')
     harness.point = { x: 10, y: 20 }
+    harness.focus = 'true'
     expect(await findMacControl(query)).toEqual({ x: 10, y: 20 })
     expect(
       await findMacControl({ ...query, signal: new AbortController().signal }),

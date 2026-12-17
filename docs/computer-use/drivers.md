@@ -336,10 +336,11 @@ const computerUse = createComputerUse({
 
 ### Use more than one monitor
 
-`localComputer()` captures only the main display. Put the target app on that display. On Windows:
+`localComputer()` captures only the main display. Put the target app on that display. On macOS and Windows:
 
-- If the foreground window is on another monitor, the driver reads no controls. The model then uses screenshots.
-- If the focused window is on another monitor, `type` fails. The model must click the target window first. Key presses still work, because shortcuts such as the Windows key are system-wide.
+- If the foreground window is on another monitor, the driver reads no controls from it. The model then uses screenshots.
+- If the element that gets keys is on another monitor, `type` fails. The model must click the target window first. Key presses still work, because shortcuts such as Command+Space and the Windows key are system-wide.
+- If the driver cannot tell where the keys go, `type` works as usual. With `accessibility: false`, the driver does not check.
 
 On Windows, the driver compiles a small helper with `csc.exe` from the .NET Framework 4.x. If the helper does not compile or start, the driver logs one warning with the reason and uses screenshots only.
 

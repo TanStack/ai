@@ -93,6 +93,15 @@ export async function listMacApplications(
   return JSON.parse(stdout)
 }
 
+/** Whether the element that gets keys is on the main display, which the driver captures. `undefined` when macOS cannot tell. */
+export async function macFocusOnDisplay(signal?: AbortSignal) {
+  if (process.platform !== 'darwin') return undefined
+  const binary = await getHelper(signal)
+  const { stdout } = await run(binary, ['focus'], { signal, timeout: 2000 })
+  const reply: unknown = JSON.parse(stdout)
+  return typeof reply === 'boolean' ? reply : undefined
+}
+
 /**
  * Find one visible, enabled control in the first window of a macOS app.
  * Give the process id and the display of localComputer(). Returns a click

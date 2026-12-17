@@ -8,4 +8,4 @@
 
 On macOS, the menu bar is a volatile region, so a clock tick no longer fails the screenshot guard. On Windows, the driver reads the position and size of the taskbar and marks it as a volatile region.
 
-On Windows, the driver reads no controls when the foreground window is on another monitor. Then `type` also fails, until the model clicks a window on the main display. If the native helper does not compile or start, the driver logs one warning with the reason. The helper folder in the temp directory is removed when Node exits, or on the next start.
+On Windows, the driver reads no controls when the foreground window is on another monitor. On macOS and Windows, `type` fails when the element that gets keys is on another monitor, until the model clicks a window on the main display. On macOS this includes Spotlight, which does not become the frontmost app. If the native helper does not compile or start, the driver logs one warning with the reason. The helper folder in the temp directory is removed when Node exits, or on the next start.

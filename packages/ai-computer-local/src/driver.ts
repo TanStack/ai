@@ -4,6 +4,7 @@ import {
   captureMacScreen,
   macFrames,
   listMacApplications,
+  macFocusOnDisplay,
   macControls,
 } from './mac-control'
 import { liveControls, stableFrame } from './live-controls'
@@ -271,8 +272,18 @@ function automaticControls({
 
 /** Refuse text input that would go to a window the model cannot see. */
 async function checkFocus(signal?: AbortSignal) {
-  if (process.platform !== 'win32') return
-  if ((await windowsFocusOnDisplay(signal)) === false)
+  const focusOnDisplay =
+    process.platform === 'win32'
+      ? windowsFocusOnDisplay
+      : process.platform === 'darwin'
+        ? macFocusOnDisplay
+        : undefined
+  // The helper cannot start or cannot tell: type as before.
+  const onDisplay = await focusOnDisplay?.(signal).catch(() => {
+    signal?.throwIfAborted()
+    return undefined
+  })
+  if (onDisplay === false)
     throw new Error(
       'The focused window is on another monitor. Click the target window first.',
     )
@@ -473,7 +484,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
     },
     async type(text: string, { signal }: { signal?: AbortSignal } = {}) {
       // Keys stay allowed: shortcuts such as the Windows key are system-wide.
-      await checkFocus(signal)
+      if (options.accessibility !== false) await checkFocus(signal)
       robot.typeString(text)
     },
     async cursorPosition() {

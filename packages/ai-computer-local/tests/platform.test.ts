@@ -13,6 +13,7 @@ import type { ControlSession } from '@tanstack/ai-computer-use'
 vi.mock('../src/mac-control', () => ({
   listMacApplications: vi.fn(),
   macControls: vi.fn(),
+  macFocusOnDisplay: vi.fn(async () => undefined),
 }))
 vi.mock('../src/windows-control', () => ({
   listWindowsApplications: vi.fn(),
