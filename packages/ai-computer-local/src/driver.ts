@@ -125,6 +125,14 @@ const ROBOT_KEYS: Record<string, string> = {
   ' ': 'space',
 }
 
+/** The character of Shift and each US number-row or symbol key. */
+const US_SHIFTED: Record<string, string | undefined> = Object.fromEntries(
+  [..."1234567890-=[]\\;',./`"].map((key, i) => [
+    key,
+    '!@#$%^&*()_+{}|:"<>?~'[i],
+  ]),
+)
+
 function toRobotKey(key: string) {
   return ROBOT_KEYS[key] ?? (key.length === 1 ? key : key.toLowerCase())
 }
@@ -471,6 +479,14 @@ export function localComputer(options: LocalComputerOptions = {}) {
       robot.keyToggle(toRobotKey(key), 'up')
     },
     async press(keys) {
+      // Models press Shift and a US key for a symbol, like Shift+8 for "*".
+      // On another layout those keys type something else. Send the symbol.
+      const [first, second] = keys.map(toRobotKey)
+      const symbol =
+        keys.length === 2 && first === 'shift' && second
+          ? US_SHIFTED[second]
+          : undefined
+      if (symbol) return robot.typeString(symbol)
       // macOS reads flags on the key event itself. RobotJS clears them on
       // a separate keyToggle, so Command+A would type a literal "a".
       if (process.platform === 'darwin' && robot.keyTap && keys.length > 1) {

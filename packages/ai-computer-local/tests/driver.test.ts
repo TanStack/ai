@@ -379,6 +379,20 @@ describe('localComputer keyboard', () => {
     ])
   })
 
+  it.each(['win32', 'darwin'] as const)(
+    'sends Shift and a US key as its symbol on %s, so the layout cannot change it',
+    async (platform) => {
+      setPlatform(platform)
+      const { robot, calls } = fakeRobot()
+      const driver = localComputer({ robot, realtime: false })
+      await driver.press(['SHIFT', '8'])
+      await driver.press(['Shift', '/'])
+      await driver.press(['Shift', 'a'])
+      expect(calls.slice(0, 2)).toEqual(['typeString *', 'typeString ?'])
+      expect(calls).not.toContain('typeString A')
+    },
+  )
+
   it('captures a scaled Windows display at its physical size and moves the mouse in scaled points', async () => {
     setPlatform('win32')
     // 150%: Node sees 1600 x 900 points on a 2400 x 1350 pixel display.
