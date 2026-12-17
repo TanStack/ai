@@ -12,7 +12,10 @@ import { OpenRouterResponsesTextAdapter } from '../src/adapters/responses-text'
 
 const model = 'openai/gpt-5.5'
 const logger = resolveDebugOption(false)
-const chatChunk = (delta: unknown = { content: 'Done' }, finish = 'stop') => ({
+const chatChunk = (
+  delta: unknown = { content: 'Done' },
+  finish: string | null = 'stop',
+) => ({
   id: 'generation-real',
   model: 'provider-model',
   created: 1,
@@ -122,6 +125,316 @@ function sdk(
 }
 
 describe('native OpenRouter replay parity', () => {
+  it('omits structured reasoning after switching to the model that served a fallback', async () => {
+    const mock = sdk('chat')
+    const fallback = 'openai/gpt-5.4'
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model: fallback,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            thinking: [{ content: 'Earlier reasoning' }],
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                model: fallback,
+                openRouterReasoning: {
+                  details: [
+                    { type: 'reasoning.text', text: 'Earlier reasoning' },
+                  ],
+                },
+              },
+            },
+          },
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [{ role: 'assistant' }, { role: 'user' }],
+    })
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
+  })
+
+  it('replays structured reasoning when the provider echoes the requested variant', async () => {
+    const mock = sdk('chat')
+    const details = [{ type: 'reasoning.text', text: 'Earlier reasoning' }]
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        modelOptions: { variant: 'thinking' },
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                model: model + ':thinking',
+                openRouterReasoning: { details },
+              },
+            },
+          },
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      model: model + ':thinking',
+      messages: [
+        { role: 'assistant', reasoning_details: details },
+        { role: 'user' },
+      ],
+    })
+  })
+
+  it('omits malformed reasoning details from restored history without falling back to text', async () => {
+    const mock = sdk('chat')
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                openRouterReasoning: {
+                  details: [
+                    { type: 'reasoning.text', text: 'valid-fragment' },
+                    { type: 'reasoning.encrypted', data: { invalid: true } },
+                  ],
+                  text: 'fallback-reasoning',
+                },
+              },
+            },
+          },
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [
+        { role: 'assistant', content: 'Earlier reply' },
+        { role: 'user', content: 'Continue' },
+      ],
+    })
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning"')
+  })
+
+  it('replays text fallback when restored details is an empty array', async () => {
+    const mock = sdk('chat')
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                openRouterReasoning: {
+                  details: [],
+                  text: 'plain-reasoning',
+                },
+              },
+            },
+          },
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [
+        {
+          role: 'assistant',
+          content: 'Earlier reply',
+          reasoning: 'plain-reasoning',
+        },
+        { role: 'user', content: 'Continue' },
+      ],
+    })
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
+  })
+
+  it('drops openRouterReasoning when streamed reasoning_details is not an array', async () => {
+    const mock = sdk('chat', [
+      chatChunk(
+        {
+          reasoning: 'plain-fallback',
+          reasoning_details: { type: 'reasoning.text', text: 'not-an-array' },
+          content: 'Done',
+        },
+        'stop',
+      ),
+    ])
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
+    expect(finished).toBeDefined()
+    expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
+  })
+
+  it('ignores null entries during reasoning text extraction while still dropping malformed replay', async () => {
+    const mock = sdk('chat', [
+      chatChunk(
+        {
+          reasoning: 'plain-fallback',
+          reasoning_details: [null, { type: 'reasoning.text', text: 'Plan' }],
+          content: 'Done',
+        },
+        'stop',
+      ),
+    ])
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(false)
+    expect(
+      chunks.find((c) => c.type === EventType.REASONING_MESSAGE_CONTENT),
+    ).toMatchObject({ delta: 'Plan' })
+    expect(
+      chunks.find((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
+    ).toMatchObject({ delta: 'Done' })
+    const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
+    expect(finished).toBeDefined()
+    expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
+  })
+
+  it.each([
+    {
+      name: 'same index with conflicting ids',
+      events: [
+        chatChunk(
+          {
+            reasoning: 'Part A',
+            reasoning_details: [
+              { type: 'reasoning.text', index: 0, id: 'r-a', text: 'Part A' },
+            ],
+          },
+          null,
+        ),
+        chatChunk(
+          {
+            reasoning: 'Part B',
+            reasoning_details: [
+              {
+                type: 'reasoning.text',
+                index: 0,
+                id: 'r-b',
+                text: 'Part B',
+                signature: 'sig-b',
+              },
+            ],
+            content: 'Done',
+          },
+          'stop',
+        ),
+      ],
+    },
+    {
+      name: 'same id with conflicting indexes',
+      events: [
+        chatChunk(
+          {
+            reasoning_details: [
+              { type: 'reasoning.text', index: 0, id: 'r-a', text: 'Part A' },
+            ],
+          },
+          null,
+        ),
+        chatChunk(
+          {
+            reasoning_details: [
+              { type: 'reasoning.text', index: 1, id: 'r-a', text: 'Part B' },
+            ],
+            content: 'Done',
+          },
+          'stop',
+        ),
+      ],
+    },
+    {
+      name: 'split lookup keys mapping to different positions',
+      events: [
+        chatChunk(
+          {
+            reasoning_details: [
+              { type: 'reasoning.text', index: 0, id: 'r-a', text: 'Part A' },
+              { type: 'reasoning.text', index: 1, id: 'r-b', text: 'Part B' },
+            ],
+          },
+          null,
+        ),
+        chatChunk(
+          {
+            reasoning_details: [
+              { type: 'reasoning.text', index: 0, id: 'r-b', text: 'Conflict' },
+            ],
+            content: 'Done',
+          },
+          'stop',
+        ),
+      ],
+    },
+  ])(
+    'drops openRouterReasoning on $name during stream assembly',
+    async ({ events }) => {
+      const mock = sdk('chat', events)
+      const chunks = await collect(
+        mock.adapter.chatStream({
+          threadId: 'thread-1',
+          logger,
+          model,
+          messages: [{ role: 'user', content: 'Hi' }],
+        }),
+      )
+      const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
+      expect(finished).toBeDefined()
+      expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
+    },
+  )
+
   it.each(['chat', 'responses'] as const)(
     'replays foreign ordered thinking and IDs through %s',
     async (api) => {
@@ -137,6 +450,11 @@ describe('native OpenRouter replay parity', () => {
           metadata: {
             tanstack: {
               source: { provider: 'other', api: 'other', model: 'other' },
+              openRouterReasoning: {
+                details: [
+                  { type: 'reasoning.encrypted', data: 'foreign-state' },
+                ],
+              },
             },
           },
           toolCalls: [
@@ -250,6 +568,7 @@ describe('native OpenRouter replay parity', () => {
         })
       expect(JSON.stringify(messages)).toBe(original)
       expect(JSON.stringify(mock.bodies)).not.toContain('signature-state')
+      expect(JSON.stringify(mock.bodies)).not.toContain('foreign-state')
     },
   )
 
