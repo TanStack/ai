@@ -117,7 +117,7 @@ try {
 ```
 
 - Use `textbox` for a `textarea` or a text, email, URL or telephone input. Your app can read the field value. Password fields are unavailable.
-- Use `button` for a `button` element. A `press` step needs a check for the result.
+- Use `button` for a `button` element. A `press` step needs a check for the result. The button can contain an icon with `role="img"`. A nested control or an icon with `tabindex` blocks the press.
 - Use `checkbox` or `radio` for the matching input type. A radio button can only be selected.
 
 Each name must identify one element of that role. The driver keeps the original elements and rechecks the listed controls before each action. If the page replaces an element, start a new session after you check the page.
@@ -445,7 +445,9 @@ With `accessibility: true`, the model can call `accessibility` to observe the fr
 
 ### Choose controls for macOS and Windows
 
-For a specific app or document, pass both targets in `controls`. This setting takes precedence over `accessibility`. The machine running Node selects its own entry. Only that selector runs, once, on the first observation. You can ship one configuration without checking the operating system yourself.
+For a specific app or document, pass both targets in `controls`. This setting takes precedence over `accessibility`. The machine running Node selects its own entry. You can ship one configuration without checking the operating system yourself.
+
+If the driver fails to list windows or you cancel the lookup, the next observation tries again. Once the driver gets the list, it runs your selector only once, even if no window matches.
 
 This example uses the foreground Chrome window. Pass a trusted URL from your app. Turn on `readText` only when the user allows the app to read fields on that page.
 

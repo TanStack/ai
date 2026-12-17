@@ -110,12 +110,19 @@ function lazyControls<App, Options extends object>(
     async observe(signal) {
       signal?.throwIfAborted()
       if (closed) return
-      // Bind once. Never switch windows after a failed lookup or a focus change.
+      // Reserve selection before awaiting the list so concurrent reads cannot rebind.
       if (!started) {
         started = true
-        const apps = await list(signal)
-        signal?.throwIfAborted()
+        let apps: Array<App>
+        try {
+          apps = await list(signal)
+          signal?.throwIfAborted()
+        } catch (error) {
+          started = false
+          throw error
+        }
         if (closed) return
+        // Once the selector runs, even a missing match is final.
         const selected = target(apps)
         if (selected) session = open(selected)
       }

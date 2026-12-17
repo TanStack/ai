@@ -138,7 +138,8 @@ function readElement(
         hit &&
         node.contains(hit) &&
         !node.querySelector(
-          'a,button,input,select,textarea,[tabindex],[role],[contenteditable]',
+          'a,button,input,select,textarea,[tabindex],[contenteditable],' +
+            '[role]:not([role="img" i],[role="none" i],[role="presentation" i])',
         )
       const focused = document.activeElement === node
       if (

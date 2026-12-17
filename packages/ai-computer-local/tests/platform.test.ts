@@ -80,6 +80,38 @@ it.each(['win32', 'darwin'] as const)(
   },
 )
 
+it('retries a failed or aborted listing without selecting twice', async () => {
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'darwin' } }),
+  )
+  const controller = new AbortController()
+  vi.mocked(listMacApplications)
+    .mockRejectedValueOnce(new Error('Listing failed'))
+    .mockImplementationOnce(async () => {
+      controller.abort()
+      return [mac]
+    })
+    .mockResolvedValue([mac])
+  vi.mocked(macControls).mockReturnValue({
+    observe: async () => [],
+    perform: async () => false,
+    close: vi.fn(),
+  })
+  const { controls } = localComputer({
+    robot,
+    controls: { mac: (apps) => apps[0] },
+  })
+  await expect(controls?.observe()).rejects.toThrow('Listing failed')
+  await expect(controls?.observe(controller.signal)).rejects.toThrow()
+  expect(macControls).not.toHaveBeenCalled()
+  await Promise.all([controls?.observe(), controls?.observe()])
+  expect(await controls?.observe()).toEqual([])
+  expect(listMacApplications).toHaveBeenCalledTimes(3)
+  expect(macControls).toHaveBeenCalledExactlyOnceWith(mac)
+  controls?.close()
+})
+
 it('does not pick a window later if selection failed or the session closed', async () => {
   vi.stubGlobal(
     'process',

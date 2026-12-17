@@ -249,7 +249,7 @@ test('a local sequence fills, checks and saves only the named form controls', as
   await page.setContent(`
     <label>Title <input></label>
     <label><input type="checkbox"> Reviewed</label>
-    <button onclick="document.querySelector('output').value++"><span>Save draft</span></button>
+    <button aria-label="Save draft" onclick="document.querySelector('output').value++"><span role="img">💾</span></button>
     <output>0</output><button>Publish</button>`)
   const driver = createPlaywrightComputerDriver({
     page,
@@ -297,10 +297,12 @@ test('a change during approval never reaches a browser button', async ({
     'duplicate',
     'cover',
     'disable',
+    'nested role',
+    'focusable icon',
     'refresh',
   ]) {
     await page.setContent(
-      '<label>Title <input value="Draft"></label><button onclick="document.querySelector(\'output\').value++">Save</button><output>0</output>',
+      '<label>Title <input value="Draft"></label><button aria-label="Save" onclick="document.querySelector(\'output\').value++">Save</button><output>0</output>',
     )
     const driver = createPlaywrightComputerDriver({
       page,
@@ -319,6 +321,10 @@ test('a change during approval never reaches a browser button', async ({
                 document.querySelector('input')!.value = 'Other'
               if (kind === 'duplicate') button.after(button.cloneNode(true))
               if (kind === 'disable') button.setAttribute('disabled', '')
+              if (kind === 'nested role')
+                button.innerHTML = '<span role="button">Save</span>'
+              if (kind === 'focusable icon')
+                button.innerHTML = '<span role="img" tabindex="0">💾</span>'
               if (kind === 'cover') {
                 const cover = document.createElement('div')
                 cover.style.cssText = 'position:fixed;inset:0'
