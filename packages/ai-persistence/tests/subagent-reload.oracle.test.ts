@@ -49,7 +49,9 @@
  * together, so a fast child starts before the child of an earlier call. A
  * call that waits for the user's approval shows as live shows it,
  * `approval-requested` with its approval, in a child's card and in main,
- * without ChatClient's extra step (decision, 2026-12-17).
+ * without ChatClient's extra step; a routed child that fails the run leaves
+ * the host row the run's `stopReason: 'error'`, as live (decisions,
+ * 2026-12-17).
  *
  * Two laws judge stored data that differs from what the run wrote. When
  * chat() did not write a child's thread (it is missing, or its head has no
@@ -69,10 +71,10 @@
  * ids repeat. For the laws on stored data it rewrites the first child's
  * thread after the run, or runs on a run store without `listByParentRun`.
  *
- * Limits: one run per thread, so no resumes. A routed child never fails: on
- * the RUN_ERROR that ends such a run, `StreamProcessor` renames the card's
- * host message to an id it generates. In an interrupted run of agent tool
- * calls every child waits, and main waits for an approval only in a run with
+ * Limits: one run per thread, so no resumes. A routed run's children fail
+ * or wait, not both: the failure ends the run before its waiting child's
+ * interrupt is stored, while live still shows that child waiting. In an
+ * interrupted run of agent tool calls every child waits, and main waits for an approval only in a run with
  * no children: the interrupt's MESSAGES_SNAPSHOT moves the live cards after
  * a finished child's tool result, or after main's call, and shows a
  * handoff's host row again. The model calls the agent tools in its first
@@ -177,10 +179,15 @@ const routerChild: fc.Arbitrary<Child> = fc.record({
   text: fc.constant('done'),
   ends: fc.constant('answers' as const),
 })
-// A routed child never fails; in an interrupted run of agent tool calls
-// every child waits; main waits only in a run with no children: the law's
-// limits say why.
-const routedChild = fc.oneof(
+// A routed run's children fail or wait, not both; in an interrupted run of
+// agent tool calls every child waits; main waits only in a run with no
+// children: the law's limits say why.
+const failingRoutedChild = fc.oneof(
+  chatChild(['answers', 'throws', 'errors']),
+  rawChild(['answers', 'throws', 'errors']),
+  routerChild,
+)
+const waitingRoutedChild = fc.oneof(
   chatChild(['answers', 'approval', 'client']),
   rawChild(['answers']),
   routerChild,
@@ -193,14 +200,16 @@ const toolChild = fc.oneof(
 /** The runs, with at least `minLength` children. */
 const runs = (minLength: number): fc.Arbitrary<History> =>
   fc.oneof(
-    fc.record({
-      strategy: fc.constantFrom('exclusive' as const, 'handoff' as const),
-      children: fc.array(routedChild, { minLength, maxLength: 2 }),
-      looksUp: fc.constant(false),
-      mainWaits: fc.constant(false),
-      mainText: words,
-      userMetadata: fc.boolean(),
-    }),
+    ...[failingRoutedChild, waitingRoutedChild].map((child) =>
+      fc.record({
+        strategy: fc.constantFrom('exclusive' as const, 'handoff' as const),
+        children: fc.array(child, { minLength, maxLength: 2 }),
+        looksUp: fc.constant(false),
+        mainWaits: fc.constant(false),
+        mainText: words,
+        userMetadata: fc.boolean(),
+      }),
+    ),
     fc.record({
       strategy: fc.constant('tool' as const),
       children: fc.array(toolChild, { minLength, maxLength: 2 }),
@@ -229,7 +238,7 @@ const runs = (minLength: number): fc.Arbitrary<History> =>
               'handoff' as const,
               'tool' as const,
             ),
-            children: fc.array(routedChild, { maxLength: 0 }),
+            children: fc.array(routerChild, { maxLength: 0 }),
             looksUp: fc.constant(false),
             mainWaits: fc.constant(true),
             mainText: words,
@@ -257,6 +266,7 @@ const STATES = [
   'children start out of call order',
   'main calls a server tool after its agents',
   'main waits for an approval',
+  'a routed child fails the run',
 ] as const
 
 function reachedStates(plan: History): Array<string> {
@@ -278,6 +288,7 @@ function reachedStates(plan: History): Array<string> {
   if (plan.userMetadata) states.push(STATES[13])
   if (plan.looksUp && plan.children.length > 0) states.push(STATES[15])
   if (plan.mainWaits) states.push(STATES[16])
+  if (failsRun(plan)) states.push(STATES[17])
   return states
 }
 
@@ -432,6 +443,15 @@ const constructed = [
     }),
   },
   {
+    name: 'a routed child fails the run after some text; the other answers',
+    enters: [STATES[0], STATES[2], STATES[4], STATES[9], STATES[17]],
+    build: (g: History): History => ({
+      ...answered(g),
+      strategy: 'handoff',
+      children: [answer, { ...answer, thinks: true, ends: 'errors' }],
+    }),
+  },
+  {
     name: 'main waits for an approval; the router picks main',
     enters: [STATES[1], STATES[7], STATES[16]],
     build: (g: History): History => ({
@@ -453,6 +473,23 @@ const HOST = `assistant:${RUN_ID}`
 const childName = (i: number) => `child-${i}`
 const waits = (child: Child) =>
   child.ends === 'approval' || child.ends === 'client'
+const fails = (child: Child) =>
+  child.ends === 'throws' || child.ends === 'errors'
+/** A routed child that fails ends the run with a RUN_ERROR. */
+const failsRun = (plan: History) =>
+  plan.strategy !== 'tool' && plan.children.some(fails)
+/**
+ * The RUN_ERROR messages the run may end with: none, or the cause of one of
+ * its failing routed children (which fails first is the children's timing).
+ */
+function runErrorsOf(plan: History) {
+  if (!failsRun(plan)) return []
+  return plan.children.flatMap((child, i) =>
+    fails(child)
+      ? [`${childName(i)} ${child.ends === 'throws' ? 'threw' : 'failed'}`]
+      : [],
+  )
+}
 
 interface Expected {
   /** The assistant messages of the chat: id, and its cards in order. */
@@ -462,11 +499,12 @@ interface Expected {
 function model(plan: History): Expected {
   const cards = plan.children.map((_, i) => childName(i))
   const host = { id: HOST, cards }
-  // Main's answer, unless it is blank, or main or a child waits and ends the
-  // run before main answers. A waiting main shows its call.
+  // Main's answer, unless it is blank, or a child waits or a routed child
+  // fails and ends the run before main answers. A waiting main shows its
+  // call.
   const [reply] = plan.mainWaits
     ? [{ id: 'main-answer' }]
-    : plan.mainText.trim() === '' || plan.children.some(waits)
+    : plan.mainText.trim() === '' || plan.children.some(waits) || failsRun(plan)
       ? []
       : [{ id: 'main-answer', text: plan.mainText }]
   // With no children, main answers alone. A routed run shows its cards on
@@ -512,7 +550,7 @@ function savedTexts(plan: History) {
 /** The card a run record gives the first child, when its thread is not one chat() wrote. */
 function recordCard(plan: History) {
   const [child] = plan.children
-  const failed = child?.ends === 'throws' || child?.ends === 'errors'
+  const failed = child !== undefined && fails(child)
   const verb = child?.ends === 'throws' ? 'threw' : 'failed'
   return {
     name: childName(0),
@@ -990,16 +1028,26 @@ type Chat = Array<{
 const seen = (observations: ReadonlyArray<Observation>, checkpoint: string) =>
   observations.find((o) => o.checkpoint === checkpoint)
 
-/** A run that failed or a reload that threw: the law judges no chat. */
+/**
+ * A run that did not end as planned, or a reload that threw: the law judges
+ * no chat. A run ends with one RUN_ERROR exactly when a routed child fails
+ * it, with that child's cause.
+ */
 function setupFailure(
+  plan: History,
   observations: ReadonlyArray<Observation>,
   law: string,
 ): Verdict | undefined {
   const errors = seen(observations, 'run errors')?.value
-  if (!Array.isArray(errors) || errors.length > 0)
+  const causes = runErrorsOf(plan)
+  const asPlanned =
+    Array.isArray(errors) &&
+    errors.length === Math.min(causes.length, 1) &&
+    errors.every((error) => causes.includes(String(error)))
+  if (!asPlanned)
     return violation(
       'run errors',
-      `the run failed: ${JSON.stringify(errors)}`,
+      `the run did not end as planned: ${JSON.stringify(errors)}`,
       law,
     )
   const error = seen(observations, 'reload error')
@@ -1203,22 +1251,24 @@ oracleProperty<History, Expected>({
     statement:
       'For every chat() run with native subagents, reconstructChat over the stored thread equals the chat StreamProcessor built live: messages, ids and subagent cards, leaving out createdAt.',
     authority:
-      "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16 (SL1): reconstructChat over the stored thread equals the live chat for native subagents, routed or handoff, possibly nested: messages, ids, cards; widened to children started by agent tool calls, whose cards sit where live shows them (before the tool results, in start order); live cards carry parentRunId too. 2026-12-17: widened to interrupted runs, failing and erroring children, and a run with no children; reconstructChat marks a waiting tool call 'approval-requested' with its approval record, in a child's card and in main, so the reloaded chat equals live without ChatClient's extra step.",
+      "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16 (SL1): reconstructChat over the stored thread equals the live chat for native subagents, routed or handoff, possibly nested: messages, ids, cards; widened to children started by agent tool calls, whose cards sit where live shows them (before the tool results, in start order); live cards carry parentRunId too. 2026-12-17: widened to interrupted runs, failing and erroring children, and a run with no children; reconstructChat marks a waiting tool call 'approval-requested' with its approval record, in a child's card and in main, so the reloaded chat equals live without ChatClient's extra step; when a routed child fails the run, the recorder stores stopReason: 'error' on the host row, so the reload shows it like live, and failing routed children join SL1.",
     limits:
-      "One run per thread, so no resumes. A routed child never fails (on the RUN_ERROR that ends the run, StreamProcessor renames the card's host message to a generated id). In an interrupted run of agent tool calls every child waits, and main waits for an approval only in a run with no children (the interrupt's MESSAGES_SNAPSHOT moves the live cards after a finished child's tool result or after main's call, and shows a handoff's host row again). The model calls the agent tools in its first model call (a child that a later call starts has no active run in StreamProcessor, so its live card loses parentRunId). Left out: createdAt (two clocks), the reload's documented run data (metadata.tanstack.run and the host row's metadata.tanstack.runId; decision, 2026-12-16), and the live-only hint of a failed tool result (metadata.tanstack.state 'output-error'; decision, 2026-11-12, confirmed 2026-12-17).",
+      "One run per thread, so no resumes. A routed run's children fail or wait, not both (the failure ends the run before its waiting child's interrupt is stored, while live still shows that child waiting). In an interrupted run of agent tool calls every child waits, and main waits for an approval only in a run with no children (the interrupt's MESSAGES_SNAPSHOT moves the live cards after a finished child's tool result or after main's call, and shows a handoff's host row again). The model calls the agent tools in its first model call (a child that a later call starts has no active run in StreamProcessor, so its live card loses parentRunId). Left out: createdAt (two clocks), the reload's documented run data (metadata.tanstack.run and the host row's metadata.tanstack.runId; decision, 2026-12-16), and the live-only hint of a failed tool result (metadata.tanstack.state 'output-error'; decision, 2026-11-12, confirmed 2026-12-17).",
   },
-  // The card restore, and the recorder's `startChild` and `saveChild`,
-  // which write the run record and the card it reads. The rest of
-  // reconstructChat (pages, run timings) serves promises these histories do
-  // not reach.
+  // The card restore, and the recorder's `startChild`, `saveChild`,
+  // `saveParents` and `abort`, which write the run record, the card and the
+  // host row it reads. The rest of reconstructChat (pages, run timings)
+  // serves promises these histories do not reach.
   owns: [
     'src/subagent-runs.ts#attachSubagentCards',
     'src/subagent-runs.ts#startChild',
     'src/subagent-runs.ts#saveChild',
+    'src/subagent-runs.ts#saveParents',
+    'src/subagent-runs.ts#abort',
   ],
   ...shared,
-  check: (_plan, observations) =>
-    setupFailure(observations, RELOAD_EQUALS_LIVE) ??
+  check: (plan, observations) =>
+    setupFailure(plan, observations, RELOAD_EQUALS_LIVE) ??
     differs(
       'restored chat',
       RELOAD_EQUALS_LIVE,
@@ -1275,6 +1325,18 @@ oracleProperty<History, Expected>({
         ),
     },
     {
+      name: 'the reload loses the stop reason of a run a routed child failed',
+      law: RELOAD_EQUALS_LIVE,
+      history: {
+        constructed:
+          'a routed child fails the run after some text; the other answers',
+      },
+      corrupt: (trace) =>
+        restoredAs(trace, (messages) =>
+          messages.map((m) => (m.id === HOST ? { ...m, metadata: {} } : m)),
+        ),
+    },
+    {
       name: 'the reload puts the cards in the order of the calls',
       law: RELOAD_EQUALS_LIVE,
       history: {
@@ -1326,7 +1388,7 @@ oracleProperty<History, Expected>({
   owns: ['src/subagent-runs.ts#attachSubagentCards'],
   ...shared,
   check: (plan, observations, expected) => {
-    const failed = setupFailure(observations, ONE_HOST)
+    const failed = setupFailure(plan, observations, ONE_HOST)
     if (failed) return failed
     // Children that tool calls start run at once: their start order is not
     // the plan's. Reload equals live compares the order itself.
@@ -1462,8 +1524,8 @@ oracleProperty<RewrittenRun, ReturnType<typeof recordCard>>({
     rewriteStates[rewrite],
     ...reached(run, trace),
   ],
-  check: (_plan, observations, expected) => {
-    const failed = setupFailure(observations, RECORD_CARD)
+  check: ({ run }, observations, expected) => {
+    const failed = setupFailure(run, observations, RECORD_CARD)
     if (failed) return failed
     const live = seen(observations, 'live chat')?.value as Chat
     const id = cardsOf(live).find((card) => card.name === childName(0))?.id
@@ -1529,7 +1591,10 @@ oracleProperty<History, ReturnType<typeof savedTexts>>({
     limits:
       "The runs of reload equals live with subagents. A child's saved text is found by containment, trimmed, in the host row of a routed run or in the result of the child's agent tool call; the host row's layout is not compared. A child that fails or waits saved no text.",
   },
-  owns: ['src/subagent-runs.ts#attachSubagentCards'],
+  owns: [
+    'src/subagent-runs.ts#attachSubagentCards',
+    'src/subagent-runs.ts#saveParents',
+  ],
   histories: {
     arbitrary: history,
     states: [...SAVED_STATES],
@@ -1565,8 +1630,8 @@ oracleProperty<History, ReturnType<typeof savedTexts>>({
   model: savedTexts,
   driver: (plan, observe) => driver(plan, observe, { childList: false }),
   reached,
-  check: (_plan, observations, expected) => {
-    const failed = setupFailure(observations, SAVED_TEXT)
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(plan, observations, SAVED_TEXT)
     if (failed) return failed
     const restored = seen(observations, 'restored chat')?.value as Chat
     if (cardsOf(restored).length > 0)

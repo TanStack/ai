@@ -806,10 +806,14 @@ describe('subagent run recorder', () => {
     expect(second).not.toContain('first thread notes')
   })
 
-  /** Start one child, end it with this error, then end the parent run. */
+  /**
+   * Start one child, end it with this error, end the parent run (`abort`
+   * with `runError`), and reload the chat.
+   */
   async function settleChild(
     error: { message: string; code?: string },
     end: 'finish' | 'abort',
+    runError?: Error,
   ) {
     const persistence = memoryPersistence()
     const { messages, runs } = persistence.stores
@@ -842,21 +846,50 @@ describe('subagent run recorder', () => {
         timestamp: t,
       },
     })
-    await recorder[end](base)
-    return cardOf((await loadDesk(persistence)).messages).subagent
+    await (end === 'finish'
+      ? recorder.finish(base)
+      : recorder.abort({ ...base, error: runError }))
+    return (await loadDesk(persistence)).messages
   }
 
+  /** The tanstack metadata of the parent run's host row after a reload. */
+  const hostTanstack = (messages: ReadonlyArray<UIMessage>) =>
+    messages.find((message) => message.id === 'assistant:parent-run')?.metadata
+      ?.tanstack
+
   it('keeps the error of a stopped child after a reload', async () => {
-    const child = await settleChild({ message: 'Stopped' }, 'abort')
+    const child = cardOf(
+      await settleChild({ message: 'Stopped' }, 'abort'),
+    ).subagent
     expect(child.status).toBe('error')
     expect(child.error).toEqual({ message: 'Stopped' })
   })
 
-  it('keeps the error code of a failed child after a reload', async () => {
-    const child = await settleChild(
-      { message: 'Provider failed', code: 'provider_error' },
-      'finish',
+  it('marks the host row of a run that a failed child ends', async () => {
+    const messages = await settleChild(
+      { message: 'Provider failed' },
+      'abort',
+      new Error('Provider failed'),
     )
+    expect(hostTanstack(messages)).toEqual({
+      runId: 'parent-run',
+      stopReason: 'error',
+    })
+  })
+
+  it('leaves the host row of a stopped run unmarked', async () => {
+    const stopped = Object.assign(new Error('Aborted'), { name: 'AbortError' })
+    const messages = await settleChild({ message: 'Stopped' }, 'abort', stopped)
+    expect(hostTanstack(messages)).toEqual({ runId: 'parent-run' })
+  })
+
+  it('keeps the error code of a failed child after a reload', async () => {
+    const child = cardOf(
+      await settleChild(
+        { message: 'Provider failed', code: 'provider_error' },
+        'finish',
+      ),
+    ).subagent
     expect(child.status).toBe('error')
     expect(child.error).toEqual({
       message: 'Provider failed',

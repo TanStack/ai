@@ -6,6 +6,7 @@ import {
   subagentHostMessageId,
   subagentInputOf,
   wireSubagentInfo,
+  withTanstackMetadata,
 } from '@tanstack/ai'
 import type {
   Interrupt,
@@ -635,7 +636,12 @@ export function createSubagentRunRecorder(stores: {
 
   // The parent message for a routed run holds the children's text. It exists
   // even before any child writes text, so a reload can show a waiting card.
-  async function saveParent(threadId: string, runId: string) {
+  // A run that a child failed marks the message, as the live chat does.
+  async function saveParent(
+    threadId: string,
+    runId: string,
+    stopReason?: 'error',
+  ) {
     const notes = [...children.values()].filter(
       (note) =>
         note.parentRunId === runId &&
@@ -656,18 +662,20 @@ export function createSubagentRunRecorder(stores: {
       (message) => readModelRunId(message) === runId,
     )
     const host = stored[index]
+    const marked = (row: ModelMessage) =>
+      stopReason === undefined ? row : withTanstackMetadata(row, { stopReason })
     if (host) {
       const next = [...stored]
-      next[index] = { ...host, content }
+      next[index] = marked({ ...host, content })
       await stores.messages.saveThread(threadId, next)
       return
     }
-    const assistant: ModelMessage = {
+    const assistant = marked({
       id: assistantId(runId),
       role: 'assistant',
       content,
       metadata: { tanstack: { runId } },
-    }
+    })
     await stores.messages.saveThread(threadId, [...stored, assistant])
   }
 
@@ -1003,13 +1011,13 @@ export function createSubagentRunRecorder(stores: {
   }
 
   /** Write the parent messages of this thread's routed children. */
-  async function saveParents(threadId: string) {
+  async function saveParents(threadId: string, stopReason?: 'error') {
     const runIds = new Set(
       [...children.values()]
         .filter((note) => note.threadId === threadId)
         .map((note) => note.parentRunId),
     )
-    for (const runId of runIds) await saveParent(threadId, runId)
+    for (const runId of runIds) await saveParent(threadId, runId, stopReason)
   }
 
   return {
@@ -1217,7 +1225,7 @@ export function createSubagentRunRecorder(stores: {
         aborted ? 'aborted' : 'failed',
         aborted ? undefined : { message },
       )
-      await saveParents(input.threadId)
+      await saveParents(input.threadId, aborted ? undefined : 'error')
       await stores.runs?.update(input.runId, {
         status: aborted ? 'aborted' : 'failed',
         finishedAt: Date.now(),
