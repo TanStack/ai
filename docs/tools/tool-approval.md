@@ -323,7 +323,7 @@ Use `outcome`, not the error text. When a result is saved as a `ModelMessage`, t
 
 ### After a reload
 
-With [chat persistence](../persistence/chat-persistence), a reload shows each answered approval of a server tool as the live chat showed it. The stored tool row keeps the answer, and the reload puts it back on `part.approval`:
+With [chat persistence](../persistence/chat-persistence), a reload shows each answered approval as the live chat showed it, for a server tool and for a client tool. The stored tool row keeps the answer, and the reload puts it back on `part.approval`:
 
 | What happened | `part.state` | `part.approval.approved` | `tool-result` part |
 | --- | --- | --- | --- |

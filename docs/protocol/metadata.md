@@ -137,4 +137,4 @@ On wire messages:
 
 - **Message timestamps.** `metadata.tanstack.createdAt` is an ISO-8601 string.
 - **Approval replies.** On a `role: "tool"` message, `metadata.tanstack.toolResultKind: "approval"` marks the reply that the approval flow writes for an approved tool that has not run yet.
-- **Approval decisions.** On the `role: "tool"` message and the `TOOL_CALL_RESULT` of a call whose approval the user answered or cancelled, `metadata.tanstack.approval` is `{ id, approved? }`. `approved` is not set after a cancel. A reload rebuilds `part.approval` from it.
+- **Approval decisions.** On the `role: "tool"` message and the `TOOL_CALL_RESULT` of a call whose approval the user answered or cancelled, `metadata.tanstack.approval` is `{ id, approved? }`. `approved` is not set after a cancel. For a client tool, the client puts it on the tool-result part when it adds the result. A reload rebuilds `part.approval` from it.

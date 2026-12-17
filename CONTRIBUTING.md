@@ -206,7 +206,7 @@ Run the suite locally with `pnpm test:e2e`. Record real LLM fixtures with `OPENA
 
 An oracle test checks a law: a rule that the code must keep for every generated input. It compares the production code with a small model of that rule. The tests use `@tanstack/oracles` and `fast-check`. The oracle files are:
 
-- `packages/ai/tests/chat-reload.oracle.test.ts`
+- `packages/ai/tests/chat-reload*.oracle.test.ts`: 5 files. They share the histories, the model and the driver in `chat-reload.oracle-model.ts`.
 - `packages/ai/tests/chat-snapshot.oracle.test.ts`
 - `packages/ai-persistence/tests/subagent-reload.oracle.test.ts`
 
