@@ -211,6 +211,8 @@ Name the app in your task. The page that you type in is the front window, so the
 - "Open TextEdit and write a packing list for a weekend in Sarajevo. Leave it unsaved."
 - "In Chrome, fill Title and Description with a short bug report about a broken login. Do not submit."
 
+To let "me" choose your account in a picker, such as an assignee menu, add `self: 'you@example.com'` to `execution`. Use the exact label from the picker. Without it, the planner skips that picker and says so.
+
 A form with named fields is the fast case: one planner request, no screenshots. An app that draws its own controls, such as a spreadsheet grid, needs screenshots and several model calls.
 
 <!-- ::client-example library=ai framework=react slug=tandive -->

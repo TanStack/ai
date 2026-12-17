@@ -21,9 +21,23 @@ export type ComputerEnvironment = 'browser' | 'linux' | 'mac' | 'windows'
  * when it aborts, if the machine can. `keyUp` and `mouseUp` get no signal,
  * because they release what an aborted action held down.
  */
+/** A rectangle in driver coordinates. */
+export interface ScreenRegion {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface ComputerDriver {
   /** Start the native observer ahead of a task. Release it with close(). */
   warmup?: () => void
+  /**
+   * Screen areas that change on their own, such as the macOS menu bar clock.
+   * The screenshot guard accepts a change there, but then refuses any click,
+   * move or scroll into these areas until the next screenshot.
+   */
+  volatileRegions?: ReadonlyArray<ScreenRegion>
   /** Expose select_menu only for paths approved by the host. */
   allowMenu?: (path: ReadonlyArray<string>) => boolean
   /** Open a fresh foreground session for a plan or an accessibility observation. */

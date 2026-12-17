@@ -784,3 +784,21 @@ it('never gives a restricted prediction access to screen tools or a standard ove
   expect(session.perform).not.toHaveBeenCalled()
   await computer.close()
 })
+
+it('skips a "me" pick without a local account label and finishes the plan', async () => {
+  const { computer, planner, session } = draftDesktop()
+  planner.setResponses([
+    {
+      text: '["choose","Assignee","me"]\n["fill","Subject","Hello"]\n["done"]',
+    },
+  ])
+  const { text } = await computer.run({
+    task: 'Draft a greeting and set Assignee to me',
+    adapter: planner,
+  })
+  expect(text).toBe(
+    'Checked 1 action. Nothing submitted. Skipped Assignee: set execution.self to choose "me".',
+  )
+  expect(session.perform).toHaveBeenCalledOnce()
+  await computer.close()
+})

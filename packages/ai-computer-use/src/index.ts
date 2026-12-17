@@ -29,6 +29,7 @@ export type {
   ComputerDriverFactory,
   ComputerEnvironment,
   MouseButton,
+  ScreenRegion,
 } from './types'
 export { settleScreenshot, type AdaptiveScreenshotDelay } from './screenshot'
 export type { PredictiveExecution } from './predictive'

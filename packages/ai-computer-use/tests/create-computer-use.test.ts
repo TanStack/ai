@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CapabilityRegistry, EventType } from '@tanstack/ai'
 import { streamControlPlan } from '../src/control-plan'
@@ -2204,4 +2205,71 @@ describe('runPlan', () => {
     expect(result).toEqual({ status: 'unverified', completed: 2 })
     expect(calls).toEqual(['screenshot'])
   })
+})
+
+it('warms up a shared driver once when created', async () => {
+  const { driver } = createDriver()
+  driver.warmup = vi.fn()
+  const computer = createComputerUse({ driver })
+  expect(driver.warmup).toHaveBeenCalledOnce()
+  await computer.close()
+})
+
+/** A 100 x 100 RGB PNG with one changed pixel at each point. */
+function framePng(changed: Array<[number, number]> = []) {
+  const pixels = new Uint8Array(30000).fill(200)
+  for (const [x, y] of changed) pixels[(y * 100 + x) * 3] = 0
+  const rows: Array<number> = []
+  for (let y = 0; y < 100; y++)
+    rows.push(0, ...pixels.subarray(y * 300, (y + 1) * 300))
+  const chunk = (type: string, data: Uint8Array) => {
+    const out = Buffer.alloc(12 + data.length)
+    out.writeUInt32BE(data.length, 0)
+    out.write(type, 4, 'latin1')
+    out.set(data, 8)
+    return out
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(100, 0)
+  header.writeUInt32BE(100, 4)
+  header.set([8, 2, 0, 0, 0], 8)
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', header),
+      chunk('IDAT', deflateSync(Buffer.from(rows))),
+      chunk('IEND', new Uint8Array()),
+    ]),
+  )
+}
+
+it('lets a menu bar change pass the guard but refuses pointer input there', async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  driver.volatileRegions = [{ x: 0, y: 0, width: 100, height: 10 }]
+  const computer = setupWith(driver, { guardScreenshots: true })
+  const click = (x: number, y: number) => ({
+    action: { type: 'click', x, y, button: 'left' },
+  })
+  await computer.execute({ action: { type: 'screenshot' } })
+  // The clock changed. The page did not.
+  screen = framePng([[50, 5]])
+  await computer.execute(click(10, 20))
+  screen = framePng([[60, 5]])
+  await expect(computer.execute(click(50, 5))).rejects.toThrow(
+    'This part of the screen changed',
+  )
+  // A new turn: a target in the page changed.
+  await computer.execute({ action: { type: 'screenshot' } }, 'call_2', 'next')
+  screen = framePng([
+    [60, 5],
+    [50, 50],
+  ])
+  await expect(
+    computer.execute(click(10, 20), 'call_3', 'next'),
+  ).rejects.toThrow('fresh screenshot')
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  await computer.close()
 })

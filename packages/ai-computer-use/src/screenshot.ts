@@ -1,4 +1,5 @@
 import { sleep } from './actions'
+import type { ScreenRegion } from './types'
 
 export interface AdaptiveScreenshotDelay {
   /** The page must show the same frame this long before it goes to the model. */
@@ -18,6 +19,100 @@ interface SettleOptions extends AdaptiveScreenshotDelay {
 export function sameFrame(a: Uint8Array, b: Uint8Array) {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+/**
+ * Decode an 8-bit RGB or RGBA PNG without interlacing. Returns `undefined`
+ * for any other format.
+ */
+async function decodePng(png: Uint8Array) {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
+  if (png.length < 33 || view.getUint32(0) !== 0x89504e47) return
+  const width = view.getUint32(16)
+  const height = view.getUint32(20)
+  const [depth, color, , , interlace] = png.subarray(24, 29)
+  const channels = color === 2 ? 3 : color === 6 ? 4 : 0
+  if (depth !== 8 || !channels || interlace !== 0) return
+  const parts: Array<Uint8Array> = []
+  for (let at = 8; at + 8 <= png.length;) {
+    const length = view.getUint32(at)
+    const type = String.fromCharCode(...png.subarray(at + 4, at + 8))
+    if (type === 'IDAT') parts.push(png.subarray(at + 8, at + 8 + length))
+    if (type === 'IEND') break
+    at += 12 + length
+  }
+  const stream = new Blob(parts as Array<BlobPart>)
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate'))
+  const raw = new Uint8Array(await new Response(stream).arrayBuffer())
+  const stride = width * channels
+  if (raw.length < (stride + 1) * height) return
+  const out = new Uint8Array(stride * height)
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)]
+    const row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))
+    const at = y * stride
+    for (let x = 0; x < stride; x++) {
+      const left = x >= channels ? (out[at + x - channels] ?? 0) : 0
+      const up = y > 0 ? (out[at - stride + x] ?? 0) : 0
+      const corner =
+        y > 0 && x >= channels ? (out[at - stride + x - channels] ?? 0) : 0
+      let base = 0
+      if (filter === 1) base = left
+      else if (filter === 2) base = up
+      else if (filter === 3) base = (left + up) >> 1
+      else if (filter === 4) {
+        const p = left + up - corner
+        const pa = Math.abs(p - left)
+        const pb = Math.abs(p - up)
+        const pc = Math.abs(p - corner)
+        base = pa <= pb && pa <= pc ? left : pb <= pc ? up : corner
+      }
+      out[at + x] = ((row[x] ?? 0) + base) & 0xff
+    }
+  }
+  return { width, height, channels, pixels: out }
+}
+
+/**
+ * True when every changed pixel of two PNG frames lies in `regions`.
+ * `display` maps the regions from driver coordinates to image pixels.
+ */
+export async function changedOnlyIn(
+  a: Uint8Array,
+  b: Uint8Array,
+  regions: ReadonlyArray<ScreenRegion>,
+  display: { width: number; height: number },
+) {
+  const [x, y] = await Promise.all([decodePng(a), decodePng(b)]).catch(() => [
+    undefined,
+    undefined,
+  ])
+  if (!x || !y || x.width !== y.width || x.height !== y.height) return false
+  const sx = x.width / display.width
+  const sy = x.height / display.height
+  const inside = (px: number, py: number) =>
+    regions.some(
+      (r) =>
+        px >= r.x * sx &&
+        px < (r.x + r.width) * sx &&
+        py >= r.y * sy &&
+        py < (r.y + r.height) * sy,
+    )
+  for (let py = 0; py < x.height; py++) {
+    for (let px = 0; px < x.width; px++) {
+      const p = (py * x.width + px) * x.channels
+      const q = (py * y.width + px) * y.channels
+      if (
+        (x.pixels[p] !== y.pixels[q] ||
+          x.pixels[p + 1] !== y.pixels[q + 1] ||
+          x.pixels[p + 2] !== y.pixels[q + 2]) &&
+        !inside(px, py)
+      )
+        return false
+    }
+  }
   return true
 }
 

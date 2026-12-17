@@ -152,7 +152,7 @@ it.each(['win32', 'darwin'] as const)(
     vi.mocked(listWindowsApplications)
       .mockResolvedValueOnce([{ ...windows, frontmost: false }, windows])
       .mockResolvedValue([windows, windows])
-    const { openControls } = localComputer({ robot })
+    const { openControls } = localComputer({ robot, realtime: false })
     const session = openControls?.()
     await session?.observe()
     await session?.observe()
@@ -204,7 +204,24 @@ it('falls back to no controls when the native helper fails', async () => {
   vi.mocked(listMacApplications).mockRejectedValueOnce(
     new Error('swiftc not found'),
   )
-  const session = localComputer({ robot }).openControls?.()
+  const session = localComputer({ robot, realtime: false }).openControls?.()
   await expect(session?.observe()).resolves.toBeUndefined()
   expect(macControls).not.toHaveBeenCalled()
+})
+
+it('marks the macOS menu bar as a volatile region', () => {
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'darwin' } }),
+  )
+  expect(localComputer({ robot, realtime: false }).volatileRegions).toEqual([
+    { x: 0, y: 0, width: 800, height: 40 },
+  ])
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'linux' } }),
+  )
+  expect(
+    localComputer({ robot, realtime: false }).volatileRegions,
+  ).toBeUndefined()
 })

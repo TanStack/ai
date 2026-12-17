@@ -118,6 +118,8 @@ Four methods are optional:
 - `navigate(url)`: opens the URL. `computerUse.tools` then has the `navigate` tool. The tool accepts only `http:` and `https:` URLs.
 - `close()`: frees the machine. `createComputerUse` calls it only on a driver that a factory made.
 
+To mark screen areas that change on their own, such as a clock, set `volatileRegions` to rectangles in driver coordinates. With `guardScreenshots`, a change there still lets the action run. A click, move or scroll into such an area fails until the next screenshot.
+
 For example, to add `cursorPosition`, add this function to `app/my-driver.ts`. It narrows the JSON from your agent before it returns it:
 
 ```ts

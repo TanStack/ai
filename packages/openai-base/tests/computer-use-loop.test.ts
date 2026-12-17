@@ -261,7 +261,11 @@ describe('computer use loop', () => {
       {
         type: 'computer_call_output',
         call_id: 'call_cu',
-        output: { type: 'computer_screenshot' },
+        // The API refuses a call output without an image.
+        output: {
+          type: 'computer_screenshot',
+          image_url: expect.stringMatching(/^data:image\/png;base64,/),
+        },
       },
       failureMessage(
         'Computer call call_cu failed: A person did not allow the click.',

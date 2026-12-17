@@ -426,6 +426,17 @@ function fromCompactedItem(
  * TanStack AI uses `call_id` as the canonical tool-call ID and carries the
  * item ID here so stateless follow-up requests can replay both values.
  */
+/**
+ * A failed first computer call has no screenshot to send. The API needs an
+ * image in every call output, so it gets one blank pixel. The failure
+ * message after the outputs explains the call.
+ */
+const NO_SCREENSHOT: ResponseComputerToolCallOutputScreenshot = {
+  type: 'computer_screenshot',
+  image_url:
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+}
+
 export interface OpenAIResponsesToolCallMetadata extends ProviderExecutedToolMetadata {
   itemId?: string
   /**
@@ -3522,7 +3533,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
               screenshot: () => {
                 if (error !== undefined) {
                   failures.push(`Computer call ${owner.id} failed: ${error}`)
-                  return lastScreenshot ?? { type: 'computer_screenshot' }
+                  return lastScreenshot ?? NO_SCREENSHOT
                 }
                 lastScreenshot = this.screenshotOf(message.content)
                 return lastScreenshot

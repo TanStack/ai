@@ -340,9 +340,9 @@ On macOS and Windows, `localComputer()` keeps the desktop ready while the model 
 
 - The driver checks the foreground controls every 300 ms. Checks pause while a plan owns the window.
 - On macOS 14 or later, ScreenCaptureKit streams the screen. A screenshot waits until two frames match, so the model does not see an animation half done. Zoom still captures a region at full resolution.
-- After 10 seconds without a screenshot or a control read, both stop. macOS shows its recording indicator while the stream runs.
+- The control checks stop after 60 seconds without a control read or a screenshot. The stream stops after 10 seconds without a screenshot. macOS shows its recording indicator while the stream runs.
 
-Call `driver.warmup?.()` to start before the first request. Set `realtime: false` to capture each screenshot on demand.
+`createComputerUse` calls `driver.warmup?.()` when you create it, so the first command can use warm controls. Set `realtime: false` to capture each screenshot on demand.
 
 ```ts
 import { localComputer } from '@tanstack/ai-computer-local'

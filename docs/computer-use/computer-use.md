@@ -248,7 +248,7 @@ const computer = createComputerUse({
 
 Use `settleScreenshot(capture, options)` for the same timing outside chat. Pass the previous frame as `options.seen`. The result includes the `frame` and an `idle` flag for an unchanged screen.
 
-**With `guardScreenshots: true`, start with a full screenshot.** Before each mouse or keyboard call, the driver compares the live screen with the last full screenshot for that thread. If the frame is missing or different, the call fails. Ask the model to take another screenshot.
+**With `guardScreenshots: true`, start with a full screenshot.** Before each mouse or keyboard call, the driver compares the live screen with the last full screenshot for that thread. If the frame is missing or different, the call fails. Ask the model to take another screenshot. On macOS, `localComputer()` ignores a change in the menu bar, such as the clock, but refuses a click there until the next screenshot.
 
 The check runs once per provider call. An OpenAI batch counts as one call. This option disables screenshot batching across Anthropic calls. For checks on each action, use a [control plan](./action-resolver#stream-a-plan-to-native-controls).
 

@@ -57,8 +57,9 @@ export interface LocalComputerOptions {
   accessibility?: boolean | { readText?: boolean }
   /**
    * Keep controls and Mac frames warm while the model works. On by default.
-   * Both stop after 10 seconds without a screenshot or a control read, and
-   * start again on the next one. `close()` stops them at once.
+   * Control checks stop after 60 seconds without a control read or a
+   * screenshot. The macOS screen stream stops after 10 seconds without a
+   * screenshot. Both start again on the next one. `close()` stops them at once.
    */
   realtime?: boolean
   /** Authorize a full native menu path before invoking it. */
@@ -78,8 +79,29 @@ export interface LocalComputerOptions {
   robot?: RobotLike
 }
 
-/** Stop the warm stream and control checks after this long without use. */
-const IDLE_MS = 10_000
+/** The height of the macOS menu bar in points, with a margin. */
+const MENU_BAR_POINTS = 40
+
+/** Stop the control checks after this long without a read or a screenshot. */
+const CONTROLS_IDLE_MS = 60_000
+/** Stop the macOS screen stream after this long without a screenshot. */
+const FRAMES_IDLE_MS = 10_000
+
+/** Run `stop` once `touch` has not been called for `ms`. */
+function idleStop(ms: number, stop: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return {
+    touch() {
+      clearTimeout(timer)
+      timer = setTimeout(stop, ms)
+      timer.unref?.()
+    },
+    stop() {
+      clearTimeout(timer)
+      stop()
+    },
+  }
+}
 
 /** The largest default display. Bigger screenshots cost more tokens, and the providers scale them down anyway. */
 const MAX_DISPLAY = { width: 1280, height: 800 }
@@ -294,22 +316,17 @@ export function localComputer(options: LocalComputerOptions = {}) {
     realtime && useScreenCaptureKit
       ? macFrames(display.width, display.height)
       : undefined
-  // An idle stream keeps the macOS recording indicator on. Stop it with the
-  // control checks when nobody has looked at the screen for a while.
-  let idle: ReturnType<typeof setTimeout> | undefined
-  const stopWarm = () => {
-    clearTimeout(idle)
-    live?.close()
-    frames?.close()
-  }
-  const keepWarm = () => {
-    clearTimeout(idle)
-    idle = setTimeout(stopWarm, IDLE_MS)
-    idle.unref?.()
+  // Control checks are cheap, so they stay ready between commands. An idle
+  // stream keeps the macOS recording indicator on, so it stops sooner.
+  const warmControls = live && idleStop(CONTROLS_IDLE_MS, live.close)
+  const warmFrames = frames && idleStop(FRAMES_IDLE_MS, frames.close)
+  const startControls = () => {
+    warmControls?.touch()
+    live?.start()
   }
   const openControls = live
     ? () => {
-        keepWarm()
+        startControls()
         return live.open()
       }
     : automatic
@@ -328,28 +345,36 @@ export function localComputer(options: LocalComputerOptions = {}) {
   return {
     display,
     environment: currentEnvironment(),
+    // The menu bar clock and status icons change on their own. A notched
+    // MacBook has the tallest menu bar, at 37 points.
+    ...(process.platform === 'darwin' && {
+      volatileRegions: [
+        {
+          x: 0,
+          y: 0,
+          width: display.width,
+          height: Math.ceil((MENU_BAR_POINTS * display.height) / screen.height),
+        },
+      ],
+    }),
     ...(controls && { controls }),
     ...(openControls && { openControls }),
-    ...(live && {
-      warmup() {
-        keepWarm()
-        live.start()
-      },
-    }),
+    ...(live && { warmup: startControls }),
     ...(frames && { stopCapture: frames.close }),
     ...(options.browser && { browser: options.browser }),
     ...(live && allowMenu && { allowMenu }),
     ...((live || frames) && {
       async close() {
-        stopWarm()
+        warmControls?.stop()
+        warmFrames?.stop()
       },
     }),
     async screenshot({ signal }: { signal?: AbortSignal } = {}) {
       signal?.throwIfAborted()
       const capture = () =>
         toPng(robot.screen.capture(), display.width, display.height)
-      if (live || frames) keepWarm()
-      live?.start()
+      startControls()
+      warmFrames?.touch()
       if (frames)
         return stableFrame((s) => frames.capture(s), signal).catch(capture)
       return useScreenCaptureKit

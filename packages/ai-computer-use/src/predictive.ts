@@ -140,6 +140,8 @@ export async function executePrediction(
   if (!first) return
   let session = first
   const completed: Array<Step> = []
+  // Pickers where "me" had no local account label.
+  const skipped: Array<string> = []
   let pending = false
   const observe = async () => {
     signal?.throwIfAborted()
@@ -279,7 +281,7 @@ export async function executePrediction(
         'Use ["fill","Exact field label","text"] only for blank fields. Use ["choose","Property","Option"] for dropdowns, "me" for the current account.',
         'Use concise single-line text per field. No submission. End with ["done"] after ALL requested steps or ["stop"] if impossible. Maximum 12 steps.',
         !config.allow && !completed.length && model === config.planner
-          ? 'If the task needs other tools (navigation, mouse, keyboard, menus or screenshots), return only ["tools"] before doing anything. Never use it to bypass a refusal.'
+          ? 'Switching tabs or apps, filling fields and choosing options are all part of your plan. Only if the task also needs something else (opening a URL, clicking, typing outside a named field, menus or screenshots), return only ["tools"] before doing anything. Never use it to bypass a refusal.'
           : 'Do not use other tools.',
         'User task: ' + task,
         ...(completed.length
@@ -313,7 +315,12 @@ export async function executePrediction(
                 'Checked ' +
                 completed.length +
                 (completed.length === 1 ? ' action.' : ' actions.') +
-                ' Nothing submitted.'
+                ' Nothing submitted.' +
+                (skipped.length
+                  ? ' Skipped ' +
+                    skipped.join(', ') +
+                    ': set execution.self to choose "me".'
+                  : '')
               )
             break
           }
@@ -323,6 +330,15 @@ export async function executePrediction(
             ? config.allow(Object.freeze(step), task)
             : defaultAllowed(step, task)
           if (allowed !== true) return 'Action denied. Check the window.'
+          if (
+            step[0] === 'choose' &&
+            step[2].toLowerCase() === 'me' &&
+            !config.self
+          ) {
+            skipped.push(step[1])
+            next = await stream.next()
+            continue
+          }
           // Decode the next line while the native helper checks this step.
           const prediction = stream.next()
           prediction.catch(() => {})

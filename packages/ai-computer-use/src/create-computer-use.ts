@@ -19,7 +19,12 @@ import {
 } from './actions'
 import { accessibilityDefinition, useAccessibility } from './accessibility'
 import type { Observation } from './accessibility'
-import { checkDelay, sameFrame, settleScreenshot } from './screenshot'
+import {
+  changedOnlyIn,
+  checkDelay,
+  sameFrame,
+  settleScreenshot,
+} from './screenshot'
 import type { AdaptiveScreenshotDelay } from './screenshot'
 import { runControlPlan } from './control-plan'
 import { modelControlPlan } from './model-plan'
@@ -45,7 +50,11 @@ import type {
   ToolExecutionContext,
 } from '@tanstack/ai'
 import type { ComputerUseToolMetadata } from '@tanstack/ai/adapter-internals'
-import type { ComputerDriver, ComputerDriverFactory } from './types'
+import type {
+  ComputerDriver,
+  ComputerDriverFactory,
+  ScreenRegion,
+} from './types'
 import type { ControlPlan, ControlPlanResult } from './control-plan'
 import type { ActionResolver } from './resolve-action'
 
@@ -321,6 +330,32 @@ function onlyScreenshots(input: unknown) {
   )
 }
 
+/** Refuse pointer input into regions that changed since the last screenshot. */
+function avoiding(
+  driver: ComputerDriver,
+  regions: ReadonlyArray<ScreenRegion>,
+): ComputerDriver {
+  const check = (x: number, y: number) => {
+    if (
+      regions.some(
+        (r) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height,
+      )
+    )
+      throw new Error(
+        'This part of the screen changed. Take a fresh screenshot before acting.',
+      )
+  }
+  return {
+    ...driver,
+    click: (x, y, options) => (check(x, y), driver.click(x, y, options)),
+    move: (x, y, options) => (check(x, y), driver.move(x, y, options)),
+    scroll: (x, y, dx, dy, options) => (
+      check(x, y),
+      driver.scroll(x, y, dx, dy, options)
+    ),
+  }
+}
+
 function onlyObserves(input: unknown) {
   if (!isRecord(input)) return false
   if (typeof input.action === 'string')
@@ -517,6 +552,8 @@ export function openComputer(
     throw new RangeError('maxResolvedActions must be a positive integer.')
   }
   if (typeof screenshotDelay !== 'number') checkDelay(screenshotDelay)
+  // A shared machine can start its native controls before the first task.
+  if (!('create' in driver)) driver.warmup?.()
   const browser = !('create' in driver) ? driver.browser : undefined
   if (browser && browser.environment !== 'browser')
     throw new TypeError('The browser adapter must control a browser.')
@@ -704,17 +741,27 @@ export function openComputer(
           )
         }
         const signal = context?.abortSignal
-        const machine = withSignal(await machineOf(thread, signal), signal)
+        const raw = await machineOf(thread, signal)
+        let machine = withSignal(raw, signal)
         if (guardScreenshots && !onlyObserves(input)) {
-          if (
-            !thread.lastFrame ||
-            !sameFrame(thread.lastFrame, await machine.screenshot())
-          ) {
+          const seen = thread.lastFrame
+          const now = seen && (await machine.screenshot())
+          const regions = raw.volatileRegions ?? []
+          const same = !!seen && !!now && sameFrame(seen, now)
+          // A clock in the menu bar can change. A target the model saw cannot.
+          const outside =
+            !same &&
+            !!seen &&
+            !!now &&
+            regions.length > 0 &&
+            (await changedOnlyIn(seen, now, regions, raw.display))
+          if (!same && !outside) {
             thread.lastFrame = undefined
             throw new Error(
               'No matching screen. Take a fresh screenshot before acting.',
             )
           }
+          if (outside) machine = avoiding(machine, regions)
         }
         discardObservation(thread)
         const result = await runComputerAction(machine, input, signal)
