@@ -1541,4 +1541,275 @@ describe('chat() timeout option', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(keepAliveCloseCalls).toBe(0)
   })
+
+  it('propagates failing onFinish errors after caller abort on routed main and handoff main', async () => {
+    vi.useFakeTimers()
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Quick worker',
+      run: async () => 'worker output',
+    })
+
+    // 1. Router selects ['main']
+    const finishErr1 = new Error('routed main finish boom')
+    const controller1 = new AbortController()
+    const { adapter: mainAdapter1 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('main reply'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const mainRouteRun = collectChunks(
+      chat({
+        threadId: 'thread-routed-main-finish-err',
+        adapter: mainAdapter1,
+        messages: [{ role: 'user', content: 'hi' }],
+        abortController: controller1,
+        timeout: 60_000,
+        subagents: {
+          agents: [worker],
+          router: () => ['main'],
+        },
+        middleware: [
+          {
+            name: 'failing-finish',
+            onFinish: async () => {
+              controller1.abort(new Error('late caller abort'))
+              await Promise.resolve()
+              throw finishErr1
+            },
+          },
+        ],
+      }) as AsyncIterable<StreamChunk>,
+    )
+    await expect(mainRouteRun).rejects.toBe(finishErr1)
+
+    // 2. Handoff to main after child completes
+    const finishErr2 = new Error('handoff main finish boom')
+    const controller2 = new AbortController()
+    const { adapter: mainAdapter2 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('handoff reply'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const handoffRun = collectChunks(
+      chat({
+        threadId: 'thread-handoff-main-finish-err',
+        adapter: mainAdapter2,
+        messages: [{ role: 'user', content: 'hi' }],
+        abortController: controller2,
+        timeout: 60_000,
+        subagents: {
+          agents: [worker],
+          router: () => ['worker'],
+          strategy: 'handoff',
+        },
+        middleware: [
+          {
+            name: 'failing-finish',
+            onFinish: async () => {
+              controller2.abort(new Error('late caller abort'))
+              await Promise.resolve()
+              throw finishErr2
+            },
+          },
+        ],
+      }) as AsyncIterable<StreamChunk>,
+    )
+    await expect(handoffRun).rejects.toBe(finishErr2)
+  })
+
+  it('defers single close for late MCP prompt and resource operations and stops new reads after abort', async () => {
+    vi.useFakeTimers()
+    const { adapter } = createMockAdapter({ iterations: [] })
+
+    // 1. Late getPrompt + fallback source must not be called after abort
+    const latePrompt = deferred<{ messages: Array<any> }>()
+    let promptCloseCalls = 0
+    let promptConnected = false
+    let fallbackPromptCalled = false
+    const slowPromptSource: MCPToolSource = {
+      tools: async () => [],
+      getPrompt: async () => {
+        const res = await latePrompt.promise
+        promptConnected = true
+        return res
+      },
+      close: async () => {
+        promptCloseCalls++
+        if (promptConnected) promptConnected = false
+      },
+    }
+    let fallbackCloseCalls = 0
+    const fallbackPromptSource: MCPToolSource = {
+      tools: async () => [],
+      getPrompt: async () => {
+        fallbackPromptCalled = true
+        return { messages: [] }
+      },
+      close: async () => {
+        fallbackCloseCalls++
+      },
+    }
+
+    const promptRun = chat({
+      threadId: 'thread-mcp-late-prompt',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: {
+        clients: [slowPromptSource, fallbackPromptSource],
+        prompts: { name: 'summary' },
+      },
+      timeout: 40,
+    })
+    const promptAssert = expect(promptRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await promptAssert
+    // Settled sibling closed promptly; in-flight prompt source defers close
+    expect(fallbackCloseCalls).toBe(1)
+    expect(promptCloseCalls).toBe(0)
+
+    latePrompt.resolve({ messages: [] })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(promptConnected).toBe(false)
+    expect(promptCloseCalls).toBe(1)
+    expect(fallbackPromptCalled).toBe(false)
+
+    // 2. Late readResource + second URI must not start after abort
+    const lateRead = deferred<{
+      contents: Array<{ uri: string; text: string }>
+    }>()
+    let resourceCloseCalls = 0
+    let resourceConnected = false
+    const readUris: Array<string> = []
+    const slowResourceSource: MCPToolSource = {
+      tools: async () => [],
+      readResource: async (uri) => {
+        readUris.push(uri)
+        const res = await lateRead.promise
+        resourceConnected = true
+        return res
+      },
+      close: async () => {
+        resourceCloseCalls++
+        if (resourceConnected) resourceConnected = false
+      },
+    }
+
+    const resourceRun = chat({
+      threadId: 'thread-mcp-late-resource',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: {
+        clients: [slowResourceSource],
+        attachResources: { uris: ['file:///a.txt', 'file:///b.txt'] },
+      },
+      timeout: 40,
+    })
+    const resourceAssert = expect(resourceRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await resourceAssert
+    expect(resourceCloseCalls).toBe(0)
+
+    lateRead.resolve({
+      contents: [{ uri: 'file:///a.txt', text: 'hello' }],
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(resourceConnected).toBe(false)
+    expect(resourceCloseCalls).toBe(1)
+    expect(readUris).toEqual(['file:///a.txt'])
+
+    // 3. Auto-resource listing + delayed requestMeta must not start a read after abort
+    const lateList = deferred<Array<{ uri: string }>>()
+    let listCloseCalls = 0
+    let listConnected = false
+    let autoReadCalled = false
+    const autoListSource: MCPToolSource = {
+      tools: async () => [],
+      listResources: async () => {
+        const items = await lateList.promise
+        listConnected = true
+        return items
+      },
+      readResource: async () => {
+        autoReadCalled = true
+        return { contents: [] }
+      },
+      close: async () => {
+        listCloseCalls++
+        if (listConnected) listConnected = false
+      },
+    }
+    const autoRun = chat({
+      threadId: 'thread-mcp-late-autolist',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: {
+        clients: [autoListSource],
+        attachResources: { auto: true, max: 4 },
+      },
+      timeout: 40,
+    })
+    const autoAssert = expect(autoRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await autoAssert
+    expect(listCloseCalls).toBe(0)
+    lateList.resolve([{ uri: 'file:///auto.txt' }])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(listConnected).toBe(false)
+    expect(listCloseCalls).toBe(1)
+    expect(autoReadCalled).toBe(false)
+
+    // 4. Delayed requestMeta resolving after abort must not start readResource
+    const lateMeta = deferred<Record<string, unknown>>()
+    let metaReadCalled = false
+    const metaSource: MCPToolSource = {
+      tools: async () => [],
+      readResource: async () => {
+        metaReadCalled = true
+        return { contents: [] }
+      },
+      close: async () => {},
+    }
+    const metaRun = chat({
+      threadId: 'thread-mcp-late-meta',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: {
+        clients: [metaSource],
+        attachResources: { uris: ['file:///meta.txt'] },
+        requestMeta: () => lateMeta.promise,
+      },
+      timeout: 40,
+    })
+    const metaAssert = expect(metaRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await metaAssert
+    lateMeta.resolve({ traceId: 'late' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(metaReadCalled).toBe(false)
+  })
 })

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { chat, toServerSentEventsResponse } from '@tanstack/ai'
+import { chat, defineAgent, toServerSentEventsResponse } from '@tanstack/ai'
 import { createTextAdapter } from '@/lib/providers'
 import type { AbortInfo, ModelMessage } from '@tanstack/ai'
 import type { Provider } from '@/lib/types'
@@ -17,6 +17,7 @@ export const Route = createFileRoute('/api/chat-timeout')({
             | 'mcp-stalled'
             | 'mcp-close-stalled'
             | 'finish-error-overrun'
+            | 'routed-main-finish-error'
           timeout?: number
           aimockPort?: number
           testId?: string
@@ -28,7 +29,8 @@ export const Route = createFileRoute('/api/chat-timeout')({
           {
             role: 'user',
             content:
-              mode === 'finish-error-overrun'
+              mode === 'finish-error-overrun' ||
+              mode === 'routed-main-finish-error'
                 ? '[chat] recommend a guitar'
                 : '[abort-test] tell me a long story',
           },
@@ -54,6 +56,10 @@ export const Route = createFileRoute('/api/chat-timeout')({
         let errorCount = 0
         let finishCount = 0
 
+        const abortController =
+          mode === 'routed-main-finish-error'
+            ? new AbortController()
+            : undefined
         const observerMiddleware = [
           {
             name: 'timeout-observer',
@@ -71,6 +77,11 @@ export const Route = createFileRoute('/api/chat-timeout')({
                 )
                 throw new Error('onFinish failed after deadline')
               }
+              if (mode === 'routed-main-finish-error') {
+                abortController?.abort(new Error('late caller abort'))
+                await Promise.resolve()
+                throw new Error('routed main onFinish failed')
+              }
             },
           },
         ]
@@ -80,7 +91,8 @@ export const Route = createFileRoute('/api/chat-timeout')({
             mode === 'non-streaming' ||
             mode === 'mcp-stalled' ||
             mode === 'mcp-close-stalled' ||
-            mode === 'finish-error-overrun'
+            mode === 'finish-error-overrun' ||
+            mode === 'routed-main-finish-error'
           ) {
             await chat({
               adapter,
@@ -88,6 +100,21 @@ export const Route = createFileRoute('/api/chat-timeout')({
               messages,
               stream: false,
               timeout,
+              ...(abortController ? { abortController } : {}),
+              ...(mode === 'routed-main-finish-error'
+                ? {
+                    subagents: {
+                      agents: [
+                        defineAgent({
+                          name: 'worker',
+                          description: 'Unused worker',
+                          run: async () => 'worker',
+                        }),
+                      ],
+                      router: () => ['main'],
+                    },
+                  }
+                : {}),
               ...(mode === 'mcp-stalled' || mode === 'mcp-close-stalled'
                 ? {
                     mcp: {

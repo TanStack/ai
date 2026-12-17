@@ -7328,7 +7328,12 @@ async function applyMcpToTextOptions(
   }
 
   try {
-    const context = await race(mcpManager.resolveContext(signal))
+    const context = await race(
+      mcpManager.resolveContext(
+        signal,
+        raceAbort && signal ? { stopOnAbort: signal } : undefined,
+      ),
+    )
     if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
       ;(textOptions as { messages?: Array<any> }).messages =
         mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
@@ -7925,7 +7930,12 @@ async function* runRoutedSubagents(
     )
   } catch (error) {
     await subagentPersistence?.abort({ threadId, runId, error })
-    if (timeoutSignal !== undefined && abortSignal?.aborted && !isTimedOut()) {
+    if (
+      engineRef.current?.wasFinished() !== true &&
+      timeoutSignal !== undefined &&
+      abortSignal?.aborted &&
+      !isTimedOut()
+    ) {
       return
     }
     throw error
