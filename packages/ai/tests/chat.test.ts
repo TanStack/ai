@@ -26,7 +26,13 @@ import {
   asStoredReplay,
   isStoredReplayChunk,
 } from '../src/utilities/stored-replay'
-import type { ModelMessage, StreamChunk, Tool, UIMessage } from '../src/types'
+import type {
+  ModelMessage,
+  RunAgentResumeItem,
+  StreamChunk,
+  Tool,
+  UIMessage,
+} from '../src/types'
 import type {
   ChatMiddleware,
   ChatResumeToolState,
@@ -1614,6 +1620,78 @@ describe('chat()', () => {
             c.type === 'CUSTOM' && (c as any).name === 'approval-requested',
         ),
       ).toBe(false)
+    })
+
+    it('stores the result of an approved call after the results that came before it', async () => {
+      const fake = fakeText()
+      fake.setResponses([
+        {
+          toolCalls: [
+            { id: 'call_server', name: 'getWeather' },
+            { id: 'call_gate', name: 'dangerousTool' },
+          ],
+        },
+        { text: 'Done.' },
+      ])
+      const processor = new StreamProcessor()
+      processor.addUserMessage('Check, then delete', 'user-1')
+      let stored: Array<ModelMessage> = []
+      const request = async (options: {
+        runId: string
+        parentRunId?: string
+        resume?: Array<RunAgentResumeItem>
+      }) => {
+        const chunks = await collectChunks(
+          chat({
+            adapter: fake,
+            threadId: 'thread-1',
+            messages: processor.getMessages(),
+            tools: [
+              serverTool('getWeather', () => 'sunny'),
+              {
+                ...serverTool('dangerousTool', () => 'deleted'),
+                needsApproval: true,
+              },
+            ],
+            middleware: [
+              {
+                name: 'capture',
+                onFinish(ctx) {
+                  stored = [...ctx.messages]
+                },
+              },
+            ],
+            ...options,
+          }) as AsyncIterable<StreamChunk>,
+        )
+        for (const chunk of chunks) processor.processChunk(chunk)
+        processor.finalizeStream()
+        return chunks
+      }
+
+      await request({ runId: 'run-1' })
+      processor.addToolApprovalResponse('approval_call_gate', true)
+      const resumed = await request({
+        runId: 'run-2',
+        parentRunId: 'run-1',
+        resume: [
+          {
+            interruptId: 'approval_call_gate',
+            status: 'resolved',
+            payload: true,
+          },
+        ],
+      })
+
+      const results = resumed.flatMap((chunk) =>
+        chunk.type === EventType.TOOL_CALL_RESULT ? [chunk.toolCallId] : [],
+      )
+      expect(results).toEqual(['call_server', 'call_gate'])
+      expect(
+        stored.flatMap((message) =>
+          message.role === 'tool' ? [message.toolCallId] : [],
+        ),
+      ).toEqual(['call_server', 'call_gate'])
     })
 
     it('writes the denied result when the chat alone carries the denial', async () => {

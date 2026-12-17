@@ -2092,6 +2092,42 @@ describe('StreamProcessor', () => {
   // Tool results
   // ==========================================================================
   describe('tool results', () => {
+    it('keeps the approval answer on the result of an approved client tool', () => {
+      const processor = new StreamProcessor()
+      processor.setMessages([
+        {
+          id: 'a1',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'tool-call',
+              id: 'gate',
+              name: 'pickFile',
+              arguments: '{}',
+              state: 'approval-responded',
+              approval: {
+                id: 'approval_gate',
+                needsApproval: true,
+                approved: true,
+              },
+            },
+          ],
+        },
+      ])
+
+      processor.addToolResult('gate', 'notes.txt')
+
+      const result = processor
+        .getMessages()[0]
+        ?.parts.find((part) => part.type === 'tool-result')
+      expect(result?.metadata).toEqual({
+        tanstack: {
+          toolResultKind: 'text',
+          approval: { id: 'approval_gate', approved: true },
+        },
+      })
+    })
+
     it('should update tool-call part output field when TOOL_CALL_RESULT arrives', () => {
       const processor = new StreamProcessor()
       processor.prepareAssistantMessage()
@@ -4405,6 +4441,82 @@ describe('StreamProcessor', () => {
   })
 
   describe('MESSAGES_SNAPSHOT', () => {
+    const askedGate: UIMessage = {
+      id: 'a1',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-call',
+          id: 'gate',
+          name: 'deleteFile',
+          arguments: '{}',
+          state: 'approval-requested',
+          approval: { id: 'approval_gate', needsApproval: true },
+        },
+      ],
+    }
+    const snapshotOf = (messages: Array<unknown>) =>
+      ({
+        type: EventType.MESSAGES_SNAPSHOT,
+        messages,
+        timestamp: 0,
+      }) as StreamChunk
+
+    it('keeps an approved call that has not run as an approval, not an output', () => {
+      const processor = new StreamProcessor()
+      processor.processChunk(
+        snapshotOf([
+          {
+            id: 'a1',
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {
+                id: 'gate',
+                type: 'function',
+                function: { name: 'deleteFile', arguments: '{}' },
+              },
+            ],
+          },
+          {
+            id: 'reply',
+            role: 'tool',
+            toolCallId: 'gate',
+            content:
+              '{"approved":true,"pendingExecution":true,"message":"User approved this action"}',
+            metadata: { tanstack: { toolResultKind: 'approval' } },
+          },
+        ]),
+      )
+
+      const parts = processor.getMessages().flatMap((message) => message.parts)
+      expect(parts).toEqual([
+        expect.objectContaining({
+          type: 'tool-call',
+          id: 'gate',
+          state: 'approval-responded',
+          approval: {
+            id: 'approval_gate',
+            needsApproval: true,
+            approved: true,
+          },
+        }),
+      ])
+      expect(parts[0]).not.toHaveProperty('output')
+    })
+
+    it('does not report a change for a snapshot of the same chat', () => {
+      const onMessagesChange = vi.fn()
+      const processor = new StreamProcessor({ events: { onMessagesChange } })
+      processor.setMessages([askedGate])
+      onMessagesChange.mockClear()
+
+      processor.processChunk(snapshotOf([askedGate]))
+
+      expect(onMessagesChange).not.toHaveBeenCalled()
+      expect(processor.getMessages()).toEqual([askedGate])
+    })
+
     it('should hydrate messages and emit onMessagesChange', () => {
       const onMessagesChange = vi.fn()
       const processor = new StreamProcessor({

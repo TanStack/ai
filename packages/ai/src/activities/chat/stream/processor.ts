@@ -45,6 +45,7 @@ import {
 } from '../../../utilities/tool-call-arguments'
 import type { AdapterYieldChunk } from '../../../utilities/adapter-yield-chunk'
 import {
+  isApprovalReply,
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
@@ -246,6 +247,41 @@ interface ReasoningStart {
   seq: number
   /** Set when the start had no message: the message ids that existed then. */
   knownIds?: Set<string>
+}
+
+/**
+ * The approval flow's reply in a snapshot is not a tool output: the user
+ * approved a call that has not run yet (a client tool that waits on the
+ * client). The call stays approval-responded, as a reload shows it, and the
+ * reply's tool-result part goes. chat() writes a denied result in place of a
+ * denial reply, so its snapshots hold none.
+ */
+function withApprovalAnswers(messages: Array<UIMessage>): Array<UIMessage> {
+  const approved = new Set<string>()
+  for (const message of messages)
+    for (const part of message.parts)
+      if (part.type === 'tool-result' && isApprovalReply(part))
+        approved.add(part.toolCallId)
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.flatMap((part): Array<MessagePart> => {
+      if (part.type === 'tool-result')
+        return approved.has(part.toolCallId) ? [] : [part]
+      if (part.type !== 'tool-call' || !approved.has(part.id)) return [part]
+      const { output: _output, ...call } = part
+      return [
+        {
+          ...call,
+          state: 'approval-responded',
+          approval: {
+            id: `approval_${part.id}`,
+            needsApproval: true,
+            approved: true,
+          },
+        },
+      ]
+    }),
+  }))
 }
 
 export class StreamProcessor {
@@ -481,14 +517,16 @@ export class StreamProcessor {
    * Add a tool result (called by client after handling onToolCall)
    */
   addToolResult(toolCallId: string, output: any, error?: string): void {
-    // Find the message containing this tool call
-    const messageWithToolCall = this.messages.find((msg) =>
-      msg.parts.some(
-        (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
+    // Find the tool call and the message that holds it
+    const [found] = this.messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === 'tool-call' && part.id === toolCallId
+          ? [{ message, call: part }]
+          : [],
       ),
     )
 
-    if (!messageWithToolCall) {
+    if (!found) {
       const owner = this.childOwningToolCall((part) => part.id === toolCallId)
       if (owner !== undefined) {
         this.updateChild(owner, (child) =>
@@ -515,7 +553,10 @@ export class StreamProcessor {
     const content = normalizeToolResult(output)
     const toolResultState: ToolResultState = error ? 'error' : 'complete'
 
-    const textMark = textToolResultMark(output)
+    // A client tool that the user approved keeps the answer on its result,
+    // as chat() stores it for a server tool.
+    const { message: messageWithToolCall, call } = found
+    const answered = call.approval
     updatedMessages = updateToolResultPart(
       updatedMessages,
       messageWithToolCall.id,
@@ -524,7 +565,14 @@ export class StreamProcessor {
       toolResultState,
       error,
       undefined,
-      textMark && { tanstack: textMark },
+      {
+        tanstack: {
+          ...textToolResultMark(output),
+          ...(answered?.approved !== undefined && {
+            approval: { id: answered.id, approved: answered.approved },
+          }),
+        },
+      },
     )
 
     this.messages = updatedMessages
@@ -1972,19 +2020,23 @@ export class StreamProcessor {
     const normalized = this.mergeReasoningFanOut(
       top.map(aguiSnapshotMessageToUIMessage),
     )
-    const reconciled = this.reconcileSnapshotToolCalls(
-      normalized,
-      prevMessages,
+    const reconciled = withApprovalAnswers(
+      this.reconcileSnapshotToolCalls(normalized, prevMessages),
     ).map((msg) => {
       if (msg.metadata != null) return msg
       const prev = prevById.get(msg.id)
       if (prev?.metadata == null) return msg
       return { ...msg, metadata: prev.metadata }
     })
-    this.messages = this.mergeOmittedActivity(
+    const next = this.mergeOmittedActivity(
       prevMessages,
       this.attachSnapshotSubagents(reconciled, top, groups, prevMessages),
     )
+    // A snapshot that shows the chat as it is changes nothing.
+    this.messages =
+      JSON.stringify(next) === JSON.stringify(prevMessages)
+        ? prevMessages
+        : next
     if (duringRun) this.retainRunStateForSnapshot(this.messages)
     this.emitMessagesChange()
   }

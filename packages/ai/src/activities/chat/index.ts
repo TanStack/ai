@@ -4870,13 +4870,11 @@ class TextEngine<
       this.collectClientState().approvals,
       result.toolCallId,
     )
+    const approved =
+      typeof resolution === 'object' ? resolution.approved : resolution
     const id = `approval_${result.toolCallId}`
-    if (resolution !== undefined)
-      return {
-        id,
-        approved:
-          typeof resolution === 'object' ? resolution.approved : resolution,
-      }
+    if (approved !== undefined) return { id, approved }
+    // A cancelled approval has no answer.
     return this.resumeCancelledToolCallIds.has(result.toolCallId)
       ? { id }
       : undefined
@@ -4962,36 +4960,18 @@ class TextEngine<
           : resultChunk) as StreamChunk,
       )
 
-      // If a placeholder tool message exists for this toolCallId (created by
-      // uiMessageToModelMessages for an approval-responded part with no
-      // output yet), replace it with the real result. Otherwise the LLM sees
-      // both messages — and since the Anthropic adapter dedupes tool_result
-      // blocks by tool_use_id keeping the first match, the placeholder wins
-      // and the real result is dropped (see issue #532).
-      const placeholderIdx = this.messages.findIndex(
-        (m) =>
-          m.role === 'tool' &&
-          m.toolCallId === result.toolCallId &&
-          isApprovalReply(m),
-      )
+      // An earlier row of this call: the approval reply that
+      // uiMessageToModelMessages writes for an approval-responded part with
+      // no output yet, a denial, or a cut call's text. Only a denied result
+      // or `replaceExisting` (the cut calls of an answer at the output limit)
+      // keeps the old message's fields: an approval reply must not leak into
+      // the real result.
+      const isRowOfThisCall = (message: ModelMessage) =>
+        message.role === 'tool' && message.toolCallId === result.toolCallId
       const isDeniedResult = result.outcome === 'denied'
-      const existingToolResultIdx =
-        isDeniedResult || replaceExisting
-          ? this.messages.findIndex(
-              (message) =>
-                message.role === 'tool' &&
-                message.toolCallId === result.toolCallId,
-            )
-          : -1
-      const resultMessageIdx =
-        existingToolResultIdx >= 0 ? existingToolResultIdx : placeholderIdx
-
-      // Only a denied result or `replaceExisting` (the cut calls of an answer
-      // at the output limit) keeps the old message's fields. A replaced
-      // approval-reply placeholder must not leak into the real result.
       const existingToolMessage =
-        existingToolResultIdx >= 0
-          ? this.messages[existingToolResultIdx]
+        isDeniedResult || replaceExisting
+          ? this.messages.find(isRowOfThisCall)
           : undefined
       // Stored error uses the original result, so a text-marked JSON string
       // stays that string live and after reload. Adapter { error } JSON is
@@ -5032,25 +5012,14 @@ class TextEngine<
           ? withTanstackMetadata(replacementMessage, messageMetadata)
           : replacementMessage
 
-      if (resultMessageIdx >= 0) {
-        const replacedMessages = [
-          ...this.messages.slice(0, resultMessageIdx),
-          newToolMessage,
-          ...this.messages.slice(resultMessageIdx + 1),
-        ]
-        this.messages = isDeniedResult
-          ? replacedMessages.filter(
-              (message, index) =>
-                index === resultMessageIdx ||
-                !(
-                  message.role === 'tool' &&
-                  message.toolCallId === result.toolCallId
-                ),
-            )
-          : replacedMessages
-      } else {
-        this.messages = [...this.messages, newToolMessage]
-      }
+      // One row per answered call: the earlier rows give way to the result,
+      // which follows the results before it, as the live chat shows it. With
+      // both, the model sees two results, and the Anthropic adapter keeps the
+      // first (issue #532).
+      this.messages = [
+        ...this.messages.filter((message) => !isRowOfThisCall(message)),
+        newToolMessage,
+      ]
       this.middlewareCtx.messages = this.messages
     }
 
