@@ -1,9 +1,18 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build as viteBuild } from 'vite'
+import { build as viteBuild, loadConfigFromFile } from 'vite'
+import type { PluginOption } from 'vite'
 import { describe, expect, it } from 'vitest'
 import {
   loadBedrockRuntime as loadBedrockRuntimeBundle,
@@ -35,6 +44,22 @@ function collectChunkModules(
     }
   }
   return modules
+}
+
+function stripDtsPlugins(plugin: PluginOption): PluginOption {
+  if (Array.isArray(plugin)) {
+    return plugin.map(stripDtsPlugins)
+  }
+  if (
+    typeof plugin === 'object' &&
+    plugin !== null &&
+    'name' in plugin &&
+    typeof plugin.name === 'string' &&
+    plugin.name.includes('dts')
+  ) {
+    return false
+  }
+  return plugin
 }
 
 function hasPeerModule(modules: Array<string>, pkgName: string): boolean {
@@ -229,6 +254,82 @@ describe('AWS SDK bundling loaders (#929)', () => {
       })
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('resolves emitted #aws-sdk-loaders via package.json imports in Node with no aliases', async () => {
+    const tmpPkg = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), 'bedrock-published-imports-')),
+    )
+    const distDir = path.join(tmpPkg, 'dist')
+    try {
+      const loaded = await loadConfigFromFile(
+        { command: 'build', mode: 'production' },
+        path.join(pkgDir, 'vite.config.ts'),
+        pkgDir,
+      )
+      if (!loaded) {
+        throw new Error('Failed to load production vite.config.ts')
+      }
+      await viteBuild({
+        ...loaded.config,
+        configFile: false,
+        root: pkgDir,
+        logLevel: 'silent',
+        plugins: loaded.config.plugins?.map(stripDtsPlugins),
+        build: {
+          ...loaded.config.build,
+          outDir: distDir,
+        },
+      })
+      copyFileSync(
+        path.join(pkgDir, 'package.json'),
+        path.join(tmpPkg, 'package.json'),
+      )
+
+      const emittedImporters = [
+        path.join(distDir, 'esm/adapters/converse-text.js'),
+        path.join(distDir, 'esm/adapters/embedding.js'),
+        path.join(distDir, 'esm/utils/auth.js'),
+      ]
+      for (const file of emittedImporters) {
+        expect(statSync(file).isFile()).toBe(true)
+        expect(readFileSync(file, 'utf8')).toMatch(
+          /from\s+['"]#aws-sdk-loaders['"]/,
+        )
+      }
+
+      const resolveWithConditions = (conditions: Array<string>): string => {
+        const args = [
+          ...conditions.flatMap((c) => ['--conditions', c]),
+          '--input-type=module',
+          '-e',
+          `console.log(import.meta.resolve('#aws-sdk-loaders'))`,
+        ]
+        const resolvedUrl = execFileSync(process.execPath, args, {
+          cwd: tmpPkg,
+          encoding: 'utf8',
+        }).trim()
+        return fileURLToPath(resolvedUrl)
+      }
+
+      const defaultTarget = resolveWithConditions([])
+      const expectedDynamic = path.join(
+        distDir,
+        'esm/utils/aws-sdk-loaders.dynamic.js',
+      )
+      expect(defaultTarget).toBe(expectedDynamic)
+      expect(statSync(defaultTarget).isFile()).toBe(true)
+
+      const optInTarget = resolveWithConditions(['tanstack-bedrock-bundle-sdk'])
+      const expectedBundle = path.join(
+        distDir,
+        'esm/utils/aws-sdk-loaders.bundle.js',
+      )
+      expect(optInTarget).toBe(expectedBundle)
+      expect(statSync(optInTarget).isFile()).toBe(true)
+    } finally {
+      rmSync(tmpPkg, { recursive: true, force: true })
     }
   }, 30_000)
 })
