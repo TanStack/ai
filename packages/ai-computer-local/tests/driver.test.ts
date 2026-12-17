@@ -3,10 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localComputer } from '../src/index'
 import type { RobotLike } from '../src/index'
 
-// The driver reads the Windows taskbar with the native helper. Do not start it here.
+// The driver asks the native Windows helper for the taskbar and the focused
+// window. Do not start it here.
+const { focusOnDisplay } = vi.hoisted(() => ({
+  focusOnDisplay: vi.fn(async (): Promise<boolean | undefined> => undefined),
+}))
 vi.mock('../src/windows-control', async (original) => ({
   ...(await original<typeof import('../src/windows-control')>()),
   windowsTaskbar: async () => undefined,
+  windowsFocusOnDisplay: focusOnDisplay,
 }))
 
 type Size = { width: number; height: number }
@@ -101,6 +106,7 @@ function setPlatform(platform: NodeJS.Platform) {
 
 afterEach(() => {
   if (realPlatform) Object.defineProperty(process, 'platform', realPlatform)
+  focusOnDisplay.mockReset()
 })
 
 describe('localComputer display', () => {
@@ -343,6 +349,22 @@ describe('localComputer keyboard', () => {
     const { robot, calls } = fakeRobot()
     await localComputer({ robot }).type('hello world')
     expect(calls).toEqual(['typeString hello world'])
+  })
+
+  it('refuses text for a window on another Windows monitor but still presses keys', async () => {
+    setPlatform('win32')
+    focusOnDisplay.mockResolvedValue(false)
+    const { robot, calls } = fakeRobot()
+    const driver = localComputer({ robot, realtime: false })
+    await expect(driver.type('secret')).rejects.toThrow(
+      'The focused window is on another monitor. Click the target window first.',
+    )
+    await driver.press(['Meta'])
+    expect(calls).toEqual(['keyToggle command down', 'keyToggle command up'])
+
+    focusOnDisplay.mockResolvedValue(true)
+    await driver.type('calculator')
+    expect(calls.at(-1)).toBe('typeString calculator')
   })
 })
 

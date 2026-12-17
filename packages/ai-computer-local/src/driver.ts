@@ -11,6 +11,7 @@ import { toPng } from './png'
 import {
   listWindowsApplications,
   windowsControls,
+  windowsFocusOnDisplay,
   windowsTaskbar,
 } from './windows-control'
 import type { MacApplication } from './mac-control'
@@ -255,11 +256,26 @@ function automaticControls({
           const app = foreground(apps)
           return app && { pid: app.pid, hwnd: app.hwnd, readText }
         },
-        optional<WindowsApplication>(listWindowsApplications),
+        // The driver captures only the main display. A foreground window on
+        // another monitor gets no controls, so the planner uses the screen.
+        optional<WindowsApplication>(async (signal) =>
+          (await windowsFocusOnDisplay(signal)) === false
+            ? []
+            : listWindowsApplications(signal),
+        ),
         windowsControls,
       )
   }
   return undefined
+}
+
+/** Refuse text input that would go to a window the model cannot see. */
+async function checkFocus(signal?: AbortSignal) {
+  if (process.platform !== 'win32') return
+  if ((await windowsFocusOnDisplay(signal)) === false)
+    throw new Error(
+      'The focused window is on another monitor. Click the target window first.',
+    )
 }
 
 /** robotjs scrolls in pixels on macOS, in wheel clicks on Linux, and in 120 units for each wheel notch on Windows. */
@@ -455,7 +471,9 @@ export function localComputer(options: LocalComputerOptions = {}) {
         for (const name of pressed.reverse()) robot.keyToggle(name, 'up')
       }
     },
-    async type(text) {
+    async type(text: string, { signal }: { signal?: AbortSignal } = {}) {
+      // Keys stay allowed: shortcuts such as the Windows key are system-wide.
+      await checkFocus(signal)
       robot.typeString(text)
     },
     async cursorPosition() {

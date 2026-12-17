@@ -7,3 +7,5 @@
 `realtime` is now on by default. Control checks start when `createComputerUse` is created or on the first read, and stop after 60 seconds idle. The macOS screen stream starts on the first screenshot and stops after 10 seconds without one. A stream screenshot waits until two frames match. Set `realtime: false` to capture each screenshot on demand.
 
 On macOS, the menu bar is a volatile region, so a clock tick no longer fails the screenshot guard. On Windows, the driver reads the position and size of the taskbar and marks it as a volatile region.
+
+On Windows, the driver reads no controls when the foreground window is on another monitor. Then `type` also fails, until the model clicks a window on the main display. If the native helper does not compile or start, the driver logs one warning with the reason. The helper folder in the temp directory is removed when Node exits, or on the next start.

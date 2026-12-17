@@ -1,6 +1,13 @@
 /// <reference types="vite/client" />
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import source from './windows-control.cs?raw'
@@ -41,6 +48,62 @@ function validTarget({ pid, hwnd, url }: Target) {
 
 let helper: ReturnType<typeof compile> | undefined
 
+const FOLDER_PREFIX = 'tanstack-uia-'
+/** The file in a helper folder that holds the pid of the Node process that made it. */
+const OWNER_FILE = 'owner.pid'
+
+let warned = false
+
+/** Tell once why the driver has no Windows controls. */
+function warnUnavailable(reason: string) {
+  if (warned) return
+  warned = true
+  console.warn(
+    `@tanstack/ai-computer-local: the Windows control helper is not available, so the driver reads no controls. ${reason}`,
+  )
+}
+
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // EPERM: the process exists, but this user cannot signal it.
+    return error instanceof Error && 'code' in error && error.code === 'EPERM'
+  }
+}
+
+/** Remove the helper folders of Node processes that ended without cleanup. */
+function removeStaleFolders(root: string) {
+  let names: Array<string>
+  try {
+    names = readdirSync(root)
+  } catch {
+    return
+  }
+  for (const name of names) {
+    if (!name.startsWith(FOLDER_PREFIX)) continue
+    const dir = join(root, name)
+    try {
+      const owner = Number(readFileSync(join(dir, OWNER_FILE), 'utf8'))
+      if (positive(owner) && isRunning(owner)) continue
+    } catch {
+      // No owner file: an older version made it, or another process is
+      // making it now. Wait a minute before it counts as stale.
+      try {
+        if (Date.now() - statSync(dir).mtimeMs < 60_000) continue
+      } catch {
+        continue
+      }
+    }
+    // A helper that still runs locks its file, and then the removal fails.
+    // That folder is in use, so leave it.
+    try {
+      rmSync(dir, { recursive: true, force: true })
+    } catch {}
+  }
+}
+
 function compile() {
   const framework = join(
     process.env.SystemRoot ?? 'C:\\Windows',
@@ -48,19 +111,28 @@ function compile() {
     'Framework',
     'v4.0.30319',
   )
-  const dir = mkdtempSync(join(tmpdir(), 'tanstack-uia-'))
+  const root = tmpdir()
+  removeStaleFolders(root)
+  const dir = mkdtempSync(join(root, FOLDER_PREFIX))
   const binary = join(dir, 'controls.exe')
   const file = join(dir, 'controls.cs')
   const children = new Set<ReturnType<typeof spawn>>()
   function cleanup() {
     for (const child of children) child.kill()
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+    // A killed helper can lock its file for a moment. Then the folder stays,
+    // and the next start removes it.
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+    } catch {}
   }
   process.once('exit', cleanup)
   let compiler: ReturnType<typeof spawn> | undefined
+  let cancelled = false
   let waiters = 0
   const ready = new Promise<void>((resolve, reject) => {
+    writeFileSync(join(dir, OWNER_FILE), String(process.pid))
     writeFileSync(file, source)
+    let output = ''
     compiler = spawn(
       join(framework, 'csc.exe'),
       [
@@ -74,20 +146,42 @@ function compile() {
         '/out:' + binary,
         file,
       ],
-      { cwd: dir, windowsHide: true, stdio: 'ignore', timeout: 30000 },
+      {
+        cwd: dir,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 30000,
+      },
     )
     children.add(compiler)
+    // csc writes its errors to stdout.
+    compiler.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
+      if (output.length < 4096) output += chunk
+    })
     compiler.on('error', reject)
     compiler.once('close', (code) => {
       if (compiler) children.delete(compiler)
       compiler = undefined
-      if (code === 0) resolve()
-      else reject(new Error('The Windows control helper did not compile.'))
+      if (code === 0) return resolve()
+      const error = output
+        .split(/\r?\n/)
+        .find((line) => line.includes('error'))
+        ?.trim()
+        .slice(0, 300)
+      reject(
+        new Error(
+          `csc.exe exited with code ${code}.${error ? ' ' + error : ''}`,
+        ),
+      )
     })
-  }).catch((error) => {
+  }).catch((error: unknown) => {
     if (helper?.ready === ready) helper = undefined
     process.removeListener('exit', cleanup)
     cleanup()
+    if (!cancelled)
+      warnUnavailable(
+        `It did not compile: ${error instanceof Error ? error.message : String(error)}`,
+      )
     throw error
   })
   async function wait(stopped: Promise<void>) {
@@ -97,6 +191,7 @@ function compile() {
     } finally {
       if (--waiters === 0 && compiler) {
         if (helper?.ready === ready) helper = undefined
+        cancelled = true
         compiler.kill()
       }
     }
@@ -130,7 +225,10 @@ function channel() {
       children.delete(proc)
       close()
     })
-    proc.on('error', close)
+    proc.on('error', (error) => {
+      warnUnavailable(`It did not start: ${error.message}`)
+      close()
+    })
     proc.stdin.on('error', close)
     proc.stdout.on('error', close)
     proc.stdout.on('end', close)
@@ -224,6 +322,12 @@ function isApplication(row: unknown): row is WindowsApplication {
 export async function listWindowsApplications(signal?: AbortSignal) {
   const reply = await channel().request({ type: 'applications' }, signal)
   return Array.isArray(reply) && reply.every(isApplication) ? reply : []
+}
+
+/** Whether the focused window is on the main display, which the driver captures. `undefined` when the helper cannot tell. */
+export async function windowsFocusOnDisplay(signal?: AbortSignal) {
+  const reply = await channel().request({ type: 'focus' }, signal)
+  return typeof reply === 'boolean' ? reply : undefined
 }
 
 /** The taskbar of the main screen in `display` coordinates, or `undefined` when the helper cannot read it. Its clock and badges change on their own. */

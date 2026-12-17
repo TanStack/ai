@@ -4,6 +4,7 @@ import { listMacApplications, macControls } from '../src/mac-control'
 import {
   listWindowsApplications,
   windowsControls,
+  windowsFocusOnDisplay,
   windowsTaskbar,
 } from '../src/windows-control'
 import type { RobotLike } from '../src/driver'
@@ -17,6 +18,7 @@ vi.mock('../src/windows-control', () => ({
   listWindowsApplications: vi.fn(),
   windowsControls: vi.fn(),
   windowsTaskbar: vi.fn(async () => undefined),
+  windowsFocusOnDisplay: vi.fn(async () => undefined),
 }))
 
 const robot = {
@@ -209,6 +211,19 @@ it('falls back to no controls when the native helper fails', async () => {
   const session = localComputer({ robot, realtime: false }).openControls?.()
   await expect(session?.observe()).resolves.toBeUndefined()
   expect(macControls).not.toHaveBeenCalled()
+})
+
+it('reads no Windows controls when the foreground window is on another monitor', async () => {
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'win32' } }),
+  )
+  vi.mocked(windowsFocusOnDisplay).mockResolvedValueOnce(false)
+  vi.mocked(listWindowsApplications).mockResolvedValue([windows])
+  const session = localComputer({ robot, realtime: false }).openControls?.()
+  await expect(session?.observe()).resolves.toBeUndefined()
+  expect(listWindowsApplications).not.toHaveBeenCalled()
+  expect(windowsControls).not.toHaveBeenCalled()
 })
 
 it('marks the macOS menu bar as a volatile region', () => {

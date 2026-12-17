@@ -24,12 +24,16 @@ class WindowsControl
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern IntPtr FindWindow(string className, string title);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out NativeRect rect);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(
         IntPtr window, uint attribute, out uint value, int size);
 
     struct NativePoint { public int x, y; }
     struct NativeRect { public int left, top, right, bottom; }
     const uint GA_ROOT = 2;
+    const uint MONITOR_DEFAULTTOPRIMARY = 1;
+    const uint MONITOR_DEFAULTTONEAREST = 2;
     const uint DWMWA_CLOAKED = 14;
 
     class Request
@@ -92,6 +96,14 @@ class WindowsControl
         return results;
     }
 
+    // robotjs captures only the main display. Windows counts a window on the
+    // monitor that has most of its area.
+    static bool OnMainDisplay(IntPtr window)
+    {
+        return MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST)
+            == MonitorFromPoint(new NativePoint(), MONITOR_DEFAULTTOPRIMARY);
+    }
+
     // The taskbar of the main screen, scaled to a width x height display.
     static object Taskbar(int width, int height)
     {
@@ -142,7 +154,8 @@ class WindowsControl
         int pid;
         Require(scope.pid > 0 && scope.hwnd > 0 && hwnd == GetForegroundWindow()
             && GetAncestor(hwnd, GA_ROOT) == hwnd && Visible(hwnd)
-            && GetWindowThreadProcessId(hwnd, out pid) != 0 && pid == scope.pid);
+            && GetWindowThreadProcessId(hwnd, out pid) != 0 && pid == scope.pid
+            && OnMainDisplay(hwnd));
     }
 
     // Fetch metadata with each tree step. Never ask for names or values in bulk.
@@ -565,6 +578,13 @@ class WindowsControl
             {
                 failure = new object[0];
                 output.WriteLine(json.Serialize(Applications()));
+                return;
+            }
+
+            if (request.type == "focus")
+            {
+                IntPtr focused = GetForegroundWindow();
+                output.WriteLine(json.Serialize(focused == IntPtr.Zero || OnMainDisplay(focused)));
                 return;
             }
 

@@ -1,12 +1,14 @@
 import { EventEmitter } from 'node:events'
-import { existsSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   findWindowsControl,
   listWindowsApplications,
   windowsControls,
+  windowsFocusOnDisplay,
 } from '../src/windows-control'
 
 const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }))
@@ -322,4 +324,92 @@ it('never sends unsupported input to the helper', async () => {
   ).toBe(false)
   expect(helpers[0]?.requests).toHaveLength(2)
   expect(helpers[0]?.kill).toHaveBeenCalledOnce()
+})
+
+it('asks the helper whether the focused window is on the main display', async () => {
+  answer(false, 'yes')
+  expect(await windowsFocusOnDisplay()).toBe(false)
+  expect(await windowsFocusOnDisplay()).toBeUndefined()
+  expect(helpers.map((h) => h.requests)).toEqual([
+    [{ type: 'focus' }],
+    [{ type: 'focus' }],
+  ])
+})
+
+/** A copy of the module with no compiled helper and no warning yet. */
+async function freshModule() {
+  vi.resetModules()
+  return import('../src/windows-control')
+}
+
+it('removes the helper folders of ended processes before it compiles', async () => {
+  const stale = mkdtempSync(join(tmpdir(), 'tanstack-uia-'))
+  writeFileSync(join(stale, 'owner.pid'), '424242')
+  const live = mkdtempSync(join(tmpdir(), 'tanstack-uia-'))
+  writeFileSync(join(live, 'owner.pid'), '434343')
+  vi.stubGlobal(
+    'process',
+    Object.create(process, {
+      platform: { value: 'win32' },
+      once: { value: events.once.bind(events) },
+      removeListener: { value: events.removeListener.bind(events) },
+      kill: {
+        value: (pid: number) => {
+          if (pid === 434343) return true
+          throw Object.assign(new Error('no such process'), { code: 'ESRCH' })
+        },
+      },
+    }),
+  )
+  try {
+    const fresh = await freshModule()
+    answer([])
+    await fresh.listWindowsApplications()
+    expect(existsSync(stale)).toBe(false)
+    expect(existsSync(live)).toBe(true)
+  } finally {
+    rmSync(stale, { recursive: true, force: true })
+    rmSync(live, { recursive: true, force: true })
+  }
+})
+
+it('warns once with the compiler error and then reads no controls', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  // Each call compiles again after a failure. Both fail here.
+  const failing = () => {
+    const child = fakeProcess()
+    child.stdout.write(
+      'controls.cs(9,5): error CS0170: Use of unassigned field\r\n',
+    )
+    setTimeout(() => child.emit('close', 1), 10)
+    return child
+  }
+  spawn.mockImplementationOnce(failing).mockImplementationOnce(failing)
+  const fresh = await freshModule()
+  expect(await fresh.listWindowsApplications()).toEqual([])
+  expect(await fresh.listWindowsApplications()).toEqual([])
+  expect(warn).toHaveBeenCalledOnce()
+  expect(warn.mock.calls[0]?.[0]).toContain(
+    'It did not compile: csc.exe exited with code 1. controls.cs(9,5): error CS0170',
+  )
+  warn.mockRestore()
+})
+
+it('warns when the compiled helper does not start', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await freshModule()
+  spawn.mockImplementation((file: string) => {
+    const child = fakeProcess()
+    if (file.endsWith('csc.exe')) queueMicrotask(() => child.emit('close', 0))
+    else {
+      folders.add(dirname(file))
+      queueMicrotask(() => child.emit('error', new Error('blocked by policy')))
+    }
+    return child
+  })
+  expect(await fresh.listWindowsApplications()).toEqual([])
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining('It did not start: blocked by policy'),
+  )
+  warn.mockRestore()
 })
