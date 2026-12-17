@@ -1624,16 +1624,24 @@ export interface TextOptions<
    * AbortController for request cancellation.
    *
    * Allows you to cancel an in-progress request using an AbortController.
-   * Useful for implementing timeouts or user-initiated cancellations.
+   * Composed with {@link timeout} when both are provided; the first abort wins.
    *
    * @example
    * const abortController = new AbortController();
-   * setTimeout(() => abortController.abort(), 5000); // Cancel after 5 seconds
    * await chat({ ..., abortController });
    *
    * @see https://developer.mozilla.org/en-US/docs/Web/API/AbortController
    */
   abortController?: AbortController
+
+  /**
+   * Maximum total duration of one `chat()` invocation in milliseconds.
+   * No default — omit for unlimited wait.
+   * Composed with {@link abortController}; the first abort wins and keeps its
+   * reason. A timeout rejects with a `TimeoutError` and routes to middleware
+   * `onAbort` rather than `onError`.
+   */
+  timeout?: number
 
   /**
    * Internal logger threaded from the chat entry point. Adapter implementations

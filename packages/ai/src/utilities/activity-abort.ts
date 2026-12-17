@@ -82,9 +82,14 @@ export function toAbortError(reason: unknown): Error {
 export interface ActivityAbortControls {
   /** Effective signal, or `undefined` when neither timeout nor caller signal. */
   signal: AbortSignal | undefined
+  /** Timeout-only signal, present only when `timeout` was provided. */
+  timeoutSignal: AbortSignal | undefined
   /** Clear the timeout timer if one was set. Idempotent. */
   clear: () => void
 }
+
+/** Maximum delay Node.js `setTimeout` accepts without 32-bit signed overflow (~24.8 days). */
+const MAX_TIMEOUT_MS = 2_147_483_647
 
 /**
  * Compose an activity-level timeout with a caller AbortSignal.
@@ -110,15 +115,27 @@ export function createActivityAbortControls(options: {
     const controller = new AbortController()
     timeoutSignal = controller.signal
     const ms = options.timeout
-    timeoutId = setTimeout(() => {
-      controller.abort(createTimeoutReason(ms))
-    }, ms)
+    let remaining = ms
+    const schedule = () => {
+      const delay = Math.min(remaining, MAX_TIMEOUT_MS)
+      remaining -= delay
+      timeoutId = setTimeout(() => {
+        timeoutId = undefined
+        if (remaining > 0) {
+          schedule()
+        } else {
+          controller.abort(createTimeoutReason(ms))
+        }
+      }, delay)
+    }
+    schedule()
   }
 
   const combined = combineAbortSignals(options.abortSignal, timeoutSignal)
 
   return {
     signal: combined.signal,
+    timeoutSignal,
     clear: () => {
       if (timeoutId !== undefined) {
         clearTimeout(timeoutId)
@@ -185,6 +202,68 @@ export function raceWithAbort<T>(
       },
     )
   })
+}
+
+/**
+ * Yield items from `iterable`, racing each `next()` against `signal` so a
+ * stalled provider still unblocks on abort/timeout. Always invokes
+ * `iterator.return()` on early exit; when exiting because `signal` aborted
+ * while a `next()` call is still pending, triggers `iterator.return()` without
+ * awaiting it (a stalled generator queues `return()` behind its pending `next()`).
+ */
+export async function* raceAsyncIterableWithAbort<T>(
+  iterable: AsyncIterable<T>,
+  signal: AbortSignal | undefined,
+): AsyncIterable<T> {
+  if (!signal) {
+    yield* iterable
+    return
+  }
+
+  const iterator = iterable[Symbol.asyncIterator]()
+  let done = false
+  let pendingNext = false
+
+  try {
+    while (true) {
+      if (signal.aborted) {
+        throw toAbortError(signal.reason)
+      }
+      pendingNext = true
+      const nextPromise = iterator.next()
+      let result: IteratorResult<T>
+      try {
+        result = await raceWithAbort(nextPromise, signal)
+      } catch (error) {
+        if (!signal.aborted) {
+          pendingNext = false
+          done = true
+        }
+        throw error
+      }
+      pendingNext = false
+      if (result.done) {
+        done = true
+        return
+      }
+      yield result.value
+    }
+  } finally {
+    if (!done && typeof iterator.return === 'function') {
+      if (pendingNext || signal.aborted) {
+        try {
+          Promise.resolve(iterator.return()).then(
+            () => undefined,
+            () => undefined,
+          )
+        } catch {
+          // Ignore synchronous cleanup errors while unwinding an abort.
+        }
+      } else {
+        await raceWithAbort(Promise.resolve(iterator.return()), signal)
+      }
+    }
+  }
 }
 
 /**

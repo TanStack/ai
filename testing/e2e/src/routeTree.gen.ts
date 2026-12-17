@@ -101,6 +101,7 @@ import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiChatCallerAbortRouteImport } from './routes/api.chat-caller-abort'
 import { Route as ApiChatCompletionsIncompleteStreamRouteImport } from './routes/api.chat-completions-incomplete-stream'
 import { Route as ApiChatConsumerStopRouteImport } from './routes/api.chat-consumer-stop'
+import { Route as ApiChatTimeoutRouteImport } from './routes/api.chat-timeout'
 import { Route as ApiClientToolAnswerRollbackRouteImport } from './routes/api.client-tool-answer-rollback'
 import { Route as ApiClientToolResumeStoreRouteImport } from './routes/api.client-tool-resume-store'
 import { Route as ApiCloudflareBindingHeadersWireRouteImport } from './routes/api.cloudflare-binding-headers-wire'
@@ -773,6 +774,11 @@ const ApiChatCompletionsIncompleteStreamRoute =
 const ApiChatConsumerStopRoute = ApiChatConsumerStopRouteImport.update({
   id: '/api/chat-consumer-stop',
   path: '/api/chat-consumer-stop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiChatTimeoutRoute = ApiChatTimeoutRouteImport.update({
+  id: '/api/chat-timeout',
+  path: '/api/chat-timeout',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiClientToolAnswerRollbackRoute =
@@ -1886,6 +1892,7 @@ export interface FileRoutesByFullPath {
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
+  '/api/chat-timeout': typeof ApiChatTimeoutRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
@@ -2171,6 +2178,7 @@ export interface FileRoutesByTo {
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
+  '/api/chat-timeout': typeof ApiChatTimeoutRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
@@ -2457,6 +2465,7 @@ export interface FileRoutesById {
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
+  '/api/chat-timeout': typeof ApiChatTimeoutRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
@@ -2744,6 +2753,7 @@ export interface FileRouteTypes {
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
     | '/api/chat-consumer-stop'
+    | '/api/chat-timeout'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
@@ -3029,6 +3039,7 @@ export interface FileRouteTypes {
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
     | '/api/chat-consumer-stop'
+    | '/api/chat-timeout'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
@@ -3314,6 +3325,7 @@ export interface FileRouteTypes {
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
     | '/api/chat-consumer-stop'
+    | '/api/chat-timeout'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
     | '/api/cloudflare-binding-headers-wire'
@@ -3600,6 +3612,7 @@ export interface RootRouteChildren {
   ApiChatCallerAbortRoute: typeof ApiChatCallerAbortRoute
   ApiChatCompletionsIncompleteStreamRoute: typeof ApiChatCompletionsIncompleteStreamRoute
   ApiChatConsumerStopRoute: typeof ApiChatConsumerStopRoute
+  ApiChatTimeoutRoute: typeof ApiChatTimeoutRoute
   ApiClientToolAnswerRollbackRoute: typeof ApiClientToolAnswerRollbackRoute
   ApiClientToolResumeStoreRoute: typeof ApiClientToolResumeStoreRoute
   ApiCloudflareBindingHeadersWireRoute: typeof ApiCloudflareBindingHeadersWireRoute
@@ -4433,6 +4446,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat-consumer-stop'
       fullPath: '/api/chat-consumer-stop'
       preLoaderRoute: typeof ApiChatConsumerStopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat-timeout': {
+      id: '/api/chat-timeout'
+      path: '/api/chat-timeout'
+      fullPath: '/api/chat-timeout'
+      preLoaderRoute: typeof ApiChatTimeoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/client-tool-answer-rollback': {
@@ -5933,6 +5953,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatCompletionsIncompleteStreamRoute:
     ApiChatCompletionsIncompleteStreamRoute,
   ApiChatConsumerStopRoute: ApiChatConsumerStopRoute,
+  ApiChatTimeoutRoute: ApiChatTimeoutRoute,
   ApiClientToolAnswerRollbackRoute: ApiClientToolAnswerRollbackRoute,
   ApiClientToolResumeStoreRoute: ApiClientToolResumeStoreRoute,
   ApiCloudflareBindingHeadersWireRoute: ApiCloudflareBindingHeadersWireRoute,

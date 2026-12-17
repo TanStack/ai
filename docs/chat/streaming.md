@@ -142,6 +142,41 @@ After `stop()`:
 - Pending client-tool work for that turn does not continue.
 - A later `addToolResult()` for that turn has no effect.
 
+### Set a timeout
+
+Pass `timeout` in milliseconds to set a total deadline that signals cancellation for one `chat()` call. There is no default timeout.
+
+```typescript
+import { chat } from "@tanstack/ai";
+import { openaiText } from "@tanstack/ai-openai";
+
+const abortController = new AbortController();
+
+try {
+  const result = await chat({
+    adapter: openaiText("gpt-6.3-astra"),
+    messages: [{ role: "user", content: "Summarize this report." }],
+    threadId: "thread-1",
+    stream: false,
+    timeout: 30_000,
+    abortController,
+  });
+  console.log(result.text);
+} catch (error) {
+  if (error instanceof Error && error.name === "TimeoutError") {
+    // Fall back to another model or retry.
+  }
+  throw error;
+}
+```
+
+- `timeout` composes with `abortController`. The first abort wins and keeps its reason.
+- A timeout rejects with a `TimeoutError`, even when an adapter ignores the signal.
+- Middleware gets `onAbort` once with `timedOut: true`. When a deadline expires on an active run, durable sandbox and persistence middleware end the run. Already-interrupted runs keep their workspace and pending continuation.
+- The timer clears when the run settles.
+- If the deadline expires during a successful `onFinish` hook, `chat()` returns the result. If `onFinish` throws, `chat()` throws that error. Once `onError` begins, later cancellation does not replace the selected failure.
+- Custom tools, middleware hooks, or deferred side effects that ignore `abortSignal` can delay settlement until they return. A managed MCP source that ignores cancellation can delay its own `close()` until its in-flight MCP setup or `onDiscoveryError` callback settles.
+
 ## Where to go next
 
 - **The user sends while a reply streams.** By default, the message waits in `queue`. See [Message Queue](./queueing).
