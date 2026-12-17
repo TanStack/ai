@@ -451,7 +451,7 @@
           "label": "Tool Approval Flow",
           "to": "tools/tool-approval",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Provider Tools",
@@ -923,7 +923,7 @@
           "label": "Chat Persistence: Advanced",
           "to": "persistence/chat-persistence-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Client Persistence",
@@ -2361,7 +2361,7 @@
           "label": "Event metadata",
           "to": "protocol/metadata",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Custom Events Reference",
