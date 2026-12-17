@@ -75,6 +75,8 @@ export default defineWorkflow('pr', {
   .job('oracles', {
     image: 'browser',
     timeoutMinutes: 180,
+    // The gap check holds every oracle test in memory: the default size ran out of memory.
+    size: 'xlarge',
     checkout: { depth: 0 },
     env: { NX_NO_CLOUD: 'true' },
     egress: [

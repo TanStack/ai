@@ -11,6 +11,8 @@ export default defineWorkflow('oracles-sweep', {
   // postinstall of testing/e2e, which then downloads nothing.
   image: 'browser',
   timeoutMinutes: 360,
+  // The gap check holds every oracle test in memory: the default size ran out of memory.
+  size: 'xlarge',
   env: { NX_NO_CLOUD: 'true' },
   egress: [
     'registry.npmjs.org',
