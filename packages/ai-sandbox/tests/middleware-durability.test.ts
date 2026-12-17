@@ -954,4 +954,23 @@ describe('withSandbox detach — the persistence-side effect', () => {
     // And the verdict core reads to decide whether to close the delivery log.
     expect(ctx.getOptional(RunDetachedCapability)).toBe(true)
   })
+
+  it('destroys instead of detaching when onAbort reports timedOut: true (cancelRequested: false)', async () => {
+    const runs = await seededRuns('timeout-destroy')
+    const h = await harness(
+      { adapter: adapterFor('timeout-destroy') },
+      { runs, runId: 'timeout-destroy' },
+    )
+
+    await h.abort({
+      reason: 'Activity timed out after 50ms',
+      cancelRequested: false,
+      timedOut: true,
+    })
+
+    expect(h.destroys()).toBe(1)
+    expect(h.ctx.getOptional(RunDetachedCapability)).toBeUndefined()
+    const record = await runs.get('timeout-destroy')
+    expect(record?.detachedSince).toBeUndefined()
+  })
 })

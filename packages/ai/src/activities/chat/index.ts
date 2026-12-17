@@ -94,6 +94,7 @@ import type {
   SubagentsBag,
 } from './agents/spawn'
 import { SUBAGENT_PLAN_KEY, readSubagentTurn } from './agents/turn'
+import { PARENT_TIMEOUT_SIGNAL } from './agents/bound'
 import {
   MiddlewareAbortError,
   ToolCallManager,
@@ -122,7 +123,6 @@ import { isCancelRequestedReason } from './cancel'
 import {
   combineAbortSignals,
   createActivityAbortControls,
-  isActivityAbortError,
   raceAsyncIterableWithAbort,
   raceWithAbort,
   toAbortError,
@@ -1838,11 +1838,13 @@ class TextEngine<
 
       // A run stopped before it started runs no pending tools and raises no
       // interrupt. The `finally` below reports it through `onAbort`.
+      this.throwIfTimedOut()
       if (this.isCancelled()) return
 
       const hasResumedTools = this.getPendingToolCallsFromMessages().length > 0
       const pendingPhase = yield* this.checkForPendingToolCalls()
       if (pendingPhase === 'stop' || pendingPhase === 'wait') {
+        this.throwIfTimedOut()
         yield* this.runTerminalHook()
         return
       }
@@ -1883,6 +1885,7 @@ class TextEngine<
       if (!skipAgentLoop && !isStoppedAfterResume) {
         do {
           if (this.earlyTermination) break
+          this.throwIfTimedOut()
           if (this.isCancelled()) return
 
           this.logger.agentLoop(`iteration=${this.middlewareCtx.iteration}`, {
@@ -2005,9 +2008,7 @@ class TextEngine<
       // Structured-output finalization stays paused until the caller submits
       // the result in a new invocation, but middleware must still observe one
       // terminal hook for the current invocation.
-      if (this.isTimedOut()) {
-        throw toAbortError(this.effectiveSignal?.reason)
-      }
+      this.throwIfTimedOut()
       yield* this.runTerminalHook()
     } catch (error: unknown) {
       if (
@@ -2060,16 +2061,17 @@ class TextEngine<
           )
         } else if (
           this.isTimedOut() ||
-          (this.timeoutSignal !== undefined &&
-            isActivityAbortError(error, this.effectiveSignal))
+          (this.timeoutSignal !== undefined && this.isAborted())
         ) {
           // Opted-in timeout (or caller abort winning a timeout-raced call) —
-          // call onAbort, not onError.
+          // call onAbort, not onError. Live-signal provider TimeoutError /
+          // AbortError falls through to onError and propagates.
           const reason = this.resolveAbortReason()
           const onAbort = this.middlewareRunner.runOnAbort(this.middlewareCtx, {
             reason,
             duration: Date.now() - this.streamStartTime,
             cancelRequested: isCancelRequestedReason(reason),
+            ...(this.isTimedOut() ? { timedOut: true } : {}),
           })
           if (this.consumerStopped) {
             const hook = this.runWhileYielding(onAbort)
@@ -2101,10 +2103,7 @@ class TextEngine<
         // stop gracefully
       } else if (this.isTimedOut()) {
         throw toAbortError(this.timeoutSignal?.reason)
-      } else if (
-        this.timeoutSignal !== undefined &&
-        isActivityAbortError(error, this.effectiveSignal)
-      ) {
+      } else if (this.timeoutSignal !== undefined && this.isAborted()) {
         // Caller abort won over opted-in timeout; stop stream cleanly.
       } else {
         throw error
@@ -2118,6 +2117,7 @@ class TextEngine<
           reason,
           duration: Date.now() - this.streamStartTime,
           cancelRequested: isCancelRequestedReason(reason),
+          ...(this.isTimedOut() ? { timedOut: true } : {}),
         })
         if (this.consumerStopped) {
           // This `finally` runs inside `return()`. A yield here would leave
@@ -5271,6 +5271,12 @@ class TextEngine<
     )
   }
 
+  private throwIfTimedOut(): void {
+    if (this.isTimedOut()) {
+      throw toAbortError(this.timeoutSignal?.reason)
+    }
+  }
+
   /**
    * The reason to report on `AbortInfo` for a cancelled run.
    *
@@ -7263,8 +7269,7 @@ async function applyMcpToTextOptions(
   signal: AbortSignal | undefined,
   raceAbort = false,
 ): Promise<void> {
-  const race = <T>(p: Promise<T>) =>
-    raceAbort ? raceWithAbort(p, signal) : p
+  const race = <T>(p: Promise<T>) => (raceAbort ? raceWithAbort(p, signal) : p)
   let mcpTools
   try {
     mcpTools = await race(mcpManager.discover(signal))
@@ -7347,14 +7352,48 @@ async function* runChatEngine(
   }
 }
 
+function readParentTimeoutSignal(options: object): AbortSignal | undefined {
+  return (options as { [PARENT_TIMEOUT_SIGNAL]?: AbortSignal })[
+    PARENT_TIMEOUT_SIGNAL
+  ]
+}
+
+/**
+ * Compose caller `abortController`, own `timeout`, and any inherited parent
+ * subagent timeout signal (without starting a new timer for children).
+ */
+function createChatAbortControls(options: {
+  abortController?: AbortController
+  timeout?: number
+}) {
+  const own = createActivityAbortControls({
+    abortSignal: options.abortController?.signal,
+    timeout: options.timeout,
+  })
+  const parentTimeoutSignal = readParentTimeoutSignal(options)
+  if (!parentTimeoutSignal) return own
+
+  const combinedTimeout = combineAbortSignals(
+    own.timeoutSignal,
+    parentTimeoutSignal,
+  )
+  const combinedSignal = combineAbortSignals(own.signal, parentTimeoutSignal)
+  return {
+    signal: combinedSignal.signal,
+    timeoutSignal: combinedTimeout.signal,
+    clear: () => {
+      combinedTimeout.dispose()
+      combinedSignal.dispose()
+      own.clear()
+    },
+  }
+}
+
 async function* streamTextChunks(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
 ): AsyncIterable<StreamChunk> {
-  const abortControls = createActivityAbortControls({
-    abortSignal: options.abortController?.signal,
-    timeout: options.timeout,
-  })
+  const abortControls = createChatAbortControls(options)
   try {
     yield* streamTextChunksWithSignal(
       options,
@@ -7390,6 +7429,7 @@ async function* streamTextChunksWithSignal(
         : {}),
       promptCache:
         options.subagents.binding?.promptCache ?? options.promptCache.retention,
+      ...(timeoutSignal ? { [PARENT_TIMEOUT_SIGNAL]: timeoutSignal } : {}),
     },
   }
   const agents = bag?.agents ?? []
@@ -7667,7 +7707,7 @@ async function* runRoutedSubagents(
       }
       const stepChunks: Array<StreamChunk> = []
       if (entries.length > 0) {
-        for await (const chunk of spawnNamedAgents(
+        const spawned = spawnNamedAgents(
           entries,
           { ...bag, order: step.order ?? bag.order },
           {
@@ -7683,7 +7723,10 @@ async function* runRoutedSubagents(
             }),
           },
           sink,
-        )) {
+        )
+        for await (const chunk of timeoutSignal
+          ? raceAsyncIterableWithAbort(spawned, abortSignal)
+          : spawned) {
           const tagged = withPlan(chunk, plan)
           stepChunks.push(tagged)
           await subagentPersistence?.chunk({ threadId, runId, chunk: tagged })
@@ -7985,7 +8028,7 @@ function readRoutedSubagentPersistence(
  * Runs the full agentic loop (if tools are provided) but returns the joined
  * text plus every chunk the run produced.
  */
-function runNonStreamingText(
+async function runNonStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, false>,
 ) {
   const stream = runStreamingText({
@@ -7993,7 +8036,15 @@ function runNonStreamingText(
     stream: true,
   })
 
-  return streamToText(stream)
+  const result = await streamToText(stream)
+  if (
+    (options.timeout !== undefined ||
+      readParentTimeoutSignal(options) !== undefined) &&
+    options.abortController?.signal.aborted
+  ) {
+    throw toAbortError(options.abortController.signal.reason)
+  }
+  return result
 }
 
 /**
@@ -8087,10 +8138,7 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
   const source =
     adapter.combinedStructuredOutputSource?.(options.modelOptions) ?? 'text'
 
-  const abortControls = createActivityAbortControls({
-    abortSignal: options.abortController?.signal,
-    timeout: options.timeout,
-  })
+  const abortControls = createChatAbortControls(options)
   const mcpManager = MCPManager.from(mcp)
   try {
     await applyMcpToTextOptions(
@@ -8231,7 +8279,7 @@ async function* fallbackStructuredOutputStream(
       ? raceWithAbort(adapter.structuredOutput(options), raceSignal)
       : adapter.structuredOutput(options))
   } catch (error) {
-    if (raceSignal && isActivityAbortError(error, raceSignal)) {
+    if (raceSignal?.aborted) {
       throw error
     }
     onAdapterError?.(error)
@@ -8463,10 +8511,7 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     ? (data: unknown): unknown => parseWithStandardSchema(outputSchema, data)
     : undefined
 
-  const abortControls = createActivityAbortControls({
-    abortSignal: options.abortController?.signal,
-    timeout: options.timeout,
-  })
+  const abortControls = createChatAbortControls(options)
   const mcpManager = MCPManager.from(mcp)
   try {
     await applyMcpToTextOptions(

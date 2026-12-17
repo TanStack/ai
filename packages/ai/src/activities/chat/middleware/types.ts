@@ -714,6 +714,14 @@ export interface AbortInfo {
    * host reads `RunRecord.cancelRequested` in addition to this flag.
    */
   cancelRequested?: boolean
+  /**
+   * True when the abort came from an opted-in `chat({ timeout })` deadline
+   * (or an inherited parent `chat({ timeout })` deadline). Distinct from
+   * {@link cancelRequested}: a timeout is not an explicit user cancel, so
+   * `cancelRequested` stays `false`, while durable middleware (sandbox and
+   * persistence) treats it as terminal rather than a viewer detach.
+   */
+  timedOut?: boolean
 }
 
 /**

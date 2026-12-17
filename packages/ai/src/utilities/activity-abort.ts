@@ -246,7 +246,7 @@ export async function* raceAsyncIterableWithAbort<T>(
           // Ignore synchronous cleanup errors while unwinding an abort.
         }
       } else {
-        await iterator.return()
+        await raceWithAbort(Promise.resolve(iterator.return()), signal)
       }
     }
   }

@@ -3195,8 +3195,14 @@ export function withPersistence<TStores extends ChatTranscriptStores>(
         const cancelled =
           info.cancelRequested === true ||
           (runs !== undefined && (await wasCancelRequested(runs, ctx.runId)))
+        // A chat({ timeout }) deadline terminalizes a running detachable run
+        // to match durable delivery closing its log, while leaving an already-
+        // interrupted run paused (only an explicit cancel clears pending
+        // interrupts).
         terminal =
-          cancelled || (!detachableRun(ctx) && state?.interrupted !== true)
+          cancelled ||
+          ((info.timedOut === true || !detachableRun(ctx)) &&
+            state?.interrupted !== true)
         if (terminal) {
           if (cancelled && wantsInterrupts && persistence.stores.interrupts) {
             // Explicit cancel ends the run for good: cancel any pending

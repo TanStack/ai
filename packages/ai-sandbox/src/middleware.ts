@@ -1376,9 +1376,13 @@ export function withSandbox<TOffset extends string = string>(
           info.cancelRequested === true,
         )
 
+        // A chat({ timeout }) deadline ends the run terminally (the durable
+        // delivery log closes with RUN_ERROR), so destroy the sandbox rather
+        // than detaching it while keeping `cancelRequested` false.
         if (
           durability !== undefined &&
           !cancelled &&
+          info.timedOut !== true &&
           durability.detachOnDisconnect
         ) {
           // DETACH on the teardown path. Reached when the run is aborted for a

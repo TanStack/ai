@@ -153,6 +153,57 @@ describe('chat onAbort status', () => {
     expect(run?.finishedAt).toBeUndefined()
   })
 
+  it('writes aborted when a detachable run times out (timedOut: true, cancelRequested: false)', async () => {
+    const persistence = memoryPersistence()
+    const runId = 'detach-timeout'
+    const adapter = {
+      kind: 'text',
+      name: 'mock',
+      model: 'test-model',
+      '~types': {},
+      chatStream: () =>
+        (async function* () {
+          yield {
+            type: EventType.RUN_STARTED,
+            runId,
+            threadId: 't1',
+            timestamp: 1,
+          } satisfies AdapterYieldChunk
+          await new Promise(() => {})
+        })(),
+      structuredOutput: () => Promise.reject(new Error('unused')),
+    } as unknown as AnyTextAdapter
+
+    const stream = chat({
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      threadId: 't1',
+      runId,
+      timeout: 30,
+      middleware: [
+        defineChatMiddleware({
+          name: 'test-detachable-publisher',
+          setup(ctx) {
+            provideDetachableRun(ctx, true)
+          },
+        }),
+        withPersistence(persistence),
+      ],
+    })
+
+    await expect(
+      (async () => {
+        for await (const _chunk of stream) {
+          // drain until timeout
+        }
+      })(),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+
+    const run = await persistence.stores.runs!.get(runId)
+    expect(run?.status).toBe('aborted')
+    expect(run?.finishedAt).toBeTypeOf('number')
+  })
+
   it('writes aborted for a plain disconnect on a non-detachable run', async () => {
     const persistence = await driveAbort('detach-absent', {
       detachable: false,

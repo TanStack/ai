@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { chat } from '../src/activities/chat/index'
+import { defineAgent } from '../src/activities/chat/agents/define-agent'
 import { RUN_CANCEL_REASON } from '../src/activities/chat/cancel'
 import { collectChunks, createMockAdapter, ev } from './test-utils'
+import type { MCPToolSource } from '../src/activities/chat/mcp/types'
 import type {
   AbortInfo,
   ChatMiddleware,
@@ -93,6 +95,7 @@ describe('chat() timeout option', () => {
     expect(onAbort.mock.calls[0]![1]).toMatchObject({
       reason: expect.stringContaining('timed out'),
       cancelRequested: false,
+      timedOut: true,
       duration: expect.any(Number),
     })
     expect(onError).not.toHaveBeenCalled()
@@ -301,6 +304,7 @@ describe('chat() timeout option', () => {
       reason: RUN_CANCEL_REASON,
       cancelRequested: true,
     })
+    expect(abortInfos[0]).not.toHaveProperty('timedOut')
     expect(onError).not.toHaveBeenCalled()
 
     // Advancing past the original timeout must not fire a second abort.
@@ -573,5 +577,447 @@ describe('chat() timeout option', () => {
       cancelRequested: false,
     })
     expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('rejects with TimeoutError when timeout fires during MCP discovery (stream, non-stream, structured)', async () => {
+    vi.useFakeTimers()
+    const { adapter } = createMockAdapter({ iterations: [] })
+    const stalledMcp = (): MCPToolSource => ({
+      tools: () => new Promise(() => {}),
+      close: async () => {},
+    })
+
+    // 1. Streaming
+    const onAbortStream = vi.fn()
+    const onErrorStream = vi.fn()
+    const streamRun = collectChunks(
+      chat({
+        threadId: 'thread-mcp-stream',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        mcp: { clients: [stalledMcp()] },
+        timeout: 40,
+        middleware: [
+          { name: 'obs', onAbort: onAbortStream, onError: onErrorStream },
+        ],
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const streamAssert = expect(streamRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await streamAssert
+    expect(onAbortStream).toHaveBeenCalledTimes(1)
+    expect(onErrorStream).not.toHaveBeenCalled()
+
+    // 2. Non-streaming
+    const onAbortNonStream = vi.fn()
+    const nonStreamRun = chat({
+      threadId: 'thread-mcp-nonstream',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: { clients: [stalledMcp()] },
+      timeout: 40,
+      middleware: [{ name: 'obs', onAbort: onAbortNonStream }],
+    })
+    const nonStreamAssert = expect(nonStreamRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await nonStreamAssert
+    expect(onAbortNonStream).toHaveBeenCalledTimes(1)
+
+    // 3. Streaming structured output
+    const onAbortStruct = vi.fn()
+    const structRun = collectChunks(
+      chat({
+        threadId: 'thread-mcp-struct',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        outputSchema: z.object({ ok: z.boolean() }),
+        stream: true,
+        mcp: { clients: [stalledMcp()] },
+        timeout: 40,
+        middleware: [{ name: 'obs', onAbort: onAbortStruct }],
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const structAssert = expect(structRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await structAssert
+    expect(onAbortStruct).toHaveBeenCalledTimes(1)
+  })
+
+  it('propagates live-signal provider TimeoutError/AbortError and invokes onError (not onAbort)', async () => {
+    vi.useFakeTimers()
+
+    for (const providerError of [
+      new DOMException('upstream timed out', 'TimeoutError'),
+      new DOMException('upstream aborted', 'AbortError'),
+    ]) {
+      const { adapter } = createMockAdapter({
+        chatStreamFn: () =>
+          (async function* () {
+            yield* []
+            throw providerError
+          })(),
+      })
+
+      const onAbort = vi.fn()
+      const onError = vi.fn()
+
+      const run = collectChunks(
+        chat({
+          threadId: 'thread-live-err',
+          adapter,
+          messages: [{ role: 'user', content: 'hi' }],
+          timeout: 60_000,
+          middleware: [{ name: 'obs', onAbort, onError }],
+        }) as AsyncIterable<StreamChunk>,
+      )
+
+      await expect(run).rejects.toBe(providerError)
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onError.mock.calls[0]![1].error).toBe(providerError)
+      expect(onAbort).not.toHaveBeenCalled()
+    }
+
+    // Fallback structuredOutput path with live signal
+    const upstreamErr = new DOMException('provider timeout', 'TimeoutError')
+    const { adapter: structAdapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('ok'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+      structuredOutput: async () => {
+        throw upstreamErr
+      },
+    })
+    const onAbortStruct = vi.fn()
+    const onErrorStruct = vi.fn()
+
+    await expect(
+      chat({
+        threadId: 'thread-live-struct-err',
+        adapter: structAdapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        outputSchema: z.object({ ok: z.boolean() }),
+        timeout: 60_000,
+        middleware: [
+          { name: 'obs', onAbort: onAbortStruct, onError: onErrorStruct },
+        ],
+      }),
+    ).rejects.toThrow('provider timeout')
+    expect(onErrorStruct).toHaveBeenCalledTimes(1)
+    expect(onAbortStruct).not.toHaveBeenCalled()
+  })
+
+  it('caller-aborted non-streaming chat with timeout rejects instead of returning partial text', async () => {
+    vi.useFakeTimers()
+    const abortController = new AbortController()
+    const hold = deferred()
+
+    const { adapter } = createMockAdapter({
+      chatStreamFn: () =>
+        (async function* () {
+          yield ev.runStarted()
+          yield ev.textStart()
+          yield ev.textContent('partial ')
+          await hold.promise
+          yield ev.textContent('rest')
+          yield ev.textEnd()
+          yield ev.runFinished('stop')
+        })(),
+    })
+
+    const onAbort = vi.fn()
+    const onError = vi.fn()
+
+    const run = chat({
+      threadId: 'thread-nonstream-abort',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      abortController,
+      timeout: 60_000,
+      middleware: [{ name: 'obs', onAbort, onError }],
+    })
+    const assertion = expect(run).rejects.toMatchObject({
+      message: 'caller cancelled',
+    })
+
+    await vi.advanceTimersByTimeAsync(10)
+    abortController.abort(new Error('caller cancelled'))
+    await assertion
+
+    expect(onAbort).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('bounds a stalled iterator.return() during retry cleanup by the existing timeout and calls it once', async () => {
+    vi.useFakeTimers()
+    let returnCalls = 0
+
+    const { adapter } = createMockAdapter({
+      chatStreamFn: () => ({
+        [Symbol.asyncIterator]() {
+          let step = 0
+          return {
+            next: async () => {
+              if (step++ === 0) {
+                return {
+                  value: {
+                    ...ev.runError('rate limited'),
+                    retryAfterMs: 100,
+                  },
+                  done: false,
+                }
+              }
+              return { value: undefined, done: true }
+            },
+            return: () => {
+              returnCalls++
+              // Stalls forever during retry cleanup
+              return new Promise(() => {})
+            },
+          }
+        },
+      }),
+    })
+
+    const onAbort = vi.fn()
+    const onError = vi.fn()
+
+    const run = collectChunks(
+      chat({
+        threadId: 'thread-stalled-return',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        retry: { maxRetries: 1 },
+        timeout: 40,
+        middleware: [{ name: 'obs', onAbort, onError }],
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const assertion = expect(run).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+
+    await vi.advanceTimersByTimeAsync(40)
+    await assertion
+
+    expect(returnCalls).toBe(1)
+    expect(onAbort).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('enforces parent timeout on routed subagent ctx.chat with an uncooperative provider', async () => {
+    vi.useFakeTimers()
+    let childReturned = false
+    const { adapter: uncooperativeChildAdapter } = createMockAdapter({
+      chatStreamFn: () => ({
+        [Symbol.asyncIterator]() {
+          return {
+            next: () => new Promise(() => {}),
+            return: () => {
+              childReturned = true
+              return Promise.resolve({ value: undefined, done: true })
+            },
+          }
+        },
+      }),
+    })
+    const { adapter: parentAdapter } = createMockAdapter({ iterations: [] })
+
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Calls uncooperative provider',
+      run: async (ctx) => {
+        const result = await ctx.chat({
+          adapter: uncooperativeChildAdapter,
+          stream: false,
+        })
+        return result.text
+      },
+    })
+
+    const run = collectChunks(
+      chat({
+        threadId: 'thread-routed-subagent-timeout',
+        adapter: parentAdapter,
+        messages: [{ role: 'user', content: 'go' }],
+        timeout: 50,
+        subagents: {
+          agents: [worker],
+          router: () => ['worker'],
+        },
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const assertion = expect(run).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+
+    await vi.advanceTimersByTimeAsync(50)
+    await assertion
+    expect(childReturned).toBe(true)
+  })
+
+  it('enforces parent timeout on synthetic subagent ctx.chat with an uncooperative provider', async () => {
+    vi.useFakeTimers()
+    let childReturned = false
+    const { adapter: uncooperativeChildAdapter } = createMockAdapter({
+      chatStreamFn: () => ({
+        [Symbol.asyncIterator]() {
+          return {
+            next: () => new Promise(() => {}),
+            return: () => {
+              childReturned = true
+              return Promise.resolve({ value: undefined, done: true })
+            },
+          }
+        },
+      }),
+    })
+    const { adapter: parentAdapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('c1', 'worker'),
+          ev.toolArgs('c1', '{}'),
+          ev.runFinished('tool_calls'),
+        ],
+        [ev.runStarted(), ev.runFinished('stop')],
+      ],
+    })
+
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Calls uncooperative provider',
+      run: async (ctx) => {
+        const result = await ctx.chat({
+          adapter: uncooperativeChildAdapter,
+          stream: false,
+        })
+        return result.text
+      },
+    })
+
+    const onAbort = vi.fn()
+    const onError = vi.fn()
+
+    const run = collectChunks(
+      chat({
+        threadId: 'thread-synthetic-subagent-timeout',
+        adapter: parentAdapter,
+        messages: [{ role: 'user', content: 'go' }],
+        timeout: 50,
+        subagents: { agents: [worker] },
+        middleware: [{ name: 'obs', onAbort, onError }],
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const assertion = expect(run).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+
+    await vi.advanceTimersByTimeAsync(50)
+    await assertion
+    expect(childReturned).toBe(true)
+    expect(onAbort).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('preserves child-first and parent-first deadline attribution when child sets its own timeout', async () => {
+    vi.useFakeTimers()
+    const makeHungAdapter = () =>
+      createMockAdapter({
+        chatStreamFn: () => ({
+          [Symbol.asyncIterator]() {
+            return {
+              next: () => new Promise(() => {}),
+              return: () => Promise.resolve({ value: undefined, done: true }),
+            }
+          },
+        }),
+      }).adapter
+
+    const { adapter: parentAdapter } = createMockAdapter({ iterations: [] })
+
+    // 1. Child timeout (30ms) fires before parent timeout (200ms) -> child gets its 30ms TimeoutError
+    let childErrorMessage: string | undefined
+    const fastChild = defineAgent({
+      name: 'fast-child',
+      description: 'Has shorter timeout than parent',
+      run: async (ctx) => {
+        try {
+          await ctx.chat({
+            adapter: makeHungAdapter(),
+            stream: false,
+            timeout: 30,
+          })
+          return 'ok'
+        } catch (error) {
+          childErrorMessage =
+            error instanceof Error ? error.message : String(error)
+          return 'fallback'
+        }
+      },
+    })
+
+    const childFirstRun = collectChunks(
+      chat({
+        threadId: 'thread-child-first',
+        adapter: parentAdapter,
+        messages: [{ role: 'user', content: 'go' }],
+        timeout: 200,
+        subagents: { agents: [fastChild], router: () => ['fast-child'] },
+      }) as AsyncIterable<StreamChunk>,
+    )
+    await vi.advanceTimersByTimeAsync(30)
+    await expect(childFirstRun).resolves.toBeDefined()
+    expect(childErrorMessage).toContain('30ms')
+
+    // 2. Parent timeout (40ms) fires before child timeout (200ms) -> parent 40ms TimeoutError wins
+    let parentFirstChildMsg: string | undefined
+    const slowChild = defineAgent({
+      name: 'slow-child',
+      description: 'Has longer timeout than parent',
+      run: async (ctx) => {
+        try {
+          await ctx.chat({
+            adapter: makeHungAdapter(),
+            stream: false,
+            timeout: 200,
+          })
+          return 'ok'
+        } catch (error) {
+          parentFirstChildMsg =
+            error instanceof Error ? error.message : String(error)
+          throw error
+        }
+      },
+    })
+
+    const parentFirstRun = collectChunks(
+      chat({
+        threadId: 'thread-parent-first',
+        adapter: parentAdapter,
+        messages: [{ role: 'user', content: 'go' }],
+        timeout: 40,
+        subagents: { agents: [slowChild], router: () => ['slow-child'] },
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const parentAssert = expect(parentFirstRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+      message: expect.stringContaining('40ms'),
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await parentAssert
+    expect(parentFirstChildMsg).toContain('40ms')
   })
 })

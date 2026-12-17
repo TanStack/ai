@@ -154,7 +154,7 @@ const abortController = new AbortController();
 
 try {
   const result = await chat({
-    adapter: openaiText("gpt-6.1-sol"),
+    adapter: openaiText("gpt-6.3-astra"),
     messages: [{ role: "user", content: "Summarize this report." }],
     threadId: "thread-1",
     stream: false,
@@ -172,8 +172,9 @@ try {
 
 - `timeout` composes with `abortController`. The first abort wins and keeps its reason.
 - A timeout rejects with a `TimeoutError`, even when an adapter ignores the signal.
-- Middleware gets `onAbort` once, not `onError`.
+- Middleware gets `onAbort` once with `timedOut: true`. When a deadline expires, durable sandbox and persistence middleware end the run.
 - The timer clears when the run settles.
+- Once `onFinish` starts, the run finishes normally even if the timer expires during that hook.
 - Custom tools, middleware hooks, or deferred side effects that ignore `abortSignal` can delay settlement until they return.
 
 ## Where to go next

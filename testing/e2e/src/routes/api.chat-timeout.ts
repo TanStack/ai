@@ -10,7 +10,7 @@ export const Route = createFileRoute('/api/chat-timeout')({
       POST: async ({ request }) => {
         const body = (await request.json()) as {
           provider?: Provider
-          mode?: 'stream' | 'sse' | 'non-streaming'
+          mode?: 'stream' | 'sse' | 'non-streaming' | 'mcp-stalled'
           timeout?: number
           aimockPort?: number
           testId?: string
@@ -42,28 +42,42 @@ export const Route = createFileRoute('/api/chat-timeout')({
         let errorCount = 0
         let finishCount = 0
 
+        const observerMiddleware = [
+          {
+            name: 'timeout-observer',
+            onAbort: (_ctx: unknown, info: AbortInfo) => {
+              abortInfos.push(info)
+            },
+            onError: () => {
+              errorCount++
+            },
+            onFinish: () => {
+              finishCount++
+            },
+          },
+        ]
+
         try {
-          if (mode === 'non-streaming') {
+          if (mode === 'non-streaming' || mode === 'mcp-stalled') {
             await chat({
               adapter,
-              threadId: 'chat-timeout-non-streaming',
+              threadId: `chat-timeout-${mode}`,
               messages,
               stream: false,
               timeout,
-              middleware: [
-                {
-                  name: 'timeout-observer',
-                  onAbort: (_ctx, info) => {
-                    abortInfos.push(info)
-                  },
-                  onError: () => {
-                    errorCount++
-                  },
-                  onFinish: () => {
-                    finishCount++
-                  },
-                },
-              ],
+              ...(mode === 'mcp-stalled'
+                ? {
+                    mcp: {
+                      clients: [
+                        {
+                          tools: () => new Promise(() => {}),
+                          close: async () => {},
+                        },
+                      ],
+                    },
+                  }
+                : {}),
+              middleware: observerMiddleware,
             })
           } else {
             for await (const _chunk of chat({
@@ -71,20 +85,7 @@ export const Route = createFileRoute('/api/chat-timeout')({
               threadId: 'chat-timeout-stream',
               messages,
               timeout,
-              middleware: [
-                {
-                  name: 'timeout-observer',
-                  onAbort: (_ctx, info) => {
-                    abortInfos.push(info)
-                  },
-                  onError: () => {
-                    errorCount++
-                  },
-                  onFinish: () => {
-                    finishCount++
-                  },
-                },
-              ],
+              middleware: observerMiddleware,
             })) {
               // drain until timeout
             }
