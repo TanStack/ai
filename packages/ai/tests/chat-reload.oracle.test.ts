@@ -20,6 +20,8 @@
  * chat({ outputSchema, stream: true })          // → RUN_STARTED first; one STEP_STARTED … STEP_FINISHED per model call
  * new StreamProcessor({ events })               // → onMessagesChange only on a change; onStreamEnd gets the last shown assistant message
  * onFinish(ctx) → ctx.messages                  // → no stored row has an empty thinking list
+ * modelMessagesToUIMessages(JSON.parse(JSON.stringify(transcript))) // → each stored time: the same Date
+ * modelMessagesToUIMessages(withCreatedAt('not-a-date'))            // → no createdAt
  * ```
  *
  * Why does a tool that returns the string `'42'` show the number `42`? The
@@ -82,6 +84,13 @@
  * or tool-call parent names takes the id of its first reasoning message or
  * tool call (without a redacted marker, numbered when taken), live and
  * stored. No stored row has an empty `thinking` list (decision, 2026-12-16).
+ * A stored `createdAt` that is a time (a valid `Date`, or the ISO-8601 text
+ * JSON writes for one) comes back as a `Date` of the same instant on the
+ * message its row became, or on a tool row's tool-result part, in process,
+ * after a JSON round trip and on the second reload (`ModelMessage.createdAt`:
+ * converters "preserve it across persist → hydrate round-trips"); one that
+ * is an Invalid Date, text that does not parse, `null` or a number is
+ * dropped, with no epoch-ms reading (decisions, 2026-12-15).
  *
  * The model reads the plan: the planned tool values are the expected
  * outputs, and the valid emissions, first per key, are the expected parts.
@@ -97,9 +106,15 @@
  * alone. A structured output comes from the adapter's own stream (with
  * optional reasoning, as OpenAI sends it) or from chat()'s fallback around
  * `adapter.structuredOutput`; Math.random counts, so the ids chat() makes up
- * repeat. Observations keep keys whose value is `undefined`. Constructed
- * histories reach each state in `STATES`, each malformed emission and each
- * kind of stored junk.
+ * repeat. The clock moves one second at the start of each model call, so
+ * each stored message has a time of its own, and the request sends the
+ * prompt with the time the client gave it. The createdAt laws also reload
+ * the transcript kept as JSON, and as a store chat() did not write could
+ * hold it: planned values written over its rows, with or without the
+ * assistant rows that hold tool calls (so tool rows stand alone). They
+ * record each createdAt with its type. Observations keep keys whose value
+ * is `undefined`. Constructed histories reach each state in `STATES` and
+ * `TIME_STATES`, each malformed emission and each kind of stored junk.
  *
  * Limits: the HTTP wire between client and server (`uiMessagesToWire`,
  * `chatParamsFromRequest`) is not exercised; the transcript goes in
@@ -111,7 +126,9 @@
  * `maxIterations` and from an answer cut at the output limit. Approvals,
  * subagents and a failed structured output are not generated. Stored junk
  * goes into the assistant row of the first server call only. Warnings are counted only on foreign streams.
- * `Date` is frozen during a run, so every `createdAt` is the same instant.
+ * The live `createdAt` is never compared: in an app the live chat stamps the
+ * client clock and `chat()` the server clock. Text that parses as a date but
+ * is not ISO-8601 is not generated.
  */
 import fc from 'fast-check'
 import { vi } from 'vitest'
@@ -198,6 +215,32 @@ interface Junk {
    * value that is not an array and replaces them. */
   stored: Array<{ kind: JunkKind; uri: string }> | 'notarray' | 7
 }
+/** Strings that do not parse as a date. The last one has the ISO-8601 form. */
+const UNPARSEABLE = [
+  '',
+  ' ',
+  'not-a-date',
+  'yesterday',
+  'Invalid Date',
+  '2026-13-45T00:00:00.000Z',
+] as const
+/**
+ * A createdAt written over the stored rows of one message: kept as chat()
+ * stored it, a time (a `Date`, or the ISO-8601 text JSON writes for one), or
+ * a value that is not a time.
+ */
+type StoredTime =
+  | { kind: 'kept' | 'date' | 'iso' | 'invalid date' | 'null' }
+  | { kind: 'text'; text: (typeof UNPARSEABLE)[number] }
+  | { kind: 'number'; value: number }
+interface Rewrite {
+  /** createdAt values written over the rows: message n of the stored order
+   * gets entry n mod length. */
+  times: Array<StoredTime>
+  /** The store lost each assistant row that holds tool calls, so its tool
+   * rows stand alone. */
+  orphans: boolean
+}
 interface ClientCall {
   input: { [k: string]: Json }
   value: Json
@@ -253,6 +296,9 @@ interface History {
   /** Junk written into the stored `uiResources` of the assistant row that
    * owns the first server call, for a second reload. */
   junk: Junk | null
+  /** The stored transcript changed for another reload, as a store that
+   * chat() did not write could hold it. */
+  rewrite: Rewrite | null
   /** A foreign AG-UI stream, fed to its own StreamProcessor. */
   foreign: Array<ForeignStep>
   /** The adapter wraps each model call in STEP events of its own. */
@@ -397,6 +443,38 @@ const junk: fc.Arbitrary<Junk | null> = fc.option(
   }),
   { nil: null },
 )
+const rewrite: fc.Arbitrary<Rewrite | null> = fc.option(
+  fc.record({
+    times: fc.array(
+      fc.oneof(
+        fc.record({
+          kind: fc.constantFrom(
+            'kept' as const,
+            'date' as const,
+            'iso' as const,
+            'invalid date' as const,
+            'null' as const,
+          ),
+        }),
+        fc.record({
+          kind: fc.constant('text' as const),
+          text: fc.constantFrom(...UNPARSEABLE),
+        }),
+        // Epoch milliseconds too: a number is never read as a time.
+        fc.record({
+          kind: fc.constant('number' as const),
+          value: fc.oneof(
+            fc.integer({ min: 0, max: Date.UTC(2100, 0, 1) }),
+            fc.double(),
+          ),
+        }),
+      ),
+      { minLength: 1, maxLength: 4 },
+    ),
+    orphans: fc.boolean(),
+  }),
+  { nil: null },
+)
 const toolInput = fc.dictionary(
   fc.string({ unit: 'binary', maxLength: 4 }),
   jsonValue,
@@ -491,6 +569,7 @@ const history: fc.Arbitrary<History> = fc.record({
   rounds: fc.array(round, { maxLength: 2 }),
   ending,
   junk,
+  rewrite,
   foreign: fc.array(foreignStep, { maxLength: 8 }),
   adapterSteps: fc.boolean(),
   plainIds: fc.boolean(),
@@ -731,6 +810,40 @@ function reachedStates(planned: History): Array<string> {
   if (roundsBeforeStop(planned) !== null && plan.rounds.at(-1)?.cut)
     states.push(STATES[38])
   return [...new Set(states)]
+}
+
+// The createdAt laws have states of their own.
+const TIME_STATES = [
+  'stored createdAt that is a time',
+  'stored createdAt that is an Invalid Date',
+  'stored createdAt text that does not parse',
+  'stored createdAt that is null',
+  'stored createdAt that is a number',
+  'stored tool row with no assistant row before it',
+] as const
+/** A run that finishes stores the user's prompt with the time the request
+ * sent; the first stored message takes the first rewritten time. A server
+ * round that runs stores an assistant row with tool calls. */
+function reachedTimeStates(plan: History): Array<string> {
+  if (lastCallFails(plan)) return []
+  const states: Array<string> = [TIME_STATES[0]]
+  switch (plan.rewrite?.times[0]?.kind) {
+    case 'invalid date':
+      states.push(TIME_STATES[1])
+      break
+    case 'text':
+      states.push(TIME_STATES[2])
+      break
+    case 'null':
+      states.push(TIME_STATES[3])
+      break
+    case 'number':
+      states.push(TIME_STATES[4])
+      break
+  }
+  if (plan.rewrite?.orphans && effective(plan).rounds.some(runsTools))
+    states.push(TIME_STATES[5])
+  return states
 }
 
 const noBlocks: Blocks = {
@@ -1418,6 +1531,56 @@ const constructed = constructedHistories.map((c) =>
       },
 )
 
+/** Shared histories whose stored rows the createdAt laws read most: tool
+ * rows, a client-answered chat, structured-output rows. */
+const TIME_SHARED: ReadonlySet<string> = new Set([
+  'a server tool returns the string 42',
+  'two server rounds',
+  'the client answers with a JSON object string',
+  'the chat reloads while a client call waits',
+  'a native structured output with reasoning follows a server round',
+  'thinking with no text before a structured output',
+])
+const timeConstructed = [
+  ...constructed
+    .filter((c) => TIME_SHARED.has(c.name))
+    .map((c) => ({ ...c, enters: [TIME_STATES[0]] })),
+  // The first stored message takes the first time; a time and a value that
+  // is not one alternate over the messages after it.
+  ...(
+    [
+      [TIME_STATES[1], [{ kind: 'invalid date' }, { kind: 'date' }]],
+      [TIME_STATES[2], [{ kind: 'text', text: 'not-a-date' }, { kind: 'iso' }]],
+      [
+        TIME_STATES[2],
+        [{ kind: 'text', text: '2026-13-45T00:00:00.000Z' }, { kind: 'kept' }],
+      ],
+      [TIME_STATES[3], [{ kind: 'null' }, { kind: 'kept' }]],
+      [TIME_STATES[4], [{ kind: 'number', value: Date.UTC(2026, 0, 1) }]],
+    ] satisfies Array<[string, Array<StoredTime>]>
+  ).map(([state, times]) => ({
+    name: `the stored messages get createdAt values: ${times.map((t) => t.kind).join(', ')}`,
+    enters: [TIME_STATES[0], state],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: { ...g.ending, fails: false },
+      rewrite: { times, orphans: false },
+    }),
+  })),
+  {
+    name: 'the store lost the assistant row of a server round',
+    enters: [TIME_STATES[0], TIME_STATES[5]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      stopsAfterRounds: false,
+      ending: { ...g.ending, fails: false },
+      rewrite: { times: [{ kind: 'kept' }, { kind: 'iso' }], orphans: true },
+    }),
+  },
+]
+
 // ---------------------------------------------------------------------------
 // Model
 // ---------------------------------------------------------------------------
@@ -1784,6 +1947,10 @@ function childRun(thinks: boolean, threadId: string | undefined) {
  * JSON as text, `structured-output.complete`, then `RUN_FINISHED`. Each
  * model call has its own response id.
  */
+/** The clock moves one second at the start of each model call, so each
+ * message chat() stores has a time of its own. */
+const tick = () => vi.setSystemTime(Date.now() + 1000)
+
 function asRealAdapter(
   fake: ReturnType<typeof fakeText>,
   steps: ReadonlyArray<Blocks & { fails?: boolean }>,
@@ -1797,6 +1964,7 @@ function asRealAdapter(
     Object.create(fake)
   if (structured?.native)
     adapter.structuredOutputStream = async function* ({ chatOptions }) {
+      tick()
       const run = {
         runId: chatOptions.runId ?? 'structured',
         threadId: chatOptions.threadId ?? 'thread',
@@ -1879,8 +2047,13 @@ function asRealAdapter(
         responseId: 'resp-structured',
       }
     }
+  adapter.structuredOutput = (options) => {
+    tick()
+    return fake.structuredOutput(options)
+  }
   adapter.chatStream = async function* (options) {
     const n = ++call
+    tick()
     const step: Blocks & { fails?: boolean } = steps[n - 1] ?? noBlocks
     // One model call's text and tool calls share its message id.
     const textMessageId = `${options.runId}-text-${n}`
@@ -1992,9 +2165,126 @@ const data = (value: unknown): unknown =>
 const errorText = (error: unknown) =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error)
 
-async function driver(
+/** A createdAt as data that keeps its type: a Date's instant, an Invalid
+ * Date, nothing, or a value that is not a Date. */
+const stampOf = (value: unknown) =>
+  value === undefined
+    ? 'none'
+    : value instanceof Date
+      ? Number.isNaN(value.getTime())
+        ? 'Invalid Date'
+        : `Date ${value.toISOString()}`
+      : `${typeof value} ${String(value)}`
+/** Where a stored row's createdAt shows after reload: on the message the row
+ * becomes, or, for a tool row, on its tool-result part. */
+const holderOf = (row: ModelMessage) =>
+  row.role === 'tool' ? `result ${row.toolCallId}` : `message ${row.id}`
+const storedTimesOf = (rows: Array<ModelMessage>) =>
+  rows.map((row) => [holderOf(row), stampOf(row.createdAt)])
+/** Holder → the createdAt it shows after reload. */
+function timesOf(messages: Array<UIMessage>) {
+  const times: Record<string, string> = {}
+  for (const message of messages) {
+    times[`message ${message.id}`] ??= stampOf(message.createdAt)
+    for (const part of message.parts)
+      if (part.type === 'tool-result')
+        times[`result ${part.toolCallId}`] ??= stampOf(part.createdAt)
+  }
+  return times
+}
+
+/**
+ * The createdAt of each stored row, and of the reloads that only the
+ * createdAt laws read: the transcript kept as JSON (each Date becomes ISO
+ * text), and the transcript with the planned times written over it.
+ */
+function observeStoredTimes(
+  plan: History,
+  transcript: Array<ModelMessage>,
+  observe: (checkpoint: string, value: unknown) => void,
+) {
+  observe('stored times', storedTimesOf(transcript))
+  try {
+    const json: Array<ModelMessage> = JSON.parse(JSON.stringify(transcript))
+    observe('json reload times', timesOf(modelMessagesToUIMessages(json)))
+  } catch (error) {
+    observe('json reload error', errorText(error))
+  }
+  if (!plan.rewrite) return
+  const rewritten = rewrittenTranscript(transcript, plan.rewrite)
+  observe('rewritten times', storedTimesOf(rewritten))
+  try {
+    const reloaded = modelMessagesToUIMessages(rewritten)
+    observe('rewritten reload times', timesOf(reloaded))
+    observe(
+      'rewritten reload twice times',
+      timesOf(
+        modelMessagesToUIMessages(convertMessagesToModelMessages(reloaded)),
+      ),
+    )
+  } catch (error) {
+    observe('rewritten reload error', errorText(error))
+  }
+}
+
+/** The value a planned time writes; a time is 2030-01-01 plus n seconds. */
+function storedValue(time: StoredTime, n: number, kept: Date | undefined) {
+  const at = new Date(Date.UTC(2030, 0, 1) + n * 1000)
+  switch (time.kind) {
+    case 'kept':
+      return kept
+    case 'date':
+      return at
+    case 'iso':
+      return at.toISOString()
+    case 'invalid date':
+      return new Date(Number.NaN)
+    case 'null':
+      return null
+    case 'text':
+      return time.text
+    case 'number':
+      return time.value
+  }
+}
+/** The transcript as a store that chat() did not write could hold it: with
+ * or without the assistant rows that hold tool calls, and every row of the
+ * n-th message (by holder, in stored order) with time entry n mod length. */
+function rewrittenTranscript(
+  transcript: Array<ModelMessage>,
+  { times, orphans }: Rewrite,
+) {
+  const rows = orphans
+    ? transcript.filter(
+        (row) => !(row.role === 'assistant' && row.toolCalls?.length),
+      )
+    : transcript
+  const holders = new Map<string, number>()
+  for (const row of rows)
+    if (!holders.has(holderOf(row))) holders.set(holderOf(row), holders.size)
+  return rows.map((row) => {
+    const n = holders.get(holderOf(row)) ?? 0
+    const copy = { ...row }
+    // The value is not always a Date: the store did not come from chat().
+    Reflect.set(
+      copy,
+      'createdAt',
+      storedValue(
+        times[n % times.length] ?? { kind: 'kept' },
+        n,
+        row.createdAt,
+      ),
+    )
+    return copy
+  })
+}
+
+/** Runs one history. With `times`, it also records the createdAt of each
+ * stored row and of each reload, which only the createdAt laws read. */
+async function drive(
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
+  { times }: { times: boolean },
 ) {
   const calls = new Map<string, ServerCall>()
   plan.rounds.forEach((r, ri) =>
@@ -2029,15 +2319,16 @@ async function driver(
   const fake = fakeText()
   fake.setResponses(responses(plan))
 
-  // A fixed user id, run id, a frozen Date and a counting Math.random (for
-  // the ids chat() makes up) keep two runs of one history equal.
+  // A fixed user id, run id, a fake clock that starts at 0 and moves only at
+  // each model call, and a counting Math.random (for the ids chat() makes
+  // up) keep two runs of one history equal.
   vi.useFakeTimers({ toFake: ['Date'], now: 0 })
   let draws = 0
   const random = vi
     .spyOn(Math, 'random')
     .mockImplementation(() => (++draws % 1000) / 1000)
   try {
-    await runAndReload(plan, observe, tools, fake)
+    await runAndReload(plan, observe, tools, fake, times)
     runForeign(plan.foreign, observe)
   } finally {
     random.mockRestore()
@@ -2055,11 +2346,21 @@ const crowdedNames = () => [
  * the value with a schema. */
 const OUTPUT_SCHEMA = { type: 'object' }
 
+const driver = (
+  plan: History,
+  observe: (checkpoint: string, value: unknown) => void,
+) => drive(plan, observe, { times: false })
+const timeDriver = (
+  plan: History,
+  observe: (checkpoint: string, value: unknown) => void,
+) => drive(plan, observe, { times: true })
+
 async function runAndReload(
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
   tools: Array<Tool>,
   fake: ReturnType<typeof fakeText>,
+  times: boolean,
 ) {
   // The chat a UI shows is the last onMessagesChange payload. Right after a
   // tool result arrives, it must show that result's output.
@@ -2108,10 +2409,8 @@ async function runAndReload(
       parts: [{ type: 'text' as const, content: 'earlier' }],
     })),
   )
-  const userId = processor.addUserMessage(
-    plan.user,
-    crowded.at(-1) ?? 'user-1',
-  ).id
+  // The request sends the prompt with the time the client gave it.
+  const prompt = processor.addUserMessage(plan.user, crowded.at(-1) ?? 'user-1')
   let transcript: Array<ModelMessage> = []
   const runErrors: Array<string> = []
   const lifecycle: Array<string> = []
@@ -2131,7 +2430,12 @@ async function runAndReload(
         ...crowded
           .slice(0, -1)
           .map((id) => ({ role: 'user' as const, content: 'earlier', id })),
-        { role: 'user' as const, content: plan.user, id: userId },
+        {
+          role: 'user' as const,
+          content: plan.user,
+          id: prompt.id,
+          createdAt: prompt.createdAt,
+        },
       ],
       tools: skipsAgentLoop(plan) ? [] : tools,
       ...(stopsLoop(plan) && {
@@ -2184,20 +2488,23 @@ async function runAndReload(
   observe('shown chat', data(shown ?? []))
   observe('shown outputs', shownOutputs)
   observe('shown ui-resources', shownUi)
+  if (times) observeStoredTimes(plan, transcript, observe)
 
   let reloaded
   try {
     reloaded = modelMessagesToUIMessages(transcript)
     observe('reload chat', data(reloaded))
+    if (times) observe('reload times', timesOf(reloaded))
   } catch (error) {
     observe('reload error', errorText(error))
     return
   }
   try {
-    observe(
-      'reload twice',
-      data(modelMessagesToUIMessages(convertMessagesToModelMessages(reloaded))),
+    const twice = modelMessagesToUIMessages(
+      convertMessagesToModelMessages(reloaded),
     )
+    observe('reload twice', data(twice))
+    if (times) observe('reload twice times', timesOf(twice))
   } catch (error) {
     observe('reload error', errorText(error))
   }
@@ -2731,6 +3038,224 @@ oracleProperty<History, Expected>({
         ...trace,
         { checkpoint: 'reload error', value: 'TypeError: boom' },
       ],
+    },
+  ],
+})
+
+const CREATED_AT = 'a stored createdAt survives the reload'
+const BAD_CREATED_AT = 'a stored createdAt that is not a time is dropped'
+
+/** The ISO-8601 text JSON writes for a Date. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+/**
+ * What a stored createdAt reloads as: a time stays the same instant, as a
+ * Date, and the ISO-8601 text of a valid Date is that time; anything else
+ * (an Invalid Date, text that does not parse, null, a number) is dropped.
+ */
+function reloadedStamp(stored: string) {
+  if (stored.startsWith('Date ')) return stored
+  const iso = stored.startsWith('string ') ? stored.slice(7) : ''
+  return ISO_DATE.test(iso) && !Number.isNaN(Date.parse(iso))
+    ? `Date ${iso}`
+    : 'none'
+}
+/** Each reload beside the stored rows it reads. */
+const TIME_PAIRS = [
+  ['stored times', 'reload times'],
+  ['stored times', 'json reload times'],
+  ['stored times', 'reload twice times'],
+  ['rewritten times', 'rewritten reload times'],
+  ['rewritten times', 'rewritten reload twice times'],
+] as const
+/**
+ * For each reload and each message of its stored rows that the reload
+ * shows: the stored createdAt, what it must reload as, and what it did. The
+ * first row of a message decides (rows of one message share one time).
+ */
+function reloadedTimes(observations: ReadonlyArray<Observation>) {
+  return TIME_PAIRS.flatMap(([from, to]) => {
+    const stored = seen(observations, from)?.value as
+      | Array<[string, string]>
+      | undefined
+    const reloaded = seen(observations, to)?.value as
+      | Record<string, string>
+      | undefined
+    if (!stored || !reloaded) return []
+    const first = new Map<string, string>()
+    for (const [holder, stamp] of stored)
+      if (!first.has(holder)) first.set(holder, stamp)
+    return [...first].flatMap(([holder, stamp]) => {
+      const got = reloaded[holder]
+      return got === undefined
+        ? []
+        : [{ checkpoint: to, holder, stamp, want: reloadedStamp(stamp), got }]
+    })
+  })
+}
+// The createdAt laws read their own observations, over histories that reach
+// each kind of stored createdAt.
+const timeShared = {
+  histories: {
+    arbitrary: history,
+    states: [...TIME_STATES],
+    runs: 40,
+    fixedSeeds: [20261215],
+    constructed: timeConstructed,
+  },
+  model,
+  driver: timeDriver,
+  reached: reachedTimeStates,
+}
+const timeVerdict = (
+  law: string,
+  judged: (stamp: string, want: string) => boolean,
+  observations: ReadonlyArray<Observation>,
+) =>
+  reloadedTimes(observations)
+    .filter(({ stamp, want }) => judged(stamp, want))
+    .map(({ checkpoint, holder, stamp, want, got }) =>
+      differs(
+        checkpoint,
+        law,
+        got,
+        want,
+        `${holder}: the stored createdAt (${stamp}) reloads as ${got}`,
+      ),
+    )
+    .find((verdict) => verdict !== undefined)
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/created-at-survives',
+  law: {
+    statement:
+      'For every reload of a stored transcript (in process, after a JSON round trip that turns each Date into ISO-8601 text, and the second reload), a stored createdAt that is a time, as a valid Date or as the ISO-8601 text of one, comes back as a Date of the same instant on the message its row became, or, for a tool row, on its tool-result part.',
+    authority:
+      'ModelMessage.createdAt (src/types.ts): "When present, message converters preserve it across persist → hydrate round-trips." docs/protocol/metadata.md: a wire createdAt is an ISO-8601 string. Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a stored createdAt survives the reload as the same Date, for in-process and JSON-stored transcripts; the live createdAt is still not compared (decision, 2026-11-12). The domain includes transcripts chat() did not write (decision, 2026-12-15).',
+    limits:
+      'The live createdAt is not compared: the live chat stamps the client clock, chat() the server clock. chat() stores no createdAt on a tool row, so only a rewritten transcript has one there. Text that parses as a date but is not the ISO-8601 text of a Date is not generated. The rows of one message get one rewritten time.',
+  },
+  owns: [
+    'src/activities/chat/messages.ts#modelMessagesToUIMessages',
+    'src/activities/chat/messages.ts#convertMessagesToModelMessages',
+  ],
+  ...timeShared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, CREATED_AT, expected)
+    if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
+    const error = seen(observations, 'json reload error')
+    if (error)
+      return violation(
+        'json reload error',
+        `the reload of the JSON-stored transcript threw: ${String(error.value)}`,
+        CREATED_AT,
+      )
+    return (
+      timeVerdict(
+        CREATED_AT,
+        (_stamp, want) => want !== 'none',
+        observations,
+      ) ?? pass
+    )
+  },
+  calibrations: [
+    {
+      name: 'a JSON-stored time comes back as text',
+      law: CREATED_AT,
+      history: { constructed: 'a server tool returns the string 42' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'json reload times'
+            ? {
+                ...o,
+                value: Object.fromEntries(
+                  Object.entries(o.value as Record<string, string>).map(
+                    ([holder, stamp]) => [
+                      holder,
+                      stamp.replace(/^Date /, 'string '),
+                    ],
+                  ),
+                ),
+              }
+            : o,
+        ),
+    },
+    {
+      name: 'the reload moves a time to another message',
+      law: CREATED_AT,
+      history: { constructed: 'two server rounds' },
+      corrupt: (trace) =>
+        trace.map((o) => {
+          if (o.checkpoint !== 'reload times') return o
+          const times = Object.entries(o.value as Record<string, string>)
+          const stamps = times.map(([, stamp]) => stamp).reverse()
+          return {
+            ...o,
+            value: Object.fromEntries(
+              times.map(([holder], i) => [holder, stamps[i]]),
+            ),
+          }
+        }),
+    },
+  ],
+})
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/created-at-dropped',
+  law: {
+    statement:
+      'For every stored row whose createdAt is an Invalid Date, text that does not parse as a date, null, or a number, the reloaded message and its tool-result part have no createdAt, and the reload does not throw.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a stored createdAt that is an Invalid Date or an unparseable string is dropped; null and numbers are dropped too, with no epoch-ms reading. The domain includes transcripts chat() did not write (decision, 2026-12-15).',
+    limits:
+      'The values are written over a transcript chat() stored. Text that parses as a date but is not ISO-8601 is not generated.',
+  },
+  owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
+  ...timeShared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, BAD_CREATED_AT, expected)
+    if (failed) return failed
+    // A failed run calls onError, not onFinish: it stores no transcript.
+    if (lastCallFails(plan)) return pass
+    const error = seen(observations, 'rewritten reload error')
+    if (error)
+      return violation(
+        'rewritten reload error',
+        `the reload threw: ${String(error.value)}`,
+        BAD_CREATED_AT,
+      )
+    return (
+      timeVerdict(
+        BAD_CREATED_AT,
+        (stamp, want) => want === 'none' && stamp !== 'none',
+        observations,
+      ) ?? pass
+    )
+  },
+  calibrations: [
+    {
+      name: 'an Invalid Date stays on the message',
+      law: BAD_CREATED_AT,
+      history: {
+        constructed:
+          'the stored messages get createdAt values: invalid date, date',
+      },
+      corrupt: (trace) => {
+        const rows = seen(trace, 'rewritten times')?.value as
+          | Array<[string, string]>
+          | undefined
+        const first = rows?.[0]?.[0]
+        if (first === undefined) return undefined
+        return trace.map((o) =>
+          o.checkpoint === 'rewritten reload times'
+            ? {
+                ...o,
+                value: { ...(o.value as object), [first]: 'Invalid Date' },
+              }
+            : o,
+        )
+      },
     },
   ],
 })
