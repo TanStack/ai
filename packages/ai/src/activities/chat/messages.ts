@@ -1507,6 +1507,18 @@ export function modelMessagesToUIMessages(
 ): Array<UIMessage> {
   const uiMessages: Array<UIMessage> = []
   let currentAssistantMessage: UIMessage | null = null
+  // The stored id of the current assistant message: its later rows merge.
+  let currentStoredId = ''
+  // A store that chat() did not write can repeat an id. A later message
+  // takes the first free name after it (`-2`, `-3`, …), so every message id
+  // is unique.
+  const ids = new Set<string>()
+  const push = (message: UIMessage) => {
+    const base = message.id
+    for (let n = 2; ids.has(message.id); n++) message.id = `${base}-${n}`
+    ids.add(message.id)
+    uiMessages.push(message)
+  }
 
   for (const msg of modelMessages) {
     if (msg.role === 'tool') {
@@ -1582,8 +1594,7 @@ export function modelMessagesToUIMessages(
         })
       } else {
         // No assistant message to merge into, create a standalone one
-        const toolResultUIMessage = modelMessageToUIMessage(msg, msg.id)
-        uiMessages.push(toolResultUIMessage)
+        push(modelMessageToUIMessage(msg, msg.id))
       }
     } else {
       // Regular message. Preserve a persisted stable id so a hydrated message
@@ -1592,13 +1603,14 @@ export function modelMessagesToUIMessages(
       if (
         msg.role === 'assistant' &&
         currentAssistantMessage &&
-        (msg.id === currentAssistantMessage.id ||
-          isAssistantSegmentOf(msg.id, currentAssistantMessage.id))
+        (msg.id === currentStoredId ||
+          isAssistantSegmentOf(msg.id, currentStoredId))
       ) {
         currentAssistantMessage.parts.push(...uiMessage.parts)
         continue
       }
-      uiMessages.push(uiMessage)
+      currentStoredId = uiMessage.id
+      push(uiMessage)
 
       // Track assistant messages for potential tool result merging
       if (msg.role === 'assistant') {

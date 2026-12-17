@@ -1514,6 +1514,52 @@ describe('Message Converters', () => {
         tool,
       ])[0]?.parts
 
+    it('gives a repeated stored id a free name, and keeps it on a second reload', () => {
+      const stored: Array<ModelMessage> = [
+        { id: 'm1', role: 'user', content: 'first' },
+        { id: 'm1', role: 'assistant', content: 'answer' },
+        { id: 'm1', role: 'user', content: 'second' },
+        { id: 'm1-2', role: 'assistant', content: 'again' },
+      ]
+
+      const reloaded = modelMessagesToUIMessages(stored)
+      const twice = modelMessagesToUIMessages(
+        convertMessagesToModelMessages(reloaded),
+      )
+
+      expect(reloaded.map((m) => m.id)).toEqual([
+        'm1',
+        'm1-2',
+        'm1-3',
+        'm1-2-2',
+      ])
+      expect(twice.map((m) => m.id)).toEqual(['m1', 'm1-2', 'm1-3', 'm1-2-2'])
+    })
+
+    it('still merges the later rows of an assistant message whose id was repeated', () => {
+      const reloaded = modelMessagesToUIMessages([
+        { id: 'm1', role: 'user', content: 'question' },
+        { id: 'm1', role: 'assistant', content: 'one' },
+        { id: 'm1', role: 'assistant', content: 'two' },
+      ])
+
+      expect(reloaded).toEqual([
+        {
+          id: 'm1',
+          role: 'user',
+          parts: [{ type: 'text', content: 'question' }],
+        },
+        {
+          id: 'm1-2',
+          role: 'assistant',
+          parts: [
+            { type: 'text', content: 'one' },
+            { type: 'text', content: 'two' },
+          ],
+        },
+      ])
+    })
+
     it('restores an approval reply as an approved call that has not run', () => {
       const parts = callThen({
         role: 'tool',

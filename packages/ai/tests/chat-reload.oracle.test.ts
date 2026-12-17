@@ -19,7 +19,8 @@
  * processor.processChunk(foreignUiResource)        // → on the owner, else the active message, once per key
  * chat({ outputSchema, stream: true })          // → RUN_STARTED first; one STEP_STARTED … STEP_FINISHED per model call
  * new StreamProcessor({ events })               // → onMessagesChange only on a change; onStreamEnd gets the last shown assistant message
- * onFinish(ctx) → ctx.messages                  // → no stored row has an empty thinking list
+ * onFinish(ctx) → ctx.messages                  // → no empty thinking list; each assistant row: the time its call started
+ * modelMessagesToUIMessages(oddTranscript)      // → returns; ids unique, the same on a second reload
  * modelMessagesToUIMessages(JSON.parse(JSON.stringify(transcript))) // → each stored time: the same Date
  * modelMessagesToUIMessages(withCreatedAt('not-a-date'))            // → no createdAt
  * ```
@@ -84,6 +85,16 @@
  * or tool-call parent names takes the id of its first reasoning message or
  * tool call (without a redacted marker, numbered when taken), live and
  * stored. No stored row has an empty `thinking` list (decision, 2026-12-16).
+ * Each stored assistant row has the time its model call started, the
+ * structured-output row too; a thinking-only answer that holds the
+ * structured output after it keeps the time of its own call (decisions,
+ * 2026-12-17 and 2026-12-15). A whitespace-only assistant answer never
+ * shows, live, at the end or after reload (`isWhitespaceOnlyMessage`;
+ * decision, 2026-12-15). Every reload gives each message an id of its own,
+ * the same on a second reload, with no promise on its form; it never throws
+ * on the odd shapes of a store that chat() did not write: tool rows without
+ * their assistant row, an empty assistant row, rows without ids or all with
+ * one id, null tool content, empty thinking (decisions, 2026-12-15).
  * A stored `createdAt` that is a time (a valid `Date`, or the ISO-8601 text
  * JSON writes for one) comes back as a `Date` of the same instant on the
  * message its row became, or on a tool row's tool-result part, in process,
@@ -106,9 +117,12 @@
  * alone. A structured output comes from the adapter's own stream (with
  * optional reasoning, as OpenAI sends it) or from chat()'s fallback around
  * `adapter.structuredOutput`; Math.random counts, so the ids chat() makes up
- * repeat. The clock moves one second at the start of each model call, so
- * each stored message has a time of its own, and the request sends the
- * prompt with the time the client gave it. The createdAt laws also reload
+ * repeat. The clock moves one second at the start of each model call and
+ * half a second when a streamed call ends, so each stored message has a time
+ * of its own and a time read after a call is not its start; the request
+ * sends the prompt with the time the client gave it. Math.random steps by
+ * the golden ratio, so no two ids a run makes up are alike. A history can
+ * also reload the transcript in odd shapes, and reload that again. The createdAt laws also reload
  * the transcript kept as JSON, and as a store chat() did not write could
  * hold it: planned values written over its rows, with or without the
  * assistant rows that hold tool calls (so tool rows stand alone). They
@@ -233,6 +247,23 @@ type StoredTime =
   | { kind: 'kept' | 'date' | 'iso' | 'invalid date' | 'null' }
   | { kind: 'text'; text: (typeof UNPARSEABLE)[number] }
   | { kind: 'number'; value: number }
+/**
+ * Shapes a store that chat() did not write can hold, applied to the stored
+ * transcript for another reload.
+ */
+interface Odd {
+  /** The store lost each assistant row that holds tool calls. */
+  orphans: boolean
+  /** An assistant row with no content, tool calls or thinking follows the
+   * first row. */
+  emptyAssistant: boolean
+  /** The rows keep their ids, lose them, or all take the first row's id. */
+  ids: 'kept' | 'dropped' | 'repeated'
+  /** Tool rows hold null content. */
+  nullToolContent: boolean
+  /** Each assistant row holds an empty thinking entry, or an empty list. */
+  emptyThinking: boolean
+}
 interface Rewrite {
   /** createdAt values written over the rows: message n of the stored order
    * gets entry n mod length. */
@@ -318,6 +349,8 @@ interface History {
    * the user's prompt too. An answer that the tool call names takes the
    * first free name after them. */
   crowdedIds: boolean
+  /** The stored transcript in odd shapes, for another reload. */
+  odd: Odd | null
 }
 /**
  * One step of a foreign AG-UI stream (a server that is not `chat()`): a new
@@ -440,6 +473,20 @@ const junk: fc.Arbitrary<Junk | null> = fc.option(
       ),
       fc.constantFrom('notarray' as const, 7 as const),
     ),
+  }),
+  { nil: null },
+)
+const oddShapes: fc.Arbitrary<Odd | null> = fc.option(
+  fc.record({
+    orphans: fc.boolean(),
+    emptyAssistant: fc.boolean(),
+    ids: fc.constantFrom(
+      'kept' as const,
+      'dropped' as const,
+      'repeated' as const,
+    ),
+    nullToolContent: fc.boolean(),
+    emptyThinking: fc.boolean(),
   }),
   { nil: null },
 )
@@ -586,6 +633,7 @@ const history: fc.Arbitrary<History> = fc.record({
     { arbitrary: fc.constant(false), weight: 99 },
     { arbitrary: fc.constant(true), weight: 1 },
   ),
+  odd: oddShapes,
 })
 
 const serverCallId = (r: number, i: number) => `call-${r}-${i}`
@@ -642,6 +690,41 @@ function effective(plan: History): History {
 /** The last agent call runs and fails, so the run ends with RUN_ERROR. */
 const lastCallFails = (plan: History) =>
   plan.ending.fails && !skipsAgentLoop(plan)
+/** The last agent call runs: the run has an agent loop that does not stop
+ * early. */
+const endingRuns = (plan: History) =>
+  !skipsAgentLoop(plan) && roundsBeforeStop(plan) === null
+/**
+ * The last agent call sends thinking and no text, and a structured output
+ * follows: the chat shows them as one message, and the transcript keeps one
+ * row (decision, 2026-12-15).
+ */
+function joinsStructured(plan: History) {
+  const end = plan.ending
+  return (
+    endingRuns(plan) &&
+    end.structured !== null &&
+    end.clientCalls.length === 0 &&
+    `${end.text ?? ''}${end.after ?? ''}` === '' &&
+    (end.thinking !== null || end.redacted !== null)
+  )
+}
+/** A model call that names no message: a plain adapter's tool calls alone,
+ * or a last answer with only thinking. */
+function namesNoMessage(planned: History) {
+  const plan = effective(planned)
+  const end = plan.ending
+  const plainCall =
+    plan.plainIds &&
+    plan.rounds.some((r) => r.text === null && r.after === null)
+  const onlyThinking =
+    endingRuns(planned) &&
+    end.clientCalls.length === 0 &&
+    end.text === null &&
+    end.after === null &&
+    (end.thinking !== null || end.redacted !== null)
+  return plainCall || onlyThinking
+}
 
 const isJsonText = (value: Json) => {
   if (typeof value !== 'string') return false
@@ -697,6 +780,13 @@ const STATES = [
   'adapter with no tool-call parent and one reasoning id',
   'harness child run in an adapter stream',
   'more than 1000 messages named after one id',
+  'stored row of a call that names no message',
+  'stored tool row with no assistant row',
+  'stored assistant row with no parts',
+  'stored rows without ids',
+  'stored rows with one repeated id',
+  'stored tool row with null content',
+  'stored assistant row with empty thinking',
 ] as const
 const isObject = (value: Json): value is { [k: string]: Json } =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -782,12 +872,7 @@ function reachedStates(planned: History): Array<string> {
   if (ends) states.push(STATES[27])
   if (ends && end.structured?.native && end.structured.reasoning !== null)
     states.push(STATES[28])
-  if (
-    ends &&
-    `${end.text ?? ''}${end.after ?? ''}` === '' &&
-    (end.thinking !== null || end.redacted !== null)
-  )
-    states.push(STATES[29])
+  if (joinsStructured(planned)) states.push(STATES[29])
   if (ends && plan.rounds.length > 0) states.push(STATES[30])
   if (end.structured !== null && end.clientCalls.length > 0)
     states.push(STATES[31])
@@ -806,6 +891,16 @@ function reachedStates(planned: History): Array<string> {
   if (plan.plainIds && plan.rounds.length > 0) states.push(STATES[39])
   if (hasHarnessChild(planned)) states.push(STATES[40])
   if (plan.crowdedIds) states.push(STATES[41])
+  if (namesNoMessage(planned)) states.push(STATES[42])
+  // Odd stored shapes: a run that finishes stores a transcript to change.
+  const odd = lastCallFails(planned) ? null : plan.odd
+  const storesToolRows = plan.rounds.length > 0
+  if (odd?.orphans && storesToolRows) states.push(STATES[43])
+  if (odd?.emptyAssistant) states.push(STATES[44])
+  if (odd?.ids === 'dropped') states.push(STATES[45])
+  if (odd?.ids === 'repeated') states.push(STATES[46])
+  if (odd?.nullToolContent && storesToolRows) states.push(STATES[47])
+  if (odd?.emptyThinking && storesToolRows) states.push(STATES[48])
   if (plan.rounds.some((r) => r.cut)) states.push(STATES[37])
   if (roundsBeforeStop(planned) !== null && plan.rounds.at(-1)?.cut)
     states.push(STATES[38])
@@ -920,6 +1015,19 @@ const constructedHistories = [
         ...g.ending,
         fails: false,
         clientCalls: [{ input: {}, value: '{"a":1}' }],
+        answered: true,
+      },
+    }),
+  },
+  {
+    name: 'the client answers null',
+    enters: [],
+    build: (g: History): History => ({
+      ...g,
+      ending: {
+        ...g.ending,
+        fails: false,
+        clientCalls: [{ input: {}, value: null }],
         answered: true,
       },
     }),
@@ -1470,6 +1578,50 @@ const constructedHistories = [
     }),
   },
   {
+    // Neither call sends TEXT_MESSAGE_START or names a tool-call parent.
+    name: 'a plain adapter sends a tool call alone, then only thinking',
+    enters: [STATES[3], STATES[33], STATES[39], STATES[42]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [{ ...answered, text: null }],
+      ending: { ...plainAnswer, text: null, thinking: 'hmm' },
+      plainIds: true,
+      crowdedIds: false,
+    }),
+  },
+  {
+    name: 'a store loses the tool-call rows and the ids',
+    enters: [STATES[43], STATES[44], STATES[45], STATES[47], STATES[48]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered, { ...answered, thinking: 'more' }],
+      ending: plainAnswer,
+      odd: {
+        orphans: true,
+        emptyAssistant: true,
+        ids: 'dropped',
+        nullToolContent: true,
+        emptyThinking: true,
+      },
+    }),
+  },
+  {
+    name: 'a store gives every row the same id',
+    enters: [STATES[44], STATES[46], STATES[48]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered, { ...answered, text: 'again' }],
+      ending: { ...plainAnswer, thinking: 'hmm' },
+      odd: {
+        orphans: false,
+        emptyAssistant: true,
+        ids: 'repeated',
+        nullToolContent: false,
+        emptyThinking: true,
+      },
+    }),
+  },
+  {
     name: 'an outputSchema run waits on a client call',
     enters: [STATES[6], STATES[31]],
     build: (g: History): History => ({
@@ -1676,6 +1828,9 @@ interface Expected {
   steps: Array<string>
   /** The errors the run reports: one when its last model call fails. */
   runErrors: Array<string>
+  /** The model call of the structured output (counted from 1), or null when
+   * none runs, and whether the last agent call's row holds it. */
+  structured: { call: number; joined: boolean } | null
 }
 
 /** The model call of `blocks` sends at least one event. */
@@ -1756,6 +1911,14 @@ function model(planned: History): Expected {
         : []),
     ],
     runErrors: lastCallFails(plan) ? ['model failed'] : [],
+    // The structured call follows every agent call that runs.
+    structured:
+      plan.ending.structured && plan.ending.clientCalls.length === 0
+        ? {
+            call: plan.rounds.length + (endingRuns(planned) ? 1 : 0) + 1,
+            joined: joinsStructured(planned),
+          }
+        : null,
   }
 }
 
@@ -1948,8 +2111,10 @@ function childRun(thinks: boolean, threadId: string | undefined) {
  * model call has its own response id.
  */
 /** The clock moves one second at the start of each model call, so each
- * message chat() stores has a time of its own. */
+ * message chat() stores has a time of its own, and half a second when a
+ * streamed call ends, so a time read after the call is not its start. */
 const tick = () => vi.setSystemTime(Date.now() + 1000)
+const tock = () => vi.setSystemTime(Date.now() + 500)
 
 function asRealAdapter(
   fake: ReturnType<typeof fakeText>,
@@ -2134,6 +2299,24 @@ function asRealAdapter(
       else yield event
     }
   }
+  // The clock moves when a streamed call ends, also when chat() stops
+  // reading it early.
+  const { chatStream, structuredOutputStream } = adapter
+  adapter.chatStream = async function* (options) {
+    try {
+      yield* chatStream.call(this, options)
+    } finally {
+      tock()
+    }
+  }
+  if (structuredOutputStream)
+    adapter.structuredOutputStream = async function* (options) {
+      try {
+        yield* structuredOutputStream.call(this, options)
+      } finally {
+        tock()
+      }
+    }
   if (plainIds) {
     // A plain adapter also writes its optional keys, unset, on its own
     // chunks: `subagentRunId: undefined` names no child.
@@ -2320,13 +2503,14 @@ async function drive(
   fake.setResponses(responses(plan))
 
   // A fixed user id, run id, a fake clock that starts at 0 and moves only at
-  // each model call, and a counting Math.random (for the ids chat() makes
-  // up) keep two runs of one history equal.
+  // each model call, and a Math.random that steps by the golden ratio (for
+  // the ids chat() and the reload make up: no two draws of a run are alike)
+  // keep two runs of one history equal.
   vi.useFakeTimers({ toFake: ['Date'], now: 0 })
-  let draws = 0
+  let draw = 0
   const random = vi
     .spyOn(Math, 'random')
-    .mockImplementation(() => (++draws % 1000) / 1000)
+    .mockImplementation(() => (draw = (draw + 0.6180339887498949) % 1))
   try {
     await runAndReload(plan, observe, tools, fake, times)
     runForeign(plan.foreign, observe)
@@ -2489,6 +2673,22 @@ async function runAndReload(
   observe('shown outputs', shownOutputs)
   observe('shown ui-resources', shownUi)
   if (times) observeStoredTimes(plan, transcript, observe)
+  if (plan.odd && transcript.length > 0) {
+    try {
+      const reloaded = modelMessagesToUIMessages(
+        oddTranscript(transcript, plan.odd),
+      )
+      observe('odd reload chat', data(reloaded))
+      observe(
+        'odd reload twice',
+        data(
+          modelMessagesToUIMessages(convertMessagesToModelMessages(reloaded)),
+        ),
+      )
+    } catch (error) {
+      observe('odd reload error', errorText(error))
+    }
+  }
 
   let reloaded
   try {
@@ -2646,6 +2846,31 @@ function runForeign(
   observe('foreign warnings', warnings.length)
 }
 
+/** The transcript in the odd shapes of a store that chat() did not write. */
+function oddTranscript(transcript: Array<ModelMessage>, odd: Odd) {
+  const kept = odd.orphans
+    ? transcript.filter(
+        (row) => !(row.role === 'assistant' && row.toolCalls?.length),
+      )
+    : transcript
+  const empty: ModelMessage = { role: 'assistant', content: null }
+  const rows = odd.emptyAssistant
+    ? [...kept.slice(0, 1), empty, ...kept.slice(1)]
+    : kept
+  const firstId = rows[0]?.id
+  return rows.map((row) => {
+    const copy: ModelMessage = { ...row }
+    if (odd.ids === 'dropped') delete copy.id
+    if (odd.ids === 'repeated' && firstId !== undefined) copy.id = firstId
+    if (odd.nullToolContent && copy.role === 'tool') copy.content = null
+    if (odd.emptyThinking && copy.role === 'assistant')
+      copy.thinking = copy.thinking?.length
+        ? [...copy.thinking, { content: '' }]
+        : []
+    return copy
+  })
+}
+
 /** The transcript with junk in the stored `uiResources` of the assistant row
  * that owns the first server call: a transcript `chat()` did not write. */
 function withJunk(transcript: Array<ModelMessage>, { stored }: Junk) {
@@ -2784,6 +3009,7 @@ oracleProperty<History, Expected>({
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleToolCallResultEvent',
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
     'src/activities/chat/stream/processor.ts#StreamProcessor.finalizeStream',
+    'src/activities/chat/stream/processor.ts#StreamProcessor.addToolResult',
     'src/activities/chat/index.ts#TextEngine.addTerminalAssistantMessages',
     'src/activities/chat/index.ts#TextEngine.runStructuredFinalization',
   ],
@@ -2867,6 +3093,7 @@ oracleProperty<History, Expected>({
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleToolCallResultEvent',
+    'src/activities/chat/stream/processor.ts#StreamProcessor.addToolResult',
   ],
   ...shared,
   check: (plan, observations, expected) => {
@@ -2934,6 +3161,26 @@ oracleProperty<History, Expected>({
             : o,
         )
       },
+    },
+    {
+      // NaN and null write the same JSON text, so the check must compare types.
+      name: 'a null answer shows as NaN',
+      law: OUTPUT_KEEPS_TYPE,
+      history: { constructed: 'the client answers null' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'live chat'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m) => ({
+                  ...m,
+                  parts: m.parts.map((p) =>
+                    p.id === clientCallId(0) ? { ...p, output: Number.NaN } : p,
+                  ),
+                })),
+              }
+            : o,
+        ),
     },
     {
       name: 'the chat shows a tool output only later',
@@ -3005,10 +3252,11 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/no-throw',
   law: {
     statement:
-      'For every transcript chat() wrote, modelMessagesToUIMessages returns without throwing.',
+      'For every transcript chat() wrote, and for that transcript in the odd shapes of a store chat() did not write (tool rows without their assistant row, an assistant row with no parts, rows without ids or all with one id, null tool content, empty thinking), modelMessagesToUIMessages and a second reload return without throwing.',
     authority:
-      'The reload path of @tanstack/ai-persistence (reconstruct.ts) calls it on every stored thread; its contract returns UIMessage[].',
-    limits: 'Same histories as reload equals live.',
+      'The reload path of @tanstack/ai-persistence (reconstruct.ts) calls it on every stored thread; its contract returns UIMessage[]. Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: the domain includes transcripts chat() did not write, with orphan tool messages, assistant messages with no parts, repeated ids, null tool content and empty thinking; the reload never throws.',
+    limits:
+      'The odd shapes are made from transcripts chat() stored, one change of each kind at a time per row.',
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -3020,10 +3268,12 @@ oracleProperty<History, Expected>({
     if (failed) return failed
     // A failed run calls onError, not onFinish: it stores no transcript.
     if (lastCallFails(plan)) return pass
-    const error = seen(observations, 'reload error')
+    const error =
+      seen(observations, 'reload error') ??
+      seen(observations, 'odd reload error')
     return error
       ? violation(
-          'reload error',
+          error.checkpoint,
           `the reload threw: ${String(error.value)}`,
           NO_THROW,
         )
@@ -3038,6 +3288,173 @@ oracleProperty<History, Expected>({
         ...trace,
         { checkpoint: 'reload error', value: 'TypeError: boom' },
       ],
+    },
+    {
+      name: 'the reload of odd shapes throws',
+      law: NO_THROW,
+      history: { constructed: 'a store loses the tool-call rows and the ids' },
+      corrupt: (trace) => [
+        ...trace.filter((o) => !o.checkpoint.startsWith('odd reload')),
+        { checkpoint: 'odd reload error', value: 'TypeError: boom' },
+      ],
+    },
+  ],
+})
+
+const BLANK = 'a whitespace-only assistant answer is never shown'
+/** An assistant message whose parts are all whitespace-only text. */
+const isBlankAnswer = (message: Chat[number]) =>
+  message.role === 'assistant' &&
+  message.parts.length > 0 &&
+  message.parts.every(
+    (part) => part.type === 'text' && String(part.content).trim() === '',
+  )
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/blank-answer',
+  law: {
+    statement:
+      'For every chat() run that finishes, no assistant message whose parts are only whitespace text shows in the live chat, in the chat the UI shows at the end, after reload, or after a second reload.',
+    authority:
+      'isWhitespaceOnlyMessage (src/activities/chat/messages.ts): "StreamProcessor drops one at the end of a stream (some models, such as Gemini, answer only a newline during auto-continuation), so the reload drops it too." Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a whitespace-only assistant answer is never shown, live or after reload.',
+    limits:
+      'A run whose last model call fails keeps its messages, so the UI can show the error state (finalizeStream), and stores no transcript; such runs are not judged.',
+  },
+  owns: [
+    'src/activities/chat/stream/processor.ts#StreamProcessor.finalizeStream',
+    'src/activities/chat/messages.ts#modelMessagesToUIMessages',
+  ],
+  ...shared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, BLANK, expected)
+    if (failed) return failed
+    if (lastCallFails(plan)) return pass
+    for (const checkpoint of [
+      'live chat',
+      'shown chat',
+      'reload chat',
+      'reload twice',
+    ]) {
+      const messages = seen(observations, checkpoint)?.value as Chat | undefined
+      const shown = messages?.find(isBlankAnswer)
+      if (shown)
+        return violation(
+          checkpoint,
+          `assistant message ${shown.id} shows only whitespace text`,
+          BLANK,
+        )
+    }
+    return pass
+  },
+  calibrations: [
+    {
+      name: 'the reload shows a blank answer',
+      law: BLANK,
+      history: {
+        constructed: 'the model answers a blank message with only blank text',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'reload chat'
+            ? {
+                ...o,
+                value: [
+                  ...(o.value as Chat),
+                  {
+                    id: 'blank',
+                    role: 'assistant',
+                    parts: [{ type: 'text', content: '\n' }],
+                  },
+                ],
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+const IDS = 'every reloaded message id is unique and stable'
+/** Each reload beside its second reload, when the driver makes one. */
+const ID_PAIRS = [
+  ['reload chat', 'reload twice'],
+  ['odd reload chat', 'odd reload twice'],
+  ['junk reload chat', null],
+] as const
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/message-ids',
+  law: {
+    statement:
+      'For every reload of a stored transcript, every message has an id, no two messages share one, and a second reload gives the same ids in the same order. The id format is not promised.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: for every reload, every message id is unique and is stable across a second reload; no format promise. The domain includes transcripts chat() did not write (decision, 2026-12-15).',
+    limits:
+      'The stored junk reload has no second reload. The odd shapes are made from transcripts chat() stored.',
+  },
+  owns: [
+    'src/activities/chat/messages.ts#modelMessagesToUIMessages',
+    'src/activities/chat/messages.ts#convertMessagesToModelMessages',
+  ],
+  ...shared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, IDS, expected)
+    if (failed) return failed
+    if (lastCallFails(plan)) return pass
+    for (const [once, twice] of ID_PAIRS) {
+      const messages = seen(observations, once)?.value as Chat | undefined
+      if (!messages) continue
+      const ids: Array<unknown> = messages.map((m) => m.id)
+      const missing = ids.findIndex((id) => typeof id !== 'string' || id === '')
+      if (missing !== -1)
+        return violation(once, `message ${missing} has no id`, IDS)
+      const repeated = ids.find((id, i) => ids.indexOf(id) !== i)
+      if (repeated !== undefined)
+        return violation(once, `two messages have id ${String(repeated)}`, IDS)
+      if (twice === null) continue
+      const again = seen(observations, twice)?.value as Chat | undefined
+      const verdict = differs(
+        twice,
+        IDS,
+        again?.map((m) => m.id),
+        ids,
+        'the second reload changes the message ids',
+      )
+      if (verdict) return verdict
+    }
+    return pass
+  },
+  calibrations: [
+    {
+      name: 'two reloaded messages share an id',
+      law: IDS,
+      history: { constructed: 'two server rounds' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'reload chat'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m, i, all) =>
+                  i === all.length - 1 ? { ...m, id: all[0]!.id } : m,
+                ),
+              }
+            : o,
+        ),
+    },
+    {
+      name: 'the second reload renames a message',
+      law: IDS,
+      history: { constructed: 'a store loses the tool-call rows and the ids' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'odd reload twice'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m, i, all) =>
+                  i === all.length - 1 ? { ...m, id: `${m.id}-renamed` } : m,
+                ),
+              }
+            : o,
+        ),
     },
   ],
 })
@@ -3085,7 +3502,11 @@ function reloadedTimes(observations: ReadonlyArray<Observation>) {
     for (const [holder, stamp] of stored)
       if (!first.has(holder)) first.set(holder, stamp)
     return [...first].flatMap(([holder, stamp]) => {
-      const got = reloaded[holder]
+      // A blank answer's message can go; a tool row always becomes a
+      // tool-result part, so its time has a holder to come back on.
+      const got =
+        reloaded[holder] ??
+        (holder.startsWith('result ') ? 'missing' : undefined)
       return got === undefined
         ? []
         : [{ checkpoint: to, holder, stamp, want: reloadedStamp(stamp), got }]
@@ -3786,6 +4207,92 @@ oracleProperty<History, Expected>({
                   ...row,
                   thinking: [],
                 })),
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+const ROW_TIMES = 'a stored assistant row has the time its model call started'
+
+/** The time the fake clock reads while model call n (counted from 1) runs:
+ * one second per call, and half a second after each streamed call ends. */
+const callStart = (n: number) =>
+  new Date(n * 1000 + (n - 1) * 500).toISOString()
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/stored-row-times',
+  law: {
+    statement:
+      'For every transcript chat() writes, each stored assistant row has the createdAt of the time its model call started, the structured-output row included; a row that holds a thinking-only answer and the structured output after it has the time of the call that opened it.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: each stored assistant row (the structured-output row included) has the time its model call started (TEXT_MESSAGE_START). 2026-12-15: thinking with no text followed by a structured output is one message, so its row starts with the thinking call.',
+    limits:
+      'Rows of runs that finish, written by chat(): a client-answered chat is stored from the client, whose times the live createdAt decision (2026-11-12) leaves out. Every event of a model call comes at its start, so the start of the call and its TEXT_MESSAGE_START read the same time.',
+  },
+  owns: [
+    'src/activities/chat/index.ts#TextEngine.addTerminalAssistantMessages',
+    'src/activities/chat/index.ts#TextEngine.runStructuredFinalization',
+  ],
+  ...shared,
+  check: (planned, observations, expected) => {
+    const failed = setupFailure(observations, ROW_TIMES, expected)
+    if (failed) return failed
+    const plan = effective(planned)
+    const fromClient =
+      plan.ending.answered && plan.ending.clientCalls.length > 0
+    if (lastCallFails(planned) || fromClient) return pass
+    const rows = seen(observations, 'stored transcript')?.value as Array<{
+      id?: string
+      role: string
+      createdAt?: string
+      structuredOutput?: unknown
+    }>
+    // The rows of one agent call come before its tool rows; the next
+    // assistant row after a tool row is the next call's.
+    let call = 0
+    let afterTool = true
+    for (const row of rows) {
+      if (row.role === 'tool') afterTool = true
+      if (row.role !== 'assistant') continue
+      if (afterTool) call++
+      afterTool = false
+      const isStructured =
+        row.structuredOutput !== undefined && expected.structured !== null
+      const owner =
+        isStructured && !expected.structured!.joined
+          ? expected.structured!.call
+          : call
+      const verdict = differs(
+        'stored transcript',
+        ROW_TIMES,
+        row.createdAt,
+        callStart(owner),
+        `stored row ${String(row.id)} does not have the time model call ${owner} started`,
+      )
+      if (verdict) return verdict
+    }
+    return pass
+  },
+  calibrations: [
+    {
+      name: 'a row takes the time it was written',
+      law: ROW_TIMES,
+      history: {
+        constructed:
+          'a native structured output with reasoning follows a server round',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'stored transcript'
+            ? {
+                ...o,
+                value: (o.value as Array<{ role: string }>).map((row) =>
+                  row.role === 'assistant'
+                    ? { ...row, createdAt: new Date(9999).toISOString() }
+                    : row,
+                ),
               }
             : o,
         ),

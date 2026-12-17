@@ -507,23 +507,23 @@ describe('StreamProcessor', () => {
         author: { id: 'user-42', name: 'Dana' },
         tanstack: { model: 'gpt-5.5', createdAt: createdAtIso },
       })
-      expect(msg.createdAt).toBeInstanceOf(Date)
-      expect(msg.createdAt?.toISOString()).toBe(createdAtIso)
     })
 
-    it('ignores invalid tanstack.createdAt timestamps', () => {
-      const processor = new StreamProcessor()
+    it('keeps the time the message was created when an event names another time', () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2030, 0, 1) })
+      try {
+        const processor = new StreamProcessor()
+        processor.processChunk(ev.textStart('msg-1'))
+        processor.processChunk({
+          ...ev.textContent('Hello', 'msg-1'),
+          metadata: { tanstack: { createdAt: createdAtIso } },
+        })
 
-      processor.processChunk({
-        ...ev.textStart('msg-1'),
-        metadata: { tanstack: { createdAt: 'not-a-date' } },
-      })
-      processor.processChunk(ev.textContent('Hello', 'msg-1'))
-      processor.processChunk(ev.textEnd('msg-1'))
-
-      const msg = processor.getMessages()[0]!
-      expect(msg.createdAt).toBeInstanceOf(Date)
-      expect(Number.isNaN(msg.createdAt!.getTime())).toBe(false)
+        const msg = processor.getMessages()[0]!
+        expect(msg.createdAt).toEqual(new Date('2030-01-01T00:00:00.000Z'))
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('merges terminal metadata onto the current assistant message', () => {

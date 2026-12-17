@@ -5472,6 +5472,55 @@ describe('chat()', () => {
       }
     })
 
+    it('stamps createdAt when the model call starts, for a turn that names no message', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+
+      try {
+        let call = 0
+        const { adapter, calls } = createMockAdapter({
+          chatStreamFn: async function* () {
+            call += 1
+            if (call === 1) {
+              // The provider answers 5 seconds after chat() begins the turn.
+              await vi.advanceTimersByTimeAsync(5_000)
+              yield ev.runStarted()
+              yield ev.toolStart('call_1', 'getInventory')
+              yield ev.toolArgs('call_1', '{}')
+              yield ev.runFinished('tool_calls')
+              return
+            }
+            yield ev.runStarted()
+            yield ev.textStart('stream-final')
+            yield ev.textContent('done')
+            yield ev.textEnd('stream-final')
+            yield ev.runFinished('stop')
+          },
+        })
+
+        await collectChunks(
+          chat({
+            threadId: 'thread-1',
+            adapter,
+            messages: [{ role: 'user', content: 'Check inventory' }],
+            tools: [serverTool('getInventory', () => ({ result: 'ok' }))],
+          }) as AsyncIterable<StreamChunk>,
+        )
+
+        const assistantToolMessage = calls[1]!.messages.find(
+          (message: ModelMessage) =>
+            message.role === 'assistant' &&
+            message.toolCalls?.[0]?.id === 'call_1',
+        )
+
+        expect(assistantToolMessage?.createdAt).toEqual(
+          new Date('2026-01-01T00:00:05.000Z'),
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('should execute tool calls from spec TOOL_CALL_START toolCallName', async () => {
       const toolSpy = vi.fn().mockReturnValue({ result: 'inventory' })
 

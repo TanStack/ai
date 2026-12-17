@@ -2168,7 +2168,8 @@ class TextEngine<
     }
     this.middlewareCtx.callMetadata = this.currentCallMetadata
     this.currentMessageId = this.createId('msg')
-    this.currentMessageCreatedAt = new Date()
+    // The call has not started yet: its first chunk sets the time.
+    this.currentMessageCreatedAt = null
     this.streamIdentityCaptured = false
     this.hasAdoptedIdentity = false
     this.accumulatedContent = ''
@@ -2444,6 +2445,7 @@ class TextEngine<
         )
     const step = this.modelStep()
     for await (const adapterChunk of source) {
+      this.currentMessageCreatedAt ??= new Date()
       const raw = markAdapterChild(
         this.withCallMetadata(adapterChunk, this.currentCallMetadata),
       )

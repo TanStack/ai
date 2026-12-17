@@ -21,7 +21,6 @@ import {
   aguiContentToContentParts,
   aguiSnapshotMessageToUIMessage,
   appendUiResources,
-  coerceCreatedAt,
   freeMessageId,
   generateMessageId,
   isWhitespaceOnlyMessage,
@@ -1389,8 +1388,8 @@ export class StreamProcessor {
   /**
    * Merge event metadata onto a UIMessage. `tanstack` is deep-merged so a
    * later delta does not wipe `tanstack.model`. High-frequency leftover
-   * keys (`content`, `args`) never stamp onto the message.
-   * Rebuilds `createdAt` when `tanstack.createdAt` is an ISO string.
+   * keys (`content`, `args`) never stamp onto the message. A message keeps
+   * its own `createdAt`: chat() sends no time on stream events.
    */
   private mergeMessageMetadata(messageId: string, incoming: unknown): void {
     const runId =
@@ -1433,22 +1432,13 @@ export class StreamProcessor {
           }
         : incomingRecord
     const metadata = mergeMetadata(message.metadata, toMerge)
-    const createdAt = coerceCreatedAt(
-      tanstackMetadata(incomingRecord)?.createdAt,
-    )
-    const createdAtValid = createdAt !== undefined
     // Metadata is plain JSON data.
     const isUnchanged =
-      JSON.stringify(metadata) === JSON.stringify(message.metadata) &&
-      (!createdAtValid || message.createdAt?.getTime() === createdAt.getTime())
+      JSON.stringify(metadata) === JSON.stringify(message.metadata)
     if (isUnchanged) return
     this.messages = this.messages.map((msg) =>
       msg.id === messageId
-        ? {
-            ...msg,
-            ...(metadata !== undefined ? { metadata } : {}),
-            ...(createdAtValid ? { createdAt } : {}),
-          }
+        ? { ...msg, ...(metadata !== undefined ? { metadata } : {}) }
         : msg,
     )
     this.emitMessagesChange()
