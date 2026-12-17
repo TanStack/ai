@@ -1,5 +1,6 @@
 ---
 '@tanstack/ai-bedrock': patch
+'@tanstack/ai-anthropic': patch
 ---
 
-Report `stopReason: 'model_context_window_exceeded'` in Bedrock Converse `structuredOutput` and `structuredOutputStream` as a `context_overflow` error (matching `processConverseStream` in #2078) instead of returning truncated output or reporting a clean `RUN_FINISHED`.
+Report `model_context_window_exceeded` in Bedrock Converse `structuredOutput` / `structuredOutputStream` and Anthropic `structuredOutput` as a `context_overflow` error instead of returning truncated output or reporting a clean `RUN_FINISHED`.

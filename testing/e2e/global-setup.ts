@@ -195,6 +195,10 @@ export default async function globalSetup() {
     '/bedrock-converse-incomplete-stream',
     bedrockConverseIncompleteStreamMount(),
   )
+  mock.mount(
+    '/bedrock-converse-structured-overflow',
+    bedrockConverseStructuredOverflowMount(),
+  )
   mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
@@ -3330,6 +3334,80 @@ function bedrockConverseIncompleteStreamMount(): Mountable {
       }
       res.end()
       return true
+    },
+  }
+}
+
+/**
+ * Answers `POST /model/{modelId}/converse` and `/converse-stream` with a
+ * `model_context_window_exceeded` stopReason on a forced `structured_output`
+ * tool call.
+ */
+function bedrockConverseStructuredOverflowMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST') return false
+      if (/^\/model\/[^/]+\/converse$/.test(pathname)) {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            output: {
+              message: {
+                role: 'assistant',
+                content: [
+                  {
+                    toolUse: {
+                      toolUseId: 'tooluse_overflow_1',
+                      name: 'structured_output',
+                      input: {},
+                    },
+                  },
+                ],
+              },
+            },
+            stopReason: 'model_context_window_exceeded',
+            usage: { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 },
+          }),
+        )
+        return true
+      }
+      if (/^\/model\/[^/]+\/converse-stream$/.test(pathname)) {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+        res.write(converseFrame('messageStart', { role: 'assistant' }))
+        res.write(
+          converseFrame('contentBlockStart', {
+            contentBlockIndex: 0,
+            start: {
+              toolUse: {
+                toolUseId: 'tooluse_overflow_1',
+                name: 'structured_output',
+              },
+            },
+          }),
+        )
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 0,
+            delta: { toolUse: { input: '{}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+        res.write(
+          converseFrame('messageStop', {
+            stopReason: 'model_context_window_exceeded',
+          }),
+        )
+        res.write(
+          converseFrame('metadata', {
+            usage: { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 },
+          }),
+        )
+        res.end()
+        return true
+      }
+      return false
     },
   }
 }
