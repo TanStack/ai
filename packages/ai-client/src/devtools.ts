@@ -763,16 +763,24 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     }
 
     this.unsubscribers.push(
-      aiEventClient.on('devtools:request-state', (event) => {
-        this.handleRequestState(event)
-      }),
+      aiEventClient.on(
+        'devtools:request-state',
+        (event) => {
+          this.handleRequestState(event)
+        },
+        { internal: true },
+      ),
     )
 
     if (this.options.applyToolFixture) {
       this.unsubscribers.push(
-        aiEventClient.on('devtools:tool-fixture:apply', (event) => {
-          void this.handleToolFixtureApply(event)
-        }),
+        aiEventClient.on(
+          'devtools:tool-fixture:apply',
+          (event) => {
+            void this.handleToolFixtureApply(event)
+          },
+          { internal: true },
+        ),
       )
     }
   }
