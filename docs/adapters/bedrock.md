@@ -439,6 +439,27 @@ const adapter = createBedrockText("us.amazon.nova-pro-v1:0", process.env.BEDROCK
 - All three Bedrock APIs accept these options. On the Converse API, the adapter adds the headers before SigV4 signing, so a signed request still includes them.
 - Need more than a fixed header, such as a log of each model call? The Chat Completions API (`api: 'chat'`) and the Responses API (`api: 'responses'`) support [`wrapFetch`](../advanced/middleware#change-the-http-requests-of-a-call). The Converse API ignores it, because the AWS SDK does not send its requests through `fetch`.
 
+### Self-contained server bundles
+
+Pass the `tanstack-bedrock-bundle-sdk` condition to your Node or Bun bundler to include the AWS SDK packages in a standalone bundle.
+
+1. Install `@aws-sdk/client-bedrock-runtime` and `@aws-sdk/credential-providers`.
+2. Pass `--conditions=tanstack-bedrock-bundle-sdk` to your server bundler:
+
+```bash
+# esbuild (use CJS output so AWS SDK dependencies can call require() in Node)
+npx esbuild src/server.ts --bundle --platform=node --format=cjs --conditions=tanstack-bedrock-bundle-sdk --outfile=dist/server.cjs
+
+# Bun
+bun build src/server.ts --target=bun --conditions=tanstack-bedrock-bundle-sdk --outfile=dist/server.mjs
+```
+
+- Browser builds ignore this condition because it applies only under the `node` condition.
+- If your server code never calls a path that loads one of the AWS SDK packages, you can mark that unused package external (for example, `--external:@aws-sdk/client-bedrock-runtime` for reranking only).
+- Without this condition, the adapter loads the AWS SDK packages from `node_modules` at runtime.
+
+The bundled server file now runs with no `node_modules` directory.
+
 ### Prompt caching
 
 `chat()` adds cache points for Claude models by default: one after the system prompt, and one at the end of the last user message. Pass `promptCache: 'long'` for the 1-hour cache, or `promptCache: 'none'` to turn it off. Other models get no automatic cache point. For the cost, see [Prompt Caching](../advanced/prompt-caching).

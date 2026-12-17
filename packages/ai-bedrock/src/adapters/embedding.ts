@@ -7,7 +7,8 @@ import {
   resolveEmbeddingInput,
   unsupportedFileSourceError,
 } from '@tanstack/ai'
-import { importOptionalPeer, resolveBedrockAuth } from '../utils/auth'
+import { loadBedrockRuntime } from '#aws-sdk-loaders'
+import { resolveBedrockAuth } from '../utils/auth'
 import { BEDROCK_EMBEDDING_MODELS } from '../model-meta'
 import type * as BedrockRuntime from '@aws-sdk/client-bedrock-runtime'
 import type {
@@ -110,14 +111,12 @@ export class BedrockEmbeddingAdapter<
   }
 
   /**
-   * Dynamically import `@aws-sdk/client-bedrock-runtime`. The specifier is
-   * held in a variable (not a string literal) so bundler dep scanners cannot
-   * statically discover the AWS SDK and try to pre-bundle it for the browser.
-   * Same pattern as the Converse text adapter.
+   * Dynamically import `@aws-sdk/client-bedrock-runtime` through the
+   * package-private `#aws-sdk-loaders` subpath import. Same pattern as the
+   * Converse text adapter.
    */
   protected importBedrockRuntime(): Promise<typeof BedrockRuntime> {
-    const mod = '@aws-sdk/client-bedrock-runtime'
-    return importOptionalPeer<typeof BedrockRuntime>(mod)
+    return loadBedrockRuntime()
   }
 
   /**
