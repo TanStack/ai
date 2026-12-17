@@ -77,14 +77,13 @@ import {
   createUserMcpTokenStore,
 } from '@tanstack/ai-mcp'
 
-declare const myDb: Parameters<typeof createUserMcpTokenStore>[0]['backend']
+declare const sessionBackend: Parameters<typeof createUserMcpTokenStore>[0]['backend']
 declare const searchParams: URLSearchParams
 
 const tokenStore = createUserMcpTokenStore({
   userId: 'user-1',
   serverId: 'notion',
-  // get/set/delete for tokens; getPending/setPending/deletePending for PKCE
-  backend: myDb,
+  backend: sessionBackend,
 })
 
 // Start / reconnect
@@ -109,7 +108,15 @@ const client = await finishMCPOAuthRedirect({
 })
 ```
 
-Pass `code` alone only when the authorization server omits `iss`.
+Build the backend from the authenticated browser session in both routes. Scope its pending records to that session, user, and MCP server.
+
+Implement these pending-record methods on the backend:
+
+- `getPending` reads the OAuth transaction.
+- `setPending` saves the OAuth transaction.
+- `consumePending` deletes the record only if its state matches. Compare and delete in one database or KV operation and return whether it deleted a record.
+
+The helper checks callback state before exchange. State expires after 10 minutes. If the callback fails, start a new authorization. If you pass individual callback fields, pass `code`, `state`, and any `iss` from the callback.
 
 Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
 
