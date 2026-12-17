@@ -10,7 +10,12 @@ export const Route = createFileRoute('/api/chat-timeout')({
       POST: async ({ request }) => {
         const body = (await request.json()) as {
           provider?: Provider
-          mode?: 'stream' | 'sse' | 'non-streaming' | 'mcp-stalled'
+          mode?:
+            | 'stream'
+            | 'sse'
+            | 'non-streaming'
+            | 'mcp-stalled'
+            | 'mcp-close-stalled'
           timeout?: number
           aimockPort?: number
           testId?: string
@@ -58,20 +63,30 @@ export const Route = createFileRoute('/api/chat-timeout')({
         ]
 
         try {
-          if (mode === 'non-streaming' || mode === 'mcp-stalled') {
+          if (
+            mode === 'non-streaming' ||
+            mode === 'mcp-stalled' ||
+            mode === 'mcp-close-stalled'
+          ) {
             await chat({
               adapter,
               threadId: `chat-timeout-${mode}`,
               messages,
               stream: false,
               timeout,
-              ...(mode === 'mcp-stalled'
+              ...(mode === 'mcp-stalled' || mode === 'mcp-close-stalled'
                 ? {
                     mcp: {
                       clients: [
                         {
-                          tools: () => new Promise(() => {}),
-                          close: async () => {},
+                          tools:
+                            mode === 'mcp-stalled'
+                              ? () => new Promise(() => {})
+                              : async () => [],
+                          close:
+                            mode === 'mcp-close-stalled'
+                              ? () => new Promise(() => {})
+                              : async () => {},
                         },
                       ],
                     },

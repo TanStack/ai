@@ -132,4 +132,33 @@ test.describe('chat() timeout', () => {
     expect(elapsed).toBeGreaterThanOrEqual(120)
     expect(elapsed).toBeLessThan(5000)
   })
+
+  test('non-streaming chat does not hang when MCP close() stalls on timeout', async ({
+    request,
+    aimockPort,
+    testId,
+  }) => {
+    const started = Date.now()
+    const response = await request.post('/api/chat-timeout', {
+      data: {
+        provider: 'openai',
+        mode: 'mcp-close-stalled',
+        timeout: 200,
+        aimockPort,
+        testId,
+      },
+    })
+    const result = (await response.json()) as ChatTimeoutResult
+    const elapsed = Date.now() - started
+
+    expect(result.timedOut).toBe(true)
+    expect(result.errorName).toBe('TimeoutError')
+    expect(result.errorMessage).toContain('timed out')
+    expect(result.abortInfos).toHaveLength(1)
+    expect(result.abortInfos[0]?.timedOut).toBe(true)
+    expect(result.errorCount).toBe(0)
+    expect(result.finishCount).toBe(0)
+    expect(elapsed).toBeGreaterThanOrEqual(160)
+    expect(elapsed).toBeLessThan(5000)
+  })
 })

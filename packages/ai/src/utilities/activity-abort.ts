@@ -88,6 +88,9 @@ export interface ActivityAbortControls {
   clear: () => void
 }
 
+/** Maximum delay Node.js `setTimeout` accepts without 32-bit signed overflow (~24.8 days). */
+const MAX_TIMEOUT_MS = 2_147_483_647
+
 /**
  * Compose an activity-level timeout with a caller AbortSignal.
  *
@@ -112,9 +115,20 @@ export function createActivityAbortControls(options: {
     const controller = new AbortController()
     timeoutSignal = controller.signal
     const ms = options.timeout
-    timeoutId = setTimeout(() => {
-      controller.abort(createTimeoutReason(ms))
-    }, ms)
+    let remaining = ms
+    const schedule = () => {
+      const delay = Math.min(remaining, MAX_TIMEOUT_MS)
+      remaining -= delay
+      timeoutId = setTimeout(() => {
+        timeoutId = undefined
+        if (remaining > 0) {
+          schedule()
+        } else {
+          controller.abort(createTimeoutReason(ms))
+        }
+      }, delay)
+    }
+    schedule()
   }
 
   const combined = combineAbortSignals(options.abortSignal, timeoutSignal)

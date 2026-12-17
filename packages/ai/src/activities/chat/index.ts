@@ -1336,6 +1336,7 @@ class TextEngine<
   private readonly toolAbortSignal?: AbortSignal
   private readonly disposeToolAbortSignal: () => void
   private terminalHookCalled = false
+  private finishedNormally = false
   /** The consumer stopped iterating (`break` or `return()`), so nothing may yield. */
   private consumerStopped = false
   /**
@@ -1680,6 +1681,7 @@ class TextEngine<
       return
     }
 
+    this.finishedNormally = true
     this.addTerminalAssistantMessages()
     yield* this.runWhileYielding(
       this.middlewareRunner.runOnFinish(this.middlewareCtx, {
@@ -1821,6 +1823,7 @@ class TextEngine<
         yield* this.emitSuccessfulEarlyTermination()
         if (!this.terminalHookCalled) {
           this.terminalHookCalled = true
+          this.finishedNormally = true
           yield* this.runWhileYielding(
             this.middlewareRunner.runOnFinish(this.middlewareCtx, {
               finishReason: this.lastFinishReason,
@@ -5316,6 +5319,11 @@ class TextEngine<
     return getRunDetached(this.middlewareCtx, { optional: true }) === true
   }
 
+  /** Whether this run reached `onFinish`. */
+  wasFinished(): boolean {
+    return this.finishedNormally
+  }
+
   /**
    * The delivery socket closed while this run was still going.
    *
@@ -7205,6 +7213,7 @@ function validateInterruptDefinitions(
 interface DeliveryEngineRef {
   current?: {
     wasDetached: () => boolean
+    wasFinished: () => boolean
     notifyDisconnected: () => void
   }
 }
@@ -7247,11 +7256,42 @@ function publishDeliverySeams(
  */
 function runStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
+  engineRef: DeliveryEngineRef = {},
 ): AsyncIterable<StreamChunk> {
-  const engineRef: DeliveryEngineRef = {}
   const stream = streamTextChunks(options, engineRef)
   publishDeliverySeams(stream, engineRef)
   return stream
+}
+
+/**
+ * Dispose MCP clients while ensuring a hung `close()` cannot strand an
+ * opted-in `timeout` run or overwrite committed success / genuine errors.
+ * When `signal` is already aborted, starts disposal synchronously and observes
+ * any rejection without awaiting. When `signal` is still live, bounds disposal
+ * by `signal` and suppresses only the abort-race rejection.
+ */
+async function disposeMcp(
+  mcpManager: MCPManager,
+  signal: AbortSignal | undefined,
+  timeoutSignal: AbortSignal | undefined,
+): Promise<void> {
+  if (!timeoutSignal || !signal) {
+    await mcpManager.dispose()
+    return
+  }
+  if (signal.aborted) {
+    void mcpManager.dispose().then(
+      () => undefined,
+      () => undefined,
+    )
+    return
+  }
+  try {
+    await raceWithAbort(mcpManager.dispose(), signal)
+  } catch (error) {
+    if (signal.aborted) return
+    throw error
+  }
 }
 
 /**
@@ -7293,8 +7333,10 @@ async function applyMcpToTextOptions(
   } catch (error) {
     if (signal?.aborted) return
     // discover() already disposed on its own failures; resolveContext does not.
-    // Never let dispose mask the resolveContext failure.
-    await mcpManager.dispose().catch(() => {})
+    // Never let dispose mask the resolveContext failure or strand a timeout.
+    await disposeMcp(mcpManager, signal, raceAbort ? signal : undefined).catch(
+      () => {},
+    )
     throw error
   }
 }
@@ -7348,7 +7390,7 @@ async function* runChatEngine(
       yield chunk
     }
   } finally {
-    await mcpManager.dispose()
+    await disposeMcp(mcpManager, effectiveSignal, timeoutSignal)
   }
 }
 
@@ -8031,15 +8073,20 @@ function readRoutedSubagentPersistence(
 async function runNonStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, false>,
 ) {
-  const stream = runStreamingText({
-    ...options,
-    stream: true,
-  })
+  const engineRef: DeliveryEngineRef = {}
+  const stream = runStreamingText(
+    {
+      ...options,
+      stream: true,
+    },
+    engineRef,
+  )
 
   const result = await streamToText(stream)
   if (
     (options.timeout !== undefined ||
       readParentTimeoutSignal(options) !== undefined) &&
+    engineRef.current?.wasFinished() !== true &&
     options.abortController?.signal.aborted
   ) {
     throw toAbortError(options.abortController.signal.reason)
@@ -8177,7 +8224,11 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
       // intentionally empty
     }
 
-    if (abortControls.timeoutSignal && abortControls.signal?.aborted) {
+    if (
+      abortControls.timeoutSignal &&
+      !engine.wasFinished() &&
+      abortControls.signal?.aborted
+    ) {
       throw toAbortError(abortControls.signal.reason)
     }
 
@@ -8199,8 +8250,15 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
     }
     return result.data as InferSchemaType<TSchema>
   } finally {
-    abortControls.clear()
-    await mcpManager.dispose()
+    try {
+      await disposeMcp(
+        mcpManager,
+        abortControls.signal,
+        abortControls.timeoutSignal,
+      )
+    } finally {
+      abortControls.clear()
+    }
   }
 }
 
@@ -8552,8 +8610,15 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
       yield chunk
     }
   } finally {
-    abortControls.clear()
-    await mcpManager.dispose()
+    try {
+      await disposeMcp(
+        mcpManager,
+        abortControls.signal,
+        abortControls.timeoutSignal,
+      )
+    } finally {
+      abortControls.clear()
+    }
   }
 }
 

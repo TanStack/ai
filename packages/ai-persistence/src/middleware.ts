@@ -3204,9 +3204,15 @@ export function withPersistence<TStores extends ChatTranscriptStores>(
           ((info.timedOut === true || !detachableRun(ctx)) &&
             state?.interrupted !== true)
         if (terminal) {
-          if (cancelled && wantsInterrupts && persistence.stores.interrupts) {
-            // Explicit cancel ends the run for good: cancel any pending
-            // interrupts owned by this run so later messages are not blocked.
+          if (
+            (cancelled || info.timedOut === true) &&
+            wantsInterrupts &&
+            persistence.stores.interrupts
+          ) {
+            // Explicit cancel or active-run timeout ends the run for good:
+            // cancel any pending interrupts owned by this run so later messages
+            // are not blocked. Already-interrupted runs do not enter `terminal`
+            // on timeout, so their pending continuations are preserved.
             const pending = persistence.stores.interrupts.listPendingByRun
               ? await persistence.stores.interrupts.listPendingByRun(ctx.runId)
               : (

@@ -1020,4 +1020,301 @@ describe('chat() timeout option', () => {
     await parentAssert
     expect(parentFirstChildMsg).toContain('40ms')
   })
+
+  it('returns valid structured output and non-streaming text when deadline or caller abort fires during successful onFinish', async () => {
+    vi.useFakeTimers()
+    const PersonSchema = z.object({ name: z.string() })
+
+    // 1. Structured output Promise: timeout expires during awaited onFinish
+    const { adapter: structAdapter1 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('ok'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+      structuredOutput: async () => ({
+        data: { name: 'Ada' },
+        rawText: '{"name":"Ada"}',
+      }),
+    })
+    let mcpClosed = false
+    const onAbort1 = vi.fn()
+    const structTimeoutRun = chat({
+      threadId: 'thread-finish-overrun-timeout',
+      adapter: structAdapter1,
+      messages: [{ role: 'user', content: 'hi' }],
+      outputSchema: PersonSchema,
+      timeout: 30,
+      mcp: {
+        clients: [
+          {
+            tools: async () => [],
+            close: async () => {
+              mcpClosed = true
+            },
+          },
+        ],
+      },
+      middleware: [
+        {
+          name: 'slow-finish',
+          onFinish: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 60))
+          },
+          onAbort: onAbort1,
+        },
+      ],
+    })
+    await vi.advanceTimersByTimeAsync(70)
+    await expect(structTimeoutRun).resolves.toEqual({ name: 'Ada' })
+    expect(onAbort1).not.toHaveBeenCalled()
+    expect(mcpClosed).toBe(true)
+
+    // 2. Structured output Promise: caller aborts during awaited onFinish
+    const controller2 = new AbortController()
+    const { adapter: structAdapter2 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('ok'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+      structuredOutput: async () => ({
+        data: { name: 'Grace' },
+        rawText: '{"name":"Grace"}',
+      }),
+    })
+    const structCallerRun = chat({
+      threadId: 'thread-finish-overrun-caller',
+      adapter: structAdapter2,
+      messages: [{ role: 'user', content: 'hi' }],
+      outputSchema: PersonSchema,
+      abortController: controller2,
+      timeout: 60_000,
+      middleware: [
+        {
+          name: 'abort-during-finish',
+          onFinish: async () => {
+            controller2.abort(new Error('late caller abort'))
+            await Promise.resolve()
+          },
+        },
+      ],
+    })
+    await expect(structCallerRun).resolves.toEqual({ name: 'Grace' })
+
+    // 3. Non-streaming text: caller aborts during awaited onFinish
+    const controller3 = new AbortController()
+    const { adapter: textAdapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('hello'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const textCallerRun = chat({
+      threadId: 'thread-text-finish-overrun',
+      adapter: textAdapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      abortController: controller3,
+      timeout: 60_000,
+      middleware: [
+        {
+          name: 'abort-during-finish',
+          onFinish: async () => {
+            controller3.abort(new Error('late caller abort'))
+            await Promise.resolve()
+          },
+        },
+      ],
+    })
+    await expect(textCallerRun).resolves.toMatchObject({ text: 'hello' })
+  })
+
+  it('bounds a hung MCP close() by the existing deadline across all three chat paths without overriding committed results', async () => {
+    vi.useFakeTimers()
+    const PersonSchema = z.object({ ok: z.boolean() })
+    const makeHungCloseMcp = () => {
+      let closeCalls = 0
+      const source: MCPToolSource = {
+        tools: async () => [],
+        close: () => {
+          closeCalls++
+          return new Promise(() => {})
+        },
+      }
+      return { source, getCloseCalls: () => closeCalls }
+    }
+
+    // 1. Non-streaming text: committed 'hi' returns at deadline, close() called once
+    const mcp1 = makeHungCloseMcp()
+    const { adapter: textAdapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('hi'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const nonStreamRun = chat({
+      threadId: 'thread-mcp-close-text',
+      adapter: textAdapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: { clients: [mcp1.source] },
+      timeout: 40,
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await expect(nonStreamRun).resolves.toMatchObject({ text: 'hi' })
+    expect(mcp1.getCloseCalls()).toBe(1)
+
+    // 2. Promise structured output: committed { ok: true } returns at deadline, close() called once
+    const mcp2 = makeHungCloseMcp()
+    const { adapter: structAdapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('ok'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+      structuredOutput: async () => ({
+        data: { ok: true },
+        rawText: '{"ok":true}',
+      }),
+    })
+    const structPromiseRun = chat({
+      threadId: 'thread-mcp-close-struct-promise',
+      adapter: structAdapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      outputSchema: PersonSchema,
+      mcp: { clients: [mcp2.source] },
+      timeout: 40,
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await expect(structPromiseRun).resolves.toEqual({ ok: true })
+    expect(mcp2.getCloseCalls()).toBe(1)
+
+    // 3. Streaming structured output: committed stream finishes at deadline, close() called once
+    const mcp3 = makeHungCloseMcp()
+    const { adapter: structStreamAdapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('ok'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+      structuredOutput: async () => ({
+        data: { ok: true },
+        rawText: '{"ok":true}',
+      }),
+    })
+    const structStreamRun = collectChunks(
+      chat({
+        threadId: 'thread-mcp-close-struct-stream',
+        adapter: structStreamAdapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        outputSchema: PersonSchema,
+        stream: true,
+        mcp: { clients: [mcp3.source] },
+        timeout: 40,
+      }) as AsyncIterable<StreamChunk>,
+    )
+    await vi.advanceTimersByTimeAsync(40)
+    const chunks = await structStreamRun
+    expect(
+      chunks.some(
+        (c) => c.type === 'CUSTOM' && c.name === 'structured-output.complete',
+      ),
+    ).toBe(true)
+    expect(mcp3.getCloseCalls()).toBe(1)
+
+    // 4. Stalled provider + hung close(): rejects with TimeoutError without hanging, close() called once
+    const mcp4 = makeHungCloseMcp()
+    const { adapter: stalledAdapter } = createMockAdapter({
+      chatStreamFn: () => ({
+        [Symbol.asyncIterator]() {
+          return {
+            next: () => new Promise(() => {}),
+            return: () => Promise.resolve({ value: undefined, done: true }),
+          }
+        },
+      }),
+    })
+    const stalledRun = chat({
+      threadId: 'thread-mcp-close-stalled-provider',
+      adapter: stalledAdapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: { clients: [mcp4.source] },
+      timeout: 40,
+    })
+    const stalledAssert = expect(stalledRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await stalledAssert
+    expect(mcp4.getCloseCalls()).toBe(1)
+  })
+
+  it('preserves long timeout durations above 2^31 - 1 ms without premature 1ms overflow', async () => {
+    vi.useFakeTimers()
+    const longMs = 2_147_483_648 // 2^31 (overflows 32-bit signed setTimeout)
+    let seenSignal: AbortSignal | undefined
+
+    const { adapter } = createMockAdapter({
+      chatStreamFn: (options) => {
+        seenSignal = options.request?.signal
+        return (async function* () {
+          yield* []
+          await new Promise(() => {})
+        })()
+      },
+    })
+
+    const run = collectChunks(
+      chat({
+        threadId: 'thread-long-timeout',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        timeout: longMs,
+      }) as AsyncIterable<StreamChunk>,
+    )
+    const assertion = expect(run).rejects.toMatchObject({
+      name: 'TimeoutError',
+      message: expect.stringContaining(`${longMs}ms`),
+    })
+
+    // Must NOT abort after 1ms or even 2^31 - 1 ms
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(seenSignal?.aborted).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(2_147_483_647 - 1_000)
+    expect(seenSignal?.aborted).toBe(false)
+
+    // Fires once the full 2_147_483_648 ms elapses
+    await vi.advanceTimersByTimeAsync(1)
+    await assertion
+    expect(seenSignal?.aborted).toBe(true)
+  })
 })

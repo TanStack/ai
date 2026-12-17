@@ -1376,9 +1376,17 @@ export function withSandbox<TOffset extends string = string>(
           info.cancelRequested === true,
         )
 
-        // A chat({ timeout }) deadline ends the run terminally (the durable
-        // delivery log closes with RUN_ERROR), so destroy the sandbox rather
-        // than detaching it while keeping `cancelRequested` false.
+        // An already-interrupted run is paused for human input; a deadline
+        // expiring after the interrupt preserves the workspace for resume.
+        // Explicit cancel still destroys it.
+        if (state.interrupted && !cancelled && info.timedOut === true) {
+          if (releaseError) throw releaseError
+          return
+        }
+
+        // A chat({ timeout }) deadline ends an active run terminally (the
+        // durable delivery log closes with RUN_ERROR), so destroy the sandbox
+        // rather than detaching it while keeping `cancelRequested` false.
         if (
           durability !== undefined &&
           !cancelled &&

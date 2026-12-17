@@ -188,6 +188,7 @@ export class MCPManager {
     error: unknown,
     source: MCPToolSource,
   ) => void | Promise<void>
+  #disposePromise?: Promise<void>
 
   private constructor(options: ChatMCPOptions | undefined) {
     this.#sources = options?.clients ?? []
@@ -383,12 +384,16 @@ export class MCPManager {
   }
 
   /** Close sources iff policy is 'close'. Idempotent; never throws. */
-  async dispose(): Promise<void> {
-    if (!this.#shouldClose || this.#sources.length === 0) return
+  dispose(): Promise<void> {
+    if (!this.#shouldClose || this.#sources.length === 0) {
+      return Promise.resolve()
+    }
+    // Coalesce concurrent/repeated dispose() calls so each source closes once.
     // Wrap so a sync throw from close() becomes a rejection allSettled swallows.
-    await Promise.allSettled(
+    this.#disposePromise ??= Promise.allSettled(
       this.#sources.map((s) => Promise.resolve().then(() => s.close())),
-    )
+    ).then(() => undefined)
+    return this.#disposePromise
   }
 }
 

@@ -204,6 +204,64 @@ describe('chat onAbort status', () => {
     expect(run?.finishedAt).toBeTypeOf('number')
   })
 
+  it('retires pending interrupts owned by an active run on timeout while keeping unrelated ones', async () => {
+    const persistence = memoryPersistence()
+    const runId = 'active-timeout-interrupts'
+    const adapter = {
+      kind: 'text',
+      name: 'mock',
+      model: 'test-model',
+      '~types': {},
+      chatStream: () =>
+        (async function* () {
+          yield {
+            type: EventType.RUN_STARTED,
+            runId,
+            threadId: 't1',
+            timestamp: 1,
+          } satisfies AdapterYieldChunk
+          await persistence.stores.interrupts!.create({
+            interruptId: 'int-active-1',
+            threadId: 't1',
+            runId,
+            payload: { toolCallId: 'tc-1', toolName: 'run', input: {} },
+            requestedAt: 1,
+          })
+          await persistence.stores.interrupts!.create({
+            interruptId: 'int-other-run',
+            threadId: 't1',
+            runId: 'other-run',
+            payload: { toolCallId: 'tc-2', toolName: 'other', input: {} },
+            requestedAt: 1,
+          })
+          await new Promise(() => {})
+        })(),
+      structuredOutput: () => Promise.reject(new Error('unused')),
+    } as unknown as AnyTextAdapter
+
+    const stream = chat({
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      threadId: 't1',
+      runId,
+      timeout: 30,
+      middleware: [withPersistence(persistence)],
+    })
+
+    await expect(
+      (async () => {
+        for await (const _chunk of stream) {
+          // drain until timeout
+        }
+      })(),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+
+    const run = await persistence.stores.runs!.get(runId)
+    expect(run?.status).toBe('aborted')
+    const pending = await persistence.stores.interrupts!.listPending('t1')
+    expect(pending.map((r) => r.interruptId)).toEqual(['int-other-run'])
+  })
+
   it('writes aborted for a plain disconnect on a non-detachable run', async () => {
     const persistence = await driveAbort('detach-absent', {
       detachable: false,

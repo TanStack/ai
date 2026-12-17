@@ -172,9 +172,9 @@ try {
 
 - `timeout` composes with `abortController`. The first abort wins and keeps its reason.
 - A timeout rejects with a `TimeoutError`, even when an adapter ignores the signal.
-- Middleware gets `onAbort` once with `timedOut: true`. When a deadline expires, durable sandbox and persistence middleware end the run.
+- Middleware gets `onAbort` once with `timedOut: true`. When a deadline expires on an active run, durable sandbox and persistence middleware end the run. Already-interrupted runs keep their workspace and pending continuation.
 - The timer clears when the run settles.
-- Once `onFinish` starts, the run finishes normally even if the timer expires during that hook.
+- If the deadline expires during a successful `onFinish` hook, `chat()` returns the result.
 - Custom tools, middleware hooks, or deferred side effects that ignore `abortSignal` can delay settlement until they return.
 
 ## Where to go next
