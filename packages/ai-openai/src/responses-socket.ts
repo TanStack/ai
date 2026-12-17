@@ -106,7 +106,9 @@ export async function openaiResponsesSocket({
         new Set(outputs.map((item: { call_id: string }) => item.call_id))
           .size !== expected.size
       ) {
-        throw new Error('Missing or duplicate tool output for the expected call type')
+        throw new Error(
+          'Missing or duplicate tool output for the expected call type',
+        )
       }
       body.previous_response_id = previous
       // A resolver can insert local computer calls and results after the
