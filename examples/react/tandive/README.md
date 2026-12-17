@@ -27,7 +27,7 @@ For a desktop task, try “Open Calculator and calculate 128 times 37.” The ta
 
 ## Try the fast routes
 
-On macOS and Windows, TanDive reads the foreground controls before the first model request. It can fill up to eight blank fields together. It checks each edit locally. A visual task or a keyboard shortcut can still require screenshots.
+On macOS and Windows, TanDive reads the foreground controls before the first model request. The planner can fill blank fields and checks each edit locally. A visual task or a keyboard shortcut can still require screenshots.
 
 Luna handles routine steps. A tool error or an unchanged screenshot sends the next turn to Astra. TanDive makes this choice locally. The desktop driver keeps native controls ready on macOS and Windows. On macOS 14 or later, it keeps a live screen stream during the command.
 
@@ -39,9 +39,9 @@ Luna streams the steps in one request. The Mac checks each edit. Astra can repai
 
 Try `Menu: File > Export To > PDF; Show the settings and stop.` The native menu tool requires the exact path in your command. The model can still click and type.
 
-For a desktop form, set `TANDIVE_FOCUS_MS=2000` in `.env.local` and restart. Enter `Fill the blank fields: Client = Northstar, Service = Design, Quantity = 4`. Switch to your form within two seconds. Use the exact labels from your form.
+For a desktop form, set `TANDIVE_FOCUS_MS=2000` in `.env.local` and restart. Enter “Set Client to Northstar, Service to Design and Quantity to 4. Leave the form open.” Switch to your form within two seconds. Use the exact labels from your form.
 
-Luna streams a plan for up to eight blank fields. The local driver reads field values to check each change. TanDive reads the next step while it checks the current one. Astra can retry before the first action. Check the form yourself before submitting.
+Luna streams a plan for the blank fields. The local driver reads field values to check each change. TanDive reads the next step while it checks the current one. Astra can repair an incomplete plan once. Check the form yourself before submitting.
 
 ## Run the optional draft demo without a key
 

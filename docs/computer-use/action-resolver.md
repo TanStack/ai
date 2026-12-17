@@ -117,9 +117,11 @@ A resolved turn reaches the model as an ordinary computer tool call in the histo
 
 ### Draft from one command
 
-Use `execution.strategy` when you want a text model to choose the content of a draft. Give it a trusted foreground window. The planner receives control names, static text and whether each editable field is empty. After a verified step, a repair request includes the original window text, the current controls and each verified action with its arguments.
+Set `execution: { strategy: 'predictive', planner, fallback }` on `createComputerUse` to plan a task from the controls on the selected screen. Give it a trusted window. The planner receives control names, static text and whether each editable field is empty. After a verified step, a repair request includes the original window text, the current controls and each verified action with its arguments.
 
-This example accepts two text adapters. It lets the model fill only a blank **Subject** field. The host checks the requested action before the driver touches the field.
+By default, the same setup can use screen tools. If the driver has no controls, or the planner asks for other tools before acting, the chat adapter gets a screenshot. It can request a batch of actions. The driver checks that the screenshot still matches before the batch and returns a fresh image after it. A change during the batch can still affect later actions. A denied or uncertain edit stops the plan.
+
+**To limit access**, supply `execution.allow`. This exposes only `computer_plan` and disables the switch to screen tools. This example accepts two text adapters. It lets the model fill only a blank **Subject** field. The host checks the requested action before the driver touches the field.
 
 ```ts
 import type { AnyTextAdapter } from '@tanstack/ai'
@@ -148,7 +150,7 @@ export async function draftSubject(planner: AnyTextAdapter, fallback: AnyTextAda
 }
 ```
 
-With `chat()`, register `computer.tools`, `computer.middleware` and `computer.interrupt` as usual. Use a dedicated chat for commands. The middleware turns the latest user text into a task and returns the local result. The planner can start work as soon as it emits the first complete action.
+With `chat()`, register `computer.tools`, `computer.middleware` and `computer.interrupt` as usual. Use a dedicated chat for commands. The middleware turns the latest user text into a task and returns the local result. The planner can start work as soon as it emits the first complete action. In a harness, add `permissions()` before the `computerUse` plugin. The harness asks before the planner reads controls.
 
 - **Default access.** The model can fill blank fields. It can switch to tabs and apps named in the command on macOS. Tab numbers start at 1. Keep the tabs in order. The driver checks the selected tab number. Verify the URL yourself.
 - **Pickers.** The Mac helper can press Chromium list options when the picker label reports its value, such as “Change priority. High is selected”. After a tab switch or menu change, the planner waits for two matching observations. If a control disappears during a read, the Mac helper can read the same window again. It never repeats an uncertain click. Name the property in the command. Set `execution.self` to the exact option label for “me”.
@@ -206,7 +208,7 @@ Pass a [streaming text adapter](../getting-started/overview#provider-adapters) a
 - Use `onPlan` to count `primary` and `fallback` requests. A failed check stops the sequence. The runner never retries a write on its own.
 - The model can group up to eight actions. The runner validates the group first and checks each action separately. A failed check skips the rest.
 
-Set `planner.predictive` to `true` to read one more action from the stream while the current action runs. The runner checks the new action against fresh controls and your permissions before it runs. If the previous check fails, the runner discards the prediction. This option applies to streamed control plans. It never predicts clicks from a screenshot.
+A streaming model planner reads one more action while the current action runs. The runner checks the new action against fresh controls and your permissions before it runs. If the previous check fails, the runner discards the prediction. This option applies to streamed control plans. It never predicts clicks from a screenshot.
 
 For tasks where the order depends on the result, pass `modelControlPlan({ task, adapter, include, allow, verify })` to `runPlan`. Limit the controls with `include`. Check each action with `allow`. Use `verifyStep` for effects the runner cannot see, such as a button saving a file.
 

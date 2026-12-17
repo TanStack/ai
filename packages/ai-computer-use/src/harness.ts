@@ -228,11 +228,11 @@ export function computerUse({
         name: 'tanstack/computer-use',
         onConfig: async (ctx, config) => {
           // It resets the failed-turn rule of the thread before each model call.
-          await computer.middleware.onConfig?.(ctx, config)
-          if (ctx.phase !== 'beforeModel') return undefined
+          const base = await computer.middleware.onConfig?.(ctx, config)
+          if (ctx.phase !== 'beforeModel') return base
           const messages = config.providerMessages ?? config.messages
           const kept = keepNewestScreenshots(messages, names, keepScreenshots)
-          return kept === messages ? undefined : { providerMessages: kept }
+          return kept === messages ? base : { ...base, providerMessages: kept }
         },
         onBeforeModelCall: (ctx, request) =>
           computer.middleware.onBeforeModelCall?.(ctx, {
@@ -246,8 +246,11 @@ export function computerUse({
           computer.middleware.onBeforeToolCall?.(ctx, hookCtx),
         // A middleware can replace the arguments without changing the call ID.
         // Only the original task can use this call's approval.
-        onGuardToolCall(_, { toolName, toolCall, args }) {
-          if (!options.planner || toolName !== 'computer_plan') return
+        onGuardToolCall(ctx, info) {
+          const { toolName, toolCall, args } = info
+          if (!options.planner)
+            return computer.middleware.onGuardToolCall?.(ctx, info)
+          if (toolName !== 'computer_plan') return
           if (matchesPlanTask(toolCall, args)) return
           return {
             type: 'skip',
@@ -268,6 +271,15 @@ export function computerUse({
             decision: options.planner ? 'ask' : 'allow',
             kind: 'execute',
           }),
+          ...('execution' in options && options.execution
+            ? [
+                PermissionRules.item({
+                  tool: 'computer_plan',
+                  decision: 'ask',
+                  kind: 'execute',
+                }),
+              ]
+            : []),
           PermissionRules.item({ tool: SAFETY_CHECK, decision: 'ask' }),
           PermissionRules.item({ tool: PLAN_APPROVAL, decision: 'ask' }),
           PermissionResources.item({

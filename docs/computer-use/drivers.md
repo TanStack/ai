@@ -419,7 +419,33 @@ export async function inspect() {
 - To tune the [reasoning effort](../chat/reasoning), set `reasoning` for the first adapter and `fallbackReasoning` for the fallback. Choose levels each model supports.
 - If the first model request fails, `run` can retry once with `fallbackAdapter` after the automatic control read. A model tool call stops retries. You can omit it. A failed browser task never switches to the desktop.
 
-`playwrightAdapter()` accepts the same options as `playwrightComputer()`. For [named browser controls](#use-named-browser-controls), pass `controls` to the adapter and set `target: 'browser'` on `runPlan`.
+`playwrightAdapter()` accepts the same options as `playwrightComputer()`. For [named browser controls](#use-named-browser-controls), pass `controls` to the adapter and set `target: 'browser'` on `runPlan` or a predictive task.
+
+### Choose tools from the available controls
+
+For a trusted desktop and a separate browser, configure [predictive execution](./action-resolver#draft-from-one-command) once. Pass a fast text adapter as `planner` and a second text adapter as `fallback` for one repair attempt. The adapter you pass to `run` handles screen actions.
+
+```ts
+import type { AnyTextAdapter } from '@tanstack/ai'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { localComputer } from '@tanstack/ai-computer-local'
+import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
+
+export function createAgent(planner: AnyTextAdapter, fallback: AnyTextAdapter) {
+  return createComputerUse({
+    driver: localComputer({
+      accessibility: { readText: true },
+      browser: playwrightAdapter({ controls: { Title: 'textbox' } }),
+    }),
+    execution: { strategy: 'predictive', planner, fallback },
+  })
+}
+```
+
+- On the desktop, the planner can fill blank fields through macOS or Windows accessibility. On a browser page with a **Title** textbox, it can fill and verify that field through Playwright.
+- A custom driver can provide `openControls()` for a fresh session or `controls` for a session it owns. The runner closes only sessions it opens. A factory can set `capabilities.controls` to `false` to skip planning.
+- Without controls, the chat adapter gets a screenshot. Use an adapter that supports computer use. Predictive execution turns on `guardScreenshots` by default.
+- To skip planning for one task, pass `strategy: 'standard'` to `computer.run()`. The next task uses the configured strategy. A custom `execution.allow` policy prevents this override and keeps screen tools unavailable.
 
 ### Let the model switch between your desktop and a browser
 

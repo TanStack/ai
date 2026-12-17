@@ -4,8 +4,6 @@ import type { AnyTextAdapter } from '@tanstack/ai'
 import type { ComputerControl, ControlPlan } from './control-plan'
 
 export interface ControlPlanner {
-  /** Read one complete future action while checking the current action. */
-  predictive?: boolean
   adapter: AnyTextAdapter
   reasoning?: 'low' | 'off'
   /** At most one further attempt with fresh controls. */
@@ -67,7 +65,6 @@ export function modelControlPlan({
   reasoning,
   fallbackReasoning,
   onPlan,
-  predictive,
   include,
   allow,
   verifyStep,
@@ -125,9 +122,7 @@ export function modelControlPlan({
           }
         },
       )
-      return predictive
-        ? predictNext(stream, visible, signal)
-        : stream(visible, signal)
+      return predictNext(stream, visible, signal)
     }
   }
 

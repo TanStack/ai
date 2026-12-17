@@ -2,46 +2,6 @@ import { openaiText } from '@tanstack/ai-openai'
 import { openaiResponsesSocket } from '@tanstack/ai-openai/responses-socket'
 import type { AnyTextAdapter } from '@tanstack/ai'
 
-// Bind each value to its label. The planner cannot swap two fields.
-export function fieldPlan(task: string, signal: AbortSignal) {
-  const list = /^fill(?: [^:=.]+)?:\s*(.+)$/is.exec(task)?.[1]
-  if (!list) return
-  const steps = []
-  for (const pair of list.split(/[,\n]/)) {
-    const parts = pair.split('=').map((part) => part.trim())
-    const [name, text] = parts
-    if (
-      parts.length !== 2 ||
-      !name ||
-      !text ||
-      name.length > 512 ||
-      text.length > 16384
-    )
-      return
-    steps.push({ type: 'fill' as const, name, text })
-  }
-  if (
-    steps.length > 8 ||
-    new Set(steps.map((step) => step.name)).size !== steps.length
-  )
-    return
-  const config = { maxRetries: 0, defaultModelOptions: { store: false } }
-  return {
-    signal,
-    steps,
-    planner: {
-      task:
-        task +
-        '\nUse only fill, in the exact order given. Do not focus or submit.',
-      adapter: openaiText('gpt-6-luna', config),
-      predictive: true,
-      reasoning: 'off' as const,
-      fallbackAdapter: openaiText('gpt-6.3-astra', config),
-      fallbackReasoning: 'low' as const,
-    },
-  }
-}
-
 export async function connect(signal: AbortSignal) {
   if (process.env.OPENAI_BASE_URL) return
   const opening = new AbortController()
@@ -65,8 +25,17 @@ export async function connect(signal: AbortSignal) {
 export function screenAdapter(
   socket: Awaited<ReturnType<typeof connect>>,
 ): AnyTextAdapter {
+  // A control plan and the screen model have independent Responses histories.
+  let first = true
+  const send: typeof fetch = (input, init) => {
+    if (first) {
+      first = false
+      if (socket && !socket.nextTask()) socket = undefined
+    }
+    return (socket?.fetch ?? fetch)(input, init)
+  }
   const config = {
-    fetch: socket?.fetch,
+    fetch: send,
     maxRetries: 0,
     defaultModelOptions: { store: false },
   }
@@ -99,9 +68,11 @@ export function screenAdapter(
   }
 }
 
-export function predictive(socket: Awaited<ReturnType<typeof connect>>) {
+export function predictive(current: () => Awaited<ReturnType<typeof connect>>) {
+  const send: typeof fetch = (input, init) =>
+    (current()?.fetch ?? fetch)(input, init)
   const config = {
-    fetch: socket?.fetch,
+    fetch: send,
     maxRetries: 0,
     defaultModelOptions: { store: false },
   }

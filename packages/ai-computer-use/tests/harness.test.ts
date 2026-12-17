@@ -460,3 +460,38 @@ describe('computer_plan', () => {
     expect(perform).toHaveBeenCalledOnce()
   })
 })
+
+it('asks before reading controls for a predictive task', async () => {
+  const { driver } = createDriver()
+  const observe = vi.fn(async () => [
+    {
+      id: 1,
+      name: 'Subject',
+      role: 'textbox',
+      value: '',
+      focused: false,
+      actions: ['fill' as const],
+    },
+  ])
+  driver.controls = { observe, perform: vi.fn(), close: vi.fn() }
+  const planner = fakeText()
+  planner.setResponses([{ text: '["stop"]' }])
+  const plugin = computerUse({
+    driver,
+    execution: { strategy: 'predictive', planner },
+  })
+  const outer = fakeText()
+  outer.setResponses([{ text: 'unexpected model turn' }])
+  const harness = defineHarness({
+    name: 'test/predict',
+    adapter: outer,
+    plugins: () => [permissions(), plugin],
+  })
+  const host = createHarnessHost({ persistence: memoryPersistence() })
+  hosts.push(host)
+  const session = await host.open(harness, { threadId: 't' })
+  await session.send('Write a greeting')
+  expect(observe).not.toHaveBeenCalled()
+  await answer(session, { answer: 'once' })
+  expect(observe).toHaveBeenCalledOnce()
+})

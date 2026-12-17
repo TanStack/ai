@@ -30,7 +30,7 @@ export interface ComputerDriver {
   openControls?: () => ControlSession
   /** Separate browser target for run and runPlan. */
   browser?: ComputerDriverFactory
-  /** Optional, scoped access to native controls for runPlan. */
+  /** Borrowed controls for prediction and runPlan. The driver owns their lifetime. */
   controls?: ControlSession
   /** The screen size in pixels. Screenshots have this size. */
   display: { width: number; height: number }
@@ -105,7 +105,13 @@ export interface ComputerDriverFactory {
   /** The kind of computer. Every created driver has this `environment`. */
   environment: ComputerEnvironment
   /** The optional methods that every created driver has. */
-  capabilities: { zoom: boolean; cursorPosition: boolean; navigate: boolean }
+  capabilities: {
+    zoom: boolean
+    cursorPosition: boolean
+    navigate: boolean
+    /** Set false to skip control planning. Omit to inspect the created driver. */
+    controls?: boolean
+  }
   /**
    * Make the machine for one thread. `signal` is the abort signal of the
    * tool call that needs the machine. Stop the setup when it aborts.

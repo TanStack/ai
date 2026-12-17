@@ -1414,6 +1414,52 @@ test.describe('computer use with localComputer', () => {
     }
   })
 
+  test('uses the same browser for a visual task and a verified field prediction', async ({
+    browser,
+  }) => {
+    const { fakeText } = await import('@tanstack/ai/testing')
+    const { robot, calls } = fakeRobot()
+    const planner = fakeText()
+    planner.setResponses([
+      { text: '["tools"]' },
+      { text: '["fill","Title","Northstar"]\n["done"]' },
+    ])
+    const computer = createComputerUse({
+      driver: localComputer({
+        robot,
+        browser: playwrightAdapter({
+          browser,
+          startUrl: 'data:text/html,<label>Title<input></label>',
+          controls: { Title: 'textbox' },
+        }),
+      }),
+      execution: { strategy: 'predictive', planner },
+      screenshotDelay: 0,
+    })
+    const model = mockModel([openaiStream('resp_view', [OPENAI_ANSWER])])
+    const request = {
+      adapter: openaiAdapter(model),
+      threadId: 'form',
+      target: 'browser' as const,
+    }
+    try {
+      await computer.run({ ...request, task: 'What color is the field?' })
+      expect(model.bodies[0]).toMatchObject({
+        tools: [{ type: 'computer' }, OPENAI_NAVIGATE_TOOL],
+      })
+      expect(JSON.stringify(model.bodies[0])).toContain('computer_screenshot')
+      const result = await computer.run({
+        ...request,
+        task: 'Enter Northstar in Title',
+      })
+      expect(result.text).toContain('Checked 1 action')
+      expect(model.bodies).toHaveLength(1)
+      expect(calls).toEqual([])
+    } finally {
+      await computer.close()
+    }
+  })
+
   test('drafts from one prediction and leaves the submit button alone', async ({
     page,
   }) => {
@@ -1425,8 +1471,6 @@ test.describe('computer use with localComputer', () => {
       page,
       controls: { Title: 'textbox', Reply: 'textbox', Send: 'button' },
     })
-    const session = driver.controls
-    if (!session) throw new Error('Expected named controls')
     const planner = fakeText()
     planner.setResponses([
       {
@@ -1434,7 +1478,7 @@ test.describe('computer use with localComputer', () => {
       },
     ])
     const computer = createComputerUse({
-      driver: { ...driver, openControls: () => session },
+      driver,
       execution: { strategy: 'predictive', planner },
     })
     try {
@@ -1471,7 +1515,7 @@ test.describe('computer use with localComputer', () => {
     ])
     try {
       const result = await computer.runPlan({
-        planner: { adapter, predictive: true, task: 'Fill client and service' },
+        planner: { adapter, task: 'Fill client and service' },
         steps: [
           { type: 'fill', name: 'Client', text: 'Northstar' },
           { type: 'fill', name: 'Service', text: 'Design' },

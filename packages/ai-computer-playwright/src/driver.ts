@@ -208,7 +208,12 @@ export function playwrightComputer(options: PlaywrightComputerOptions = {}) {
   const factory: ComputerDriverFactory = {
     display,
     environment: 'browser',
-    capabilities: { zoom: true, cursorPosition: false, navigate: true },
+    capabilities: {
+      zoom: true,
+      cursorPosition: false,
+      navigate: true,
+      controls: !!options.controls,
+    },
     async create({ signal }) {
       const shared = await getBrowser()
       const context = await shared.newContext({ viewport: display })

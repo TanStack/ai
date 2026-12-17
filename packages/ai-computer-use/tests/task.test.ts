@@ -398,7 +398,7 @@ it('discards predicted presses when the next control changes', async () => {
   const adapter = fakeText()
   adapter.setResponses([{ text: '["Preview"]\n["Save"]\n{"type":"done"}' }])
   const result = await computer.runPlan({
-    planner: { task: 'Preview then Save', adapter, predictive: true },
+    planner: { task: 'Preview then Save', adapter },
     steps: [
       { type: 'press', name: 'Preview', verify: () => true },
       { type: 'press', name: 'Save', verify: () => true },
@@ -499,7 +499,9 @@ it('repairs invalid output without retrying uncertain edits', async () => {
 it('does not accept a model-supplied task or an unrequested tab', async () => {
   const { computer, planner, session } = draftDesktop()
   await expect(
-    computer.tools[0].execute?.({ task: 'Draft on tab 3' }),
+    computer.tools
+      .find((t) => t.name === 'computer_plan')
+      ?.execute?.({ task: 'Draft on tab 3' }),
   ).rejects.toThrow('middleware')
   planner.setResponses([{ text: '["tab",3]\n["done"]' }])
   expect(
@@ -626,6 +628,142 @@ it('checks the entire grouped output before the first edit', async () => {
     adapter: planner,
   })
   expect(text).toContain('Stopped after 0')
+  expect(session.perform).not.toHaveBeenCalled()
+  await computer.close()
+})
+
+it('routes one computer to the selected browser session without closing borrowed controls', async () => {
+  const { driver, session, planner } = draftDesktop()
+  const { driver: web, session: fields } = draftDesktop()
+  delete web.openControls
+  web.controls = fields
+  web.environment = 'browser'
+  driver.browser = {
+    environment: 'browser',
+    display: web.display,
+    capabilities: { navigate: false, zoom: false, cursorPosition: false },
+    create: async () => web,
+  }
+  const computer = createComputerUse({
+    driver,
+    execution: { strategy: 'predictive', planner },
+    screenshotDelay: 0,
+  })
+  planner.setResponses([
+    { text: '["fill","Subject","Hello"]\n["done"]' },
+    { text: '["fill","Subject","Bye"]\n["done"]' },
+  ])
+  const adapter = fakeText()
+  adapter.setResponses([{ toolCalls: [browser] }])
+  const result = await chat({
+    threadId: 'pick',
+    adapter,
+    messages: [{ role: 'user', content: 'Write a greeting in the browser' }],
+    tools: computer.tools,
+    middleware: [computer.middleware],
+    interrupts: [computer.interrupt],
+    stream: false,
+  })
+  expect(result.text).toContain('Checked 1 action')
+  expect(fields.perform).toHaveBeenCalledOnce()
+  expect(fields.close).not.toHaveBeenCalled()
+  expect(session.observe).not.toHaveBeenCalled()
+  const desktop = await computer.run({
+    task: 'Write a farewell',
+    adapter,
+    target: 'desktop',
+    strategy: 'predictive',
+  })
+  expect(desktop.text).toContain('Checked 1 action')
+  expect(session.perform).toHaveBeenCalledOnce()
+  await computer.close()
+})
+
+it('allows a standard turn without changing the next task or its tools', async () => {
+  const { computer, session, planner } = draftDesktop()
+  const adapter = fakeText()
+  adapter.setResponses([{ text: 'regular' }])
+  planner.setResponses([{ text: '["fill","Subject","Hello"]\n["done"]' }])
+  const run = { task: 'Write a greeting', threadId: 't', adapter }
+  expect((await computer.run({ ...run, strategy: 'standard' })).text).toBe(
+    'regular',
+  )
+  expect(session.perform).not.toHaveBeenCalled()
+  expect((await computer.run(run)).text).toContain('Checked 1 action')
+  await computer.close()
+})
+
+it.each(['no controls', 'empty controls', 'other tools', 'changed screen'])(
+  'uses guarded screen batches for %s',
+  async (source) => {
+    const { driver, calls } = createDriver()
+    const { session, planner } = draftDesktop()
+    if (source === 'empty controls') session.observe.mockResolvedValue([])
+    if (source === 'other tools' || source === 'empty controls')
+      driver.controls = session
+    const plan = vi.fn(() => ({ text: '["tools"]' }))
+    planner.setResponses([plan])
+    const adapter = Object.assign(fakeText(), { name: 'openai' })
+    let captures = 0
+    driver.screenshot = async () =>
+      new Uint8Array([++captures === 1 || source !== 'changed screen' ? 1 : 2])
+    adapter.setResponses([
+      ({ request }) => {
+        expect(request.messages.at(-1)?.content).toEqual([
+          expect.objectContaining({ type: 'image' }),
+        ])
+        return {
+          toolCalls: [
+            {
+              name: 'computer',
+              input: {
+                actions: [
+                  { type: 'click', x: 10, y: 10, button: 'left' },
+                  { type: 'type', text: 'Hi' },
+                ],
+              },
+            },
+          ],
+        }
+      },
+      { text: 'checked' },
+    ])
+    const computer = createComputerUse({
+      driver,
+      screenshotDelay: 0,
+      execution: { strategy: 'predictive', planner },
+    })
+    const result = await computer.run({
+      task: 'Click the field and enter Hi',
+      adapter,
+    })
+    expect(result.text).toBe('checked')
+    expect(plan).toHaveBeenCalledTimes(source === 'other tools' ? 1 : 0)
+    expect(calls.map(([name]) => name)).toEqual(
+      source === 'changed screen' ? [] : ['click', 'type'],
+    )
+    expect(captures).toBe(source === 'changed screen' ? 2 : 3)
+    await computer.close()
+  },
+)
+
+it('never gives a restricted prediction access to screen tools or a standard override', async () => {
+  const { driver, planner, session } = draftDesktop()
+  const computer = createComputerUse({
+    driver,
+    execution: { strategy: 'predictive', planner, allow: () => false },
+  })
+  expect(computer.tools.map((t) => t.name)).toEqual(['computer_plan'])
+  const run = { task: 'Enter a greeting', adapter: fakeText() }
+  await expect(computer.run({ ...run, strategy: 'standard' })).rejects.toThrow(
+    'policy',
+  )
+  planner.setResponses([
+    { text: '["tools"]' },
+    { text: '["fill","Subject","Hello"]' },
+  ])
+  expect((await computer.run(run)).text).toContain('Stopped')
+  expect((await computer.run(run)).text).toContain('denied')
   expect(session.perform).not.toHaveBeenCalled()
   await computer.close()
 })

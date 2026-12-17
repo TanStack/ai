@@ -169,7 +169,8 @@ function setupWith(
     toolCallId = 'call_1',
     threadId = THREAD,
   ) => {
-    if (!computerTool.execute) throw new Error('The tool has no execute.')
+    if (computerTool.name !== 'computer' || !computerTool.execute)
+      throw new Error('Missing computer tool.')
     return computerTool.execute(input, {
       toolCallId,
       threadId,
@@ -1272,7 +1273,8 @@ describe('the abort signal of a computer action', () => {
     signal: AbortSignal,
   ) {
     const [computerTool] = computer.tools
-    if (!computerTool.execute) throw new Error('The tool has no execute.')
+    if (computerTool.name !== 'computer' || !computerTool.execute)
+      throw new Error('Missing computer tool.')
     return computerTool.execute(input, {
       toolCallId,
       threadId: THREAD,
