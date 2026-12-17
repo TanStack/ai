@@ -386,6 +386,7 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
 - If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
 - If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
 - When a Mistral chat request gets a non-2xx HTTP response, the Mistral adapter sets `status`. When the response body is a JSON object or array, the `rawEvent` of the `RUN_ERROR` is that body. `errorType` is set when the body has a valid `type`, for example `rate_limited`.
+- When a Gemini request fails with an HTTP error, the Gemini adapter sets `status` to the HTTP status of the failed request. This applies to chat, structured output, agentic video and the experimental Interactions adapter.
 - The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
 - For an AWS SDK service exception, the Bedrock Converse adapter sets `errorType` to the exception name, for example `ValidationException`, and reads `status` and `requestId` from the exception's `$metadata`. This applies to chat and to structured output.
 
