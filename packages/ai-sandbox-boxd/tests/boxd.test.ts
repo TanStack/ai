@@ -210,8 +210,11 @@ describe.skipIf(!apiKey)('boxd provider (gated on BOXD_API_KEY)', () => {
       ).toBe('yes')
 
       const id = source.id
-      await source.destroy()
+      const gone = source
+      await gone.destroy()
       source = undefined
+      // A second destroy of the same handle is not an error either.
+      await expect(gone.destroy()).resolves.toBeUndefined()
       expect(await p.resume({ id })).toBeNull()
       expect(await p.resume({ id: randomUUID() })).toBeNull()
       // destroy of an already-destroyed machine is not an error.

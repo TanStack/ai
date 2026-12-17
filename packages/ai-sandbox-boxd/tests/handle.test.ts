@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it, vi } from 'vitest'
 import { journalReadStrategy } from '@tanstack/ai-sandbox'
+import { NotFoundError } from '@boxd-sh/sdk'
 import { BOXD_CAPS, BoxdHandle } from '../src/handle'
 import type { BoxdClientLike, BoxdExecStream, BoxdLogger } from '../src/handle'
 import type { ExecParams, StreamExecParams } from '@boxd-sh/sdk'
@@ -57,7 +58,11 @@ function fakeClient(options: FakeOptions = {}) {
   const client = {
     machines: {
       create: vi.fn(),
-      get: vi.fn(),
+      // boxd's default for a new machine.
+      get: vi.fn(async () => ({
+        botProtection: true,
+        botProtectionMode: 'on',
+      })),
       delete: vi.fn(async () => undefined),
       start: vi.fn(),
       wake: vi.fn(),
@@ -104,6 +109,7 @@ function fakeClient(options: FakeOptions = {}) {
           return data
         }),
       },
+      setBotProtection: vi.fn(async () => undefined),
       proxies: {
         create: vi.fn(),
         list: vi.fn(async () => []),
@@ -413,6 +419,45 @@ describe('BoxdHandle.ports / snapshot / fork / destroy', () => {
     expect(raw.machines.proxies.setPort).toHaveBeenCalledWith('vm-123', 3000)
   })
 
+  it('connect(port) lowers bot protection `on` to `sleep_only`, so a server gets through', async () => {
+    const { handle, raw } = makeHandle()
+    raw.machines.get.mockResolvedValue({
+      botProtection: true,
+      botProtectionMode: 'on',
+    })
+    await handle.ports.connect(3000)
+    expect(raw.machines.setBotProtection).toHaveBeenCalledWith(
+      'vm-123',
+      'sleep_only',
+    )
+  })
+
+  it.each(['off', 'sleep_only'] as const)(
+    'connect(port) leaves bot protection `%s` as it is',
+    async (mode) => {
+      const { handle, raw } = makeHandle()
+      raw.machines.get.mockResolvedValue({
+        botProtection: mode !== 'off',
+        botProtectionMode: mode,
+      })
+      await handle.ports.connect(3000)
+      expect(raw.machines.setBotProtection).not.toHaveBeenCalled()
+    },
+  )
+
+  it('connect(port) warns and still returns the URL with a client that has no setBotProtection', async () => {
+    const warn = vi.fn()
+    const { handle, raw } = makeHandle({ logger: { warn } })
+    delete (raw.machines as { setBotProtection?: unknown }).setBotProtection
+    expect(await handle.ports.connect(3000)).toEqual({
+      url: 'https://my-machine.boxd.sh',
+    })
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('setBotProtection'),
+      { port: 3000 },
+    )
+  })
+
   it('snapshot() names the capture after the machine and label, and waits until it is restorable', async () => {
     const { handle, raw } = makeHandle({
       snapshotStatuses: ['pending', 'pending', 'ready'],
@@ -467,6 +512,31 @@ describe('BoxdHandle.ports / snapshot / fork / destroy', () => {
     const { handle, raw } = makeHandle()
     await handle.destroy()
     expect(raw.machines.delete).toHaveBeenCalledWith('vm-123')
+  })
+
+  it('destroy() of a machine that is already gone resolves; other errors surface', async () => {
+    const { handle, raw } = makeHandle()
+    raw.machines.delete.mockRejectedValueOnce(
+      new NotFoundError('VM not found', 5),
+    )
+    await expect(handle.destroy()).resolves.toBeUndefined()
+    raw.machines.delete.mockRejectedValueOnce(new Error('boom'))
+    await expect(handle.destroy()).rejects.toThrow('boom')
+  })
+
+  it('destroy() surfaces a not-found that may still be a machine in another region', async () => {
+    const { handle, raw } = makeHandle()
+    const elsewhere = new NotFoundError('VM not found', 5)
+    elsewhere.elsewhere = [
+      { region: 'nyc', name: 'my-machine', orgId: null, id: 'vm-123' },
+    ]
+    raw.machines.delete.mockRejectedValueOnce(elsewhere)
+    await expect(handle.destroy()).rejects.toBe(elsewhere)
+    const noRegion = new NotFoundError('there is no region "xyz"', 5, {
+      reason: 'unknown_region',
+    })
+    raw.machines.delete.mockRejectedValueOnce(noRegion)
+    await expect(handle.destroy()).rejects.toBe(noRegion)
   })
 
   it('declares capabilities that put the journal reader on the follow strategy', () => {
