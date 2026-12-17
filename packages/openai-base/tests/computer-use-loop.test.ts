@@ -305,4 +305,22 @@ describe('computer use loop', () => {
       ),
     ])
   })
+
+  it('sends text beside a screenshot in a user message', async () => {
+    const note = { type: 'text', content: 'The screen changed.' }
+    const { create } = await runLoop(async () => [note, ...screenshot])
+
+    const input: Array<Record<string, unknown>> =
+      create.mock.calls[1]?.[0].input
+    expect(input.slice(-2)).toEqual([
+      expect.objectContaining({
+        type: 'computer_call_output',
+        call_id: 'call_cu',
+        output: expect.objectContaining({
+          image_url: 'data:image/png;base64,iVBORw0KGgo=',
+        }),
+      }),
+      failureMessage('Computer call call_cu: The screen changed.'),
+    ])
+  })
 })

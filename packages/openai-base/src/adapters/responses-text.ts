@@ -3507,7 +3507,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     >()
     // A failed computer call has no screenshot of its own, so it sends the
     // newest one. A computer call output has no text, so the failure reasons
-    // go in one user message after the call outputs.
+    // and any text beside a screenshot go in one user message after the call
+    // outputs.
     let lastScreenshot: ResponseComputerToolCallOutputScreenshot | undefined
     const failures: Array<string> = []
     const pushFailures = () => {
@@ -3536,6 +3537,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
                   return lastScreenshot ?? NO_SCREENSHOT
                 }
                 lastScreenshot = this.screenshotOf(message.content)
+                for (const part of Array.isArray(message.content)
+                  ? message.content
+                  : []) {
+                  if (part.type === 'text')
+                    failures.push(`Computer call ${owner.id}: ${part.content}`)
+                }
                 return lastScreenshot
               },
               failed: error !== undefined,

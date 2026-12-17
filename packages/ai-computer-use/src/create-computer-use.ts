@@ -43,6 +43,7 @@ import type {
   ChatMiddlewareContext,
   ImagePart,
   ModelMessage,
+  TextPart,
   ProviderTool,
   ReasoningOption,
   Tool,
@@ -223,6 +224,13 @@ function parseArguments(text: string) {
   }
 }
 
+/** The changed screen as the result of an action that did not run. */
+function changedResult(thread: ThreadState, now: Uint8Array) {
+  thread.lastFrame = new Uint8Array(now)
+  const note: TextPart = { type: 'text', content: new ScreenChanged().message }
+  return [note, ...imageResult(now)]
+}
+
 function imageResult(bytes: Uint8Array) {
   const part: ImagePart = {
     type: 'image',
@@ -330,6 +338,15 @@ function onlyScreenshots(input: unknown) {
   )
 }
 
+/** The screen is not the one the model saw, so the action did not run. */
+class ScreenChanged extends Error {
+  constructor() {
+    super(
+      'The screen changed after your last screenshot, so this action did not run. Actions before it in the same call did run. This is the screen now: act on it.',
+    )
+  }
+}
+
 /** Refuse pointer input into regions that changed since the last screenshot. */
 function avoiding(
   driver: ComputerDriver,
@@ -341,9 +358,7 @@ function avoiding(
         (r) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height,
       )
     )
-      throw new Error(
-        'This part of the screen changed. Take a fresh screenshot before acting.',
-      )
+      throw new ScreenChanged()
   }
   return {
     ...driver,
@@ -753,18 +768,22 @@ export function openComputer(
             !same &&
             !!seen &&
             !!now &&
-            regions.length > 0 &&
             (await changedOnlyIn(seen, now, regions, raw.display))
           if (!same && !outside) {
-            thread.lastFrame = undefined
-            throw new Error(
-              'No matching screen. Take a fresh screenshot before acting.',
-            )
+            // Show the model the screen now so it can go on from there.
+            return changedResult(thread, now ?? (await machine.screenshot()))
           }
-          if (outside) machine = avoiding(machine, regions)
+          if (outside && regions.length > 0)
+            machine = avoiding(machine, regions)
         }
         discardObservation(thread)
-        const result = await runComputerAction(machine, input, signal)
+        let result: Awaited<ReturnType<typeof runComputerAction>>
+        try {
+          result = await runComputerAction(machine, input, signal)
+        } catch (error) {
+          if (!(error instanceof ScreenChanged)) throw error
+          return changedResult(thread, await machine.screenshot())
+        }
         const isBatched =
           toolCallId !== undefined && thread.batched.delete(toolCallId)
         if (result === undefined && isBatched) return BATCHED_RESULT

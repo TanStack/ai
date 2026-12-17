@@ -78,7 +78,11 @@ async function decodePng(png: Uint8Array) {
 /**
  * True when every changed pixel of two PNG frames lies in `regions`.
  * `display` maps the regions from driver coordinates to image pixels.
+ * A color change of `NOISE` levels or less per channel is not a change: the
+ * compositor can redraw a window edge a little differently.
  */
+const NOISE = 2
+
 export async function changedOnlyIn(
   a: Uint8Array,
   b: Uint8Array,
@@ -104,13 +108,11 @@ export async function changedOnlyIn(
     for (let px = 0; px < x.width; px++) {
       const p = (py * x.width + px) * x.channels
       const q = (py * y.width + px) * y.channels
-      if (
-        (x.pixels[p] !== y.pixels[q] ||
-          x.pixels[p + 1] !== y.pixels[q + 1] ||
-          x.pixels[p + 2] !== y.pixels[q + 2]) &&
-        !inside(px, py)
+      const changed = [0, 1, 2].some(
+        (c) =>
+          Math.abs((x.pixels[p + c] ?? 0) - (y.pixels[q + c] ?? 0)) > NOISE,
       )
-        return false
+      if (changed && !inside(px, py)) return false
     }
   }
   return true

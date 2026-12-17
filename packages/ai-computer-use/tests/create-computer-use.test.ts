@@ -448,14 +448,18 @@ describe('createComputerUse tool', () => {
     await computer.execute({ action: { type: 'screenshot' } })
     await computer.execute(CLICK)
     screen[0] = 2
-    await expect(computer.execute({ actions: [CLICK.action] })).rejects.toThrow(
-      'fresh screenshot',
-    )
-    await expect(computer.execute(TYPE, 'call_2', 'other')).rejects.toThrow(
-      'fresh screenshot',
-    )
+    // The action does not run. The model gets the screen now and a reason.
+    const changed = [
+      { type: 'text', content: expect.stringContaining('did not run') },
+      ...screenshotOf('Ag=='),
+    ]
+    expect(await computer.execute({ actions: [CLICK.action] })).toEqual(changed)
+    expect(await computer.execute(TYPE, 'call_2', 'other')).toEqual(changed)
     expect(computer.calls.filter((c) => c === 'click:start')).toHaveLength(1)
     expect(computer.calls).not.toContain('type')
+    // The model saw that screen, so the next action runs.
+    await computer.execute(CLICK, 'call_3')
+    expect(computer.calls.filter((c) => c === 'click:start')).toHaveLength(2)
     await computer.close()
   })
 
@@ -2216,9 +2220,9 @@ it('warms up a shared driver once when created', async () => {
 })
 
 /** A 100 x 100 RGB PNG with one changed pixel at each point. */
-function framePng(changed: Array<[number, number]> = []) {
+function framePng(changed: Array<[number, number]> = [], value = 0) {
   const pixels = new Uint8Array(30000).fill(200)
-  for (const [x, y] of changed) pixels[(y * 100 + x) * 3] = 0
+  for (const [x, y] of changed) pixels[(y * 100 + x) * 3] = value
   const rows: Array<number> = []
   for (let y = 0; y < 100; y++)
     rows.push(0, ...pixels.subarray(y * 300, (y + 1) * 300))
@@ -2258,18 +2262,44 @@ it('lets a menu bar change pass the guard but refuses pointer input there', asyn
   screen = framePng([[50, 5]])
   await computer.execute(click(10, 20))
   screen = framePng([[60, 5]])
-  await expect(computer.execute(click(50, 5))).rejects.toThrow(
-    'This part of the screen changed',
-  )
+  expect(await computer.execute(click(50, 5))).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
   // A new turn: a target in the page changed.
   await computer.execute({ action: { type: 'screenshot' } }, 'call_2', 'next')
   screen = framePng([
     [60, 5],
     [50, 50],
   ])
-  await expect(
-    computer.execute(click(10, 20), 'call_3', 'next'),
-  ).rejects.toThrow('fresh screenshot')
+  expect(
+    await computer.execute(click(10, 20), 'call_3', 'next'),
+  ).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  await computer.close()
+})
+
+it('lets a color change of 2 levels pass the guard but not 3', async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  const computer = setupWith(driver, { guardScreenshots: true })
+  const click = { action: { type: 'click', x: 10, y: 20, button: 'left' } }
+  await computer.execute({ action: { type: 'screenshot' } })
+  // A window corner redrawn one or two levels lighter.
+  screen = framePng([[99, 99]], 202)
+  await computer.execute(click)
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  await computer.execute({ action: { type: 'screenshot' } }, 'call_2')
+  screen = framePng([[99, 99]], 205)
+  expect(await computer.execute(click, 'call_3')).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
   expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
   await computer.close()
 })

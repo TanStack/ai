@@ -463,7 +463,7 @@ test('the transport refuses other endpoints, overlapping tasks and foreign histo
   }
 })
 
-test('the public screenshot guard stops input when the real page changed', async ({
+test('the public screenshot guard stops input and shows the page when it changed', async ({
   page,
 }) => {
   await page.setContent('<button>First</button>')
@@ -477,9 +477,15 @@ test('the public screenshot guard stops input when the real page changed', async
     if (!tool.execute) throw new Error('Missing computer tool')
     await tool.execute({ action: 'screenshot' })
     await page.setContent('<button onclick="this.remove()">Second</button>')
-    await expect(
-      tool.execute({ action: 'left_click', coordinate: [20, 15] }),
-    ).rejects.toThrow('fresh screenshot')
+    const result = await tool.execute({
+      action: 'left_click',
+      coordinate: [20, 15],
+    })
+    expect(result).toContainEqual({
+      type: 'text',
+      content: expect.stringContaining('did not run'),
+    })
+    expect(result).toContainEqual(expect.objectContaining({ type: 'image' }))
     await expect(page.getByRole('button')).toHaveText('Second')
   } finally {
     await computer.close()
