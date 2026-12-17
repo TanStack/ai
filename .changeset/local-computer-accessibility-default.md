@@ -10,4 +10,4 @@ On macOS, the menu bar is a volatile region, so a clock tick no longer fails the
 
 On Windows, the driver reads no controls when the foreground window is on another monitor. On macOS and Windows, `type` fails when the element that gets keys is on another monitor, until the model clicks a window on the main display. On macOS this includes Spotlight, which does not become the frontmost app. If the native helper does not compile or start, the driver logs one warning with the reason. The helper folder in the temp directory is removed when Node exits, or on the next start.
 
-On Windows, a screenshot shows the whole main display when its scale is over 100%. Before, it showed only the top-left part, so a click from the screenshot missed its target.
+On Windows, a screenshot shows the whole main display when its scale is over 100%. Before, it showed only the top-left part, so a click from the screenshot missed its target. A single symbol key, such as `*`, is sent as text, so the keyboard layout cannot change it into another character.

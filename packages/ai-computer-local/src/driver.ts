@@ -489,6 +489,16 @@ export function localComputer(options: LocalComputerOptions = {}) {
           return
         }
       }
+      // robotjs presses the key that holds a symbol without Shift, so on many
+      // Windows layouts "*" types "+". Send one symbol as text instead.
+      const [single] = keys
+      if (
+        process.platform === 'win32' &&
+        keys.length === 1 &&
+        single?.length === 1 &&
+        !/[\p{L}\p{N} ]/u.test(single)
+      )
+        return robot.typeString(single)
       // Release the pressed keys also when a later key is not valid.
       const pressed: Array<string> = []
       try {

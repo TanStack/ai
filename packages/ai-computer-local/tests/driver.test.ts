@@ -361,6 +361,24 @@ describe('localComputer keyboard', () => {
     expect(calls).toEqual(['typeString hello world'])
   })
 
+  it('sends a single symbol key as text on Windows, so the layout cannot change it', async () => {
+    setPlatform('win32')
+    const { robot, calls } = fakeRobot()
+    const driver = localComputer({ robot, realtime: false })
+    await driver.press(['*'])
+    await driver.press(['1'])
+    await driver.press(['Control', '+'])
+    expect(calls).toEqual([
+      'typeString *',
+      'keyToggle 1 down',
+      'keyToggle 1 up',
+      'keyToggle control down',
+      'keyToggle + down',
+      'keyToggle + up',
+      'keyToggle control up',
+    ])
+  })
+
   it('captures a scaled Windows display at its physical size and moves the mouse in scaled points', async () => {
     setPlatform('win32')
     // 150%: Node sees 1600 x 900 points on a 2400 x 1350 pixel display.
