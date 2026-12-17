@@ -13,6 +13,7 @@ import {
   listWindowsApplications,
   windowsControls,
   windowsFocusOnDisplay,
+  windowsScreenSize,
   windowsTaskbar,
 } from './windows-control'
 import type { MacApplication } from './mac-control'
@@ -383,6 +384,17 @@ export function localComputer(options: LocalComputerOptions = {}) {
       if (taskbar) volatileRegions = [taskbar]
     })
 
+  // Node is not DPI aware. On a Windows display scaled over 100%, robotjs
+  // reports a scaled size and captures only the top-left part of the screen.
+  // Capture at the physical size. The mouse keeps the scaled size.
+  const pixels =
+    process.platform === 'win32'
+      ? windowsScreenSize().then(
+          (size) => size ?? screen,
+          () => screen,
+        )
+      : Promise.resolve(screen)
+
   /** Scale a point or a size from the display to the screen. */
   const toScreen = (x: number, y: number) => ({
     x: Math.round((x * screen.width) / display.width),
@@ -413,8 +425,14 @@ export function localComputer(options: LocalComputerOptions = {}) {
     }),
     async screenshot({ signal }: { signal?: AbortSignal } = {}) {
       signal?.throwIfAborted()
-      const capture = () =>
-        toPng(robot.screen.capture(), display.width, display.height)
+      const capture = async () => {
+        const size = await pixels
+        const bitmap =
+          size.width === screen.width && size.height === screen.height
+            ? robot.screen.capture()
+            : robot.screen.capture(0, 0, size.width, size.height)
+        return toPng(bitmap, display.width, display.height)
+      }
       startControls()
       warmFrames?.touch()
       if (frames)
@@ -496,12 +514,17 @@ export function localComputer(options: LocalComputerOptions = {}) {
     },
     async zoom(region) {
       // robotjs does not check the region. A region off the screen can crash Node.
-      const start = toScreen(region.x, region.y)
-      const end = toScreen(region.x + region.width, region.y + region.height)
-      const x = Math.min(Math.max(start.x, 0), screen.width - 1)
-      const y = Math.min(Math.max(start.y, 0), screen.height - 1)
-      const width = Math.max(1, Math.min(end.x, screen.width) - x)
-      const height = Math.max(1, Math.min(end.y, screen.height) - y)
+      const size = await pixels
+      const toPixels = (px: number, py: number) => ({
+        x: Math.round((px * size.width) / display.width),
+        y: Math.round((py * size.height) / display.height),
+      })
+      const start = toPixels(region.x, region.y)
+      const end = toPixels(region.x + region.width, region.y + region.height)
+      const x = Math.min(Math.max(start.x, 0), size.width - 1)
+      const y = Math.min(Math.max(start.y, 0), size.height - 1)
+      const width = Math.max(1, Math.min(end.x, size.width) - x)
+      const height = Math.max(1, Math.min(end.y, size.height) - y)
       const capture = () => {
         const bitmap = robot.screen.capture(x, y, width, height)
         return toPng(bitmap, bitmap.width, bitmap.height)

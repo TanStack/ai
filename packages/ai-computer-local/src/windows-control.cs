@@ -588,6 +588,13 @@ class WindowsControl
                 return;
             }
 
+            if (request.type == "screen")
+            {
+                Require(SetProcessDPIAware());
+                output.WriteLine(json.Serialize(new { width = GetSystemMetrics(0), height = GetSystemMetrics(1) }));
+                return;
+            }
+
             if (request.type == "taskbar")
             {
                 output.WriteLine(json.Serialize(Taskbar(request.width, request.height)));

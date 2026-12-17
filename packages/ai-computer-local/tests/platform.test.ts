@@ -20,6 +20,7 @@ vi.mock('../src/windows-control', () => ({
   windowsControls: vi.fn(),
   windowsTaskbar: vi.fn(async () => undefined),
   windowsFocusOnDisplay: vi.fn(async () => undefined),
+  windowsScreenSize: vi.fn(async () => undefined),
 }))
 
 const robot = {

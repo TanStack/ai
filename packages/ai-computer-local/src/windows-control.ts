@@ -330,6 +330,25 @@ export async function windowsFocusOnDisplay(signal?: AbortSignal) {
   return typeof reply === 'boolean' ? reply : undefined
 }
 
+/**
+ * The size of the main display in physical pixels. A process that is not DPI
+ * aware, like Node, sees a smaller, scaled size when the display scale is over
+ * 100%. `undefined` when the helper cannot tell.
+ */
+export async function windowsScreenSize(signal?: AbortSignal) {
+  const reply = await channel().request({ type: 'screen' }, signal)
+  if (
+    !reply ||
+    typeof reply !== 'object' ||
+    Object.keys(reply).length !== 2 ||
+    !('width' in reply) ||
+    !('height' in reply)
+  )
+    return
+  const { width, height } = reply
+  return positive(width) && positive(height) ? { width, height } : undefined
+}
+
 /** The taskbar of the main screen in `display` coordinates, or `undefined` when the helper cannot read it. Its clock and badges change on their own. */
 export async function windowsTaskbar(
   display: { width: number; height: number },

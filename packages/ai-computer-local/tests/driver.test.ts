@@ -5,13 +5,18 @@ import type { RobotLike } from '../src/index'
 
 // The driver asks the native helpers for the taskbar and the focused window.
 // Do not start them here.
-const { focusOnDisplay } = vi.hoisted(() => ({
+const { focusOnDisplay, screenSize } = vi.hoisted(() => ({
   focusOnDisplay: vi.fn(async (): Promise<boolean | undefined> => undefined),
+  screenSize: vi.fn(
+    async (): Promise<{ width: number; height: number } | undefined> =>
+      undefined,
+  ),
 }))
 vi.mock('../src/windows-control', async (original) => ({
   ...(await original<typeof import('../src/windows-control')>()),
   windowsTaskbar: async () => undefined,
   windowsFocusOnDisplay: focusOnDisplay,
+  windowsScreenSize: screenSize,
 }))
 vi.mock('../src/mac-control', async (original) => ({
   ...(await original<typeof import('../src/mac-control')>()),
@@ -111,6 +116,7 @@ function setPlatform(platform: NodeJS.Platform) {
 afterEach(() => {
   if (realPlatform) Object.defineProperty(process, 'platform', realPlatform)
   focusOnDisplay.mockReset()
+  screenSize.mockReset()
 })
 
 describe('localComputer display', () => {
@@ -353,6 +359,24 @@ describe('localComputer keyboard', () => {
     const { robot, calls } = fakeRobot()
     await localComputer({ robot }).type('hello world')
     expect(calls).toEqual(['typeString hello world'])
+  })
+
+  it('captures a scaled Windows display at its physical size and moves the mouse in scaled points', async () => {
+    setPlatform('win32')
+    // 150%: Node sees 1600 x 900 points on a 2400 x 1350 pixel display.
+    screenSize.mockResolvedValue({ width: 2400, height: 1350 })
+    const { robot, calls } = fakeRobot({ width: 1600, height: 900 })
+    const driver = localComputer({ robot, realtime: false })
+    expect(driver.display).toEqual({ width: 1280, height: 720 })
+    await driver.screenshot()
+    await driver.zoom({ x: 640, y: 360, width: 64, height: 36 })
+    await driver.click(640, 360, { button: 'left', count: 1 })
+    expect(calls).toEqual([
+      'capture 0 0 2400 1350',
+      'capture 1200 675 120 68',
+      'moveMouse 800 450',
+      'mouseClick left',
+    ])
   })
 
   it.each(['win32', 'darwin'] as const)(
