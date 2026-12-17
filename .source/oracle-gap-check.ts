@@ -1,8 +1,9 @@
 // The oracle gap check, shared by the `oracles` job of pr.ts and by oracles-sweep.ts.
 // It checks each package that has oracles. A package's oracle files import the dist of its workspace dependencies,
 // so these build first (Nx builds their own dependencies through ^build). --source takes one comma list: a repeated
-// --source keeps only the last. The @tanstack/ai oracles ran out of memory, so the check gets a 6 GB heap and runs one
-// context (--contexts 1): with two contexts it ran out of memory even with that heap. oracle-gaps
+// --source keeps only the last. The baseline that records which code each test reaches holds every test of the
+// @tanstack/ai oracles in memory: it ran out of a 6 GB heap, so the check gets a 12 GB heap and one context
+// (--contexts 1). oracle-gaps
 // exits 0 also when it finds gaps, so the check reads its last `done` line: only `done completed, 0 gaps` passes,
 // and a provisional report (a failing oracle) fails. It prints summary.md in each case where it exists. A branch
 // without a package's oracle config has nothing to check there. Every package runs, and the script fails at the end
@@ -34,7 +35,7 @@ check() {
   pnpm exec nx run-many -t build --projects="$deps"
   log=$(mktemp)
   code=0
-  NODE_OPTIONS=--max-old-space-size=6144 pnpm exec oracle-gaps --package "$dir" --source "$sources" --config vitest.oracle.config.ts --seed 1 --contexts 1 $diff 2>&1 | tee "$log" || code=$?
+  NODE_OPTIONS=--max-old-space-size=12288 pnpm exec oracle-gaps --package "$dir" --source "$sources" --config vitest.oracle.config.ts --seed 1 --contexts 1 $diff 2>&1 | tee "$log" || code=$?
   last=$(grep '^oracle-gaps: done ' "$log" | tail -n 1 || true)
   report=$(echo "$last" | sed -n 's/.*, report //p')
   if [ -n "$report" ] && [ -f "$report" ]; then cat "$report"; fi
