@@ -1,12 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { toolDefinition } from '@tanstack/ai'
-import { memoryPersistence } from '@tanstack/ai-persistence'
-import { createHarnessHost, defineHarness } from '../src'
+import { memoryLogStore, memoryPersistence } from '@tanstack/ai-persistence'
+import {
+  HARNESS_EVENTS,
+  createHarnessHost,
+  defineCommand,
+  defineHarness,
+  definePlugin,
+  logIdOf,
+} from '../src'
 import { applyInput, capabilitiesOf } from '../src/server'
 import { permissions } from '../src/first-party/permissions'
-import { gate, messageTexts, mockAdapter, text, toolCall } from './helpers'
-import type { HarnessPlugin } from '../src'
+import {
+  appendToLog,
+  gate,
+  messageTexts,
+  mockAdapter,
+  text,
+  toolCall,
+} from './helpers'
+import type { HarnessPlugin, HarnessRunContext } from '../src'
 import type { StreamChunk } from '@tanstack/ai'
 
 const fetchStats = toolDefinition({
@@ -175,6 +189,449 @@ describe('{ op: "tool" }', () => {
     expect(JSON.stringify(result?.content)).toContain('T-2')
 
     await host.close()
+  })
+
+  it('does not call the model when resolving a runTool turn that stopped for approval', async () => {
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(async () => ({ ok: true }))
+    const { adapter, calls } = mockAdapter([() => text('model answered')])
+    const harness = defineHarness({
+      name: 'test/tools-approval',
+      adapter,
+      tools: [guarded],
+      expose: { tools: ['guarded'] },
+    })
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(harness, {
+      threadId: 't-approval-no-model',
+    })
+
+    const operation = session.runTool({ name: 'guarded', args: {} })
+    await vi.waitFor(
+      () => expect(session.snapshot().pendingWaits).toHaveLength(1),
+      { timeout: 5_000 },
+    )
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval wait.')
+    const receipt = await session.resolve({
+      resume: [{ interruptId: wait.waitId, status: 'resolved', payload: true }],
+    })
+    const result = await session.operation(receipt.operationId ?? '')
+    await operation
+
+    try {
+      expect(calls).toHaveLength(0)
+      expect(result).toMatchObject({ text: '' })
+      expect(
+        (await session.transcript()).map((message) => message.role),
+      ).toEqual(['assistant', 'tool'])
+    } finally {
+      await host.close()
+    }
+  })
+
+  it('does not call the model when rejecting a runTool approval turn', async () => {
+    let executed = 0
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(async () => {
+      executed += 1
+      return { ok: true }
+    })
+    const { adapter, calls } = mockAdapter([() => text('model answered')])
+    const harness = defineHarness({
+      name: 'test/tools-reject',
+      adapter,
+      tools: [guarded],
+      expose: { tools: ['guarded'] },
+    })
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    try {
+      for (const [threadId, item] of [
+        ['t-approval-reject', { status: 'resolved' as const, payload: false }],
+        ['t-approval-cancel', { status: 'cancelled' as const }],
+      ] as const) {
+        const session = await host.open(harness, { threadId })
+        const operation = session.runTool({ name: 'guarded', args: {} })
+        await vi.waitFor(
+          () => expect(session.snapshot().pendingWaits).toHaveLength(1),
+          { timeout: 5_000 },
+        )
+        const [wait] = session.snapshot().pendingWaits
+        if (!wait) throw new Error('No approval wait.')
+        const receipt = await session.resolve({
+          resume: [{ interruptId: wait.waitId, ...item }],
+        })
+        const result = await session.operation(receipt.operationId ?? '')
+        await operation
+
+        expect(calls).toHaveLength(0)
+        expect(executed).toBe(0)
+        expect(result).toMatchObject({ text: '' })
+        expect(
+          (await session.transcript()).map((message) => message.role),
+        ).toEqual(['assistant', 'tool'])
+      }
+    } finally {
+      await host.close()
+    }
+  })
+
+  it('does not call the model when resolving a permissions() ask on runTool', async () => {
+    let executed = 0
+    const { adapter, calls } = mockAdapter([() => text('model answered')])
+    const action = toolDefinition({
+      name: 'guarded_perm',
+      description: 'Guarded by permissions()',
+      inputSchema: z.object({}),
+    }).server(async () => {
+      executed += 1
+      return { ok: true }
+    })
+    const harness = defineHarness({
+      name: 'test/tools-perm-ask',
+      adapter,
+      tools: [action],
+      plugins: () => [
+        permissions({ rules: [{ tool: 'guarded_perm', decision: 'ask' }] }),
+      ],
+      expose: { tools: ['guarded_perm'] },
+    })
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    try {
+      for (const [threadId, payload, expectRuns] of [
+        ['t-perm-approve', 'once', 1],
+        ['t-perm-reject', 'reject', 1],
+      ] as const) {
+        const session = await host.open(harness, { threadId })
+        const operation = session.runTool({ name: 'guarded_perm', args: {} })
+        await vi.waitFor(
+          () => expect(session.snapshot().pendingWaits).toHaveLength(1),
+          { timeout: 5_000 },
+        )
+        const [wait] = session.snapshot().pendingWaits
+        if (!wait) throw new Error('No approval wait.')
+        const receipt = await session.resolve({
+          resume: [{ interruptId: wait.waitId, status: 'resolved', payload }],
+        })
+        const result = await session.operation(receipt.operationId ?? '')
+        await operation
+
+        expect(calls).toHaveLength(0)
+        expect(executed).toBe(expectRuns)
+        expect(result).toMatchObject({ text: '' })
+        expect(
+          (await session.transcript()).map((message) => message.role),
+        ).toEqual(['assistant', 'tool'])
+      }
+    } finally {
+      await host.close()
+    }
+  })
+
+  it('does not call the model when resolving a runTool approval on a restarted host', async () => {
+    let executed = 0
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval',
+      inputSchema: z.object({ ticketId: z.string() }),
+      needsApproval: true,
+    }).server(async ({ ticketId }) => {
+      executed += 1
+      return { ok: true, ticketId }
+    })
+    const { adapter, calls } = mockAdapter([() => text('model answered')])
+    const harness = defineHarness({
+      name: 'test/tools-restart-approval',
+      adapter,
+      tools: [guarded],
+      expose: { tools: ['guarded'] },
+    })
+    const persistence = memoryPersistence()
+
+    const host1 = createHarnessHost({ persistence })
+    let waitId: string
+    try {
+      const session1 = await host1.open(harness, {
+        threadId: 't-restart-approval',
+      })
+      const operation = session1.runTool({
+        name: 'guarded',
+        args: { ticketId: 'T-99' },
+      })
+      await vi.waitFor(
+        () => expect(session1.snapshot().pendingWaits).toHaveLength(1),
+        { timeout: 5_000 },
+      )
+      const [wait] = session1.snapshot().pendingWaits
+      if (!wait) throw new Error('No approval wait.')
+      waitId = wait.waitId
+      await operation
+    } finally {
+      await host1.close()
+    }
+
+    const host2 = createHarnessHost({ persistence })
+    try {
+      const session2 = await host2.open(harness, {
+        threadId: 't-restart-approval',
+      })
+      const receipt = await session2.resolve({
+        resume: [{ interruptId: waitId, status: 'resolved', payload: true }],
+      })
+      const result = await session2.operation(receipt.operationId ?? '')
+
+      expect(calls).toHaveLength(0)
+      expect(executed).toBe(1)
+      expect(result).toMatchObject({ text: '' })
+      const transcript = await session2.transcript()
+      expect(transcript.map((message) => message.role)).toEqual([
+        'assistant',
+        'tool',
+      ])
+      expect(JSON.stringify(transcript)).toContain('T-99')
+    } finally {
+      await host2.close()
+    }
+  })
+
+  it('does not call the model on recovery when host stops after consuming runTool approval before run completion', async () => {
+    let executed = 0
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval',
+      inputSchema: z.object({ ticketId: z.string() }),
+      needsApproval: true,
+    }).server(async ({ ticketId }) => {
+      executed += 1
+      return { ok: true, ticketId }
+    })
+    const { adapter, calls } = mockAdapter([() => text('model answered')])
+    const harness = defineHarness({
+      name: 'test/tools-crash-after-consume',
+      adapter,
+      tools: [guarded],
+      expose: { tools: ['guarded'] },
+    })
+    const threadId = 't-crash-after-consume'
+    const baseLog = memoryLogStore()
+    const basePersistence = {
+      stores: { log: baseLog, metadata: memoryPersistence().stores.metadata },
+    }
+    const crashLog = memoryLogStore()
+    const resolveInputId = 'resolve-after-consume'
+
+    const host1 = createHarnessHost({ persistence: basePersistence })
+    try {
+      const session1 = await host1.open(harness, { threadId })
+      const operation = session1.runTool({
+        name: 'guarded',
+        args: { ticketId: 'T-100' },
+      })
+      await vi.waitFor(
+        () => expect(session1.snapshot().pendingWaits).toHaveLength(1),
+        { timeout: 5_000 },
+      )
+      const [wait] = session1.snapshot().pendingWaits
+      if (!wait) throw new Error('No approval wait.')
+      const receipt = await session1.resolve({
+        inputId: resolveInputId,
+        resume: [
+          { interruptId: wait.waitId, status: 'resolved', payload: true },
+        ],
+      })
+      await session1.operation(receipt.operationId ?? '')
+      await operation
+    } finally {
+      await host1.close()
+    }
+
+    const entries = await baseLog.read({
+      logId: logIdOf({ logId: threadId }),
+    })
+    const interruptEndAt = entries.findIndex(
+      ({ record }) => record.type === 'harness.interrupt.end',
+    )
+    expect(interruptEndAt).toBeGreaterThan(-1)
+    await appendToLog(
+      crashLog,
+      { threadId },
+      entries.slice(0, interruptEndAt + 1).map(({ record }) => record),
+    )
+
+    const host2 = createHarnessHost({
+      persistence: {
+        stores: {
+          log: crashLog,
+          metadata: memoryPersistence().stores.metadata,
+        },
+      },
+    })
+    try {
+      const session2 = await host2.open(harness, { threadId })
+      expect(await session2.settled({ inputId: resolveInputId })).toMatchObject(
+        { outcome: 'completed' },
+      )
+      expect(calls).toHaveLength(0)
+      expect(executed).toBe(1)
+      const transcript = await session2.transcript()
+      expect(transcript.map((message) => message.role)).toEqual([
+        'assistant',
+        'tool',
+      ])
+      expect(JSON.stringify(transcript)).toContain('T-100')
+    } finally {
+      await host2.close()
+    }
+  })
+
+  it('does not call the model when resolving a sign-in after crash before keepInterrupted saves tool', async () => {
+    const seen: Array<string> = []
+    const guardedAuth = toolDefinition({
+      name: 'guarded_auth',
+      description: 'Needs approval then auth',
+      inputSchema: z.object({ ticketId: z.string() }),
+    }).server<HarnessRunContext>(async ({ ticketId }, ctx) => {
+      const credential = await ctx.context.run.credentials.require('github', {
+        wait: true,
+      })
+      seen.push(credential.type === 'api_key' ? credential.value : '')
+      return { ok: true, ticketId }
+    })
+    const authPlugin = definePlugin({
+      name: 'test/run-tool-auth',
+      setup: () => ({
+        commands: {
+          'connect:github': defineCommand({
+            description: 'Sign in to GitHub',
+            run: async (_input, command) => {
+              await command.credentials.set({
+                id: 'github',
+                credential: {
+                  type: 'api_key',
+                  value: `${command.user?.id}-key`,
+                },
+              })
+              return 'Connected.'
+            },
+          }),
+        },
+      }),
+    })
+    const { adapter, calls } = mockAdapter([() => text('model answered')])
+    const harness = defineHarness({
+      name: 'test/tools-crash-second-interrupt',
+      adapter,
+      tools: [guardedAuth],
+      plugins: () => [
+        permissions({ rules: [{ tool: 'guarded_auth', decision: 'ask' }] }),
+        authPlugin,
+      ],
+      expose: { tools: ['guarded_auth'] },
+    })
+    const threadId = 't-crash-second-interrupt'
+    const user = { id: 'user-1' }
+    const baseLog = memoryLogStore()
+    const metadata = memoryPersistence().stores.metadata
+    const basePersistence = {
+      stores: { log: baseLog, metadata },
+    }
+    const crashLog = memoryLogStore()
+    const resolveApprovalId = 'resolve-approval'
+
+    const host1 = createHarnessHost({ persistence: basePersistence })
+    try {
+      const session1 = await host1.open(harness, { threadId, user })
+      const operation = session1.runTool({
+        name: 'guarded_auth',
+        args: { ticketId: 'T-200' },
+      })
+      await vi.waitFor(
+        () => expect(session1.snapshot().pendingWaits).toHaveLength(1),
+        { timeout: 5_000 },
+      )
+      const [approvalWait] = session1.snapshot().pendingWaits
+      if (!approvalWait) throw new Error('No approval wait.')
+      const receipt = await session1.resolve({
+        inputId: resolveApprovalId,
+        resume: [
+          {
+            interruptId: approvalWait.waitId,
+            status: 'resolved',
+            payload: 'always',
+          },
+        ],
+      })
+      await session1.operation(receipt.operationId ?? '')
+      await operation
+    } finally {
+      await host1.close()
+    }
+
+    const entries = await baseLog.read({
+      logId: logIdOf({ logId: threadId }),
+    })
+    const secondInterruptAt = entries.findLastIndex(
+      ({ record }) => record.type === 'harness.interrupt',
+    )
+    expect(secondInterruptAt).toBeGreaterThan(-1)
+    await appendToLog(
+      crashLog,
+      { threadId },
+      entries.slice(0, secondInterruptAt + 1).map(({ record }) => record),
+    )
+
+    const host2 = createHarnessHost({
+      persistence: {
+        stores: {
+          log: crashLog,
+          metadata,
+        },
+      },
+    })
+    try {
+      const session2 = await host2.open(harness, { threadId, user })
+      expect(
+        await session2.settled({ inputId: resolveApprovalId }),
+      ).toMatchObject({ outcome: 'interrupted' })
+      expect(session2.snapshot().pendingWaits).toMatchObject([
+        { kind: 'sign-in' },
+      ])
+      const signInSettled = (async () => {
+        for await (const { event } of session2.events({
+          from: session2.snapshot().cursor,
+        })) {
+          if (
+            event.type !== 'CUSTOM' ||
+            event.name !== HARNESS_EVENTS.inputSettled
+          ) {
+            continue
+          }
+          const value = event.value as { inputId: string; outcome: string }
+          if (value.inputId.startsWith('sign-in:')) return value
+        }
+        throw new Error('The session closed.')
+      })()
+      await session2.runCommand({ name: 'connect:github' })
+      expect(await signInSettled).toMatchObject({ outcome: 'completed' })
+      expect(calls).toHaveLength(0)
+      expect(seen).toEqual(['user-1-key'])
+      const transcript = await session2.transcript()
+      expect(transcript.map((message) => message.role)).toEqual([
+        'assistant',
+        'tool',
+      ])
+      expect(JSON.stringify(transcript)).toContain('T-200')
+    } finally {
+      await host2.close()
+    }
   })
 
   it('marks the exposed tools in the capabilities document', () => {
