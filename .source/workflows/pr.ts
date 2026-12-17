@@ -72,9 +72,11 @@ export default defineWorkflow('pr', {
   // The oracles of @tanstack/ai must leave no gap in the source that they own. The job installs, then exits early
   // when the pull request does not affect @tanstack/ai.
   // On a pull request, the check judges only the lines it changes. oracles-sweep.ts judges every owned line on main.
+  // A pull request that changes much owned code judges hundreds of mutants (about 200 an hour), so the job gets the
+  // longest time limit.
   .job('oracles', {
     image: 'browser',
-    timeoutMinutes: 180,
+    timeoutMinutes: 360,
     // The gap check holds every oracle test in memory: the default size ran out of memory.
     size: 'xlarge',
     checkout: { depth: 0 },
