@@ -371,6 +371,18 @@ export class BedrockConverseTextAdapter<
           usage && { usage },
         )
       }
+      if (
+        (res.stopReason as string | undefined) ===
+        'model_context_window_exceeded'
+      ) {
+        throw Object.assign(
+          new Error(
+            `${this.name}.structuredOutput: the response was cut off because the model reached the end of its context window (stopReason=model_context_window_exceeded)`,
+          ),
+          { code: CONTEXT_OVERFLOW_CODE },
+          usage && { usage },
+        )
+      }
       const structured = extractStructuredToolInput(res)
       if (structured === undefined) {
         throw Object.assign(
@@ -414,6 +426,7 @@ export class BedrockConverseTextAdapter<
     let accumulatedRaw = ''
     // Set only by `messageStop`, so `undefined` means the stream was cut off.
     let finishReason: 'stop' | 'length' | 'content_filter' | undefined
+    let contextWindowExceeded = false
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
@@ -483,7 +496,8 @@ export class BedrockConverseTextAdapter<
         }
 
         if ('messageStop' in ev) {
-          const stopReason = ev.messageStop?.stopReason
+          const stopReason: string | undefined = ev.messageStop?.stopReason
+          contextWindowExceeded = stopReason === 'model_context_window_exceeded'
           // The forced structured-output tool produces stopReason 'tool_use' on
           // success, but that's an implementation detail — a cleanly-completed
           // structured run reports 'stop', matching openai-base's contract.
@@ -526,6 +540,22 @@ export class BedrockConverseTextAdapter<
           model: chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (contextWindowExceeded) {
+        const message = `${this.name}.structuredOutputStream: the response was cut off because the model reached the end of its context window (stopReason=model_context_window_exceeded)`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId,
+          model: chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: CONTEXT_OVERFLOW_CODE,
+          error: { message, code: CONTEXT_OVERFLOW_CODE },
+          ...(usage && { usage }),
+        }
+        return
       }
 
       if (finishReason === undefined) {
