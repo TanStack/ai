@@ -20,7 +20,8 @@
  * Two moving parts make it hard. The odd shapes come from `chat()`'s own
  * transcript: tool rows without their assistant row, an empty assistant row,
  * rows without ids, all with one id or named as segments, null tool content,
- * and empty thinking. The opener is the assistant row that starts a message;
+ * empty thinking, and a block order on a structured-output row, which
+ * `chat()` never writes there. The opener is the assistant row that starts a message;
  * later assistant rows join it until a user row comes or a row names another
  * message.
  *
@@ -51,6 +52,7 @@
 import { differs, oracleProperty, pass, violation } from '@tanstack/oracles'
 import type { Observation } from '@tanstack/oracles'
 import {
+  CROWDED_CHAT_LIMIT,
   isApprovalAnswer,
   JUNK_CALL,
   lastCallFails,
@@ -175,8 +177,10 @@ oracleProperty<History, Expected>({
       "For every transcript in the odd shapes of a store chat() did not write, each stored row's content shows in the reload: a user row's content on a user message, an assistant row's tool calls, thinking, structured output and text on an assistant message, and a tool row's result as a tool-result part. Whitespace-only text is no answer, so it does not show.",
     authority:
       "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: for odd stored transcripts, every stored row's content shows in the reload. 2026-12-15: the domain includes transcripts chat() did not write, with orphan tool messages, assistant messages with no parts, repeated ids, null tool content and empty thinking; a whitespace-only assistant answer is never shown.",
-    limits:
+    limits: [
       'The odd shapes are made from transcripts chat() stored. Text is found in the joined text of the assistant messages, so a row whose text another row repeats is not told apart.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
   ...reading('run errors', 'odd transcript', 'odd reload chat'),
@@ -214,6 +218,28 @@ oracleProperty<History, Expected>({
             : o,
         ),
     },
+    {
+      // The block order puts the row's text in place of its output part.
+      name: 'the reload follows the block order of a structured-output row',
+      law: ODD_ROWS,
+      history: {
+        constructed: 'a store keeps a block order on a structured-output row',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'odd reload chat'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m) => ({
+                  ...m,
+                  parts: m.parts.filter(
+                    (part) => part.type !== 'structured-output',
+                  ),
+                })),
+              }
+            : o,
+        ),
+    },
   ],
 })
 
@@ -224,8 +250,10 @@ oracleProperty<History, Expected>({
       'For every transcript in the odd shapes of a store chat() did not write, the assistant rows after the row that opens a message, with no user row between them, show in that message when they share its stored id or are named as its segments (`<id>-segment-<n>`).',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: consecutive assistant rows that share a stored id show as one message; `<id>-segment-N` rows merge into their assistant message (isAssistantSegmentOf in src/utilities/provider-executed.ts: "Readers fold a segment back into its parent so the UI still shows one message"). 2026-12-15: the domain includes transcripts chat() did not write, with repeated ids.',
-    limits:
+    limits: [
       'The check finds a row by its tool calls, so it judges rows that hold tool calls. Tool rows between assistant rows belong to the message before them.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
   ...reading('run errors', 'odd transcript', 'odd reload chat'),
@@ -428,8 +456,10 @@ oracleProperty<History, Expected>({
       'For every stored transcript whose assistant metadata.tanstack.uiResources is not an array, or holds entries without the UIResourcePart shape, the reload shows one ui-resource part per key for each valid entry, in stored order, leaves the rest of the chat as it is, and does not throw. A value that is not an array holds no entries.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: stored junk in uiResources (transcripts chat() did not write) gives only the valid parts and never throws; one ui-resource part per key. The reload path of @tanstack/ai-persistence (reconstruct.ts) calls modelMessagesToUIMessages on every stored thread.',
-    limits:
+    limits: [
       'The junk goes into the assistant row that owns the first server call of a chat() transcript; other rows and roles are not changed.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
   ...reading(

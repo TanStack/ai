@@ -315,6 +315,73 @@ describe('chat()', () => {
       ])
     })
 
+    describe('a takeover whose middleware drops the stored chunks', () => {
+      /** Drops each chunk the log already holds, as withSandbox does. */
+      const dropStored = defineChatMiddleware({
+        name: 'test-drop-stored-replays',
+        onChunk: (_ctx, value) =>
+          isStoredReplayChunk(value) ? null : undefined,
+      })
+      const takeOver = (
+        iterations: Array<Array<StreamChunk>>,
+        tools: Array<Tool>,
+      ) =>
+        collectChunks(
+          chat({
+            threadId: 'thread-1',
+            adapter: createMockAdapter({ iterations }).adapter,
+            messages: [{ role: 'user', content: 'Hi' }],
+            tools,
+            middleware: [dropStored],
+          }) as AsyncIterable<StreamChunk>,
+        )
+
+      it('sends no second RUN_STARTED when the log holds the first', async () => {
+        const chunks = await takeOver(
+          [
+            [
+              asStoredReplay(ev.runStarted()),
+              ev.toolStart('call_1', 'echo'),
+              ev.toolArgs('call_1', '{}'),
+              ev.runFinished('tool_calls'),
+            ],
+            [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+          ],
+          [serverTool('echo', () => 'ok')],
+        )
+
+        expect(chunks.filter((c) => c.type === EventType.RUN_STARTED)).toEqual(
+          [],
+        )
+      })
+
+      it('sends the interrupt of a model call that the log holds whole', async () => {
+        const chunks = await takeOver(
+          [
+            [
+              asStoredReplay(ev.runStarted()),
+              asStoredReplay(ev.toolStart('call_1', 'guarded')),
+              asStoredReplay(ev.toolArgs('call_1', '{}')),
+              asStoredReplay(ev.runFinished('tool_calls')),
+            ],
+          ],
+          [{ ...serverTool('guarded', () => 'ran'), needsApproval: true }],
+        )
+
+        expect(chunks.map((c) => c.type)).toEqual([
+          EventType.MESSAGES_SNAPSHOT,
+          EventType.RUN_FINISHED,
+        ])
+        const finished = chunks.at(-1)
+        expect(
+          finished?.type === EventType.RUN_FINISHED &&
+            finished.outcome?.type === 'interrupt'
+            ? finished.outcome.interrupts.map((i) => i.id)
+            : [],
+        ).toEqual(['approval_call_1'])
+      })
+    })
+
     it('should pass messages to the adapter', async () => {
       const { adapter, calls } = createMockAdapter({
         iterations: [
@@ -3615,6 +3682,129 @@ describe('chat()', () => {
       const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
       const runFinished = chunks.findLast((c) => c.type === 'RUN_FINISHED')
       expect((runFinished as any)?.outcome?.type).not.toBe('interrupt')
+    })
+  })
+
+  // ==========================================================================
+  // A request that sends the thread the server stored
+  // ==========================================================================
+  describe('a request that sends the stored thread', () => {
+    /**
+     * Resume a run from the thread a server stored when the run asked about
+     * these calls, with the client's answers only in `resume`. Returns the
+     * stream and the tool rows the run stores (onFinish's ctx.messages).
+     */
+    async function resumeStoredThread(options: {
+      calls: Array<{ id: string; name: string }>
+      tools: Array<Tool>
+      resume: Array<RunAgentResumeItem>
+    }) {
+      const stored: Array<ModelMessage> = []
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+        ],
+      })
+      const chunks = await collectChunks(
+        chat({
+          adapter,
+          threadId: 'thread-1',
+          runId: 'continuation-run',
+          parentRunId: 'interrupted-run',
+          messages: [
+            { role: 'user', content: 'Go' },
+            {
+              role: 'assistant',
+              content: '',
+              toolCalls: options.calls.map(({ id, name }) => ({
+                id,
+                type: 'function' as const,
+                function: { name, arguments: '{}' },
+              })),
+            },
+          ],
+          tools: options.tools,
+          resume: options.resume,
+          middleware: [
+            {
+              name: 'store-thread',
+              onFinish: (ctx) => {
+                stored.push(...ctx.messages)
+              },
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      )
+      return { chunks, toolRows: stored.filter((m) => m.role === 'tool') }
+    }
+
+    it('keeps the approval of a client tool that the client still has to run', async () => {
+      const { chunks, toolRows } = await resumeStoredThread({
+        calls: [{ id: 'call_ask', name: 'askUser' }],
+        tools: [clientTool('askUser', { needsApproval: true })],
+        resume: [
+          {
+            interruptId: 'approval_call_ask',
+            status: 'resolved',
+            payload: true,
+          },
+        ],
+      })
+
+      const finished = chunks.findLast((c) => c.type === EventType.RUN_FINISHED)
+      expect(
+        finished?.type === EventType.RUN_FINISHED &&
+          finished.outcome?.type === 'interrupt'
+          ? finished.outcome.interrupts.map((i) => i.id)
+          : [],
+      ).toEqual(['client_tool_call_ask'])
+      // The client's chat holds this reply too: the thread keeps the user's
+      // approval until the client's result takes its place.
+      expect(toolRows).toEqual([
+        expect.objectContaining({
+          role: 'tool',
+          toolCallId: 'call_ask',
+          content:
+            '{"approved":true,"pendingExecution":true,"message":"User approved this action"}',
+          metadata: { tanstack: { toolResultKind: 'approval' } },
+        }),
+      ])
+    })
+
+    it('stores the answers the client sent before the results the run makes', async () => {
+      const { chunks, toolRows } = await resumeStoredThread({
+        calls: [
+          { id: 'call_gate', name: 'guarded' },
+          { id: 'call_ask', name: 'askUser' },
+        ],
+        tools: [
+          { ...serverTool('guarded', () => 'ran'), needsApproval: true },
+          clientTool('askUser'),
+        ],
+        resume: [
+          {
+            interruptId: 'approval_call_gate',
+            status: 'resolved',
+            payload: true,
+          },
+          {
+            interruptId: 'client_tool_call_ask',
+            status: 'resolved',
+            payload: 'answer',
+          },
+        ],
+      })
+
+      // The client had its answer before the request, as its chat shows it.
+      expect(toolRows.map((row) => row.toolCallId)).toEqual([
+        'call_ask',
+        'call_gate',
+      ])
+      expect(
+        chunks.flatMap((c) =>
+          c.type === EventType.TOOL_CALL_RESULT ? [c.toolCallId] : [],
+        ),
+      ).toEqual(['call_ask', 'call_gate'])
     })
   })
 

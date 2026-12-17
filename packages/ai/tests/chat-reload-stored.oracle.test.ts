@@ -9,6 +9,7 @@
  * onFinish(ctx) → ctx.messages                  // → no empty thinking list
  * onFinish(ctx) → ctx.messages                  // → each assistant row: the time its model call started
  * onFinish(ctx) → ctx.messages, adapter input   // → one tool row per answered call
+ * convertMessagesToModelMessages(chatWithAnApprovalAnswered) // → the reply row: exactly '{"approved":true,"pendingExecution":true,"message":"User approved this action"}'
  * modelMessagesToUIMessages(JSON.parse(JSON.stringify(transcript))) // → each stored time: the same Date
  * modelMessagesToUIMessages(withCreatedAt('not-a-date'))            // → no createdAt
  * ```
@@ -31,8 +32,11 @@
  * thinking-only answer and the structured output after it has the time of
  * the thinking call (decisions, 2026-12-17). The stored transcript, and the
  * input of each model call, hold at most one tool row per tool call
- * (decision, 2026-12-17). A stored `createdAt` that is a time (a valid
- * `Date`, or the ISO-8601 text JSON writes for one) comes back as a `Date`
+ * (decision, 2026-12-17). A stored answer to an approval whose call has not
+ * run is exactly the reply the approval flow writes, approved or denied
+ * with its message, so a row stored before the `toolResultKind` mark still
+ * reads as a reply (decision, 2026-12-17). A stored `createdAt` that is a
+ * time (a valid `Date`, or the ISO-8601 text JSON writes for one) comes back as a `Date`
  * of the same instant, in process, after a JSON round trip and on the second
  * reload (`ModelMessage.createdAt`: converters "preserve it across persist →
  * hydrate round-trips"); an Invalid Date, text that does not parse, `null` or
@@ -46,7 +50,9 @@
  * calls, and record each createdAt with its type.
  *
  * Limits: a client-answered chat is stored from the client, whose times the
- * live createdAt decision (2026-11-12) leaves out. Every event of a model
+ * live createdAt decision (2026-11-12) leaves out. The reply rows come from
+ * the client chat that `convertMessagesToModelMessages` stores;
+ * `uiMessagesToWire` writes them too and is not driven. Every event of a model
  * call comes at its start, so the start of the call and its
  * TEXT_MESSAGE_START read the same time. Text that parses as a date but is
  * not ISO-8601 is not generated.
@@ -54,21 +60,29 @@
 import { differs, oracleProperty, pass, violation } from '@tanstack/oracles'
 import type { Observation } from '@tanstack/oracles'
 import {
+  CROWDED_CHAT_LIMIT,
   answered,
   constructed,
   drive,
   effective,
+  enteringOnly,
   history,
   isUnsent,
   lastCallFails,
   model,
   reading,
   recordingOnly,
+  REPLY_STATES,
   runsTools,
   seen,
   setupFailure,
 } from './chat-reload.oracle-model'
-import type { Expected, History, StoredTime } from './chat-reload.oracle-model'
+import type {
+  Expected,
+  History,
+  Reads,
+  StoredTime,
+} from './chat-reload.oracle-model'
 
 // The createdAt laws have states of their own.
 const TIME_STATES = [
@@ -163,7 +177,8 @@ const timeConstructed = [
 const timeDriver = (
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
-) => drive(plan, observe, { times: true })
+  reads: Reads,
+) => drive(plan, observe, { times: true, reads })
 
 const CREATED_AT = 'a stored createdAt survives the reload'
 
@@ -274,8 +289,10 @@ oracleProperty<History, Expected>({
       'For every reload of a stored transcript (in process, after a JSON round trip that turns each Date into ISO-8601 text, and the second reload), a stored createdAt that is a time, as a valid Date or as the ISO-8601 text of one, comes back as a Date of the same instant on the message its row became, or, for a tool row, on its tool-result part.',
     authority:
       'ModelMessage.createdAt (src/types.ts): "When present, message converters preserve it across persist → hydrate round-trips." docs/protocol/metadata.md: a wire createdAt is an ISO-8601 string. Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a stored createdAt survives the reload as the same Date, for in-process and JSON-stored transcripts; the live createdAt is still not compared (decision, 2026-11-12). The domain includes transcripts chat() did not write (decision, 2026-12-15).',
-    limits:
+    limits: [
       'The live createdAt is not compared: the live chat stamps the client clock, chat() the server clock. chat() stores no createdAt on a tool row, so only a rewritten transcript has one there. Text that parses as a date but is not the ISO-8601 text of a Date is not generated. The rows of one message get one rewritten time.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -351,8 +368,10 @@ oracleProperty<History, Expected>({
       'For every stored row whose createdAt is an Invalid Date, text that does not parse as a date, null, or a number, the reloaded message and its tool-result part have no createdAt, and the reload does not throw.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a stored createdAt that is an Invalid Date or an unparseable string is dropped; null and numbers are dropped too, with no epoch-ms reading. The domain includes transcripts chat() did not write (decision, 2026-12-15).',
-    limits:
+    limits: [
       'The values are written over a transcript chat() stored. Text that parses as a date but is not ISO-8601 is not generated.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
   ...timeShared,
@@ -412,7 +431,10 @@ oracleProperty<History, Expected>({
       'For every transcript chat() writes, no stored row has an empty thinking list.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: the stored transcript itself has a law, for example no empty thinking: [] on a stored row.',
-    limits: 'Rows of runs that finish: a failed run stores no transcript.',
+    limits: [
+      'Rows of runs that finish: a failed run stores no transcript.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/index.ts#TextEngine.addTerminalAssistantMessages',
@@ -472,8 +494,10 @@ oracleProperty<History, Expected>({
       'For every transcript chat() writes, each stored assistant row has the createdAt of the time its model call started, the structured-output row included; a row that holds a thinking-only answer and the structured output after it has the time of the call that opened it.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: each stored assistant row (the structured-output row included) has the time its model call started (TEXT_MESSAGE_START). 2026-12-15: thinking with no text followed by a structured output is one message, so its row starts with the thinking call.',
-    limits:
+    limits: [
       'Rows of runs that finish, written by chat(): a client-answered chat is stored from the client, whose times the live createdAt decision (2026-11-12) leaves out. Every event of a model call comes at its start, so the start of the call and its TEXT_MESSAGE_START read the same time.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/index.ts#TextEngine.addTerminalAssistantMessages',
@@ -559,8 +583,10 @@ oracleProperty<History, Expected>({
       'For every chat() run, the stored transcript holds at most one tool row per tool call, and so does the input of each model call: the approval reply gives way to the real result, and the model sees each result once.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: one stored tool row per answered call; the approval reply gives way to the real result, and the model sees each result once (issue #532: with the reply still beside the result, the Anthropic adapter keeps the first tool_result of a tool_use id and drops the real one).',
-    limits:
+    limits: [
       'The stored transcript of a client-answered chat, or of an approval the client never sent, is the client chat. A run whose last model call fails stores no transcript; the inputs of its model calls are still judged.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/index.ts#TextEngine.buildToolResultChunks',
@@ -624,6 +650,97 @@ oracleProperty<History, Expected>({
             value: [...inputs.slice(0, -1), [...last, ...last.slice(0, 1)]],
           }
         }),
+    },
+  ],
+})
+
+const REPLY = 'a stored approval reply is the reply the flow writes'
+
+/** The stored transcript with the content of the gate call's row changed. */
+const withReplyContent =
+  (content: (stored: unknown) => unknown) =>
+  (trace: ReadonlyArray<Observation>) =>
+    trace.map((o) =>
+      o.checkpoint === 'stored transcript'
+        ? {
+            ...o,
+            value: (
+              o.value as Array<{ toolCallId?: string; content?: unknown }>
+            ).map((row) =>
+              row.toolCallId === 'gate-0'
+                ? { ...row, content: content(row.content) }
+                : row,
+            ),
+          }
+        : o,
+    )
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/approval-reply',
+  law: {
+    statement:
+      'For every stored transcript that holds the answer to an approval whose call has not run, the tool row of that call holds exactly the reply the approval flow writes: {"approved":true,"pendingExecution":true,"message":"User approved this action"} for an approval, {"approved":false,"message":"User denied this action"} for a denial.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: the stored reply is exactly the reply object the flow writes (approved / denied, with its message), so old rows still match the fallback. 2026-12-15: a row stored before the toolResultKind mark counts as an approval reply only when it holds exactly the reply object the flow writes.',
+    limits: [
+      'The replies come from the client chat that convertMessagesToModelMessages stores: an answer the client has not sent, and an approved client tool that waits on the client. uiMessagesToWire writes the same reply and is not driven here. The text is compared as stored, so the key order counts.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
+  },
+  owns: [
+    'src/activities/chat/messages.ts#convertMessagesToModelMessages',
+    'src/activities/chat/index.ts#TextEngine.keepApprovalReplies',
+  ],
+  ...reading('run errors', 'stored transcript'),
+  // Only an approval history stores a reply; the random campaign draws the
+  // rest of the grammar.
+  histories: enteringOnly(...REPLY_STATES),
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, REPLY, expected)
+    if (failed) return failed
+    if (lastCallFails(plan)) return pass
+    const rows = seen(observations, 'stored transcript')?.value as Array<{
+      role: string
+      toolCallId?: string
+      content?: unknown
+    }>
+    // Each answered call that has not run has one row, with the reply text.
+    const stored = (id: string) =>
+      rows.flatMap((row) =>
+        row.role === 'tool' && row.toolCallId === id ? [row.content] : [],
+      )
+    return (
+      differs(
+        'stored transcript',
+        REPLY,
+        Object.fromEntries(expected.replies.map(({ id }) => [id, stored(id)])),
+        Object.fromEntries(
+          expected.replies.map(({ id, content }) => [id, [content]]),
+        ),
+        'a stored approval reply is not the reply the approval flow writes',
+      ) ?? pass
+    )
+  },
+  calibrations: [
+    {
+      // The same object, but an old row with this text no longer reads as
+      // a reply.
+      name: 'the reply keeps its object but not its key order',
+      law: REPLY,
+      history: { constructed: 'the user answers an approval 1' },
+      corrupt: withReplyContent((content) => {
+        if (typeof content !== 'string') return content
+        const reply: Record<string, unknown> = JSON.parse(content)
+        return JSON.stringify(
+          Object.fromEntries(Object.entries(reply).reverse()),
+        )
+      }),
+    },
+    {
+      name: 'a denial reply loses its message',
+      law: REPLY,
+      history: { constructed: 'the user answers an approval 2' },
+      corrupt: withReplyContent(() => '{"approved":false}'),
     },
   ],
 })

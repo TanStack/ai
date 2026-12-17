@@ -3683,6 +3683,39 @@ describe('StreamProcessor', () => {
       const repeats = shown.filter((text, i) => i > 0 && text === shown[i - 1])
       expect(repeats).toEqual([])
     })
+
+    it('fires no onMessagesChange for a tool result the chat already shows', () => {
+      const shown: Array<string> = []
+      const processor = new StreamProcessor({
+        events: {
+          onMessagesChange: (messages) => shown.push(JSON.stringify(messages)),
+        },
+      })
+      for (const event of [
+        ev.runStarted(),
+        ev.toolStart('call-1', 'ask'),
+        ev.toolArgs('call-1', '{}'),
+        ev.toolEnd('call-1'),
+        ev.runFinished('tool_calls'),
+      ])
+        processor.processChunk(event)
+      processor.addToolResult('call-1', 'answer')
+      const answered = shown.length
+
+      // A server that keeps the thread sends the client's own answer back
+      // when it resumes the run.
+      processor.processChunk(
+        chunk(EventType.TOOL_CALL_RESULT, {
+          messageId: 'msg-1',
+          toolCallId: 'call-1',
+          content: 'answer',
+          role: 'tool',
+          metadata: { tanstack: { toolResultKind: 'text' } },
+        }),
+      )
+
+      expect(shown).toHaveLength(answered)
+    })
   })
 
   describe('STEP_FINISHED ends a model call', () => {

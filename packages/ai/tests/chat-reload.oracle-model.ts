@@ -8,8 +8,10 @@
  * up to two server rounds and a last agent call that may end on client calls
  * or a structured output, an optional approval asked in a first request and
  * answered in the next ones, and the stored transcript in the shapes a store
- * that `chat()` did not write can hold. Constructed histories reach each
- * state in `STATES`.
+ * that `chat()` did not write can hold. A later request sends the client's
+ * chat, or the transcript the server stored; the first request can be a
+ * durable takeover, which the client reads from the event log. Constructed
+ * histories reach each state in `STATES`.
  *
  * The driver runs the real `chat()` with `fakeText`, wrapped to act as the
  * OpenAI, Anthropic and Gemini adapters do: `parentMessageId` on
@@ -35,6 +37,7 @@ import type { Observation, Verdict } from '@tanstack/oracles'
 import { chat } from '../src/activities/chat/index'
 import { maxIterations } from '../src/activities/chat/agent-loop-strategies'
 import type { AnyTextAdapter } from '../src/activities/chat/adapter'
+import type { ChatMiddleware } from '../src/activities/chat/middleware/types'
 import {
   convertMessagesToModelMessages,
   modelMessagesToUIMessages,
@@ -53,6 +56,10 @@ import type {
   UIMessage,
 } from '../src/types'
 import { REDACTED_THINKING_ID_PREFIX } from '../src/utilities/reasoning-encrypted-value'
+import {
+  asStoredReplay,
+  isStoredReplayChunk,
+} from '../src/utilities/stored-replay'
 
 // ---------------------------------------------------------------------------
 // Histories
@@ -156,6 +163,9 @@ interface Odd {
   nullToolContent: boolean
   /** Each assistant row holds an empty thinking entry, or an empty list. */
   emptyThinking: boolean
+  /** Each row with a structured output also has a block order: its text,
+   * then its thinking. chat() never writes one there. */
+  blockOrder: boolean
 }
 
 interface Rewrite {
@@ -241,8 +251,10 @@ export interface History {
   plainIds: boolean
   /** The first model call passes a child run through, as a harness adapter
    * does: SUBAGENT_STARTED, the child's chunks tagged with its
-   * subagentRunId (with or without thinking), SUBAGENT_FINISHED. */
-  harnessChild: 'none' | 'text' | 'thinking'
+   * subagentRunId (with or without thinking), SUBAGENT_FINISHED. A child
+   * that makes a client call ends on a call of the client tool, which the
+   * client answers with `addToolResult` after the run. */
+  harnessChild: 'none' | 'text' | 'thinking' | 'client call'
   /** `agentLoopStrategy: maxIterations(rounds)`: the loop stops after the
    * server rounds, before the last agent call. */
   stopsAfterRounds: boolean
@@ -262,6 +274,18 @@ export interface History {
   /** When the run waits on client calls, the client cancels them in the
    * next request, and the model answers once more. */
   cancelClientCalls: boolean
+  /** The server keeps the thread: each later request that answers with
+   * resume entries sends the transcript the server stored (the last
+   * request's `ctx.messages`, kept as JSON) as its messages, not the client's
+   * chat. An older client, whose answers are only in its chat, sends it. */
+  serverThread: boolean
+  /** A durable takeover of the first request: the first host stopped once
+   * the event log held this many chunks of its first model call. A second
+   * host runs the request again: its adapter sends those chunks again marked
+   * as stored replays (`asStoredReplay`), then goes on live, and middleware
+   * drops each marked chunk from the stream, as `withSandbox` does. The
+   * client reads the log: the first host's chunks, then the second host's. */
+  takeover: number | null
 }
 
 /** The user's answer to the gate call's approval, and the value the gate
@@ -449,6 +473,7 @@ const oddShapes: fc.Arbitrary<Odd | null> = fc.option(
     ),
     nullToolContent: fc.boolean(),
     emptyThinking: fc.boolean(),
+    blockOrder: fc.boolean(),
   }),
   { nil: null },
 )
@@ -600,7 +625,11 @@ export const history: fc.Arbitrary<History> = fc.record({
   harnessChild: fc.oneof(
     { arbitrary: fc.constant('none' as const), weight: 2 },
     {
-      arbitrary: fc.constantFrom('text' as const, 'thinking' as const),
+      arbitrary: fc.constantFrom(
+        'text' as const,
+        'thinking' as const,
+        'client call' as const,
+      ),
       weight: 1,
     },
   ),
@@ -613,6 +642,12 @@ export const history: fc.Arbitrary<History> = fc.record({
   odd: oddShapes,
   unknownCall: fc.boolean(),
   cancelClientCalls: fc.boolean(),
+  serverThread: fc.boolean(),
+  // Rare: a takeover runs the first request twice.
+  takeover: fc.oneof(
+    { arbitrary: fc.constant(null), weight: 4 },
+    { arbitrary: fc.integer({ min: 1, max: 12 }), weight: 1 },
+  ),
   approval: fc.option(
     fc.oneof(
       fc.record({
@@ -657,7 +692,8 @@ const gateCalls = (plan: History) =>
   plan.approval === null ? 0 : plan.approval.afterRound ? 2 : 1
 
 /** The chat reloads after the user answers, before any next request. */
-export const isUnsent = (plan: History) => plan.approval?.via === 'unsent'
+export const isUnsent = (plan: Pick<History, 'approval'>) =>
+  plan.approval?.via === 'unsent'
 /** The client call beside the gate call, and the client's answer to it. */
 const ASIDE_CALL = 'ask-g'
 const ASIDE_VALUE = 'answer'
@@ -681,13 +717,40 @@ const gateTurn = ({ tool, aside }: Approval) => {
 }
 /** An approved client gate: the next request asks the client to run it, and
  * the request after that goes on with the plan. */
-const runsClientGate = (plan: History) =>
+const runsClientGate = (plan: Pick<History, 'approval'>) =>
   plan.approval?.tool === 'client' &&
   plan.approval.decision === 'approved' &&
   plan.approval.via !== 'unsent'
 /** The chat reloads while an approved client gate waits on the client. */
-const waitsOnClientGate = (plan: History) =>
+const waitsOnClientGate = (plan: Pick<History, 'approval'>) =>
   runsClientGate(plan) && plan.approval?.clientRuns === false
+
+/**
+ * The reply the approval flow writes for a call the user answered that has
+ * not run, exactly as it writes it: a row stored before the
+ * `toolResultKind` mark counts as a reply only when it holds this text
+ * (decisions, 2026-12-15 and 2026-12-17).
+ */
+const APPROVED_REPLY =
+  '{"approved":true,"pendingExecution":true,"message":"User approved this action"}'
+const DENIED_REPLY = '{"approved":false,"message":"User denied this action"}'
+
+/**
+ * The stored transcript holds the user's answer to the gate call while the
+ * gate has not run: an answer the client never sent (the client chat is
+ * stored), or an approved client gate that waits on the client.
+ */
+export function storedReplies(plan: Pick<History, 'approval'>) {
+  const answer = plan.approval?.decision
+  if (answer === undefined || answer === 'cancelled') return []
+  if (!isUnsent(plan) && !waitsOnClientGate(plan)) return []
+  return [
+    {
+      id: GATE_CALL,
+      content: answer === 'approved' ? APPROVED_REPLY : DENIED_REPLY,
+    },
+  ]
+}
 /** Round 0 runs, and its model call also calls the tool that does not
  * exist. */
 const callsUnknownTool = (plan: History) =>
@@ -702,6 +765,16 @@ const cancelsClient = (plan: History) =>
   plan.ending.structured === null &&
   roundsBeforeStop(plan) === null &&
   !skipsAgentLoop(plan)
+
+/** A later request sends the transcript the server stored: it answers an
+ * approval, or cancels client calls, with resume entries. */
+const sendsServerThread = (plan: History) =>
+  plan.serverThread && (plan.approval?.via === 'resume' || cancelsClient(plan))
+
+/** A takeover replays the first `chatStream` call of the first request. A
+ * run without the agent loop makes none, so it has nothing to replay. */
+export const replaysFirstCall = (plan: History) =>
+  plan.takeover !== null && !skipsAgentLoop(plan)
 
 /** chat() skips the agent loop: an outputSchema run with no tools. A run
  * with an approval has tools. */
@@ -896,6 +969,12 @@ const STATES = [
   'stored segment rows',
   'gate call next to a server call',
   'approved client gate waits at reload',
+  'stored reply to an approval',
+  'stored reply to a denial',
+  'harness child calls a client tool',
+  'stored structured-output row with a block order',
+  'request sends the transcript the server stored',
+  'takeover replays the first model call',
 ] as const
 
 const isObject = (value: Json): value is { [k: string]: Json } =>
@@ -1004,6 +1083,8 @@ function reachedStates(planned: History): Array<string> {
   if (stopsLoop(planned)) states.push(STATES[36])
   if (plan.plainIds && plan.rounds.length > 0) states.push(STATES[39])
   if (hasHarnessChild(planned)) states.push(STATES[40])
+  if (hasHarnessChild(planned) && plan.harnessChild === 'client call')
+    states.push(STATES[64])
   if (plan.crowdedIds) states.push(STATES[41])
   if (namesNoMessage(planned)) states.push(STATES[42])
   // Odd stored shapes: a run that finishes stores a transcript to change.
@@ -1028,9 +1109,14 @@ function reachedStates(planned: History): Array<string> {
   if (callsUnknownTool(planned)) states.push(STATES[57])
   if (cancelsClient(planned)) states.push(STATES[58])
   if (odd?.ids === 'segments' && storesToolRows) states.push(STATES[59])
+  if (odd?.blockOrder && ends) states.push(STATES[65])
+  if (sendsServerThread(planned)) states.push(STATES[66])
+  if (replaysFirstCall(planned)) states.push(STATES[67])
   if (plan.rounds.some((r) => r.cut)) states.push(STATES[37])
   if (roundsBeforeStop(planned) !== null && plan.rounds.at(-1)?.cut)
     states.push(STATES[38])
+  for (const { content } of storedReplies(planned))
+    states.push(content === APPROVED_REPLY ? STATES[62] : STATES[63])
   return [...new Set(states)]
 }
 
@@ -1704,6 +1790,7 @@ const constructedHistories = [
         ids: 'dropped',
         nullToolContent: true,
         emptyThinking: true,
+        blockOrder: false,
       },
     }),
   },
@@ -1720,6 +1807,7 @@ const constructedHistories = [
         ids: 'segments',
         nullToolContent: false,
         emptyThinking: false,
+        blockOrder: false,
       },
     }),
   },
@@ -1736,6 +1824,7 @@ const constructedHistories = [
         ids: 'repeated',
         nullToolContent: false,
         emptyThinking: true,
+        blockOrder: false,
       },
     }),
   },
@@ -1990,7 +2079,12 @@ const constructedHistories = [
     ] satisfies Array<[string, Approval]>
   ).map(([state, approval], n) => ({
     name: `the user answers an approval ${n + 1}`,
-    enters: [state],
+    enters: [
+      state,
+      ...storedReplies({ approval }).map(({ content }) =>
+        content === APPROVED_REPLY ? STATES[62] : STATES[63],
+      ),
+    ],
     build: (g: History): History => ({
       ...g,
       rounds: [answered],
@@ -2072,6 +2166,133 @@ const constructedHistories = [
       ],
     }),
   },
+  {
+    // The output part, not the block order, is the row's source of truth.
+    name: 'a store keeps a block order on a structured-output row',
+    enters: [STATES[27], STATES[65]],
+    build: (g: History): History => ({
+      ...g,
+      ending: {
+        ...plainAnswer,
+        structured: {
+          value: { d: 4 },
+          native: true,
+          reasoning: 'why',
+          withoutTools: false,
+        },
+      },
+      odd: {
+        orphans: false,
+        emptyAssistant: false,
+        ids: 'kept',
+        nullToolContent: false,
+        emptyThinking: false,
+        blockOrder: true,
+      },
+    }),
+  },
+  {
+    // The call lives on the child's card, so the answer must find it there.
+    name: 'a harness child calls a client tool in a tool round',
+    enters: [STATES[40], STATES[64]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: plainAnswer,
+      harnessChild: 'client call',
+    }),
+  },
+  // The stored thread holds what chat() wrote, the client chat what the
+  // client saw: each must resume the run the same way.
+  ...(
+    [
+      [
+        STATES[49],
+        {
+          decision: 'approved',
+          value: 7,
+          via: 'resume',
+          afterRound: true,
+          tool: 'server',
+          aside: 'server after',
+          clientRuns: true,
+        },
+      ],
+      [
+        STATES[55],
+        {
+          decision: 'approved',
+          value: { done: true },
+          via: 'resume',
+          afterRound: false,
+          tool: 'client',
+          aside: 'client before',
+          clientRuns: true,
+        },
+      ],
+      [
+        STATES[50],
+        {
+          decision: 'denied',
+          value: 'unused',
+          via: 'resume',
+          afterRound: true,
+          tool: 'server',
+          aside: 'client after',
+          clientRuns: true,
+        },
+      ],
+    ] satisfies Array<[string, Approval]>
+  ).map(([state, approval], n) => ({
+    name: `the user answers an approval in a server thread ${n + 1}`,
+    enters: [state, STATES[66]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: { ...g.ending, fails: false },
+      approval,
+      serverThread: true,
+    }),
+  })),
+  // A takeover replays the start of the first call: before its first output,
+  // inside its text, thinking or tool call, or all of it, with a second call
+  // after the tools; or only its RUN_STARTED, with a second call after the
+  // tools.
+  ...(
+    [
+      [2, [], plainAnswer],
+      [1, [], { ...plainAnswer, thinking: 'hmm' }],
+      [3, [{ ...answered, text: null }], plainAnswer],
+      [12, [answered], { ...plainAnswer, thinking: 'later' }],
+      [1, [answered], plainAnswer],
+    ] satisfies Array<[number, Array<Round>, Ending]>
+  ).map(([takeover, rounds, end], n) => ({
+    name: `a takeover replays the first call ${n + 1}`,
+    enters: [STATES[67]],
+    build: (g: History): History => ({
+      ...g,
+      rounds,
+      ending: end,
+      takeover,
+    }),
+  })),
+  {
+    name: 'the client cancels its calls in a server thread',
+    enters: [STATES[58], STATES[66]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: {
+        ...g.ending,
+        fails: false,
+        clientCalls: [{ input: { q: 0 }, value: 'unused' }],
+        answered: false,
+        structured: null,
+      },
+      cancelClientCalls: true,
+      serverThread: true,
+    }),
+  },
 ]
 
 /** The histories built to stop the loop early keep their rounds. */
@@ -2104,6 +2325,8 @@ const withApproval = (c: { name: string }, built: History): History => ({
   cancelClientCalls: c.name.startsWith('the client cancels its calls')
     ? built.cancelClientCalls
     : false,
+  // A takeover runs the first request twice.
+  takeover: c.name.startsWith('a takeover') ? built.takeover : null,
 })
 
 export const constructed = constructedHistories.map((c) =>
@@ -2224,6 +2447,9 @@ export interface Expected {
   /** The model call of the structured output (counted from 1), or null when
    * none runs, and whether the last agent call's row holds it. */
   structured: { call: number; joined: boolean } | null
+  /** Tool call id → the exact reply text its stored row holds, for each
+   * answered call that has not run. */
+  replies: Array<{ id: string; content: string }>
 }
 
 /** The model call of `blocks` sends at least one event. */
@@ -2340,6 +2566,9 @@ export function model(planned: History): Expected {
             joined: joinsStructured(planned),
           }
         : null,
+    // The approval flow's reply, as it writes it, for an answer whose call
+    // has not run.
+    replies: storedReplies(planned),
   }
 }
 
@@ -2471,8 +2700,15 @@ export const CHILD_THINKING = 'Child thinks.'
 /** The child's stop reason. No parent run in these histories stops so. */
 export const CHILD_STOP = 'aborted'
 
+/** The child's call of the client tool, and the client's answer to it. */
+export const CHILD_CALL = 'sa-call'
+
+export const CHILD_ANSWER = 'The client answers the child.'
+
 /** A child run as a harness adapter passes it through its own stream. */
-function childRun(thinks: boolean, threadId: string | undefined) {
+function childRun(kind: History['harnessChild'], threadId: string | undefined) {
+  const thinks = kind === 'thinking'
+  const asks = kind === 'client call'
   const at = { model: 'child-model', timestamp: 0, ...CHILD }
   const run = { runId: 'sa-run', threadId: threadId ?? 'thread' }
   // The child's own call data, which the parent's message must not take.
@@ -2496,6 +2732,24 @@ function childRun(thinks: boolean, threadId: string | undefined) {
     { ...at, type: EventType.REASONING_MESSAGE_END, messageId: 'sa-thinking' },
     { ...at, type: EventType.REASONING_END, messageId: 'sa-thinking' },
   ]
+  // A call of the client tool, after the child's text.
+  const clientCall: Array<StreamChunk> = [
+    {
+      ...at,
+      type: EventType.TOOL_CALL_START,
+      toolCallId: CHILD_CALL,
+      toolCallName: 'ask',
+      parentMessageId: 'sa-msg',
+    },
+    {
+      ...at,
+      type: EventType.TOOL_CALL_ARGS,
+      toolCallId: CHILD_CALL,
+      delta: '{}',
+    },
+    { ...at, type: EventType.TOOL_CALL_END, toolCallId: CHILD_CALL },
+  ]
+  const finishReason = asks ? 'tool_calls' : 'stop'
   const events: Array<StreamChunk> = [
     {
       ...at,
@@ -2521,13 +2775,14 @@ function childRun(thinks: boolean, threadId: string | undefined) {
       delta: CHILD_TEXT,
     },
     { ...at, type: EventType.TEXT_MESSAGE_END, messageId: 'sa-msg' },
+    ...(asks ? clientCall : []),
     {
       ...at,
       type: EventType.STEP_FINISHED,
       stepName: 'sa-step',
-      metadata: { tanstack: { finishReason: 'stop' } },
+      metadata: { tanstack: { finishReason } },
     },
-    { ...at, ...run, type: EventType.RUN_FINISHED, finishReason: 'stop' },
+    { ...at, ...run, type: EventType.RUN_FINISHED, finishReason },
     { ...at, type: EventType.SUBAGENT_FINISHED },
   ]
   return events
@@ -2611,7 +2866,7 @@ function asRealAdapter(
       // With no agent call before it, this is the first model call: it
       // passes the child run through, before its JSON.
       if (call === firstCall - 1 && harnessChild !== 'none')
-        yield* childRun(harnessChild === 'thinking', chatOptions.threadId)
+        yield* childRun(harnessChild, chatOptions.threadId)
       const messageId = `${run.runId}-structured`
       yield {
         ...at,
@@ -2723,7 +2978,7 @@ function asRealAdapter(
         n === firstCall &&
         harnessChild !== 'none'
       )
-        yield* childRun(harnessChild === 'thinking', options.threadId)
+        yield* childRun(harnessChild, options.threadId)
       if (event.type === 'RUN_FINISHED' && adapterSteps)
         yield { ...at, type: EventType.STEP_FINISHED, stepName: `adapter-${n}` }
       if (event.type === 'RUN_FINISHED' && step.fails) {
@@ -2776,6 +3031,59 @@ function asRealAdapter(
     }
   }
   return adapter
+}
+
+/** The middleware of a takeover's second host: a chunk marked as the replay
+ * of a stored one is in the log already, so the stream drops it, as
+ * `withSandbox` does. */
+const DROP_STORED_REPLAYS: ChatMiddleware = {
+  name: 'drop-stored-replays',
+  onChunk: (_ctx, chunk) => (isStoredReplayChunk(chunk) ? null : undefined),
+}
+
+/** A takeover's second host: the first `stored` chunks of its first model
+ * call come again marked as stored replays, as alignment sends them. */
+function replaying(adapter: AnyTextAdapter, stored: number) {
+  let calls = 0
+  const replay: AnyTextAdapter = Object.create(adapter)
+  replay.chatStream = async function* (options) {
+    const first = ++calls === 1
+    let sent = 0
+    for await (const chunk of adapter.chatStream.call(this, options))
+      yield first && ++sent <= stored ? asStoredReplay(chunk) : chunk
+  }
+  return replay
+}
+
+/**
+ * The event log of a takeover's first host: each chunk its stream sent
+ * until it stopped, right after the log held `stored` chunks of its first
+ * model call. A step event that the next chunk opens is not in the log.
+ */
+async function firstHostLog(
+  adapter: AnyTextAdapter,
+  stored: number,
+  run: (adapter: AnyTextAdapter) => AsyncIterable<StreamChunk>,
+) {
+  let calls = 0
+  let sent = 0
+  let firstCallEnded = false
+  const counted: AnyTextAdapter = Object.create(adapter)
+  counted.chatStream = async function* (options) {
+    const first = ++calls === 1
+    try {
+      for await (const chunk of adapter.chatStream.call(this, options)) {
+        if (first) sent++
+        yield chunk
+      }
+    } finally {
+      if (first) firstCallEnded = true
+    }
+  }
+  const log: Array<StreamChunk> = []
+  for await (const chunk of run(counted))
+    if (!firstCallEnded && sent <= stored) log.push(chunk)
+  return log
 }
 
 /**
@@ -2930,12 +3238,18 @@ function rewrittenTranscript(
   })
 }
 
+/** Whether a law reads any of these checkpoints. A run skips the work of the
+ * checkpoints no law reads: it changes nothing that a law reads. */
+export type Reads = (...checkpoints: Array<string>) => boolean
+
+const readsAll: Reads = () => true
+
 /** Runs one history. With `times`, it also records the createdAt of each
  * stored row and of each reload, which only the createdAt laws read. */
 export async function drive(
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
-  { times }: { times: boolean },
+  { times, reads = readsAll }: { times: boolean; reads?: Reads },
 ) {
   const calls = new Map<string, ServerCall>([
     [PRE_CALL, serve([])],
@@ -2981,8 +3295,12 @@ export async function drive(
       needsApproval: true,
     },
   ]
-  const fake = fakeText()
-  fake.setResponses(responses(plan))
+  // Each host that runs the plan has a fake of its own.
+  const host = () => {
+    const fake = fakeText()
+    fake.setResponses(responses(plan))
+    return fake
+  }
 
   // A fixed user id, run id, a fake clock that starts at 0 and moves only at
   // each model call, and a Math.random that steps by the golden ratio (for
@@ -2993,9 +3311,18 @@ export async function drive(
   const random = vi
     .spyOn(Math, 'random')
     .mockImplementation(() => (draw = (draw + 0.6180339887498949) % 1))
+  // A second host starts where the first one did.
+  const rewind = () => {
+    const at = { draw, now: Date.now() }
+    return () => {
+      draw = at.draw
+      vi.setSystemTime(at.now)
+    }
+  }
   try {
-    await runAndReload(plan, observe, tools, fake, times)
-    runForeign(plan.foreign, observe)
+    await runAndReload(plan, observe, tools, { host, rewind }, times, reads)
+    if (reads('foreign chat', 'foreign error', 'foreign warnings'))
+      runForeign(plan.foreign, observe)
   } finally {
     random.mockRestore()
     vi.useRealTimers()
@@ -3021,8 +3348,12 @@ async function runAndReload(
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
   tools: Array<Tool>,
-  fake: ReturnType<typeof fakeText>,
+  {
+    host,
+    rewind,
+  }: { host: () => ReturnType<typeof fakeText>; rewind: () => () => void },
   times: boolean,
+  reads: Reads,
 ) {
   // The chat a UI shows is the last onMessagesChange payload. Right after a
   // tool result arrives, it must show that result's output.
@@ -3038,20 +3369,25 @@ async function runAndReload(
   }
   // Right after a tool's last ui-resource event, the shown chat has its parts.
   const shownUi: Record<string, unknown> = {}
+  const readsShownUi = reads('shown ui-resources')
   const showUi = (id: string) => {
-    shownUi[id] = uiPartsOf(data(shown ?? []) as Chat)[id] ?? []
+    if (readsShownUi)
+      shownUi[id] = uiPartsOf(data(shown ?? []) as Chat)[id] ?? []
   }
   // onMessagesChange fires only on a change; onStreamEnd gets the last
   // assistant message the chat shows.
   let shownText = ''
   let unchangedChanges = 0
+  const readsChanges = reads('unchanged changes')
   const streamEnds: Array<{ id: string; lastShown: string | undefined }> = []
   const processor = new StreamProcessor({
     events: {
       onMessagesChange: (messages) => {
-        const json = JSON.stringify(data(messages))
-        if (json === shownText) unchangedChanges++
-        shownText = json
+        if (readsChanges) {
+          const json = JSON.stringify(data(messages))
+          if (json === shownText) unchangedChanges++
+          shownText = json
+        }
         shown = messages
       },
       onStreamEnd: (message) =>
@@ -3084,10 +3420,11 @@ async function runAndReload(
   // Each model call's tool rows, as the model gets them.
   const modelInputs: Array<Array<string>> = []
   try {
-    const options = {
-      threadId: 'thread',
-      runId: 'run-1',
-      adapter: asRealAdapter(
+    const adapterOf = (
+      fake: ReturnType<typeof fakeText>,
+      onInput: (messages: ReadonlyArray<ModelMessage>) => void,
+    ) =>
+      asRealAdapter(
         fake,
         [
           ...Array.from({ length: gateCalls(plan) }, () => noBlocks),
@@ -3100,14 +3437,23 @@ async function runAndReload(
         plan.plainIds,
         plan.harnessChild,
         gateCalls(plan) + 1,
-        // The tool rows the model gets, by tool call id.
-        (messages) =>
-          modelInputs.push(
-            messages.flatMap((m) =>
-              m.role === 'tool' ? [m.toolCallId ?? ''] : [],
-            ),
-          ),
+        onInput,
+      )
+    // The tool rows the model gets, by tool call id.
+    const live = adapterOf(host(), (messages) =>
+      modelInputs.push(
+        messages.flatMap((m) =>
+          m.role === 'tool' ? [m.toolCallId ?? ''] : [],
+        ),
       ),
+    )
+    const options = {
+      threadId: 'thread',
+      runId: 'run-1',
+      // A takeover's host sends the stored chunks of its first call again.
+      adapter: replaysFirstCall(plan)
+        ? replaying(live, plan.takeover ?? 0)
+        : live,
       messages: [
         ...crowded
           .slice(0, -1)
@@ -3137,37 +3483,64 @@ async function runAndReload(
     // The interrupts of the last request that ended on one.
     let interrupts: Array<{ id: string; reason: string; toolCallId?: string }> =
       []
-    // One request: the live chat takes its stream, then the stream ends.
-    const request = async (overrides: {
+    // The thread the server stores at the end of each request: its
+    // ctx.messages, kept as JSON.
+    let thread: Array<ModelMessage> = []
+    const storeThread = (messages: ReadonlyArray<ModelMessage>) => {
+      if (plan.serverThread) thread = JSON.parse(JSON.stringify(messages))
+    }
+    type Overrides = {
       runId?: string
       parentRunId?: string
-      messages?: Array<UIMessage>
+      messages?: Array<UIMessage | ModelMessage>
       resume?: Array<RunAgentResumeItem>
-      middleware?: []
-    }) => {
+      middleware?: Array<ChatMiddleware>
+      adapter?: AnyTextAdapter
+    }
+    const streamOf = (overrides: Overrides) => {
       const run = { ...options, ...overrides }
-      const stream = plan.ending.structured
+      return plan.ending.structured
         ? chat({ ...run, outputSchema: OUTPUT_SCHEMA, stream: true })
         : chat(run)
-      for await (const chunk of stream) {
-        if (chunk.type === 'RUN_ERROR') runErrors.push(chunk.message)
-        if (
-          chunk.type === 'RUN_FINISHED' &&
-          chunk.outcome?.type === 'interrupt'
-        )
-          interrupts = chunk.outcome.interrupts
-        const event = lifecycleEvent(chunk)
-        if (
-          event !== undefined &&
-          !(event === 'output' && lifecycle.at(-1) === event)
-        )
-          lifecycle.push(event)
-        processor.processChunk(chunk)
-        if (chunk.type === 'TOOL_CALL_RESULT') showOutput(chunk.toolCallId)
-        if (chunk.type === 'CUSTOM' && chunk.name === 'ui-resource')
-          showUi(String(chunk.value?.toolCallId))
-      }
+    }
+    // The client reads each chunk of the stream, or of the event log.
+    const read = (chunk: StreamChunk) => {
+      if (chunk.type === 'RUN_ERROR') runErrors.push(chunk.message)
+      if (chunk.type === 'RUN_FINISHED' && chunk.outcome?.type === 'interrupt')
+        interrupts = chunk.outcome.interrupts
+      const event = lifecycleEvent(chunk)
+      if (
+        event !== undefined &&
+        !(event === 'output' && lifecycle.at(-1) === event)
+      )
+        lifecycle.push(event)
+      processor.processChunk(chunk)
+      if (chunk.type === 'TOOL_CALL_RESULT') showOutput(chunk.toolCallId)
+      if (chunk.type === 'CUSTOM' && chunk.name === 'ui-resource')
+        showUi(String(chunk.value?.toolCallId))
+    }
+    // One request: the live chat takes its stream, then the stream ends.
+    const request = async (overrides: Overrides) => {
+      for await (const chunk of streamOf(overrides)) read(chunk)
       processor.finalizeStream()
+    }
+    /**
+     * The first request. On a takeover, the first host runs it until the log
+     * holds `takeover` chunks of its first call; the second host starts from
+     * the same clock and ids, and the client reads the log: the first host's
+     * chunks, then each chunk the second host does not mark as stored.
+     */
+    const firstRequest = async (middleware: Array<ChatMiddleware>) => {
+      if (!replaysFirstCall(plan)) return request({ middleware })
+      const back = rewind()
+      const log = await firstHostLog(
+        adapterOf(host(), () => {}),
+        plan.takeover ?? 0,
+        (adapter) => streamOf({ adapter, middleware: [] }),
+      )
+      back()
+      for (const chunk of log) read(chunk)
+      await request({ middleware: [DROP_STORED_REPLAYS, ...middleware] })
     }
     // The interrupt of a client call that the last request ended on.
     const clientInterrupt = (toolCallId: string) =>
@@ -3185,12 +3558,16 @@ async function runAndReload(
       processor.prepareAssistantMessage()
       lifecycle.length = 0
       streamEnds.length = 0
+      // A server-authoritative thread sends what the server stored; an older
+      // client, whose answers are only in its chat, sends the chat.
+      const fromServer = plan.serverThread && resume !== undefined
       await request({
         runId,
         parentRunId,
-        messages: processor.getMessages(),
+        messages: fromServer ? thread : processor.getMessages(),
         ...(resume && { resume }),
       })
+      storeThread(transcript)
     }
     const answerApproval = async (approval: Approval) => {
       const { decision, via, aside, value } = approval
@@ -3252,11 +3629,18 @@ async function runAndReload(
     if (plan.approval) {
       // The first request ends on the approval of the gate call. The user
       // answers it, and the next request resumes the run: the gate's result
-      // belongs to a call of the run before.
-      await request({ middleware: [] })
+      // belongs to a call of the run before. Its transcript is only the
+      // thread the server stores.
+      await firstRequest([
+        {
+          name: 'store-thread',
+          onFinish: (ctx) => storeThread(ctx.messages),
+        },
+      ])
       await answerApproval(plan.approval)
     } else {
-      await request({})
+      await firstRequest(options.middleware)
+      storeThread(transcript)
       // The client cancels the calls the run waits on, in the next request.
       if (cancelsClient(plan))
         await nextRequest(
@@ -3268,6 +3652,9 @@ async function runAndReload(
           })),
         )
     }
+    // The client answers the child's call on the child's card.
+    if (hasHarnessChild(plan) && plan.harnessChild === 'client call')
+      processor.addToolResult(CHILD_CALL, CHILD_ANSWER)
     // The client answers its tool calls; the next request stores its chat.
     const end = effective(plan).ending
     if (end.answered && end.clientCalls.length > 0) {
@@ -3281,18 +3668,24 @@ async function runAndReload(
     runErrors.push(errorText(error))
   }
   observe('run errors', runErrors)
-  observe('stored transcript', data(transcript))
+  if (reads('stored transcript')) observe('stored transcript', data(transcript))
   observe('unchanged changes', unchangedChanges)
   observe('stream ends', streamEnds)
   observe('stream lifecycle', lifecycle)
   observe('model inputs', modelInputs)
-  observe('live chat', data(processor.getMessages()))
+  if (reads('live chat')) observe('live chat', data(processor.getMessages()))
   // The chat a UI shows is the last onMessagesChange payload.
-  observe('shown chat', data(shown ?? []))
+  if (reads('shown chat')) observe('shown chat', data(shown ?? []))
   observe('shown outputs', shownOutputs)
   observe('shown ui-resources', shownUi)
   if (times) observeStoredTimes(plan, transcript, observe)
-  if (plan.odd && transcript.length > 0) {
+  const readsOdd = reads(
+    'odd transcript',
+    'odd reload chat',
+    'odd reload twice',
+    'odd reload error',
+  )
+  if (plan.odd && transcript.length > 0 && readsOdd) {
     try {
       const rows = oddTranscript(transcript, plan.odd)
       observe('odd transcript', data(rows))
@@ -3311,33 +3704,39 @@ async function runAndReload(
 
   // A store keeps the transcript as JSON: each Date becomes ISO text, and a
   // key whose value is undefined goes.
-  try {
-    const json: Array<ModelMessage> = JSON.parse(JSON.stringify(transcript))
-    const reloadedJson = modelMessagesToUIMessages(json)
-    observe('json reload chat', data(reloadedJson))
-    if (times) observe('json reload times', timesOf(reloadedJson))
-  } catch (error) {
-    observe('json reload error', errorText(error))
+  if (reads('json reload chat', 'json reload error', 'json reload times'))
+    try {
+      const json: Array<ModelMessage> = JSON.parse(JSON.stringify(transcript))
+      const reloadedJson = modelMessagesToUIMessages(json)
+      observe('json reload chat', data(reloadedJson))
+      if (times) observe('json reload times', timesOf(reloadedJson))
+    } catch (error) {
+      observe('json reload error', errorText(error))
+    }
+  const readsTwice = reads('reload twice', 'reload error', 'reload twice times')
+  if (readsTwice || reads('reload chat', 'reload times')) {
+    let reloaded
+    try {
+      reloaded = modelMessagesToUIMessages(transcript)
+      observe('reload chat', data(reloaded))
+      if (times) observe('reload times', timesOf(reloaded))
+    } catch (error) {
+      observe('reload error', errorText(error))
+      return
+    }
+    if (readsTwice)
+      try {
+        const twice = modelMessagesToUIMessages(
+          convertMessagesToModelMessages(reloaded),
+        )
+        observe('reload twice', data(twice))
+        if (times) observe('reload twice times', timesOf(twice))
+      } catch (error) {
+        observe('reload error', errorText(error))
+      }
   }
-  let reloaded
-  try {
-    reloaded = modelMessagesToUIMessages(transcript)
-    observe('reload chat', data(reloaded))
-    if (times) observe('reload times', timesOf(reloaded))
-  } catch (error) {
-    observe('reload error', errorText(error))
-    return
-  }
-  try {
-    const twice = modelMessagesToUIMessages(
-      convertMessagesToModelMessages(reloaded),
-    )
-    observe('reload twice', data(twice))
-    if (times) observe('reload twice times', timesOf(twice))
-  } catch (error) {
-    observe('reload error', errorText(error))
-  }
-  if (plan.junk && plan.rounds.length > 0) {
+  const readsJunk = reads('junk reload chat', 'junk reload error')
+  if (plan.junk && plan.rounds.length > 0 && readsJunk) {
     try {
       observe(
         'junk reload chat',
@@ -3507,6 +3906,16 @@ function oddTranscript(transcript: Array<ModelMessage>, odd: Odd) {
       copy.thinking = copy.thinking?.length
         ? [...copy.thinking, { content: '' }]
         : []
+    // A valid map of the row's blocks: its text, then each thinking entry.
+    const content = typeof copy.content === 'string' ? copy.content : ''
+    if (odd.blockOrder && copy.structuredOutput !== undefined && content !== '')
+      copy.blockOrder = [
+        { type: 'text', length: content.length },
+        ...(copy.thinking ?? []).map((_, index) => ({
+          type: 'thinking' as const,
+          index,
+        })),
+      ]
     return copy
   })
 }
@@ -3573,7 +3982,7 @@ export function setupFailure(
  * is a boundary of message naming, and every law that reads a chat reads all
  * of its messages, so only the laws on message ids run its constructed
  * history (`withCrowdedChat`); the others measure it when the random campaign
- * draws one.
+ * draws one, and state so in their limits (`CROWDED_CHAT_LIMIT`).
  */
 const CROWDED = STATES[41]
 const history$ = {
@@ -3584,6 +3993,11 @@ const history$ = {
   fixedSeeds: [20261112],
   constructed: constructed.filter((c) => !c.name.startsWith('more than 1000')),
 }
+/** The limit of every law that does not run the crowded chat's constructed
+ * history. */
+export const CROWDED_CHAT_LIMIT =
+  'The chat of more than 1000 messages named after one id is a required state only of the two laws on message ids (reload equals live, message ids); here no constructed history enters it, and the random campaign draws it only by chance. Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: a stated limit, since that history exists to test id numbering.'
+
 /** The shared histories with the crowded chat, for the laws on message ids. */
 export const withCrowdedChat = {
   ...history$,
@@ -3592,6 +4006,28 @@ export const withCrowdedChat = {
   constructed,
 }
 
+/**
+ * The shared grammar for a law whose premise only some states reach: the
+ * constructed histories that enter them, and the random campaign over the
+ * whole grammar, which measures every other state.
+ */
+export function enteringOnly(...wanted: Array<(typeof STATES)[number]>) {
+  const isWanted = (state: string) => wanted.some((w) => w === state)
+  return {
+    ...history$,
+    states: wanted,
+    measured: STATES.filter((state) => !isWanted(state)),
+    constructed: constructed.flatMap((c) =>
+      c.enters.some(isWanted)
+        ? [{ ...c, enters: c.enters.filter(isWanted) }]
+        : [],
+    ),
+  }
+}
+
+/** The states of a stored approval reply. */
+export const REPLY_STATES = [STATES[62], STATES[63]] as const
+
 export const shared = {
   histories: history$,
   model,
@@ -3599,30 +4035,39 @@ export const shared = {
   reached: (plan: History) => reachedStates(plan),
 }
 
-/** A driver that records only the named checkpoints. It still runs every
- * step; no law pays to encode an observation it never reads. */
+/** A driver that records only the named checkpoints, and skips the reloads
+ * and encodings of the others: no law pays for an observation it never
+ * reads. */
 export function recordingOnly(
   checkpoints: ReadonlyArray<string>,
   run: (
     plan: History,
     observe: (checkpoint: string, value: unknown) => void,
+    reads: Reads,
   ) => Promise<void>,
 ) {
   const keep = new Set(checkpoints)
+  const reads: Reads = (...named) => named.some((c) => keep.has(c))
   return (
     plan: History,
     observe: (checkpoint: string, value: unknown) => void,
   ) =>
-    run(plan, (checkpoint, value) => {
-      if (keep.has(checkpoint)) observe(checkpoint, value)
-    })
+    run(
+      plan,
+      (checkpoint, value) => {
+        if (keep.has(checkpoint)) observe(checkpoint, value)
+      },
+      reads,
+    )
 }
 
 /** The shared histories and model, with a driver that records only the
  * checkpoints a law reads. */
 export const reading = (...checkpoints: Array<string>) => ({
   ...shared,
-  driver: recordingOnly(checkpoints, driver),
+  driver: recordingOnly(checkpoints, (plan, observe, reads) =>
+    drive(plan, observe, { times: false, reads }),
+  ),
 })
 
 /** Tool call id → the ui-resource parts that name it, in chat order. */

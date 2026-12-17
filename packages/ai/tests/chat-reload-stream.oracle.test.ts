@@ -26,7 +26,9 @@
  *
  * Each model call that sends output is one step with its finish reason, and
  * `chat()` drops the steps an adapter sends itself (decisions by Alem Tuzlak,
- * GitHub AlemTuzlak, 2026-12-15 and 2026-12-16). `onMessagesChange` fires only
+ * GitHub AlemTuzlak, 2026-12-15 and 2026-12-16). On a durable takeover the
+ * stream is the event log the client reads, and a step that a stored chunk
+ * opens or closes is stored too (`TextEngine.modelStep`). `onMessagesChange` fires only
  * on a change, and `onStreamEnd` fires once with the last assistant message
  * the chat shows, never a dropped blank one (decision, 2026-12-16). A
  * ui-resource emission shows as one part per key (tool call id, tool name,
@@ -36,19 +38,28 @@
  * to the active assistant message, once per key, and with no message it is
  * dropped with a warning; each message keeps its call's model and response
  * id (decisions, 2026-12-15 and 2026-12-16). A child's chunks never enter the
- * parent's own message, live or stored (decision, 2026-12-16).
+ * parent's own message, live or stored, and the client's answer to a call of
+ * the child goes to the child's card (decision, 2026-12-16).
  *
  * The histories and the driver are in `chat-reload.oracle-model.ts`. The
- * driver records the run and step events of the public stream, the payloads
+ * driver records the run and step events of the public stream (on a
+ * takeover, of the log: a first host runs until the log holds a prefix of
+ * its first model call, a second host replays it), the payloads
  * of the processor's events, the shown ui-resource parts after each
  * emission, and a foreign stream fed to its own processor.
  *
  * Limits: only the last model call of a run fails. A foreign stream has one
  * run with plain text messages and tool-call starts, and the warning is
- * counted, not read. One child run, in the first model call.
+ * counted, not read. One child run, in the first model call; its call of a
+ * client tool is answered after the run. A takeover log never ends with a
+ * step event the first host saved before the next chunk: the second host
+ * sends that step event again (waiting for the maintainer).
  */
 import { differs, oracleProperty, pass, violation } from '@tanstack/oracles'
 import {
+  CROWDED_CHAT_LIMIT,
+  CHILD_ANSWER,
+  CHILD_CALL,
   CHILD_STOP,
   CHILD_TEXT,
   CHILD_THINKING,
@@ -71,8 +82,10 @@ oracleProperty<History, Expected>({
       'For every ui-resource value a server tool emits, the chat shows one ui-resource part per key (tool call id, tool name, uri) for a value with the UIResourcePart shape, and no part for a malformed value, live and after reload.',
     authority:
       'docs/mcp/apps.md: TanStack AI "puts it on the assistant message as a ui-resource part", and "The UIResourcePart shape". Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a malformed emission (no mimeType, no toolName, an array resource, or any shape isUiResourcePart rejects) never shows, live or after reload; one ui-resource part per key, live and after reload.',
-    limits:
+    limits: [
       'The executor stamps toolCallId, so an emission cannot break it (stored junk covers it). Same runs as reload equals live.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -173,8 +186,10 @@ oracleProperty<History, Expected>({
       'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning. Each assistant message of the stream carries the model and response id that its call RUN_FINISHED names.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part. 2026-12-16: the foreign-stream law checks the per-call message metadata (model, responseId) merged from RUN_FINISHED.',
-    limits:
+    limits: [
       'Foreign streams have one run (one call) with plain text messages and tool-call starts; every event has tool name "w". The warning is counted, not read.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
@@ -299,13 +314,18 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/model-call-steps',
   law: {
     statement:
-      'For every chat() run, the public stream starts with its one RUN_STARTED, and each model call that sends output is one AG-UI step: STEP_STARTED before its first model event, its model events inside, and STEP_FINISHED with the same stepName and the call finish reason before the next step or RUN_FINISHED.',
+      "For every chat() run, the public stream starts with its one RUN_STARTED, and each model call that sends output is one AG-UI step: STEP_STARTED before its first model event, its model events inside, and STEP_FINISHED with the same stepName and the call finish reason before the next step or RUN_FINISHED. On a durable takeover the stream is the event log the client reads: the first host's chunks, then each chunk the second host does not mark as stored.",
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: this law is adopted; chat() emits STEP_STARTED / STEP_FINISHED around each model call, with that call finishReason, model and responseId on STEP_FINISHED, drops the step events an adapter sends itself, and StreamProcessor seals an assistant message on STEP_FINISHED. 2026-12-15: RUN_STARTED comes first, also in outputSchema runs.',
-    limits:
-      'A failed model call ends the run with RUN_ERROR and no STEP_FINISHED; only the last model call of a run fails in these histories.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: this law is adopted; chat() emits STEP_STARTED / STEP_FINISHED around each model call, with that call finishReason, model and responseId on STEP_FINISHED, drops the step events an adapter sends itself, and StreamProcessor seals an assistant message on STEP_FINISHED. 2026-12-15: RUN_STARTED comes first, also in outputSchema runs. TextEngine.modelStep: on a takeover, a step event that a stored chunk opens or closes is in the event log too, so the log does not get it a second time (test "marks the step events of a replayed stored prefix as stored too" in chat.test.ts).',
+    limits: [
+      'A failed model call ends the run with RUN_ERROR and no STEP_FINISHED; only the last model call of a run fails in these histories. A takeover replays the first model call of the first request, and the log ends right after one of its chunks. A log that ends with a step event the first host saved before the next chunk is not generated: the second host sends that step event again, so the log has it twice (waiting for the maintainer).',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
-  owns: ['src/activities/chat/index.ts#TextEngine.modelStep'],
+  owns: [
+    'src/activities/chat/index.ts#TextEngine.modelStep',
+    'src/activities/chat/index.ts#TextEngine.streamModelResponse',
+  ],
   ...reading('run errors', 'stream lifecycle'),
   check: (_plan, observations, expected) => {
     const failed = setupFailure(observations, STEPS, expected)
@@ -366,6 +386,20 @@ oracleProperty<History, Expected>({
           return { ...o, value: events }
         }),
     },
+    {
+      // The second host sends a step the log holds already.
+      name: 'a stored STEP_STARTED goes out again on a takeover',
+      law: STEPS,
+      history: { constructed: 'a takeover replays the first call 1' },
+      corrupt: (trace) =>
+        trace.map((o) => {
+          if (o.checkpoint !== 'stream lifecycle') return o
+          const events = [...(o.value as Array<string>)]
+          const start = events.findIndex((e) => e.startsWith('STEP_STARTED'))
+          events.splice(start + 2, 0, events[start] ?? '')
+          return { ...o, value: events }
+        }),
+    },
   ],
 })
 
@@ -378,7 +412,10 @@ oracleProperty<History, Expected>({
       'For every chat() run, failed or not, StreamProcessor fires onMessagesChange only when the messages changed, and fires onStreamEnd exactly once with the last assistant message the chat shows whenever it shows one, never with a dropped one; it does not fire only when the chat shows no assistant message.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16: onMessagesChange fires only when the messages changed; onStreamEnd fires exactly once with the last shown assistant message whenever one exists, and does not fire only when none is shown.',
-    limits: 'Only the last model call of a run fails in these histories.',
+    limits: [
+      'Only the last model call of a run fails in these histories.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/stream/processor.ts#StreamProcessor.finalizeStream',
@@ -444,11 +481,13 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/harness-child',
   law: {
     statement:
-      "For every chat() run whose adapter passes a child run through (chunks tagged with its subagentRunId), the child's chunks never enter the parent's own message, live or stored: the live chat shows them only on the child's card, and no stored row holds the child's text, message ids or call data (model, stop reason).",
+      "For every chat() run whose adapter passes a child run through (chunks tagged with its subagentRunId), the child's chunks never enter the parent's own message, live or stored: the live chat shows them only on the child's card, also the client's answer to a tool call of the child, and no stored row holds the child's text, message ids, tool calls or call data (model, stop reason).",
     authority:
       "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-16 (SL2, subagent C): chunks tagged with subagentRunId never enter the parent's own message, live or stored; ai-persistence stores the child's card, as for native subagents.",
-    limits:
-      'One child run with text, with or without thinking, in the first model call, also when that is the native outputSchema call; the card itself is restored by ai-persistence (its own oracle).',
+    limits: [
+      'One child run with text, with or without thinking or a last call of a client tool that the client answers after the run, in the first model call, also when that is the native outputSchema call; the card itself is restored by ai-persistence (its own oracle).',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/index.ts#TextEngine.addTerminalAssistantMessages',
@@ -467,8 +506,15 @@ oracleProperty<History, Expected>({
       status?: string
       messages?: Chat
     }
+    // The child's text and thinking, and each call with the output it shows.
     const childParts = (card.messages ?? []).flatMap((m) =>
-      m.parts.map((part) => part.content),
+      m.parts.flatMap((part) =>
+        part.type === 'tool-result'
+          ? []
+          : part.type === 'tool-call'
+            ? [{ tool: part.name, output: part.output }]
+            : [part.content],
+      ),
     )
     // The child's step ends its call on the card: its finish reason.
     const childFinish = (card.messages ?? []).map(
@@ -487,11 +533,14 @@ oracleProperty<History, Expected>({
     const leaked = [
       CHILD_TEXT,
       CHILD_THINKING,
+      CHILD_CALL,
+      CHILD_ANSWER,
       'sa-msg',
       'sa-thinking',
       `"stopReason":"${CHILD_STOP}"`,
       'child-model',
     ].find((mark) => own.includes(mark) || stored.includes(mark))
+    const asks = plan.harnessChild === 'client call'
     return (
       differs(
         'live chat',
@@ -507,11 +556,13 @@ oracleProperty<History, Expected>({
           cards: 1,
           name: 'helper',
           status: 'finished',
-          childParts:
-            plan.harnessChild === 'thinking'
-              ? [CHILD_THINKING, CHILD_TEXT]
-              : [CHILD_TEXT],
-          childFinish: ['stop'],
+          // The client's answer to the child's call shows on the card.
+          childParts: [
+            ...(plan.harnessChild === 'thinking' ? [CHILD_THINKING] : []),
+            CHILD_TEXT,
+            ...(asks ? [{ tool: 'ask', output: CHILD_ANSWER }] : []),
+          ],
+          childFinish: [asks ? 'tool_calls' : 'stop'],
         },
         "the child's card does not hold exactly its messages",
       ) ??
@@ -535,6 +586,27 @@ oracleProperty<History, Expected>({
             ? {
                 ...o,
                 value: [...(o.value as Array<object>), { content: CHILD_TEXT }],
+              }
+            : o,
+        ),
+    },
+    {
+      name: "the client's answer never reaches the child's card",
+      law: CHILD_APART,
+      history: {
+        constructed: 'a harness child calls a client tool in a tool round',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'live chat'
+            ? {
+                ...o,
+                value: JSON.parse(
+                  JSON.stringify(o.value).replaceAll(
+                    `"output":"${CHILD_ANSWER}"`,
+                    '"output":null',
+                  ),
+                ),
               }
             : o,
         ),

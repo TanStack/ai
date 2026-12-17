@@ -38,8 +38,11 @@
  * thinking, text, server tools that succeed, throw, emit ui-resources or do
  * not exist, one to three model calls, approvals the user gives, denies or
  * cancels in a later request, client calls that the client answers or
- * cancels, and structured outputs. The comparison leaves out `createdAt` and
- * the live-only hints of that decision. Parts are the source of truth, and
+ * cancels, and structured outputs; a later request may send the transcript
+ * the server stored in place of the client chat, and the first request may
+ * be a durable takeover that the client reads from the event log. The
+ * comparison leaves out `createdAt` and the live-only hints of that
+ * decision. Parts are the source of truth, and
  * the stored tool row keeps the user's approval (decisions, 2026-12-15 and
  * 2026-12-17). Tool output keeps its value and type: `part.output`
  * deep-equals the JSON value the tool returned, live, in the chat shown when
@@ -66,6 +69,7 @@
  */
 import { differs, oracleProperty, pass, violation } from '@tanstack/oracles'
 import {
+  CROWDED_CHAT_LIMIT,
   clientCallId,
   lastCallFails,
   model,
@@ -138,9 +142,9 @@ oracleProperty<History, Expected>({
     statement:
       'For every chat() run, modelMessagesToUIMessages over the stored transcript, in process and after a JSON round trip, equals the chat StreamProcessor built live, leaving out createdAt and the live-only hints (tool-call metadata.tanstack.model and .index, assistant metadata.tanstack.index, tool-result metadata.tanstack.state "output-error").',
     authority:
-      'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId. 2026-12-15: the domain includes multimodal user content, ContentPart[] tool results, ui-resource emissions and structured-output (outputSchema) endings, and JSON-stored transcripts; message parts are the source of truth, so metadata.tanstack.uiResources and .structuredOutput do not stay on a message once they are parts. 2026-12-17: the stored tool row keeps the answer the user gave, and the reload rebuilds the live approval record, for approvals, cancelled resumes and results of calls from a prior run.',
+      'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId. 2026-12-15: the domain includes multimodal user content, ContentPart[] tool results, ui-resource emissions and structured-output (outputSchema) endings, and JSON-stored transcripts; message parts are the source of truth, so metadata.tanstack.uiResources and .structuredOutput do not stay on a message once they are parts. 2026-12-17: the stored tool row keeps the answer the user gave, and the reload rebuilds the live approval record, for approvals, cancelled resumes and results of calls from a prior run; the domain includes server-authoritative threads, where a request sends the stored transcript (ModelMessages from the server store) as its messages.',
     limits:
-      'The transcript goes in process or as JSON, not over the HTTP wire. A run whose last model call fails stores no transcript (chat() calls onError, not onFinish), so the reload laws judge runs that finish. No native subagents (their own oracle) or failed structured outputs. An approval is one gate call (a server or client tool, alone or beside a client or server call) asked before the plan and answered in the later requests.',
+      'The transcript goes in process or as JSON, not over the HTTP wire. A run whose last model call fails stores no transcript (chat() calls onError, not onFinish), so the reload laws judge runs that finish. No native subagents (their own oracle) or failed structured outputs. An approval is one gate call (a server or client tool, alone or beside a client or server call) asked before the plan and answered in the later requests. A request that sends the stored transcript carries the answers in resume entries; stored reply rows sent with no resume entry (an older client against a server-authoritative store) are not generated.',
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -152,6 +156,7 @@ oracleProperty<History, Expected>({
     'src/activities/chat/index.ts#TextEngine.runStructuredFinalization',
     'src/activities/chat/index.ts#TextEngine.buildToolResultChunks',
     'src/activities/chat/stream/processor.ts#withApprovalAnswers',
+    'src/activities/chat/index.ts#TextEngine.checkForPendingToolCalls',
   ],
   ...reading(
     'run errors',
@@ -245,8 +250,10 @@ oracleProperty<History, Expected>({
       "For every JSON value a server or client tool returns, the tool-call part's output deep-equals that value, with the same type, in the live chat and after reload.",
     authority:
       'docs/tools/client-tools.md, "Show the tool call in your UI": a check on part.name "gives you typed part.input and part.output". Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-13: a server tool that returns a string keeps that string; chat() does not parse JSON text. 2026-12-15: a ContentPart[] result is in the domain, and a value with pendingExecution is a normal output (only the approval flow writes an approval reply).',
-    limits:
+    limits: [
       'JSON values without -0: decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12, since JSON has no -0. The exact approval reply {"approved":true,"pendingExecution":true,"message":"User approved this action"} is left out: a row without the toolResultKind mark that holds exactly it reads as an approval reply (decision, 2026-12-15, so rows stored before the mark keep working).',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -361,7 +368,9 @@ oracleProperty<History, Expected>({
       'For every transcript chat() wrote, modelMessagesToUIMessages(convertMessagesToModelMessages(reloaded)) equals the reloaded chat.',
     authority:
       'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: a second reload changes nothing.',
-    limits: 'Same histories as reload equals live.',
+    limits: ['Same histories as reload equals live.', CROWDED_CHAT_LIMIT].join(
+      ' ',
+    ),
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -410,11 +419,13 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/no-throw',
   law: {
     statement:
-      'For every transcript chat() wrote, and for that transcript in the odd shapes of a store chat() did not write (tool rows without their assistant row, an assistant row with no parts, rows without ids or all with one id, null tool content, empty thinking), modelMessagesToUIMessages and a second reload return without throwing.',
+      'For every transcript chat() wrote, and for that transcript in the odd shapes of a store chat() did not write (tool rows without their assistant row, an assistant row with no parts, rows without ids, all with one id or named as segments, null tool content, empty thinking, a block order on a structured-output row), modelMessagesToUIMessages and a second reload return without throwing.',
     authority:
       'The reload path of @tanstack/ai-persistence (reconstruct.ts) calls it on every stored thread; its contract returns UIMessage[]. Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: the domain includes transcripts chat() did not write, with orphan tool messages, assistant messages with no parts, repeated ids, null tool content and empty thinking; the reload never throws.',
-    limits:
+    limits: [
       'The odd shapes are made from transcripts chat() stored, one change of each kind at a time per row.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -476,8 +487,10 @@ oracleProperty<History, Expected>({
       'For every chat() run that finishes, no assistant message whose parts are only whitespace text shows in the live chat, in the chat the UI shows at the end, after reload, or after a second reload.',
     authority:
       'isWhitespaceOnlyMessage (src/activities/chat/messages.ts): "StreamProcessor drops one at the end of a stream (some models, such as Gemini, answer only a newline during auto-continuation), so the reload drops it too." Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: a whitespace-only assistant answer is never shown, live or after reload.',
-    limits:
+    limits: [
       'A run whose last model call fails keeps its messages, so the UI can show the error state (finalizeStream), and stores no transcript; such runs are not judged.',
+      CROWDED_CHAT_LIMIT,
+    ].join(' '),
   },
   owns: [
     'src/activities/chat/stream/processor.ts#StreamProcessor.finalizeStream',

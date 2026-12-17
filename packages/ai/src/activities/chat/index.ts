@@ -52,6 +52,7 @@ import {
 import {
   asStoredReplay,
   isStoredReplayChunk,
+  withoutStoredReplay,
 } from '../../utilities/stored-replay'
 import {
   ADAPTER_CHILD_KEY,
@@ -64,6 +65,8 @@ import { restorePublicUsage } from '../../utilities/restore-inbound-chunk'
 import type { AdapterYieldChunk } from '../../utilities/adapter-yield-chunk'
 import type { ChatResult } from '../../stream-to-response.js'
 import {
+  APPROVAL_REPLY_MARK,
+  approvalReplyContent,
   isApprovalReply,
   isDenialReply,
   normalizeToolResult,
@@ -93,6 +96,7 @@ import {
   rebindInterrupts,
   spawnNamedAgents,
   stepInput,
+  stoppedEvent,
   subagentCallMessages,
   withChildUsage,
 } from './agents/spawn'
@@ -2584,6 +2588,11 @@ class TextEngine<
           this.middlewareCtx.chunkIndex++
         }
       }
+      // On a takeover the event log holds the run's RUN_STARTED, also when
+      // middleware drops the stored copy (withSandbox does).
+      if (raw.type === EventType.RUN_STARTED && isStoredReplayChunk(raw)) {
+        this.hasPublicRunStarted = true
+      }
 
       if (raw.type === EventType.RUN_FINISHED) {
         await this.runOnUsageFromChunk(raw)
@@ -3000,7 +3009,9 @@ class TextEngine<
   }
 
   private handleRunFinishedEvent(chunk: AdapterYieldChunk): void {
-    this.finishedEvent = chunk as RunFinishedEvent
+    // The run's own events made from it (an interrupt's RUN_FINISHED) are
+    // new, also on a takeover that replays this one from the log.
+    this.finishedEvent = withoutStoredReplay(chunk) as RunFinishedEvent
     const raw = chunk
     const top = raw.finishReason
     this.lastFinishReason =
@@ -3340,7 +3351,16 @@ class TextEngine<
       return 'stop'
     }
 
-    const allResults = [...executionResult.results, ...deferredErrorResults]
+    // The client sent its answers with the request: they came in before the
+    // results this run makes, as the client's chat shows them.
+    const sentByClient = ({ toolCallId }: ToolResult) =>
+      this.resumeClientToolResults.has(toolCallId) ||
+      this.resumeClientToolErrors.has(toolCallId)
+    const allResults = [
+      ...executionResult.results.filter(sentByClient),
+      ...executionResult.results.filter((result) => !sentByClient(result)),
+      ...deferredErrorResults,
+    ]
 
     // Notify middleware of tool phase completion (devtools emits aggregate events here)
     yield* this.runWhileYielding(
@@ -3369,6 +3389,7 @@ class TextEngine<
           yield* this.pipeThroughMiddleware(chunk)
         }
       }
+      this.keepApprovalReplies(executionResult.needsClientExecution)
 
       const emitted = yield* this.emitActionableInterruptBoundary(
         finishEvent,
@@ -4859,11 +4880,40 @@ class TextEngine<
   }
 
   /**
+   * An approved tool that the client still has to run keeps the user's
+   * answer as the reply the approval flow writes. The client's chat holds
+   * that row; when the request sends the stored thread and the answer came in
+   * a resume entry, the run writes it, so the snapshot and the stored thread
+   * keep the approval until the client's result takes its place.
+   */
+  private keepApprovalReplies(requests: ReadonlyArray<ClientToolRequest>) {
+    const hasRow = (toolCallId: string) =>
+      this.messages.some(
+        (message) =>
+          message.role === 'tool' && message.toolCallId === toolCallId,
+      )
+    const replies = requests
+      .filter(
+        ({ toolCallId, toolName }) =>
+          this.approvalOf({ toolCallId, toolName })?.approved === true &&
+          !hasRow(toolCallId),
+      )
+      .map(({ toolCallId }) => ({
+        role: 'tool' as const,
+        content: approvalReplyContent(true),
+        toolCallId,
+        metadata: { tanstack: APPROVAL_REPLY_MARK },
+      }))
+    this.messages = [...this.messages, ...replies]
+    this.middlewareCtx.messages = this.messages
+  }
+
+  /**
    * The approval of a result's call, when the user answered it: the id the
    * live chat shows, and `approved` unless the user cancelled it. A call
    * that never asked (an answer cut at the output limit) has none.
    */
-  private approvalOf(result: ToolResult) {
+  private approvalOf(result: Pick<ToolResult, 'toolCallId' | 'toolName'>) {
     const tool = this.tools.find((t) => t.name === result.toolName)
     if (!tool?.needsApproval) return undefined
     const resolution = approvalResolution(
@@ -7689,7 +7739,21 @@ async function* runRoutedSubagents(
       failure = stepChunks.find(
         (chunk) => chunk.type === EventType.SUBAGENT_ERROR,
       )
-      if (failure) break
+      if (failure) {
+        // The failure ends the run before the interrupts of the children
+        // that wait are stored, so nobody could answer them. Their cards stop
+        // too, in stream order: a nested child stops before its parent.
+        for (const chunk of stepChunks) {
+          const waits =
+            chunk.type === EventType.SUBAGENT_FINISHED &&
+            chunk.outcome?.type === 'suspended'
+          if (!waits) continue
+          const stopped = stoppedEvent(chunk.subagentRunId)
+          await subagentPersistence?.chunk({ threadId, runId, chunk: stopped })
+          yield stopped
+        }
+        break
+      }
       if (sink.interrupts.length > 0) break
       for (const entry of entries) {
         const text = collectNamedText(stepChunks, [entry.name])

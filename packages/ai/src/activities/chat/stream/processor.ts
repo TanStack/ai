@@ -284,6 +284,30 @@ function withApprovalAnswers(messages: Array<UIMessage>): Array<UIMessage> {
   }))
 }
 
+/**
+ * The parts with a child's card where the live chat put it: after the first
+ * `after` parts that are not cards and the cards that follow them, and
+ * before the tool results. The card of an agent tool call starts before its
+ * result arrives.
+ */
+function withCardAt(
+  parts: Array<MessagePart>,
+  card: SubagentPart,
+  after: number,
+) {
+  let own = 0
+  let index = 0
+  for (const part of parts) {
+    if (part.type === 'tool-result') break
+    if (part.type !== 'subagent') {
+      if (own === after) break
+      own++
+    }
+    index++
+  }
+  return [...parts.slice(0, index), card, ...parts.slice(index)]
+}
+
 export class StreamProcessor {
   private readonly chunkStrategy: ChunkStrategy
   private readonly events: StreamProcessorEvents
@@ -314,6 +338,11 @@ export class StreamProcessor {
 
   // Run tracking (for concurrent run safety)
   private readonly activeRuns = new Set<string>()
+  /**
+   * The run of a tool turn's RUN_FINISHED. chat() sends one RUN_STARTED and
+   * goes on with its next model call in the same run.
+   */
+  private toolTurnRunId: string | undefined
   /**
    * A routed run's card message: its current id, and the host id chat()
    * named it with. The parent's answer can take the message over.
@@ -1631,10 +1660,14 @@ export class StreamProcessor {
         this.cardHostIds.get(messageId) ?? messageId,
       )
     // The run that started the child: the child that started it, or this
-    // stream's run.
-    const parentRunId =
-      chunk.parentSubagentRunId ??
-      (this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined)
+    // stream's run, which goes on after a tool turn's RUN_FINISHED.
+    const streamRunId =
+      this.activeRuns.size === 1
+        ? [...this.activeRuns][0]
+        : this.activeRuns.size === 0
+          ? this.toolTurnRunId
+          : undefined
+    const parentRunId = chunk.parentSubagentRunId ?? streamRunId
     const part: SubagentPart = {
       type: 'subagent',
       subagent: {
@@ -1682,6 +1715,7 @@ export class StreamProcessor {
     this.updateChild(chunk.subagentRunId, (child) => child.finalizeStream())
     this.patchSubagent(chunk.subagentRunId, (subagent) => {
       subagent.status = 'error'
+      delete subagent.interruptIds
       subagent.error = {
         message: chunk.message,
         ...(chunk.code !== undefined && { code: chunk.code }),
@@ -2028,9 +2062,15 @@ export class StreamProcessor {
       if (prev?.metadata == null) return msg
       return { ...msg, metadata: prev.metadata }
     })
+    const takenOver = this.takenOverHosts(reconciled)
     const next = this.mergeOmittedActivity(
       prevMessages,
-      this.attachSnapshotSubagents(reconciled, top, groups, prevMessages),
+      this.attachSnapshotSubagents(
+        reconciled.filter((msg) => !takenOver.has(msg.id)),
+        top,
+        groups,
+        prevMessages,
+      ),
     )
     // A snapshot that shows the chat as it is changes nothing.
     this.messages =
@@ -2039,6 +2079,20 @@ export class StreamProcessor {
         : next
     if (duringRun) this.retainRunStateForSnapshot(this.messages)
     this.emitMessagesChange()
+  }
+
+  /**
+   * The host rows of the card messages that the parent's answer took over,
+   * when the snapshot holds that answer. The answer shows the host's cards,
+   * and the stored host row is the children's text for the model.
+   */
+  private takenOverHosts(messages: ReadonlyArray<UIMessage>) {
+    const ids = new Set(messages.map((message) => message.id))
+    return new Set(
+      [...this.cardHostIds].flatMap(([id, hostId]) =>
+        id !== hostId && ids.has(id) ? [hostId] : [],
+      ),
+    )
   }
 
   /**
@@ -2117,8 +2171,8 @@ export class StreamProcessor {
    * Put subagent cards back on a snapshot. Child wire messages (tagged with
    * `subagentRunId`) become a card on the nearest assistant message before
    * them, or a new assistant message when there is none. A card that the
-   * snapshot does not carry stays on its message, because a server snapshot
-   * can hold the parent history only.
+   * snapshot does not carry stays on its message, at the place it had, because
+   * a server snapshot can hold the parent history only.
    */
   private attachSnapshotSubagents(
     messages: Array<UIMessage>,
@@ -2131,6 +2185,8 @@ export class StreamProcessor {
       toolCallId?: string
       part: SubagentPart
       carried: boolean
+      /** The message's own parts before the card in the live chat. */
+      after: number
     }> = []
     const children = new Map<string, StreamProcessor>()
     for (const group of groups) {
@@ -2152,11 +2208,12 @@ export class StreamProcessor {
           subagent: { ...info, id: group.id, messages: child.getMessages() },
         },
         carried: false,
+        after: Infinity,
       })
     }
     const inSnapshot = new Set(groups.map((group) => group.id))
     for (const message of prevMessages) {
-      for (const part of message.parts) {
+      for (const [index, part] of message.parts.entries()) {
         if (part.type !== 'subagent' || inSnapshot.has(part.subagent.id)) {
           continue
         }
@@ -2167,6 +2224,9 @@ export class StreamProcessor {
           }),
           part,
           carried: true,
+          after: message.parts
+            .slice(0, index)
+            .filter((before) => before.type !== 'subagent').length,
         })
         const kept = this.childProcessors.get(part.subagent.id)
         if (kept) children.set(part.subagent.id, kept)
@@ -2205,7 +2265,10 @@ export class StreamProcessor {
             part.subagent.id === card.part.subagent.id,
         )
           ? message
-          : { ...message, parts: [...message.parts, card.part] },
+          : {
+              ...message,
+              parts: withCardAt(message.parts, card.part, card.after),
+            },
       )
     }
     return out
@@ -2895,7 +2958,7 @@ export class StreamProcessor {
         : chunk.content
     // The tool-call part gets only the app keys. The tool-result part below
     // keeps the full metadata, with the reserved `tanstack` key.
-    this.messages = updateToolCallWithOutput(
+    const withOutput = updateToolCallWithOutput(
       this.messages,
       chunk.toolCallId,
       output,
@@ -2906,8 +2969,8 @@ export class StreamProcessor {
 
     // Step 2: Create/update the tool-result part
     const resultState: ToolResultState = isOutputError ? 'error' : 'complete'
-    this.messages = updateToolResultPart(
-      this.messages,
+    const messages = updateToolResultPart(
+      withOutput,
       messageId,
       chunk.toolCallId,
       // The server sends a ContentPart[] result as a JSON string. Keep the
@@ -2920,6 +2983,12 @@ export class StreamProcessor {
       toolResultOutcome,
       chunk.metadata ?? {},
     )
+    // A result the chat already shows is no change: a server that resumes
+    // from its stored thread sends the client's own answer back.
+    const owner = (list: Array<UIMessage>) =>
+      JSON.stringify(list.find((m) => m.id === messageId))
+    if (owner(messages) === owner(this.messages)) return
+    this.messages = messages
     this.emitMessagesChange()
   }
 
@@ -2942,6 +3011,7 @@ export class StreamProcessor {
       // resets between runs, so without this only its first run would end.
       this.streamEndEmitted = false
     }
+    this.toolTurnRunId = undefined
     this.activeRuns.add(chunk.runId)
   }
 
@@ -3051,6 +3121,7 @@ export class StreamProcessor {
         // The next model call is a new assistant message. Leave this
         // call's messages closed so its reasoning cannot land here.
         for (const id of ids) this.sealedMessageIds.add(id)
+        this.toolTurnRunId = chunk.runId
         // Only the top-level stream can end here. A subagent run comes from
         // chat(), which goes on with its next run itself.
         this.handOverAtStreamEnd = this.subagentRunId === undefined
@@ -3241,10 +3312,14 @@ export class StreamProcessor {
       runId !== undefined &&
       this.callMessageIds.has(runId) &&
       currentIds.size === 0
+    // An open placeholder is the failed call's message: it keeps its name
+    // (a routed run's card host keeps the id chat() sent).
     const messageId = discardedCall
       ? undefined
       : this.ensureAssistantMessage(
-          [...currentIds].at(-1) ?? generateMessageId(),
+          [...currentIds].at(-1) ??
+            this.pendingManualMessageId ??
+            generateMessageId(),
           false,
         ).messageId
     // Mark the messages of the failed call, so replay drops them.
@@ -4036,6 +4111,7 @@ export class StreamProcessor {
     this.unassignedCallMessageIds.clear()
     this.activeMessageIds.clear()
     this.activeRuns.clear()
+    this.toolTurnRunId = undefined
     this.cardHostIds.clear()
     this.toolCallToMessage.clear()
     this.structuredMessageIds.clear()

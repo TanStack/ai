@@ -18,3 +18,10 @@ export function isStoredReplayChunk(chunk: object): boolean {
 export function asStoredReplay<TChunk extends object>(chunk: TChunk): TChunk {
   return { ...chunk, [STORED_REPLAY]: true }
 }
+
+/** A copy of `chunk` without the stored-replay mark, for a new event. */
+export function withoutStoredReplay<TChunk extends object>(chunk: TChunk) {
+  const copy = { ...chunk }
+  Reflect.deleteProperty(copy, STORED_REPLAY)
+  return copy
+}
