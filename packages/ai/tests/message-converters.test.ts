@@ -1560,6 +1560,84 @@ describe('Message Converters', () => {
       ])
     })
 
+    it('restores a denial reply as a denied call that has not run', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{"approved":false,"message":"User denied this action"}',
+        metadata: { tanstack: { toolResultOutcome: 'denied' } },
+      })
+
+      expect(parts).toEqual([
+        {
+          type: 'tool-call',
+          id: 'call_1',
+          name: 'act',
+          arguments: '{}',
+          input: {},
+          state: 'approval-responded',
+          approval: {
+            id: 'approval_call_1',
+            needsApproval: true,
+            approved: false,
+          },
+        },
+      ])
+    })
+
+    it('keeps an approval reply whose call the store lost, as a result', () => {
+      const parts = callThen({
+        role: 'tool',
+        toolCallId: 'call_2',
+        content: '{}',
+        metadata: { tanstack: { toolResultKind: 'approval' } },
+      })
+
+      expect(parts?.map((part) => part.type)).toEqual([
+        'tool-call',
+        'tool-result',
+      ])
+      expect(parts?.[1]).toMatchObject({ toolCallId: 'call_2', content: '{}' })
+    })
+
+    it('rebuilds the approval of a call from its stored tool row', () => {
+      const approved = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: 'done',
+        metadata: {
+          tanstack: {
+            toolResultKind: 'text',
+            approval: { id: 'approval_call_1', approved: true },
+          },
+        },
+      })
+      const cancelled = callThen({
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: '{"error":"Tool execution cancelled"}',
+        error: 'Tool execution cancelled',
+        metadata: {
+          tanstack: {
+            toolResultOutcome: 'cancelled',
+            approval: { id: 'approval_call_1' },
+          },
+        },
+      })
+
+      expect(approved?.[0]).toMatchObject({
+        approval: {
+          id: 'approval_call_1',
+          needsApproval: true,
+          approved: true,
+        },
+      })
+      expect(cancelled?.[0]).toMatchObject({
+        approval: { id: 'approval_call_1', needsApproval: true },
+      })
+      expect(cancelled?.[0]).not.toHaveProperty('approval.approved')
+    })
+
     it('restores an approval reply as an approved call that has not run', () => {
       const parts = callThen({
         role: 'tool',

@@ -65,6 +65,7 @@ import type { AdapterYieldChunk } from '../../utilities/adapter-yield-chunk'
 import type { ChatResult } from '../../stream-to-response.js'
 import {
   isApprovalReply,
+  isDenialReply,
   normalizeToolResult,
   parseToolOutput,
   textToolResultMark,
@@ -4857,6 +4858,30 @@ class TextEngine<
     }
   }
 
+  /**
+   * The approval of a result's call, when the user answered it: the id the
+   * live chat shows, and `approved` unless the user cancelled it. A call
+   * that never asked (an answer cut at the output limit) has none.
+   */
+  private approvalOf(result: ToolResult) {
+    const tool = this.tools.find((t) => t.name === result.toolName)
+    if (!tool?.needsApproval) return undefined
+    const resolution = approvalResolution(
+      this.collectClientState().approvals,
+      result.toolCallId,
+    )
+    const id = `approval_${result.toolCallId}`
+    if (resolution !== undefined)
+      return {
+        id,
+        approved:
+          typeof resolution === 'object' ? resolution.approved : resolution,
+      }
+    return this.resumeCancelledToolCallIds.has(result.toolCallId)
+      ? { id }
+      : undefined
+  }
+
   private buildToolResultChunks(
     results: Array<ToolResult>,
     _finishEvent: RunFinishedEvent,
@@ -4917,8 +4942,10 @@ class TextEngine<
         }),
       }
       // An outcome always comes with output-error. A string result says so,
-      // or the client would parse '42' into 42.
+      // or the client would parse '42' into 42. The user's approval travels
+      // with the result, so a stored thread keeps it.
       const textMark = textToolResultMark(result.result)
+      const approval = this.approvalOf(result)
       const resultMetadata = {
         ...(result.state === 'output-error' && {
           state: result.state,
@@ -4927,6 +4954,7 @@ class TextEngine<
           }),
         }),
         ...textMark,
+        ...(approval && { approval }),
       }
       chunks.push(
         (Object.keys(resultMetadata).length > 0
@@ -4997,6 +5025,7 @@ class TextEngine<
           toolResultOutcome: result.outcome,
         }),
         ...textMark,
+        ...(approval && { approval }),
       }
       const newToolMessage: ModelMessage =
         Object.keys(messageMetadata).length > 0
@@ -5030,7 +5059,7 @@ class TextEngine<
 
   private getPendingToolCallsFromMessages(): Array<ToolCall> {
     // Completed tool IDs. An approval reply is not a result: that approved
-    // tool still needs to execute.
+    // tool still needs to execute, and a denied one its denied result.
     const completedToolIds = new Set<string>()
 
     for (const message of this.messages) {
@@ -5038,6 +5067,7 @@ class TextEngine<
         message.role === 'tool' &&
         message.toolCallId &&
         !isApprovalReply(message) &&
+        !isDenialReply(message) &&
         !this.resumeDeniedToolResults.has(message.toolCallId)
       ) {
         completedToolIds.add(message.toolCallId)

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   isApprovalReply,
   isContentPart,
+  isDenialReply,
   isContentPartArray,
   normalizeToolResult,
 } from '../src/utilities/tool-result'
@@ -98,5 +99,32 @@ describe('isApprovalReply', () => {
     },
   ])('$name: $expected', ({ content, metadata, expected }) => {
     expect(isApprovalReply({ content, metadata })).toBe(expected)
+  })
+})
+
+describe('isDenialReply', () => {
+  const denied = { tanstack: { toolResultOutcome: 'denied' } }
+
+  it.each([
+    {
+      name: 'the reply the approval flow writes for a denial',
+      error: undefined,
+      metadata: denied,
+      expected: true,
+    },
+    {
+      name: 'the denied result a run wrote, with its error text',
+      error: 'User declined tool execution',
+      metadata: denied,
+      expected: false,
+    },
+    {
+      name: 'a cancelled result',
+      error: undefined,
+      metadata: { tanstack: { toolResultOutcome: 'cancelled' } },
+      expected: false,
+    },
+  ])('$name: $expected', ({ error, metadata, expected }) => {
+    expect(isDenialReply({ error, metadata })).toBe(expected)
   })
 })

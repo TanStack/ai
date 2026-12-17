@@ -243,6 +243,16 @@ describe('StreamProcessor', () => {
       expect(processor.getMessages()[0]!.id).toBe('u1')
     })
 
+    it('keeps the sender name of a user message', () => {
+      const processor = new StreamProcessor()
+      const named = processor.addUserMessage('hi', 'u1', undefined, 'Dana')
+      const unnamed = processor.addUserMessage('hey', 'u2')
+
+      expect(named.name).toBe('Dana')
+      expect(processor.getMessages()[0]?.name).toBe('Dana')
+      expect(unnamed).not.toHaveProperty('name')
+    })
+
     it('should not mutate the initialMessages array', () => {
       const initial: Array<UIMessage> = [
         { id: 'u1', role: 'user', parts: [{ type: 'text', content: 'hi' }] },

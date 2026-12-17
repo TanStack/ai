@@ -7,6 +7,7 @@ import {
   approvalReplyContent,
   isApprovalReply,
   isContentPartArray,
+  isDenialReply,
   isToolResultOutcome,
   normalizeToolResult,
   parseToolOutput,
@@ -1478,6 +1479,19 @@ export function aguiContentToContentParts(
   })
 }
 
+/** The live `approval` of a tool call, from its stored result row. */
+function storedApproval(row: ModelMessage): ToolCallPart['approval'] {
+  const approval: unknown = tanstackMetadata(row)?.approval
+  if (!isRecord(approval) || typeof approval.id !== 'string') return undefined
+  return {
+    id: approval.id,
+    needsApproval: true,
+    ...(typeof approval.approved === 'boolean' && {
+      approved: approval.approved,
+    }),
+  }
+}
+
 /**
  * An assistant message with only whitespace text: no tool calls, results,
  * or thinking. `StreamProcessor` drops one at the end of a stream (some
@@ -1538,21 +1552,21 @@ export function modelMessagesToUIMessages(
             part.type === 'tool-call' && part.id === msg.toolCallId,
         )
 
-        // An approval reply is not a tool output. Keep the call in
+        // The approval flow's reply is not a tool output: the user approved
+        // or denied a call that has not run yet. Keep the call in
         // approval-responded state and skip the synthetic tool-result row so
-        // re-hydration never treats it as done.
-        if (
+        // re-hydration never treats it as done. A reply whose call the store
+        // lost still shows, as a result.
+        const isApproved =
           msg.error === undefined &&
           toolResultOutcome === undefined &&
           isApprovalReply(msg)
-        ) {
-          if (toolCallPart) {
-            toolCallPart.state = 'approval-responded'
-            toolCallPart.approval = {
-              id: `approval_${msg.toolCallId}`,
-              needsApproval: true,
-              approved: true,
-            }
+        if (toolCallPart && (isApproved || isDenialReply(msg))) {
+          toolCallPart.state = 'approval-responded'
+          toolCallPart.approval = {
+            id: `approval_${msg.toolCallId}`,
+            needsApproval: true,
+            approved: isApproved,
           }
           continue
         }
@@ -1568,6 +1582,8 @@ export function modelMessagesToUIMessages(
               ? parseToolOutput(content, msg.metadata)
               : content
           toolCallPart.state = resultState
+          const approval = storedApproval(msg)
+          if (approval) toolCallPart.approval = approval
           // Only the app keys. The tool-result part keeps the full metadata.
           const resultMetadata = appMetadata(msg.metadata)
           if (resultMetadata !== undefined) {

@@ -20,7 +20,9 @@
  * chat({ outputSchema, stream: true })          // → RUN_STARTED first; one STEP_STARTED … STEP_FINISHED per model call
  * new StreamProcessor({ events })               // → onMessagesChange only on a change; onStreamEnd gets the last shown assistant message
  * onFinish(ctx) → ctx.messages                  // → no empty thinking list; each assistant row: the time its call started
- * modelMessagesToUIMessages(oddTranscript)      // → returns; ids unique, the same on a second reload
+ * modelMessagesToUIMessages(oddTranscript)      // → returns; ids unique, stable; every row's content shows
+ * addToolApprovalResponse(id, false), next request // → after reload: the same part.approval
+ * processor.addUserMessage(text, id, undefined, 'Dana') // → name 'Dana', live and after reload
  * modelMessagesToUIMessages(JSON.parse(JSON.stringify(transcript))) // → each stored time: the same Date
  * modelMessagesToUIMessages(withCreatedAt('not-a-date'))            // → no createdAt
  * ```
@@ -43,10 +45,13 @@
  * transcript.
  *
  * Reload equals live: for every `chat()` run (text or multimodal user
- * content, thinking, text, server tools that succeed or throw and emit
- * ui-resources, over one to three model calls, optionally ending in client
- * tool calls that the client answers, or in a structured output when the run
- * has an `outputSchema`), the reload equals the live chat.
+ * content with an optional sender name, thinking, text, server tools that
+ * succeed or throw and emit ui-resources, over one to three model calls,
+ * optionally after a call whose approval the user gave, denied or cancelled
+ * in the request before, and ending in client tool calls that the client
+ * answers, or in a structured output when the run has an `outputSchema`),
+ * the reload equals the live chat. The stored tool row keeps the approval,
+ * so the reload rebuilds the call's `approval` (decision, 2026-12-17).
  * `ModelMessage.id` documents that "a hydrated message keeps the same
  * identity as its live stream"; the whole message is decision by Alem Tuzlak
  * (GitHub AlemTuzlak), 2026-11-12. The comparison leaves out `createdAt`,
@@ -94,7 +99,10 @@
  * the same on a second reload, with no promise on its form; it never throws
  * on the odd shapes of a store that chat() did not write: tool rows without
  * their assistant row, an empty assistant row, rows without ids or all with
- * one id, null tool content, empty thinking (decisions, 2026-12-15).
+ * one id, null tool content, empty thinking (decisions, 2026-12-15). On
+ * those shapes each stored row's content shows, and assistant rows that
+ * share a stored id with no user row between are one message (decision,
+ * 2026-12-17).
  * A stored `createdAt` that is a time (a valid `Date`, or the ISO-8601 text
  * JSON writes for one) comes back as a `Date` of the same instant on the
  * message its row became, or on a tool row's tool-result part, in process,
@@ -137,8 +145,9 @@
  * which an unmarked row reads as a reply (decision, 2026-12-15). Only the
  * last model call of a run fails, and a failed run stores no transcript, so
  * the reload laws judge runs that finish. Loop stops come from
- * `maxIterations` and from an answer cut at the output limit. Approvals,
- * subagents and a failed structured output are not generated. Stored junk
+ * `maxIterations` and from an answer cut at the output limit. An approval
+ * is one gate call before the plan. A failed structured output is not
+ * generated. Stored junk
  * goes into the assistant row of the first server call only. Warnings are counted only on foreign streams.
  * The live `createdAt` is never compared: in an app the live chat stamps the
  * client clock and `chat()` the server clock. Text that parses as a date but
@@ -166,6 +175,7 @@ import { EventType } from '../src/types'
 import type {
   ContentPart,
   ModelMessage,
+  RunAgentResumeItem,
   Tool,
   StreamChunk,
   ToolExecutionContext,
@@ -322,6 +332,8 @@ interface Ending extends Blocks {
 interface History {
   /** The user's message: text, or text and media parts. */
   user: string | Array<UserPart>
+  /** The sender name the client gives the user's message. */
+  userName: string | null
   rounds: Array<Round>
   ending: Ending
   /** Junk written into the stored `uiResources` of the assistant row that
@@ -351,6 +363,24 @@ interface History {
   crowdedIds: boolean
   /** The stored transcript in odd shapes, for another reload. */
   odd: Odd | null
+  /** A first request whose only model call asks to run a server tool that
+   * needs approval; the user approves, denies or cancels it, and the plan
+   * runs in the next request, which resumes the run. */
+  approval: Approval | null
+}
+/** The user's answer to the gate call's approval, and the value the gate
+ * tool returns when it runs. */
+interface Approval {
+  decision: 'approved' | 'denied' | 'cancelled'
+  value: Json
+  /** The next request sends the answer as a resume entry, or only in the
+   * chat's messages (the answered tool-call part), as an older client does;
+   * or the chat reloads before a next request, from the client's own chat.
+   * Only a resume entry can cancel. */
+  via: 'resume' | 'messages' | 'unsent'
+  /** The first request runs a server round before the gate call, so the
+   * next request starts from a chat that holds a tool result. */
+  afterRound: boolean
 }
 /**
  * One step of a foreign AG-UI stream (a server that is not `chat()`): a new
@@ -613,6 +643,7 @@ const foreignStep: fc.Arbitrary<ForeignStep> = fc.oneof(
 )
 const history: fc.Arbitrary<History> = fc.record({
   user: fc.oneof(text, contentParts),
+  userName: maybeWords,
   rounds: fc.array(round, { maxLength: 2 }),
   ending,
   junk,
@@ -634,18 +665,51 @@ const history: fc.Arbitrary<History> = fc.record({
     { arbitrary: fc.constant(true), weight: 1 },
   ),
   odd: oddShapes,
+  approval: fc.option(
+    fc.oneof(
+      fc.record({
+        decision: fc.constantFrom('approved' as const, 'denied' as const),
+        value: toolValue,
+        via: fc.constantFrom(
+          'resume' as const,
+          'messages' as const,
+          'unsent' as const,
+        ),
+        afterRound: fc.boolean(),
+      }),
+      fc.record({
+        decision: fc.constant('cancelled' as const),
+        value: toolValue,
+        via: fc.constant('resume' as const),
+        afterRound: fc.boolean(),
+      }),
+    ),
+    { nil: null },
+  ),
 })
 
 const serverCallId = (r: number, i: number) => `call-${r}-${i}`
 const clientCallId = (i: number) => `ask-${i}`
-/** chat() skips the agent loop: an outputSchema run with no tools. */
+/** The tool call that waits on the user's approval. */
+const GATE_CALL = 'gate-0'
+/** The server call of the round before the gate call. */
+const PRE_CALL = 'pre-0'
+/** The model calls of the first request of an approval history. */
+const gateCalls = (plan: History) =>
+  plan.approval === null ? 0 : plan.approval.afterRound ? 2 : 1
+/** The chat reloads after the user answers, before any next request. */
+const isUnsent = (plan: History) => plan.approval?.via === 'unsent'
+/** chat() skips the agent loop: an outputSchema run with no tools. A run
+ * with an approval has tools. */
 const skipsAgentLoop = (plan: History) =>
+  plan.approval === null &&
   plan.ending.structured?.withoutTools === true &&
   plan.rounds.length === 0 &&
   plan.ending.clientCalls.length === 0
 /** A first model call runs and passes a child run through. */
 const hasHarnessChild = (plan: History) =>
   plan.harnessChild !== 'none' &&
+  !isUnsent(plan) &&
   // With no agent call, the child runs in the native structured call. A
   // structured answer that is not native streams no call.
   (!skipsAgentLoop(plan) || plan.ending.structured?.native === true)
@@ -655,7 +719,7 @@ const isFirstCallChild = (plan: History) =>
   plan.rounds.length === 0 && hasHarnessChild(plan)
 /** The loop strategy stops the run after its server rounds. */
 const stopsLoop = (plan: History) =>
-  plan.stopsAfterRounds && plan.rounds.length > 0
+  plan.stopsAfterRounds && plan.rounds.length > 0 && plan.approval === null
 /** The tool calls of the round run (a cut answer's calls never run). */
 const runsTools = (r: Round) => !r.cut
 /**
@@ -673,6 +737,19 @@ function roundsBeforeStop(plan: History): number | null {
  * and the last agent call never happen. A structured output still follows.
  */
 function effective(plan: History): History {
+  // An answer the client never sent runs nothing of the plan.
+  if (isUnsent(plan))
+    return {
+      ...plan,
+      rounds: [],
+      ending: {
+        ...noBlocks,
+        clientCalls: [],
+        answered: true,
+        structured: null,
+        fails: false,
+      },
+    }
   const stop = roundsBeforeStop(plan)
   if (stop === null) return plan
   return {
@@ -689,7 +766,7 @@ function effective(plan: History): History {
 }
 /** The last agent call runs and fails, so the run ends with RUN_ERROR. */
 const lastCallFails = (plan: History) =>
-  plan.ending.fails && !skipsAgentLoop(plan)
+  plan.ending.fails && !skipsAgentLoop(plan) && !isUnsent(plan)
 /** The last agent call runs: the run has an agent loop that does not stop
  * early. */
 const endingRuns = (plan: History) =>
@@ -787,6 +864,12 @@ const STATES = [
   'stored rows with one repeated id',
   'stored tool row with null content',
   'stored assistant row with empty thinking',
+  'approved call runs in the next request',
+  'denied approval',
+  'cancelled approval',
+  'user message with a sender name',
+  'chat reloads after the user answers an approval, before sending it',
+  'approval after a server round',
 ] as const
 const isObject = (value: Json): value is { [k: string]: Json } =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -901,6 +984,12 @@ function reachedStates(planned: History): Array<string> {
   if (odd?.ids === 'repeated') states.push(STATES[46])
   if (odd?.nullToolContent && storesToolRows) states.push(STATES[47])
   if (odd?.emptyThinking && storesToolRows) states.push(STATES[48])
+  if (plan.approval?.decision === 'approved') states.push(STATES[49])
+  if (plan.approval?.decision === 'denied') states.push(STATES[50])
+  if (plan.approval?.decision === 'cancelled') states.push(STATES[51])
+  if (plan.userName !== null) states.push(STATES[52])
+  if (isUnsent(planned)) states.push(STATES[53])
+  if (planned.approval?.afterRound) states.push(STATES[54])
   if (plan.rounds.some((r) => r.cut)) states.push(STATES[37])
   if (roundsBeforeStop(planned) !== null && plan.rounds.at(-1)?.cut)
     states.push(STATES[38])
@@ -1621,6 +1710,98 @@ const constructedHistories = [
       },
     }),
   },
+  ...(
+    [
+      [
+        STATES[53],
+        { decision: 'approved', value: 'x', via: 'unsent', afterRound: false },
+      ],
+      [
+        STATES[53],
+        { decision: 'denied', value: 'x', via: 'unsent', afterRound: true },
+      ],
+      [
+        STATES[54],
+        { decision: 'approved', value: 7, via: 'messages', afterRound: true },
+      ],
+      [
+        STATES[54],
+        { decision: 'cancelled', value: 7, via: 'resume', afterRound: true },
+      ],
+      [
+        STATES[49],
+        { decision: 'approved', value: '42', via: 'resume', afterRound: false },
+      ],
+      [
+        STATES[49],
+        {
+          decision: 'approved',
+          value: { pendingExecution: true },
+          via: 'messages',
+          afterRound: false,
+        },
+      ],
+      [
+        STATES[50],
+        {
+          decision: 'denied',
+          value: 'unused',
+          via: 'resume',
+          afterRound: false,
+        },
+      ],
+      [
+        STATES[51],
+        {
+          decision: 'cancelled',
+          value: 'unused',
+          via: 'resume',
+          afterRound: false,
+        },
+      ],
+      [
+        STATES[50],
+        {
+          decision: 'denied',
+          value: 'unused',
+          via: 'messages',
+          afterRound: false,
+        },
+      ],
+      [
+        STATES[49],
+        {
+          decision: 'approved',
+          value: [IMAGE_URL],
+          via: 'messages',
+          afterRound: false,
+        },
+      ],
+    ] satisfies Array<[string, Approval]>
+  ).map(([state, approval], n) => ({
+    name: `the user answers an approval ${n + 1}`,
+    enters: [state],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [answered],
+      ending: { ...g.ending, fails: false },
+      approval,
+    }),
+  })),
+  {
+    name: 'the user names itself, and the client answers',
+    enters: [STATES[52]],
+    build: (g: History): History => ({
+      ...g,
+      userName: 'Dana',
+      ending: {
+        ...g.ending,
+        fails: false,
+        clientCalls: [{ input: {}, value: 'ok' }],
+        answered: true,
+      },
+    }),
+  },
   {
     name: 'an outputSchema run waits on a client call',
     enters: [STATES[6], STATES[31]],
@@ -1664,13 +1845,21 @@ const STOPS_EARLY: ReadonlySet<string> = new Set([
 // call, so its rounds run in full: none is cut, and the loop does not stop.
 // Only the histories built to fail end with a failed call, so the reload laws
 // and their calibrations judge the rest.
+// Only the histories built with an approval have one, so each other history
+// reaches its states in one request.
+const withApproval = (c: { name: string }, built: History): History => ({
+  ...built,
+  approval: c.name.startsWith('the user answers an approval')
+    ? built.approval
+    : null,
+})
 const constructed = constructedHistories.map((c) =>
   STOPS_EARLY.has(c.name)
-    ? c
+    ? { ...c, build: (g: History): History => withApproval(c, c.build(g)) }
     : {
         ...c,
         build: (g: History): History => {
-          const built = c.build(g)
+          const built = withApproval(c, c.build(g))
           const isBuiltToFail = c.name.startsWith('the last model call fails')
           const fails = built.ending.fails && isBuiltToFail
           return {
@@ -1715,6 +1904,7 @@ const timeConstructed = [
     enters: [TIME_STATES[0], state],
     build: (g: History): History => ({
       ...g,
+      approval: null,
       rounds: [answered],
       ending: { ...g.ending, fails: false },
       rewrite: { times, orphans: false },
@@ -1725,6 +1915,7 @@ const timeConstructed = [
     enters: [TIME_STATES[0], TIME_STATES[5]],
     build: (g: History): History => ({
       ...g,
+      approval: null,
       rounds: [answered],
       stopsAfterRounds: false,
       ending: { ...g.ending, fails: false },
@@ -1848,6 +2039,12 @@ function model(planned: History): Expected {
     // Tool output keeps its value and type: the expected output of each call
     // is the value the plan has the tool return.
     outputs: [
+      // The round before the gate returns 'ok'; an approved gate runs when
+      // the next request resumes the run.
+      ...(planned.approval?.afterRound ? [{ id: PRE_CALL, value: 'ok' }] : []),
+      ...(planned.approval?.decision === 'approved' && !isUnsent(planned)
+        ? [{ id: GATE_CALL, value: planned.approval.value }]
+        : []),
       ...plan.rounds.flatMap((r, ri) =>
         r.calls.flatMap((c, i) =>
           c.fails || !runsTools(r)
@@ -1898,6 +2095,10 @@ function model(planned: History): Expected {
     // for client tools or stops, and the structured call stops.
     // A failed call ends the run without a finish reason.
     steps: [
+      // The live stream of an unsent answer is the first request's.
+      ...(isUnsent(planned)
+        ? Array.from({ length: gateCalls(planned) }, () => 'tool_calls')
+        : []),
       ...plan.rounds.map((r) => (r.cut ? 'length' : 'tool_calls')),
       ...(skipsAgentLoop(plan) ||
       !(sendsOutput(plan.ending) || isFirstCallChild(plan)) ||
@@ -1915,7 +2116,11 @@ function model(planned: History): Expected {
     structured:
       plan.ending.structured && plan.ending.clientCalls.length === 0
         ? {
-            call: plan.rounds.length + (endingRuns(planned) ? 1 : 0) + 1,
+            call:
+              gateCalls(planned) +
+              plan.rounds.length +
+              (endingRuns(planned) ? 1 : 0) +
+              1,
             joined: joinsStructured(planned),
           }
         : null,
@@ -2004,6 +2209,13 @@ function responses(plan: History): Array<FakeResponse> {
   const loop =
     skipsAgentLoop(plan) || roundsBeforeStop(plan) !== null ? [] : [plan.ending]
   return [
+    // The first request: a server round when planned, then the gate call.
+    ...(plan.approval?.afterRound
+      ? [{ toolCalls: [{ id: PRE_CALL, name: 'echo', input: {} }] }]
+      : []),
+    ...(plan.approval
+      ? [{ toolCalls: [{ id: GATE_CALL, name: 'guarded', input: {} }] }]
+      : []),
     ...run.rounds.map((r, ri) =>
       step(
         r,
@@ -2123,6 +2335,8 @@ function asRealAdapter(
   adapterSteps: boolean,
   plainIds: boolean,
   harnessChild: History['harnessChild'],
+  /** The first model call of the plan: a gate call can come before it. */
+  firstCall: number,
 ) {
   let call = 0
   const adapter: typeof fake & Pick<AnyTextAdapter, 'structuredOutputStream'> =
@@ -2170,7 +2384,7 @@ function asRealAdapter(
       }
       // With no agent call before it, this is the first model call: it
       // passes the child run through, before its JSON.
-      if (call === 0 && harnessChild !== 'none')
+      if (call === firstCall - 1 && harnessChild !== 'none')
         yield* childRun(harnessChild === 'thinking', chatOptions.threadId)
       const messageId = `${run.runId}-structured`
       yield {
@@ -2277,7 +2491,11 @@ function asRealAdapter(
         }
         yield { ...at, type: EventType.TEXT_MESSAGE_END, messageId }
       }
-      if (event.type === 'RUN_FINISHED' && n === 1 && harnessChild !== 'none')
+      if (
+        event.type === 'RUN_FINISHED' &&
+        n === firstCall &&
+        harnessChild !== 'none'
+      )
         yield* childRun(harnessChild === 'thinking', options.threadId)
       if (event.type === 'RUN_FINISHED' && adapterSteps)
         yield { ...at, type: EventType.STEP_FINISHED, stepName: `adapter-${n}` }
@@ -2360,8 +2578,29 @@ const stampOf = (value: unknown) =>
       : `${typeof value} ${String(value)}`
 /** Where a stored row's createdAt shows after reload: on the message the row
  * becomes, or, for a tool row, on its tool-result part. */
+/**
+ * The approval flow's reply for a call that has not run: an approved reply
+ * carries `toolResultKind: 'approval'`, a denied one a denied outcome with
+ * no error text. It is the call's approval, not a result.
+ */
+const isApprovalAnswer = (row: {
+  error?: string
+  metadata?: Record<string, unknown>
+}) => {
+  const tanstack: unknown = row.metadata?.tanstack
+  if (tanstack === null || typeof tanstack !== 'object') return false
+  return 'toolResultKind' in tanstack && tanstack.toolResultKind === 'approval'
+    ? true
+    : row.error === undefined &&
+        'toolResultOutcome' in tanstack &&
+        tanstack.toolResultOutcome === 'denied'
+}
 const holderOf = (row: ModelMessage) =>
-  row.role === 'tool' ? `result ${row.toolCallId}` : `message ${row.id}`
+  row.role !== 'tool'
+    ? `message ${row.id}`
+    : isApprovalAnswer(row)
+      ? `approval ${row.toolCallId}`
+      : `result ${row.toolCallId}`
 const storedTimesOf = (rows: Array<ModelMessage>) =>
   rows.map((row) => [holderOf(row), stampOf(row.createdAt)])
 /** Holder → the createdAt it shows after reload. */
@@ -2469,7 +2708,7 @@ async function drive(
   observe: (checkpoint: string, value: unknown) => void,
   { times }: { times: boolean },
 ) {
-  const calls = new Map<string, ServerCall>()
+  const calls = new Map<string, ServerCall>([[PRE_CALL, serve([])]])
   plan.rounds.forEach((r, ri) =>
     r.calls.forEach((c, i) => calls.set(serverCallId(ri, i), c)),
   )
@@ -2498,6 +2737,12 @@ async function drive(
       },
     },
     { name: 'ask', description: 'A client tool' },
+    {
+      name: 'guarded',
+      description: 'Runs once the user approves it',
+      needsApproval: true,
+      execute: () => plan.approval?.value,
+    },
   ]
   const fake = fakeText()
   fake.setResponses(responses(plan))
@@ -2594,7 +2839,12 @@ async function runAndReload(
     })),
   )
   // The request sends the prompt with the time the client gave it.
-  const prompt = processor.addUserMessage(plan.user, crowded.at(-1) ?? 'user-1')
+  const prompt = processor.addUserMessage(
+    plan.user,
+    crowded.at(-1) ?? 'user-1',
+    undefined,
+    plan.userName ?? undefined,
+  )
   let transcript: Array<ModelMessage> = []
   const runErrors: Array<string> = []
   const lifecycle: Array<string> = []
@@ -2604,11 +2854,16 @@ async function runAndReload(
       runId: 'run-1',
       adapter: asRealAdapter(
         fake,
-        [...plan.rounds, plan.ending],
+        [
+          ...Array.from({ length: gateCalls(plan) }, () => noBlocks),
+          ...plan.rounds,
+          plan.ending,
+        ],
         plan.ending.structured,
         plan.adapterSteps,
         plan.plainIds,
         plan.harnessChild,
+        gateCalls(plan) + 1,
       ),
       messages: [
         ...crowded
@@ -2619,6 +2874,8 @@ async function runAndReload(
           content: plan.user,
           id: prompt.id,
           createdAt: prompt.createdAt,
+          // The name the client gave the message.
+          ...(plan.userName !== null && { name: plan.userName }),
         },
       ],
       tools: skipsAgentLoop(plan) ? [] : tools,
@@ -2634,26 +2891,84 @@ async function runAndReload(
         },
       ],
     }
-    const stream = plan.ending.structured
-      ? chat({ ...options, outputSchema: OUTPUT_SCHEMA, stream: true })
-      : chat(options)
-    for await (const chunk of stream) {
-      if (chunk.type === 'RUN_ERROR') runErrors.push(chunk.message)
-      const event = lifecycleEvent(chunk)
-      if (
-        event !== undefined &&
-        !(event === 'output' && lifecycle.at(-1) === event)
-      )
-        lifecycle.push(event)
-      processor.processChunk(chunk)
-      if (chunk.type === 'TOOL_CALL_RESULT') showOutput(chunk.toolCallId)
-      if (chunk.type === 'CUSTOM' && chunk.name === 'ui-resource')
-        showUi(String(chunk.value?.toolCallId))
+    // One request: the live chat takes its stream, then the stream ends.
+    const request = async (overrides: {
+      runId?: string
+      parentRunId?: string
+      messages?: Array<UIMessage>
+      resume?: Array<RunAgentResumeItem>
+      middleware?: []
+    }) => {
+      const run = { ...options, ...overrides }
+      const stream = plan.ending.structured
+        ? chat({ ...run, outputSchema: OUTPUT_SCHEMA, stream: true })
+        : chat(run)
+      for await (const chunk of stream) {
+        if (chunk.type === 'RUN_ERROR') runErrors.push(chunk.message)
+        const event = lifecycleEvent(chunk)
+        if (
+          event !== undefined &&
+          !(event === 'output' && lifecycle.at(-1) === event)
+        )
+          lifecycle.push(event)
+        processor.processChunk(chunk)
+        if (chunk.type === 'TOOL_CALL_RESULT') showOutput(chunk.toolCallId)
+        if (chunk.type === 'CUSTOM' && chunk.name === 'ui-resource')
+          showUi(String(chunk.value?.toolCallId))
+      }
+      processor.finalizeStream()
     }
-    processor.finalizeStream()
+    const answerApproval = async ({ decision, via }: Approval) => {
+      const gate = processor
+        .getMessages()
+        .flatMap((m) => m.parts)
+        .find((p) => p.type === 'tool-call' && p.id === GATE_CALL)
+      const interruptId =
+        gate?.type === 'tool-call' ? (gate.approval?.id ?? '') : ''
+      if (decision !== 'cancelled')
+        processor.addToolApprovalResponse(interruptId, decision === 'approved')
+      // The chat reloads before a next request, from the client's own chat.
+      if (via === 'unsent') {
+        transcript = convertMessagesToModelMessages(processor.getMessages())
+        return
+      }
+      // Each request is a stream of its own, as ChatClient sends it.
+      processor.prepareAssistantMessage()
+      lifecycle.length = 0
+      streamEnds.length = 0
+      const answer = {
+        runId: 'run-2',
+        parentRunId: 'run-1',
+        messages: processor.getMessages(),
+      }
+      await request(
+        via === 'messages'
+          ? answer
+          : {
+              ...answer,
+              resume: [
+                decision === 'cancelled'
+                  ? { interruptId, status: 'cancelled' as const }
+                  : {
+                      interruptId,
+                      status: 'resolved' as const,
+                      payload: decision === 'approved',
+                    },
+              ],
+            },
+      )
+    }
+    if (plan.approval) {
+      // The first request ends on the approval of the gate call. The user
+      // answers it, and the next request resumes the run: the gate's result
+      // belongs to a call of the run before.
+      await request({ middleware: [] })
+      await answerApproval(plan.approval)
+    } else await request({})
     // The client answers its tool calls; the next request stores its chat.
-    if (plan.ending.answered && plan.ending.clientCalls.length > 0) {
-      plan.ending.clientCalls.forEach((c, i) => {
+    const end = effective(plan).ending
+    if (end.answered && end.clientCalls.length > 0) {
+      end.clientCalls.forEach((c, i) => {
         processor.addToolResult(clientCallId(i), c.value)
         showOutput(clientCallId(i))
       })
@@ -2675,9 +2990,9 @@ async function runAndReload(
   if (times) observeStoredTimes(plan, transcript, observe)
   if (plan.odd && transcript.length > 0) {
     try {
-      const reloaded = modelMessagesToUIMessages(
-        oddTranscript(transcript, plan.odd),
-      )
+      const rows = oddTranscript(transcript, plan.odd)
+      observe('odd transcript', data(rows))
+      const reloaded = modelMessagesToUIMessages(rows)
       observe('odd reload chat', data(reloaded))
       observe(
         'odd reload twice',
@@ -3002,7 +3317,7 @@ oracleProperty<History, Expected>({
     authority:
       'ModelMessage.id: "a hydrated message keeps the same identity as its live stream" (docs/reference/interfaces/ModelMessage.md). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-11-12: the whole message survives the reload; the listed metadata hints are live-only. 2026-11-13: ThinkingPart has no stepId. 2026-12-15: the domain includes multimodal user content, ContentPart[] tool results, ui-resource emissions and structured-output (outputSchema) endings; message parts are the source of truth, so metadata.tanstack.uiResources and .structuredOutput do not stay on a message once they are parts.',
     limits:
-      'In-process transcript, not the HTTP wire. A run whose last model call fails stores no transcript (chat() calls onError, not onFinish), so the reload laws judge runs that finish. No approvals, subagents or failed structured outputs.',
+      'In-process transcript, not the HTTP wire. A run whose last model call fails stores no transcript (chat() calls onError, not onFinish), so the reload laws judge runs that finish. No subagents or failed structured outputs. An approval is one gate call before the plan, answered in the next request.',
   },
   owns: [
     'src/activities/chat/messages.ts#modelMessagesToUIMessages',
@@ -3369,6 +3684,221 @@ oracleProperty<History, Expected>({
               }
             : o,
         ),
+    },
+  ],
+})
+
+const ODD_ROWS = "every stored row's content shows in the reload"
+const SAME_ID = 'consecutive assistant rows with one stored id are one message'
+
+/** A stored row as the odd-shape laws read it. */
+type StoredRow = {
+  id?: string
+  role: string
+  content: unknown
+  error?: string
+  metadata?: Record<string, unknown>
+  toolCalls?: Array<{ id: string }>
+  toolCallId?: string
+  thinking?: Array<{ content: string }>
+  structuredOutput?: unknown
+}
+const textOf = (message: Chat[number]) =>
+  message.parts
+    .filter((part) => part.type === 'text')
+    .map((part) => String(part.content))
+    .join('')
+/** The reloaded message that holds a tool call, by its id. */
+const holderOfCall = (messages: Chat, id: string) =>
+  messages.find((m) =>
+    m.parts.some((part) => part.type === 'tool-call' && part.id === id),
+  )
+
+/**
+ * What a stored row leaves in the reload: a user message with its content;
+ * its tool calls, thinking, structured output and its text (when it is not
+ * whitespace only, which no answer shows) on an assistant message; a tool
+ * row's tool-result part. Undefined when it is all there.
+ */
+function lostContent(row: StoredRow, messages: Chat): string | undefined {
+  const parts = messages.flatMap((m) => m.parts)
+  if (row.role === 'user') {
+    const users = messages.filter((m) => m.role === 'user')
+    const shows =
+      typeof row.content === 'string'
+        ? users.some((m) => textOf(m) === row.content)
+        : users.some(
+            (m) => JSON.stringify(m.parts) === JSON.stringify(row.content),
+          )
+    return shows ? undefined : 'its user content'
+  }
+  // An approval answer shows as its call's approval, or as a result when
+  // the store lost the call.
+  const isApprovalShown = parts.some(
+    (part) =>
+      part.type === 'tool-call' &&
+      part.id === row.toolCallId &&
+      part.approval !== undefined,
+  )
+  if (row.role === 'tool' && isApprovalAnswer(row) && isApprovalShown)
+    return undefined
+  if (row.role === 'tool')
+    return parts.some(
+      (part) =>
+        part.type === 'tool-result' && part.toolCallId === row.toolCallId,
+    )
+      ? undefined
+      : `the result of ${String(row.toolCallId)}`
+  const lostCall = row.toolCalls?.find(
+    (call) => !holderOfCall(messages, call.id),
+  )
+  if (lostCall) return `tool call ${lostCall.id}`
+  const lostThinking = row.thinking?.find(
+    (t) =>
+      t.content !== '' &&
+      !parts.some(
+        (part) => part.type === 'thinking' && part.content === t.content,
+      ),
+  )
+  if (lostThinking) return 'its thinking'
+  if (row.structuredOutput !== undefined)
+    return parts.some((part) => part.type === 'structured-output')
+      ? undefined
+      : 'its structured output'
+  const own = typeof row.content === 'string' ? row.content : ''
+  const answers = messages
+    .filter((m) => m.role === 'assistant')
+    .map(textOf)
+    .join('')
+  return own.trim() === '' || answers.includes(own) ? undefined : 'its text'
+}
+
+/** The odd transcript and its reload, for a run that finishes. */
+function oddReload(plan: History, observations: ReadonlyArray<Observation>) {
+  if (lastCallFails(plan)) return undefined
+  const rows = seen(observations, 'odd transcript')?.value as
+    | Array<StoredRow>
+    | undefined
+  const messages = seen(observations, 'odd reload chat')?.value as
+    | Chat
+    | undefined
+  return rows && messages ? { rows, messages } : undefined
+}
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/odd-rows-show',
+  law: {
+    statement:
+      "For every transcript in the odd shapes of a store chat() did not write, each stored row's content shows in the reload: a user row's content on a user message, an assistant row's tool calls, thinking, structured output and text on an assistant message, and a tool row's result as a tool-result part. Whitespace-only text is no answer, so it does not show.",
+    authority:
+      "Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: for odd stored transcripts, every stored row's content shows in the reload. 2026-12-15: the domain includes transcripts chat() did not write, with orphan tool messages, assistant messages with no parts, repeated ids, null tool content and empty thinking; a whitespace-only assistant answer is never shown.",
+    limits:
+      'The odd shapes are made from transcripts chat() stored. Text is found in the joined text of the assistant messages, so a row whose text another row repeats is not told apart.',
+  },
+  owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
+  ...shared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, ODD_ROWS, expected)
+    if (failed) return failed
+    const odd = oddReload(plan, observations)
+    if (!odd) return pass
+    for (const [n, row] of odd.rows.entries()) {
+      const lost = lostContent(row, odd.messages)
+      if (lost)
+        return violation(
+          'odd reload chat',
+          `stored row ${n} (${row.role}) lost ${lost}`,
+          ODD_ROWS,
+        )
+    }
+    return pass
+  },
+  calibrations: [
+    {
+      name: 'the reload drops a tool row that stands alone',
+      law: ODD_ROWS,
+      history: { constructed: 'a store loses the tool-call rows and the ids' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'odd reload chat'
+            ? {
+                ...o,
+                value: (o.value as Chat).map((m) => ({
+                  ...m,
+                  parts: m.parts.filter((part) => part.type !== 'tool-result'),
+                })),
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+oracleProperty<History, Expected>({
+  id: 'chat-reload/odd-same-id',
+  law: {
+    statement:
+      'For every transcript in the odd shapes of a store chat() did not write, assistant rows that share a stored id, with no user row between them, show as one message.',
+    authority:
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17: consecutive assistant rows that share a stored id show as one message. 2026-12-15: the domain includes transcripts chat() did not write, with repeated ids.',
+    limits:
+      'The check finds a row by its tool calls, so it judges rows that hold tool calls. Tool rows between assistant rows belong to the message before them.',
+  },
+  owns: ['src/activities/chat/messages.ts#modelMessagesToUIMessages'],
+  ...shared,
+  check: (plan, observations, expected) => {
+    const failed = setupFailure(observations, SAME_ID, expected)
+    if (failed) return failed
+    const odd = oddReload(plan, observations)
+    if (!odd) return pass
+    let previous: StoredRow | undefined
+    for (const row of odd.rows) {
+      if (row.role === 'user') previous = undefined
+      if (row.role !== 'assistant' || !row.toolCalls?.length) continue
+      const isSameMessage =
+        previous !== undefined && row.id !== undefined && previous.id === row.id
+      if (isSameMessage) {
+        const first = holderOfCall(odd.messages, previous!.toolCalls![0]!.id)
+        const next = holderOfCall(odd.messages, row.toolCalls[0]!.id)
+        if (first?.id !== next?.id)
+          return violation(
+            'odd reload chat',
+            `rows with stored id ${String(row.id)} show as messages ${String(first?.id)} and ${String(next?.id)}`,
+            SAME_ID,
+          )
+      }
+      previous = row
+    }
+    return pass
+  },
+  calibrations: [
+    {
+      name: 'the reload splits a message at a repeated id',
+      law: SAME_ID,
+      history: { constructed: 'a store gives every row the same id' },
+      corrupt: (trace) =>
+        trace.map((o) => {
+          if (o.checkpoint !== 'odd reload chat') return o
+          // Move the second tool call into a message of its own.
+          const messages = o.value as Chat
+          const moved = serverCallId(1, 0)
+          return {
+            ...o,
+            value: [
+              ...messages.map((m) => ({
+                ...m,
+                parts: m.parts.filter((p) => p.id !== moved),
+              })),
+              {
+                id: 'split',
+                role: 'assistant',
+                parts: messages
+                  .flatMap((m) => m.parts)
+                  .filter((p) => p.id === moved),
+              },
+            ],
+          }
+        }),
     },
   ],
 })
@@ -4240,8 +4770,11 @@ oracleProperty<History, Expected>({
     const failed = setupFailure(observations, ROW_TIMES, expected)
     if (failed) return failed
     const plan = effective(planned)
+    // A client-answered chat, or an approval answer the client never sent,
+    // is stored from the client.
     const fromClient =
-      plan.ending.answered && plan.ending.clientCalls.length > 0
+      (plan.ending.answered && plan.ending.clientCalls.length > 0) ||
+      isUnsent(planned)
     if (lastCallFails(planned) || fromClient) return pass
     const rows = seen(observations, 'stored transcript')?.value as Array<{
       id?: string

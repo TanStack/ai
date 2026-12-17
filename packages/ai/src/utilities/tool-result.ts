@@ -125,6 +125,20 @@ export function isApprovalReply(
 }
 
 /**
+ * Whether a tool message is the approval flow's reply for a denied tool that
+ * has not run yet: a denied outcome with no error text. The denied result a
+ * run writes always has its error text, so the run still has to write it.
+ */
+export function isDenialReply(
+  message: Pick<ModelMessage, 'error' | 'metadata'>,
+): boolean {
+  return (
+    message.error === undefined &&
+    tanstackMetadata(message)?.toolResultOutcome === 'denied'
+  )
+}
+
+/**
  * Parse tool result content as JSON. Plain text, and any content marked
  * `toolResultKind: 'text'` in `metadata`, stays a string.
  */

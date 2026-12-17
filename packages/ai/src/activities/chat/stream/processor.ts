@@ -396,6 +396,7 @@ export class StreamProcessor {
    * @param content - The message content (string or array of content parts)
    * @param id - Optional custom message ID (generated if not provided)
    * @param metadata - Optional AG-UI metadata bag
+   * @param name - Optional AG-UI sender name, kept on the message
    * @returns The created UIMessage
    *
    * @example
@@ -411,12 +412,16 @@ export class StreamProcessor {
    *
    * // With custom ID
    * processor.addUserMessage('Hello!', 'custom-id-123')
+   *
+   * // With a sender name
+   * processor.addUserMessage('Hello!', undefined, undefined, 'Dana')
    * ```
    */
   addUserMessage(
     content: string | Array<ContentPart>,
     id?: string,
     metadata?: UIMessage['metadata'],
+    name?: string,
   ): UIMessage {
     // Convert content to message parts
     const parts: Array<MessagePart> =
@@ -432,6 +437,7 @@ export class StreamProcessor {
       role: 'user',
       parts,
       createdAt: new Date(),
+      ...(name !== undefined && { name }),
       ...(metadata != null ? { metadata } : {}),
     }
 

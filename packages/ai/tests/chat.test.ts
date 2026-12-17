@@ -1616,6 +1616,149 @@ describe('chat()', () => {
       ).toBe(false)
     })
 
+    it('writes the denied result when the chat alone carries the denial', async () => {
+      const execute = vi.fn(() => 'ran')
+      const { adapter } = createMockAdapter({
+        iterations: [[ev.runStarted(), ev.runFinished('stop')]],
+      })
+      let stored: Array<ModelMessage> = []
+      const chunks = await collectChunks(
+        chat({
+          adapter,
+          threadId: 'thread-1',
+          messages: [
+            {
+              id: 'user-1',
+              role: 'user',
+              parts: [{ type: 'text', content: 'Delete something' }],
+            },
+            {
+              id: 'assistant-1',
+              role: 'assistant',
+              parts: [
+                {
+                  type: 'tool-call',
+                  id: 'call_1',
+                  name: 'dangerousTool',
+                  arguments: '{}',
+                  input: {},
+                  state: 'approval-responded',
+                  approval: {
+                    id: 'approval_call_1',
+                    needsApproval: true,
+                    approved: false,
+                  },
+                },
+              ],
+            },
+          ],
+          tools: [
+            { ...serverTool('dangerousTool', execute), needsApproval: true },
+          ],
+          middleware: [
+            {
+              name: 'capture',
+              onFinish(ctx) {
+                stored = [...ctx.messages]
+              },
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      )
+
+      const denial = JSON.stringify({ error: 'User declined tool execution' })
+      expect(execute).not.toHaveBeenCalled()
+      expect(
+        chunks.filter((chunk) => chunk.type === EventType.TOOL_CALL_RESULT),
+      ).toEqual([
+        expect.objectContaining({ toolCallId: 'call_1', content: denial }),
+      ])
+      expect(stored.filter((message) => message.role === 'tool')).toEqual([
+        {
+          role: 'tool',
+          toolCallId: 'call_1',
+          content: denial,
+          error: 'User declined tool execution',
+          metadata: {
+            tanstack: {
+              toolResultOutcome: 'denied',
+              approval: { id: 'approval_call_1', approved: false },
+            },
+          },
+        },
+      ])
+    })
+
+    it.each([
+      [
+        'approved',
+        { status: 'resolved', payload: true },
+        { id: 'approval_call_1', approved: true },
+      ],
+      [
+        'denied',
+        { status: 'resolved', payload: false },
+        { id: 'approval_call_1', approved: false },
+      ],
+      ['cancelled', { status: 'cancelled' }, { id: 'approval_call_1' }],
+    ] as const)(
+      'stores the %s approval on the tool row',
+      async (_decision, answer, approval) => {
+        const { adapter } = createMockAdapter({
+          iterations: [[ev.runStarted(), ev.runFinished('stop')]],
+        })
+        let stored: Array<ModelMessage> = []
+        await collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread-1',
+            runId: 'continuation-run',
+            parentRunId: 'interrupted-run',
+            messages: [
+              {
+                id: 'user-1',
+                role: 'user',
+                parts: [{ type: 'text', content: 'Delete something' }],
+              },
+              {
+                id: 'assistant-1',
+                role: 'assistant',
+                parts: [
+                  {
+                    type: 'tool-call',
+                    id: 'call_1',
+                    name: 'dangerousTool',
+                    arguments: '{}',
+                    input: {},
+                    state: 'approval-requested',
+                    approval: { id: 'approval_call_1', needsApproval: true },
+                  },
+                ],
+              },
+            ],
+            tools: [
+              {
+                ...serverTool('dangerousTool', () => 'done'),
+                needsApproval: true,
+              },
+            ],
+            resume: [{ interruptId: 'approval_call_1', ...answer }],
+            middleware: [
+              {
+                name: 'capture',
+                onFinish(ctx) {
+                  stored = [...ctx.messages]
+                },
+              },
+            ],
+          }) as AsyncIterable<StreamChunk>,
+        )
+
+        const toolRow = stored.find((message) => message.role === 'tool')
+        expect(toolRow?.metadata?.tanstack?.approval).toEqual(approval)
+      },
+    )
+
     it('resumes an ephemeral approval from an approval-requested UIMessage tool call', async () => {
       const execute = vi.fn().mockReturnValue({ ok: true })
       const { adapter } = createMockAdapter({
@@ -2000,6 +2143,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'denied',
+                approval: { id: 'approval_call_reject', approved: false },
               },
             },
           }),
@@ -2010,6 +2154,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'cancelled',
+                approval: { id: 'approval_call_cancel' },
               },
             },
           }),
@@ -2092,6 +2237,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'denied',
+                approval: { id: 'approval_call_denied', approved: false },
               },
             },
           }),
@@ -2201,6 +2347,9 @@ describe('chat()', () => {
           role: 'tool',
           content: JSON.stringify({ ok: true }),
           toolCallId: 'call_ok',
+          metadata: {
+            tanstack: { approval: { id: 'approval_call_ok', approved: true } },
+          },
         },
       ])
     })
@@ -2340,6 +2489,7 @@ describe('chat()', () => {
               tanstack: {
                 state: 'output-error',
                 toolResultOutcome: 'denied',
+                approval: { id: 'approval_call_denied', approved: false },
               },
             },
           }),
