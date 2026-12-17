@@ -90,6 +90,7 @@ import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-opena
 import { Route as ApiBedrockConverseCacheRouteImport } from './routes/api.bedrock-converse-cache'
 import { Route as ApiBedrockConverseErrorRouteImport } from './routes/api.bedrock-converse-error'
 import { Route as ApiBedrockConverseIncompleteStreamRouteImport } from './routes/api.bedrock-converse-incomplete-stream'
+import { Route as ApiBedrockConverseStructuredOverflowRouteImport } from './routes/api.bedrock-converse-structured-overflow'
 import { Route as ApiBedrockConverseTruncatedToolCallRouteImport } from './routes/api.bedrock-converse-truncated-tool-call'
 import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-rerank'
 import { Route as ApiByokChatRouteImport } from './routes/api.byok-chat'
@@ -714,6 +715,12 @@ const ApiBedrockConverseIncompleteStreamRoute =
   ApiBedrockConverseIncompleteStreamRouteImport.update({
     id: '/api/bedrock-converse-incomplete-stream',
     path: '/api/bedrock-converse-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiBedrockConverseStructuredOverflowRoute =
+  ApiBedrockConverseStructuredOverflowRouteImport.update({
+    id: '/api/bedrock-converse-structured-overflow',
+    path: '/api/bedrock-converse-structured-overflow',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiBedrockConverseTruncatedToolCallRoute =
@@ -1875,6 +1882,7 @@ export interface FileRoutesByFullPath {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2160,6 +2168,7 @@ export interface FileRoutesByTo {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2446,6 +2455,7 @@ export interface FileRoutesById {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2733,6 +2743,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3018,6 +3029,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3303,6 +3315,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3589,6 +3602,7 @@ export interface RootRouteChildren {
   ApiBedrockConverseCacheRoute: typeof ApiBedrockConverseCacheRoute
   ApiBedrockConverseErrorRoute: typeof ApiBedrockConverseErrorRoute
   ApiBedrockConverseIncompleteStreamRoute: typeof ApiBedrockConverseIncompleteStreamRoute
+  ApiBedrockConverseStructuredOverflowRoute: typeof ApiBedrockConverseStructuredOverflowRoute
   ApiBedrockConverseTruncatedToolCallRoute: typeof ApiBedrockConverseTruncatedToolCallRoute
   ApiBedrockRerankRoute: typeof ApiBedrockRerankRoute
   ApiByokChatRoute: typeof ApiByokChatRoute
@@ -4356,6 +4370,13 @@ declare module '@tanstack/react-router' {
       path: '/api/bedrock-converse-incomplete-stream'
       fullPath: '/api/bedrock-converse-incomplete-stream'
       preLoaderRoute: typeof ApiBedrockConverseIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bedrock-converse-structured-overflow': {
+      id: '/api/bedrock-converse-structured-overflow'
+      path: '/api/bedrock-converse-structured-overflow'
+      fullPath: '/api/bedrock-converse-structured-overflow'
+      preLoaderRoute: typeof ApiBedrockConverseStructuredOverflowRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/bedrock-converse-truncated-tool-call': {
@@ -5919,6 +5940,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBedrockConverseErrorRoute: ApiBedrockConverseErrorRoute,
   ApiBedrockConverseIncompleteStreamRoute:
     ApiBedrockConverseIncompleteStreamRoute,
+  ApiBedrockConverseStructuredOverflowRoute:
+    ApiBedrockConverseStructuredOverflowRoute,
   ApiBedrockConverseTruncatedToolCallRoute:
     ApiBedrockConverseTruncatedToolCallRoute,
   ApiBedrockRerankRoute: ApiBedrockRerankRoute,
