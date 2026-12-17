@@ -185,9 +185,8 @@ const MISSING_DONE_MESSAGE =
   'Did not receive done or success response in stream.'
 
 /**
- * Reads `stream` until it ends. A body that ends before `done: true` makes
- * `ollama` throw, so that case ends the loop like any early end, and
- * `processOllamaStreamChunks` reports it. Other errors are rethrown.
+ * Reads `stream` to its end. A body cut before `done: true` also just ends it;
+ * other errors are rethrown.
  */
 async function* untilDone<T>(stream: AsyncIterable<T>): AsyncIterable<T> {
   try {
@@ -657,9 +656,8 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       }
     }
 
-    // The stream ended before a chunk with `done: true`, for example when the
-    // connection to Ollama closed early, so the answer is cut off. Close the
-    // open reasoning and text, then chatStream reports it as RUN_ERROR.
+    // Cut off before `done: true`: close open reasoning and text;
+    // chatStream then reports RUN_ERROR.
     if (!hasSeenDone && !options.request?.signal?.aborted) {
       if (reasoningMessageId && !hasClosedReasoning) {
         hasClosedReasoning = true
