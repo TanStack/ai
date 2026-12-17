@@ -374,6 +374,8 @@ test.describe('Gemini computer use', () => {
     const computer = createComputerUse({
       driver: localComputer({
         robot,
+        // The same tools on every OS. macOS and Windows add accessibility.
+        accessibility: false,
         browser: playwrightAdapter({
           browser: {
             async newContext(options) {
@@ -1598,7 +1600,8 @@ test.describe('computer use with localComputer', () => {
   test('localComputer clicks on the screen and sends a display-size screenshot', async () => {
     const { robot, calls } = fakeRobot()
     const computerUse = createComputerUse({
-      driver: localComputer({ robot }),
+      // The same tools on every OS. macOS and Windows add accessibility.
+      driver: localComputer({ robot, accessibility: false }),
       screenshotDelay: 0,
     })
     const model = mockModel([

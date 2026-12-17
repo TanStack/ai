@@ -282,10 +282,7 @@ import { createComputerUse } from '@tanstack/ai-computer-use'
 import { geminiText } from '@tanstack/ai-gemini'
 
 const computer = createComputerUse({
-  driver: localComputer({
-    accessibility: true,
-    browser: playwrightAdapter(),
-  }),
+  driver: localComputer({ browser: playwrightAdapter() }),
 })
 
 export function run(task: string, threadId: string) {

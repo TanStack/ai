@@ -152,7 +152,7 @@ it.each(['win32', 'darwin'] as const)(
     vi.mocked(listWindowsApplications)
       .mockResolvedValueOnce([{ ...windows, frontmost: false }, windows])
       .mockResolvedValue([windows, windows])
-    const { openControls } = localComputer({ robot, accessibility: true })
+    const { openControls } = localComputer({ robot })
     const session = openControls?.()
     await session?.observe()
     await session?.observe()
@@ -161,29 +161,31 @@ it.each(['win32', 'darwin'] as const)(
     if (platform === 'darwin') {
       expect(macControls).toHaveBeenCalledExactlyOnceWith({
         pid: 1,
-        readText: false,
+        readText: true,
       })
       expect(listWindowsApplications).not.toHaveBeenCalled()
     } else {
       expect(windowsControls).toHaveBeenCalledExactlyOnceWith({
         pid: 2,
         hwnd: 4,
-        readText: false,
+        readText: true,
       })
       expect(listMacApplications).not.toHaveBeenCalled()
     }
   },
 )
 
-it('keeps automatic controls opt-in and honors explicit scopes', () => {
+it('turns automatic controls on by default and honors opt-outs', () => {
   vi.stubGlobal(
     'process',
     Object.create(process, { platform: { value: 'darwin' } }),
   )
-  expect(localComputer({ robot }).openControls).toBeUndefined()
+  expect(localComputer({ robot }).openControls).toBeDefined()
   expect(
-    localComputer({ robot, accessibility: true, controls: { windows } })
-      .openControls,
+    localComputer({ robot, accessibility: false }).openControls,
+  ).toBeUndefined()
+  expect(
+    localComputer({ robot, controls: { windows } }).openControls,
   ).toBeUndefined()
   vi.stubGlobal(
     'process',
@@ -192,4 +194,17 @@ it('keeps automatic controls opt-in and honors explicit scopes', () => {
   expect(
     localComputer({ robot, accessibility: true }).openControls,
   ).toBeUndefined()
+})
+
+it('falls back to no controls when the native helper fails', async () => {
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'darwin' } }),
+  )
+  vi.mocked(listMacApplications).mockRejectedValueOnce(
+    new Error('swiftc not found'),
+  )
+  const session = localComputer({ robot }).openControls?.()
+  await expect(session?.observe()).resolves.toBeUndefined()
+  expect(macControls).not.toHaveBeenCalled()
 })

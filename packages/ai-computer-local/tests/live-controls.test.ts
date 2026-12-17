@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { liveControls } from '../src/live-controls'
+import { liveControls, stableFrame } from '../src/live-controls'
 import type { ComputerControl } from '@tanstack/ai-computer-use'
 
 it('polls while idle and leaves an outstanding observation alone until released', async () => {
@@ -33,4 +33,21 @@ it('polls while idle and leaves an outstanding observation alone until released'
     watch.close()
     vi.useRealTimers()
   }
+})
+
+it('waits for two matching stream frames before it returns one', async () => {
+  const frames = [[1], [2], [3], [3]].map((f) => new Uint8Array(f))
+  const capture = vi.fn(async () => frames.shift()!)
+  expect(await stableFrame(capture)).toEqual(new Uint8Array([3]))
+  expect(capture).toHaveBeenCalledTimes(4)
+})
+
+it('returns the latest frame when the screen keeps moving', async () => {
+  let n = 0
+  const frame = await stableFrame(
+    async () => new Uint8Array([++n]),
+    undefined,
+    30,
+  )
+  expect(frame).toEqual(new Uint8Array([n]))
 })

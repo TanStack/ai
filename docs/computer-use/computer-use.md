@@ -16,7 +16,7 @@ Use `createComputerUse` to run a task in a browser or a desktop app. Choose how 
 
 - **You know the steps.** [Name the controls](./drivers#use-named-browser-controls) and pass `steps` to `computer.runPlan()`.
 - **You want a model to plan.** Give a [streaming text adapter](./action-resolver#choose-a-planner) the task and the controls it can use. Your app checks each action.
-- **You need the model to explore.** Give `chat()` a browser and a model with a native computer tool. It sees screenshots and chooses where to click or type. For desktop and browser commands, [build TanDive](../tutorials/tandive).
+- **You need the model to explore.** Give `chat()` a browser and a model with a native computer tool. It sees screenshots and chooses where to click or type. To use your own desktop from a chat, [build TanDive](../tutorials/tandive).
 
 This guide sets up the third option. Each chat thread gets its own browser page. For the full React app, follow the [Computer Use tutorial](../tutorials/computer-use).
 

@@ -103,3 +103,26 @@ export function liveControls(open: () => ControlSession) {
     },
   }
 }
+
+/**
+ * A stream frame can show an animation half done, such as a pressed button.
+ * Return the first frame that matches the one before it. The one-shot
+ * capture is slower, so it already lands after most animations.
+ *
+ * ponytail: byte compare, max 1 s. A caret or a video keeps the frames
+ * moving, and then the latest frame goes to the model.
+ */
+export async function stableFrame(
+  capture: (signal?: AbortSignal) => Promise<Uint8Array>,
+  signal?: AbortSignal,
+  maxMs = 1000,
+) {
+  const end = performance.now() + maxMs
+  let frame = await capture(signal)
+  while (performance.now() < end) {
+    const next = await capture(signal)
+    if (Buffer.from(next).equals(Buffer.from(frame))) return next
+    frame = next
+  }
+  return frame
+}

@@ -179,8 +179,8 @@ export async function executePrediction(
   async function perform(step: Step, controls: Controls) {
     const [kind, name, arg] = step
     if (kind === 'tab' || kind === 'app') {
+      // A switch moves focus but edits nothing, so a failed one is not pending.
       if (!open || !session.switchTo) return
-      pending = true
       if (
         !(await session.switchTo(
           kind === 'tab' ? { tab: name } : { app: name },
@@ -342,6 +342,12 @@ export async function executePrediction(
       controls = await observe()
       if (!controls?.length) break
     }
+    // Nothing was edited, so the screen tools can take the task from here.
+    if (
+      !pending &&
+      !completed.some(([kind]) => kind === 'fill' || kind === 'choose')
+    )
+      return
     return (
       'Stopped after ' +
       completed.length +

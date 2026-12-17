@@ -623,11 +623,26 @@ it('checks the entire grouped output before the first edit', async () => {
     { text: '[["fill","Subject","Hello"],["press","Send"]]' },
   ])
   fallback.setResponses([{ text: '["stop"]' }])
+  const adapter = Object.assign(fakeText(), { name: 'openai' })
+  adapter.setResponses([{ text: 'Screen tools took over.' }])
+  const { text } = await computer.run({ task: 'Draft a greeting', adapter })
+  expect(text).toBe('Screen tools took over.')
+  expect(session.perform).not.toHaveBeenCalled()
+  await computer.close()
+})
+
+it('hands a failed app switch to the screen tools instead of stopping', async () => {
+  const { computer, planner, fallback, session, switchTo } = draftDesktop()
+  switchTo.mockResolvedValue(false)
+  planner.setResponses([{ text: '["app","Calculator"]\n["done"]' }])
+  fallback.setResponses([{ text: '["app","Calculator"]\n["done"]' }])
+  const adapter = Object.assign(fakeText(), { name: 'openai' })
+  adapter.setResponses([{ text: 'Opened Calculator with the screen tools.' }])
   const { text } = await computer.run({
-    task: 'Draft a greeting',
-    adapter: planner,
+    task: 'Open Calculator and calculate 128 times 37',
+    adapter,
   })
-  expect(text).toContain('Stopped after 0')
+  expect(text).toBe('Opened Calculator with the screen tools.')
   expect(session.perform).not.toHaveBeenCalled()
   await computer.close()
 })
@@ -762,7 +777,9 @@ it('never gives a restricted prediction access to screen tools or a standard ove
     { text: '["tools"]' },
     { text: '["fill","Subject","Hello"]' },
   ])
-  expect((await computer.run(run)).text).toContain('Stopped')
+  expect((await computer.run(run)).text).toBe(
+    'No authorized controls available.',
+  )
   expect((await computer.run(run)).text).toContain('denied')
   expect(session.perform).not.toHaveBeenCalled()
   await computer.close()

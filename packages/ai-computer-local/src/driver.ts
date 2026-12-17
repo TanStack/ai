@@ -6,7 +6,7 @@ import {
   listMacApplications,
   macControls,
 } from './mac-control'
-import { liveControls } from './live-controls'
+import { liveControls, stableFrame } from './live-controls'
 import { toPng } from './png'
 import { listWindowsApplications, windowsControls } from './windows-control'
 import type { MacApplication } from './mac-control'
@@ -48,9 +48,18 @@ export interface PlatformControls {
 
 /** Options for {@link localComputer}. */
 export interface LocalComputerOptions {
-  /** Use the foreground Mac or Windows window. Explicit controls take precedence. */
+  /**
+   * Read the buttons, fields and text of the foreground Mac or Windows
+   * window, so a planner can act without a screenshot. On by default.
+   * `{ readText: false }` skips static text. `false` turns it off. Explicit
+   * controls take precedence.
+   */
   accessibility?: boolean | { readText?: boolean }
-  /** Keep controls and Mac frames warm during a task. Call close() when done. */
+  /**
+   * Keep controls and Mac frames warm while the model works. On by default.
+   * Both stop after 10 seconds without a screenshot or a control read, and
+   * start again on the next one. `close()` stops them at once.
+   */
   realtime?: boolean
   /** Authorize a full native menu path before invoking it. */
   allowMenu?: (path: ReadonlyArray<string>) => boolean
@@ -68,6 +77,9 @@ export interface LocalComputerOptions {
   /** The robot that moves the mouse and presses the keys. The default is `@jitsi/robotjs`. */
   robot?: RobotLike
 }
+
+/** Stop the warm stream and control checks after this long without use. */
+const IDLE_MS = 10_000
 
 /** The largest default display. Bigger screenshots cost more tokens, and the providers scale them down anyway. */
 const MAX_DISPLAY = { width: 1280, height: 800 }
@@ -182,10 +194,22 @@ function foreground<T extends { frontmost: boolean }>(apps: ReadonlyArray<T>) {
   return active.length === 1 ? active[0] : undefined
 }
 
-function automaticControls({ accessibility, controls }: LocalComputerOptions) {
-  if (!accessibility || controls) return
-  const readText =
-    typeof accessibility === 'object' && accessibility.readText === true
+// A missing helper (for example, no Swift compiler) means no controls. The
+// task then uses screenshots instead of failing.
+function optional<App>(list: (signal?: AbortSignal) => Promise<Array<App>>) {
+  return (signal?: AbortSignal): Promise<Array<App>> =>
+    list(signal).catch((error: unknown) => {
+      if (signal?.aborted) throw error
+      return []
+    })
+}
+
+function automaticControls({
+  accessibility = true,
+  controls,
+}: LocalComputerOptions) {
+  if (accessibility === false || controls) return
+  const readText = accessibility === true || accessibility.readText !== false
   if (process.platform === 'darwin') {
     return () =>
       lazyControls(
@@ -193,7 +217,7 @@ function automaticControls({ accessibility, controls }: LocalComputerOptions) {
           const app = foreground(apps)
           return app && { pid: app.pid, readText }
         },
-        listMacApplications,
+        optional<MacApplication>(listMacApplications),
         macControls,
       )
   }
@@ -204,7 +228,7 @@ function automaticControls({ accessibility, controls }: LocalComputerOptions) {
           const app = foreground(apps)
           return app && { pid: app.pid, hwnd: app.hwnd, readText }
         },
-        listWindowsApplications,
+        optional<WindowsApplication>(listWindowsApplications),
         windowsControls,
       )
   }
@@ -254,23 +278,41 @@ function loadRobot() {
  */
 export function localComputer(options: LocalComputerOptions = {}) {
   const robot: RobotLike = options.robot ?? loadRobot()
-  // Only the opt-in accessibility driver already requires the Swift helper.
+  // The accessibility driver already requires the Swift helper.
   const useScreenCaptureKit =
     process.platform === 'darwin' &&
-    options.accessibility &&
+    options.accessibility !== false &&
     !options.robot &&
     Number.parseInt(release(), 10) >= 23
   const screen = robot.getScreenSize()
   const display = options.display ?? fitDisplay(screen)
   const controls = selectControls(options.controls)
   const automatic = automaticControls(options)
-  const live =
-    options.realtime && automatic ? liveControls(automatic) : undefined
+  const realtime = options.realtime !== false
+  const live = realtime && automatic ? liveControls(automatic) : undefined
   const frames =
-    options.realtime && useScreenCaptureKit
+    realtime && useScreenCaptureKit
       ? macFrames(display.width, display.height)
       : undefined
-  const openControls = live?.open ?? automatic
+  // An idle stream keeps the macOS recording indicator on. Stop it with the
+  // control checks when nobody has looked at the screen for a while.
+  let idle: ReturnType<typeof setTimeout> | undefined
+  const stopWarm = () => {
+    clearTimeout(idle)
+    live?.close()
+    frames?.close()
+  }
+  const keepWarm = () => {
+    clearTimeout(idle)
+    idle = setTimeout(stopWarm, IDLE_MS)
+    idle.unref?.()
+  }
+  const openControls = live
+    ? () => {
+        keepWarm()
+        return live.open()
+      }
+    : automatic
   const allowMenu = options.allowMenu
 
   /** Scale a point or a size from the display to the screen. */
@@ -288,23 +330,31 @@ export function localComputer(options: LocalComputerOptions = {}) {
     environment: currentEnvironment(),
     ...(controls && { controls }),
     ...(openControls && { openControls }),
-    ...(live && { warmup: live.start }),
+    ...(live && {
+      warmup() {
+        keepWarm()
+        live.start()
+      },
+    }),
     ...(frames && { stopCapture: frames.close }),
     ...(options.browser && { browser: options.browser }),
     ...(live && allowMenu && { allowMenu }),
-    ...(options.realtime && {
+    ...((live || frames) && {
       async close() {
-        live?.close()
-        frames?.close()
+        stopWarm()
       },
     }),
     async screenshot({ signal }: { signal?: AbortSignal } = {}) {
       signal?.throwIfAborted()
+      const capture = () =>
+        toPng(robot.screen.capture(), display.width, display.height)
+      if (live || frames) keepWarm()
       live?.start()
-      if (frames) return frames.capture(signal)
+      if (frames)
+        return stableFrame((s) => frames.capture(s), signal).catch(capture)
       return useScreenCaptureKit
-        ? captureMacScreen(display.width, display.height)
-        : toPng(robot.screen.capture(), display.width, display.height)
+        ? captureMacScreen(display.width, display.height).catch(capture)
+        : capture()
     },
     async click(x, y, { button, count }) {
       const name = toRobotButton(button)
@@ -383,9 +433,13 @@ export function localComputer(options: LocalComputerOptions = {}) {
       const y = Math.min(Math.max(start.y, 0), screen.height - 1)
       const width = Math.max(1, Math.min(end.x, screen.width) - x)
       const height = Math.max(1, Math.min(end.y, screen.height) - y)
-      if (useScreenCaptureKit) return captureMacScreen(width, height, { x, y })
-      const bitmap = robot.screen.capture(x, y, width, height)
-      return toPng(bitmap, bitmap.width, bitmap.height)
+      const capture = () => {
+        const bitmap = robot.screen.capture(x, y, width, height)
+        return toPng(bitmap, bitmap.width, bitmap.height)
+      }
+      return useScreenCaptureKit
+        ? captureMacScreen(width, height, { x, y }).catch(capture)
+        : capture()
     },
   } satisfies ComputerDriver
 }

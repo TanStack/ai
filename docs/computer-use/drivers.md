@@ -336,14 +336,18 @@ const computerUse = createComputerUse({
 
 ### Keep the desktop ready during a task
 
-Set `realtime: true` with `accessibility: true` for macOS or Windows. Call `driver.warmup?.()` to start checking foreground controls every 300 ms. If you skip this call, the first screenshot starts the checks. Checks pause while a plan owns the window. On macOS 14 or later, ScreenCaptureKit keeps the latest frame in memory. A screenshot request reads the frame from that stream. Zoom still captures a region at full resolution.
+On macOS and Windows, `localComputer()` keeps the desktop ready while the model works. The first screenshot or control read starts it:
+
+- The driver checks the foreground controls every 300 ms. Checks pause while a plan owns the window.
+- On macOS 14 or later, ScreenCaptureKit streams the screen. A screenshot waits until two frames match, so the model does not see an animation half done. Zoom still captures a region at full resolution.
+- After 10 seconds without a screenshot or a control read, both stop. macOS shows its recording indicator while the stream runs.
+
+Call `driver.warmup?.()` to start before the first request. Set `realtime: false` to capture each screenshot on demand.
 
 ```ts
 import { localComputer } from '@tanstack/ai-computer-local'
 
 const driver = localComputer({
-  accessibility: true,
-  realtime: true,
   allowMenu: (path) =>
     path.length === 2 && path[0] === 'File' && path[1] === 'Page Setup',
 })
@@ -357,11 +361,11 @@ try {
 
 Pass this driver to `createComputerUse` to give the model the `select_menu` tool. It follows a path of 2 to 8 labels. The host must return `true` for that path. If a label is missing or ambiguous, check the screen before you retry. This permission only limits the menu tool. The model can still use the mouse and keyboard.
 
-For multiple commands, call `driver.stopCapture?.()` after each one to stop the Mac screen stream. Foreground control checks continue between commands. Call `driver.close?.()` when the session ends. The caller owns a shared driver. Closing the computer session alone leaves that driver open.
+Call `driver.close?.()` to stop the stream and the checks at once. The caller owns a shared driver. Closing the computer session alone leaves that driver open.
 
 ### Local driver settings
 
-- `accessibility: true` lets the model use controls in the foreground window on macOS and Windows.
+- `accessibility` is on by default. The model can use controls and read text in the foreground window on macOS and Windows. Set `{ readText: false }` to skip static text and field values, or `false` to use only screenshots.
 - `browser` accepts a [separate browser](#run-desktop-and-browser-tasks) for web tasks.
 - `controls` takes a session or [targets for both platforms](#choose-controls-for-macos-and-windows).
 - `display`: the size of the screenshots that the model sees. The driver scales each screenshot down to this size, and scales each click up to the screen. The default is your screen size, scaled down to fit in 1280 x 800. Keep the aspect ratio of your screen.
@@ -376,7 +380,7 @@ Your computer is one machine:
 
 ### Run desktop and browser tasks
 
-Use `computer.run()` to give a model one task. For both targets, install the [Playwright packages and Chromium](#playwright) alongside the local driver. Install `@tanstack/ai-openai` and set `OPENAI_API_KEY`. For an interactive prompt, follow [TanDive](../tutorials/tandive).
+Use `computer.run()` to give a model one task. For both targets, install the [Playwright packages and Chromium](#playwright) alongside the local driver. Install `@tanstack/ai-openai` and set `OPENAI_API_KEY`. To use your desktop from a chat, follow [TanDive](../tutorials/tandive).
 
 ```ts
 import { openaiText } from '@tanstack/ai-openai'
@@ -388,10 +392,7 @@ export async function inspect() {
   const adapter = openaiText('gpt-6-luna')
   const fallbackAdapter = openaiText('gpt-6.3-astra')
   const computer = createComputerUse({
-    driver: localComputer({
-      accessibility: true,
-      browser: playwrightAdapter(),
-    }),
+    driver: localComputer({ browser: playwrightAdapter() }),
   })
 
   try {
@@ -434,7 +435,6 @@ import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
 export function createAgent(planner: AnyTextAdapter, fallback: AnyTextAdapter) {
   return createComputerUse({
     driver: localComputer({
-      accessibility: { readText: true },
       browser: playwrightAdapter({ controls: { Title: 'textbox' } }),
     }),
     execution: { strategy: 'predictive', planner, fallback },
@@ -459,10 +459,7 @@ import { createComputerUse } from '@tanstack/ai-computer-use'
 import { openaiText } from '@tanstack/ai-openai'
 
 const computer = createComputerUse({
-  driver: localComputer({
-    accessibility: true,
-    browser: playwrightAdapter(),
-  }),
+  driver: localComputer({ browser: playwrightAdapter() }),
 })
 
 export function run(task: string, threadId: string) {
@@ -488,14 +485,14 @@ Reuse the computer across requests. Call `await computer.close(threadId)` when t
 
 ### Use the foreground window
 
-With `accessibility: true`, `computer.run()` reads the front window on macOS and Windows before the first model request. On macOS, a focused web dialog limits the scan to that dialog.
+By default, `computer.run()` reads the front window on macOS and Windows before the first model request. On macOS, a focused web dialog limits the scan to that dialog.
 
 To start with an image, pass `initialObservation: 'screenshot'` to `run`. To skip the initial read, pass `initialObservation: false`. A custom `actionResolver` takes precedence. The restricted planner keeps its own permission checks.
 
 In `chat()`, the model can call `accessibility` to observe the front window. Each action returns fresh controls. A new observation can follow a switch to another window. Old control IDs expire.
 
-- The model sees control names, roles and available actions. Names and screenshots can contain private information. The tool omits field values.
-- Set `accessibility: { readText: true }` only in trusted windows. The model can see static text and which fields are empty. The driver uses field values for local [step checks](./action-resolver#stream-a-plan-to-native-controls).
+- The model sees control names, roles, available actions, static text and which fields are empty. Names, text and screenshots can contain private information.
+- For a window you do not trust, set `accessibility: { readText: false }`. The model then sees no static text or field state. The driver needs field values for local [step checks](./action-resolver#stream-a-plan-to-native-controls).
 - The `fill_fields` action accepts up to eight distinct empty fields from one observation. The driver checks each edit. If the form changes unexpectedly, check for partial edits before you retry.
 - If no controls are available, the model can use screenshots and input. On Linux, only the desktop tools are available. A plan returns `unavailable`.
 - To restrict the model to approved steps, use [a planner with permissions](./action-resolver#give-chat-a-restricted-task). This mode exposes only `computer_plan`.
@@ -674,7 +671,7 @@ The helpers keep the tree local. A computer tool call still returns a screenshot
 
 ### Read controls in one Mac window
 
-On macOS 14 and later, `localComputer({ accessibility: true })` uses ScreenCaptureKit for screenshots and zoom. The first capture compiles the same Swift helper as the accessibility controls. A custom `robot` still supplies its own screenshots.
+On macOS 14 and later, `localComputer()` uses ScreenCaptureKit for screenshots and zoom. The first capture compiles the same Swift helper as the accessibility controls. If the helper cannot compile, the driver uses robotjs screenshots and no controls. A custom `robot` still supplies its own screenshots.
 
 Use `macControls({ pid })` to list controls in the focused window of the foreground app. The first observation pins the session to that window. Each session reuses one Swift process.
 

@@ -129,7 +129,7 @@ import { localComputer } from '@tanstack/ai-computer-local'
 import { createComputerUse } from '@tanstack/ai-computer-use'
 
 export async function draftSubject(planner: AnyTextAdapter, fallback: AnyTextAdapter) {
-  const driver = localComputer({ accessibility: { readText: true } })
+  const driver = localComputer()
   const computer = createComputerUse({
     driver,
     execution: {
@@ -171,7 +171,7 @@ import type { ControlPlanner } from '@tanstack/ai-computer-use'
 
 export async function enableWrap(planner?: ControlPlanner) {
   const computer = createComputerUse({
-    driver: localComputer({ accessibility: true }),
+    driver: localComputer(),
   })
   try {
     return await computer.runPlan({
@@ -191,7 +191,7 @@ Each step needs a unique accessible name. Add `role` to require an exact role to
 | --- | --- |
 | `focus` | The same control gets focus. |
 | `select` | The control has a boolean state and ends in the requested state. |
-| `fill` | The field starts empty and ends with the requested text. Set `from` to replace a known value. Native fields need `readText: true`. |
+| `fill` | The field starts empty and ends with the requested text. Set `from` to replace a known value. Native fields need `readText`, which `localComputer()` turns on by default. |
 | `press`, `confirm`, `insert` | Supply `verify(step, before, after)` on that step. Check the effect in the app, such as a saved draft. |
 
 The runner checks earlier fills and selections before the next action and at the end. Use these steps for forms that keep their fields visible. If a save changes screens, [supply your own plan](#supply-your-own-plan) and check the destination.
