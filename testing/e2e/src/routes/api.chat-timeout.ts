@@ -16,6 +16,7 @@ export const Route = createFileRoute('/api/chat-timeout')({
             | 'non-streaming'
             | 'mcp-stalled'
             | 'mcp-close-stalled'
+            | 'finish-error-overrun'
           timeout?: number
           aimockPort?: number
           testId?: string
@@ -24,7 +25,13 @@ export const Route = createFileRoute('/api/chat-timeout')({
         const mode = body.mode ?? 'stream'
         const timeout = body.timeout ?? 300
         const messages: Array<ModelMessage> = [
-          { role: 'user', content: '[abort-test] tell me a long story' },
+          {
+            role: 'user',
+            content:
+              mode === 'finish-error-overrun'
+                ? '[chat] recommend a guitar'
+                : '[abort-test] tell me a long story',
+          },
         ]
         const { adapter } = createTextAdapter(
           provider,
@@ -56,8 +63,14 @@ export const Route = createFileRoute('/api/chat-timeout')({
             onError: () => {
               errorCount++
             },
-            onFinish: () => {
+            onFinish: async () => {
               finishCount++
+              if (mode === 'finish-error-overrun') {
+                await new Promise((resolve) =>
+                  setTimeout(resolve, timeout + 80),
+                )
+                throw new Error('onFinish failed after deadline')
+              }
             },
           },
         ]
@@ -66,7 +79,8 @@ export const Route = createFileRoute('/api/chat-timeout')({
           if (
             mode === 'non-streaming' ||
             mode === 'mcp-stalled' ||
-            mode === 'mcp-close-stalled'
+            mode === 'mcp-close-stalled' ||
+            mode === 'finish-error-overrun'
           ) {
             await chat({
               adapter,

@@ -1317,4 +1317,228 @@ describe('chat() timeout option', () => {
     await assertion
     expect(seenSignal?.aborted).toBe(true)
   })
+
+  it('propagates failing onFinish errors on both Promise modes even when timeout or caller abort fires during onFinish', async () => {
+    vi.useFakeTimers()
+    const PersonSchema = z.object({ name: z.string() })
+
+    // 1. Structured output Promise: timeout expires during failing onFinish -> propagates finish error, not TimeoutError
+    const finishErr1 = new Error('finish boom timeout')
+    const { adapter: structAdapter1 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('ok'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+      structuredOutput: async () => ({
+        data: { name: 'Ada' },
+        rawText: '{"name":"Ada"}',
+      }),
+    })
+    const structTimeoutRun = chat({
+      threadId: 'thread-fail-finish-struct-timeout',
+      adapter: structAdapter1,
+      messages: [{ role: 'user', content: 'hi' }],
+      outputSchema: PersonSchema,
+      timeout: 30,
+      middleware: [
+        {
+          name: 'failing-finish',
+          onFinish: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 60))
+            throw finishErr1
+          },
+        },
+      ],
+    })
+    const assert1 = expect(structTimeoutRun).rejects.toBe(finishErr1)
+    await vi.advanceTimersByTimeAsync(70)
+    await assert1
+
+    // 2. Structured output Promise: caller aborts during failing onFinish -> propagates finish error (not swallowed)
+    const finishErr2 = new Error('finish boom caller')
+    const controller2 = new AbortController()
+    const { adapter: structAdapter2 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('ok'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+      structuredOutput: async () => ({
+        data: { name: 'Grace' },
+        rawText: '{"name":"Grace"}',
+      }),
+    })
+    const structCallerRun = chat({
+      threadId: 'thread-fail-finish-struct-caller',
+      adapter: structAdapter2,
+      messages: [{ role: 'user', content: 'hi' }],
+      outputSchema: PersonSchema,
+      abortController: controller2,
+      timeout: 60_000,
+      middleware: [
+        {
+          name: 'failing-finish',
+          onFinish: async () => {
+            controller2.abort(new Error('late caller abort'))
+            await Promise.resolve()
+            throw finishErr2
+          },
+        },
+      ],
+    })
+    await expect(structCallerRun).rejects.toBe(finishErr2)
+
+    // 3. Non-streaming text: timeout expires during failing onFinish -> propagates finish error, not TimeoutError
+    const finishErr3 = new Error('text finish boom timeout')
+    const { adapter: textAdapter1 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('hello'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const textTimeoutRun = chat({
+      threadId: 'thread-fail-finish-text-timeout',
+      adapter: textAdapter1,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      timeout: 30,
+      middleware: [
+        {
+          name: 'failing-finish',
+          onFinish: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 60))
+            throw finishErr3
+          },
+        },
+      ],
+    })
+    const assert3 = expect(textTimeoutRun).rejects.toBe(finishErr3)
+    await vi.advanceTimersByTimeAsync(70)
+    await assert3
+
+    // 4. Non-streaming text: caller aborts during failing onFinish -> propagates finish error (not swallowed)
+    const finishErr4 = new Error('text finish boom caller')
+    const controller4 = new AbortController()
+    const { adapter: textAdapter2 } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('hello'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const textCallerRun = chat({
+      threadId: 'thread-fail-finish-text-caller',
+      adapter: textAdapter2,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      abortController: controller4,
+      timeout: 60_000,
+      middleware: [
+        {
+          name: 'failing-finish',
+          onFinish: async () => {
+            controller4.abort(new Error('late caller abort'))
+            await Promise.resolve()
+            throw finishErr4
+          },
+        },
+      ],
+    })
+    await expect(textCallerRun).rejects.toBe(finishErr4)
+  })
+
+  it('closes settled MCP sources promptly and defers a single close for late-acquired discovery, while respecting keep-alive', async () => {
+    vi.useFakeTimers()
+    const { adapter } = createMockAdapter({ iterations: [] })
+
+    // 1. Default connection: 'close' -> already-settled sibling closes promptly;
+    // in-flight lazy source defers its single close() until late acquisition settles.
+    const lateDiscover = deferred<Array<any>>()
+    let fastCloseCalls = 0
+    const fastSource: MCPToolSource = {
+      tools: async () => [],
+      close: async () => {
+        fastCloseCalls++
+      },
+    }
+    let lazyCloseCalls = 0
+    let connected = false
+    const lazySource: MCPToolSource = {
+      tools: async () => {
+        const result = await lateDiscover.promise
+        connected = true
+        return result
+      },
+      close: async () => {
+        lazyCloseCalls++
+        if (connected) connected = false
+      },
+    }
+
+    const run = chat({
+      threadId: 'thread-mcp-late-acquire',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: { clients: [fastSource, lazySource] },
+      timeout: 40,
+    })
+    const assertion = expect(run).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await assertion
+    expect(fastCloseCalls).toBe(1)
+    expect(lazyCloseCalls).toBe(0)
+
+    // Source ignores signal and finishes connecting AFTER timeout disposal
+    lateDiscover.resolve([])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(connected).toBe(false)
+    expect(lazyCloseCalls).toBe(1)
+
+    // 2. connection: 'keep-alive' -> never closes even on late acquisition
+    const lateKeepAlive = deferred<Array<any>>()
+    let keepAliveCloseCalls = 0
+    const keepAliveSource: MCPToolSource = {
+      tools: () => lateKeepAlive.promise,
+      close: async () => {
+        keepAliveCloseCalls++
+      },
+    }
+    const kaRun = chat({
+      threadId: 'thread-mcp-late-keepalive',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+      mcp: { clients: [keepAliveSource], connection: 'keep-alive' },
+      timeout: 40,
+    })
+    const kaAssert = expect(kaRun).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await vi.advanceTimersByTimeAsync(40)
+    await kaAssert
+    lateKeepAlive.resolve([])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(keepAliveCloseCalls).toBe(0)
+  })
 })

@@ -174,8 +174,8 @@ try {
 - A timeout rejects with a `TimeoutError`, even when an adapter ignores the signal.
 - Middleware gets `onAbort` once with `timedOut: true`. When a deadline expires on an active run, durable sandbox and persistence middleware end the run. Already-interrupted runs keep their workspace and pending continuation.
 - The timer clears when the run settles.
-- If the deadline expires during a successful `onFinish` hook, `chat()` returns the result.
-- Custom tools, middleware hooks, or deferred side effects that ignore `abortSignal` can delay settlement until they return.
+- If the deadline expires during a successful `onFinish` hook, `chat()` returns the result. If `onFinish` throws, `chat()` throws that error.
+- Custom tools, middleware hooks, or deferred side effects that ignore `abortSignal` can delay settlement until they return. A managed MCP source that ignores cancellation can delay its own `close()` until discovery settles.
 
 ## Where to go next
 

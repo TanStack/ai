@@ -188,6 +188,7 @@ export class MCPManager {
     error: unknown,
     source: MCPToolSource,
   ) => void | Promise<void>
+  readonly #inFlightDiscovery = new Map<MCPToolSource, Promise<unknown>>()
   #disposePromise?: Promise<void>
 
   private constructor(options: ChatMCPOptions | undefined) {
@@ -216,13 +217,22 @@ export class MCPManager {
     const requestMeta = this.#requestMeta
     try {
       const settled = await Promise.allSettled(
-        this.#sources.map((s) =>
-          s.tools({
-            lazy: this.#lazyTools,
-            ...(signal && { signal }),
-            ...(requestMeta && { requestMeta }),
-          }),
-        ),
+        this.#sources.map((s) => {
+          const p = Promise.resolve().then(() =>
+            s.tools({
+              lazy: this.#lazyTools,
+              ...(signal && { signal }),
+              ...(requestMeta && { requestMeta }),
+            }),
+          )
+          this.#inFlightDiscovery.set(s, p)
+          const tracked = p.finally(() => {
+            if (this.#inFlightDiscovery.get(s) === p) {
+              this.#inFlightDiscovery.delete(s)
+            }
+          })
+          return tracked
+        }),
       )
       const tools: Array<AnyServerTool> = []
       const zipped = this.#sources.map(
@@ -389,9 +399,20 @@ export class MCPManager {
       return Promise.resolve()
     }
     // Coalesce concurrent/repeated dispose() calls so each source closes once.
-    // Wrap so a sync throw from close() becomes a rejection allSettled swallows.
+    // Already-settled sources close promptly; sources still in flight inside
+    // discover() defer their single close() until their own discovery settles
+    // (disposeMcp bounds or detaches waiting on cancellation).
     this.#disposePromise ??= Promise.allSettled(
-      this.#sources.map((s) => Promise.resolve().then(() => s.close())),
+      this.#sources.map((s) => {
+        const inFlight = this.#inFlightDiscovery.get(s)
+        if (inFlight) {
+          return inFlight.then(
+            () => s.close(),
+            () => s.close(),
+          )
+        }
+        return Promise.resolve().then(() => s.close())
+      }),
     ).then(() => undefined)
     return this.#disposePromise
   }

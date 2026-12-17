@@ -161,4 +161,27 @@ test.describe('chat() timeout', () => {
     expect(elapsed).toBeGreaterThanOrEqual(160)
     expect(elapsed).toBeLessThan(5000)
   })
+
+  test('non-streaming chat propagates failing onFinish error instead of TimeoutError', async ({
+    request,
+    aimockPort,
+    testId,
+  }) => {
+    const response = await request.post('/api/chat-timeout', {
+      data: {
+        provider: 'openai',
+        mode: 'finish-error-overrun',
+        timeout: 400,
+        aimockPort,
+        testId,
+      },
+    })
+    const result = (await response.json()) as ChatTimeoutResult
+
+    expect(result.errorName).toBe('Error')
+    expect(result.errorMessage).toBe('onFinish failed after deadline')
+    expect(result.finishCount).toBe(1)
+    expect(result.abortInfos).toHaveLength(0)
+    expect(result.errorCount).toBe(0)
+  })
 })

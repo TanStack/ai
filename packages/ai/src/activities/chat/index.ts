@@ -2098,11 +2098,14 @@ class TextEngine<
           )
         }
       }
-      // Don't rethrow middleware abort errors — the run just stops gracefully.
-      // Timeouts reject with TimeoutError so callers can distinguish them from
-      // caller aborts and retry or fall back; caller aborts on a timeout-raced
-      // stream stop cleanly to preserve durable detach and existing callers.
-      if (error instanceof MiddlewareAbortError) {
+      // Once terminal handling has committed to `onFinish`, propagate any
+      // finish-hook error as-is even if a timeout or caller abort landed during
+      // `onFinish`. Otherwise: don't rethrow middleware abort errors; timeouts
+      // reject with TimeoutError; caller aborts on a timeout-raced stream stop
+      // cleanly to preserve durable detach and existing callers.
+      if (this.finishedNormally) {
+        throw error
+      } else if (error instanceof MiddlewareAbortError) {
         // stop gracefully
       } else if (this.isTimedOut()) {
         throw toAbortError(this.timeoutSignal?.reason)

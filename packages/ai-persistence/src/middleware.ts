@@ -3204,28 +3204,35 @@ export function withPersistence<TStores extends ChatTranscriptStores>(
           ((info.timedOut === true || !detachableRun(ctx)) &&
             state?.interrupted !== true)
         if (terminal) {
-          if (
-            (cancelled || info.timedOut === true) &&
-            wantsInterrupts &&
-            persistence.stores.interrupts
-          ) {
-            // Explicit cancel or active-run timeout ends the run for good:
-            // cancel any pending interrupts owned by this run so later messages
-            // are not blocked. Already-interrupted runs do not enter `terminal`
-            // on timeout, so their pending continuations are preserved.
-            const pending = persistence.stores.interrupts.listPendingByRun
-              ? await persistence.stores.interrupts.listPendingByRun(ctx.runId)
-              : (
-                  await persistence.stores.interrupts.listPending(ctx.threadId)
-                ).filter((record) => record.runId === ctx.runId)
-            for (const record of pending) {
-              await persistence.stores.interrupts.cancel(record.interruptId)
-            }
-          }
           try {
-            await updateStreamingRows(ctx, 'aborted')
+            if (
+              (cancelled || info.timedOut === true) &&
+              wantsInterrupts &&
+              persistence.stores.interrupts
+            ) {
+              // Explicit cancel or active-run timeout ends the run for good:
+              // cancel any pending interrupts owned by this run so later messages
+              // are not blocked. Already-interrupted runs do not enter `terminal`
+              // on timeout, so their pending continuations are preserved.
+              const pending = persistence.stores.interrupts.listPendingByRun
+                ? await persistence.stores.interrupts.listPendingByRun(
+                    ctx.runId,
+                  )
+                : (
+                    await persistence.stores.interrupts.listPending(
+                      ctx.threadId,
+                    )
+                  ).filter((record) => record.runId === ctx.runId)
+              for (const record of pending) {
+                await persistence.stores.interrupts.cancel(record.interruptId)
+              }
+            }
           } finally {
-            await abortRun(runs, ctx.runId, state?.usage)
+            try {
+              await updateStreamingRows(ctx, 'aborted')
+            } finally {
+              await abortRun(runs, ctx.runId, state?.usage)
+            }
           }
         }
       } finally {
