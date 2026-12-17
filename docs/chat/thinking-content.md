@@ -97,6 +97,8 @@ The usual order of events:
 3. `TEXT_MESSAGE_START` starts the visible answer.
 4. `TEXT_MESSAGE_CONTENT` events stream the answer text.
 
+Some models think again in the middle of the answer. With OpenRouter, Vercel AI Gateway and other OpenAI-compatible servers, each new stretch of thinking gets its own `REASONING_START` to `REASONING_END` events and its own thinking part, in the order it arrived.
+
 `useChat` in every framework updates `messages` with both thinking parts and text parts while they arrive.
 
 To see levels and token budgets, read [Reasoning](./reasoning).
