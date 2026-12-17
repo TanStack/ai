@@ -6,6 +6,10 @@ import {
 import { convertSchemaToJsonSchema } from '@tanstack/ai/client'
 import { DefaultChatClientEventEmitter } from './events'
 import {
+  registerStreamingSnapshotScheduler,
+  scheduleStreamingSnapshot,
+} from './devtools-internal'
+import {
   createNoOpChatDevtoolsBridge,
   createNoOpGenerationDevtoolsBridge,
   createNoOpVideoDevtoolsBridge,
@@ -318,9 +322,13 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
   private disposed = false
   private superseded = false
   private registered = false
+  private streamingSnapshotTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(options: AIDevtoolsBridgeOptions<TSnapshot>) {
     this.options = options
+    registerStreamingSnapshotScheduler(this, () => {
+      this.scheduleStreamingSnapshotInternal()
+    })
   }
 
   emitRegistered(): void {
@@ -361,10 +369,26 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     })
   }
 
-  protected clearStreamingSnapshotTimer(): void {}
+  private clearStreamingSnapshotTimer(): void {
+    if (this.streamingSnapshotTimer !== null) {
+      clearTimeout(this.streamingSnapshotTimer)
+      this.streamingSnapshotTimer = null
+    }
+  }
 
-  protected isBridgeInactive(): boolean {
-    return this.disposed || this.superseded
+  private scheduleStreamingSnapshotInternal(): void {
+    if (this.disposed || this.superseded) return
+    if (this.streamingSnapshotTimer !== null) return
+    this.streamingSnapshotTimer = setTimeout(() => {
+      this.streamingSnapshotTimer = null
+      this.emitSnapshot()
+    }, 50)
+  }
+
+  private flushScheduledSnapshot(): void {
+    if (this.streamingSnapshotTimer === null) return
+    this.clearStreamingSnapshotTimer()
+    this.emitSnapshot()
   }
 
   emitToolsRegistered(): void {
@@ -399,6 +423,13 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     status: AIDevtoolsRunStatus,
     options: { error?: string } = {},
   ): void {
+    if (
+      status === 'completed' ||
+      status === 'errored' ||
+      status === 'cancelled'
+    ) {
+      this.flushScheduledSnapshot()
+    }
     if (!this.prepareForEmit()) {
       return
     }
@@ -411,6 +442,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
   }
 
   deactivate(): void {
+    this.clearStreamingSnapshotTimer()
     const activeBridgeByHookId = getActiveBridgeRegistry()
     if (activeBridgeByHookId.get(this.options.hookId) === this) {
       activeBridgeByHookId.delete(this.options.hookId)
@@ -502,24 +534,16 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     }
 
     this.unsubscribers.push(
-      aiEventClient.on(
-        'devtools:request-state',
-        (event) => {
-          this.handleRequestState(event)
-        },
-        { internal: true },
-      ),
+      aiEventClient.on('devtools:request-state', (event) => {
+        this.handleRequestState(event)
+      }),
     )
 
     if (this.options.applyToolFixture) {
       this.unsubscribers.push(
-        aiEventClient.on(
-          'devtools:tool-fixture:apply',
-          (event) => {
-            void this.handleToolFixtureApply(event)
-          },
-          { internal: true },
-        ),
+        aiEventClient.on('devtools:tool-fixture:apply', (event) => {
+          void this.handleToolFixtureApply(event)
+        }),
       )
     }
   }
@@ -686,51 +710,6 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
    */
   recordStreamId(streamId: string): void {
     if (streamId) this.lastStreamId = streamId
-  }
-
-  override emitRunLifecycle(
-    eventType: AIDevtoolsRunEventType,
-    runId: string,
-    status: AIDevtoolsRunStatus,
-    options: { error?: string } = {},
-  ): void {
-    if (
-      status === 'completed' ||
-      status === 'errored' ||
-      status === 'cancelled'
-    ) {
-      this.flushScheduledSnapshot()
-    }
-    super.emitRunLifecycle(eventType, runId, status, options)
-  }
-
-  private streamingSnapshotTimer: ReturnType<typeof setTimeout> | null = null
-
-  protected override clearStreamingSnapshotTimer(): void {
-    if (this.streamingSnapshotTimer !== null) {
-      clearTimeout(this.streamingSnapshotTimer)
-      this.streamingSnapshotTimer = null
-    }
-  }
-
-  override deactivate(): void {
-    this.clearStreamingSnapshotTimer()
-    super.deactivate()
-  }
-
-  scheduleStreamingSnapshot(): void {
-    if (this.isBridgeInactive()) return
-    if (this.streamingSnapshotTimer !== null) return
-    this.streamingSnapshotTimer = setTimeout(() => {
-      this.streamingSnapshotTimer = null
-      this.emitSnapshot()
-    }, 50)
-  }
-
-  private flushScheduledSnapshot(): void {
-    if (this.streamingSnapshotTimer === null) return
-    this.clearStreamingSnapshotTimer()
-    this.emitSnapshot()
   }
 
   mountWithTools(initialMessageCount: number): void {
@@ -1777,7 +1756,7 @@ class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
 
   private afterStreamingEmit(streamId?: string): void {
     if (streamId) this.helper.recordStreamId(streamId)
-    this.helper.scheduleStreamingSnapshot()
+    scheduleStreamingSnapshot(this.helper)
   }
 
   // -- methods with run context --------------------------------------------

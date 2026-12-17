@@ -184,38 +184,6 @@ function getMessageCacheEntry(message: UIMessage): MessageCacheEntry {
   return entry
 }
 
-export function selectChatInterrupts(
-  input: Pick<ChatUISelectInput, 'messages' | 'interrupts' | 'inlineToolNames'>,
-): Array<ChatUIInterrupt> {
-  const interrupts = input.interrupts ?? []
-  if (interrupts.length === 0) return []
-  const inlineToolNames = input.inlineToolNames
-  if (!inlineToolNames || inlineToolNames.length === 0) {
-    return [...interrupts]
-  }
-  const inlineSet = new Set(inlineToolNames)
-  let hasRelevantApproval = false
-  for (const interrupt of interrupts) {
-    if (isToolApproval(interrupt) && inlineSet.has(interrupt.toolName)) {
-      hasRelevantApproval = true
-      break
-    }
-  }
-  if (!hasRelevantApproval) return [...interrupts]
-
-  const callIds = new Set<string>()
-  for (const message of input.messages) {
-    for (const id of getMessageCacheEntry(message).callIds) {
-      callIds.add(id)
-    }
-  }
-  return interrupts.filter((interrupt) => {
-    if (!isToolApproval(interrupt)) return true
-    if (!inlineSet.has(interrupt.toolName)) return true
-    return !callIds.has(interrupt.toolCallId)
-  })
-}
-
 export function selectChatUI<
   TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
     undefined,

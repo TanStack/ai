@@ -419,22 +419,12 @@ export const RunDetachedCapability = createCapability<true>()('run-detached')
  */
 export const [getRunDetached, provideRunDetached] = RunDetachedCapability
 
-export interface InMemoryRunStoreOptions {
-  /** Optional cap on retained terminal runs (oldest terminal runs evicted first). */
-  maxRuns?: number
-}
-
 /** In-memory {@link RunStore}. Single process only. */
 export class InMemoryRunStore implements RunStore {
   private readonly runs = new Map<string, RunRecord>()
   private readonly byThread = new Map<string, Set<string>>()
   private readonly byParentRun = new Map<string, Set<string>>()
   private readonly activeByThread = new Map<string, Set<string>>()
-  private readonly maxRuns: number | undefined
-
-  constructor(options: InMemoryRunStoreOptions = {}) {
-    this.maxRuns = options.maxRuns
-  }
 
   private addToIndex(
     index: Map<string, Set<string>>,
@@ -458,20 +448,6 @@ export class InMemoryRunStore implements RunStore {
     if (!bucket) return
     bucket.delete(runId)
     if (bucket.size === 0) index.delete(key)
-  }
-
-  private evictTerminalIfNeeded(): void {
-    if (this.maxRuns === undefined || this.runs.size <= this.maxRuns) return
-    for (const [id, run] of this.runs) {
-      if (this.runs.size <= this.maxRuns) break
-      if (!isTerminalRunStatus(run.status)) continue
-      this.runs.delete(id)
-      this.removeFromIndex(this.byThread, run.threadId, id)
-      this.removeFromIndex(this.activeByThread, run.threadId, id)
-      if (run.parentRunId !== undefined) {
-        this.removeFromIndex(this.byParentRun, run.parentRunId, id)
-      }
-    }
   }
 
   createOrResume(
@@ -504,7 +480,6 @@ export class InMemoryRunStore implements RunStore {
     if (record.parentRunId !== undefined) {
       this.addToIndex(this.byParentRun, record.parentRunId, record.runId)
     }
-    this.evictTerminalIfNeeded()
     return Promise.resolve(record)
   }
 
@@ -540,7 +515,6 @@ export class InMemoryRunStore implements RunStore {
           this.addToIndex(this.byParentRun, next.parentRunId, runId)
         }
       }
-      this.evictTerminalIfNeeded()
     }
     return Promise.resolve()
   }

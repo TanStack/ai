@@ -5,10 +5,7 @@
  * This is a self-contained module with implementation, types, and JSDoc.
  */
 
-import {
-  devtoolsMiddleware,
-  hasAIDevtoolsListeners,
-} from '@tanstack/ai-event-client'
+import { devtoolsMiddleware } from '@tanstack/ai-event-client'
 import { undoNullWidening } from '@tanstack/ai-utils'
 import type { NullWideningMap } from '@tanstack/ai-utils'
 import { streamToText } from '../../stream-to-response.js'
@@ -1449,9 +1446,7 @@ class TextEngine<
     // consumers still see TokenUsage and tool aliases.
     const allMiddleware: Array<
       ChatMiddleware<TContext, InterruptDefinition<any, any, any, any>>
-    > = hasAIDevtoolsListeners()
-      ? [devtoolsMiddleware(), ...(config.middleware || [])]
-      : [...(config.middleware || [])]
+    > = [devtoolsMiddleware(), ...(config.middleware || [])]
     this.middlewareRunner = new MiddlewareRunner(allMiddleware, logger)
     this.middlewareAbortController = new AbortController()
     this.toolAbortSignal = combineAbortSignals(

@@ -30,6 +30,7 @@ import {
   resolveByokProviderId,
 } from './byok/resolve'
 import { rejectClientResultMetadata } from './client-tool-utils'
+import { scheduleStreamingSnapshot } from './devtools-internal'
 import { createNoOpChatDevtoolsBridge } from './devtools-noop'
 import {
   anySignal,
@@ -1216,7 +1217,7 @@ export class ChatClient<
           // child card from the snapshot, so without this the card would update
           // only when the parent run ends.
           if (this.devtoolsBridge.isEnabled) {
-            this.devtoolsBridge.scheduleStreamingSnapshot()
+            scheduleStreamingSnapshot(this.devtoolsBridge)
           }
         },
         onStreamStart: () => {

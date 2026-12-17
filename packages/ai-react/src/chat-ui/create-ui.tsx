@@ -4,7 +4,7 @@ import {
   automaticPartsForMessage,
   collectInlineToolNames,
   resolveInterruptComponent,
-  selectChatInterrupts,
+  selectChatUI,
   selectMessageUI,
 } from '@tanstack/ai-client/ui'
 import type {
@@ -932,11 +932,11 @@ export function createChatUI<
     children?: (interrupts: ReadonlyArray<ChatUIInterrupt>) => ReactNode
   }) {
     const chat = useChatContext()
-    const filtered = selectChatInterrupts({
+    const filtered = selectChatUI({
       messages: readMessages(chat) as ReadonlyArray<UIMessage>,
       interrupts: currentInterrupts,
       inlineToolNames,
-    })
+    }).interrupts
     if (children) return <>{children(filtered)}</>
     return (
       <>

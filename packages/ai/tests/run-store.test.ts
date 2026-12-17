@@ -351,8 +351,8 @@ describe('InMemoryRunStore', () => {
     expect(await store.findActiveRun('nope')).toBeNull()
   })
 
-  it('maintains thread/parent indexes and evicts only terminal runs beyond maxRuns', async () => {
-    const store = new InMemoryRunStore({ maxRuns: 2 })
+  it('maintains thread and parent indexes across creates and updates', async () => {
+    const store = new InMemoryRunStore()
 
     await store.createOrResume({
       runId: 'term-1',
@@ -377,8 +377,6 @@ describe('InMemoryRunStore', () => {
     })
     await store.update('term-2', { status: 'failed', finishedAt: 31 })
 
-    // Now there are 3 runs (2 terminal + 1 running); creating another terminal
-    // run with maxRuns=2 evicts oldest terminal ('term-1') while keeping active-1.
     await store.createOrResume({
       runId: 'term-3',
       threadId: 'thread-a',
@@ -387,24 +385,30 @@ describe('InMemoryRunStore', () => {
     })
     await store.update('term-3', { status: 'aborted', finishedAt: 41 })
 
-    expect(await store.get('term-1')).toBeNull()
-    expect(await store.get('active-1')).not.toBeNull()
     expect((await store.findActiveRun('thread-a'))?.runId).toBe('active-1')
 
     const threadARuns = await store.listByThread('thread-a')
-    expect(threadARuns.map((r) => r.runId).sort()).toEqual([
+    expect(threadARuns.map((r) => r.runId)).toEqual([
+      'term-1',
       'active-1',
       'term-3',
     ])
 
     const parent1Runs = await store.listByParentRun('parent-1')
-    expect(parent1Runs.map((r) => r.runId).sort()).toEqual([
+    expect(parent1Runs.map((r) => r.runId)).toEqual([
+      'term-1',
       'active-1',
       'term-3',
     ])
 
-    await store.update('active-1', { detachedSince: 100 })
+    await store.update('active-1', {
+      detachedSince: 100,
+    })
     const reclaimable = await store.listReclaimable({ now: 200, ttlMs: 50 })
     expect(reclaimable.map((r) => r.runId)).toEqual(['active-1'])
+
+    await store.update('active-1', { status: 'completed', finishedAt: 205 })
+    expect(await store.findActiveRun('thread-a')).toBeNull()
+    expect(await store.listReclaimable({ now: 210, ttlMs: 50 })).toEqual([])
   })
 })
