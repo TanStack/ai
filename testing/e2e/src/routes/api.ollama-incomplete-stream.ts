@@ -16,9 +16,8 @@ interface RunResult {
 }
 
 /**
- * Runs chat() against an Ollama stream whose body ends after some content,
- * before a chunk with `done: true`. aimock always finishes Ollama streams, so
- * this route serves the NDJSON stream itself from a throwaway local server.
+ * Runs chat() on an Ollama stream cut before `done: true`, served by a local
+ * server because aimock always finishes Ollama streams.
  */
 export const Route = createFileRoute('/api/ollama-incomplete-stream')({
   server: {
