@@ -148,11 +148,15 @@ export function toolCacheMiddleware(
     storage = createDefaultStorage(maxSize),
   } = options
 
+  const allowedTools = toolNames ? new Set(toolNames) : undefined
+  const pendingKeys = new Map<string, string>()
+  const MAX_PENDING_KEYS = 1024
+
   return {
     name: 'tool-cache-middleware',
 
     onBeforeToolCall: async (_ctx, hookCtx) => {
-      if (toolNames && !toolNames.includes(hookCtx.toolName)) {
+      if (allowedTools && !allowedTools.has(hookCtx.toolName)) {
         return undefined
       }
 
@@ -172,22 +176,41 @@ export function toolCacheMiddleware(
         await storage.deleteItem(key)
       }
 
+      if (
+        pendingKeys.size >= MAX_PENDING_KEYS &&
+        !pendingKeys.has(hookCtx.toolCallId)
+      ) {
+        const oldestKey = pendingKeys.keys().next().value
+        if (oldestKey !== undefined) {
+          pendingKeys.delete(oldestKey)
+        }
+      }
+      pendingKeys.set(hookCtx.toolCallId, key)
+
       return undefined
     },
 
     onAfterToolCall: async (_ctx, info) => {
-      if (!info.ok) return
-      if (toolNames && !toolNames.includes(info.toolName)) return
-
-      // Re-derive the key from the raw arguments to match what onBeforeToolCall produces
-      let parsedArgs: unknown
-      try {
-        parsedArgs = JSON.parse(info.toolCall.function.arguments.trim() || '{}')
-      } catch {
-        return
+      const cachedKey = pendingKeys.get(info.toolCallId)
+      if (cachedKey !== undefined) {
+        pendingKeys.delete(info.toolCallId)
       }
+      if (!info.ok) return
+      if (allowedTools && !allowedTools.has(info.toolName)) return
 
-      const key = keyFn(info.toolName, parsedArgs)
+      let key = cachedKey
+      if (key === undefined) {
+        // Fallback when onAfterToolCall is invoked without a preceding onBeforeToolCall
+        let parsedArgs: unknown
+        try {
+          parsedArgs = JSON.parse(
+            info.toolCall.function.arguments.trim() || '{}',
+          )
+        } catch {
+          return
+        }
+        key = keyFn(info.toolName, parsedArgs)
+      }
 
       await storage.setItem(key, {
         result: info.result,
