@@ -8,7 +8,8 @@ import {
   toRunErrorDetails,
   toRunErrorPayload,
 } from '@tanstack/ai/adapter-internals'
-import { importOptionalPeer, resolveBedrockAuth } from '../utils/auth'
+import { loadBedrockRuntime } from '#aws-sdk-loaders'
+import { resolveBedrockAuth } from '../utils/auth'
 import {
   toConverseMessages,
   toolBlocksToText,
@@ -149,17 +150,15 @@ export class BedrockConverseTextAdapter<
   }
 
   /**
-   * Dynamically import `@aws-sdk/client-bedrock-runtime`. The specifier is held
-   * in a variable (not a string literal) so bundler dep scanners (e.g. Vite/
-   * esbuild optimizeDeps) cannot statically discover the AWS SDK and try to
-   * pre-bundle it for the browser — it would fail on the SDK's Node-only
-   * `fromTokenFile` export chain. The SDK is Node/server-only and is only
-   * reached on a real request. `typeof import(...)` is a type-only reference
-   * (erased at emit) so the imported members keep full typing.
+   * Dynamically import `@aws-sdk/client-bedrock-runtime` through the
+   * package-private `#aws-sdk-loaders` subpath import. By default this uses a
+   * non-literal specifier so browser bundlers and projects without the
+   * optional peer never discover it; Node/Bun server bundlers can opt into a
+   * statically analyzable import with the `tanstack-bedrock-bundle-sdk`
+   * condition.
    */
   protected importBedrockRuntime(): Promise<typeof BedrockRuntime> {
-    const mod = '@aws-sdk/client-bedrock-runtime'
-    return importOptionalPeer<typeof BedrockRuntime>(mod)
+    return loadBedrockRuntime()
   }
 
   /**

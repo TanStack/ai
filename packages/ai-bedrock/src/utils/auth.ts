@@ -1,5 +1,7 @@
+import { loadCredentialProviders } from '#aws-sdk-loaders'
 import type { AwsCredentialIdentityProvider } from '@smithy/types'
-import type * as CredentialProviders from '@aws-sdk/credential-providers'
+
+export { importOptionalPeer } from './optional-peer'
 
 export type BedrockEndpoint = 'runtime' | 'mantle'
 
@@ -16,23 +18,6 @@ export type ResolvedBedrockAuth =
       service: string
       credentials: AwsCredentialIdentityProvider
     }
-
-/**
- * Loads an optional peer dependency of this package (the AWS SDK parts). If
- * the import fails, throws an error that names the package to install. The
- * original error is kept as `cause`.
- */
-export async function importOptionalPeer<T>(mod: string): Promise<T> {
-  try {
-    return (await import(/* @vite-ignore */ mod)) as T
-  } catch (cause) {
-    throw new Error(
-      `@tanstack/ai-bedrock could not load "${mod}". It is an optional peer ` +
-        `dependency. Install it: npm install ${mod}`,
-      { cause },
-    )
-  }
-}
 
 const DEFAULT_REGION = 'us-east-1'
 
@@ -95,9 +80,7 @@ export function resolveBedrockAuth(
     // SDK's Node-only `fromTokenFile` export chain. `typeof import(...)` is a
     // type-only reference (erased at emit) so we keep full typing.
     credentials: async (...args) => {
-      const mod = '@aws-sdk/credential-providers'
-      const { fromNodeProviderChain } =
-        await importOptionalPeer<typeof CredentialProviders>(mod)
+      const { fromNodeProviderChain } = await loadCredentialProviders()
       return fromNodeProviderChain()(...args)
     },
   }
