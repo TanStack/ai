@@ -98,6 +98,8 @@ Send a message, then reload the page. The thread comes back from the server stor
 
 [Client persistence](./client-persistence) covers the client side in full, including a reply that is still streaming.
 
+To show the thread on the first paint of a server-rendered page, call `loadChat` in your route loader. It returns the same data as the `GET`, but it does not check access. See [Load a chat in a route loader](./load-chat-in-loader).
+
 > [!TIP]
 > Run `npx @tanstack/intent@latest install` to give your coding assistant this package's [Agent Skills](../getting-started/agent-skills). The skills read your database setup and write the adapter to match. They also know the rules that are easy to get wrong, such as a full overwrite in `saveThread` and insert-if-absent creates for runs and interrupts.
 
