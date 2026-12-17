@@ -564,7 +564,7 @@ Add one feature at a time:
 
 Or build a full app in a tutorial, such as [Basic Chat](../tutorials/basic-chat), [Generate Image](../tutorials/generate-image), [Generate Motion](../tutorials/generate-motion), or [Game Asset Pipeline](../tutorials/game-asset-pipeline).
 
-For a computer use agent, build [TanDive](../tutorials/tandive). Give it desktop and browser commands from your terminal or a local web app.
+For a computer use agent, build [TanDive](../tutorials/tandive). It plugs your own desktop into a chat.
 
 ## Advanced
 

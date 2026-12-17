@@ -1,7 +1,7 @@
 ---
 title: TanDive - SkyDive with TanStack AI
 id: tandive
-description: "Build an open source SkyDive alternative. Give an AI agent commands in a local web app or terminal. Control macOS, Windows and a separate Chromium browser."
+description: "Build an open source SkyDive alternative. Plug your own computer into a React chat with localComputer, then tell the model what to do on your Mac or Windows desktop."
 keywords:
   - TanDive
   - SkyDive
@@ -11,288 +11,207 @@ keywords:
   - computer use agent
   - TanStack AI
   - desktop automation
+  - localComputer
   - accessibility
-  - Playwright
-  - CLI
 ---
 
-Type **“Open Calculator and calculate 128 times 37. Leave the answer on screen.”** TanDive lets the model choose the controls and check the result. You give it a goal without writing a script for each app.
+Pass `localComputer()` to `createComputerUse()`, then give its tools to `chat()`. Your chat can now use your own desktop. Type **"Open Calculator and calculate 128 times 37."** and watch the model do it.
 
-Run TanDive from a local web page or a terminal. Choose a target for each command.
+You want an agent that works in the apps you already use, without a script for each app. TanDive is a normal chat with your computer plugged in. The model reads the buttons and fields of the front window. It plans the task in one fast request, then checks each edit. It takes a screenshot only when the controls are not enough.
 
-- **Desktop** controls the machine that runs Node. It can use your signed-in Chrome window. On macOS and Windows, TanDive reads the foreground controls first. If the task needs a visual check, the model can request a screenshot.
-- **Browser** opens a separate Chromium window with its own cookies. The model can navigate, click and type. The page stays open between tasks.
+Use React, TanStack Start, OpenAI and macOS or Windows. It takes about 10 minutes.
 
-**Watch the session.** The model can change files and send messages. Screenshots, control names and visible text can contain private data. Close sensitive windows before you start.
+> [!WARNING]
+> TanDive uses your real mouse, keyboard and signed-in apps. Watch each task. Close windows with private data before you start. Control names, visible text and screenshots go to the model.
 
-## 1. Run the local web app
+## 1. Create a Start app
 
-TanDive is an open source SkyDive alternative. The code is free. This example makes paid OpenAI calls through `openaiText`. To try a fixed task without a key, use the [draft demo](#try-a-fixed-task-for-free).
-
-Use Node.js 24 on the computer you want to control. Keep the desktop unlocked.
-
-- On macOS, install the Xcode Command Line Tools. Give your terminal **Accessibility** and **Screen Recording** access in System Settings.
-- On Windows, the first accessibility request uses the .NET Framework 4.x C# compiler.
-
-From the [TanStack AI repository](https://github.com/TanStack/ai), install the dependencies and Chromium.
-
-```sh
-pnpm install
-pnpm --filter tandive... build
-pnpm --filter tandive exec playwright-core install chromium
+```bash
+npx @tanstack/cli@latest create
 ```
 
-Put `OPENAI_API_KEY=your-key-here` in `examples/react/tandive/.env.local`. Keep the key out of the prompt. Start the local app.
-
-```sh
-pnpm --filter tandive web
-```
-
-1. Open the private link from the terminal on the same machine. Keep the link private. It grants control for this session.
-2. Select **Browser**. Enter **“Go to tanstack.com/ai and find the Computer Use guide. Leave it open.”** Select **Run on browser**.
-3. Select **Desktop**. Enter the Calculator task above and select **Run on desktop**. The task starts immediately. Check that Calculator shows **4736**.
-
-Select **Stop** to cancel the task. Check for partial changes before you retry. Press **Ctrl+C** in the terminal to end the server session.
-
-The [React form](https://github.com/TanStack/ai/blob/main/examples/react/tandive/src/commands.tsx) sends the task and target to a [local handler](https://github.com/TanStack/ai/blob/main/examples/react/tandive/commands.ts). Only the `web` command starts that handler. A hosted page cannot control a visitor's desktop this way.
-
-## 2. Give the agent commands from a terminal
-
-For the same prompt without a web server, run the following command from the repository root.
-
-```sh
-pnpm --filter tandive cli
-```
-
-Type a task after `desktop>`. Name the app you want to use. Try these lines one at a time.
-
-```text
-Open a blank text editor and write a packing list for a weekend in Sarajevo. Leave it unsaved.
-/browser
-Go to tanstack.com/ai and find the installation instructions.
-Copy the first install command from the current page into your reply.
-/desktop
-In the open editor, add a line for a phone charger.
-/quit
-```
-
-Each task starts a new model conversation. The apps and browser page keep their state. Name the app or refer to what is on screen. To interrupt a run, focus the terminal and press **Ctrl+C**.
-
-### Fill a form in one plan
-
-For an open form, set `TANDIVE_FOCUS_MS=2000` in `.env.local` and restart TanDive. This gives you two seconds to switch windows. The default is zero.
-
-1. Open a test form with empty fields. Use the exact labels from the form.
-2. Enter **“Set Client to Northstar, Service to Design and Quantity to 4. Leave the form open.”**
-3. Switch to the form. Check the values before you submit anything.
-
-TanDive sends the labels and whether each field is empty to the planner. The driver checks each value locally after the edit. If your app must enforce exact values or a specific order, use [approved steps](../computer-use/action-resolver#choose-a-planner).
-
-### Draft a bug report from a sample email
-
-On macOS, TanDive can draft an issue and a reply from one command. Use a test workspace. A web app may save drafts as you type.
-
-1. Set `TANDIVE_SELF` in `.env.local` to the exact label for your account in the assignee menu. Set `TANDIVE_FOCUS_MS=2000` to give yourself time to switch windows. Restart TanDive.
-2. In Chrome, open a blank Linear issue in tab 1. In tab 2, open a sample email with a blank field named **Reply draft**. The email body must appear as text in the accessibility tree.
-3. Choose **Desktop**, enter the command below and switch back to tab 2.
-
-   > Turn this email into a Linear issue draft. Switch to tab 1, fill Issue title and Issue description with concise repro, impact and workaround. Choose Priority based on severity and set Assignee to me. Return to tab 2 and fill Reply draft with a short helpful answer. Leave both as drafts.
-
-4. Keep Chrome in front until TanDive finishes. Check both tabs before you retry. If another window covered a field, move it aside and ask for only the missing edits.
-
-The [predictive planner](../computer-use/action-resolver#draft-from-one-command) reads the email and streams a plan. TanDive switches tabs, edits blank fields and checks each result on the Mac. It matches **me** to your local setting. This route needs the exact tab numbers and accessible labels. A different page layout may need another model call.
-
-### How TanDive chooses a model
-
-TanDive starts with Luna. The [adapter](https://github.com/TanStack/ai/blob/main/examples/react/tandive/speed.ts) chooses the model locally, without a separate decision request.
-
-- **Controls.** Luna reads the available controls and plans the task. While TanDive checks each change, it reads the next step. Astra can repair a plan once. After a tab switch, Astra also gets the original email text and the steps that passed. An uncertain edit stops the task.
-- **Screen actions.** If the driver has no controls or Luna needs other tools before it starts, TanDive takes a screenshot. Luna can group clicks and keystrokes in one call. TanDive checks the screen before running the group. A tool error or a repeated screenshot sends the next turn to Astra.
-- **Native menus.** Try `Menu: File > Export To > PDF; Show the export settings and stop.` Use the exact menu labels from your app. This grants the menu tool access to that path for one task. Mouse and keyboard access still apply.
-
-TanDive opens the model connection at startup. On macOS and Windows, it checks foreground controls locally between commands. On macOS 14 or later, a screenshot starts a screen stream for the rest of that command. Quit TanDive to stop the control checks and close the connection.
-
-A spreadsheet can draw cells without exposing them as named fields. In that case, the model needs screenshots to check edits and export dialogs. Expect several model calls.
-
-## 3. Build the agent in your own project
-
-Start in a Node.js project with `"type": "module"` in `package.json`. Install the driver packages and the model adapter.
+Pick React. Then install the packages:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
-vue: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
-solid: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
-svelte: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
-preact: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
-angular: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
-vanilla: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
-octane: @tanstack/ai @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @tanstack/ai-computer-playwright @jitsi/robotjs playwright-core ws zod
+react: @tanstack/ai @tanstack/ai-react @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-local @jitsi/robotjs
 
 <!-- ::end:tabs -->
 
-```sh
-npx playwright-core install chromium
+Give your computer permission to be controlled:
+
+- **macOS.** Install the Xcode Command Line Tools. In System Settings, give your terminal **Accessibility** and **Screen Recording** access.
+- **Windows.** Make sure that the .NET Framework 4.x is installed. The first request compiles a small helper with it.
+
+Set `OPENAI_API_KEY` in `.env.local`. Keep this file out of source control.
+
+```bash
+OPENAI_API_KEY=your-key-here
 ```
 
-Copy [speed.ts](https://github.com/TanStack/ai/blob/main/examples/react/tandive/speed.ts) into your project. It contains the model choices and [connection setup](../adapters/openai#reuse-a-connection-for-computer-tasks).
+## Client and server
 
-Create `tandive.ts` beside it. This is the [agent](https://github.com/TanStack/ai/blob/main/examples/react/tandive/agent.ts) that the web app and CLI share.
+The **server** owns your computer. It runs each action that the model asks for.
 
-```ts group=tandive
-import { setTimeout as wait } from 'node:timers/promises'
-import { localComputer } from '@tanstack/ai-computer-local'
-import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
+The **client** is a chat. It sends your task and shows the reply.
+
+## 2. Plug in your computer
+
+Create `src/routes/api.chat.ts`, next to `index.tsx`. Start maps that file name to the `/api/chat` path.
+
+```typescript ignore
+import { createFileRoute } from '@tanstack/react-router'
+import {
+  chat,
+  chatParamsFromRequest,
+  maxIterations,
+  toServerSentEventsResponse,
+} from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
 import { createComputerUse } from '@tanstack/ai-computer-use'
-import { connect, predictive, screenAdapter } from './speed.ts'
+import { localComputer } from '@tanstack/ai-computer-local'
 
-export function createTanDive() {
-  let socket: Awaited<ReturnType<typeof connect>>
-  let activeTask: string | undefined
-  const driver = localComputer({
-    realtime: true,
-    accessibility: { readText: true },
-    allowMenu: (path) =>
-      path.every((label) => !label.includes(' > ')) &&
-      activeTask?.split(/\r?\n|; /).includes('Menu: ' + path.join(' > ')) ===
-        true,
-    browser: playwrightAdapter({ launch: { headless: false } }),
+// One computer for the whole server: your real mouse, keyboard and screen.
+const computerUse = createComputerUse({
+  driver: localComputer(),
+  // Plan the whole task from the front window's buttons, fields and text in
+  // one fast request. Fall back to screenshots only when they are not enough.
+  execution: {
+    strategy: 'predictive',
+    planner: openaiText('gpt-6-luna'),
+    fallback: openaiText('gpt-6.3-astra'),
+  },
+})
+
+export async function POST({ request }: { request: Request }) {
+  // This route moves your mouse. Refuse requests from other websites.
+  if (request.headers.get('origin') !== new URL(request.url).origin) {
+    return new Response('Forbidden', { status: 403 })
+  }
+
+  const params = await chatParamsFromRequest(request)
+  const stream = chat({
+    adapter: openaiText('gpt-6.3-astra'),
+    messages: params.messages,
+    threadId: params.threadId,
+    runId: params.runId,
+    ...(params.parentRunId ? { parentRunId: params.parentRunId } : {}),
+    ...(params.resume ? { resume: params.resume } : {}),
+    tools: computerUse.tools,
+    middleware: [computerUse.middleware],
+    interrupts: [computerUse.interrupt],
+    agentLoopStrategy: maxIterations(20),
   })
-  driver.warmup?.()
-  const lifetime = new AbortController()
-  let opening: ReturnType<typeof connect> | undefined = connect(lifetime.signal)
-  const computer = createComputerUse({
-    driver,
-    execution: predictive(() => socket),
-    screenshotDelay: {
-      quietMs: 40,
-      pollMs: 20,
-      // The first Mac capture can compile the Swift helper.
-      maxMs: process.platform === 'darwin' ? 5000 : 350,
+  return toServerSentEventsResponse(stream)
+}
+
+export const Route = createFileRoute('/api/chat')({
+  server: {
+    handlers: {
+      POST,
     },
-    idleTimeout: false,
+  },
+})
+```
+
+- `localComputer()` is the machine that runs the server. It reads the buttons, fields and text of the front window, so the model can act without a screenshot.
+- `execution` sends your message and the controls to `gpt-6-luna`. It plans the steps in one request. The driver checks each edit on your machine. If the plan is incomplete, `gpt-6.3-astra` can repair it once.
+- If the controls are not enough, `chat()` uses the screen tools. `gpt-6.3-astra` reads screenshots, then clicks and types.
+- `middleware` and `interrupts` pause an action when OpenAI sends a [safety check](../computer-use/safety-checks).
+- The `origin` check stops other websites in your browser from sending tasks to this route.
+
+## 3. Chat with it
+
+Replace `src/routes/index.tsx` with this page. It sends your task, shows the reply and asks you to approve a risky action.
+
+```tsx ignore
+import { useState } from 'react'
+import { createFileRoute } from '@tanstack/react-router'
+import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
+import { computerSafetyCheck } from '@tanstack/ai-computer-use'
+
+function ChatPage() {
+  const [input, setInput] = useState('')
+  const { messages, sendMessage, isLoading, stop, interrupts } = useChat({
+    connection: fetchServerSentEvents('/api/chat'),
+    threadId: 'tandive',
+    interrupts: [computerSafetyCheck],
   })
 
-  async function run(
-    task: string,
-    target: 'desktop' | 'browser',
-    abortController: AbortController,
-  ) {
-    if (activeTask !== undefined)
-      throw new Error('Wait for the current task to finish.')
-    activeTask = task
-    try {
-      return await execute(task, target, abortController)
-    } finally {
-      activeTask = undefined
-      driver.stopCapture?.()
-    }
-  }
-
-  async function execute(
-    task: string,
-    target: 'desktop' | 'browser',
-    abortController: AbortController,
-  ) {
-    const { signal } = abortController
-    signal.throwIfAborted()
-    const focusMs = Number(process.env.TANDIVE_FOCUS_MS)
-    if (target === 'desktop' && focusMs > 0)
-      await wait(focusMs, undefined, { signal })
-    if (opening) {
-      socket = await opening
-      opening = undefined
-    }
-    if (socket && !socket.nextTask()) socket = await connect(signal)
-    signal.throwIfAborted()
-    const { text, chunks } = await computer.run({
-      adapter: screenAdapter(socket),
-      target,
-      task,
-      threadId: target === 'browser' ? 'tandive' : undefined,
-      abortController,
-    })
-    const paused = chunks.some(
-      (c) => c.type === 'RUN_FINISHED' && c.outcome?.type === 'interrupt',
-    )
-    if (paused) return 'Stopped for approval. Check the screen.'
-    return text || 'Check the screen.'
-  }
-
-  async function close() {
-    lifetime.abort()
-    const pending = await opening
-    pending?.close()
-    socket?.close()
-    await driver.close?.()
-    await computer.close()
-  }
-
-  return { run, close }
+  return (
+    <main>
+      {messages.map((message) =>
+        message.parts.map((part, index) =>
+          part.type === 'text' && part.content ? (
+            <p key={`${message.id}-${index}`}>{part.content}</p>
+          ) : null,
+        ),
+      )}
+      {interrupts.map((interrupt) => {
+        if (interrupt.kind !== 'generic') return null
+        if (!('definitionId' in interrupt)) return null
+        if (interrupt.definitionId !== computerSafetyCheck.id) return null
+        return (
+          <div key={interrupt.id}>
+            <p>Approve this computer action?</p>
+            <button onClick={() => interrupt.resolveInterrupt({ approved: true })}>
+              Approve
+            </button>
+            <button onClick={() => interrupt.resolveInterrupt({ approved: false })}>
+              Decline
+            </button>
+          </div>
+        )
+      })}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!input.trim()) return
+          sendMessage(input.trim())
+          setInput('')
+        }}
+      >
+        <textarea
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          placeholder="Tell TanDive what to do on your computer..."
+          disabled={isLoading}
+        />
+        {isLoading ? (
+          <button type="button" onClick={stop}>
+            Stop
+          </button>
+        ) : (
+          <button type="submit">Send</button>
+        )}
+      </form>
+    </main>
+  )
 }
+
+export const Route = createFileRoute('/')({
+  component: ChatPage,
+})
 ```
 
-- `execution` sets the planner and its fallback once. The same `computer.run()` call uses native controls on macOS and Windows or a screenshot on Linux and in the separate browser. To try the standard tools for one task, pass `strategy: 'standard'` to `run()`.
-- For a known browser form, pass `controls: { Title: 'textbox' }` to `playwrightAdapter()`. Open the form first. The planner can then fill the blank **Title** field and check the result through Playwright.
-- `screenshotDelay` checks for a stable screen every 20 ms. It waits for 40 ms of quiet. The limit is 350 ms, or 5 seconds on macOS to allow for the first Swift build.
-- `nextTask()` clears the conversation and keeps the connection open. If the connection fails to open, the adapter uses HTTP.
-- `computer.run()` connects the model to the tools and [safety checks](../computer-use/safety-checks). If the provider requests approval, TanDive pauses.
+- `useChat` sends each task to `/api/chat` and streams the reply.
+- `interrupts` shows an approval card when OpenAI marks an action as risky. If you decline, the action does not run.
+- **Stop** cancels the task. Check the screen for partial changes before you try again.
 
-For a different provider, keep the driver and use its text adapter with [computer.run](../computer-use/drivers#run-desktop-and-browser-tasks). The screen adapter, control planner and socket in this example use OpenAI. See [Gemini computer use](../adapters/gemini#computer-use) for a single-model setup.
+To show each screenshot in the chat, see [Show the screenshots](./computer-use#3-show-the-screenshots).
 
-## 4. Read one command at a time
+## 4. Give it a task
 
-Append this code to `tandive.ts`. The prompt waits for each task to finish before it accepts another one. The same `threadId` keeps the Chromium page open until you quit.
+1. Run `npm run dev` and open the app.
+2. Send **"Open Calculator and calculate 128 times 37."**
+3. Calculator opens and shows **4736**. The model says the answer in the chat.
 
-```ts group=tandive
-import { createInterface } from 'node:readline/promises'
+Name the app in your task. The page that you type in is the front window, so the model must know where to go. Try these next:
 
-const agent = createTanDive()
-const terminal = createInterface(process.stdin, process.stdout)
-const abortController = new AbortController()
-const { signal } = abortController
-terminal.on('SIGINT', () => terminal.close())
-terminal.on('close', () => abortController.abort())
+- "Open TextEdit and write a packing list for a weekend in Sarajevo. Leave it unsaved."
+- "In Chrome, fill Title and Description with a short bug report about a broken login. Do not submit."
 
-let target: 'desktop' | 'browser' = 'desktop'
-console.log('Watch your desktop. Ctrl+C stops TanDive.')
-console.log('Enter a task or type /browser, /desktop or /quit.')
-
-try {
-  while (!signal.aborted) {
-    try {
-      const task = (await terminal.question(target + '> ', { signal })).trim()
-      if (!task) continue
-      if (task === '/quit') break
-      if (task === '/browser' || task === '/desktop') {
-        target = task === '/browser' ? 'browser' : 'desktop'
-        continue
-      }
-      if (task.startsWith('/')) {
-        console.log('Choose /browser, /desktop or /quit.')
-        continue
-      }
-      console.log(await agent.run(task, target, abortController))
-    } catch (error) {
-      if (signal.aborted) break
-      console.error(error instanceof Error ? error.message : error)
-    }
-  }
-} finally {
-  terminal.close()
-  await agent.close()
-}
-```
-
-Set `OPENAI_API_KEY` in a private `.env.local` in your project. Start the prompt and try the Calculator task.
-
-```sh
-node --env-file=.env.local tandive.ts
-```
-
-## Try a fixed task for free
-
-The React sandbox runs a separate draft demo. In the repository, start it with `pnpm --filter tandive dev`. Choose **Local** and select **Run task**. You can inspect each screenshot without giving a model access to your desktop.
+A form with named fields is the fast case: one planner request, no screenshots. An app that draws its own controls, such as a spreadsheet grid, needs screenshots and several model calls.
 
 <!-- ::client-example library=ai framework=react slug=tandive -->
 

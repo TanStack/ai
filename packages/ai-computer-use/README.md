@@ -63,7 +63,7 @@ try {
 }
 ```
 
-For a button press, add a `verify` function to the step to check its effect. See [TanDive](https://tanstack.com/ai/latest/docs/tutorials/tandive) to give the model desktop and browser tasks in your own words.
+For a button press, add a `verify` function to the step to check its effect. See [TanDive](https://tanstack.com/ai/latest/docs/tutorials/tandive) to give the model desktop tasks from a chat.
 
 ## Use screenshots in chat
 

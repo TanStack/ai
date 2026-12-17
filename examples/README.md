@@ -285,11 +285,10 @@ Set `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Send.
 
 ### TanDive
 
-Give your desktop or a separate Chromium window a task. Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. For a terminal prompt, replace `web` with `cli`. For the fixed draft demo without a key, use `dev`.
+A chat with your own Mac or Windows desktop plugged in. Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Open http://localhost:3100 and send a task.
 
 ```bash
-pnpm --filter tandive exec playwright-core install chromium
-pnpm --filter tandive web
+pnpm --filter tandive dev
 ```
 
 [Example setup](react/tandive/README.md) and [TanDive tutorial](../docs/tutorials/tandive.md)

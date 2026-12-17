@@ -310,4 +310,4 @@ To run a full desktop in a sandbox, see [Drivers](../computer-use/drivers).
 
 To let the model sign in to a site without seeing the password, open [Sign In Without the Model](./computer-use-login).
 
-To control your desktop and a separate browser from the same prompt, build [TanDive](./tandive).
+To control your own desktop from a chat, build [TanDive](./tandive).
