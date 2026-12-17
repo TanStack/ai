@@ -29,6 +29,11 @@ async function* asyncIterable<T>(chunks: Array<T>): AsyncIterable<T> {
   for (const c of chunks) yield c
 }
 
+/** Like the `ollama` stream, which the adapter aborts when it stops early. */
+function abortableIterable<T>(chunks: Array<T>) {
+  return Object.assign(asyncIterable(chunks), { abort: vi.fn() })
+}
+
 async function collectStream(
   iter: AsyncIterable<AdapterYieldChunk>,
 ): Promise<Array<AdapterYieldChunk>> {
@@ -237,6 +242,150 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
       finishReason: 'length',
     })
+  })
+
+  it('ends with TEXT_MESSAGE_END and RUN_ERROR incomplete-stream when the stream ends without done', async () => {
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Once upon' },
+          done: false,
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    const types = chunks.map((c) => c.type)
+    expect(types).not.toContain('RUN_FINISHED')
+    expect(types.slice(-2)).toEqual(['TEXT_MESSAGE_END', 'RUN_ERROR'])
+    expect(chunks.at(-1)).toMatchObject({
+      code: 'incomplete-stream',
+      message: 'Ollama stream ended before a done chunk',
+      runId: (chunks[0] as { runId?: string }).runId,
+      threadId: 'thread-1',
+    })
+  })
+
+  it('reports incomplete-stream when the ollama stream throws for a missing done', async () => {
+    // `ollama` throws this when the body ends before a chunk with `done: true`.
+    async function* cutStream() {
+      yield {
+        model: 'llama3.2',
+        message: { role: 'assistant', content: 'Once upon' },
+        done: false,
+      }
+      throw new Error('Did not receive done or success response in stream.')
+    }
+    chatMock.mockResolvedValueOnce(
+      Object.assign(cutStream(), { abort: vi.fn() }),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type).slice(-2)).toEqual([
+      'TEXT_MESSAGE_END',
+      'RUN_ERROR',
+    ])
+    expect(chunks.at(-1)).toMatchObject({ code: 'incomplete-stream' })
+  })
+
+  it('keeps other stream errors as they are', async () => {
+    async function* failingStream() {
+      yield {
+        model: 'llama3.2',
+        message: { role: 'assistant', content: 'Once upon' },
+        done: false,
+      }
+      throw new Error('model crashed')
+    }
+    chatMock.mockResolvedValueOnce(
+      Object.assign(failingStream(), { abort: vi.fn() }),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: 'model crashed',
+    })
+    expect(chunks.at(-1)).not.toMatchObject({ code: 'incomplete-stream' })
+  })
+
+  it('closes open reasoning before RUN_ERROR when the stream ends without done', async () => {
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', thinking: 'Let me' },
+          done: false,
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('qwen3').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'qwen3',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type).slice(-3)).toEqual([
+      'REASONING_MESSAGE_END',
+      'REASONING_END',
+      'RUN_ERROR',
+    ])
+    expect(chunks.at(-1)).toMatchObject({ code: 'incomplete-stream' })
+  })
+
+  it('does not report an aborted request as incomplete-stream', async () => {
+    const abortController = new AbortController()
+    abortController.abort()
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Once upon' },
+          done: false,
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+        request: { signal: abortController.signal },
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).not.toContain('RUN_ERROR')
   })
 })
 

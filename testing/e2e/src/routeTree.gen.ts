@@ -206,6 +206,7 @@ import { Route as ApiMultimodalToolResultWireRouteImport } from './routes/api.mu
 import { Route as ApiNeonWireRouteImport } from './routes/api.neon-wire'
 import { Route as ApiNonStreamingRunErrorRouteImport } from './routes/api.non-streaming-run-error'
 import { Route as ApiOllamaEarlyStopRouteImport } from './routes/api.ollama-early-stop'
+import { Route as ApiOllamaIncompleteStreamRouteImport } from './routes/api.ollama-incomplete-stream'
 import { Route as ApiOllamaLengthTruncationRouteImport } from './routes/api.ollama-length-truncation'
 import { Route as ApiOpenaiApplyPatchWireRouteImport } from './routes/api.openai-apply-patch-wire'
 import { Route as ApiOpenaiCompletedResponseTextRouteImport } from './routes/api.openai-completed-response-text'
@@ -1325,6 +1326,12 @@ const ApiOllamaEarlyStopRoute = ApiOllamaEarlyStopRouteImport.update({
   path: '/api/ollama-early-stop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOllamaIncompleteStreamRoute =
+  ApiOllamaIncompleteStreamRouteImport.update({
+    id: '/api/ollama-incomplete-stream',
+    path: '/api/ollama-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOllamaLengthTruncationRoute =
   ApiOllamaLengthTruncationRouteImport.update({
     id: '/api/ollama-length-truncation',
@@ -1991,6 +1998,7 @@ export interface FileRoutesByFullPath {
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
@@ -2276,6 +2284,7 @@ export interface FileRoutesByTo {
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
@@ -2562,6 +2571,7 @@ export interface FileRoutesById {
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
@@ -2849,6 +2859,7 @@ export interface FileRouteTypes {
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
     | '/api/ollama-early-stop'
+    | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
@@ -3134,6 +3145,7 @@ export interface FileRouteTypes {
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
     | '/api/ollama-early-stop'
+    | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
@@ -3419,6 +3431,7 @@ export interface FileRouteTypes {
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
     | '/api/ollama-early-stop'
+    | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
@@ -3705,6 +3718,7 @@ export interface RootRouteChildren {
   ApiNeonWireRoute: typeof ApiNeonWireRoute
   ApiNonStreamingRunErrorRoute: typeof ApiNonStreamingRunErrorRoute
   ApiOllamaEarlyStopRoute: typeof ApiOllamaEarlyStopRoute
+  ApiOllamaIncompleteStreamRoute: typeof ApiOllamaIncompleteStreamRoute
   ApiOllamaLengthTruncationRoute: typeof ApiOllamaLengthTruncationRoute
   ApiOpenaiApplyPatchWireRoute: typeof ApiOpenaiApplyPatchWireRoute
   ApiOpenaiCompletedResponseTextRoute: typeof ApiOpenaiCompletedResponseTextRoute
@@ -5170,6 +5184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOllamaEarlyStopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ollama-incomplete-stream': {
+      id: '/api/ollama-incomplete-stream'
+      path: '/api/ollama-incomplete-stream'
+      fullPath: '/api/ollama-incomplete-stream'
+      preLoaderRoute: typeof ApiOllamaIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ollama-length-truncation': {
       id: '/api/ollama-length-truncation'
       path: '/api/ollama-length-truncation'
@@ -6039,6 +6060,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNeonWireRoute: ApiNeonWireRoute,
   ApiNonStreamingRunErrorRoute: ApiNonStreamingRunErrorRoute,
   ApiOllamaEarlyStopRoute: ApiOllamaEarlyStopRoute,
+  ApiOllamaIncompleteStreamRoute: ApiOllamaIncompleteStreamRoute,
   ApiOllamaLengthTruncationRoute: ApiOllamaLengthTruncationRoute,
   ApiOpenaiApplyPatchWireRoute: ApiOpenaiApplyPatchWireRoute,
   ApiOpenaiCompletedResponseTextRoute: ApiOpenaiCompletedResponseTextRoute,

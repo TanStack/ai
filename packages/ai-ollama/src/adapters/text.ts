@@ -129,6 +129,24 @@ type OllamaMessageMetadataByModality = {
   document: unknown
 }
 
+/** What the `ollama` stream throws when the body ends before `done: true`. */
+const MISSING_DONE_MESSAGE =
+  'Did not receive done or success response in stream.'
+
+/**
+ * Reads `stream` to its end. A body cut before `done: true` also just ends it;
+ * other errors are rethrown.
+ */
+async function* untilDone<T>(stream: AsyncIterable<T>): AsyncIterable<T> {
+  try {
+    yield* stream
+  } catch (error: unknown) {
+    if (!(error instanceof Error && error.message === MISSING_DONE_MESSAGE)) {
+      throw error
+    }
+  }
+}
+
 /**
  * Ollama Text/Chat Adapter
  * A tree-shakeable chat adapter for Ollama
@@ -217,6 +235,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const mappedOptions = this.mapCommonOptionsToOllama(options)
     const { logger } = options
     const source = { provider: 'ollama', api: this.api, model: options.model }
+    const runId = options.runId ?? generateId('run')
     try {
       logger.request(
         `activity=chat provider=ollama model=${this.model} messages=${options.messages.length} tools=${options.tools?.length ?? 0} stream=true`,
@@ -237,6 +256,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         for await (const chunk of this.processOllamaStreamChunks(
           response,
           options,
+          runId,
           logger,
         )) {
           yield {
@@ -268,6 +288,8 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       yield {
         type: EventType.RUN_ERROR,
         metadata: { tanstack: { source } },
+        runId,
+        threadId: options.threadId,
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
@@ -352,21 +374,24 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private async *processOllamaStreamChunks(
     stream: AbortableAsyncIterator<ChatResponse>,
     options: TextOptions,
+    runId: string,
     logger: InternalLogger,
   ): AsyncIterable<AdapterYieldChunk> {
     let accumulatedContent = ''
     const toolCallsEmitted = new Set<string>()
 
     // AG-UI lifecycle tracking
-    const runId = options.runId ?? generateId('run')
     const threadId = options.threadId
     const messageId = generateId('msg')
     let reasoningMessageId: string | null = null
     let hasClosedReasoning = false
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
+    let hasSeenDone = false
+    let lastModel = options.model
 
-    for await (const chunk of stream) {
+    for await (const chunk of untilDone(stream)) {
+      lastModel = chunk.model || lastModel
       logger.provider(`provider=ollama`, { chunk })
       // Emit RUN_STARTED on first chunk
       if (!hasEmittedRunStarted) {
@@ -443,6 +468,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       }
 
       if (chunk.done) {
+        hasSeenDone = true
         if (chunk.message.tool_calls && chunk.message.tool_calls.length > 0) {
           for (const toolCall of chunk.message.tool_calls) {
             const events = handleToolCall(toolCall)
@@ -579,6 +605,40 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           timestamp: Date.now(),
         }
       }
+    }
+
+    // Cut off before `done: true`: close open reasoning and text;
+    // chatStream then reports RUN_ERROR.
+    if (!hasSeenDone && !options.request?.signal?.aborted) {
+      if (reasoningMessageId && !hasClosedReasoning) {
+        hasClosedReasoning = true
+        yield {
+          type: EventType.REASONING_MESSAGE_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+        yield {
+          type: EventType.REASONING_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      if (hasEmittedTextMessageStart) {
+        yield {
+          type: EventType.TEXT_MESSAGE_END,
+          messageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      throw Object.assign(
+        new Error('Ollama stream ended before a done chunk'),
+        {
+          code: 'incomplete-stream',
+        },
+      )
     }
   }
 
