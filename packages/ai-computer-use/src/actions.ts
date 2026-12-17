@@ -220,14 +220,17 @@ async function drag(
 // Anthropic: `{ action: 'left_click', coordinate: [x, y], ... }`
 // ---------------------------------------------------------------------------
 
-const ANTHROPIC_CLICKS: Record<string, { button: MouseButton; count: number }> =
-  {
-    left_click: { button: 'left', count: 1 },
-    right_click: { button: 'right', count: 1 },
-    middle_click: { button: 'middle', count: 1 },
-    double_click: { button: 'left', count: 2 },
-    triple_click: { button: 'left', count: 3 },
-  }
+const CLICKS = {
+  left_click: { button: 'left', count: 1 },
+  right_click: { button: 'right', count: 1 },
+  middle_click: { button: 'middle', count: 1 },
+  double_click: { button: 'left', count: 2 },
+  triple_click: { button: 'left', count: 3 },
+} as const
+
+function isClick(action: string): action is keyof typeof CLICKS {
+  return Object.prototype.hasOwnProperty.call(CLICKS, action)
+}
 
 /** The `coordinate` of the action, or the mouse position when it has none. */
 async function anthropicPoint(driver: ComputerDriver, input: Input) {
@@ -268,8 +271,8 @@ async function runAnthropicAction(
   input: Input,
   signal: AbortSignal | undefined,
 ) {
-  const click = ANTHROPIC_CLICKS[action]
-  if (click) {
+  if (isClick(action)) {
+    const click = CLICKS[action]
     const { x, y } = await anthropicPoint(driver, input)
     await withKeys(driver, signal, anthropicModifiers(input), () =>
       driver.click(x, y, click),
@@ -465,12 +468,135 @@ async function runOpenAIAction(
   }
 }
 
+/** True for an `http:` or an `https:` URL. */
+export function isWebUrl(url: string) {
+  try {
+    const { protocol } = new URL(url)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+// Gemini positions are on a 1000 by 1000 grid. Use the current driver's
+// screenshot dimensions, even after switching from a browser to the desktop.
+async function runGeminiAction(
+  driver: ComputerDriver,
+  action: Input,
+  signal?: AbortSignal,
+) {
+  const name = readString(action, 'name')
+  const args = action.args
+  if (!isRecord(args)) throw invalid('args', 'an object')
+  const pixel = (key: string, size: number) => {
+    const n = readNumber(args, key)
+    if (!Number.isInteger(n) || n < 0 || n > 999)
+      throw invalid(key, 'an integer from 0 to 999')
+    return Math.floor((n * size) / 1000)
+  }
+  const point = (prefix = '') => ({
+    x: pixel(prefix + 'x', driver.display.width),
+    y: pixel(prefix + 'y', driver.display.height),
+  })
+  switch (name) {
+    case 'open_web_browser':
+      // The browser driver already has a page. Return its first screenshot.
+      if (driver.environment !== 'browser')
+        throw invalid('environment', 'a browser')
+      return
+    case 'take_screenshot':
+      return
+    case 'click':
+    case 'right_click':
+    case 'middle_click':
+    case 'double_click':
+    case 'triple_click': {
+      const { x, y } = point()
+      return driver.click(x, y, CLICKS[name === 'click' ? 'left_click' : name])
+    }
+    case 'move':
+    case 'mouse_down':
+    case 'mouse_up': {
+      const { x, y } = point()
+      await driver.move(x, y)
+      if (name === 'mouse_down') await driver.mouseDown('left')
+      if (name === 'mouse_up') await driver.mouseUp('left')
+      return
+    }
+    case 'drag_and_drop':
+      return drag(driver, [point('start_'), point('end_')], signal)
+    case 'scroll': {
+      const { x, y } = point()
+      const amount =
+        'magnitude_in_pixels' in args
+          ? readNumber(args, 'magnitude_in_pixels')
+          : 300
+      if (!Number.isInteger(amount) || amount < 0 || amount > 999)
+        throw invalid('magnitude_in_pixels', 'an integer from 0 to 999')
+      const { deltaX, deltaY } = scrollDelta(
+        readString(args, 'direction'),
+        amount,
+      )
+      return driver.scroll(x, y, deltaX, deltaY)
+    }
+    case 'type': {
+      const text = readString(args, 'text')
+      if (
+        args.press_enter !== undefined &&
+        typeof args.press_enter !== 'boolean'
+      )
+        throw invalid('press_enter', 'a boolean')
+      if ('x' in args || 'y' in args) {
+        const { x, y } = point()
+        await driver.click(x, y, CLICKS.left_click)
+      }
+      await driver.type(text)
+      if (args.press_enter) await driver.press(['Enter'])
+      return
+    }
+    case 'press_key':
+      return driver.press([toKey(readString(args, 'key'))])
+    case 'key_down':
+      return driver.keyDown(toKey(readString(args, 'key')))
+    case 'key_up':
+      return driver.keyUp(toKey(readString(args, 'key')))
+    case 'hotkey':
+      return driver.press(toCombo(readKeys(args)))
+    case 'wait':
+      return sleep(
+        ('seconds' in args ? readSeconds(args, 'seconds') : 1) * 1000,
+        signal,
+      )
+    case 'navigate': {
+      const url = readString(args, 'url')
+      if (
+        driver.environment !== 'browser' ||
+        !driver.navigate ||
+        !isWebUrl(url)
+      )
+        throw invalid('url', 'an HTTP or HTTPS URL in a browser')
+      return driver.navigate(url)
+    }
+    case 'go_back':
+    case 'go_forward':
+      if (driver.environment !== 'browser')
+        throw invalid('environment', 'a browser')
+      return driver.click(0, 0, {
+        button: name === 'go_back' ? 'back' : 'forward',
+        count: 1,
+      })
+    default:
+      throw new Error(`Unknown Gemini computer action "${name}".`)
+  }
+}
+
 /**
  * Runs one computer tool call from the model on a driver.
  *
  * The input shape picks the provider:
  * - A string `action` is an Anthropic action.
- * - An object `action` or an `actions` array is an OpenAI call. A batch runs
+ * - An `action` with type `gemini` carries a named function and its arguments.
+ * - Any other object `action` or an `actions` array is an OpenAI call. A batch runs
  *   in order.
  *
  * The result is `undefined` when the action has no output of its own. Then
@@ -496,6 +622,10 @@ export async function runComputerAction(
   const { action, actions } = input
   if (typeof action === 'string') {
     return runAnthropicAction(driver, action, input, signal)
+  }
+  if (isRecord(action) && action.type === 'gemini') {
+    await runGeminiAction(driver, action, signal)
+    return undefined
   }
   if (Array.isArray(actions)) {
     for (const item of actions) {

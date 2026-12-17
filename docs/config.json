@@ -13,13 +13,13 @@
           "label": "Overview",
           "to": "getting-started/overview",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start",
           "to": "getting-started/quick-start",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start: React Native",
@@ -108,13 +108,19 @@
           "label": "Computer Use",
           "to": "tutorials/computer-use",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-16"
+        },
+        {
+          "label": "TanDive - SkyDive with TanStack AI",
+          "to": "tutorials/tandive",
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Sign In Without the Model",
           "to": "tutorials/computer-use-login",
           "addedAt": "2026-11-03",
-          "updatedAt": "2026-11-06"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subscribe to MCP Events",
@@ -191,6 +197,11 @@
           "label": "Computer Use",
           "to": "framework/react/examples/computer-use",
           "addedAt": "2026-10-21"
+        },
+        {
+          "label": "TanDive",
+          "to": "framework/react/examples/tandive",
+          "addedAt": "2026-12-16"
         },
         {
           "label": "Computer Use Login",
@@ -1217,30 +1228,31 @@
           "label": "Computer Use",
           "to": "computer-use/computer-use",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Drivers",
           "to": "computer-use/drivers",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Safety Checks",
           "to": "computer-use/safety-checks",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Custom Driver",
           "to": "computer-use/custom-driver",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Action Resolver",
           "to": "computer-use/action-resolver",
-          "addedAt": "2026-12-16"
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-17"
         }
       ],
       "tab": "guides"
@@ -1508,7 +1520,8 @@
         {
           "label": "Give your agent a computer",
           "to": "harness/computer-use",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Use from any MCP client",
@@ -1906,7 +1919,7 @@
           "label": "OpenAI",
           "to": "adapters/openai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "OpenAI: Advanced",
@@ -1930,13 +1943,13 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-11"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-11"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Google Vertex AI",

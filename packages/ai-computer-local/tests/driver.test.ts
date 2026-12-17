@@ -1,7 +1,27 @@
 import { crc32, inflateSync } from 'node:zlib'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localComputer } from '../src/index'
 import type { RobotLike } from '../src/index'
+
+// The driver asks the native helpers for the taskbar and the focused window.
+// Do not start them here.
+const { focusOnDisplay, screenSize } = vi.hoisted(() => ({
+  focusOnDisplay: vi.fn(async (): Promise<boolean | undefined> => undefined),
+  screenSize: vi.fn(
+    async (): Promise<{ width: number; height: number } | undefined> =>
+      undefined,
+  ),
+}))
+vi.mock('../src/windows-control', async (original) => ({
+  ...(await original<typeof import('../src/windows-control')>()),
+  windowsTaskbar: async () => undefined,
+  windowsFocusOnDisplay: focusOnDisplay,
+  windowsScreenSize: screenSize,
+}))
+vi.mock('../src/mac-control', async (original) => ({
+  ...(await original<typeof import('../src/mac-control')>()),
+  macFocusOnDisplay: focusOnDisplay,
+}))
 
 type Size = { width: number; height: number }
 type Rgb = readonly [number, number, number]
@@ -95,9 +115,68 @@ function setPlatform(platform: NodeJS.Platform) {
 
 afterEach(() => {
   if (realPlatform) Object.defineProperty(process, 'platform', realPlatform)
+  focusOnDisplay.mockReset()
+  screenSize.mockReset()
 })
 
 describe('localComputer display', () => {
+  it('exposes an optional control session', () => {
+    const { robot } = fakeRobot()
+    const controls = {
+      observe: async () => undefined,
+      perform: async () => false,
+      close: () => {},
+    }
+    expect(localComputer({ robot, controls }).controls).toBe(controls)
+    expect(localComputer({ robot }).controls).toBeUndefined()
+  })
+
+  it.each([
+    ['darwin', 'mac'],
+    ['win32', 'windows'],
+    ['linux', undefined],
+  ] as const)('only reads the controls for %s', (platform, expected) => {
+    setPlatform(platform)
+    const { robot } = fakeRobot()
+    const session = {
+      observe: async () => undefined,
+      perform: async () => false,
+      close() {},
+    }
+    const reads: Array<string> = []
+    const driver = localComputer({
+      robot,
+      controls: {
+        get mac() {
+          reads.push('mac')
+          return session
+        },
+        get windows() {
+          reads.push('windows')
+          return session
+        },
+      },
+    })
+    expect(reads).toEqual(expected ? [expected] : [])
+    expect(driver.controls).toBe(expected ? session : undefined)
+  })
+
+  it.each(['darwin', 'win32'] as const)(
+    'accepts native targets on %s and never falls back to another OS',
+    async (platform) => {
+      setPlatform(platform)
+      const { robot } = fakeRobot()
+      const mac = { pid: 12, document: 'file:///draft' }
+      const windows = { pid: 34, hwnd: 56, url: 'https://example.org' }
+      const { controls } = localComputer({ robot, controls: { mac, windows } })
+      expect(controls).toBeDefined()
+      controls?.close()
+      expect(await controls?.observe()).toBeUndefined()
+      const other = platform === 'darwin' ? { windows } : { mac }
+      expect(localComputer({ robot, controls: other }).controls).toBeUndefined()
+    },
+  )
+
   it('scales a big screen down to fit in 1280 x 800', () => {
     const { robot } = fakeRobot({ width: 2560, height: 1440 })
     expect(localComputer({ robot }).display).toEqual({
@@ -197,6 +276,25 @@ describe('localComputer mouse', () => {
 })
 
 describe('localComputer keyboard', () => {
+  it('sends Mac shortcut flags with the key, preserving plain key events', async () => {
+    setPlatform('darwin')
+    const { robot, calls } = fakeRobot()
+    robot.keyTap = (key, flags) => calls.push([key, ...flags].join(' '))
+    const driver = localComputer({ robot })
+    await driver.press(['Meta', 'a'])
+    await driver.press(['Meta', 'Shift', 'g'])
+    await driver.press(['Enter'])
+    expect(calls).toEqual([
+      'a command',
+      'keyToggle command up',
+      'g command shift',
+      'keyToggle shift up',
+      'keyToggle command up',
+      'keyToggle enter down',
+      'keyToggle enter up',
+    ])
+  })
+
   it('presses a combo in order, then releases it in reverse', async () => {
     const { robot, calls } = fakeRobot()
     await localComputer({ robot }).press(['Control', 'Shift', 'ArrowLeft'])
@@ -262,6 +360,89 @@ describe('localComputer keyboard', () => {
     await localComputer({ robot }).type('hello world')
     expect(calls).toEqual(['typeString hello world'])
   })
+
+  it('sends a single symbol key as text on Windows, so the layout cannot change it', async () => {
+    setPlatform('win32')
+    const { robot, calls } = fakeRobot()
+    const driver = localComputer({ robot, realtime: false })
+    await driver.press(['*'])
+    await driver.press(['1'])
+    await driver.press(['Control', '+'])
+    expect(calls).toEqual([
+      'typeString *',
+      'keyToggle 1 down',
+      'keyToggle 1 up',
+      'keyToggle control down',
+      'keyToggle + down',
+      'keyToggle + up',
+      'keyToggle control up',
+    ])
+  })
+
+  it.each(['win32', 'darwin'] as const)(
+    'sends Shift and a US key as its symbol on %s, so the layout cannot change it',
+    async (platform) => {
+      setPlatform(platform)
+      const { robot, calls } = fakeRobot()
+      const driver = localComputer({ robot, realtime: false })
+      await driver.press(['SHIFT', '8'])
+      await driver.press(['Shift', '/'])
+      await driver.press(['Shift', 'a'])
+      expect(calls.slice(0, 2)).toEqual(['typeString *', 'typeString ?'])
+      expect(calls).not.toContain('typeString A')
+    },
+  )
+
+  it('captures a scaled Windows display at its physical size and moves the mouse in scaled points', async () => {
+    setPlatform('win32')
+    // 150%: Node sees 1600 x 900 points on a 2400 x 1350 pixel display.
+    screenSize.mockResolvedValue({ width: 2400, height: 1350 })
+    const { robot, calls } = fakeRobot({ width: 1600, height: 900 })
+    const driver = localComputer({ robot, realtime: false })
+    expect(driver.display).toEqual({ width: 1280, height: 720 })
+    await driver.screenshot()
+    await driver.zoom({ x: 640, y: 360, width: 64, height: 36 })
+    await driver.click(640, 360, { button: 'left', count: 1 })
+    expect(calls).toEqual([
+      'capture 0 0 2400 1350',
+      'capture 1200 675 120 68',
+      'moveMouse 800 450',
+      'mouseClick left',
+    ])
+  })
+
+  it.each(['win32', 'darwin'] as const)(
+    'refuses text for a window on another monitor on %s but still presses keys',
+    async (platform) => {
+      setPlatform(platform)
+      focusOnDisplay.mockResolvedValue(false)
+      const { robot, calls } = fakeRobot()
+      const driver = localComputer({ robot, realtime: false })
+      await expect(driver.type('secret')).rejects.toThrow(
+        'The focused window is on another monitor. Click the target window first.',
+      )
+      await driver.press(['Meta'])
+      expect(calls).toEqual(['keyToggle command down', 'keyToggle command up'])
+
+      focusOnDisplay.mockResolvedValue(true)
+      await driver.type('calculator')
+      expect(calls.at(-1)).toBe('typeString calculator')
+
+      // The helper cannot start: type as before.
+      focusOnDisplay.mockRejectedValue(new Error('no helper'))
+      await driver.type('again')
+      expect(calls.at(-1)).toBe('typeString again')
+
+      // Without accessibility, no helper is asked.
+      focusOnDisplay.mockClear()
+      await localComputer({
+        robot,
+        accessibility: false,
+        realtime: false,
+      }).type('x')
+      expect(focusOnDisplay).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('localComputer screen', () => {
