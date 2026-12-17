@@ -22,10 +22,13 @@ class WindowsControl
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(NativePoint point);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] static extern IntPtr FindWindow(string className, string title);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out NativeRect rect);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(
         IntPtr window, uint attribute, out uint value, int size);
 
     struct NativePoint { public int x, y; }
+    struct NativeRect { public int left, top, right, bottom; }
     const uint GA_ROOT = 2;
     const uint DWMWA_CLOAKED = 14;
 
@@ -87,6 +90,23 @@ class WindowsControl
             return true;
         }, IntPtr.Zero);
         return results;
+    }
+
+    // The taskbar of the main screen, scaled to a width x height display.
+    static object Taskbar(int width, int height)
+    {
+        var rect = new NativeRect();
+        IntPtr bar = FindWindow("Shell_TrayWnd", null);
+        Require(width > 0 && height > 0 && SetProcessDPIAware()
+            && bar != IntPtr.Zero && GetWindowRect(bar, out rect));
+        double sx = (double)width / GetSystemMetrics(0);
+        double sy = (double)height / GetSystemMetrics(1);
+        int left = Math.Max(0, (int)Math.Floor(rect.left * sx));
+        int top = Math.Max(0, (int)Math.Floor(rect.top * sy));
+        int right = Math.Min(width, (int)Math.Ceiling(rect.right * sx));
+        int bottom = Math.Min(height, (int)Math.Ceiling(rect.bottom * sy));
+        Require(right > left && bottom > top);
+        return new { x = left, y = top, width = right - left, height = bottom - top };
     }
 
     readonly Request scope;
@@ -545,6 +565,12 @@ class WindowsControl
             {
                 failure = new object[0];
                 output.WriteLine(json.Serialize(Applications()));
+                return;
+            }
+
+            if (request.type == "taskbar")
+            {
+                output.WriteLine(json.Serialize(Taskbar(request.width, request.height)));
                 return;
             }
 

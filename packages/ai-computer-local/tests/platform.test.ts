@@ -4,6 +4,7 @@ import { listMacApplications, macControls } from '../src/mac-control'
 import {
   listWindowsApplications,
   windowsControls,
+  windowsTaskbar,
 } from '../src/windows-control'
 import type { RobotLike } from '../src/driver'
 import type { ControlSession } from '@tanstack/ai-computer-use'
@@ -15,6 +16,7 @@ vi.mock('../src/mac-control', () => ({
 vi.mock('../src/windows-control', () => ({
   listWindowsApplications: vi.fn(),
   windowsControls: vi.fn(),
+  windowsTaskbar: vi.fn(async () => undefined),
 }))
 
 const robot = {
@@ -224,4 +226,22 @@ it('marks the macOS menu bar as a volatile region', () => {
   expect(
     localComputer({ robot, realtime: false }).volatileRegions,
   ).toBeUndefined()
+})
+
+it('marks the Windows taskbar as a volatile region', async () => {
+  vi.stubGlobal(
+    'process',
+    Object.create(process, { platform: { value: 'win32' } }),
+  )
+  // A taskbar docked on the left edge, as the helper reads it.
+  const taskbar = { x: 0, y: 0, width: 40, height: 500 }
+  vi.mocked(windowsTaskbar).mockResolvedValueOnce(taskbar)
+  const driver = localComputer({ robot, realtime: false })
+  expect(windowsTaskbar).toHaveBeenCalledWith({ width: 800, height: 500 })
+  await vi.waitFor(() => expect(driver.volatileRegions).toEqual([taskbar]))
+
+  // A helper that cannot read the taskbar leaves the guard as it was.
+  const without = localComputer({ robot, realtime: false })
+  await vi.mocked(windowsTaskbar).mock.results[1]?.value
+  expect(without.volatileRegions).toBeUndefined()
 })

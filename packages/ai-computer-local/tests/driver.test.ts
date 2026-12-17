@@ -1,7 +1,13 @@
 import { crc32, inflateSync } from 'node:zlib'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localComputer } from '../src/index'
 import type { RobotLike } from '../src/index'
+
+// The driver reads the Windows taskbar with the native helper. Do not start it here.
+vi.mock('../src/windows-control', async (original) => ({
+  ...(await original<typeof import('../src/windows-control')>()),
+  windowsTaskbar: async () => undefined,
+}))
 
 type Size = { width: number; height: number }
 type Rgb = readonly [number, number, number]

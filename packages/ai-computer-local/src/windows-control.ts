@@ -8,6 +8,7 @@ import type {
   ComputerControl,
   ControlAction,
   ControlSession,
+  ScreenRegion,
 } from '@tanstack/ai-computer-use'
 
 export interface WindowsApplication {
@@ -223,6 +224,44 @@ function isApplication(row: unknown): row is WindowsApplication {
 export async function listWindowsApplications(signal?: AbortSignal) {
   const reply = await channel().request({ type: 'applications' }, signal)
   return Array.isArray(reply) && reply.every(isApplication) ? reply : []
+}
+
+/** The taskbar of the main screen in `display` coordinates, or `undefined` when the helper cannot read it. Its clock and badges change on their own. */
+export async function windowsTaskbar(
+  display: { width: number; height: number },
+  signal?: AbortSignal,
+): Promise<ScreenRegion | undefined> {
+  const { width, height } = display
+  if (!positive(width) || !positive(height)) return
+  const reply = await channel().request(
+    { type: 'taskbar', width, height },
+    signal,
+  )
+  if (
+    !reply ||
+    typeof reply !== 'object' ||
+    Object.keys(reply).length !== 4 ||
+    !('x' in reply) ||
+    !('y' in reply) ||
+    !('width' in reply) ||
+    !('height' in reply)
+  )
+    return
+  const { x, y, width: w, height: h } = reply
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    !Number.isSafeInteger(x) ||
+    !Number.isSafeInteger(y) ||
+    x < 0 ||
+    y < 0 ||
+    !positive(w) ||
+    !positive(h) ||
+    x + w > width ||
+    y + h > height
+  )
+    return
+  return { x, y, width: w, height: h }
 }
 
 /** Pass a foreground window and `driver.display` to find one exact match without a click. Cancellation rejects with the signal's reason. */

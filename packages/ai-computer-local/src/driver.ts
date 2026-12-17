@@ -8,7 +8,11 @@ import {
 } from './mac-control'
 import { liveControls, stableFrame } from './live-controls'
 import { toPng } from './png'
-import { listWindowsApplications, windowsControls } from './windows-control'
+import {
+  listWindowsApplications,
+  windowsControls,
+  windowsTaskbar,
+} from './windows-control'
 import type { MacApplication } from './mac-control'
 import type { WindowsApplication } from './windows-control'
 import type {
@@ -16,6 +20,7 @@ import type {
   ComputerDriverFactory,
   ControlSession,
   MouseButton,
+  ScreenRegion,
 } from '@tanstack/ai-computer-use'
 import type { Bitmap } from './png'
 
@@ -331,6 +336,25 @@ export function localComputer(options: LocalComputerOptions = {}) {
       }
     : automatic
   const allowMenu = options.allowMenu
+  // Clocks and status icons change on their own. A notched MacBook has the
+  // tallest menu bar, at 37 points. The Windows taskbar can be on any edge.
+  let volatileRegions: ReadonlyArray<ScreenRegion> | undefined =
+    process.platform === 'darwin'
+      ? [
+          {
+            x: 0,
+            y: 0,
+            width: display.width,
+            height: Math.ceil(
+              (MENU_BAR_POINTS * display.height) / screen.height,
+            ),
+          },
+        ]
+      : undefined
+  if (process.platform === 'win32')
+    void windowsTaskbar(display).then((taskbar) => {
+      if (taskbar) volatileRegions = [taskbar]
+    })
 
   /** Scale a point or a size from the display to the screen. */
   const toScreen = (x: number, y: number) => ({
@@ -345,18 +369,9 @@ export function localComputer(options: LocalComputerOptions = {}) {
   return {
     display,
     environment: currentEnvironment(),
-    // The menu bar clock and status icons change on their own. A notched
-    // MacBook has the tallest menu bar, at 37 points.
-    ...(process.platform === 'darwin' && {
-      volatileRegions: [
-        {
-          x: 0,
-          y: 0,
-          width: display.width,
-          height: Math.ceil((MENU_BAR_POINTS * display.height) / screen.height),
-        },
-      ],
-    }),
+    get volatileRegions() {
+      return volatileRegions
+    },
     ...(controls && { controls }),
     ...(openControls && { openControls }),
     ...(live && { warmup: startControls }),
