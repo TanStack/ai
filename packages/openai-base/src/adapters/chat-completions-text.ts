@@ -1105,7 +1105,6 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     // docs). The base wire format (OpenAI Chat Completions) has no reasoning,
     // so these stay unused for openai/grok/groq. OpenRouter etc. opt in.
     let reasoningMessageId: string | undefined
-    let hasClosedReasoning = false
     // Track whether ANY tool call lifecycle was actually completed across the
     // entire stream. Lets us downgrade a `tool_calls` finish_reason to `stop`
     // when the upstream signalled tool calls but never produced a complete
@@ -1204,8 +1203,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         if (deltaContent) {
           // Close reasoning before text starts so consumers see a clean
           // REASONING_END before any TEXT_MESSAGE_START.
-          if (reasoningMessageId && !hasClosedReasoning) {
-            hasClosedReasoning = true
+          if (reasoningMessageId) {
             yield {
               type: EventType.REASONING_MESSAGE_END,
               messageId: reasoningMessageId,
@@ -1218,6 +1216,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
               model: chunk.model || options.model,
               timestamp: Date.now(),
             }
+            // Reasoning after this text opens a new block.
+            reasoningMessageId = undefined
           }
 
           // Emit TEXT_MESSAGE_START on first text content
@@ -1481,8 +1481,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
 
         // Close any reasoning lifecycle that text never closed (no text
         // content arrived, or the stream cut off before text started).
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
+        if (reasoningMessageId) {
           yield {
             type: EventType.REASONING_MESSAGE_END,
             messageId: reasoningMessageId,

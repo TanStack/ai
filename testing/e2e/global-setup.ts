@@ -150,6 +150,11 @@ export default async function globalSetup() {
     '/openrouter-interleaved-reasoning',
     openRouterInterleavedReasoningMount(),
   )
+  // Same stream with reasoning in `delta.reasoning`, as Vercel AI Gateway sends it.
+  mock.mount(
+    '/gateway-interleaved-reasoning',
+    interleavedReasoningMount((text) => ({ reasoning: text })),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -2417,6 +2422,15 @@ function openRouterCostMount(): Mountable {
  * interleaved with visible `content` deltas (#2463).
  */
 function openRouterInterleavedReasoningMount(): Mountable {
+  return interleavedReasoningMount((text, index) => ({
+    reasoning_details: [{ type: 'reasoning.text', index, text }],
+  }))
+}
+
+/** A Chat Completions SSE stream whose reasoning, sent as `reasoningDelta`, is interleaved with text. */
+function interleavedReasoningMount(
+  reasoningDelta: (text: string, index: number) => Record<string, unknown>,
+): Mountable {
   return {
     async handleRequest(
       req: http.IncomingMessage,
@@ -2445,17 +2459,9 @@ function openRouterInterleavedReasoningMount(): Mountable {
         choices: [{ index: 0, delta, finish_reason }],
       })
       const chunks = [
-        frame({
-          reasoning_details: [
-            { type: 'reasoning.text', index: 0, text: 'Plan A' },
-          ],
-        }),
+        frame(reasoningDelta('Plan A', 0)),
         frame({ content: 'First. ' }),
-        frame({
-          reasoning_details: [
-            { type: 'reasoning.text', index: 1, text: 'Check B' },
-          ],
-        }),
+        frame(reasoningDelta('Check B', 1)),
         frame({ content: 'Second.' }),
         frame({}, 'stop'),
       ]
