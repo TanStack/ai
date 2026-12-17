@@ -377,7 +377,12 @@ describe('persisted subagent cards', () => {
       expect.objectContaining({ type: 'thinking', content: 'Delete a first' }),
     )
     expect(parts).toContainEqual(
-      expect.objectContaining({ type: 'tool-call', id: 'call_c' }),
+      expect.objectContaining({
+        type: 'tool-call',
+        id: 'call_c',
+        state: 'approval-requested',
+        approval: { id: 'approval_call_c', needsApproval: true },
+      }),
     )
     expect(suspended.interrupts?.pending).toEqual([
       expect.objectContaining({ id: 'approval_call_c' }),

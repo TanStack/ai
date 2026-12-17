@@ -311,12 +311,6 @@ function withoutStoredCard(message: UIMessage): UIMessage {
   return Object.keys(metadata).length > 0 ? { ...plain, metadata } : plain
 }
 
-/** `metadata.tanstack.run.id`: the run that wrote the message. */
-function runTagOf(message: UIMessage): string | undefined {
-  const id: unknown = message.metadata?.tanstack?.run?.id
-  return typeof id === 'string' && id !== '' ? id : undefined
-}
-
 async function childCard(
   child: RunRecord,
   runs: Runs,
@@ -327,11 +321,29 @@ async function childCard(
   const subagentRunId = child.subagentRunId ?? child.runId
   const stored = await messageStore.loadThread(child.threadId)
   const info = storedSubagentInfo(stored)
-  const messages = modelMessagesToUIMessages(
-    stored.filter(
-      (message) => storedSubagentInfo([message])?.placeholder !== true,
-    ),
-  ).map(withoutStoredCard)
+  const interruptIds = pending
+    .filter((record) => record.payload.subagentRunId === subagentRunId)
+    .map((record) => record.interruptId)
+  // A call that waits for the user's approval shows it, as live. The flow
+  // names the approval after its call.
+  const waiting = new Set(interruptIds)
+  const messages = modelMessagesToUIMessages(withoutPlaceholder(stored)).map(
+    (message) => {
+      const plain = withoutStoredCard(message)
+      return {
+        ...plain,
+        parts: plain.parts.map((part) =>
+          part.type === 'tool-call' && waiting.has(`approval_${part.id}`)
+            ? {
+                ...part,
+                state: 'approval-requested' as const,
+                approval: { id: `approval_${part.id}`, needsApproval: true },
+              }
+            : part,
+        ),
+      }
+    },
+  )
   const nested =
     runs.listByParentRun && depth < 8
       ? await runs.listByParentRun(subagentRunId)
@@ -356,9 +368,6 @@ async function childCard(
   }
   const failed = child.status === 'failed' || child.status === 'aborted'
   const error = info?.error ?? child.error
-  const interruptIds = pending
-    .filter((record) => record.payload.subagentRunId === subagentRunId)
-    .map((record) => record.interruptId)
   return {
     type: 'subagent',
     subagent: {
@@ -419,57 +428,48 @@ export async function attachSubagentCards(
     }
   }
 
-  const cardsByRun = new Map<string, Array<SubagentPart>>()
-  const cardsByToolCall = new Map<string, Array<SubagentPart>>()
-  // Start order: start time, then the order the store lists the children.
-  const startOf = new Map<SubagentPart, [number, number]>()
+  // A routed child's card goes on its run's host message. A child that a
+  // tool call started goes on that call's message, in start order: the order
+  // the store lists a run's children in, oldest first.
+  const cardsByRun = new Map<string | undefined, Array<SubagentPart>>()
+  const started: Array<{ toolCallId: string; card: SubagentPart }> = []
   for (const runId of parentRunIds) {
     for (const child of await runs.listByParentRun(runId)) {
       const card = await childCard(child, runs, messageStore, pending, 0)
-      startOf.set(card, [child.startedAt, startOf.size])
       const toolCallId = card.subagent.parentToolCallId
-      const target = toolCallId === undefined ? cardsByRun : cardsByToolCall
-      const key = toolCallId ?? runId
-      target.set(key, [...(target.get(key) ?? []), card])
+      if (toolCallId === undefined)
+        cardsByRun.set(runId, [...(cardsByRun.get(runId) ?? []), card])
+      else started.push({ toolCallId, card })
     }
   }
-  if (cardsByRun.size === 0 && cardsByToolCall.size === 0) return messages
 
-  // After a handoff, main answers in the same run. Live, that answer takes
-  // over the cards' message, so the cards go on it and the host row goes.
-  const answerOf = new Map<string, UIMessage>()
-  messages.forEach((message, index) => {
-    const runId = messageRunId(message)
-    if (runId === undefined || !cardsByRun.has(runId)) return
-    const answer = messages
-      .slice(index + 1)
-      .find((item) => item.role === 'assistant' && runTagOf(item) === runId)
-    if (answer) answerOf.set(runId, answer)
-  })
-  const hostOf = new Map(
-    [...answerOf].map(([runId, answer]) => [answer, runId] as const),
-  )
+  // After a handoff, main answers in the same run. Live, the run's first
+  // message takes the cards' message over, so the cards go on it and the
+  // host row goes.
+  const answerOf = new Map<UIMessage, string | undefined>()
+  for (const runId of cardsByRun.keys()) {
+    const answer = messages.find(
+      (message) => message.metadata?.tanstack?.run?.id === runId,
+    )
+    if (answer) answerOf.set(answer, runId)
+  }
+  const answered = new Set(answerOf.values())
 
   return messages.flatMap((message) => {
-    if (message.role !== 'assistant') return [message]
     const hostRunId = messageRunId(message)
-    if (hostRunId !== undefined && answerOf.has(hostRunId)) return []
-    const runId = hostOf.get(message) ?? hostRunId
-    const routed = runId !== undefined ? cardsByRun.get(runId) : undefined
-    const started = message.parts
-      .flatMap((part) =>
-        part.type === 'tool-call' ? (cardsByToolCall.get(part.id) ?? []) : [],
+    if (answered.has(hostRunId)) return []
+    const routed = cardsByRun.get(answerOf.get(message) ?? hostRunId)
+    const cards = started.flatMap(({ toolCallId, card }) =>
+      message.parts.some(
+        (part) => part.type === 'tool-call' && part.id === toolCallId,
       )
-      .sort((a, b) => {
-        const [aTime = 0, aIndex = 0] = startOf.get(a) ?? []
-        const [bTime = 0, bIndex = 0] = startOf.get(b) ?? []
-        return aTime - bTime || aIndex - bIndex
-      })
-    if (!routed && started.length === 0) return [message]
+        ? [card]
+        : [],
+    )
     // The host row's text is the children's text, for the model. The cards
     // show it. A handoff answer keeps its own text.
     const parts =
-      routed && !hostOf.has(message)
+      routed && !answerOf.has(message)
         ? message.parts.filter((part) => part.type !== 'text')
         : message.parts
     // A child starts before its tool call has a result.
@@ -481,7 +481,7 @@ export async function attachSubagentCards(
         parts: [
           ...(routed ?? []),
           ...parts.slice(0, cut),
-          ...started,
+          ...cards,
           ...parts.slice(cut),
         ],
       },

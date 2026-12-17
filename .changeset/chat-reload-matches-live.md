@@ -19,4 +19,4 @@ A reloaded chat now shows the same messages as the live chat.
 - `StreamProcessor.addUserMessage` takes an optional sender `name` as its 4th argument.
 - Stored tool rows follow the order the results came in, and an approval reply gives way to its real result. An approved client tool that waits on the client shows as `approval-responded` and keeps its approval after it runs. A snapshot that changes nothing fires no `onMessagesChange`.
 - A stored assistant row's `createdAt` is the time its model call started. A reload gives repeated stored message ids a suffix (`-2`, `-3`). `StreamProcessor` ignores `metadata.tanstack.createdAt` on stream events.
-- `@tanstack/ai-persistence`: `reconstructChat` puts subagent cards where the live chat shows them, keeps `description` and `parentSubagentRunId`, and detects approval replies by their mark.
+- `@tanstack/ai-persistence`: `reconstructChat` puts subagent cards where the live chat shows them, keeps `description` and `parentSubagentRunId`, detects approval replies by their mark, and shows a child's tool call that waits for an approval as `approval-requested`.
