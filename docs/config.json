@@ -1175,7 +1175,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-06"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Showing Code Mode in the UI",
