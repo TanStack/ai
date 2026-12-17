@@ -132,6 +132,8 @@ The host writes these spans:
 
 Each span has `harness.thread_id`, and `harness.tenant_id` for a tenant. A `harness.operation` span also has `harness.run_id`, `harness.parent_run_id`, `harness.operation.kind`, `harness.agent`, and `harness.operation.status`.
 
+When you configure `observability.tracer`, model turns, agent runs, and command handlers run in the active OpenTelemetry context of their `harness.operation` span. When your runtime registers an async OpenTelemetry context manager (such as `AsyncLocalStorageContextManager`), spans that start across `await` boundaries (such as `otelMiddleware` chat spans) become child spans of `harness.operation`. Without an async context manager, active context does not carry across `await` boundaries.
+
 `onOperation` gets one `started` report and one `settled` report for each operation:
 
 - Only the host that runs the operation calls it. A server that only passed the input on reports nothing.
