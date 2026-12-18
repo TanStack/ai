@@ -26,7 +26,7 @@ import {
 import { isEvaluateError } from './adapter'
 import type { InternalLogger } from '../../logger/internal-logger'
 import type { DebugOption } from '../../logger/types'
-import type { TokenUsage } from '../../types'
+import type { FetchWrapper, TokenUsage } from '../../types'
 import type { GenerationMiddleware } from '../middleware/types'
 import type {
   EvaluateAdapter,
@@ -189,6 +189,16 @@ export interface EvaluateActivityOptions<
    * control and/or a custom `Logger`.
    */
   debug?: DebugOption
+  /**
+   * Wraps the fetch of the evaluate request. It can change the base URL,
+   * the headers, the request, or the response. The adapter must support it.
+   *
+   * @example
+   * ```ts
+   * decide({ adapter, state, questions, wrapFetch: (next) => (input, init) => next(input, init) })
+   * ```
+   */
+  wrapFetch?: FetchWrapper
 }
 
 // ===========================
@@ -482,6 +492,7 @@ export function boolean(options: {
  * @param options.timeout Maximum duration in milliseconds.
  * @param options.middleware Observe-only generation middleware.
  * @param options.debug Debug logging option.
+ * @param options.wrapFetch Wraps the fetch of the provider request.
  *
  * @example Route a support ticket
  * ```ts
@@ -570,6 +581,7 @@ export async function decide<
         modelOptions,
         abortSignal,
         logger,
+        ...(options.wrapFetch ? { wrapFetch: options.wrapFetch } : {}),
       }),
       abortSignal,
     )

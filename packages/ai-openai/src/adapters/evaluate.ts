@@ -1,4 +1,4 @@
-import { createOpenAIClient } from '@tanstack/openai-base'
+import { clientFor, createOpenAIClient } from '@tanstack/openai-base'
 import type { OpenAIClientLike } from '@tanstack/openai-base'
 import { buildBaseUsage } from '@tanstack/ai'
 import {
@@ -135,11 +135,14 @@ export class OpenAIEvaluateAdapter<
   readonly name = 'openai' as const
 
   protected client: OpenAIClientLike
+  /** The fetch that the adapter gave the client. */
+  private readonly baseFetch: OpenAIClientConfig['fetch']
 
   constructor(config: OpenAIEvaluateConfig, model: TModel) {
     const { defaultModelOptions, ...clientConfig } = config
     super({ defaultModelOptions }, model)
     this.client = createOpenAIClient(clientConfig)
+    this.baseFetch = clientConfig.fetch
   }
 
   async evaluate(options: EvaluateOptions<OpenAIEvaluateProviderOptions>) {
@@ -153,7 +156,11 @@ export class OpenAIEvaluateAdapter<
     )
 
     try {
-      const decision = await this.client.decisions.create(
+      const decision = await clientFor(
+        this.client,
+        options,
+        this.baseFetch,
+      ).decisions.create(
         {
           ...modelOptions,
           model,
