@@ -148,6 +148,7 @@ vertexVideo("veo-3.1-generate-preview", auth);
 - Vertex AI serves `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts` in the `global`, `us`, and `eu` locations.
 - `vertexSpeech` rejects `modelOptions.speechMetadata.style`, and these two models reject `systemInstruction`. They have no speech style option on Vertex AI yet.
 - `vertexText` ignores [`wrapFetch`](../advanced/middleware#change-the-http-requests-of-a-call), because the `@google/genai` SDK does not take a custom fetch.
+- `vertexText` keeps `functionResponse` turns separate from a following user message. Parallel tool results stay in one turn.
 
 ## Models and options
 
