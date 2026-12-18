@@ -204,6 +204,7 @@ describe('client tool abortSignal', () => {
   it('does not let an unabortable tool block subsequent runs or re-execute after clear() and reattach', async () => {
     let phase = 1
     let execCount = 0
+    let joinedRun: string | undefined
     const outputSchema = z.object({ ok: z.boolean() })
     const outputSchemaHash = hashSchemaInput(outputSchema)
     const responseSchema = convertSchemaToJsonSchema(outputSchema) ?? {}
@@ -270,6 +271,7 @@ describe('client tool abortSignal', () => {
         }
       },
       async *joinRun(runId: string) {
+        joinedRun = runId
         yield {
           type: EventType.RUN_FINISHED,
           runId,
@@ -300,7 +302,12 @@ describe('client tool abortSignal', () => {
 
     phase = 3
     client.attach()
-    await vi.waitFor(() => expect(client.getStatus()).toBe('ready'))
+    await vi.waitFor(() => {
+      expect(joinedRun).toBe('run-3')
+      expect(client.getStatus()).toBe('ready')
+      expect(client.getIsLoading()).toBe(false)
+      expect(client.getCurrentRunId()).toBeNull()
+    })
     expect(execCount).toBe(1)
     client.detach()
   })
@@ -308,6 +315,7 @@ describe('client tool abortSignal', () => {
   it('does not retain a stale wait when execute() calls clear() synchronously', async () => {
     let phase = 1
     let execCount = 0
+    let joinedRun: string | undefined
     const outputSchema = z.object({ ok: z.boolean() })
     const outputSchemaHash = hashSchemaInput(outputSchema)
     const responseSchema = convertSchemaToJsonSchema(outputSchema) ?? {}
@@ -366,6 +374,7 @@ describe('client tool abortSignal', () => {
         }
       },
       async *joinRun(runId: string) {
+        joinedRun = runId
         yield {
           type: EventType.RUN_FINISHED,
           runId,
@@ -388,7 +397,12 @@ describe('client tool abortSignal', () => {
 
     phase = 2
     clientRef.attach()
-    await vi.waitFor(() => expect(clientRef.getStatus()).toBe('ready'))
+    await vi.waitFor(() => {
+      expect(joinedRun).toBe('run-2')
+      expect(clientRef.getStatus()).toBe('ready')
+      expect(clientRef.getIsLoading()).toBe(false)
+      expect(clientRef.getCurrentRunId()).toBeNull()
+    })
     clientRef.detach()
   })
 })
