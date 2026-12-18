@@ -62,10 +62,10 @@ test.describe('frontend tool from a spec-compliant AG-UI server', () => {
   })
 
   for (const finish of ['success', 'tool_calls']) {
-    for (const [button, sent] of [
-      ['Approve', 'ping returned {"reply":"pong"}'],
-      ['Deny', 'User declined tool execution'],
-    ]) {
+    for (const [button, sent, outcome] of [
+      ['Approve', 'ping returned {"reply":"pong"}', ''],
+      ['Deny', 'User declined tool execution', 'denied'],
+    ] as const) {
       test(`asks for approval of a tool that needs it (${finish}, ${button})`, async ({
         page,
       }) => {
@@ -77,6 +77,8 @@ test.describe('frontend tool from a spec-compliant AG-UI server', () => {
           .click()
 
         await expect(page.getByTestId('assistant-text')).toContainText(sent)
+        // A denial is told from a failure by its outcome.
+        await expect(page.getByTestId('ping-outcomes')).toHaveText(outcome)
         await expect(page.getByTestId('approval')).toHaveCount(0)
       })
     }
