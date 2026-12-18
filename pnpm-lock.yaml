@@ -1485,6 +1485,9 @@ importers:
       '@tanstack/ai-isolate-node':
         specifier: workspace:*
         version: link:../../packages/ai-isolate-node
+      '@tanstack/ai-isolate-psychoscript':
+        specifier: workspace:*
+        version: link:../../packages/ai-isolate-psychoscript
       '@tanstack/ai-isolate-quickjs':
         specifier: workspace:*
         version: link:../../packages/ai-isolate-quickjs
@@ -3548,6 +3551,19 @@ importers:
         specifier: ^4.2.0
         version: 4.6.5
 
+  packages/ai-isolate-psychoscript:
+    dependencies:
+      '@tanstack/ai-isolate':
+        specifier: workspace:^
+        version: link:../ai-isolate
+      psychoscript:
+        specifier: 0.20.0
+        version: 0.20.0(effect@4.1.2)
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
+
   packages/ai-isolate-quickjs:
     dependencies:
       '@tanstack/ai-isolate':
@@ -4912,6 +4928,9 @@ importers:
       '@tanstack/ai-harness':
         specifier: workspace:*
         version: link:../../packages/ai-harness
+      '@tanstack/ai-isolate-psychoscript':
+        specifier: workspace:*
+        version: link:../../packages/ai-isolate-psychoscript
       '@tanstack/ai-isolate-quickjs':
         specifier: workspace:*
         version: link:../../packages/ai-isolate-quickjs
@@ -13814,8 +13833,8 @@ packages:
     peerDependencies:
       acorn: ^6.0.0 || ^7.0.0 || ^8.0.0
 
-  acorn@8.15.0:
-    resolution: {integrity: sha512-NZyJarBfL7nWwIq+FDL6Zp/yHEhePMNnnJ0y3qfieCrmNvYct8uvtiV41UvlSe6apAfk0fY1FbWx+NwfmpvtTg==}
+  acorn@8.16.0:
+    resolution: {integrity: sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -18594,6 +18613,15 @@ packages:
 
   prr@1.0.1:
     resolution: {integrity: sha512-yPw4Sng1gWghHQWj0B3ZggWUm4qVbPwPFcRG8KyxiU7J2OHFSoEHKS+EZ3fv5l1t9CyCiop6l/ZYeWbrgoQejw==}
+
+  psychoscript@0.20.0:
+    resolution: {integrity: sha512-XuQOSsg2hPnbqc6CMougR5RiZTLa+pkvxBtOsqglEUiZ1Ip4cqCEhw9n2REARShZjUlF4NBeI3ArEJ2mEGqYaQ==}
+    engines: {bun: '>=1.4', node: '>=24'}
+    peerDependencies:
+      effect: ^4.1.0
+    peerDependenciesMeta:
+      effect:
+        optional: true
 
   publint@0.3.16:
     resolution: {integrity: sha512-MFqyfRLAExPVZdTQFwkAQELzA8idyXzROVOytg6nEJ/GEypXBUmMGrVaID8cTuzRS1U5L8yTOdOJtMXgFUJAeA==}
@@ -31650,11 +31678,11 @@ snapshots:
     dependencies:
       acorn: 8.18.0
 
-  acorn-jsx@5.3.2(acorn@8.15.0):
+  acorn-jsx@5.3.2(acorn@8.18.0):
     dependencies:
-      acorn: 8.15.0
+      acorn: 8.18.0
 
-  acorn@8.15.0: {}
+  acorn@8.16.0: {}
 
   acorn@8.18.0: {}
 
@@ -33465,8 +33493,8 @@ snapshots:
 
   espree@10.4.0:
     dependencies:
-      acorn: 8.15.0
-      acorn-jsx: 5.3.2(acorn@8.15.0)
+      acorn: 8.18.0
+      acorn-jsx: 5.3.2(acorn@8.18.0)
       eslint-visitor-keys: 4.2.1
 
   esprima@4.0.1: {}
@@ -37773,6 +37801,12 @@ snapshots:
 
   prr@1.0.1:
     optional: true
+
+  psychoscript@0.20.0(effect@4.1.2):
+    dependencies:
+      acorn: 8.16.0
+    optionalDependencies:
+      effect: 4.1.2
 
   publint@0.3.16:
     dependencies:
