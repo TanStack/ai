@@ -41,9 +41,11 @@ import {
   isReactorWorldModel,
 } from '@tanstack/ai-reactor'
 import { worldlabsWorld, isWorldLabsWorldModel } from '@tanstack/ai-worldlabs'
+import { PixelRouterImage, PixelRouterVideo } from '@/lib/pixelrouter'
 import { pickSplatUrl } from '@/lib/marble-splat'
 import {
   byteplusByok,
+  pixelRouterByok,
   falByok,
   geminiByok,
   grokByok,
@@ -396,6 +398,13 @@ export const generateImageFn = createServerFn({ method: 'POST' })
           size: '16:9_4K',
         })
       }
+      case 'pixelrouter-image': {
+        return generateImage({
+          threadId: 'media-image',
+          adapter: new PixelRouterImage(requireByok(pixelRouterByok)),
+          prompt: asTextPrompt(data.prompt),
+        })
+      }
       case 'dola-seedream-5-0-pro-260628': {
         // BytePlus Seedream via ModelArk (ARK_API_KEY). `size` is either a
         // 1K/2K/4K token or an explicit WIDTHxHEIGHT string — never both.
@@ -540,6 +549,15 @@ async function videoStreamForModel(
         prompt: asTextPrompt(data.prompt),
         size: '16:9_1080p',
         duration: 5,
+      })
+    }
+    case 'pixelrouter-video': {
+      return generateVideo({
+        threadId: 'media-video',
+        stream: true,
+        pollingInterval: VIDEO_POLL_INTERVAL_MS,
+        adapter: new PixelRouterVideo(requireByok(pixelRouterByok)),
+        prompt: asTextPrompt(data.prompt),
       })
     }
     case 'dreamina-seedance-2-0-260128': {

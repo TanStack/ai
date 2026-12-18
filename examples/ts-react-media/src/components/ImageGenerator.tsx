@@ -28,6 +28,7 @@ const falModels = IMAGE_MODELS.filter((m) => m.provider === 'fal')
 const geminiModels = IMAGE_MODELS.filter((m) => m.provider === 'gemini')
 const xaiModels = IMAGE_MODELS.filter((m) => m.provider === 'xai')
 const byteplusModels = IMAGE_MODELS.filter((m) => m.provider === 'byteplus')
+const pixelRouterModels = IMAGE_MODELS.filter((m) => m.provider === 'pixelrouter')
 
 export default function ImageGenerator({
   onImageGenerated,
@@ -47,7 +48,7 @@ export default function ImageGenerator({
   const currentModel = IMAGE_MODELS.find((m) => m.id === selectedModel)
   const activeModels =
     selectedModel === 'all'
-      ? IMAGE_MODELS
+      ? IMAGE_MODELS.filter((m) => m.provider !== 'pixelrouter')
       : IMAGE_MODELS.filter((model) => model.id === selectedModel)
   // Each card owns its own generation, so the form's busy state is the union
   // of what the cards report.
@@ -141,6 +142,13 @@ export default function ImageGenerator({
             </optgroup>
             <optgroup label="BytePlus (direct)">
               {byteplusModels.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Pixel Router">
+              {pixelRouterModels.map((model) => (
                 <option key={model.id} value={model.id}>
                   {model.name}
                 </option>

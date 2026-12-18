@@ -102,12 +102,13 @@ export default function VideoGenerator({
   const xaiModels = filteredModels.filter((m) => m.provider === 'xai')
   const geminiModels = filteredModels.filter((m) => m.provider === 'gemini')
   const byteplusModels = filteredModels.filter((m) => m.provider === 'byteplus')
+  const pixelRouterModels = filteredModels.filter((m) => m.provider === 'pixelrouter')
   const openrouterModels = filteredModels.filter(
     (m) => m.provider === 'openrouter',
   )
   const activeModels =
     selectedModel === 'all'
-      ? filteredModels
+      ? filteredModels.filter((m) => m.provider !== 'pixelrouter')
       : filteredModels.filter((model) => model.id === selectedModel)
 
   // Gemini Omni Flash additionally accepts video prompt parts (a reference
@@ -262,6 +263,13 @@ export default function VideoGenerator({
             </optgroup>
             <optgroup label="BytePlus (direct)">
               {byteplusModels.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Pixel Router">
+              {pixelRouterModels.map((model) => (
                 <option key={model.id} value={model.id}>
                   {model.name}
                 </option>

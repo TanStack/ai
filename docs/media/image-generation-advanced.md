@@ -410,3 +410,11 @@ const geminiAdapter = createGeminiImage(
   'your-google-api-key',
 )
 ```
+
+## Try Auto in the React media example
+
+1. Open the [React media example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+2. Select **Pixel Router** in the image model picker and enter a sandbox key.
+3. Enter a text prompt and select Generate.
+
+You get a saved sample. A live key sends the prompt to the selected provider and spends up to $0.25 per request. Select Pixel Router directly to use it. The multi-model comparison skips it.

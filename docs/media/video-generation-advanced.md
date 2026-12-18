@@ -821,3 +821,11 @@ To download an HTTP(S) URL, the server must keep the full file in memory. This c
 - Pass `allowUrlFetch: true` to `createOpenaiVideo` or `createGeminiVideo`. The adapter then downloads the URL.
 
 [Image Generation](./image-generation) has the same option for images.
+
+## Try Auto in the React media example
+
+1. Open the [React media example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+2. Select **Pixel Router** in the video model picker and enter a sandbox key.
+3. Enter a text prompt and select Generate.
+
+You get a saved sample. A live key sends the prompt to the selected provider and spends up to $2 per request. Select Pixel Router directly to use it. The multi-model comparison skips it.

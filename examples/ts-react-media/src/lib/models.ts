@@ -94,6 +94,14 @@ export const IMAGE_MODELS = [
     sizeType: 'standard' as const,
     provider: 'byteplus' as const,
   },
+  {
+    id: 'pixelrouter-image',
+    name: 'Auto (text to image)',
+    description: 'Pixel Router selects an image model. Live limit $0.25.',
+    defaultSize: '16:9' as const,
+    sizeType: 'aspect_ratio' as const,
+    provider: 'pixelrouter' as const,
+  },
 ] as const
 
 export const VIDEO_MODELS = [
@@ -215,6 +223,13 @@ export const VIDEO_MODELS = [
       'OpenRouter async video; duration snaps to the nearest of 4/6/8s',
     mode: 'image-to-video' as const,
     provider: 'openrouter' as const,
+  },
+  {
+    id: 'pixelrouter-video',
+    name: 'Auto (text to video)',
+    description: 'Pixel Router selects a video model. Live limit $2.',
+    mode: 'text-to-video' as const,
+    provider: 'pixelrouter' as const,
   },
 ] as const
 
