@@ -427,6 +427,35 @@ Processes on Render:
 
 When the value is `false`, a harness that reads its prompt from stdin gets the prompt from a file. The shell redirects that file into the process.
 
+## kosa8
+
+```ts
+import { kosa8Sandbox } from '@tanstack/ai-sandbox-kosa8'
+
+const kosa8 = kosa8Sandbox({
+  apiKey: process.env.KOSA8_API_KEY,
+  template: 'node',
+  size: '2x4',
+})
+```
+
+- **Isolation:** a managed [kosa8](https://kosa8.com) Cloud Hypervisor microVM that you do not run. Each sandbox has its own kernel, and egress is enforced on the host, outside the guest, so a process inside cannot lift its own network policy.
+- **Image:** a template (`base`, `node`, `python`, `universal`) or any OCI image through `image`. `docker: true` runs a Docker daemon inside.
+- **Auth and env:** needs `KOSA8_API_KEY` (or `apiKey`). Set `baseUrl` or `KOSA8_CLOUD_URL` for another endpoint. The API key never goes into the sandbox. kosa8 fixes a sandbox's environment at create, so `env.set` merges later variables into each command this handle runs rather than into the sandbox itself.
+- **Size:** set `size` to `2x4`, `4x8` and so on (vCPU x GiB). kosa8 resolves cpus and memory from it.
+- **Working directory:** `/workspace`, which is also where kosa8 itself puts a sandbox's files, so the virtual root and the real path agree.
+- **Processes:** `spawn()` starts a kosa8 background command, whose stdout and stderr are merged into one output file, so `stderr` yields nothing and everything arrives on `stdout`. `exec()` streams, so a long command is not cut at the buffered exec's 90 s. kosa8 has no stdin channel at all, so `writableStdin` is `false` and `stdin.write` throws rather than dropping bytes.
+- **Snapshot and resume:** `snapshot()` saves the sandbox, and `restoreSnapshot()` boots a new one from it. Resume by id reconnects to the same sandbox; one that has gone to sleep is woken first, keeping its files and memory. `deleted`, `stopped` and `host_removed` resolve `null`, because there is nothing left to reconnect to.
+- **Fork:** `fork()` is a kosa8 fork of the running sandbox.
+- **Ports:** `ports.connect(port)` creates a kosa8 preview, an HTTPS URL for that port. A private preview returns its token both as `token` and as an `X-Kosa8-Preview-Token` header; a public one returns the URL alone.
+- **Instance id:** kosa8 mints its own opaque sandbox id, so `input.id` cannot be honored as the id. It is recorded as the label `tanstack.instance` instead, which keeps it findable in the audit log and in a labelled list.
+- **Bridge:** a remote microVM, so bridged tools need the tunnel in local dev. See [Tools](./tools).
+
+Lifetime on kosa8:
+
+- A sandbox stays until `destroy()`, or until `ttlS` elapses when you set one.
+- It sleeps after `sleepAfterS` idle seconds (4 hours by default), keeping its files and memory at no compute cost, and the next command wakes it.
+
 ## `killableProcesses` per provider
 
 This flag is measured, not assumed. A wrong `true` gives the journal reader a `tail -f` that it cannot stop, and that leaks a process for each run. So a provider sets `true` only after a kill worked against a real sandbox.
@@ -451,6 +480,7 @@ If a provider cannot be measured yet, it stays `false`. A `false` value only mak
 | E2B | `true` | **Measured.** The SDK kill is a SIGKILL to the shell pid, and a background `( ... ) & wait` child survived it. So every command runs as a `setsid` group leader, and `kill()` runs `kill -KILL -- -<pid>` inside the sandbox. The shared journal conformance kill case passes against a real sandbox. Needs `E2B_API_KEY`. |
 | Cloudflare | `false` | `kill()` does nothing. The `AbortSignal` of the caller reaches neither `exec` nor `spawn`, because Workers RPC cannot serialize one. |
 | boxd | `true` | **Measured.** The spawn wrapper runs under `setsid`, so the recorded pid leads its own process group. `kill()` runs a shell inside the machine that signals that group, then sends `KILL`, then checks with `kill -0`. Closing the stream alone is not a kill: the process survived it. Verified against production: a spawned `sleep 5 && touch <marker>` was killed, and the marker never appeared. Needs `BOXD_API_KEY`. |
+| kosa8 | `true` | **Measured.** `kill()` sends `POST /v1/sandboxes/{id}/exec/{exec}/stop`, which runs inside the sandbox's own container and signals the command's process group (`TERM`, then `KILL` 5 s later), so a child is reaped with its parent. Closing the client stream is not a kill. Verified against production on 2026-12-17: a spawned `while :; do date +%s%N > /workspace/alive; sleep 1; done` stamped the file every second; after `kill()` the stamp was identical across the next three seconds and `ps -eo args | grep -c '[s]leep 1'` read 0. One shape is not covered and does not change the flag: a command that forks a worker and returns at once has already exited when stop arrives, so on hosts before [kosa8#1017](https://github.com/AzmxAI/kosa8/pull/1017) stop answered "exited" and swept nothing. `spawn()` streams a foreground process and does not produce that shape. Needs `KOSA8_API_KEY`. |
 | Railway | `true` | **Measured.** `kill()` and an aborted `exec` send `TERM` to the process group, then `KILL` after 2 s. An aborted `spawn` sends `KILL` at once. Each one finishes only when the remote exit is confirmed. Verified against production: the shared journal conformance kill case passes. Spawned `sleep 5 && touch <marker>` commands (one with a background child) were killed before the marker appeared, for `kill()`, an aborted `exec`, and an aborted `spawn`. Needs a project token in `RAILWAY_TOKEN`, or `RAILWAY_API_TOKEN` and `RAILWAY_ENVIRONMENT_ID`. |
 | Render | `true` | **Measured.** Each command records its process group. `kill()` sends the requested signal (`TERM` by default) to the group from a second command, then `KILL` after 2 s. A closed exec stream does not stop the process (measured), so every abort sends the kill. The shared journal conformance kill case passes against a real sandbox. Needs `RENDER_API_KEY` and `RENDER_WORKSPACE_ID`. |
 
