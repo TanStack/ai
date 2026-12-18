@@ -244,6 +244,12 @@ export default async function globalSetup() {
   // Gemini-shaped usage for the evaluate-gemini spec.
   mock.mount('/evaluate-gemini', geminiDecisionsMount())
 
+  // decide({ wrapFetch }) wire check. aimock has no decision routes, and its
+  // journal does not record mounts, so this mount answers each provider's
+  // decision path and keeps the `x-wrap-fetch` header of each request per
+  // `X-Test-Id`. `GET /requests?testId=` returns them.
+  mock.mount('/evaluate-wrap-fetch', evaluateWrapFetchMount())
+
   // BytePlus. Ark (chat, Seedream image, Seedance video) serves its whole data
   // plane under /api/v3, and Seed Speech (TTS/ASR) mounts its own endpoints at
   // the same prefix on a different host — which collapses onto one prefix here
@@ -3056,6 +3062,74 @@ function evaluateRefusalMount(): Mountable {
           },
         }),
       )
+      return true
+    },
+  }
+}
+
+/** The decision path of each provider, and its answer to one `refund` question. */
+const WRAP_FETCH_DECISIONS: Record<string, unknown> = {
+  '/v1/decisions': {
+    model: 'gpt-6-luna',
+    answers: [{ type: 'predicate', name: 'refund', probability: 0.9 }],
+    usage: { input_tokens: 12, output_tokens: 0, total_tokens: 12 },
+  },
+  '/v1beta/decisions': {
+    model: 'gemini-decision-1',
+    answers: { refund: { type: 'noul', noul: 0.9 } },
+    usage: { total_input_tokens: 12, total_output_tokens: 0 },
+  },
+  '/v1/systemone': {
+    model: 'jev-1.13.0',
+    answers: { refund: { type: 'noul', noul: 0.9 } },
+    usage: { input_tokens: 12, output_tokens: 0 },
+  },
+  '/typesafe/v1/systemone': {
+    model: 'jev-1.13.0',
+    answers: { refund: { type: 'noul', noul: 0.9 } },
+    usage: { input_tokens: 12, output_tokens: 0 },
+  },
+}
+
+/**
+ * Answers the decision path of OpenAI, Gemini, TypeSafe, and Neon with a
+ * `refund` answer, and keeps the path and `x-wrap-fetch` header of each
+ * request per `X-Test-Id`. `GET /requests?testId=` returns them.
+ */
+function evaluateWrapFetchMount(): Mountable {
+  const requests = new Map<
+    string,
+    Array<{ path: string; wrapFetch: string | null }>
+  >()
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method === 'GET' && pathname === '/requests') {
+        const testId = new URL(req.url ?? '', 'http://x').searchParams.get(
+          'testId',
+        )
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify(requests.get(testId ?? '') ?? []))
+        return true
+      }
+      const answer = WRAP_FETCH_DECISIONS[pathname]
+      if (req.method !== 'POST' || answer === undefined) return false
+      await drainBody(req)
+      const testId = String(req.headers['x-test-id'] ?? '')
+      const header = req.headers['x-wrap-fetch']
+      requests.set(testId, [
+        ...(requests.get(testId) ?? []),
+        {
+          path: pathname,
+          wrapFetch: typeof header === 'string' ? header : null,
+        },
+      ])
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(answer))
       return true
     },
   }

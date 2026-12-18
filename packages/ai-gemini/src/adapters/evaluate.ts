@@ -236,7 +236,8 @@ export class GeminiEvaluateAdapter<
     )
 
     try {
-      const response = await fetch(this.url(), {
+      const send = options.wrapFetch ? options.wrapFetch(fetch) : fetch
+      const response = await send(this.url(), {
         method: 'POST',
         headers: {
           'x-goog-api-key': this.clientConfig.apiKey,

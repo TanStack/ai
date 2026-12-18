@@ -142,7 +142,8 @@ export class OpenRouterEvaluateAdapter<
     )
 
     try {
-      const response = await fetch(OPENROUTER_DECISIONS_URL, {
+      const send = options.wrapFetch ? options.wrapFetch(fetch) : fetch
+      const response = await send(OPENROUTER_DECISIONS_URL, {
         method: 'POST',
         headers: buildHeaders(this.clientConfig),
         body: JSON.stringify({ model, state, questions }),
