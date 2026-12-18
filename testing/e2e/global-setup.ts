@@ -184,6 +184,10 @@ export default async function globalSetup() {
   // Gemini API: the flag is required, and the second step must send the
   // signed toolCall/toolResponse parts back around the function call.
   mock.mount('/gemini-server-tools', geminiServerToolsMount())
+  // Vertex AI functionResponse followed by a user turn (issue #2573). Rejects
+  // any user content that mixes functionResponse and non-response parts, like
+  // live Vertex AI, and echoes the wire contents back for structural checks.
+  mock.mount('/vertex-tool-response-turn', vertexToolResponseTurnMount())
 
   // Bedrock Converse prompt caching. aimock cannot replay the Converse
   // `vnd.amazon.eventstream` protocol, so this mount encodes the frames itself
@@ -2866,6 +2870,64 @@ function geminiServerToolsMount(): Mountable {
           candidates: [
             {
               content: { role: 'model', parts },
+              finishReason: 'STOP',
+              index: 0,
+            },
+          ],
+          usageMetadata: {
+            promptTokenCount: 1,
+            candidatesTokenCount: 1,
+            totalTokenCount: 2,
+          },
+        })}\n\n`,
+      )
+      return true
+    },
+  }
+}
+
+function vertexToolResponseTurnMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith(':streamGenerateContent')
+      ) {
+        return false
+      }
+      const body = await readJsonRequestBody(req)
+      const contents = Array.isArray(body?.contents) ? body.contents : []
+      for (const content of contents) {
+        const record = asRecord(content)
+        if (record?.role !== 'user' || !Array.isArray(record.parts)) continue
+        const parts = record.parts.map(asRecord)
+        const hasFnResponse = parts.some((part) =>
+          Boolean(part?.functionResponse),
+        )
+        const hasOther = parts.some((part) => !part?.functionResponse)
+        if (hasFnResponse && hasOther) {
+          return rejectGeminiRequest(
+            res,
+            'Requests ending with a model turn are not supported',
+          )
+        }
+      }
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.end(
+        `data: ${JSON.stringify({
+          candidates: [
+            {
+              content: {
+                role: 'model',
+                parts: [{ text: JSON.stringify(contents) }],
+              },
               finishReason: 'STOP',
               index: 0,
             },
