@@ -6,7 +6,12 @@ import {
   ollamaText,
 } from '../src/adapters/text'
 import type { Mock } from 'vitest'
-import type { AdapterYieldChunk, Tool } from '@tanstack/ai'
+import type {
+  AdapterYieldChunk,
+  ContentPartDataSource,
+  ContentPartUrlSource,
+  Tool,
+} from '@tanstack/ai'
 
 const testLogger = resolveDebugOption(false)
 
@@ -624,6 +629,71 @@ describe('OllamaTextAdapter.structuredOutput', () => {
         outputSchema: { type: 'object', properties: {} },
       } as any),
     ).rejects.toThrow(/Structured output generation failed.*network down/)
+  })
+})
+
+describe('OllamaTextAdapter.chatStream (image sources)', () => {
+  const PNG_BASE64 = 'iVBORw0KGgo='
+
+  function streamWithImage(
+    source: ContentPartDataSource | ContentPartUrlSource,
+  ) {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          message: { role: 'assistant', content: 'ok' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+    return collectStream(
+      createOllamaChat('llama3.2-vision').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2-vision',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', content: 'what is this?' },
+              { type: 'image', source },
+            ],
+          },
+        ],
+      }),
+    )
+  }
+
+  function sentImages() {
+    const call = chatMock.mock.calls[0]![0] as {
+      messages: Array<{ images?: Array<string> }>
+    }
+    return call.messages[0]!.images
+  }
+
+  it('sends a data source as is', async () => {
+    await streamWithImage({
+      type: 'data',
+      value: PNG_BASE64,
+      mimeType: 'image/png',
+    })
+    expect(sentImages()).toEqual([PNG_BASE64])
+  })
+
+  it('sends the base64 of a data: URL source', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: `data:image/png;base64,${PNG_BASE64}`,
+    })
+    expect(sentImages()).toEqual([PNG_BASE64])
+  })
+
+  it('rejects a remote URL source before calling Ollama', async () => {
+    await expect(
+      streamWithImage({ type: 'url', value: 'https://example.com/cat.png' }),
+    ).rejects.toThrow(/ollama does not fetch image URLs/)
+    expect(chatMock).not.toHaveBeenCalled()
   })
 })
 

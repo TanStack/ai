@@ -96,6 +96,20 @@ function ollamaThink(
   return {}
 }
 
+/**
+ * The base64 Ollama's `images` field takes, for a `url` image source. Ollama
+ * decodes each entry as base64 and does not fetch URLs, so only a base64
+ * `data:` URL can be sent.
+ */
+function ollamaImageFromUrl(url: string): string {
+  const base64 = /^data:[^,]*;base64,(.*)$/is.exec(url)?.[1]
+  if (base64 !== undefined) return base64
+  throw new Error(
+    `ollama does not fetch image URLs; pass a data source with the base64 ` +
+      `bytes, or a base64 data: URL. URL: ${url}`,
+  )
+}
+
 /** Configuration for the Ollama text adapter. */
 export interface OllamaTextConfig<
   TModel extends string = string,
@@ -601,7 +615,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
             if (isFileSource(part.source)) {
               throw unsupportedFileSourceError(this.name)
             }
-            images.push(part.source.value)
+            images.push(
+              part.source.type === 'url'
+                ? ollamaImageFromUrl(part.source.value)
+                : part.source.value,
+            )
           }
         }
       } else {
