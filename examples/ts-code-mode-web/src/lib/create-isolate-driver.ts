@@ -1,10 +1,16 @@
 import type { IsolateDriver } from '@tanstack/ai-code-mode'
 
-export type IsolateVM = 'node' | 'quickjs' | 'quickjs-bun' | 'cloudflare'
+export type IsolateVM =
+  | 'node'
+  | 'psychoscript'
+  | 'quickjs'
+  | 'quickjs-bun'
+  | 'cloudflare'
 
-function isIsolateVM(value: unknown): value is IsolateVM {
+export function isIsolateVM(value: unknown): value is IsolateVM {
   return (
     value === 'node' ||
+    value === 'psychoscript' ||
     value === 'quickjs' ||
     value === 'quickjs-bun' ||
     value === 'cloudflare'
@@ -14,7 +20,7 @@ function isIsolateVM(value: unknown): value is IsolateVM {
 /**
  * Default isolate for this process.
  *
- * - `CODE_MODE_DEFAULT_VM=node|quickjs|quickjs-bun|cloudflare` overrides everything
+ * - `CODE_MODE_DEFAULT_VM=node|psychoscript|quickjs|quickjs-bun|cloudflare` overrides everything
  * - `CODE_MODE_BUN=1` (or a real Bun runtime) → `quickjs-bun`
  * - otherwise → `node`
  *
@@ -67,6 +73,21 @@ export async function createIsolateDriver(
   let resolved: string
 
   switch (vm) {
+    case 'psychoscript': {
+      if (
+        !import.meta.env.DEV &&
+        process.env.CODE_MODE_DEFAULT_VM !== 'psychoscript'
+      ) {
+        throw new Error(
+          'Enable PsychoScript on the server with CODE_MODE_DEFAULT_VM=psychoscript',
+        )
+      }
+      const { createPsychoScriptIsolateDriver } =
+        await import('@tanstack/ai-isolate-psychoscript')
+      driver = createPsychoScriptIsolateDriver({ allowUnboundedMemory: true })
+      resolved = 'psychoscript'
+      break
+    }
     case 'quickjs': {
       const { createQuickJSIsolateDriver } =
         await import('@tanstack/ai-isolate-quickjs')
