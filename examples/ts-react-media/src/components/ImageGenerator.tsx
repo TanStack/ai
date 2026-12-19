@@ -94,8 +94,9 @@ export default function ImageGenerator({
     [],
   )
 
+  const unsupportedInput = selectedModel === 'pixelrouter-image' && images.length > 0
   const handleGenerate = () => {
-    if (!prompt.trim()) return
+    if (!prompt.trim() || unsupportedInput) return
     const built = buildPrompt()
     setSubmitted(true)
     for (const model of activeModels) {
@@ -238,9 +239,12 @@ export default function ImageGenerator({
           />
         </div>
 
+        {unsupportedInput && (
+          <p role="alert">Pixel Router accepts text only. Remove the reference images to continue.</p>
+        )}
         <button
           onClick={handleGenerate}
-          disabled={isLoading || !prompt.trim()}
+          disabled={isLoading || !prompt.trim() || unsupportedInput}
           className="w-full px-6 py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
         >
           {isLoading ? (

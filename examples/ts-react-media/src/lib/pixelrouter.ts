@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { BaseImageAdapter, BaseVideoAdapter } from '@tanstack/ai/adapters'
 import type { MediaPrompt, VideoStatusResult } from '@tanstack/ai'
 
@@ -190,9 +191,11 @@ export class PixelRouterImage extends BaseImageAdapter {
       const state = await job.status(signal)
       if (state.status === 'completed') break
       if (state.status === 'failed') throw new Error(state.error)
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.min(5000, Math.max(0, deadline - Date.now()))),
-      )
+      try {
+        await delay(5000, undefined, { signal })
+      } catch {
+        throw job.failure()
+      }
     }
     return { id: job.id, model: this.model, images: [{ url: job.output() }] }
   }

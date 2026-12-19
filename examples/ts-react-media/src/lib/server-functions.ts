@@ -405,6 +405,7 @@ export const generateImageFn = createServerFn({ method: 'POST' })
       case 'pixelrouter-image': {
         return generateImage({
           threadId: 'media-image',
+          abortSignal: getRequest().signal,
           adapter: new PixelRouterImage(
             requireByok(pixelRouterByok),
             data.pixelRouterRequestId ?? '',
@@ -565,6 +566,7 @@ async function videoStreamForModel(
         stream: true,
         pollingInterval: VIDEO_POLL_INTERVAL_MS,
         maxDuration: 30 * 60_000,
+        abortSignal: getRequest().signal,
         adapter: new PixelRouterVideo(
           requireByok(pixelRouterByok),
           data.pixelRouterRequestId ?? '',

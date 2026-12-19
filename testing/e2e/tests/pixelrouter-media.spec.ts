@@ -135,3 +135,31 @@ test('An interrupted video poll keeps the accepted receipt', async () => {
     globalThis.fetch = original
   }
 })
+
+test('Disconnecting interrupts the image activity after the first poll', async () => {
+  const original = globalThis.fetch
+  const controller = new AbortController()
+  const paths: Array<string> = []
+  globalThis.fetch = async (url) => {
+    const path = new URL(String(url)).pathname
+    paths.push(path)
+    if (path.endsWith(id)) setTimeout(() => controller.abort(), 10)
+    return Response.json({ sandbox: true, id, status: 'pending' })
+  }
+  try {
+    const adapter = new PixelRouterImage(key, requestId)
+    const start = Date.now()
+    await expect(
+      generateImage({
+        threadId: 'cancel-image',
+        adapter,
+        prompt: 'A quiet lake',
+        abortSignal: controller.signal,
+      }),
+    ).rejects.toThrow()
+    expect(Date.now() - start).toBeLessThan(2000)
+    expect(paths).toEqual(['/v1/generations', '/v1/generations/' + id])
+  } finally {
+    globalThis.fetch = original
+  }
+})

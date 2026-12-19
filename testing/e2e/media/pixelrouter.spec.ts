@@ -37,16 +37,31 @@ for (const kind of ['Image', 'Video']) {
         if (req.method() !== 'POST') return route.continue()
         const body = req.postData() ?? ''
         if (body.includes(model)) {
-          submissions.push(body)
           headers.push(
             (await req.headerValue('x-byok-pixelrouter')) ?? undefined,
           )
+          submissions.push(body)
         }
         await route.abort()
       })
       const submit = page.getByRole('button', { name: 'Generate ' + kind })
       await submit.click()
       await expect.poll(() => submissions.length).toBe(1)
+      if (kind === 'Image') {
+        await page.locator('input[type=file]').setInputFiles({
+          name: 'reference.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            'base64',
+          ),
+        })
+        const remove = page.getByRole('button', { name: 'Remove reference.png' })
+        await expect(remove).toBeVisible()
+        await expect(submit).toBeDisabled()
+        await remove.click()
+        await expect(submit).toBeEnabled()
+      }
       await picker.selectOption('all')
       await submit.click()
       await expect(
