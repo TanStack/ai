@@ -19,6 +19,7 @@ import OmniStudio from '@/components/OmniStudio'
 import SeedanceStudio from '@/components/SeedanceStudio'
 import VideoGenerator from '@/components/VideoGenerator'
 import WorldStudio from '@/components/WorldStudio'
+import { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import { getSeedanceCapabilitiesFn } from '@/lib/server-functions'
 import type { SeedanceCapability } from '@/lib/seedance'
 
@@ -33,6 +34,9 @@ type Tab =
   | '3d'
 
 function VisualPage() {
+  // The panels unmount on tab changes. Keep each pending intent on this page.
+  const [imageRequest] = useState(createPixelRouterRequest)
+  const [videoRequest] = useState(createPixelRouterRequest)
   const [activeTab, setActiveTab] = useState<Tab>('nb3')
   const [lastGeneratedImage, setLastGeneratedImage] = useState<string | null>(
     null,
@@ -174,9 +178,15 @@ function VisualPage() {
           {activeTab === 'nb3' ? (
             <NanoBanana3Studio />
           ) : activeTab === 'image' ? (
-            <ImageGenerator onImageGenerated={setLastGeneratedImage} />
+            <ImageGenerator
+              pixelRouterRequest={imageRequest}
+              onImageGenerated={setLastGeneratedImage}
+            />
           ) : activeTab === 'video' ? (
-            <VideoGenerator initialImageUrl={lastGeneratedImage} />
+            <VideoGenerator
+              pixelRouterRequest={videoRequest}
+              initialImageUrl={lastGeneratedImage}
+            />
           ) : activeTab === 'live' ? (
             <LiveVideoStudio />
           ) : activeTab === 'world' ? (

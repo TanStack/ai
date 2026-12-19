@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ImageIcon, Loader2, Plus, Shuffle, X } from 'lucide-react'
 import { useGenerateImage } from '@tanstack/ai-react'
+import type { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import type { MediaPrompt } from '@tanstack/ai/client'
 
 import { generateImageFn } from '@/lib/server-functions'
-import { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import { byok, callWithByok, toByokProvider } from '@/lib/byok'
 import { getRandomImagePrompt } from '@/lib/prompts'
 import { IMAGE_MODELS } from '@/lib/models'
@@ -13,6 +13,7 @@ import { readMediaFile, toImagePart } from '@/lib/media'
 import type { AttachedMedia } from '@/lib/media'
 
 interface ImageGeneratorProps {
+  pixelRouterRequest: ReturnType<typeof createPixelRouterRequest>
   onImageGenerated?: (imageUrl: string) => void
 }
 
@@ -32,13 +33,13 @@ const byteplusModels = IMAGE_MODELS.filter((m) => m.provider === 'byteplus')
 const pixelRouterModels = IMAGE_MODELS.filter((m) => m.provider === 'pixelrouter')
 
 export default function ImageGenerator({
+  pixelRouterRequest,
   onImageGenerated,
 }: ImageGeneratorProps) {
   const [prompt, setPrompt] = useState('')
   const [selectedModel, setSelectedModel] = useState<string>('all')
   const [images, setImages] = useState<Array<AttachedMedia>>([])
   /** Whether anything has been generated for the current model selection. */
-  const [pixelRouterRequest] = useState(createPixelRouterRequest)
   const [submitted, setSubmitted] = useState(false)
   const [running, setRunning] = useState<Record<string, boolean>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)

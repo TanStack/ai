@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 for (const kind of ['Image', 'Video']) {
   test(
-    kind + ' keeps a pending request when switching models',
+    kind + ' keeps a pending request across models and media tabs',
     async ({ page }) => {
       const model = 'pixelrouter-' + kind.toLowerCase()
       const key = 'pr_test_' + '0'.repeat(48)
@@ -57,12 +57,19 @@ for (const kind of ['Image', 'Video']) {
       await picker.selectOption(model)
       await submit.click()
       await expect.poll(() => submissions.length).toBe(2)
-      expect(headers).toEqual([key, key])
+      const other = kind === 'Image' ? 'Video' : 'Image'
+      await page.getByRole('button', { name: other, exact: true }).click()
+      await page.getByRole('button', { name: kind, exact: true }).click()
+      await picker.selectOption(model)
+      await page.locator('textarea').first().fill('A quiet lake')
+      await submit.click()
+      await expect.poll(() => submissions.length).toBe(3)
+      expect(headers).toEqual([key, key, key])
       const ids = submissions.map(
         (body) => body.match(/[\da-f]{8}-[\da-f-]{27}/)?.[0],
       )
       expect(ids[0]).toBeTruthy()
-      expect(ids[0]).toBe(ids[1])
+      expect(ids).toEqual([ids[0], ids[0], ids[0]])
     },
   )
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Film, Loader2, Shuffle, Upload, Wand2, X } from 'lucide-react'
 import { useGenerateVideo } from '@tanstack/ai-react'
+import type { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import type { BilledUsage } from '@tanstack/ai'
 import type { VideoModel, VideoMode } from '@/lib/models'
 import type { AttachedMedia } from '@/lib/media'
@@ -8,7 +9,6 @@ import type { MediaPrompt, MediaPromptPart } from '@tanstack/ai/client'
 import type { VideoBilling } from '@/lib/billing'
 
 import { generateVideoFn } from '@/lib/server-functions'
-import { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import { byok, callWithByok, toByokProvider } from '@/lib/byok'
 import { VIDEO_MODELS } from '@/lib/models'
 import { getRandomVideoPrompt } from '@/lib/prompts'
@@ -16,6 +16,7 @@ import { imageUrlToPart, readMediaFile, toVideoPart } from '@/lib/media'
 import { readVideoBilling } from '@/lib/billing'
 
 interface VideoGeneratorProps {
+  pixelRouterRequest: ReturnType<typeof createPixelRouterRequest>
   initialImageUrl?: string | null
 }
 
@@ -77,6 +78,7 @@ function describeBilled({ quantity, unit }: BilledUsage): string {
 }
 
 export default function VideoGenerator({
+  pixelRouterRequest,
   initialImageUrl,
 }: VideoGeneratorProps) {
   const [mode, setMode] = useState<VideoMode>('text-to-video')
@@ -87,7 +89,6 @@ export default function VideoGenerator({
   )
   const [attachedVideo, setAttachedVideo] = useState<AttachedMedia | null>(null)
   /** Whether anything has been generated for the current model selection. */
-  const [pixelRouterRequest] = useState(createPixelRouterRequest)
   const [submitted, setSubmitted] = useState(false)
   const [running, setRunning] = useState<Record<string, boolean>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
