@@ -224,6 +224,11 @@ const COMPACT_BETA = 'compact-2026-09-04' satisfies AnthropicBeta
 /** Signed compaction block stored on the assistant message that replaces the history. */
 const COMPACTION_METADATA_KEY = 'anthropicCompaction'
 
+/** Anthropic rejects a text block that is empty or only whitespace. */
+function isBlankTextPart(part: ContentPart): boolean {
+  return part.type === 'text' && part.content.trim() === ''
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -1765,7 +1770,7 @@ export class AnthropicTextAdapter<
         // none.
         if (Array.isArray(message.content)) {
           for (const part of message.content) {
-            if (part.type === 'text' && part.content === '') continue
+            if (isBlankTextPart(part)) continue
             contentBlocks.push(this.convertContentPartToAnthropic(part))
           }
         } else if (message.content) {
@@ -1794,6 +1799,7 @@ export class AnthropicTextAdapter<
 
         if (Array.isArray(message.content)) {
           for (const part of message.content) {
+            if (isBlankTextPart(part)) continue
             contentBlocks.push(this.convertContentPartToAnthropic(part))
           }
         } else if (message.content) {
@@ -1811,9 +1817,12 @@ export class AnthropicTextAdapter<
       }
 
       if (role === 'user' && Array.isArray(message.content)) {
-        const contentBlocks = message.content.map((part) =>
-          this.convertContentPartToAnthropic(part),
-        )
+        // An image sent without a caption arrives with an empty text part,
+        // which Anthropic rejects. Keep it only when nothing else is left.
+        const parts = message.content.filter((part) => !isBlankTextPart(part))
+        const contentBlocks = (
+          parts.length > 0 ? parts : message.content
+        ).map((part) => this.convertContentPartToAnthropic(part))
         formattedMessages.push({
           role: 'user',
           content: contentBlocks,
