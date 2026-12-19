@@ -403,15 +403,20 @@ export const generateImageFn = createServerFn({ method: 'POST' })
         })
       }
       case 'pixelrouter-image': {
-        return generateImage({
-          threadId: 'media-image',
-          abortSignal: getRequest().signal,
-          adapter: new PixelRouterImage(
-            requireByok(pixelRouterByok),
-            data.pixelRouterRequestId ?? '',
-          ),
-          prompt: asTextPrompt(data.prompt),
-        })
+        // Open the response immediately so the server observes disconnects
+        // while the adapter waits for the image.
+        return toServerSentEventsResponse(
+          generateImage({
+            threadId: 'media-image',
+            stream: true,
+            abortSignal: getRequest().signal,
+            adapter: new PixelRouterImage(
+              requireByok(pixelRouterByok),
+              data.pixelRouterRequestId ?? '',
+            ),
+            prompt: asTextPrompt(data.prompt),
+          }),
+        )
       }
       case 'dola-seedream-5-0-pro-260628': {
         // BytePlus Seedream via ModelArk (ARK_API_KEY). `size` is either a

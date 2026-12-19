@@ -478,7 +478,7 @@ function VideoModelCard({
   // continued) has to be read from a ref at call time rather than captured.
   const previousInteractionRef = useRef<string | undefined>(undefined)
 
-  const { generate, reset, result, jobId, videoStatus, isLoading, error } =
+  const { generate, reset, result, jobId, videoStatus, status: runStatus, isLoading, error } =
     useGenerateVideo({
       threadId: `video:${model.id}`,
       // `options.signal` is the hook's abort signal. Forwarding it matters
@@ -501,12 +501,17 @@ function VideoModelCard({
             headers: options?.headers,
           }),
         ),
-      onResult: () => request?.complete(),
       onChunk: (chunk) => {
         const usage = readVideoBilling(chunk)
         if (usage) setBilling(usage)
       },
     })
+
+  // A result can arrive just before the stream drops. Preserve the replay
+  // key until the client has also received RUN_FINISHED.
+  useEffect(() => {
+    if (runStatus === 'success' && result && !isLoading && !error) request?.complete()
+  }, [runStatus, result, isLoading, error, request])
 
   const clear = useCallback(() => {
     previousInteractionRef.current = undefined

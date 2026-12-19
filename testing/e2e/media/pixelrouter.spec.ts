@@ -41,6 +41,26 @@ for (const kind of ['Image', 'Video']) {
             (await req.headerValue('x-byok-pixelrouter')) ?? undefined,
           )
           submissions.push(body)
+          if (submissions.length >= 2) {
+            // A result alone does not guarantee the stream finished.
+            const chunks = [
+              { type: 'RUN_STARTED', runId: 'run', threadId: 'media-video' },
+              {
+                type: 'CUSTOM',
+                name: 'generation:result',
+                value: kind === 'Video'
+                  ? { jobId: 'clip', url: '/fixture.mp4' }
+                  : { images: [{ url: '/fixture.png' }] },
+              },
+            ]
+            if (submissions.length >= 3) {
+              chunks.push({ type: 'RUN_FINISHED', runId: 'run', threadId: 'media-video' })
+            }
+            return route.fulfill({
+              headers: { 'x-tss-raw': 'true', 'content-type': 'text/event-stream' },
+              body: chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\n\n').join(''),
+            })
+          }
         }
         await route.abort()
       })
@@ -72,6 +92,7 @@ for (const kind of ['Image', 'Video']) {
       await picker.selectOption(model)
       await submit.click()
       await expect.poll(() => submissions.length).toBe(2)
+      await expect(submit).toBeEnabled()
       const other = kind === 'Image' ? 'Video' : 'Image'
       await page.getByRole('button', { name: other, exact: true }).click()
       await page.getByRole('button', { name: kind, exact: true }).click()
@@ -85,6 +106,11 @@ for (const kind of ['Image', 'Video']) {
       )
       expect(ids[0]).toBeTruthy()
       expect(ids).toEqual([ids[0], ids[0], ids[0]])
+      const selector = kind === 'Video' ? 'video[src="/fixture.mp4"]' : 'img[src="/fixture.png"]'
+      await expect(page.locator(selector)).toBeVisible()
+      await submit.click()
+      await expect.poll(() => submissions.length).toBe(4)
+      expect(submissions[3]).not.toContain(ids[0]!)
     },
   )
 }

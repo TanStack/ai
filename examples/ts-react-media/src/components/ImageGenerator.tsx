@@ -306,7 +306,7 @@ function ImageModelCard({
   onRunningChange: (modelId: string, running: boolean) => void
   onImageGenerated?: (imageUrl: string) => void
 }) {
-  const { generate, result, isLoading, error } = useGenerateImage({
+  const { generate, result, isLoading, error, status } = useGenerateImage({
     threadId: `image:${model.id}`,
     // The model is fixed for this card, so the server function's per-model
     // switch is picked here rather than being sent as a request field.
@@ -326,12 +326,15 @@ function ImageModelCard({
           headers: options?.headers,
         }),
       ),
-    onResult: (generated) => {
-      request?.complete()
-      const image = generated.images[0]
-      if (image) onImageGenerated?.(getImageSrc(image))
-    },
   })
+
+  // A truncated stream can contain a result without a successful finish.
+  useEffect(() => {
+    const image = result?.images[0]
+    if (status !== 'success' || !image || isLoading || error) return
+    request?.complete()
+    onImageGenerated?.(getImageSrc(image))
+  }, [status, result, isLoading, error, request, onImageGenerated])
 
   const run = useCallback(
     (prompt: MediaPrompt) => {

@@ -148,6 +148,12 @@ test('Disconnecting interrupts the image activity after the first poll', async (
   }
   try {
     const adapter = new PixelRouterImage(key, requestId)
+    const generate = adapter.generateImages.bind(adapter)
+    let pending: ReturnType<typeof generate> | undefined
+    adapter.generateImages = (options) => {
+      pending = generate(options)
+      return pending
+    }
     const start = Date.now()
     await expect(
       generateImage({
@@ -157,6 +163,8 @@ test('Disconnecting interrupts the image activity after the first poll', async (
         abortSignal: controller.signal,
       }),
     ).rejects.toThrow()
+    // The activity races abort independently of the adapter's polling loop.
+    await expect(pending).rejects.toThrow(id)
     expect(Date.now() - start).toBeLessThan(2000)
     expect(paths).toEqual(['/v1/generations', '/v1/generations/' + id])
   } finally {
