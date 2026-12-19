@@ -1,4 +1,3 @@
-// Same cap as MAX_TOOLS_LIST_PAGES in client.ts.
 const DEFAULT_MAX_LIST_PAGES = 100
 
 /**
@@ -8,7 +7,7 @@ const DEFAULT_MAX_LIST_PAGES = 100
  * The first call to `fetchPage` gets `undefined`.
  * Each later call gets the cursor from the previous page.
  * `options.maxPages` is the page cap.
- * The default cap is 100, the same limit as `MAX_TOOLS_LIST_PAGES`.
+ * The default cap is 100.
  *
  * If the next cursor is the same as the sent cursor,
  * this function throws an Error.
