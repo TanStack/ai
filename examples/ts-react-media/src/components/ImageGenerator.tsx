@@ -4,6 +4,7 @@ import { useGenerateImage } from '@tanstack/ai-react'
 import type { MediaPrompt } from '@tanstack/ai/client'
 
 import { generateImageFn } from '@/lib/server-functions'
+import { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import { byok, callWithByok, toByokProvider } from '@/lib/byok'
 import { getRandomImagePrompt } from '@/lib/prompts'
 import { IMAGE_MODELS } from '@/lib/models'
@@ -296,6 +297,7 @@ function ImageModelCard({
   onRunningChange: (modelId: string, running: boolean) => void
   onImageGenerated?: (imageUrl: string) => void
 }) {
+  const [request] = useState(createPixelRouterRequest)
   const { generate, result, isLoading, error } = useGenerateImage({
     threadId: `image:${model.id}`,
     // The model is fixed for this card, so the server function's per-model
@@ -307,12 +309,20 @@ function ImageModelCard({
     fetcher: (input, options) =>
       callWithByok(
         generateImageFn({
-          data: { prompt: input.prompt, model: model.id },
+          data: {
+            prompt: input.prompt,
+            model: model.id,
+            pixelRouterRequestId:
+              model.provider === 'pixelrouter'
+                ? request.forPrompt(input.prompt)
+                : undefined,
+          },
           signal: options?.signal,
           headers: options?.headers,
         }),
       ),
     onResult: (generated) => {
+      request.complete()
       const image = generated.images[0]
       if (image) onImageGenerated?.(getImageSrc(image))
     },

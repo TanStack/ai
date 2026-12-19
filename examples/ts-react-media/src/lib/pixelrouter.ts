@@ -13,8 +13,11 @@ async function start(
   key: string,
   type: 'image' | 'video',
   prompt: MediaPrompt,
+  requestId: string,
   signal?: AbortSignal,
 ) {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId))
+    throw new Error('Invalid request ID')
   const sandbox = key.startsWith('pr_test_')
   if (!/^pr_(test_[a-f0-9]{48}|live_[a-f0-9]{64})$/.test(key))
     throw new Error('Invalid Pixel Router key')
@@ -44,13 +47,14 @@ async function start(
       headers: {
         Authorization: 'Bearer ' + key,
         'Content-Type': 'application/json',
-        ...(path === 'generations'
-          ? { 'Idempotency-Key': crypto.randomUUID() }
-          : {}),
+        ...(path === 'generations' ? { 'Idempotency-Key': requestId } : {}),
       },
       body: post ? JSON.stringify(body) : undefined,
     })
-    if (!res.ok) throw new Error('Pixel Router HTTP ' + res.status)
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {})
+      throw new Error('Pixel Router HTTP ' + res.status)
+    }
     const row = (await res.json()) as Row
     if (row.sandbox !== sandbox) throw new Error('Unexpected mode')
     return row
@@ -81,33 +85,63 @@ async function start(
       amount(wallet.key_remaining_usd) < body.max_cost)
   )
     throw new Error('Check your Pixel Router balance')
-  let row = await api('generations', true)
-  check(row)
+  let row: Row
+  try {
+    row = await api('generations', true)
+  } catch {
+    throw new Error(
+      'Submission uncertain. Check Pixel Router activity before retrying request ' +
+        requestId,
+    )
+  }
   const id = row.id
   if (
     typeof id !== 'string' ||
     !id.startsWith(sandbox ? 'gen_' : 'live_') ||
     !/^(gen|live)_[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)
   )
-    throw new Error('Invalid receipt')
+    throw new Error(
+      'Missing receipt. Check Pixel Router activity before retrying request ' +
+        requestId,
+    )
+  const receipt = id
+  const failure = () =>
+    new Error(
+      'Check Pixel Router job ' +
+        receipt +
+        ' before retrying. The job may still run and incur charges.',
+    )
+  function validateReceipt() {
+    if (row.id !== receipt) throw failure()
+    if (row.status === 'completed' || row.cost_usd !== undefined) check(row)
+  }
+  try {
+    validateReceipt()
+  } catch {
+    throw failure()
+  }
   async function status(abort?: AbortSignal): Promise<VideoStatusResult> {
-    if (row.status === 'pending' || row.status === 'unknown')
-      row = await api('generations/' + id, false, abort)
-    check(row)
-    if (row.id !== id) throw new Error('Receipt changed')
+    try {
+      if (row.status === 'pending' || row.status === 'unknown')
+        row = await api('generations/' + receipt, false, abort)
+      validateReceipt()
+    } catch {
+      throw failure()
+    }
+    if (!['completed', 'pending', 'unknown'].includes(String(row.status)))
+      return {
+        jobId: receipt,
+        status: 'failed',
+        error: 'Check failed Pixel Router job ' + receipt,
+      }
     return {
-      jobId: String(id),
-      status:
-        row.status === 'completed'
-          ? 'completed'
-          : row.status === 'pending' || row.status === 'unknown'
-            ? 'processing'
-            : 'failed',
+      jobId: receipt,
+      status: row.status === 'completed' ? 'completed' : 'processing',
     }
   }
   function output() {
     if (row.status !== 'completed' || typeof row.output !== 'string')
-      throw new Error('Output unavailable')
+      throw failure()
     const url = new URL(
       sandbox && row.output.startsWith('/media/')
         ? 'https://pixelrouter.ai' + row.output
@@ -122,15 +156,29 @@ async function start(
         (url.hostname !== 'pixelrouter.ai' ||
           !url.pathname.startsWith('/media/')))
     )
-      throw new Error('Invalid media URL')
+      throw failure()
     return url.href
   }
-  return { id, status, output }
+  return {
+    id,
+    status,
+    failure,
+    output: () => {
+      try {
+        return output()
+      } catch {
+        throw failure()
+      }
+    },
+  }
 }
 
 export class PixelRouterImage extends BaseImageAdapter {
   readonly name = 'pixelrouter'
-  constructor(key: string) {
+  constructor(
+    key: string,
+    private readonly requestId: string,
+  ) {
     super('pixelrouter-image', { apiKey: key })
   }
   async generateImages(
@@ -142,13 +190,23 @@ export class PixelRouterImage extends BaseImageAdapter {
       this.config.apiKey!,
       'image',
       options.prompt,
+      this.requestId,
       options.abortSignal,
     )
     const deadline = Date.now() + 900000
-    while ((await job.status()).status === 'processing') {
-      if (Date.now() >= deadline)
-        throw new Error('Check Pixel Router activity before retrying')
-      await new Promise((resolve) => setTimeout(resolve, 5000))
+    while (true) {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0 || options.abortSignal?.aborted) throw job.failure()
+      const timeout = AbortSignal.timeout(remaining)
+      const signal = options.abortSignal
+        ? AbortSignal.any([timeout, options.abortSignal])
+        : timeout
+      const state = await job.status(signal)
+      if (state.status === 'completed') break
+      if (state.status === 'failed') throw new Error(state.error)
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(5000, Math.max(0, deadline - Date.now()))),
+      )
     }
     return { id: job.id, model: this.model, images: [{ url: job.output() }] }
   }
@@ -158,7 +216,10 @@ export class PixelRouterImage extends BaseImageAdapter {
 export class PixelRouterVideo extends BaseVideoAdapter {
   readonly name = 'pixelrouter'
   private job?: Awaited<ReturnType<typeof start>>
-  constructor(key: string) {
+  constructor(
+    key: string,
+    private readonly requestId: string,
+  ) {
     super({ apiKey: key }, 'pixelrouter-video')
   }
   async createVideoJob(
@@ -168,6 +229,7 @@ export class PixelRouterVideo extends BaseVideoAdapter {
       this.config.apiKey!,
       'video',
       options.prompt,
+      this.requestId,
       options.abortSignal,
     )
     return { model: this.model, jobId: this.job.id }

@@ -277,7 +277,11 @@ function isWorldResolution(value: string): value is WorldResolution {
 }
 
 export const generateImageFn = createServerFn({ method: 'POST' })
-  .validator((data: { prompt: MediaPrompt; model: string }) => {
+  .validator((data: {
+    prompt: MediaPrompt
+    model: string
+    pixelRouterRequestId?: string
+  }) => {
     if (!hasPromptContent(data.prompt)) throw new Error('Prompt is required')
     if (!data.model) throw new Error('Model is required')
     return data
@@ -401,7 +405,10 @@ export const generateImageFn = createServerFn({ method: 'POST' })
       case 'pixelrouter-image': {
         return generateImage({
           threadId: 'media-image',
-          adapter: new PixelRouterImage(requireByok(pixelRouterByok)),
+          adapter: new PixelRouterImage(
+            requireByok(pixelRouterByok),
+            data.pixelRouterRequestId ?? '',
+          ),
           prompt: asTextPrompt(data.prompt),
         })
       }
@@ -451,6 +458,7 @@ export const generateNanoBanana3Fn = createServerFn({ method: 'POST' })
 
 /** What the browser sends for one video generation. */
 interface VideoRequest {
+  pixelRouterRequestId?: string
   prompt: MediaPrompt
   model: string
   /**
@@ -556,7 +564,11 @@ async function videoStreamForModel(
         threadId: 'media-video',
         stream: true,
         pollingInterval: VIDEO_POLL_INTERVAL_MS,
-        adapter: new PixelRouterVideo(requireByok(pixelRouterByok)),
+        maxDuration: 30 * 60_000,
+        adapter: new PixelRouterVideo(
+          requireByok(pixelRouterByok),
+          data.pixelRouterRequestId ?? '',
+        ),
         prompt: asTextPrompt(data.prompt),
       })
     }
