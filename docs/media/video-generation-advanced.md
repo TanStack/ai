@@ -826,10 +826,10 @@ To download an HTTP(S) URL, the server must keep the full file in memory. This c
 
 1. Follow the [workspace setup steps](https://github.com/TanStack/ai/blob/main/CONTRIBUTING.md#initial-setup).
 2. From the repository root, run `pnpm --filter ts-react-media dev`. Open the URL that Vite prints.
-3. Open **API keys**. Paste a [sandbox key](https://pixelrouter.ai/dashboard?tab=keys) under **Pixel Router** and select **Save**.
-4. In the video picker, select **Auto (text to video)** under **Pixel Router**.
+3. Open **API keys**. Paste a [sandbox key](https://pixelrouter.ai/dashboard?mode=sandbox&tab=keys) under **Pixel Router** and select **Save**.
+4. Choose **Text-to-Video**. In the video picker, select **Auto (text to video)** under **Pixel Router**.
 5. Enter a text prompt and select **Generate**.
 
-The sandbox returns a saved sample. The multi-model comparison skips Pixel Router.
+Use your own key. The sandbox uses test credits and returns a saved sample. The multi-model comparison skips Pixel Router.
 
-A live request sends the prompt to a provider and can cost up to $2. If the connection drops, check [activity](https://pixelrouter.ai/dashboard) before you try again. Closing the page does not cancel a job.
+A live request sends the prompt to a provider and can cost up to $2. If the connection drops, check [activity](https://pixelrouter.ai/dashboard) before you try again. Closing the page does not cancel a job. To retry a lost response, keep the same key and prompt in the same tab without reloading.

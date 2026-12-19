@@ -65,26 +65,12 @@ async function start(
       row.type !== type ||
       typeof row.model !== 'string' ||
       !row.model.includes('/') ||
-      (body.model !== 'auto' && row.model !== body.model) ||
       cost > body.max_cost
     )
       throw new Error('Unexpected model or price')
-    return { model: row.model, cost }
   }
-  // Lock Auto to its quoted model and price before submitting.
-  for (let i = 0; i < 2; i++) {
-    const quote = check(await api('quotes', true))
-    body.model = quote.model
-    body.max_cost = quote.cost || 0.000001
-  }
-  const wallet = await api('balance')
-  if (
-    wallet.frozen !== false ||
-    amount(wallet.available_usd) < body.max_cost ||
-    (wallet.key_remaining_usd != null &&
-      amount(wallet.key_remaining_usd) < body.max_cost)
-  )
-    throw new Error('Check your Pixel Router balance')
+  // The server checks the cap and balance after looking up a replay.
+  // Requoting here could change the body for an already accepted UUID.
   let row: Row
   try {
     row = await api('generations', true)

@@ -28,7 +28,6 @@ export {
 export const pixelRouterByok = defineByokProvider({
   id: 'pixelrouter',
   label: 'Pixel Router',
-  env: 'PIXELROUTER_API_KEY',
 })
 
 export const KEYED_PROVIDERS = [

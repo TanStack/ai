@@ -38,6 +38,7 @@ export default function ImageGenerator({
   const [selectedModel, setSelectedModel] = useState<string>('all')
   const [images, setImages] = useState<Array<AttachedMedia>>([])
   /** Whether anything has been generated for the current model selection. */
+  const [pixelRouterRequest] = useState(createPixelRouterRequest)
   const [submitted, setSubmitted] = useState(false)
   const [running, setRunning] = useState<Record<string, boolean>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -265,6 +266,7 @@ export default function ImageGenerator({
           <ImageModelCard
             key={model.id}
             model={model}
+            request={model.provider === 'pixelrouter' ? pixelRouterRequest : undefined}
             visible={submitted}
             showTitle={activeModels.length > 1}
             onRegister={registerRunner}
@@ -284,6 +286,7 @@ export default function ImageGenerator({
  */
 function ImageModelCard({
   model,
+  request,
   visible,
   showTitle,
   onRegister,
@@ -291,13 +294,13 @@ function ImageModelCard({
   onImageGenerated,
 }: {
   model: ImageModel
+  request?: ReturnType<typeof createPixelRouterRequest>
   visible: boolean
   showTitle: boolean
   onRegister: (modelId: string, run: ImageRunner | null) => void
   onRunningChange: (modelId: string, running: boolean) => void
   onImageGenerated?: (imageUrl: string) => void
 }) {
-  const [request] = useState(createPixelRouterRequest)
   const { generate, result, isLoading, error } = useGenerateImage({
     threadId: `image:${model.id}`,
     // The model is fixed for this card, so the server function's per-model
@@ -312,17 +315,14 @@ function ImageModelCard({
           data: {
             prompt: input.prompt,
             model: model.id,
-            pixelRouterRequestId:
-              model.provider === 'pixelrouter'
-                ? request.forPrompt(input.prompt)
-                : undefined,
+            pixelRouterRequestId: request?.forPrompt(input.prompt),
           },
           signal: options?.signal,
           headers: options?.headers,
         }),
       ),
     onResult: (generated) => {
-      request.complete()
+      request?.complete()
       const image = generated.images[0]
       if (image) onImageGenerated?.(getImageSrc(image))
     },

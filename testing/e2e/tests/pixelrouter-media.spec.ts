@@ -16,23 +16,17 @@ for (const type of ['image', 'video'] as const) {
     const quote = { type, model: 'example/model', sandbox: true, cost_usd: 0.1 }
     const pending = { ...quote, id, status: 'pending' }
     const output = '/media/sample.' + (type === 'image' ? 'png' : 'mp4')
-    const rows = [
-      quote,
-      quote,
-      { sandbox: true, frozen: false, available_usd: 2 },
-      pending,
-      { ...pending, status: 'completed', output },
-    ]
+    const rows = [pending, { ...pending, status: 'completed', output }]
     const paths: Array<string> = []
     globalThis.fetch = async (url, options) => {
       paths.push(new URL(String(url)).pathname)
-      if (paths.length === 4) {
+      if (paths.length === 1) {
         expect(new Headers(options?.headers).get('Idempotency-Key')).toBe(
           requestId,
         )
         expect(JSON.parse(String(options?.body))).toMatchObject({
-          model: 'example/model',
-          max_cost: 0.1,
+          model: 'auto',
+          max_cost: type === 'image' ? 0.25 : 2,
         })
       }
       return Response.json(rows.shift())
@@ -61,13 +55,7 @@ for (const type of ['image', 'video'] as const) {
           'https://pixelrouter.ai' + output,
         )
       }
-      expect(paths).toEqual([
-        '/v1/quotes',
-        '/v1/quotes',
-        '/v1/balance',
-        '/v1/generations',
-        '/v1/generations/' + id,
-      ])
+      expect(paths).toEqual(['/v1/generations', '/v1/generations/' + id])
     } finally {
       globalThis.fetch = original
     }
@@ -78,6 +66,7 @@ test('Retry after a lost response keeps the original token and the receipt on fa
   const request = createPixelRouterRequest()
   const prompt = 'A lake at dawn'
   const original = globalThis.fetch
+  const bodies: Array<string> = []
   const tokens: Array<string | null> = []
   const quote = {
     type: 'image',
@@ -87,9 +76,10 @@ test('Retry after a lost response keeps the original token and the receipt on fa
   }
   globalThis.fetch = async (url, options) => {
     const path = new URL(String(url)).pathname
-    if (path.endsWith('/quotes')) return Response.json(quote)
+    if (path.endsWith('/quotes')) throw new Error('Auto changed')
     if (path.endsWith('/balance'))
-      return Response.json({ sandbox: true, frozen: false, available_usd: 1 })
+      return Response.json({ sandbox: true, frozen: false, available_usd: 0 })
+    bodies.push(String(options?.body))
     tokens.push(new Headers(options?.headers).get('Idempotency-Key'))
     if (tokens.length === 1) throw new Error('lost response')
     return Response.json({
@@ -109,6 +99,7 @@ test('Retry after a lost response keeps the original token and the receipt on fa
       })
     await expect(attempt()).rejects.toThrow('Submission uncertain')
     await expect(attempt()).rejects.toThrow(id)
+    expect(bodies).toEqual([bodies[0], bodies[0]])
     expect(tokens).toEqual([
       request.forPrompt(prompt),
       request.forPrompt(prompt),
@@ -124,18 +115,7 @@ test('Retry after a lost response keeps the original token and the receipt on fa
 
 test('An interrupted video poll keeps the accepted receipt', async () => {
   const original = globalThis.fetch
-  const quote = {
-    type: 'video',
-    model: 'example/model',
-    sandbox: true,
-    cost_usd: 0.1,
-  }
-  const rows = [
-    quote,
-    quote,
-    { sandbox: true, frozen: false, available_usd: 1 },
-    { id, status: 'pending', sandbox: true },
-  ]
+  const rows = [{ id, status: 'pending', sandbox: true }]
   globalThis.fetch = async () => {
     const row = rows.shift()
     if (!row) throw new Error('lost response')

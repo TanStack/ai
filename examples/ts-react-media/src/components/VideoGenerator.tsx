@@ -87,6 +87,7 @@ export default function VideoGenerator({
   )
   const [attachedVideo, setAttachedVideo] = useState<AttachedMedia | null>(null)
   /** Whether anything has been generated for the current model selection. */
+  const [pixelRouterRequest] = useState(createPixelRouterRequest)
   const [submitted, setSubmitted] = useState(false)
   const [running, setRunning] = useState<Record<string, boolean>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -437,6 +438,7 @@ export default function VideoGenerator({
           <VideoModelCard
             key={model.id}
             model={model}
+            request={model.provider === 'pixelrouter' ? pixelRouterRequest : undefined}
             visible={submitted}
             showTitle={activeModels.length > 1}
             onRegister={registerCard}
@@ -455,12 +457,14 @@ export default function VideoGenerator({
  */
 function VideoModelCard({
   model,
+  request,
   visible,
   showTitle,
   onRegister,
   onRunningChange,
 }: {
   model: VideoModel
+  request?: ReturnType<typeof createPixelRouterRequest>
   visible: boolean
   showTitle: boolean
   onRegister: (modelId: string, card: VideoCardHandle | null) => void
@@ -473,7 +477,6 @@ function VideoModelCard({
   // continued) has to be read from a ref at call time rather than captured.
   const previousInteractionRef = useRef<string | undefined>(undefined)
 
-  const [request] = useState(createPixelRouterRequest)
   const { generate, reset, result, jobId, videoStatus, isLoading, error } =
     useGenerateVideo({
       threadId: `video:${model.id}`,
@@ -488,10 +491,7 @@ function VideoModelCard({
             data: {
               prompt: input.prompt,
               model: model.id,
-              pixelRouterRequestId:
-                model.provider === 'pixelrouter'
-                  ? request.forPrompt(input.prompt)
-                  : undefined,
+              pixelRouterRequestId: request?.forPrompt(input.prompt),
               ...(previousInteractionRef.current
                 ? { previousInteractionId: previousInteractionRef.current }
                 : {}),
@@ -500,7 +500,7 @@ function VideoModelCard({
             headers: options?.headers,
           }),
         ),
-      onResult: () => request.complete(),
+      onResult: () => request?.complete(),
       onChunk: (chunk) => {
         const usage = readVideoBilling(chunk)
         if (usage) setBilling(usage)
