@@ -410,3 +410,15 @@ const geminiAdapter = createGeminiImage(
   'your-google-api-key',
 )
 ```
+
+## Try Auto in the React media example
+
+1. Follow the [workspace setup steps](https://github.com/TanStack/ai/blob/main/CONTRIBUTING.md#initial-setup).
+2. From the repository root, run `pnpm --filter ts-react-media dev`. Open the URL that Vite prints.
+3. Open **API keys**. Paste a [sandbox key](https://pixelrouter.ai/dashboard?tab=keys) under **Pixel Router** and select **Save**.
+4. In the image picker, select **Auto (text to image)** under **Pixel Router**.
+5. Enter a text prompt and select **Generate**.
+
+The sandbox returns a saved sample. The multi-model comparison skips Pixel Router.
+
+A live request sends the prompt to a provider and can cost up to $0.25. If the connection drops, check [activity](https://pixelrouter.ai/dashboard) before you try again. Closing the page does not cancel a job.

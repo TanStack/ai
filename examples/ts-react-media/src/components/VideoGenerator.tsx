@@ -8,6 +8,7 @@ import type { MediaPrompt, MediaPromptPart } from '@tanstack/ai/client'
 import type { VideoBilling } from '@/lib/billing'
 
 import { generateVideoFn } from '@/lib/server-functions'
+import { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import { byok, callWithByok, toByokProvider } from '@/lib/byok'
 import { VIDEO_MODELS } from '@/lib/models'
 import { getRandomVideoPrompt } from '@/lib/prompts'
@@ -102,12 +103,13 @@ export default function VideoGenerator({
   const xaiModels = filteredModels.filter((m) => m.provider === 'xai')
   const geminiModels = filteredModels.filter((m) => m.provider === 'gemini')
   const byteplusModels = filteredModels.filter((m) => m.provider === 'byteplus')
+  const pixelRouterModels = filteredModels.filter((m) => m.provider === 'pixelrouter')
   const openrouterModels = filteredModels.filter(
     (m) => m.provider === 'openrouter',
   )
   const activeModels =
     selectedModel === 'all'
-      ? filteredModels
+      ? filteredModels.filter((m) => m.provider !== 'pixelrouter')
       : filteredModels.filter((model) => model.id === selectedModel)
 
   // Gemini Omni Flash additionally accepts video prompt parts (a reference
@@ -262,6 +264,13 @@ export default function VideoGenerator({
             </optgroup>
             <optgroup label="BytePlus (direct)">
               {byteplusModels.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Pixel Router">
+              {pixelRouterModels.map((model) => (
                 <option key={model.id} value={model.id}>
                   {model.name}
                 </option>
@@ -464,6 +473,7 @@ function VideoModelCard({
   // continued) has to be read from a ref at call time rather than captured.
   const previousInteractionRef = useRef<string | undefined>(undefined)
 
+  const [request] = useState(createPixelRouterRequest)
   const { generate, reset, result, jobId, videoStatus, isLoading, error } =
     useGenerateVideo({
       threadId: `video:${model.id}`,
@@ -478,6 +488,10 @@ function VideoModelCard({
             data: {
               prompt: input.prompt,
               model: model.id,
+              pixelRouterRequestId:
+                model.provider === 'pixelrouter'
+                  ? request.forPrompt(input.prompt)
+                  : undefined,
               ...(previousInteractionRef.current
                 ? { previousInteractionId: previousInteractionRef.current }
                 : {}),
@@ -486,6 +500,7 @@ function VideoModelCard({
             headers: options?.headers,
           }),
         ),
+      onResult: () => request.complete(),
       onChunk: (chunk) => {
         const usage = readVideoBilling(chunk)
         if (usage) setBilling(usage)
@@ -544,6 +559,13 @@ function VideoModelCard({
     <div className="space-y-2">
       {showTitle && (
         <h4 className="text-sm font-medium text-gray-300">{model.name}</h4>
+      )}
+      {model.provider === 'pixelrouter' && (isLoading || error || (jobId && !result)) && (
+        <p className="text-sm text-gray-300">
+          {jobId && <span>Job {jobId}. </span>}
+          Closing the stream does not cancel a paid job. Check{' '}
+          <a className="underline" href="https://pixelrouter.ai/dashboard" target="_blank" rel="noreferrer">Pixel Router activity</a> before starting another.
+        </p>
       )}
       {isLoading && (
         <div className="flex items-center gap-2 p-4 bg-gray-800 rounded-lg border border-gray-700">

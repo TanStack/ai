@@ -8,6 +8,7 @@ import { reactorByok } from '@tanstack/ai-reactor/byok'
 import { worldlabsByok } from '@tanstack/ai-worldlabs/byok'
 import { createServerFn } from '@tanstack/react-start'
 import {
+  defineByokProvider,
   ByokBlockedError,
   ByokMissingError,
   isByokMissingBody,
@@ -24,7 +25,14 @@ export {
   worldlabsByok,
 }
 
+export const pixelRouterByok = defineByokProvider({
+  id: 'pixelrouter',
+  label: 'Pixel Router',
+  env: 'PIXELROUTER_API_KEY',
+})
+
 export const KEYED_PROVIDERS = [
+  pixelRouterByok,
   falByok,
   geminiByok,
   grokByok,
@@ -49,6 +57,7 @@ export function toByokProvider(
     | 'gemini'
     | 'xai'
     | 'byteplus'
+    | 'pixelrouter'
     | 'openrouter'
     | 'reactor'
     | 'worldlabs',

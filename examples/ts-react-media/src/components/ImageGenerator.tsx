@@ -4,6 +4,7 @@ import { useGenerateImage } from '@tanstack/ai-react'
 import type { MediaPrompt } from '@tanstack/ai/client'
 
 import { generateImageFn } from '@/lib/server-functions'
+import { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import { byok, callWithByok, toByokProvider } from '@/lib/byok'
 import { getRandomImagePrompt } from '@/lib/prompts'
 import { IMAGE_MODELS } from '@/lib/models'
@@ -28,6 +29,7 @@ const falModels = IMAGE_MODELS.filter((m) => m.provider === 'fal')
 const geminiModels = IMAGE_MODELS.filter((m) => m.provider === 'gemini')
 const xaiModels = IMAGE_MODELS.filter((m) => m.provider === 'xai')
 const byteplusModels = IMAGE_MODELS.filter((m) => m.provider === 'byteplus')
+const pixelRouterModels = IMAGE_MODELS.filter((m) => m.provider === 'pixelrouter')
 
 export default function ImageGenerator({
   onImageGenerated,
@@ -47,7 +49,7 @@ export default function ImageGenerator({
   const currentModel = IMAGE_MODELS.find((m) => m.id === selectedModel)
   const activeModels =
     selectedModel === 'all'
-      ? IMAGE_MODELS
+      ? IMAGE_MODELS.filter((m) => m.provider !== 'pixelrouter')
       : IMAGE_MODELS.filter((model) => model.id === selectedModel)
   // Each card owns its own generation, so the form's busy state is the union
   // of what the cards report.
@@ -141,6 +143,13 @@ export default function ImageGenerator({
             </optgroup>
             <optgroup label="BytePlus (direct)">
               {byteplusModels.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Pixel Router">
+              {pixelRouterModels.map((model) => (
                 <option key={model.id} value={model.id}>
                   {model.name}
                 </option>
@@ -288,6 +297,7 @@ function ImageModelCard({
   onRunningChange: (modelId: string, running: boolean) => void
   onImageGenerated?: (imageUrl: string) => void
 }) {
+  const [request] = useState(createPixelRouterRequest)
   const { generate, result, isLoading, error } = useGenerateImage({
     threadId: `image:${model.id}`,
     // The model is fixed for this card, so the server function's per-model
@@ -299,12 +309,20 @@ function ImageModelCard({
     fetcher: (input, options) =>
       callWithByok(
         generateImageFn({
-          data: { prompt: input.prompt, model: model.id },
+          data: {
+            prompt: input.prompt,
+            model: model.id,
+            pixelRouterRequestId:
+              model.provider === 'pixelrouter'
+                ? request.forPrompt(input.prompt)
+                : undefined,
+          },
           signal: options?.signal,
           headers: options?.headers,
         }),
       ),
     onResult: (generated) => {
+      request.complete()
       const image = generated.images[0]
       if (image) onImageGenerated?.(getImageSrc(image))
     },
