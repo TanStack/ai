@@ -60,6 +60,14 @@ export const EVAL_MODELS: Array<EvalModel> = [
   { name: 'Nemotron Cascade 2', model: 'ollama:nemotron-cascade-2' },
   { name: 'Gemma 4 31B', model: 'ollama:gemma4:31b' },
   { name: 'Inkling 2 Mini', model: 'ollama:inkling-2-mini' },
+  { name: 'Muse Glimmer 1.5', model: 'ollama:muse-glimmer-1.5' },
+  { name: 'Qwen 3.8 27B', model: 'ollama:qwen3.8' },
+  { name: 'Qwen 4 35B-A3B', model: 'ollama:qwen4:35b-a3b' },
+  { name: 'GLM-4.7 Flash', model: 'ollama:glm-4.7-flash' },
+  { name: 'Gemma 4 26B', model: 'ollama:gemma4:26b' },
+  { name: 'Nemotron 3 Nano 30B', model: 'ollama:nemotron-3-nano:30b' },
+  { name: 'Flint 1.1', model: 'ollama:flint-1.1' },
+  { name: 'Granite 4.2', model: 'ollama:granite4.2' },
 
   // --- Cloud baselines ---
   { name: 'Claude Haiku 4.5', model: 'anthropic:claude-haiku-4-5' },
