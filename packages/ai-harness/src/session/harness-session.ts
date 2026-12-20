@@ -43,7 +43,12 @@ import type { AccessRun } from '../access'
 import type { InputState, LogWriter } from '../log'
 import type { AnyHarness } from '../define'
 import type { RecoverContext, RecoverDecision } from '../turn'
-import type { HarnessInput, SettlementOutcome, TurnOverrides } from '../types'
+import type {
+  HarnessInput,
+  HarnessUser,
+  SettlementOutcome,
+  TurnOverrides,
+} from '../types'
 import type { InterruptedTurn, ScheduleOptions, WaitingSteer } from './types'
 import type { ToolTurn } from '../tool-turn'
 
@@ -1487,7 +1492,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         continue
       }
       let resolvedToolContinuation:
-        | { tool: ToolTurn; toolCallId: string }
+        | { tool: ToolTurn; toolCallId: string; user?: HarnessUser }
         | undefined
       if (input.input.op === 'resolve') {
         const { resume } = input.input
@@ -1542,8 +1547,9 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           (!this.interrupted && run?.status === 'completed')
         ) {
           const currentInterruptIds = new Set(
-            interruptedBeforeDrop?.interrupts.map((candidate) => candidate.id) ??
-              [],
+            interruptedBeforeDrop?.interrupts.map(
+              (candidate) => candidate.id,
+            ) ?? [],
           )
           const belongsToInterrupted =
             Boolean(newPhase) ||
@@ -1555,7 +1561,11 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
                   (record) =>
                     record !== null && record.runId === this.interrupted?.runId,
                 )))
-          if (this.interrupted && !this.interrupted.tool && belongsToInterrupted) {
+          if (
+            this.interrupted &&
+            !this.interrupted.tool &&
+            belongsToInterrupted
+          ) {
             const resolvedTool = await this.resolveToolOf(
               writer,
               records,
@@ -1565,6 +1575,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
               this.interrupted = {
                 ...this.interrupted,
                 tool: resolvedTool.tool,
+                ...storedUser(resolvedTool.user),
               }
               await this.saveInterrupted(this.interrupted)
             }
@@ -1708,7 +1719,10 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       this.enqueueTurn({
         operation,
         inputId: input.inputId,
-        user: input.user,
+        user: resolvedToolContinuation?.user ?? input.user,
+        ...(resolvedToolContinuation && input.user
+          ? { sender: input.user }
+          : {}),
         ...('message' in sent && isSaved ? { sentMessage: sent.message } : {}),
         ...('message' in sent && !isSaved ? { message: sent.message } : {}),
         ...(sent.op === 'followUp' && sent.wake ? { wake: true } : {}),
@@ -1738,7 +1752,9 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
     writer: LogWriter,
     records: ReadonlyArray<InterruptRecord | null>,
     interrupted: InterruptedTurn | undefined,
-  ): Promise<{ tool: ToolTurn; toolCallId: string } | undefined> {
+  ): Promise<
+    { tool: ToolTurn; toolCallId: string; user?: HarnessUser } | undefined
+  > {
     if (interrupted?.tool) {
       return {
         tool: interrupted.tool,
@@ -1748,6 +1764,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           writer.state.inputs.values(),
           writer.state.transcript,
         ),
+        ...(interrupted.user ? { user: interrupted.user } : {}),
       }
     }
     const store = this.interruptStore
@@ -1767,6 +1784,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         return {
           tool: toolFromInput(source.input),
           toolCallId: `tool-${source.inputId}`,
+          ...(source.user ? { user: source.user } : {}),
         }
       }
       if (source.input.op !== 'resolve') return undefined
