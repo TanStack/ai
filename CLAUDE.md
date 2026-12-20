@@ -22,7 +22,7 @@ TanStack AI is a type-safe, provider-agnostic AI SDK for building AI-powered app
 
 ## Package Manager & Tooling
 
-- **Package Manager**: pnpm@11.9.0 (required, see `packageManager` in
+- **Package Manager**: pnpm@11.29.1 (required, see `packageManager` in
   `package.json`)
 - **Node**: the Node 24 version in `.nvmrc`. On Node 22, Nx fails to load the
   workspace plugin with `tsModule.readConfigFile is not a function`.
