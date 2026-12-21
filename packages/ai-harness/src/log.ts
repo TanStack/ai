@@ -1959,6 +1959,7 @@ export class SharedLog<TState = unknown> {
   private readonly resulted = new Set<string>()
   private timer: ReturnType<typeof setTimeout> | undefined
   private scheduled = false
+  private inFlight = 0
   private chain: Promise<void> = Promise.resolve()
   private failure: unknown
   /**
@@ -2525,10 +2526,18 @@ export class SharedLog<TState = unknown> {
       queueMicrotask(() => void this.flush().catch(() => {}))
       return
     }
-    this.timer = setTimeout(
-      () => void this.flush().catch(() => {}),
-      this.coalesceMs,
-    )
+    this.timer = setTimeout(() => {
+      if (this.inFlight > 0) {
+        void this.chain.then(() => {
+          this.scheduled = false
+          if (this.pending.length > 0 || this.consumes.length > 0) {
+            void this.flush().catch(() => {})
+          }
+        })
+        return
+      }
+      void this.flush().catch(() => {})
+    }, this.coalesceMs)
     // A coalescing timer must not keep a CLI or a test process alive.
     if (typeof this.timer === 'object' && 'unref' in this.timer) {
       this.timer.unref()
@@ -2536,11 +2545,12 @@ export class SharedLog<TState = unknown> {
   }
 
   private enqueue<T>(task: () => Promise<T>) {
+    this.inFlight++
     const run = this.chain.then(task)
-    this.chain = run.then(
-      () => {},
-      () => {},
-    )
+    const settle = () => {
+      this.inFlight--
+    }
+    this.chain = run.then(settle, settle)
     return run
   }
 

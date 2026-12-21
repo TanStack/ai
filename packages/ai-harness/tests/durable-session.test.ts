@@ -390,6 +390,80 @@ describe('durable session log', () => {
     await host.close()
   })
 
+  it('coalesces streamed chunks while a slow log store append is in flight', async () => {
+    const base = memoryPersistence().stores.log
+    const deltaCounts: Array<number> = []
+    const slowLog = new Proxy(base, {
+      get: (target, key) => {
+        if (key === 'append') {
+          return async (input: Parameters<typeof base.append>[0]) => {
+            await new Promise((r) => setTimeout(r, 120))
+            const deltas = input.records.filter((r) => {
+              const rec = r as { type?: unknown; event?: { type?: unknown } }
+              return (
+                rec.type === 'harness.event' &&
+                rec.event?.type === EventType.TEXT_MESSAGE_CONTENT
+              )
+            }).length
+            if (deltas > 0) deltaCounts.push(deltas)
+            return target.append(input)
+          }
+        }
+        const value = target[key as keyof typeof target]
+        return typeof value === 'function'
+          ? (value as (...args: Array<never>) => unknown).bind(target)
+          : value
+      },
+    })
+    const adapter = {
+      kind: 'text' as const,
+      name: 'mock',
+      model: 'mock',
+      '~types': {} as any,
+      chatStream: () =>
+        (async function* () {
+          const at = () => ({ runId: 'r', threadId: THREAD, timestamp: Date.now() })
+          yield { ...at(), type: EventType.RUN_STARTED }
+          yield {
+            ...at(),
+            type: EventType.TEXT_MESSAGE_START,
+            messageId: 'm1',
+            role: 'assistant' as const,
+          }
+          for (let i = 0; i < 10; i++) {
+            yield {
+              ...at(),
+              type: EventType.TEXT_MESSAGE_CONTENT,
+              messageId: 'm1',
+              delta: `w${i} `,
+            }
+            await new Promise((r) => setTimeout(r, 15))
+          }
+          yield { ...at(), type: EventType.TEXT_MESSAGE_END, messageId: 'm1' }
+          yield {
+            ...at(),
+            type: EventType.RUN_FINISHED,
+            finishReason: 'stop' as const,
+          }
+        })(),
+    }
+    const host = createHarnessHost({
+      persistence: durablePersistence(slowLog),
+      log: { bufferStreamWriteMs: 10 },
+    })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/slow-store',
+        adapter:
+          adapter as unknown as Parameters<typeof defineHarness>[0]['adapter'],
+      }),
+      { threadId: THREAD },
+    )
+    await session.send('go')
+    expect(deltaCounts.length).toBeLessThanOrEqual(4)
+    await host.close()
+  })
+
   it('keeps the model context that an earlier middleware set, with a steer and a signal', async () => {
     const persistence = durablePersistence()
     let session: HarnessSession | undefined
