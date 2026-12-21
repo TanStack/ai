@@ -299,4 +299,36 @@ describe('request-local replay', () => {
   it('matches the pi UTF-16 hash', () => {
     expect(hashToolCallId('hello')).toBe('1h6qa0qrowduu')
   })
+  it.each(['assistant', 'user'] as const)(
+    'does not close pending tool calls on a stray %s row carrying a toolCallId',
+    (role) => {
+      const messages: Array<ModelMessage> = [
+        { id: 'u1', role: 'user', content: 'Go' },
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: null,
+          toolCalls: [call('gate-0'), call('client-0')],
+        },
+        {
+          role,
+          toolCallId: 'gate-0',
+          content: 'A stray row.',
+        },
+        {
+          id: 'stored-gate-0',
+          role: 'tool',
+          toolCallId: 'gate-0',
+          content: 'ran',
+        },
+        {
+          id: 'stored-client-0',
+          role: 'tool',
+          toolCallId: 'client-0',
+          content: 'ok',
+        },
+      ]
+      expect(transformMessagesForReplay(messages).messages).toEqual(messages)
+    },
+  )
 })

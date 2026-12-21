@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { chat } from '../src/activities/chat/index'
+import { toolDefinition } from '../src/activities/chat/tools/tool-definition'
 import { otelMiddleware } from '../src/middlewares/otel'
 import { EventType } from '../src/types'
 import { clientTool, collectChunks, createMockAdapter, ev } from './test-utils'
@@ -351,5 +352,88 @@ describe('client-tool wait with structured output', () => {
     expect(chunks.some((chunk) => chunk.type === EventType.RUN_ERROR)).toBe(
       false,
     )
+  })
+
+  it('keeps a waiting client tool pending past a stray assistant row with toolCallId', async () => {
+    const gate = toolDefinition({
+      name: 'gate',
+      description: 'Approved server tool',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(() => 'ran')
+    const ask = clientTool('ask')
+    const { adapter, calls } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('unexpected extra call'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+
+    const chunks = await collectChunks(
+      chat({
+        runId: 'run-2',
+        threadId: 'thread-stray',
+        adapter,
+        messages: [
+          { id: 'u1', role: 'user', content: 'Go' },
+          {
+            id: 'a1',
+            role: 'assistant',
+            content: null,
+            toolCalls: [
+              {
+                id: 'gate-0',
+                type: 'function' as const,
+                function: { name: 'gate', arguments: '{}' },
+              },
+              {
+                id: 'client-0',
+                type: 'function' as const,
+                function: { name: 'ask', arguments: '{}' },
+              },
+            ],
+          },
+          {
+            role: 'assistant',
+            toolCallId: 'gate-0',
+            content: 'A stray row.',
+          },
+          {
+            id: 'stored-gate-0',
+            role: 'tool',
+            toolCallId: 'gate-0',
+            content: JSON.stringify({
+              approved: true,
+              pendingExecution: true,
+              message: 'User approved this action',
+            }),
+            metadata: { tanstack: { toolResultKind: 'approval' } },
+          },
+        ],
+        tools: [gate, ask],
+      }),
+    )
+
+    expect(calls).toHaveLength(0)
+    expect(
+      chunks.some(
+        (chunk) =>
+          chunk.type === EventType.RUN_FINISHED &&
+          chunk.outcome?.type === 'interrupt' &&
+          chunk.outcome.interrupts.some(
+            (interrupt) =>
+              interrupt.reason === 'tanstack:client_tool_execution' &&
+              interrupt.toolCallId === 'client-0',
+          ) &&
+          chunk.outcome.interrupts.some(
+            (interrupt) => interrupt.toolCallId === 'gate-0',
+          ),
+      ),
+    ).toBe(true)
   })
 })

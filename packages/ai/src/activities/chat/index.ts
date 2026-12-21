@@ -4964,7 +4964,8 @@ class TextEngine<
     const activeCallIds = new Set<string>()
     let assistantId: string | undefined
     for (const message of this.messages) {
-      if (message.role === 'tool') continue
+      // A tool result or stray non-tool row carrying a toolCallId does not close the batch.
+      if (message.role === 'tool' || message.toolCallId !== undefined) continue
       const segmentSuffix =
         assistantId === undefined || message.id === undefined
           ? undefined

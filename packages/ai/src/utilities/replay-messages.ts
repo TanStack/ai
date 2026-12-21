@@ -137,13 +137,16 @@ export function transformMessagesForReplay(
     return id === call.id ? call : { ...call, id }
   }
   for (const message of original) {
+    const strayToolCallRow =
+      message.role !== 'tool' && message.toolCallId !== undefined
     const nextSegment =
       message.role === 'assistant' &&
       answered.size === 0 &&
       turnId !== undefined &&
       message.id !== undefined &&
       (message.id === turnId || message.id.startsWith(`${turnId}-segment-`))
-    if (message.role !== 'tool' && !nextSegment) closePending()
+    if (message.role !== 'tool' && !strayToolCallRow && !nextSegment)
+      closePending()
     if (message.role === 'assistant') {
       for (const call of message.toolCalls ?? [])
         failedCallBatch.set(call.id, isFailed(message))
