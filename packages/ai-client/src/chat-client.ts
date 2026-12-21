@@ -3824,6 +3824,22 @@ export class ChatClient<
     this.interruptManager.reset()
     if (hadLocalStream) {
       this.resetSessionGenerating()
+      // The stream is aborted, so the server's RUN_ERROR never arrives. Record
+      // the stop here, or a UI (and a reload from storage) cannot tell it apart
+      // from a finished run.
+      const messages = this.processor.getMessages()
+      const last = messages.at(-1)
+      if (last?.role === 'assistant' && !tanstackMetadata(last)?.stopReason) {
+        this.processor.setMessages([
+          ...messages.slice(0, -1),
+          {
+            ...last,
+            metadata: mergeMetadata(last.metadata, {
+              tanstack: { stopReason: 'aborted' },
+            }),
+          },
+        ])
+      }
     }
     // Settle queued approval rollbacks even when a rejoin never drains.
     void this.drainPostStreamActions()

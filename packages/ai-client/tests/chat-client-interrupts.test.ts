@@ -1951,8 +1951,8 @@ describe('ChatClient native interrupts', () => {
         expect(client.getInterruptState().resuming).toBe(true),
       )
     }
-    const messagesAtStop = structuredClone(client.getMessages())
     client.stop()
+    const messagesAtStop = structuredClone(client.getMessages())
     if (toolTiming === 'resolve-after' || toolTiming === 'add-result-after') {
       resolveTool({ accountId: 'account-1' })
     } else if (toolTiming === 'reject-after') {

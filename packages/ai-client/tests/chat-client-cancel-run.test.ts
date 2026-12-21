@@ -138,3 +138,59 @@ describe('cancelRun request deadline', () => {
     expect(cancels[0]!.init.signal?.aborted).toBe(false)
   })
 })
+
+describe('ChatClient.stop() stopReason', () => {
+  it('marks the partial assistant message as aborted', async () => {
+    const sse = (chunk: object) => `data: ${JSON.stringify(chunk)}\n\n`
+    const fetchClient = vi.fn(
+      async (_: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const { threadId, runId } = JSON.parse(String(init?.body))
+        const body = new ReadableStream({
+          start(c) {
+            c.enqueue(
+              new TextEncoder().encode(
+                sse({ type: 'RUN_STARTED', threadId, runId }) +
+                  sse({
+                    type: 'TEXT_MESSAGE_START',
+                    messageId: 'a1',
+                    role: 'assistant',
+                  }) +
+                  sse({
+                    type: 'TEXT_MESSAGE_CONTENT',
+                    messageId: 'a1',
+                    delta: 'Partial answer',
+                  }),
+              ),
+            )
+            init?.signal?.addEventListener('abort', () =>
+              c.error(new DOMException('Aborted', 'AbortError')),
+            )
+          },
+        })
+        return new Response(body, {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      },
+    )
+    const client = new ChatClient({
+      threadId: 't1',
+      connection: fetchServerSentEvents('/api/chat', { fetchClient }),
+    })
+    void client.sendMessage('Question')
+    await vi.waitFor(() =>
+      expect(
+        client
+          .getSnapshot()
+          .messages.some((m) => m.role === 'assistant' && m.parts.length > 0),
+      ).toBe(true),
+    )
+
+    client.stop()
+
+    const last = client.getSnapshot().messages.at(-1)
+    expect(last?.role).toBe('assistant')
+    expect(last?.metadata).toMatchObject({
+      tanstack: { stopReason: 'aborted' },
+    })
+  })
+})
