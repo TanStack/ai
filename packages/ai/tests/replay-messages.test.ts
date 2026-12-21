@@ -362,4 +362,31 @@ describe('request-local replay', () => {
       error: 'No result provided',
     })
   })
+  it('keeps the segments of a stray root in one turn after an answered turn', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 'u1', role: 'user', content: 'Go' },
+      {
+        id: 'a0',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('answered-0')],
+      },
+      { id: 't0', role: 'tool', toolCallId: 'answered-0', content: 'ok' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        toolCallId: 'stray-0',
+        content: 'Let me ask.',
+      },
+      {
+        id: 'a1-segment-1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('client-0')],
+      },
+      { id: 'a1-segment-2', role: 'assistant', content: 'Waiting for you.' },
+      { id: 't1', role: 'tool', toolCallId: 'client-0', content: 'ok' },
+    ]
+    expect(transformMessagesForReplay(messages).messages).toEqual(messages)
+  })
 })

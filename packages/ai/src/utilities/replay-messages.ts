@@ -81,6 +81,21 @@ export function isStrayToolCallRow(message: ModelMessage): boolean {
   )
 }
 
+/**
+ * The id that names the turn a row opens. The first row of a split turn can be
+ * a stray row: its `-segment-N` rows then belong to that row's turn.
+ */
+export function openedTurnId(
+  message: ModelMessage,
+  strayId: string | undefined,
+): string | undefined {
+  return strayId !== undefined &&
+    message.id?.startsWith(strayId) &&
+    /^-segment-[1-9]\d*$/.test(message.id.slice(strayId.length))
+    ? strayId
+    : message.id
+}
+
 /** Build a provider request without changing stored history. An absent target only cleans history. */
 export function transformMessagesForReplay(
   original: ReadonlyArray<ModelMessage>,
@@ -101,6 +116,7 @@ export function transformMessagesForReplay(
   // The id of the assistant turn whose calls are pending. A turn split into
   // segments (`id`, then the same `id` or `${id}-segment-N`) shares its calls.
   let turnId: string | undefined
+  let strayId: string | undefined
   const closePending = () => {
     for (const call of pending) {
       if (!answered.has(call.id) && !isProviderExecutedToolCall(call)) {
@@ -264,7 +280,8 @@ export function transformMessagesForReplay(
       }
     }
     pending = [...pending, ...(mapped.toolCalls ?? [])]
-    turnId ??= message.id
+    if (isStrayToolCallRow(message)) strayId = message.id
+    turnId ??= openedTurnId(message, strayId)
     messages.push(mapped)
   }
   closePending()

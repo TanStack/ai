@@ -523,4 +523,86 @@ describe('client-tool wait with structured output', () => {
       ).toEqual(['client-0'])
     },
   )
+
+  // The first row of a split turn can be a stray row. Its segments still
+  // belong to one turn, so a later segment does not drop an earlier call.
+  it.each([
+    { name: 'as the first turn', earlierTurn: false },
+    { name: 'after an answered turn', earlierTurn: true },
+  ])(
+    'keeps the client call of a segment after a text-only stray root pending: $name',
+    async ({ earlierTurn }) => {
+      const { adapter, calls } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('unexpected extra call'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+      const askCall = (id: string) => ({
+        id,
+        type: 'function' as const,
+        function: { name: 'ask', arguments: '{}' },
+      })
+
+      const chunks = await collectChunks(
+        chat({
+          runId: 'run-4',
+          threadId: 'thread-stray-root',
+          adapter,
+          messages: [
+            { id: 'u1', role: 'user', content: 'Go' },
+            ...(earlierTurn
+              ? [
+                  {
+                    id: 'a0',
+                    role: 'assistant' as const,
+                    content: null,
+                    toolCalls: [askCall('answered-0')],
+                  },
+                  {
+                    id: 'stored-answered-0',
+                    role: 'tool' as const,
+                    toolCallId: 'answered-0',
+                    content: 'ok',
+                  },
+                ]
+              : []),
+            {
+              id: 'a1',
+              role: 'assistant',
+              toolCallId: 'stray-0',
+              content: 'Let me ask.',
+            },
+            {
+              id: 'a1-segment-1',
+              role: 'assistant',
+              content: null,
+              toolCalls: [askCall('client-0')],
+            },
+            {
+              id: 'a1-segment-2',
+              role: 'assistant',
+              content: 'Waiting for you.',
+            },
+          ],
+          tools: [clientTool('ask')],
+        }),
+      )
+
+      expect(calls).toHaveLength(0)
+      expect(
+        chunks.flatMap((chunk) =>
+          chunk.type === EventType.RUN_FINISHED &&
+          chunk.outcome?.type === 'interrupt'
+            ? chunk.outcome.interrupts.map((interrupt) => interrupt.toolCallId)
+            : [],
+        ),
+      ).toEqual(['client-0'])
+    },
+  )
 })

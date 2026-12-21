@@ -71,6 +71,7 @@ import { planMidConversationChanges } from '../../utilities/mid-conversation'
 import { normalizeSystemPrompts } from '../../system-prompts'
 import {
   isStrayToolCallRow,
+  openedTurnId,
   transformMessagesForReplay,
 } from '../../utilities/replay-messages'
 import { LazyToolManager } from './tools/lazy-tool-manager'
@@ -4966,8 +4967,13 @@ class TextEngine<
     // Old orphan calls remain in history for request-local replay cleanup.
     const activeCallIds = new Set<string>()
     let assistantId: string | undefined
+    let strayId: string | undefined
     for (const message of this.messages) {
-      if (message.role === 'tool' || isStrayToolCallRow(message)) continue
+      if (message.role === 'tool') continue
+      if (isStrayToolCallRow(message)) {
+        if (message.role === 'assistant') strayId = message.id
+        continue
+      }
       const segmentSuffix =
         assistantId === undefined || message.id === undefined
           ? undefined
@@ -4979,7 +4985,10 @@ class TextEngine<
         /^-segment-[1-9]\d*$/.test(segmentSuffix ?? '')
       if (!sameAssistant) {
         activeCallIds.clear()
-        assistantId = message.role === 'assistant' ? message.id : undefined
+        assistantId =
+          message.role === 'assistant'
+            ? openedTurnId(message, strayId)
+            : undefined
       }
       const stopReason = tanstackMetadata(message)?.stopReason
       if (
