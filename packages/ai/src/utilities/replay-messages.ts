@@ -87,13 +87,10 @@ export function isStrayToolCallRow(message: ModelMessage): boolean {
  */
 export function openedTurnId(
   message: ModelMessage,
-  strayId: string | undefined,
+  strayIds: ReadonlySet<string | undefined>,
 ): string | undefined {
-  return strayId !== undefined &&
-    message.id?.startsWith(strayId) &&
-    /^-segment-[1-9]\d*$/.test(message.id.slice(strayId.length))
-    ? strayId
-    : message.id
+  const rootId = message.id?.replace(/-segment-[1-9]\d*$/, '')
+  return strayIds.has(rootId) ? rootId : message.id
 }
 
 /** Build a provider request without changing stored history. An absent target only cleans history. */
@@ -116,7 +113,8 @@ export function transformMessagesForReplay(
   // The id of the assistant turn whose calls are pending. A turn split into
   // segments (`id`, then the same `id` or `${id}-segment-N`) shares its calls.
   let turnId: string | undefined
-  let strayId: string | undefined
+  // Stray assistant rows since that turn. Any of them can be a split turn's root.
+  const strayIds = new Set<string | undefined>()
   const closePending = () => {
     for (const call of pending) {
       if (!answered.has(call.id) && !isProviderExecutedToolCall(call)) {
@@ -172,8 +170,16 @@ export function transformMessagesForReplay(
       turnId !== undefined &&
       message.id !== undefined &&
       (message.id === turnId || message.id.startsWith(`${turnId}-segment-`))
-    if (message.role !== 'tool' && !isStrayToolCallRow(message) && !nextSegment)
-      closePending()
+    if (message.role !== 'tool' && !nextSegment) {
+      if (!isStrayToolCallRow(message)) {
+        closePending()
+        if (message.role === 'assistant' && !isFailed(message))
+          turnId = openedTurnId(message, strayIds)
+        strayIds.clear()
+      } else if (message.role === 'assistant') {
+        strayIds.add(openedTurnId(message, strayIds))
+      }
+    }
     if (message.role === 'assistant') {
       for (const call of message.toolCalls ?? [])
         failedCallBatch.set(call.id, isFailed(message))
@@ -198,7 +204,6 @@ export function transformMessagesForReplay(
       continue
     }
     if (message.role !== 'assistant') {
-      if (!isStrayToolCallRow(message)) strayId = undefined
       messages.push(message)
       continue
     }
@@ -281,9 +286,6 @@ export function transformMessagesForReplay(
       }
     }
     pending = [...pending, ...(mapped.toolCalls ?? [])]
-    const openedId = openedTurnId(message, strayId)
-    turnId ??= openedId
-    strayId = isStrayToolCallRow(message) ? openedId : undefined
     messages.push(mapped)
   }
   closePending()

@@ -389,4 +389,55 @@ describe('request-local replay', () => {
     ]
     expect(transformMessagesForReplay(messages).messages).toEqual(messages)
   })
+  it.each(['s1', 's2'])(
+    'keeps the segments of %s in one turn after two stray roots',
+    (root) => {
+      const messages: Array<ModelMessage> = [
+        { id: 'u1', role: 'user', content: 'Go' },
+        {
+          id: 'a0',
+          role: 'assistant',
+          content: null,
+          toolCalls: [call('answered-0')],
+        },
+        { id: 't0', role: 'tool', toolCallId: 'answered-0', content: 'ok' },
+        { id: 's1', role: 'assistant', toolCallId: 'x', content: 'Stray.' },
+        { id: 's2', role: 'assistant', toolCallId: 'y', content: 'Stray.' },
+        {
+          id: `${root}-segment-1`,
+          role: 'assistant',
+          content: null,
+          toolCalls: [call('client-0')],
+        },
+        { id: `${root}-segment-2`, role: 'assistant', content: 'Waiting.' },
+        { id: 't1', role: 'tool', toolCallId: 'client-0', content: 'ok' },
+      ]
+      expect(transformMessagesForReplay(messages).messages).toEqual(messages)
+    },
+  )
+  it('does not carry a stray root past a failed turn', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 's1', role: 'assistant', toolCallId: 'x', content: 'Stray.' },
+      {
+        id: 'f1',
+        role: 'assistant',
+        content: 'Broken.',
+        metadata: { tanstack: { stopReason: 'error' } },
+      },
+      {
+        id: 's1-segment-1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('orphan-0')],
+      },
+      { id: 's1-segment-2', role: 'assistant', content: 'Moving on.' },
+    ]
+    const replay = transformMessagesForReplay(messages).messages
+    expect(replay.map((message) => message.toolCallId ?? message.id)).toEqual([
+      'x',
+      's1-segment-1',
+      'orphan-0',
+      's1-segment-2',
+    ])
+  })
 })

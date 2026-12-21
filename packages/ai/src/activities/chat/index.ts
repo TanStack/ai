@@ -4967,14 +4967,9 @@ class TextEngine<
     // Old orphan calls remain in history for request-local replay cleanup.
     const activeCallIds = new Set<string>()
     let assistantId: string | undefined
-    let strayId: string | undefined
+    const strayIds = new Set<string | undefined>()
     for (const message of this.messages) {
       if (message.role === 'tool') continue
-      if (isStrayToolCallRow(message)) {
-        if (message.role === 'assistant')
-          strayId = openedTurnId(message, strayId)
-        continue
-      }
       const segmentSuffix =
         assistantId === undefined || message.id === undefined
           ? undefined
@@ -4984,13 +4979,18 @@ class TextEngine<
         assistantId !== undefined &&
         message.id?.startsWith(assistantId) &&
         /^-segment-[1-9]\d*$/.test(segmentSuffix ?? '')
+      if (isStrayToolCallRow(message)) {
+        if (message.role === 'assistant' && !sameAssistant)
+          strayIds.add(openedTurnId(message, strayIds))
+        continue
+      }
       if (!sameAssistant) {
         activeCallIds.clear()
         assistantId =
           message.role === 'assistant'
-            ? openedTurnId(message, strayId)
+            ? openedTurnId(message, strayIds)
             : undefined
-        strayId = undefined
+        strayIds.clear()
       }
       const stopReason = tanstackMetadata(message)?.stopReason
       if (

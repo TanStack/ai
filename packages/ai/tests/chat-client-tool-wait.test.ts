@@ -617,6 +617,87 @@ describe('client-tool wait with structured output', () => {
     },
   )
 
+  // Any stray row since the last turn can be the root of the next split turn. A
+  // stray segment of an open turn is not a root.
+  it.each([
+    {
+      name: 'the first stray root',
+      strayIds: ['s1', 's2'],
+      rowIds: ['s1-segment-1', 's1-segment-2'],
+    },
+    {
+      name: 'the second stray root',
+      strayIds: ['s1', 's2'],
+      rowIds: ['s2-segment-1', 's2-segment-2'],
+    },
+    {
+      name: 'a turn named after a stray segment of an open turn',
+      strayIds: ['a0-segment-1'],
+      rowIds: ['a0-segment-1-segment-1', 'a0-segment-1-segment-1-segment-1'],
+    },
+  ])(
+    'keeps the client call of a split turn after stray rows pending: $name',
+    async ({ strayIds, rowIds }) => {
+      const { adapter, calls } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('unexpected extra call'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+
+      const chunks = await collectChunks(
+        chat({
+          runId: 'run-6',
+          threadId: 'thread-stray-rows',
+          adapter,
+          messages: [
+            { id: 'u1', role: 'user', content: 'Go' },
+            { id: 'a0', role: 'assistant', content: 'Hello.' },
+            ...strayIds.map((id) => ({
+              id,
+              role: 'assistant' as const,
+              toolCallId: `call-${id}`,
+              content: 'A stray row.',
+            })),
+            {
+              id: rowIds[0],
+              role: 'assistant',
+              content: null,
+              toolCalls: [
+                {
+                  id: 'client-0',
+                  type: 'function' as const,
+                  function: { name: 'ask', arguments: '{}' },
+                },
+              ],
+            },
+            {
+              id: rowIds[1],
+              role: 'assistant',
+              content: 'Waiting for you.',
+            },
+          ],
+          tools: [clientTool('ask')],
+        }),
+      )
+
+      expect(calls).toHaveLength(0)
+      expect(
+        chunks.flatMap((chunk) =>
+          chunk.type === EventType.RUN_FINISHED &&
+          chunk.outcome?.type === 'interrupt'
+            ? chunk.outcome.interrupts.map((interrupt) => interrupt.toolCallId)
+            : [],
+        ),
+      ).toEqual(['client-0'])
+    },
+  )
+
   it('does not carry a stray root past a user turn', async () => {
     const { adapter, calls } = createMockAdapter({
       iterations: [
