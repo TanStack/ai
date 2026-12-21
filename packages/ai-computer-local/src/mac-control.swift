@@ -157,6 +157,11 @@ func editableRange(_ item: AXUIElement) throws -> NSRange? {
   return NSRange(location: range.location, length: range.length)
 }
 
+// Chrome reads a line break in a rich text editor back as "\n" + U+200B.
+func chromiumText(_ text: String) -> String {
+  text.replacingOccurrences(of: "\n\u{200B}", with: "\n")
+}
+
 func writable(_ item: AXUIElement, _ key: String) -> Bool {
   var result = DarwinBoolean(false)
   return AXUIElementIsAttributeSettable(item, key as CFString, &result) == .success
@@ -292,7 +297,7 @@ struct Target {
     self.chromium = chromium
     control = Control(
       id: id, role: role, name: name, actions: actions, focused: focused, selected: selected,
-      value: readText ? text : nil)
+      value: readText ? (chromium ? text.map(chromiumText) : text) : nil)
   }
 
   func stillMatches(_ old: Target) -> Bool {
@@ -568,7 +573,10 @@ final class Session {
         expected = text
         guard set(kAXValueAttribute, text as CFString) else { return false }
       }
-      confirmed = { attribute(item, kAXValueAttribute) as? String == expected }
+      confirmed = {
+        guard let now = attribute(item, kAXValueAttribute) as? String else { return false }
+        return now == expected || (current.chromium && chromiumText(now) == chromiumText(expected))
+      }
     default: return false
     }
     // Most apps update synchronously. Wake early on AX events and bound the

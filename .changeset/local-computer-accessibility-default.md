@@ -13,3 +13,5 @@ On Windows, the driver reads no controls when the foreground window is on anothe
 On Windows, a screenshot shows the whole main display when its scale is over 100%. Before, it showed only the top-left part, so a click from the screenshot missed its target. A single symbol key, such as `*`, is sent as text, so the keyboard layout cannot change it into another character.
 
 On macOS and Windows, Shift and a US number-row or symbol key, such as Shift+8, is sent as its US symbol (`*`). Models press these chords for symbols, and on another keyboard layout the same keys type a different character.
+
+On macOS, a fill with a line break in a Chrome rich text editor, such as the Linear issue description, now passes its check. Chrome reads each line break back with a zero-width space after it, so the check failed and a predictive plan stopped after that field.
