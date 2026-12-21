@@ -390,7 +390,16 @@ export abstract class SessionTurn<
       return
     }
     if (this.activeTurn || this.holdTurns > 0) return
-    const next = this.queue.shift()
+    // While the thread waits for interrupts, only the turn that answers them
+    // may start: a prompt queued behind the turn that stopped would fail
+    // with pending interrupts and be lost. It stays queued, in order, and
+    // runs after the answer.
+    let at = 0
+    if (this.interrupted !== undefined) {
+      at = this.queue.findIndex((turn) => turn.resume !== undefined)
+      if (at < 0) return
+    }
+    const [next] = this.queue.splice(at, 1)
     if (!next) return this.checkIdle()
     this.activeTurn = next.operation
     this.activeResume = next.resume !== undefined

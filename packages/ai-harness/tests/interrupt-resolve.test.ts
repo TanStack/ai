@@ -218,6 +218,63 @@ describe('resolve', () => {
     await host.close()
   })
 
+  it('runs a message queued behind a turn that stops for an approval after the answer', async () => {
+    const execute = vi.fn(async () => ({ ok: true }))
+    const deploy = toolDefinition({
+      name: 'deploy',
+      description: 'Deploy. Needs approval.',
+      needsApproval: true,
+      inputSchema: z.object({ env: z.string() }),
+    }).server(execute)
+    const held = gate()
+    const { adapter, calls } = mockAdapter([
+      () =>
+        (async function* () {
+          await held.opened
+          yield* toolCall('deploy', { env: 'prod' })
+        })(),
+      () => text('Deployed.'),
+      () => text('You are welcome.'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/queued-at-approval',
+        adapter,
+        tools: [deploy],
+      }),
+      {
+        threadId: 't1',
+      },
+    )
+
+    const turn = session.send('Deploy.')
+    await waitFor(() => expect(calls).toHaveLength(1))
+    // Queued while the turn runs, before it stops for the approval.
+    const queued = session.send('Thanks.', { inputId: 'queued' })
+    await queued.receipt
+    held.open()
+    expect((await turn).interrupts).toHaveLength(1)
+
+    // The queued message waits for the answer: it does not run, and the
+    // thread still waits for the approval.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(calls).toHaveLength(1)
+    expect(session.snapshot().status).toBe('requires_action')
+
+    const interruptId = turnInterrupts(session.snapshot())[0]?.id ?? ''
+    await session.resolve({
+      resume: [{ interruptId, status: 'resolved', payload: true }],
+    })
+    expect(await queued).toEqual({ text: 'You are welcome.', media: [] })
+    expect(await session.settled({ inputId: 'queued' })).toMatchObject({
+      outcome: 'completed',
+    })
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(messageTexts(calls[2]).at(-1)).toBe('Thanks.')
+    await host.close()
+  })
+
   it('does not bring the interrupt back when the turn fails after the resume ran', async () => {
     const execute = vi.fn(async () => ({ ok: true }))
     const deploy = toolDefinition({
