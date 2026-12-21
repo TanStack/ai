@@ -2906,9 +2906,6 @@ importers:
 
   packages/ai-client:
     dependencies:
-      '@tanstack/ai':
-        specifier: workspace:^
-        version: link:../ai
       '@tanstack/ai-event-client':
         specifier: workspace:^
         version: link:../ai-event-client
@@ -2919,6 +2916,9 @@ importers:
         specifier: ^0.11.1
         version: 0.11.2
     devDependencies:
+      '@tanstack/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
@@ -3163,9 +3163,6 @@ importers:
 
   packages/ai-devtools:
     dependencies:
-      '@tanstack/ai':
-        specifier: workspace:^
-        version: link:../ai
       '@tanstack/ai-event-client':
         specifier: workspace:^
         version: link:../ai-event-client
@@ -3182,6 +3179,9 @@ importers:
         specifier: ^1.9.19
         version: 1.9.19
     devDependencies:
+      '@tanstack/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@vitest/coverage-v8':
         specifier: 4.1.12
         version: 4.1.12(vitest@4.1.12)

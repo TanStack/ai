@@ -69,13 +69,16 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@tanstack/ai": "workspace:^",
     "@tanstack/ai-event-client": "workspace:^",
     "@tanstack/ai-utils": "workspace:^",
     "@tanstack/store": "^0.11.1"
   },
+  "peerDependencies": {
+    "@tanstack/ai": "workspace:^"
+  },
   "devDependencies": {
     "@standard-schema/spec": "^1.1.0",
+    "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
     "vite": "^8.4.0",
     "zod": "^4.2.0"
