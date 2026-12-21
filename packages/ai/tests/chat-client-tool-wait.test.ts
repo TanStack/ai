@@ -527,11 +527,12 @@ describe('client-tool wait with structured output', () => {
   // The first row of a split turn can be a stray row. Its segments still
   // belong to one turn, so a later segment does not drop an earlier call.
   it.each([
-    { name: 'as the first turn', earlierTurn: false },
-    { name: 'after an answered turn', earlierTurn: true },
+    { name: 'as the first turn', earlierTurn: false, straySegment: false },
+    { name: 'after an answered turn', earlierTurn: true, straySegment: false },
+    { name: 'with a stray segment', earlierTurn: false, straySegment: true },
   ])(
     'keeps the client call of a segment after a text-only stray root pending: $name',
-    async ({ earlierTurn }) => {
+    async ({ earlierTurn, straySegment }) => {
       const { adapter, calls } = createMockAdapter({
         iterations: [
           [
@@ -578,14 +579,24 @@ describe('client-tool wait with structured output', () => {
               toolCallId: 'stray-0',
               content: 'Let me ask.',
             },
+            ...(straySegment
+              ? [
+                  {
+                    id: 'a1-segment-1',
+                    role: 'assistant' as const,
+                    toolCallId: 'stray-1',
+                    content: 'One more thing.',
+                  },
+                ]
+              : []),
             {
-              id: 'a1-segment-1',
+              id: 'a1-segment-2',
               role: 'assistant',
               content: null,
               toolCalls: [askCall('client-0')],
             },
             {
-              id: 'a1-segment-2',
+              id: 'a1-segment-3',
               role: 'assistant',
               content: 'Waiting for you.',
             },
@@ -605,4 +616,51 @@ describe('client-tool wait with structured output', () => {
       ).toEqual(['client-0'])
     },
   )
+
+  it('does not carry a stray root past a user turn', async () => {
+    const { adapter, calls } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('Done.'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+
+    await collectChunks(
+      chat({
+        runId: 'run-5',
+        threadId: 'thread-closed-stray-root',
+        adapter,
+        messages: [
+          {
+            id: 'a1',
+            role: 'assistant',
+            toolCallId: 'stray-0',
+            content: 'A stray row.',
+          },
+          { id: 'u1', role: 'user', content: 'Go' },
+          {
+            id: 'a1-segment-1',
+            role: 'assistant',
+            content: null,
+            toolCalls: [
+              {
+                id: 'orphan-0',
+                type: 'function' as const,
+                function: { name: 'ask', arguments: '{}' },
+              },
+            ],
+          },
+          { id: 'a1-segment-2', role: 'assistant', content: 'Moving on.' },
+        ],
+        tools: [clientTool('ask')],
+      }),
+    )
+
+    expect(calls).toHaveLength(1)
+  })
 })

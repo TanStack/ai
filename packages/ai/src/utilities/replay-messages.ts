@@ -198,6 +198,7 @@ export function transformMessagesForReplay(
       continue
     }
     if (message.role !== 'assistant') {
+      if (!isStrayToolCallRow(message)) strayId = undefined
       messages.push(message)
       continue
     }
@@ -280,8 +281,9 @@ export function transformMessagesForReplay(
       }
     }
     pending = [...pending, ...(mapped.toolCalls ?? [])]
-    if (isStrayToolCallRow(message)) strayId = message.id
-    turnId ??= openedTurnId(message, strayId)
+    const openedId = openedTurnId(message, strayId)
+    turnId ??= openedId
+    strayId = isStrayToolCallRow(message) ? openedId : undefined
     messages.push(mapped)
   }
   closePending()

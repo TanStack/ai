@@ -4971,7 +4971,8 @@ class TextEngine<
     for (const message of this.messages) {
       if (message.role === 'tool') continue
       if (isStrayToolCallRow(message)) {
-        if (message.role === 'assistant') strayId = message.id
+        if (message.role === 'assistant')
+          strayId = openedTurnId(message, strayId)
         continue
       }
       const segmentSuffix =
@@ -4989,6 +4990,7 @@ class TextEngine<
           message.role === 'assistant'
             ? openedTurnId(message, strayId)
             : undefined
+        strayId = undefined
       }
       const stopReason = tanstackMetadata(message)?.stopReason
       if (
