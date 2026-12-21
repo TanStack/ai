@@ -414,6 +414,8 @@ for await (const chunk of stream) {
 }
 ```
 
+Read `metadata.providerStopReason` on `RUN_FINISHED` or `RUN_ERROR` for the Gemini candidate's original `finishReason`. For example, `SAFETY` and `RECITATION` both map to `content_filter`. A blocked prompt has no candidate, so it has no `providerStopReason`.
+
 The Gemini finish reasons that set `"content_filter"`:
 
 - Text: `SAFETY`, `RECITATION`, `BLOCKLIST`, `PROHIBITED_CONTENT`, and `SPII`.

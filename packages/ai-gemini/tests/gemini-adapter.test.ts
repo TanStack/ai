@@ -543,6 +543,7 @@ describe('GeminiAdapter through AI', () => {
     expect(chunks.filter((chunk) => chunk.type === 'RUN_FINISHED')).toEqual([
       expect.objectContaining({
         finishReason: 'content_filter',
+        metadata: expect.objectContaining({ providerStopReason: finishReason }),
         usage: expect.objectContaining({
           promptTokens: 4,
           completionTokens: 2,
@@ -2046,6 +2047,7 @@ describe('GeminiAdapter through AI', () => {
     expect(events.filter((event) => event.type === 'RUN_ERROR')).toEqual([
       expect.objectContaining({
         code: 'content_filter',
+        metadata: expect.objectContaining({ providerStopReason: 'SAFETY' }),
         usage: expect.objectContaining({ totalTokens: 6 }),
       }),
     ])
@@ -2356,6 +2358,7 @@ describe('Gemini adapter usage on error paths', () => {
 
       expect(runErrorEvent(chunks)).toMatchObject({
         code,
+        metadata: expect.objectContaining({ providerStopReason: finishReason }),
         usage: expectedUsage,
       })
       expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)
