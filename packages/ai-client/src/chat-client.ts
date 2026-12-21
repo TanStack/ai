@@ -3829,7 +3829,14 @@ export class ChatClient<
       // from a finished run.
       const messages = this.processor.getMessages()
       const last = messages.at(-1)
-      if (last?.role === 'assistant' && !tanstackMetadata(last)?.stopReason) {
+      const metadata = last && tanstackMetadata(last)
+      // A model call that has finished can still have a pending client tool.
+      // Keep that completed call in the history for replay.
+      if (
+        last?.role === 'assistant' &&
+        !metadata?.stopReason &&
+        !metadata?.finishReason
+      ) {
         this.processor.setMessages([
           ...messages.slice(0, -1),
           {

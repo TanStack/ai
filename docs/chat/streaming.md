@@ -139,6 +139,7 @@ export async function POST(request: Request) {
 After `stop()`:
 
 - An `AbortError` is expected.
+- An unfinished assistant message gets `metadata.tanstack.stopReason: "aborted"`. Use this field to show that the user stopped the reply.
 - Pending client-tool work for that turn does not continue.
 - A later `addToolResult()` for that turn has no effect.
 

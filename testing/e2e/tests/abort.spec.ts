@@ -38,6 +38,10 @@ test.describe('Abort/Cancellation', () => {
     const stopButton = page.getByTestId('stop-button')
     await expect(stopButton).toBeVisible({ timeout: 5000 })
 
+    await expect(
+      page.getByTestId('assistant-message').getByTestId('text-part'),
+    ).not.toBeEmpty()
+
     // Click stop
     await stopButton.click()
 
@@ -48,5 +52,8 @@ test.describe('Abort/Cancellation', () => {
 
     // Stop button should disappear
     await expect(stopButton).not.toBeVisible()
+    await expect(page.getByTestId('assistant-metadata')).toContainText(
+      '"stopReason":"aborted"',
+    )
   })
 })
