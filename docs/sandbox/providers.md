@@ -83,6 +83,7 @@ import { upstashBoxSandbox } from '@tanstack/ai-sandbox-upstash-box'
 import { blaxelSandbox } from '@tanstack/ai-sandbox-blaxel'
 import { e2bSandbox } from '@tanstack/ai-sandbox-e2b'
 import { boxdSandbox } from '@tanstack/ai-sandbox-boxd'
+import { kosa8Sandbox } from '@tanstack/ai-sandbox-kosa8'
 import { railwaySandbox } from '@tanstack/ai-sandbox-railway'
 import { renderSandbox } from '@tanstack/ai-sandbox-render'
 
@@ -96,6 +97,7 @@ const box = upstashBoxSandbox({ apiKey: process.env.UPSTASH_BOX_API_KEY })
 const blaxel = blaxelSandbox() // uses the API key or the CLI login
 const e2b = e2bSandbox() // reads E2B_API_KEY
 const boxd = boxdSandbox({ org: 'acme' }) // reads BOXD_API_KEY
+const kosa8 = kosa8Sandbox() // reads KOSA8_API_KEY
 const railway = railwaySandbox() // reads RAILWAY_TOKEN
 const render = renderSandbox() // reads RENDER_API_KEY and RENDER_WORKSPACE_ID
 ```
