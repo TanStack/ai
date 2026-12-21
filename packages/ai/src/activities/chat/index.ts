@@ -69,7 +69,10 @@ import { assertMessagesFileSourceSupport } from '../../utilities/content-source'
 import { sanitizeProviderRequest } from '../../utilities/sanitize-unicode'
 import { planMidConversationChanges } from '../../utilities/mid-conversation'
 import { normalizeSystemPrompts } from '../../system-prompts'
-import { transformMessagesForReplay } from '../../utilities/replay-messages'
+import {
+  isStrayToolCallRow,
+  transformMessagesForReplay,
+} from '../../utilities/replay-messages'
 import { LazyToolManager } from './tools/lazy-tool-manager'
 import { assertUniqueToolNames } from './tools/unique-tool-names'
 import { middlewareResultMetadata } from './tools/result-metadata'
@@ -4964,24 +4967,19 @@ class TextEngine<
     const activeCallIds = new Set<string>()
     let assistantId: string | undefined
     for (const message of this.messages) {
-      if (message.role === 'tool') continue
-      // A stray non-tool row carrying a toolCallId does not close the batch,
-      // but an assistant row carrying both toolCallId and toolCalls still
-      // registers its own calls.
-      if (message.toolCallId === undefined) {
-        const segmentSuffix =
-          assistantId === undefined || message.id === undefined
-            ? undefined
-            : message.id.slice(assistantId.length)
-        const sameAssistant =
-          message.role === 'assistant' &&
-          assistantId !== undefined &&
-          message.id?.startsWith(assistantId) &&
-          /^-segment-[1-9]\d*$/.test(segmentSuffix ?? '')
-        if (!sameAssistant) {
-          activeCallIds.clear()
-          assistantId = message.role === 'assistant' ? message.id : undefined
-        }
+      if (message.role === 'tool' || isStrayToolCallRow(message)) continue
+      const segmentSuffix =
+        assistantId === undefined || message.id === undefined
+          ? undefined
+          : message.id.slice(assistantId.length)
+      const sameAssistant =
+        message.role === 'assistant' &&
+        assistantId !== undefined &&
+        message.id?.startsWith(assistantId) &&
+        /^-segment-[1-9]\d*$/.test(segmentSuffix ?? '')
+      if (!sameAssistant) {
+        activeCallIds.clear()
+        assistantId = message.role === 'assistant' ? message.id : undefined
       }
       const stopReason = tanstackMetadata(message)?.stopReason
       if (

@@ -68,6 +68,19 @@ function isFailed(message: ModelMessage): boolean {
   )
 }
 
+/**
+ * A non-`tool` row that carries a `toolCallId` but declares no calls. It is
+ * neither a result nor a new turn, so it does not close the open call batch.
+ * A row that declares its own calls is a turn, whatever else it carries.
+ */
+export function isStrayToolCallRow(message: ModelMessage): boolean {
+  return (
+    message.role !== 'tool' &&
+    message.toolCallId !== undefined &&
+    !message.toolCalls?.length
+  )
+}
+
 /** Build a provider request without changing stored history. An absent target only cleans history. */
 export function transformMessagesForReplay(
   original: ReadonlyArray<ModelMessage>,
@@ -137,15 +150,13 @@ export function transformMessagesForReplay(
     return id === call.id ? call : { ...call, id }
   }
   for (const message of original) {
-    const strayToolCallRow =
-      message.role !== 'tool' && message.toolCallId !== undefined
     const nextSegment =
       message.role === 'assistant' &&
       answered.size === 0 &&
       turnId !== undefined &&
       message.id !== undefined &&
       (message.id === turnId || message.id.startsWith(`${turnId}-segment-`))
-    if (message.role !== 'tool' && !strayToolCallRow && !nextSegment)
+    if (message.role !== 'tool' && !isStrayToolCallRow(message) && !nextSegment)
       closePending()
     if (message.role === 'assistant') {
       for (const call of message.toolCalls ?? [])

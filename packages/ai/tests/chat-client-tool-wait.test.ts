@@ -437,57 +437,90 @@ describe('client-tool wait with structured output', () => {
     ).toBe(true)
   })
 
-  it('registers unresolved client toolCalls on an assistant row carrying a stray toolCallId', async () => {
-    const ask = clientTool('ask')
-    const { adapter, calls } = createMockAdapter({
-      iterations: [
-        [
-          ev.runStarted(),
-          ev.textStart(),
-          ev.textContent('unexpected extra call'),
-          ev.textEnd(),
-          ev.runFinished('stop'),
+  // An assistant row that declares its own calls is a turn, even when it also
+  // carries a toolCallId. Its `-segment-N` rows still belong to that turn.
+  it.each([
+    { name: 'alone', earlierTurn: false, segment: false },
+    { name: 'before a text segment', earlierTurn: false, segment: true },
+    {
+      name: 'before a text segment and after an answered turn',
+      earlierTurn: true,
+      segment: true,
+    },
+  ])(
+    'keeps the client call of an assistant row with a toolCallId pending: $name',
+    async ({ earlierTurn, segment }) => {
+      const ask = clientTool('ask')
+      const { adapter, calls } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('unexpected extra call'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
         ],
-      ],
-    })
+      })
+      const askCall = (id: string) => ({
+        id,
+        type: 'function' as const,
+        function: { name: 'ask', arguments: '{}' },
+      })
 
-    const chunks = await collectChunks(
-      chat({
-        runId: 'run-3',
-        threadId: 'thread-stray-with-calls',
-        adapter,
-        messages: [
-          { id: 'u1', role: 'user', content: 'Go' },
-          {
-            id: 'a1',
-            role: 'assistant',
-            content: null,
-            toolCallId: 'stray-0',
-            toolCalls: [
-              {
-                id: 'client-0',
-                type: 'function' as const,
-                function: { name: 'ask', arguments: '{}' },
-              },
-            ],
-          },
-        ],
-        tools: [ask],
-      }),
-    )
+      const chunks = await collectChunks(
+        chat({
+          runId: 'run-3',
+          threadId: 'thread-stray-with-calls',
+          adapter,
+          messages: [
+            { id: 'u1', role: 'user', content: 'Go' },
+            ...(earlierTurn
+              ? [
+                  {
+                    id: 'a0',
+                    role: 'assistant' as const,
+                    content: null,
+                    toolCalls: [askCall('answered-0')],
+                  },
+                  {
+                    id: 'stored-answered-0',
+                    role: 'tool' as const,
+                    toolCallId: 'answered-0',
+                    content: 'ok',
+                  },
+                ]
+              : []),
+            {
+              id: 'a1',
+              role: 'assistant',
+              content: null,
+              toolCallId: 'stray-0',
+              toolCalls: [askCall('client-0')],
+            },
+            ...(segment
+              ? [
+                  {
+                    id: 'a1-segment-1',
+                    role: 'assistant' as const,
+                    content: 'Waiting for you.',
+                  },
+                ]
+              : []),
+          ],
+          tools: [ask],
+        }),
+      )
 
-    expect(calls).toHaveLength(0)
-    expect(
-      chunks.some(
-        (chunk) =>
+      expect(calls).toHaveLength(0)
+      expect(
+        chunks.flatMap((chunk) =>
           chunk.type === EventType.RUN_FINISHED &&
-          chunk.outcome?.type === 'interrupt' &&
-          chunk.outcome.interrupts.some(
-            (interrupt) =>
-              interrupt.reason === 'tanstack:client_tool_execution' &&
-              interrupt.toolCallId === 'client-0',
-          ),
-      ),
-    ).toBe(true)
-  })
+          chunk.outcome?.type === 'interrupt'
+            ? chunk.outcome.interrupts.map((interrupt) => interrupt.toolCallId)
+            : [],
+        ),
+      ).toEqual(['client-0'])
+    },
+  )
 })

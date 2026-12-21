@@ -331,4 +331,35 @@ describe('request-local replay', () => {
       expect(transformMessagesForReplay(messages).messages).toEqual(messages)
     },
   )
+  it('closes pending tool calls before an assistant row that declares its own calls', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 'u1', role: 'user', content: 'Go' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('orphan-0')],
+      },
+      {
+        id: 'a2',
+        role: 'assistant',
+        toolCallId: 'stray-0',
+        content: null,
+        toolCalls: [call('next-0')],
+      },
+      { id: 't2', role: 'tool', toolCallId: 'next-0', content: 'ok' },
+    ]
+    const replay = transformMessagesForReplay(messages).messages
+    expect(replay.map((message) => message.toolCallId ?? message.id)).toEqual([
+      'u1',
+      'a1',
+      'orphan-0',
+      'stray-0',
+      'next-0',
+    ])
+    expect(replay[2]).toMatchObject({
+      role: 'tool',
+      error: 'No result provided',
+    })
+  })
 })
