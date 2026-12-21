@@ -436,4 +436,58 @@ describe('client-tool wait with structured output', () => {
       ),
     ).toBe(true)
   })
+
+  it('registers unresolved client toolCalls on an assistant row carrying a stray toolCallId', async () => {
+    const ask = clientTool('ask')
+    const { adapter, calls } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('unexpected extra call'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+
+    const chunks = await collectChunks(
+      chat({
+        runId: 'run-3',
+        threadId: 'thread-stray-with-calls',
+        adapter,
+        messages: [
+          { id: 'u1', role: 'user', content: 'Go' },
+          {
+            id: 'a1',
+            role: 'assistant',
+            content: null,
+            toolCallId: 'stray-0',
+            toolCalls: [
+              {
+                id: 'client-0',
+                type: 'function' as const,
+                function: { name: 'ask', arguments: '{}' },
+              },
+            ],
+          },
+        ],
+        tools: [ask],
+      }),
+    )
+
+    expect(calls).toHaveLength(0)
+    expect(
+      chunks.some(
+        (chunk) =>
+          chunk.type === EventType.RUN_FINISHED &&
+          chunk.outcome?.type === 'interrupt' &&
+          chunk.outcome.interrupts.some(
+            (interrupt) =>
+              interrupt.reason === 'tanstack:client_tool_execution' &&
+              interrupt.toolCallId === 'client-0',
+          ),
+      ),
+    ).toBe(true)
+  })
 })
