@@ -7271,7 +7271,7 @@ async function* runChatEngine(
   const logger = resolveDebugOption(debug)
 
   const mcpManager = MCPManager.from(mcp)
-  let mcpState = yield* applyMcpToStream(mcpManager, textOptions, options)
+  const mcpState = yield* applyMcpToStream(mcpManager, textOptions, options)
 
   const engine = new TextEngine(
     {
@@ -7291,11 +7291,8 @@ async function* runChatEngine(
   try {
     for await (const chunk of engine.run()) {
       yield chunk
-      // It goes second: RUN_STARTED must be first, and RUN_ERROR must be last.
-      if (mcpState && chunk.type !== EventType.RUN_ERROR) {
-        yield mcpState
-        mcpState = undefined
-      }
+      // AG-UI allows no event before RUN_STARTED. The engine sends it once.
+      if (mcpState && chunk.type === EventType.RUN_STARTED) yield mcpState
     }
   } finally {
     await mcpManager.dispose()
@@ -8342,7 +8339,7 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     : undefined
 
   const mcpManager = MCPManager.from(mcp)
-  let mcpState = yield* applyMcpToStream(mcpManager, textOptions, options)
+  const mcpState = yield* applyMcpToStream(mcpManager, textOptions, options)
 
   // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
   // callers). TextEngine handles the conversion uniformly.
@@ -8372,11 +8369,8 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
   try {
     for await (const chunk of engine.run()) {
       yield chunk
-      // It goes second: RUN_STARTED must be first, and RUN_ERROR must be last.
-      if (mcpState && chunk.type !== EventType.RUN_ERROR) {
-        yield mcpState
-        mcpState = undefined
-      }
+      // AG-UI allows no event before RUN_STARTED. The engine sends it once.
+      if (mcpState && chunk.type === EventType.RUN_STARTED) yield mcpState
     }
   } finally {
     await mcpManager.dispose()

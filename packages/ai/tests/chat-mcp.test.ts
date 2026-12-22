@@ -9,6 +9,7 @@ import type {
   ChatMCPOptions,
   MCPToolSource,
 } from '../src/activities/chat/mcp/types'
+import type { ChatMiddleware } from '../src/activities/chat/middleware/types'
 import type {
   AnyServerTool,
   ServerTool,
@@ -729,7 +730,10 @@ describe.each(['text', 'structured output'])(
     })
 
     /** Runs one chat and keeps the chunks that arrive before a throw. */
-    async function run(mcp: ChatMCPOptions) {
+    async function run(
+      mcp: ChatMCPOptions,
+      middleware?: Array<ChatMiddleware>,
+    ) {
       const { adapter } = createMockAdapter({
         iterations: [
           [
@@ -750,6 +754,7 @@ describe.each(['text', 'structured output'])(
         adapter,
         messages: [{ role: 'user' as const, content: 'hi' }],
         mcp,
+        middleware,
       }
       const stream = (
         path === 'text'
@@ -796,7 +801,7 @@ describe.each(['text', 'structured output'])(
       error: 'fetch failed: ECONNREFUSED',
     }
 
-    it('sends the servers and their tools once, as the second chunk', async () => {
+    it('sends the servers and their tools once, right after RUN_STARTED', async () => {
       const mcpTool = (
         name: string,
         serverId: string,
@@ -830,7 +835,7 @@ describe.each(['text', 'structured output'])(
             annotations: { readOnlyHint: true },
           }),
           mcpTool('shop_buy', 'shop', {
-            annotations: { destructiveHint: true },
+            annotations: { readOnlyHint: false, destructiveHint: true },
             needsApproval: true,
           }),
           mcpTool('kb_lookup', 'kb'),
@@ -840,8 +845,9 @@ describe.each(['text', 'structured output'])(
 
       const { chunks, states } = await run({ clients: [pool], maxTools: 2 })
 
+      const start = chunks.findIndex((chunk) => chunk.type === 'RUN_STARTED')
       expect(states).toHaveLength(1)
-      expect(chunks[1]).toBe(states[0])
+      expect(chunks[start + 1]).toBe(states[0])
       expect(states[0]).toMatchObject({
         value: {
           servers: [
@@ -858,6 +864,7 @@ describe.each(['text', 'structured output'])(
                 {
                   name: 'shop_buy',
                   description: 'About shop_buy',
+                  readOnly: false,
                   destructive: true,
                   needsApproval: true,
                 },
@@ -908,6 +915,22 @@ describe.each(['text', 'structured output'])(
       expect(states[0]).toMatchObject({
         value: { servers: [{ tools: [{ name: 'search' }] }, deadServer] },
       })
+    })
+
+    it('sends nothing when the run ends before it starts', async () => {
+      const { chunks } = await run({ clients: [fakeSource(['search'])] }, [
+        {
+          name: 'replay',
+          onConfig: () => {
+            throw Object.assign(new Error('already committed'), {
+              name: 'InterruptReplaySignal',
+              continuationRunId: 'run-0',
+            })
+          },
+        },
+      ])
+
+      expect(chunks.map((chunk) => chunk.type)).toEqual(['RUN_FINISHED'])
     })
 
     it.each(['production', 'test', undefined])(

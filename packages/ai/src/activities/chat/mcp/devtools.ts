@@ -59,8 +59,8 @@ function describeTool(
   return {
     name: tool.name,
     description: tool.description,
-    ...(annotations?.readOnlyHint && { readOnly: true }),
-    ...(annotations?.destructiveHint && { destructive: true }),
+    readOnly: annotations?.readOnlyHint,
+    destructive: annotations?.destructiveHint,
     ...(lazyNames.has(tool.name) && { lazy: true }),
     ...(tool.needsApproval && { needsApproval: true }),
   }
