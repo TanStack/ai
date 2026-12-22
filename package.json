@@ -5,10 +5,10 @@
     "type": "git",
     "url": "git+https://github.com/TanStack/ai.git"
   },
-  "packageManager": "pnpm@11.9.0",
+  "packageManager": "pnpm@11.29.1",
   "type": "module",
   "engines": {
-    "pnpm": ">=11.9.0"
+    "pnpm": ">=11.29.1"
   },
   "scripts": {
     "clean": "pnpm --filter \"./packages/**\" run clean",
@@ -28,7 +28,7 @@
     "test:knip": "knip",
     "test:docs": "tsx scripts/verify-links.ts",
     "test:dts": "node scripts/scan-dangling-dts.mjs",
-    "test:maintainer": "vitest run --root scripts/maintainer && vitest run scripts/model-sync scripts/publish-staged-docs.test.ts && vitest run scripts/coverage-check.test.ts scripts/print-failed-nx-logs.test.ts",
+    "test:maintainer": "vitest run --root scripts/maintainer && vitest run scripts/model-sync scripts/publish-staged-docs.test.ts && vitest run scripts/coverage-check.test.ts scripts/print-failed-nx-logs.test.ts scripts/publish-missing-versions.test.ts",
     "test:ai-review": "vitest run --root agent-scripts/ai-review",
     "ai-review": "node agent-scripts/ai-review/run.ts",
     "maintainer:sweep": "node scripts/maintainer/sweep.ts",
@@ -72,6 +72,7 @@
     "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.2.0",
     "@faker-js/faker": "^10.6.0",
+    "@modelschemas/client": "^0.2.8",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-grok-build": "workspace:*",

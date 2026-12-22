@@ -18,6 +18,7 @@ import type { RepoSnapshot } from './types.ts'
 function snapshotFixture(): RepoSnapshot {
   return {
     codeowners: '',
+    coreReviewers: [],
     owner: 'TanStack',
     repo: 'ai',
     takenAt: NOW.toISOString(),

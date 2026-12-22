@@ -138,11 +138,13 @@ import {
   uiResourcePartFromCustomValue,
 } from './messages'
 import { MiddlewareRunner } from './middleware/compose'
+import { modelCallChunks } from './middleware/model-call'
 import { getRunDetached } from './middleware/run-store'
 import { LoadChildCapability } from './middleware/load-child'
 import { publishRunDetachedSignal } from '../../delivery-detach'
 import { publishRunDisconnectHandler } from '../../delivery-disconnect'
 import { provideSandboxRuntime } from './middleware/sandbox-runtime'
+import { withExecutionScope } from './middleware/execution-scope'
 import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
@@ -1162,6 +1164,21 @@ function finalizationErrorFromRunError(
   }
 }
 
+/**
+ * Converts a server tool `outputSchema` to JSON Schema, or returns `undefined`
+ * when it has no JSON Schema form (for example `z.custom()`). `chat()` checks
+ * the tool result with the Standard Schema, so this must not stop the run.
+ */
+function tryConvertSchemaToJsonSchema(
+  schema: SchemaInput,
+): JSONSchema | undefined {
+  try {
+    return convertSchemaToJsonSchema(schema)
+  } catch {
+    return undefined
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -1758,6 +1775,26 @@ class TextEngine<
         this.middlewareRunner.runOnConfig(this.middlewareCtx, initialConfig),
       )
       this.applyMiddlewareConfig(transformedConfig)
+      // Init middleware can load history (e.g. persistence): restore the lazy
+      // tools that this history discovered.
+      const restoredTools = this.lazyToolManager.rescan(this.messages)
+      if (restoredTools.length > 0) {
+        const discoveryStillNeeded = this.lazyToolManager
+          .getActiveTools()
+          .some((tool) => tool.name === '__lazy__tool__discovery__')
+        this.tools = [
+          ...(discoveryStillNeeded
+            ? this.tools
+            : this.tools.filter(
+                (tool) => tool.name !== '__lazy__tool__discovery__',
+              )),
+          ...restoredTools,
+        ]
+        this.toolCallManager = new ToolCallManager<
+          ReadonlyArray<AnyTool>,
+          TContext
+        >(this.tools)
+      }
       const durableResume = (
         transformedConfig as {
           [DURABLE_RESUME]?: (
@@ -2248,11 +2285,21 @@ class TextEngine<
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
       outputSchema: tool.outputSchema
-        ? convertSchemaToJsonSchema(tool.outputSchema)
+        ? tool.execute
+          ? tryConvertSchemaToJsonSchema(tool.outputSchema)
+          : convertSchemaToJsonSchema(tool.outputSchema)
         : undefined,
     }))
 
     this.middlewareCtx.phase = 'modelStream'
+
+    // A middleware can answer this call, and then the model is not called.
+    const answered = yield* this.runWhileYielding(
+      this.middlewareRunner.runOnBeforeModelCall(this.middlewareCtx, {
+        messages: this.providerMessages,
+        tools,
+      }),
+    )
 
     const providerName =
       (this.adapter as { provider?: string }).provider ?? this.adapter.name
@@ -2311,7 +2358,7 @@ class TextEngine<
     // on. Every other adapter gets today's request and no new field.
     const channels = this.adapter.midConversationChannels
     const midConversation =
-      channels?.tools || channels?.systemPrompts
+      !answered && (channels?.tools || channels?.systemPrompts)
         ? planMidConversationChanges({
             messages: replayMessages,
             toolNames: tools.map((tool) => tool.name),
@@ -2346,9 +2393,28 @@ class TextEngine<
       ...(this.callWrapFetch ? { wrapFetch: this.callWrapFetch } : {}),
       ...(combinedSchema ? { outputSchema: combinedSchema } : {}),
     }
-    for await (const adapterChunk of this.retryRateLimited(() =>
-      this.adapter.chatStream(streamOptions),
-    )) {
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
+    // The hook can abort the run. Then no model call starts.
+    if (this.isCancelled()) return
+    const source = answered
+      ? modelCallChunks(answered.turn, {
+          runId: this.runIdOverride ?? this.requestId,
+          threadId: this.threadId,
+          model: this.params.model,
+          answeredBy: answered.middleware,
+          createId: (prefix) => this.createId(prefix),
+          parentMessageId: this.currentMessageId ?? undefined,
+          parentRunId: this.parentRunIdOverride,
+          structuredOutputEvent: this.finalStructuredOutput?.source === 'event',
+        })
+      : this.retryRateLimited(() =>
+          withExecutionScope(modelScope, () =>
+            this.adapter.chatStream(streamOptions),
+          ),
+        )
+    for await (const adapterChunk of source) {
       const raw = this.withCallMetadata(adapterChunk, this.currentCallMetadata)
       // An abandoned retry still sends its start and its rate-limit error.
       if (this.isCancelled() && !this.retryAbandoned) {
@@ -3204,7 +3270,8 @@ class TextEngine<
       executionResult.needsClientExecution.length > 0 ||
       executionResult.inputRequired.length > 0 ||
       executionResult.subagentInterrupts.length > 0
-    if (pauseForDecision) {
+    // A cancelled run must not end with an approval or client-tool request.
+    if (pauseForDecision && !this.isCancelled()) {
       this.discardDeferredToolCallRunFinishedChunks()
 
       if (allResults.length > 0) {
@@ -3491,7 +3558,8 @@ class TextEngine<
       executionResult.needsClientExecution.length > 0 ||
       executionResult.inputRequired.length > 0 ||
       executionResult.subagentInterrupts.length > 0
-    if (pauseForDecision) {
+    // A cancelled run must not end with an approval or client-tool request.
+    if (pauseForDecision && !this.isCancelled()) {
       if (allResults.length > 0) {
         for (const chunk of afterToolBoundaryChunks) {
           yield* this.pipeThroughMiddleware(chunk)
@@ -4603,6 +4671,21 @@ class TextEngine<
           toolName: toolCall.function.name,
           toolCallId: toolCall.id,
         }),
+      bindToolScope: (toolCall, tool, args, fn) =>
+        this.middlewareRunner.runWithToolScope(
+          this.middlewareCtx,
+          {
+            toolCall,
+            tool,
+            args,
+            toolName: toolCall.function.name,
+            toolCallId: toolCall.id,
+          },
+          fn,
+        ),
+      runDetachedScope: this.middlewareRunner.detachedExecutionScope(
+        this.middlewareCtx,
+      ),
       onAfterToolCall: async (info) => {
         this.logger.tools(`phase=after name=${info.toolName}`, {
           name: info.toolName,
@@ -5326,15 +5409,20 @@ class TextEngine<
       },
     }
     this.middlewareCtx.callMetadata = this.structuredCallMetadata
-    const providerStream = this.adapter.structuredOutputStream
-      ? this.adapter.structuredOutputStream(structuredCallOptions)
-      : fallbackStructuredOutputStream(
-          this.adapter,
-          structuredCallOptions,
-          (err) => {
-            fallbackAdapterError = err
-          },
-        )
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
+    const providerStream = withExecutionScope(modelScope, () =>
+      this.adapter.structuredOutputStream
+        ? this.adapter.structuredOutputStream(structuredCallOptions)
+        : fallbackStructuredOutputStream(
+            this.adapter,
+            structuredCallOptions,
+            (err) => {
+              fallbackAdapterError = err
+            },
+          ),
+    )
 
     // ============================================================
     // structured-output.start synthesis

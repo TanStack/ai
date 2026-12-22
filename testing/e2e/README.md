@@ -10,6 +10,50 @@ End-to-end tests for TanStack AI using Playwright and [aimock](https://github.co
 
 > **Claude Code (`@tanstack/ai-claude-code`) is excluded from the standard matrix.** It's a harness adapter that spawns the Claude Code runtime as a subprocess, so aimock's per-test `X-Test-Id` header isolation can't be injected into its requests. It's covered by unit tests in the package plus a gated live smoke test in `tests/claude-code.spec.ts` — run it with `CLAUDE_CODE_E2E=1` and an `ANTHROPIC_API_KEY` (or a local `claude login`).
 
+## Measure computer use
+
+Run `bench:computer` to time five tasks in Chromium:
+
+- `form`: type a name, then click Save.
+- `reveal` and `slow-choice`: click Start, then the green button. The button appears after 180 or 700 ms and changes sides between trials.
+- `no-change`: the first click changes nothing on screen.
+- `animated`: the `reveal` task with a spinner that never stops.
+
+1. From the repo root, build the packages.
+
+   ```sh
+   pnpm nx run-many -t build --projects=@tanstack/ai-computer-playwright,@tanstack/ai-computer-use,@tanstack/ai-openai,@tanstack/ai-anthropic
+   ```
+
+2. Save four trials per task with the default 250 ms screenshot delay.
+
+   ```sh
+   pnpm --filter @tanstack/ai-e2e bench:computer --out before.json
+   ```
+
+3. If you edit a package, repeat step 1. Run the comparison on the same machine.
+
+   ```sh
+   pnpm --filter @tanstack/ai-e2e bench:computer --compare before.json --out after.json
+   ```
+
+Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, `--runs 10` for more trials, or `--delay 100` to try a shorter wait. Add `--wait adaptive` to capture until the page changes and holds still for `--quiet` ms (150), up to `--max-wait` ms (1500).
+
+The default run uses a scripted OpenAI response for each turn. It reads the green button from the latest screenshot. Use `--model-ms 200` to simulate a delay per turn.
+
+The default script sends one action per turn. Use `--plan` to group the form actions in one turn:
+
+- `--plan actions` sends one OpenAI `actions` array.
+- `--plan calls` sends separate Anthropic computer toolset calls.
+
+The click on Start stays alone, because the script cannot predict when the buttons appear. The next turn reads a new screenshot. These are scripted predictions, not model behavior, so `--plan` works only without `--live`. `actions` counts the actions in each task. `predicted` counts the actions that ran with no new screenshot before them.
+
+Add `--fast` to pass a local double of a fast vision model as the `actionResolver` of `createComputerUse`. It reads only the screenshots and the prompt. It takes the first screenshot, clicks a single green button after a new frame agrees, and waits while no button shows. It gives every other turn to the scripted model. `--fast-ms 30` sets its simulated delay. The tables show the calls of each path. The second table is an estimate with the same turns as the run, not a measurement. Compare runs at each model delay to measure the saved time. The new screenshot of the resolver counts in `captureMs` and `nonToolMs`, not in `toolMs`.
+
+**Live runs cost money.** With `OPENAI_API_KEY` set, `--live` sends the task and screenshots to OpenAI. The page stays offline in both modes.
+
+The table shows medians for successful trials. `reactionMs` starts when the page adds the buttons and ends at the click. `toolMs` is the time that at least one tool runs, with the screenshot delay and capture time. `nonToolMs` includes the model and chat loop. A failed task sets a nonzero exit code. If both runs pass every trial for a task, a negative `deltaMs` shows how much time you saved.
+
 ## What's tested
 
 ### Provider-coverage tests
@@ -295,15 +339,20 @@ Both rows reuse the existing Grok and Mistral fixtures. Image, TTS, transcriptio
 
 ### Bedrock Converse coverage gap
 
-The `bedrock` and `bedrock-responses` providers in this matrix use `createBedrockText` with a `baseURL` pointing at aimock — they speak Bedrock's **OpenAI-compatible** endpoint, which aimock's OpenAI replay handles fine.
+The `bedrock` and `bedrock-responses` matrix entries call `createBedrockText` with `api: 'chat'` and `api: 'responses'`. They exercise Bedrock's OpenAI-compatible endpoints through aimock's OpenAI replay.
 
-The default `bedrock-converse` adapter (introduced later) uses `@aws-sdk/client-bedrock-runtime` and speaks AWS's **binary event-stream (`vnd.amazon.eventstream`) Converse protocol**, which `@copilotkit/aimock` does not currently mock. Adding `bedrock-converse` to the live matrix would fail without a Converse-capable aimock provider.
+The default `BedrockConverseTextAdapter` uses `@aws-sdk/client-bedrock-runtime` and AWS's binary `vnd.amazon.eventstream` Converse protocol. The pinned `@copilotkit/aimock` (`1.34.0`) already includes native HTTP/1.1 Converse replay on `POST /model/:id/converse` and `POST /model/:id/converse-stream`. Because the AWS SDK defaults to HTTP/2 for streaming, each Converse E2E route pins `NodeHttpHandler` for HTTP/1.1.
 
-**Coverage today:** the Converse translation layer (message converter, tool converter, stream processor, structured output, adapter) is covered by unit tests in `packages/ai-bedrock/tests/converse/` (64 tests). The OpenAI-compatible `bedrock` and `bedrock-responses` entries remain in the E2E matrix as-is.
+Four targeted specs exercise the Converse adapter today through native aimock replay or dedicated mounts in [global-setup.ts](global-setup.ts).
 
-**Partial coverage:** `bedrock-converse-cache.spec.ts` drives the real Converse adapter through the AWS SDK against a hand-crafted mount (`/bedrock-converse-cache` in `global-setup.ts`) that encodes `vnd.amazon.eventstream` frames with `@smithy/eventstream-codec`. It covers `metadata.cachePoint` placement and the cache usage counters. The mount answers one fixed stream, so it is not a general Converse replay.
+- Truncated tool calls at `length` and retry middleware hit native aimock replay with no mount prefix through the shared [fixtures/truncated-tool-call/basic.json](fixtures/truncated-tool-call/basic.json) fixture in [tests/bedrock-converse-truncated-tool-call.spec.ts](tests/bedrock-converse-truncated-tool-call.spec.ts).
+- Prompt cache `metadata.cachePoint` placement, cache usage counters, `requestMetadata`, and `serviceTier` run against the `/bedrock-converse-cache` mount in [tests/bedrock-converse-cache.spec.ts](tests/bedrock-converse-cache.spec.ts).
+- HTTP 400 `ValidationException` headers and `RUN_ERROR` reporting run against the `/bedrock-converse-error` mount in [tests/bedrock-converse-error.spec.ts](tests/bedrock-converse-error.spec.ts).
+- Streams that end without `messageStop` and complete streams run against the `/bedrock-converse-incomplete-stream` mount in [tests/bedrock-converse-incomplete-stream.spec.ts](tests/bedrock-converse-incomplete-stream.spec.ts).
 
-**Follow-up:** a Bedrock/Converse provider will be added to aimock to close this gap and enable full E2E coverage of the Converse path.
+Unit tests for the Converse translation layer and adapter live in [packages/ai-bedrock/tests/converse/](../../packages/ai-bedrock/tests/converse/).
+
+Two pieces are still missing in this repo. First, `bedrock-converse` is not registered in the E2E provider matrix (`src/lib/types.ts`, `src/lib/feature-support.ts`, `src/lib/providers.ts`, `tests/test-matrix.ts`), so general feature specs do not run against it yet. Second, `pnpm record` in [src/lib/llmock-server.ts](src/lib/llmock-server.ts) has no `bedrock` provider entry.
 
 ### BytePlus (Ark) path handling and record-mode gap
 
@@ -321,7 +370,7 @@ Five endpoints have no aimock equivalent and are mounted in `global-setup.ts`, a
 - `byteplusTTSMount()` — `POST /tts/create` (Seed Audio 1.0) and `POST /text-to-speech/{voice_id}/streaming` (Seed TTS 3.0)
 - `byteplusASRMount()` — `POST /auc/bigmodel/recognize/flash`
 
-**Record-mode gap:** aimock's `RecordProviderKey` union has no `byteplus` entry, so `pnpm record` can't proxy `ark.ap-southeast.bytepluses.com` or the Seed Speech host to capture real fixtures — the same situation as the Bedrock Converse gap above. Chat features reuse the existing provider-agnostic fixtures (aimock matches on message content, not provider); the media endpoints are served by the hand-written mounts listed above. Update those mounts by hand if the wire shapes change, and cross-check against the adapter unit tests in `packages/ai-byteplus/tests/`.
+**Record-mode gap:** aimock's `RecordProviderKey` union has no `byteplus` entry, so `pnpm record` cannot proxy `ark.ap-southeast.bytepluses.com` or the Seed Speech host to capture real fixtures. Chat features reuse the existing provider-agnostic fixtures (aimock matches on message content, not provider); the media endpoints are served by the hand-written mounts listed above. Update those mounts by hand if the wire shapes change, and cross-check against the adapter unit tests in `packages/ai-byteplus/tests/`.
 
 **SDK baseURL notes:**
 

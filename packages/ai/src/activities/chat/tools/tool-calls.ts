@@ -3,6 +3,7 @@ import { normalizeToolResult } from '../../../utilities/tool-result'
 import { tanstackMetadata } from '../../../utilities/merge-metadata'
 import { isProviderExecutedToolCall } from '../../../utilities/provider-executed'
 import { mergeStreams } from '../../../utilities/merge-streams'
+import { RUN_DETACHED_SCOPE } from '../middleware/execution-scope'
 import { validateToolInput } from './input-validation'
 import {
   createResultMetadataCollector,
@@ -229,6 +230,15 @@ export interface ToolExecutionMiddlewareHooks {
     tool: Tool | undefined,
     args: unknown,
   ) => Promise<GuardToolCallDecision>
+  /** Binds active execution scope around `tool.execute(...)` without intercepting results. */
+  bindToolScope?: <T>(
+    toolCall: ToolCall,
+    tool: Tool | undefined,
+    args: unknown,
+    fn: () => T,
+  ) => T
+  /** Isolates background/detached subagent launches when an instrumented run opts in. */
+  runDetachedScope?: <T>(fn: () => T) => T
   onAfterToolCall?: (info: AfterToolCallInfo) => Promise<AfterToolCallDecision>
 }
 
@@ -850,16 +860,25 @@ export async function* executeServerTool<TContext = unknown>(
   let metadata: Record<string, unknown> | undefined
   let resultRecorded = false
   try {
-    if (!tool.execute) {
+    const execute = tool.execute
+    if (!execute) {
       throw new Error(`Tool ${toolName} has no execute() implementation`)
     }
     const subagent = isSubagentTool(tool)
     if (subagent) {
       Object.assign(context, {
         [EMIT_STREAM_CHUNK]: (chunk: StreamChunk) => pendingEvents.push(chunk),
+        ...(middlewareHooks?.runDetachedScope && {
+          [RUN_DETACHED_SCOPE]: middlewareHooks.runDetachedScope,
+        }),
       })
     }
-    const executionPromise = Promise.resolve(tool.execute(input, context))
+    const runExecute = () => execute.call(tool, input, context)
+    const executionPromise = Promise.resolve(
+      middlewareHooks?.bindToolScope
+        ? middlewareHooks.bindToolScope(toolCall, tool, input, runExecute)
+        : runExecute(),
+    )
     let result = yield* executeWithEventPolling(executionPromise, pendingEvents)
     const duration = Date.now() - startTime
 

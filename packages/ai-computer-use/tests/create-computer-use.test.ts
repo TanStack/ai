@@ -9,6 +9,7 @@ import type {
   ModelMessage,
 } from '@tanstack/ai'
 import type { ComputerDriver, ComputerDriverFactory } from '../src/types'
+import type { ActionResolver, ResolvedAction } from '../src/resolve-action'
 
 const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
 const PNG_BASE64 = 'iVBORw=='
@@ -23,6 +24,10 @@ const CHECKED_CLICK = { ...CLICK, pending_safety_checks: [CHECK] }
 const NOT_EXECUTED =
   'Not executed: an earlier computer action in this turn failed.'
 const FULL_URL = 'a full URL that starts with https:// or http://'
+const LEFT_CLICK = { action: 'left_click', coordinate: [10, 20] }
+const TYPE_HI = { action: 'type', text: 'hi' }
+const BATCHED =
+  'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.'
 
 function screenshotOf(base64: string) {
   return [
@@ -134,6 +139,9 @@ function createFactory(options: FactoryOptions = {}) {
 interface SetupOptions {
   screenshotDelay?: number
   idleTimeout?: number | false
+  actionResolver?: ActionResolver
+  maxResolvedTurns?: number
+  batchScreenshots?: boolean
 }
 
 /** `createComputerUse`, plus helpers that call its tools as `chat()` does. */
@@ -145,6 +153,9 @@ function setupWith(
     driver,
     screenshotDelay: options.screenshotDelay ?? 0,
     idleTimeout: options.idleTimeout,
+    actionResolver: options.actionResolver,
+    maxResolvedTurns: options.maxResolvedTurns,
+    batchScreenshots: options.batchScreenshots,
   })
   const [computerTool, navigateTool] = computer.tools
   const execute = (
@@ -239,6 +250,28 @@ function boundary(
     ...createContext('beforeTools', messages, threadId),
     phase: 'beforeTools',
   })
+}
+
+/** Run `onBeforeToolCall` for one call of a turn, as `chat()` does before the tool runs. */
+function beforeToolCall(
+  computer: Computer,
+  toolCalls: Array<ReturnType<typeof toolCall>>,
+  call: ReturnType<typeof toolCall>,
+) {
+  const messages: Array<ModelMessage> = [
+    { role: 'user', content: 'Fill the form.' },
+    { role: 'assistant', content: null, toolCalls },
+  ]
+  return computer.middleware.onBeforeToolCall?.(
+    createContext('beforeTools', messages),
+    {
+      toolCall: call,
+      tool: undefined,
+      args: JSON.parse(call.function.arguments),
+      toolName: call.function.name,
+      toolCallId: call.id,
+    },
+  )
 }
 
 function beforeModel(computer: Computer, threadId = THREAD) {
@@ -384,6 +417,20 @@ describe('createComputerUse tool', () => {
     expect(computer.calls).toEqual(['click:start', 'click:end', 'screenshot'])
   })
 
+  it('takes the screenshot 250 ms after the action by default', async () => {
+    vi.useFakeTimers()
+    const { driver, calls } = createDriver()
+    const [computerTool] = createComputerUse({ driver }).tools
+
+    const result = computerTool.execute!(CLICK)
+    await vi.advanceTimersByTimeAsync(249)
+    expect(calls).toEqual(['click:start', 'click:end'])
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(result).resolves.toEqual(screenshotOf(PNG_BASE64))
+    expect(calls).toEqual(['click:start', 'click:end', 'screenshot'])
+  })
+
   it('runs concurrent calls one at a time, in call order', async () => {
     const { gate, open } = createGate()
     const computer = setup({ clickGate: gate })
@@ -401,6 +448,138 @@ describe('createComputerUse tool', () => {
       'type',
       'screenshot',
     ])
+  })
+})
+
+describe('createComputerUse batched screenshots', () => {
+  /** The tool calls of one model turn, `call_1` to `call_n`. */
+  function turnOf(...inputs: Array<unknown>) {
+    return inputs.map((input, index) => toolCall(`call_${index + 1}`, input))
+  }
+
+  /** Run the before hook, then the tool, for each call of the turn in order. */
+  async function runTurn(
+    computer: ReturnType<typeof setup>,
+    ...inputs: Array<unknown>
+  ) {
+    const calls = turnOf(...inputs)
+    const results = []
+    for (const call of calls) {
+      await beforeToolCall(computer, calls, call)
+      results.push(
+        await computer.execute(JSON.parse(call.function.arguments), call.id),
+      )
+    }
+    return results
+  }
+
+  it('takes one screenshot after the last Anthropic call of a turn', async () => {
+    const computer = setup()
+
+    expect(await runTurn(computer, LEFT_CLICK, TYPE_HI)).toEqual([
+      BATCHED,
+      screenshotOf(PNG_BASE64),
+    ])
+    expect(computer.calls).toEqual([
+      'click:start',
+      'click:end',
+      'type',
+      'screenshot',
+    ])
+  })
+
+  it('skips the screenshot delay of a batched call', async () => {
+    vi.useFakeTimers()
+    const computer = setup({ screenshotDelay: 10_000 })
+    const [click, type] = [
+      toolCall('call_1', LEFT_CLICK),
+      toolCall('call_2', TYPE_HI),
+    ]
+    await beforeToolCall(computer, [click, type], click)
+
+    // No timer runs: the call returns before any delay ends.
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toBe(BATCHED)
+  })
+
+  it('keeps the screenshot when only zoom follows', async () => {
+    const computer = setup({ zoom: true })
+
+    const [click] = await runTurn(computer, LEFT_CLICK, {
+      action: 'zoom',
+      region: [0, 0, 10, 10],
+    })
+
+    expect(click).toEqual(screenshotOf(PNG_BASE64))
+  })
+
+  it('keeps the screenshot when a later call has bad arguments', async () => {
+    const computer = setup()
+    const click = toolCall('call_1', LEFT_CLICK)
+    // No action string: this call takes no screenshot.
+    const broken = toolCall('call_2', { coordinate: [10, 20] })
+    await beforeToolCall(computer, [click, broken], click)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
+  })
+
+  it('tells the model to take a screenshot if a later call fails', async () => {
+    let clicks = 0
+    const computer = setup({ failClick: () => ++clicks > 1 })
+    const calls = turnOf(LEFT_CLICK, LEFT_CLICK)
+    for (const call of calls) await beforeToolCall(computer, calls, call)
+
+    const first = await computer.execute(LEFT_CLICK, 'call_1')
+    await expect(computer.execute(LEFT_CLICK, 'call_2')).rejects.toThrow()
+
+    expect(first).toBe(BATCHED)
+    expect(first).toContain('If that action fails, take a screenshot.')
+  })
+
+  it('lets a later navigate take the screenshot', async () => {
+    const computer = setup({ navigate: true })
+    const click = toolCall('call_1', LEFT_CLICK)
+    const navigate = toolCall(
+      'call_nav',
+      { url: 'https://tanstack.com' },
+      'navigate',
+    )
+    await beforeToolCall(computer, [click, navigate], click)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toBe(BATCHED)
+  })
+
+  it('takes a screenshot for each OpenAI call of a turn', async () => {
+    const computer = setup()
+
+    expect(await runTurn(computer, CLICK, TYPE)).toEqual([
+      screenshotOf(PNG_BASE64),
+      screenshotOf(PNG_BASE64),
+    ])
+  })
+
+  it('takes a screenshot for each call with batchScreenshots false', async () => {
+    const computer = setup({ batchScreenshots: false })
+
+    expect(await runTurn(computer, LEFT_CLICK, TYPE_HI)).toEqual([
+      screenshotOf(PNG_BASE64),
+      screenshotOf(PNG_BASE64),
+    ])
+  })
+
+  it('forgets a batched call at the next model call', async () => {
+    const computer = setup()
+    const [click, type] = [
+      toolCall('call_1', LEFT_CLICK),
+      toolCall('call_2', TYPE_HI),
+    ]
+    await beforeToolCall(computer, [click, type], click)
+    await beforeModel(computer)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
   })
 })
 
@@ -534,6 +713,17 @@ describe('createComputerUse safety checks', () => {
     await expect(computer.execute(CHECKED_CLICK, 'call_1')).rejects.toThrow(
       'Refused',
     )
+  })
+
+  it('runs no action of a batch that nobody approved', async () => {
+    const computer = setup()
+    const batch = {
+      actions: [CLICK.action, TYPE.action],
+      pending_safety_checks: [CHECK],
+    }
+
+    await expect(computer.execute(batch, 'call_1')).rejects.toThrow('Refused')
+    expect(computer.calls).toEqual([])
   })
 
   it('does not unlock a call with an approval for another call', async () => {
@@ -1110,5 +1300,291 @@ describe('the abort signal of a computer action', () => {
     await expect(running).rejects.toThrow()
     expect(Date.now() - started).toBeLessThan(1000)
     expect(calls).not.toContain('screenshot')
+  })
+})
+
+describe('createComputerUse actionResolver', () => {
+  /** The conversation after one screenshot of the computer tool. */
+  const afterScreenshot: Array<ModelMessage> = [
+    { role: 'user', content: 'Click the button.' },
+    { role: 'assistant', content: null, toolCalls: [toolCall('call_1', TYPE)] },
+    {
+      role: 'tool',
+      toolCallId: 'call_1',
+      content: [
+        {
+          type: 'image',
+          source: { type: 'data', value: PNG_BASE64, mimeType: 'image/png' },
+        },
+      ],
+    },
+  ]
+
+  /** A resolver that always returns `action` and counts its calls. */
+  function resolverOf(action: ResolvedAction | undefined) {
+    const frames: Array<Uint8Array | undefined> = []
+    const resolver: ActionResolver = ({ frame }) => {
+      frames.push(frame)
+      return action
+    }
+    return { resolver, frames }
+  }
+
+  function modelCall(
+    computer: Computer,
+    messages: Array<ModelMessage> = afterScreenshot,
+    iteration = 0,
+    runId = 'run',
+  ) {
+    return computer.middleware.onBeforeModelCall?.(
+      { ...createContext('modelStream', messages), iteration, runId },
+      { messages, tools: computer.tools },
+    )
+  }
+
+  it('answers a turn with the action as an OpenAI computer call', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 10, y: 20 })
+    const computer = setup({ actionResolver: resolver })
+
+    expect(await modelCall(computer)).toEqual({
+      toolCalls: [
+        {
+          name: 'computer',
+          input: {
+            actions: [{ type: 'click', button: 'left', x: 10, y: 20 }],
+            pending_safety_checks: [],
+          },
+          metadata: {
+            openaiUserTool: 'computer',
+            itemId: expect.stringMatching(/^cu_/),
+          },
+        },
+      ],
+    })
+  })
+
+  it('gives no frame on the first turn, then the latest screenshot', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+
+    await modelCall(computer, [{ role: 'user', content: 'Start.' }])
+    await modelCall(computer)
+    expect(frames).toEqual([undefined, PNG_BYTES])
+  })
+
+  it('gives the turn after a page change to the model', async () => {
+    const { resolver, frames } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver })
+
+    const turns = [
+      await modelCall(computer, afterScreenshot, 0),
+      await modelCall(computer, afterScreenshot, 1),
+      await modelCall(computer, afterScreenshot, 2),
+    ]
+    expect(turns.map(Boolean)).toEqual([true, false, true])
+    expect(frames).toHaveLength(2)
+  })
+
+  it('keeps a failed model review for a retry, then releases it', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver })
+
+    expect(await modelCall(computer, afterScreenshot, 0)).toBeTruthy()
+    expect(await modelCall(computer, afterScreenshot, 1)).toBeUndefined()
+    expect(await modelCall(computer, afterScreenshot, 1)).toBeUndefined()
+    expect(await modelCall(computer, afterScreenshot, 0, 'run-2')).toBeTruthy()
+  })
+
+  it('lets the model take a turn after maxResolvedTurns in a row', async () => {
+    const { resolver } = resolverOf({ type: 'screenshot' })
+    const computer = setup({ actionResolver: resolver, maxResolvedTurns: 2 })
+
+    const turns = []
+    for (let turn = 0; turn < 4; turn++) {
+      turns.push(await modelCall(computer, afterScreenshot, turn))
+    }
+    expect(turns.map(Boolean)).toEqual([true, true, false, true])
+  })
+
+  it('keeps the thread open while the action resolver runs', async () => {
+    vi.useFakeTimers()
+    const { gate, open } = createGate()
+    const { factory, closed } = createFactory()
+    const computer = setupWith(factory, {
+      idleTimeout: 1000,
+      actionResolver: async () => {
+        await gate
+        return undefined
+      },
+    })
+    const first = computer.execute(CLICK, 'call_1', THREAD)
+    await vi.advanceTimersByTimeAsync(0)
+    await first
+
+    const pending = modelCall(computer)
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(closed).toEqual([])
+    open()
+    await pending
+    await vi.advanceTimersByTimeAsync(999)
+    expect(closed).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(closed).toEqual([THREAD])
+  })
+
+  it('takes a fresh screenshot on the machine of the thread', async () => {
+    let fresh: Uint8Array | undefined
+    const { driver, calls } = createDriver({ screenshot: ZOOM_BYTES })
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        fresh = await screenshot()
+        return undefined
+      },
+    })
+
+    expect(await modelCall(computer)).toBe(undefined)
+    expect(fresh).toEqual(ZOOM_BYTES)
+    expect(calls).toEqual(['screenshot'])
+  })
+
+  it('refuses a resolver screenshot after the thread closes', async () => {
+    const { driver, calls } = createDriver()
+    let error: unknown
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        await computer.close(THREAD)
+        error = await screenshot().catch((cause: unknown) => cause)
+        return undefined
+      },
+    })
+
+    await modelCall(computer)
+    expect(error).toEqual(new Error('The computer thread closed.'))
+    expect(calls).toEqual([])
+  })
+
+  it('fails the model call when the resolver throws', async () => {
+    const computer = setup({
+      actionResolver: () => {
+        throw new Error('resolver failed')
+      },
+    })
+
+    await expect(modelCall(computer)).rejects.toThrow('resolver failed')
+  })
+
+  it('lets the model take every turn without a resolver', async () => {
+    expect(await modelCall(setup())).toBe(undefined)
+  })
+
+  it('gives the latest screenshot stored as a url data image', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+
+    await modelCall(computer, [
+      { role: 'user', content: 'Click the button.' },
+      {
+        role: 'assistant',
+        content: null,
+        toolCalls: [toolCall('call_1', TYPE)],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: [
+          {
+            type: 'image',
+            source: {
+              type: 'url',
+              value: `data:image/png;base64,${PNG_BASE64}`,
+              mimeType: 'image/png',
+            },
+          },
+        ],
+      },
+    ])
+    expect(frames).toEqual([PNG_BYTES])
+  })
+
+  it('skips zoom crops and images from other tools', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+    const zoom = toolCall('call_zoom', {
+      action: 'zoom',
+      region: [0, 0, 10, 10],
+    })
+    const other = toolCall('call_other', {}, 'search')
+
+    await modelCall(computer, [
+      { role: 'user', content: 'Click the button.' },
+      {
+        role: 'assistant',
+        content: null,
+        toolCalls: [toolCall('call_1', TYPE), zoom, other],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: PNG_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_zoom',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: ZOOM_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_other',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: ZOOM_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+    ])
+    expect(frames).toEqual([PNG_BYTES])
+  })
+
+  it('does not skip a resolved action when a resolver screenshot fails', async () => {
+    let failed = false
+    const { driver, calls } = createDriver()
+    const take = driver.screenshot
+    driver.screenshot = async () => {
+      if (!failed) {
+        failed = true
+        throw new Error('capture failed')
+      }
+      return take()
+    }
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        try {
+          await screenshot()
+        } catch {
+          return { type: 'click', x: 10, y: 20 }
+        }
+        return undefined
+      },
+    })
+
+    expect(await modelCall(computer)).toMatchObject({
+      toolCalls: [{ name: 'computer' }],
+    })
+    await expect(computer.execute(CLICK)).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
+    expect(calls).toEqual(['click:start', 'click:end', 'screenshot'])
   })
 })

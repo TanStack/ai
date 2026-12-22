@@ -234,7 +234,7 @@ To rank tools the same way in your own code, call `searchLazyTools(tools, query)
 
 ### Several turns
 
-A tool that the model found in one turn stays available in the next turns of the same conversation. The model does not need to find it again. On each `chat()` call, TanStack AI reads the earlier discovery results in the message history.
+A tool that the model found in one turn stays available in the next turns of the same conversation. The model does not need to find it again. On each `chat()` call, TanStack AI reads earlier discovery results from `messages` and from history that `init`-phase `onConfig` middleware (such as persistence middleware) loads.
 
 ### Calls to a tool that the model did not find yet
 

@@ -4,6 +4,8 @@ import type { APIRequestContext } from '@playwright/test'
 // Long enough for the redactor, which skips values under 6 characters.
 const SECRET = 'e2e-secret-answer-correct-horse'
 const ROUTE = '/api/harness-secret-answer'
+// The route passes it to `host.open` as `secrets`, and the tool echoes it.
+const HOST_SECRET = 'e2e-host-secret-battery-staple'
 
 interface Started {
   error?: string
@@ -104,7 +106,7 @@ async function modelBodies(
 }
 
 test.describe('harness: a secret answer sent to a host that does not run the thread', () => {
-  test('reaches the turn, and never shows in the transcript, the events, the log, or the model calls', async ({
+  test('reaches the turn, and never shows in the transcript, the events, the log, or the model calls, nor does a host.open secret', async ({
     request,
     testId,
     aimockPort,
@@ -136,11 +138,15 @@ test.describe('harness: a secret answer sent to a host that does not run the thr
       expect(JSON.stringify(read.events)).not.toContain(SECRET)
       expect(JSON.stringify(read.records)).not.toContain(SECRET)
       expect(JSON.stringify(bodies)).not.toContain(SECRET)
+      for (const seen of [read.transcript, read.events, read.records, bodies]) {
+        expect(JSON.stringify(seen)).not.toContain(HOST_SECRET)
+      }
       // The tool put the secret in its result. The harness scrubbed it in
       // the transcript, and in the second model call.
       const toolResult = read.transcript.find((m) => m.role === 'tool')
       expect(toolResult?.content).toContain('password was [redacted]')
       expect(bodies[1]).toContain('password was [redacted]')
+      expect(bodies[1]).toContain('host secret [redacted]')
 
       // The answer went through the credential store, and host A deleted
       // it after it read it. Host A kept it in the scope of the thread, for

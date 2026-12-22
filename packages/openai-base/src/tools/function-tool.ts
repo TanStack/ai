@@ -26,7 +26,7 @@ export type { FunctionToolConfig }
  * only the formats OpenAI rejects — so the tool is still usable instead of
  * failing the request with a 400 "Invalid schema" error.
  *
- * Pass `{ records: true }` only when the caller restores the tool input with
+ * Pass `TOOL_SCHEMA_OPTIONS` only when the caller restores the tool input with
  * `createToolInputNormalizer`. Without it a record stays an open object and
  * the tool is sent non-strict.
  */

@@ -125,6 +125,41 @@ describe('harnessAgent in a harness session', () => {
     await host.close()
   })
 
+  it('scrubs the secrets of the parent from the records of the child, also one added after the child opens', async () => {
+    const log = memoryLogStore()
+    const { metadata, sessions } = memoryPersistence().stores
+    let parent: SessionImpl | undefined
+    const child = defineHarness({
+      name: 'test/child',
+      adapter: mockAdapter([
+        () => {
+          // The child is open now: a value added on the parent reaches it.
+          void parent?.addSecrets('late-secret-ccc333')
+          return text('Saw open-secret-aaa111 and late-secret-ccc333.')
+        },
+      ]).adapter,
+    })
+    const { harness } = lead(child)
+    const host = createHarnessHost({
+      persistence: { stores: { log, metadata, sessions } },
+    })
+    const session = await host.open(harness, {
+      threadId: 't',
+      secrets: 'open-secret-aaa111',
+    })
+    parent = session as unknown as SessionImpl
+
+    await session.send('Go.')
+
+    const stored = JSON.stringify(
+      await log.read({ logId: logIdOf({ logId: 't' }) }),
+    )
+    expect(stored).toContain('t/agent/')
+    expect(stored).not.toContain('open-secret-aaa111')
+    expect(stored).not.toContain('late-secret-ccc333')
+    await host.close()
+  })
+
   it('opens an app thread id with /agent/ in it, when no thread is before it', async () => {
     const harness = defineHarness({
       name: 'test/notes',

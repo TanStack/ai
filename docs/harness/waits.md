@@ -83,6 +83,7 @@ console.log(wait.kind, wait.message) // question How much do we refund for A-17?
 - Without `runId`, it resolves with the first wait of the session.
 - `session.snapshot().pendingWaits` lists every open wait, oldest first. A wait that a chat run stopped for has its `interrupt`. A wait of the stopped turn has `turn: true`.
 - A wait of an agent that the model calls as a tool has the `agent` name and the `subagentRunId` of that agent run. See [When an agent tool waits](./subagents#when-an-agent-tool-waits).
+- A question of `step.ask` in a durable tool has the `toolCallId` of the call that asks.
 
 Each wait has a `kind`:
 

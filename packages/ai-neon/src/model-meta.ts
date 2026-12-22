@@ -140,6 +140,21 @@ export const NEON_EMBEDDING_MODELS = [
 
 export type NeonEmbeddingModel = (typeof NEON_EMBEDDING_MODELS)[number]
 
+export const NEON_EVALUATE_MODELS = [
+  'openjev-qwen35-4b',
+  'typesafeai-jev-1-14-0',
+] as const
+
+export type NeonEvaluateModel = (typeof NEON_EVALUATE_MODELS)[number]
+
+export const NEON_IMAGE_MODELS = [
+  'gemini-3-1-flash-image',
+  'gemini-3-pro-image',
+  'gemini-nano-banana-2-1',
+] as const
+
+export type NeonImageModel = (typeof NEON_IMAGE_MODELS)[number]
+
 /** Models that reject `temperature` and `top_p`. The adapters drop both. */
 export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
   'claude-fable-5',

@@ -1,4 +1,4 @@
-import { createOpenAIClient } from '@tanstack/openai-base'
+import { clientFor, createOpenAIClient } from '@tanstack/openai-base'
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import {
@@ -86,6 +86,8 @@ export class LovableTranscriptionAdapter<
   readonly name = 'lovable' as const
 
   protected client: OpenAIClientLike
+  /** The fetch that the adapter gave the client. */
+  private readonly baseFetch: LovableClientConfig['fetch']
 
   constructor(
     { defaultModelOptions, ...config }: LovableTranscriptionConfig,
@@ -93,6 +95,7 @@ export class LovableTranscriptionAdapter<
   ) {
     super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(config))
+    this.baseFetch = config.fetch
   }
 
   async transcribe(
@@ -108,7 +111,11 @@ export class LovableTranscriptionAdapter<
         { provider: this.name, model },
       )
 
-      const response = await this.client.audio.transcriptions.create(
+      const response = await clientFor(
+        this.client,
+        options,
+        this.baseFetch,
+      ).audio.transcriptions.create(
         request,
         openaiRequestOptions(options.abortSignal),
       )

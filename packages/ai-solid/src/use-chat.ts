@@ -301,6 +301,7 @@ export function useChat<
 
   const interrupts = () => interruptState().interrupts
   const interruptErrors = () => interruptState().interruptErrors
+  const hasPendingInterrupts = () => interruptState().hasPendingInterrupts
   const resuming = () => interruptState().resuming
 
   // The "active" structured-output part is on the assistant message after
@@ -368,6 +369,7 @@ export function useChat<
     runId: pick('runId'),
     interrupts,
     interruptErrors,
+    hasPendingInterrupts,
     resuming,
     resolveInterrupts,
     cancelInterrupts,

@@ -4,7 +4,10 @@ import {
   convertSchemaToJsonSchema,
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
-import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
+import {
+  toRunErrorDetails,
+  toRunErrorPayload,
+} from '@tanstack/ai/adapter-internals'
 import { importOptionalPeer, resolveBedrockAuth } from '../utils/auth'
 import {
   toConverseMessages,
@@ -325,6 +328,7 @@ export class BedrockConverseTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(errorPayload.code !== undefined && { code: errorPayload.code }),
+        ...converseRunErrorDetails(error),
         error: {
           message: errorPayload.message,
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
@@ -660,6 +664,7 @@ export class BedrockConverseTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(errorPayload.code !== undefined && { code: errorPayload.code }),
+        ...converseRunErrorDetails(error),
         error: {
           message: errorPayload.message,
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
@@ -800,6 +805,29 @@ function converseRunErrorPayload(
   return !throttled && CONTEXT_OVERFLOW_MESSAGE.test(payload.message)
     ? { ...payload, code: CONTEXT_OVERFLOW_CODE }
     : payload
+}
+
+/**
+ * The `errorType`, `status` and `requestId` of a failed Converse call. An
+ * AWS SDK service exception keeps its type in `name` and the HTTP status and
+ * request id in `$metadata`, which `toRunErrorDetails` does not read, so they
+ * are mapped to the fields it reads. Only an error the SDK
+ * marked with a `$fault` side is read.
+ */
+function converseRunErrorDetails(
+  error: unknown,
+): ReturnType<typeof toRunErrorDetails> {
+  if (!(error instanceof Error)) return {}
+  const { $fault, $metadata } = error as Error & {
+    $fault?: unknown
+    $metadata?: { httpStatusCode?: unknown; requestId?: unknown }
+  }
+  if ($fault !== 'client' && $fault !== 'server') return {}
+  return toRunErrorDetails({
+    type: error.name,
+    requestID: $metadata?.requestId,
+    status: $metadata?.httpStatusCode,
+  })
 }
 
 function convertTools(tools: Array<Tool>): Array<ConverseToolInput> {
