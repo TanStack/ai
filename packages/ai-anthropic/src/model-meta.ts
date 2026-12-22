@@ -784,6 +784,7 @@ const CLAUDE_OPUS_5_6 = {
   max_output_tokens: 128_000,
   supports: {
     input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
     tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
   },
   reasoning: EFFORT_LOW_TO_MAX,
@@ -805,6 +806,7 @@ const CLAUDE_SONNET_5_6 = {
   max_output_tokens: 128_000,
   supports: {
     input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
     tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
   },
   reasoning: EFFORT_LOW_TO_MAX,
@@ -1336,6 +1338,8 @@ export const ANTHROPIC_NO_FORCED_TOOL_MODELS: ReadonlySet<string> = new Set(
     CLAUDE_OPUS_5_5,
     CLAUDE_SONNET_5_5,
     CLAUDE_HAIKU_5_5,
+    CLAUDE_OPUS_5_6,
+    CLAUDE_SONNET_5_6,
   ]
     .filter((model) => 'forced_tool_choice' in model.supports)
     .map((model) => model.id),

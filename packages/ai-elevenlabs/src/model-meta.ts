@@ -115,8 +115,8 @@ export type ElevenLabsTranscriptionModel =
 
 /**
  * Voice design (text-to-voice) models, used by the `generateVoice` adapter.
- * `eleven_ttv_v3` is the only one that accepts reference audio, so guiding a
- * design with a recording of a real speaker requires it.
+ * `eleven_multilingual_ttv_v2` does not accept reference audio, so guiding a
+ * design with a recording of a real speaker requires a newer one.
  *
  * @see https://elevenlabs.io/docs/overview/capabilities/voice-design
  */
