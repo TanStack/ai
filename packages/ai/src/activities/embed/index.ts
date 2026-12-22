@@ -244,6 +244,8 @@ export async function embed<
   })
 
   await runGenerationStart(middleware, mwCtx).catch((error: unknown) => {
+    // Let the abort check below handle cancellation even if onStart threw.
+    if (abortControls.signal?.aborted) return
     abortControls.clear()
     throw error
   })
