@@ -57,6 +57,26 @@ const stream = chat({
 
 The agent can now call `getTodos`. The tool reads `todos` on your host and sends the result into the sandbox.
 
+## Mark a tool as read-only
+
+Set `metadata.annotations` on the tool definition. The agent gets them as the MCP tool annotations.
+
+```ts
+import { toolDefinition } from '@tanstack/ai'
+import { z } from 'zod'
+
+const searchDocs = toolDefinition({
+  name: 'searchDocs',
+  description: 'Search the docs.',
+  inputSchema: z.object({ query: z.string() }),
+  metadata: { annotations: { readOnlyHint: true } },
+}).server(async ({ query }) => `Results for ${query}`)
+```
+
+[Claude Code](https://code.claude.com/docs/en/mcp) runs the calls of a read-only tool in parallel with other read-only calls. Set `readOnlyHint` only when `execute()` changes nothing.
+
+For the other annotations, see [Tell the host what a tool does](../mcp/server#tell-the-host-what-a-tool-does).
+
 ## Use the sandbox from a tool
 
 A server tool can read and write the sandbox of its run. Call `context.get(SandboxCapability)`. It returns the `SandboxHandle` that `withSandbox` opened for this run.

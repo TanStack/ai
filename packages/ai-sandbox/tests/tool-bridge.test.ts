@@ -85,6 +85,32 @@ describe('startHostToolBridge', () => {
     await client.close()
   })
 
+  it('lists the metadata.annotations of a tool as its MCP annotations', async () => {
+    bridge = await startHostToolBridge(
+      [
+        {
+          ...tool('searchDocs', () => 'found'),
+          metadata: { annotations: { readOnlyHint: true } },
+        },
+        tool('deploy', () => 'deployed'),
+      ],
+      { hostForSandbox: '127.0.0.1', threadId: 'thread-1' },
+    )
+    const client = new Client({ name: 'test', version: '1.0.0' })
+    const transport = new StreamableHTTPClientTransport(new URL(bridge.url), {
+      requestInit: { headers: { Authorization: `Bearer ${bridge.token}` } },
+    })
+    await client.connect(transport)
+
+    const { tools } = await client.listTools()
+    expect(tools.map(({ name, annotations }) => [name, annotations])).toEqual([
+      ['searchDocs', { readOnlyHint: true }],
+      ['deploy', undefined],
+    ])
+
+    await client.close()
+  })
+
   it('reports tool execution errors as MCP tool errors', async () => {
     bridge = await startHostToolBridge(
       [
