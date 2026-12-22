@@ -73,7 +73,10 @@ const searchDocs = toolDefinition({
 }).server(async ({ query }) => `Results for ${query}`)
 ```
 
-[Claude Code](https://code.claude.com/docs/en/mcp) runs the calls of a read-only tool in parallel with other read-only calls. Set `readOnlyHint` only when `execute()` changes nothing.
+Set `readOnlyHint` only when `execute()` changes nothing. The agent trusts it. For example, [Claude Code](https://code.claude.com/docs/en/mcp) can:
+
+- run the calls of the tool in parallel with other read-only calls.
+- send a call again after the connection closes.
 
 For the other annotations, see [Tell the host what a tool does](../mcp/server#tell-the-host-what-a-tool-does).
 

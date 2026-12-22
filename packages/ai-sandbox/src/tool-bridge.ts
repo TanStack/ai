@@ -24,6 +24,7 @@ import { once } from 'node:events'
 import {
   McpServer,
   WebStandardStreamableHTTPServerTransport,
+  isSpecType,
 } from '@modelcontextprotocol/server'
 import { readRawBody, sendWebResponse, toWebRequest } from './node-web'
 import type { AddressInfo } from 'node:net'
@@ -187,7 +188,10 @@ export function createToolBridgeCore(
           name: tool.name,
           description: tool.description,
           inputSchema: toObjectSchema(tool.inputSchema),
-          annotations: tool.metadata?.annotations,
+          // An MCP client rejects the whole list for one bad hint.
+          annotations: isSpecType.ToolAnnotations(tool.metadata?.annotations)
+            ? tool.metadata?.annotations
+            : undefined,
         })),
         ...(permissionDescriptor ? [permissionDescriptor] : []),
       ]

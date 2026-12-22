@@ -93,6 +93,12 @@ describe('startHostToolBridge', () => {
           metadata: { annotations: { readOnlyHint: true } },
         },
         tool('deploy', () => 'deployed'),
+        // `metadata` is untyped. The client rejects the whole list for a
+        // hint that is not a boolean, so the bridge must not send it.
+        {
+          ...tool('badHint', () => 'ok'),
+          metadata: { annotations: { readOnlyHint: 'true' } },
+        },
       ],
       { hostForSandbox: '127.0.0.1', threadId: 'thread-1' },
     )
@@ -106,6 +112,7 @@ describe('startHostToolBridge', () => {
     expect(tools.map(({ name, annotations }) => [name, annotations])).toEqual([
       ['searchDocs', { readOnlyHint: true }],
       ['deploy', undefined],
+      ['badHint', undefined],
     ])
 
     await client.close()
