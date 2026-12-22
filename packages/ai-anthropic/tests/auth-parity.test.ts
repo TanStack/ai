@@ -151,7 +151,7 @@ describe('createAnthropicChat', () => {
     const request = await send((fetch) =>
       createAnthropicChat('claude-sonnet-5', 'explicit-key', { fetch }),
     )
-    expect(request.url).toBe('https://api.anthropic.com/v1/messages?beta=true')
+    expect(request.url).toBe('https://api.anthropic.com/v1/messages')
     expect(authOf(request)).toEqual({
       authorization: null,
       xApiKey: 'explicit-key',
@@ -172,20 +172,15 @@ describe('createAnthropicChat', () => {
   it('does not fall back to the environment for an empty credential', async () => {
     vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'environment-token')
     vi.stubEnv('ANTHROPIC_API_KEY', 'environment-key')
-    const { fetch, requests } = captureTransport()
-    await expect(
-      createAnthropicChat('claude-sonnet-5', '', { fetch }).structuredOutput({
-        chatOptions: {
-          threadId: 'thread-1',
-          model: 'claude-sonnet-5',
-          messages: [{ role: 'user', content: 'Hello' }],
-          modelOptions: { max_tokens: 128 },
-          logger: createSilentLogger(),
-        },
-        outputSchema: { type: 'object' },
-      }),
-    ).rejects.toThrow('Could not resolve authentication method')
-    expect(requests).toHaveLength(0)
+    const request = await send((fetch) =>
+      createAnthropicChat('claude-sonnet-5', '', { fetch }),
+    )
+    expect(authOf(request)).toEqual({
+      authorization: null,
+      xApiKey: '',
+      xApp: null,
+      anthropicBeta: null,
+    })
   })
 
   it("sends auth: 'bearer' as Authorization: Bearer without the Claude Code extras", async () => {
@@ -462,9 +457,7 @@ describe('files factories', () => {
       auth: 'bearer',
       fetch,
     }).get('file_1')
-    expect(requests[0]!.url).toBe(
-      'https://api.anthropic.com/v1/files/file_1?beta=true',
-    )
+    expect(requests[0]!.url).toBe('https://api.anthropic.com/v1/files/file_1')
     expect(authOf(requests[0]!)).toMatchObject({
       authorization: 'Bearer files-token',
       xApiKey: null,

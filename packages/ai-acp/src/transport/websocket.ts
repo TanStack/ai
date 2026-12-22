@@ -1,4 +1,4 @@
-import { ndJsonStream } from '@agentclientprotocol/sdk'
+import { ndJsonStream } from '@agentclientprotocol/sdk/unstable'
 import type { AcpJsonRpcStream, AcpMessageFraming } from './types'
 
 function waitForWebSocketOpen(
@@ -159,7 +159,7 @@ export interface AcpWebSocketConnection {
 
 /**
  * Open a WebSocket to an in-sandbox ACP server and adapt it for
- * {@link ClientSideConnection}.
+ * `client().connect`.
  */
 function openWebSocket(
   url: string,

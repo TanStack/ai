@@ -4,63 +4,95 @@
  * Issues #1081 item 7, #1083, #1084, #1085.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Sandbox } from '@daytona/sdk'
+import { ConflictError } from '@daytona/sdk/v2'
+import type { Sandbox } from '@daytona/sdk/v2'
+import type { Mock } from 'vitest'
 
-const { create, get, del, secretCreate, DaytonaConflictError } = vi.hoisted(
-  () => {
-    class DaytonaConflictError extends Error {
-      statusCode = 409
-    }
-    return {
-      create: vi.fn(),
-      get: vi.fn(),
-      del: vi.fn(),
-      secretCreate: vi.fn(),
-      DaytonaConflictError,
-    }
-  },
-)
+const { create, createFromSnapshot, get, del, secretSet } = vi.hoisted(() => {
+  return {
+    create: vi.fn(),
+    createFromSnapshot: vi.fn(),
+    get: vi.fn(),
+    del: vi.fn(),
+    secretSet: vi.fn(),
+  }
+})
 
 vi.mock('@daytona/sdk', () => ({
   Daytona: class {
-    create = create
-    get = get
-    delete = del
-    secret = { create: secretCreate }
+    get v2() {
+      return {
+        create,
+        createFromSnapshot,
+        get,
+        delete: del,
+        secrets: { set: secretSet },
+      }
+    }
   },
-  DaytonaConflictError,
 }))
 
 import { daytonaSandbox } from '../src/index'
+
+interface FakeRemote {
+  sandbox: Sandbox
+  run: Mock
+  replaceSecrets: Mock
+  updateNetworkPolicy: Mock
+}
 
 function fakeRemoteSandbox(
   id: string,
   extras: {
     state?: string
-    start?: ReturnType<typeof vi.fn>
-    executeCommand?: ReturnType<typeof vi.fn>
+    start?: Mock
+    run?: Mock
+    fs?: Record<string, Mock>
+    createSession?: Mock
   } = {},
-): Sandbox {
-  // Sandbox from @daytona/sdk is a large class. Tests only need these fields.
-  return {
+): FakeRemote {
+  const run = extras.run ?? vi.fn(async () => ({ output: '', exitCode: 0 }))
+  const replaceSecrets = vi.fn(async () => ({ etag: 'etag-2' }))
+  const updateNetworkPolicy = vi.fn(async () => ({ etag: 'net-2' }))
+  const sandbox = {
     id,
     state: extras.state ?? 'started',
     start: extras.start ?? vi.fn(async () => {}),
     process: {
-      executeCommand:
-        extras.executeCommand ??
-        vi.fn(async () => ({ result: '', exitCode: 0 })),
+      run,
+      ...(extras.createSession !== undefined
+        ? { createSession: extras.createSession }
+        : {}),
     },
     delete: vi.fn(async () => {}),
+    getSecrets: vi.fn(async () => ({ etag: 'etag-1', secrets: [] })),
+    replaceSecrets,
+    getNetworkPolicy: vi.fn(async () => ({ etag: 'net-1' })),
+    updateNetworkPolicy,
+    ...(extras.fs !== undefined ? { fs: extras.fs } : {}),
   } as unknown as Sandbox
+  return { sandbox, run, replaceSecrets, updateNetworkPolicy }
+}
+
+function envValues(call: ReadonlyArray<unknown>): Array<string> {
+  const options = call[1]
+  if (typeof options !== 'object' || options === null || !('env' in options)) {
+    return []
+  }
+  const env = options.env
+  if (typeof env !== 'object' || env === null) return []
+  return Object.values(env).filter(
+    (value): value is string => typeof value === 'string',
+  )
 }
 
 beforeEach(() => {
   create.mockReset()
+  createFromSnapshot.mockReset()
   get.mockReset()
   del.mockReset()
-  secretCreate.mockReset()
-  secretCreate.mockResolvedValue({ name: 'created' })
+  secretSet.mockReset()
+  secretSet.mockResolvedValue({ name: 'created' })
 })
 
 describe('daytonaSandbox snapshots', () => {
@@ -72,25 +104,25 @@ describe('daytonaSandbox snapshots', () => {
 
   it('restores a snapshot by creating a sandbox from that snapshot name', async () => {
     const restored = fakeRemoteSandbox('sbx-restored')
-    create.mockResolvedValue(restored)
+    createFromSnapshot.mockResolvedValue(restored.sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     const handle = await provider.restoreSnapshot!({
       snapshotId: 'tanstack-ai-sandbox-snapshot-sbx-1-after-setup',
     })
 
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        snapshot: 'tanstack-ai-sandbox-snapshot-sbx-1-after-setup',
-      }),
+    expect(createFromSnapshot).toHaveBeenCalledWith(
+      'tanstack-ai-sandbox-snapshot-sbx-1-after-setup',
+      expect.any(Object),
     )
+    expect(create).not.toHaveBeenCalled()
     expect(handle.id).toBe('sbx-restored')
     expect(handle.provider).toBe('daytona')
   })
 
   it('mounts workspace secrets as organization Secrets on restore', async () => {
     const restored = fakeRemoteSandbox('sbx-restored')
-    create.mockResolvedValue(restored)
+    createFromSnapshot.mockResolvedValue(restored.sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     await provider.restoreSnapshot!({
@@ -98,29 +130,29 @@ describe('daytonaSandbox snapshots', () => {
       env: { ANTHROPIC_API_KEY: 'sk-secret-value' },
     })
 
-    const payload = create.mock.calls[0]?.[0] as {
-      snapshot?: string
-      secrets?: Record<string, string>
-      envVars?: unknown
-    }
-    expect(payload.snapshot).toBe(
+    const secretName = secretSet.mock.calls[0]?.[0]
+    expect(secretName).toMatch(/^tanstack_ANTHROPIC_API_KEY_[0-9a-f]{12}$/)
+    expect(createFromSnapshot.mock.calls[0]?.[0]).toBe(
       'tanstack-ai-sandbox-snapshot-sbx-1-after-setup',
     )
-    expect(payload.secrets?.ANTHROPIC_API_KEY).toMatch(
-      /^tanstack_ANTHROPIC_API_KEY_[0-9a-f]{12}$/,
+    const options = createFromSnapshot.mock.calls[0]?.[1]
+    expect(options).not.toHaveProperty('secrets')
+    expect(options).not.toHaveProperty('envVars')
+    expect(restored.replaceSecrets).toHaveBeenCalledWith(
+      [{ name: secretName, env: 'ANTHROPIC_API_KEY' }],
+      { ifMatch: 'etag-1' },
     )
-    expect(payload.envVars).toBeUndefined()
   })
 })
 
 // Issue #1083: Daytona stops an idle sandbox after 15 minutes. resume()
 // used to wrap daytona.get() only. A stopped sandbox accepts get() but
-// rejects executeCommand with "Is the Sandbox started?".
+// rejects process.run until it is started again.
 describe('daytonaSandbox resume', () => {
   it('starts a stopped sandbox before returning the handle', async () => {
     const start = vi.fn(async () => {})
     get.mockResolvedValue(
-      fakeRemoteSandbox('sbx-idle', { state: 'stopped', start }),
+      fakeRemoteSandbox('sbx-idle', { state: 'stopped', start }).sandbox,
     )
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
@@ -131,14 +163,14 @@ describe('daytonaSandbox resume', () => {
     expect(start).toHaveBeenCalledOnce()
   })
 
-  it('starts an archived sandbox before returning the handle', async () => {
+  it('starts a paused sandbox before returning the handle', async () => {
     const start = vi.fn(async () => {})
     get.mockResolvedValue(
-      fakeRemoteSandbox('sbx-archived', { state: 'archived', start }),
+      fakeRemoteSandbox('sbx-paused', { state: 'paused', start }).sandbox,
     )
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
-    await provider.resume({ id: 'sbx-archived' })
+    await provider.resume({ id: 'sbx-paused' })
 
     expect(start).toHaveBeenCalledOnce()
   })
@@ -146,7 +178,7 @@ describe('daytonaSandbox resume', () => {
   it('does not start a sandbox that is already started', async () => {
     const start = vi.fn(async () => {})
     get.mockResolvedValue(
-      fakeRemoteSandbox('sbx-live', { state: 'started', start }),
+      fakeRemoteSandbox('sbx-live', { state: 'started', start }).sandbox,
     )
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
@@ -164,14 +196,8 @@ describe('daytonaSandbox resume', () => {
   })
 
   it('does not overlay secret plaintext after resume', async () => {
-    const executeCommand = vi.fn(
-      async (
-        _command: string,
-        _cwd?: string,
-        _env?: Record<string, string>,
-      ) => ({ result: '', exitCode: 0 }),
-    )
-    get.mockResolvedValue(fakeRemoteSandbox('sbx-live', { executeCommand }))
+    const run = vi.fn(async () => ({ output: '', exitCode: 0 }))
+    get.mockResolvedValue(fakeRemoteSandbox('sbx-live', { run }).sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     const handle = await provider.resume({ id: 'sbx-live' })
@@ -179,23 +205,19 @@ describe('daytonaSandbox resume', () => {
     await handle!.env.set({ ANTHROPIC_API_KEY: 'sk-secret-value' })
     await handle!.process.exec('echo hello')
 
-    const overlay = executeCommand.mock.calls.filter((call) => {
-      const env = call[2] as Record<string, string> | undefined
-      return env !== undefined && Object.values(env).includes('sk-secret-value')
-    })
+    const overlay = run.mock.calls.filter((call) =>
+      envValues(call).includes('sk-secret-value'),
+    )
     expect(overlay).toEqual([])
   })
 })
 
-// Issue #1084: create-time envVars stay in the Daytona sandbox record
-// (GET /sandbox/:id returns them in plain text). Workspace secrets are
-// organization Secrets referenced by name. The sandbox env holds a
-// placeholder, not the value.
-// Issue #1085: create must forward name, auto-stop, ephemeral, and
-// network block from the portable input / config.
+// Issue #1084: create-time env vars stay in the Daytona sandbox record.
+// Workspace secrets are organization Secrets referenced by name.
+// Issue #1085: create must forward name, idle policy, and network block.
 describe('daytonaSandbox create', () => {
-  it('does not put workspace secrets into create-time envVars', async () => {
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+  it('does not put workspace secrets into create-time env vars', async () => {
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     const handle = await provider.create({
@@ -204,46 +226,46 @@ describe('daytonaSandbox create', () => {
 
     expect(create).toHaveBeenCalledWith(
       expect.not.objectContaining({
-        envVars: expect.anything(),
+        env: expect.anything(),
       }),
     )
-    const payload = create.mock.calls[0]?.[0] as {
-      envVars?: unknown
-      secrets?: Record<string, string>
-    }
-    expect(payload.envVars).toBeUndefined()
+    const payload = create.mock.calls[0]?.[0]
+    expect(payload).not.toHaveProperty('envVars')
     expect(handle.id).toBe('sbx-1')
   })
 
   it('mounts workspace secrets as Daytona organization Secrets', async () => {
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     await provider.create({
       env: { ANTHROPIC_API_KEY: 'sk-secret-value' },
     })
 
-    expect(secretCreate).toHaveBeenCalledWith({
-      name: expect.stringMatching(/^tanstack_ANTHROPIC_API_KEY_[0-9a-f]{12}$/),
-      value: 'sk-secret-value',
-      description: 'TanStack AI workspace secret',
-    })
-    const secretName = (secretCreate.mock.calls[0]?.[0] as { name: string })
-      .name
-    const payload = create.mock.calls[0]?.[0] as {
-      secrets?: Record<string, string>
-      envVars?: unknown
-    }
-    expect(payload.secrets).toEqual({ ANTHROPIC_API_KEY: secretName })
-    expect(payload.envVars).toBeUndefined()
-    expect(secretCreate.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(secretSet).toHaveBeenCalledWith(
+      expect.stringMatching(/^tanstack_ANTHROPIC_API_KEY_[0-9a-f]{12}$/),
+      'sk-secret-value',
+      {
+        allowedDomains: ['*'],
+        description: 'TanStack AI workspace secret',
+      },
+    )
+    const secretName = secretSet.mock.calls[0]?.[0]
+    const payload = create.mock.calls[0]?.[0]
+    expect(payload).toEqual(
+      expect.objectContaining({
+        secrets: [{ name: secretName, env: 'ANTHROPIC_API_KEY' }],
+      }),
+    )
+    expect(payload).not.toHaveProperty('envVars')
+    expect(secretSet.mock.invocationCallOrder[0]).toBeLessThan(
       create.mock.invocationCallOrder[0] ?? Infinity,
     )
   })
 
   it('reuses an organization Secret when the name already exists', async () => {
-    secretCreate.mockRejectedValue(new DaytonaConflictError('exists'))
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+    secretSet.mockRejectedValue(new ConflictError('exists'))
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     await provider.create({
@@ -251,51 +273,43 @@ describe('daytonaSandbox create', () => {
     })
 
     const payload = create.mock.calls[0]?.[0] as {
-      secrets?: Record<string, string>
+      secrets?: Array<{ name: string; env: string }>
     }
-    expect(payload.secrets?.ANTHROPIC_API_KEY).toMatch(
+    expect(payload.secrets?.[0]?.name).toMatch(
       /^tanstack_ANTHROPIC_API_KEY_[0-9a-f]{12}$/,
     )
+    expect(payload.secrets?.[0]?.env).toBe('ANTHROPIC_API_KEY')
   })
 
   it('skips empty secret values', async () => {
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     await provider.create({
       env: { ANTHROPIC_API_KEY: '' },
     })
 
-    expect(secretCreate).not.toHaveBeenCalled()
-    const payload = create.mock.calls[0]?.[0] as { secrets?: unknown }
-    expect(payload.secrets).toBeUndefined()
+    expect(secretSet).not.toHaveBeenCalled()
+    const payload = create.mock.calls[0]?.[0]
+    expect(payload).not.toHaveProperty('secrets')
   })
 
   it('does not overlay secret plaintext onto exec after create', async () => {
-    const executeCommand = vi.fn(
-      async (
-        _command: string,
-        _cwd?: string,
-        _env?: Record<string, string>,
-      ) => ({ result: '', exitCode: 0 }),
-    )
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1', { executeCommand }))
+    const run = vi.fn(async (_command: string) => ({ output: '', exitCode: 0 }))
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1', { run }).sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     const handle = await provider.create({
       env: { ANTHROPIC_API_KEY: 'sk-secret-value' },
     })
-    // bootstrapWorkspace / applyWorkspaceSecrets call env.set with the
-    // resolved plaintext. That must not reach executeCommand.
     await handle.env.set({ ANTHROPIC_API_KEY: 'sk-secret-value' })
     await handle.process.exec('echo hello')
 
-    const secretCalls = executeCommand.mock.calls.filter((call) => {
-      const env = call[2] as Record<string, string> | undefined
-      return env !== undefined && Object.values(env).includes('sk-secret-value')
-    })
+    const secretCalls = run.mock.calls.filter((call) =>
+      envValues(call).includes('sk-secret-value'),
+    )
     expect(secretCalls).toEqual([])
-    const commandCalls = executeCommand.mock.calls.filter(
+    const commandCalls = run.mock.calls.filter(
       (call) => call[0] === 'echo hello',
     )
     expect(commandCalls.length).toBeGreaterThan(0)
@@ -305,34 +319,27 @@ describe('daytonaSandbox create', () => {
   })
 
   it('does not write secret plaintext into the spawn env file', async () => {
-    const executeCommand = vi.fn(
-      async (
-        _command: string,
-        _cwd?: string,
-        _env?: Record<string, string>,
-      ) => ({ result: '', exitCode: 0 }),
+    const run = vi.fn(async (_command: string) => ({ output: '', exitCode: 0 }))
+    const writeBytes = vi.fn(
+      async (_path: string, _data: Uint8Array): Promise<void> => {},
     )
-    const uploadFile = vi.fn(async (_data: Buffer, _path: string) => {})
-    const createFolder = vi.fn(async () => {})
-    const executeSessionCommand = vi.fn(
-      async (_sessionId: string, _request: { command: string }) => ({
-        cmdId: 'cmd-1',
-      }),
+    const mkdir = vi.fn(async () => {})
+    const start = vi.fn(async (_command: string) => ({
+      streamLogs: async function* () {},
+      wait: async () => ({ exitCode: 0 }),
+      writeStdin: async () => {},
+    }))
+    const createSession = vi.fn(async () => ({
+      start,
+      delete: vi.fn(async () => {}),
+    }))
+    create.mockResolvedValue(
+      fakeRemoteSandbox('sbx-1', {
+        run,
+        fs: { mkdir, writeBytes },
+        createSession,
+      }).sandbox,
     )
-    const sandbox = fakeRemoteSandbox('sbx-1', { executeCommand })
-    Object.assign(sandbox, {
-      fs: { uploadFile, createFolder },
-      process: {
-        ...sandbox.process,
-        createSession: vi.fn(async () => {}),
-        executeSessionCommand,
-        getSessionCommandLogs: vi.fn(async () => {}),
-        getSessionCommand: vi.fn(async () => ({ exitCode: 0 })),
-        deleteSession: vi.fn(async () => {}),
-        sendSessionCommandInput: vi.fn(async () => {}),
-      },
-    })
-    create.mockResolvedValue(sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     const handle = await provider.create({
@@ -342,22 +349,18 @@ describe('daytonaSandbox create', () => {
     const proc = await handle.process.spawn('echo hi')
     await proc.wait()
 
-    for (const call of uploadFile.mock.calls) {
-      const data = call[0]
+    for (const call of writeBytes.mock.calls) {
+      const data = call[1]
       const body =
-        typeof data === 'string'
-          ? data
-          : Buffer.isBuffer(data)
-            ? data.toString('utf8')
-            : ''
+        data instanceof Uint8Array ? Buffer.from(data).toString('utf8') : ''
       expect(body).not.toContain('sk-secret-value')
     }
-    const command = executeSessionCommand.mock.calls[0]?.[1]?.command
+    const command = start.mock.calls[0]?.[0]
     expect(command).not.toContain('sk-secret-value')
   })
 
   it('forwards the deterministic instance id as the Daytona name', async () => {
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     await provider.create({ id: 'abc123def4567890' })
@@ -367,8 +370,8 @@ describe('daytonaSandbox create', () => {
     )
   })
 
-  it('forwards autoStopInterval from config', async () => {
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+  it('forwards autoStopInterval 0 as a disabled idle policy', async () => {
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({
       apiKey: 'test-key',
       autoStopInterval: 0,
@@ -377,12 +380,14 @@ describe('daytonaSandbox create', () => {
     await provider.create({})
 
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ autoStopInterval: 0 }),
+      expect.objectContaining({
+        lifecyclePolicy: { idleExpirySeconds: -1 },
+      }),
     )
   })
 
-  it('forwards ephemeral from config', async () => {
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+  it('forwards ephemeral as delete-on-idle', async () => {
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({
       apiKey: 'test-key',
       ephemeral: true,
@@ -391,12 +396,17 @@ describe('daytonaSandbox create', () => {
     await provider.create({})
 
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ ephemeral: true }),
+      expect.objectContaining({
+        lifecyclePolicy: {
+          idleExpirySeconds: 15 * 60,
+          onIdleTimeout: 'delete',
+        },
+      }),
     )
   })
 
   it('blocks all network when the policy denies network', async () => {
-    create.mockResolvedValue(fakeRemoteSandbox('sbx-1'))
+    create.mockResolvedValue(fakeRemoteSandbox('sbx-1').sandbox)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     await provider.create({
@@ -404,7 +414,7 @@ describe('daytonaSandbox create', () => {
     })
 
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ networkBlockAll: true }),
+      expect.objectContaining({ networkPolicy: { blockAll: true } }),
     )
   })
 
@@ -420,9 +430,10 @@ describe('daytonaSandbox abort', () => {
     async (method) => {
       const abort = new AbortController()
       const late = fakeRemoteSandbox('sbx-late')
-      create.mockImplementation(async () => {
+      const open = method === 'create' ? create : createFromSnapshot
+      open.mockImplementation(async () => {
         abort.abort()
-        return late
+        return late.sandbox
       })
       del.mockResolvedValue(undefined)
       const provider = daytonaSandbox({ apiKey: 'test-key' })
@@ -436,23 +447,23 @@ describe('daytonaSandbox abort', () => {
             })
 
       await expect(made).rejects.toThrow()
-      expect(del).toHaveBeenCalledWith(late)
+      expect(del).toHaveBeenCalledWith(late.sandbox)
     },
   )
 
   it('deletes the sandbox when the abort comes while its workdir is made', async () => {
     const abort = new AbortController()
-    const sandbox = fakeRemoteSandbox('sbx-setup', {
-      executeCommand: vi.fn(async () => {
+    const remote = fakeRemoteSandbox('sbx-setup', {
+      run: vi.fn(async () => {
         abort.abort()
-        return { result: '', exitCode: 0 }
+        return { output: '', exitCode: 0 }
       }),
     })
-    create.mockResolvedValue(sandbox)
+    create.mockResolvedValue(remote.sandbox)
     del.mockResolvedValue(undefined)
     const provider = daytonaSandbox({ apiKey: 'test-key' })
 
     await expect(provider.create({ signal: abort.signal })).rejects.toThrow()
-    expect(del).toHaveBeenCalledWith(sandbox)
+    expect(del).toHaveBeenCalledWith(remote.sandbox)
   })
 })

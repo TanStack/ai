@@ -43,13 +43,13 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@vercel/sandbox": "^2.2.1"
+    "@vercel/sandbox": "^2.9.2"
   },
   "peerDependencies": {
     "@tanstack/ai-sandbox": "workspace:^"
   },
   "devDependencies": {
     "@tanstack/ai-sandbox": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12"
+    "@vitest/coverage-v8": "5.1.2"
   }
 }

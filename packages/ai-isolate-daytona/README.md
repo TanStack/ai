@@ -47,7 +47,9 @@ import { createDaytonaIsolateDriver } from '@tanstack/ai-isolate-daytona'
 declare const myServerTool: CodeModeTool
 
 const daytona = new Daytona()
-const sandbox = await daytona.create({ language: 'typescript' })
+const sandbox = await daytona.v2.create({
+  labels: { 'code-toolbox-language': 'typescript' },
+})
 
 const driver = createDaytonaIsolateDriver({
   sandbox,

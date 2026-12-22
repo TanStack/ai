@@ -1,6 +1,7 @@
 import type { ResolvedPromptCache } from '@tanstack/ai'
 import type {
   ChatContentCacheControl,
+  ChatContentItems,
   ChatMessages,
   ChatRequest,
 } from '@openrouter/sdk/models'
@@ -16,7 +17,7 @@ function hasMarker(items: ReadonlyArray<object> | undefined) {
  * Put the marker on the last text block that is not empty. A string becomes
  * one text block. An empty string does not change.
  */
-function markLastText<TPart extends { type: string }>(
+function markLastText<TPart extends ChatContentItems>(
   content: string | Array<TPart>,
   cacheControl: ChatContentCacheControl,
 ) {

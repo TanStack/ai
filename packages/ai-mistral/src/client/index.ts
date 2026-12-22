@@ -14,10 +14,12 @@ import type {
   ChatCompletionResponse,
   ContentChunk,
   ContentChunk$Outbound,
+  DeltaMessage,
   EmbeddingRequest,
   EmbeddingResponse,
   EmbeddingResponseData,
   ImageURLChunk,
+  ResourceChunk,
   ThinkChunk,
   Thinking$Outbound,
   ToolCall,
@@ -81,9 +83,32 @@ function chunkToWire(chunk: ContentChunk) {
       return thinkChunkToWire(chunk)
     case 'input_audio':
       return { type: chunk.type, input_audio: chunk.inputAudio }
+    case 'resource':
+      return {
+        type: chunk.type,
+        uri: chunk.uri,
+        content: resourceContentToWire(chunk.content),
+      }
+    case 'resource_link':
+      return {
+        type: chunk.type,
+        uri: chunk.uri,
+        metadata: chunk.metadata,
+      }
     case 'UNKNOWN':
       // An unknown chunk read from a response. Send what came in.
       return chunk.raw
+  }
+}
+
+function resourceContentToWire(content: ResourceChunk['content']) {
+  switch (content.type) {
+    case 'text':
+      return { type: content.type, text: content.text }
+    case 'image_url':
+      return { type: content.type, image_url: content.imageUrl }
+    case 'UNKNOWN':
+      return content.raw
   }
 }
 
@@ -124,8 +149,8 @@ function messageToWire(message: ChatCompletionRequest['messages'][number]) {
         role: message.role,
         content: contentToWire(message.content),
         tool_calls: message.toolCalls?.map((call) => ({
-          id: call.id ?? 'null',
-          type: call.type,
+          ...(call.id !== undefined && { id: call.id }),
+          type: call.type ?? 'function',
           function: call.function,
           index: call.index ?? 0,
         })),
@@ -247,14 +272,26 @@ interface WireEmbedding {
   data: Array<EmbeddingResponseData>
 }
 
+function promptTokensDetailsFromWire(
+  details: NonNullable<WireUsage['prompt_tokens_details']>,
+): NonNullable<UsageInfo['promptTokensDetails']> {
+  const { cached_tokens = 0, audio_tokens = 0, ...rest } = details
+  return {
+    ...rest,
+    cachedTokens: cached_tokens,
+    audioTokens: audio_tokens,
+  }
+}
+
 function usageFromWire(usage: WireUsage): UsageInfo {
-  // Unknown keys (`prompt_tokens_details`, `num_cached_tokens`) stay as they
-  // are, like the SDK's catchall.
+  // Unknown keys (`num_cached_tokens`) stay as they are, like the SDK catchall.
   const {
     prompt_tokens = 0,
     completion_tokens = 0,
     total_tokens = 0,
     prompt_audio_seconds,
+    prompt_tokens_details,
+    service_tier,
     ...rest
   } = usage
   return {
@@ -265,6 +302,13 @@ function usageFromWire(usage: WireUsage): UsageInfo {
     ...('prompt_audio_seconds' in usage && {
       promptAudioSeconds: prompt_audio_seconds,
     }),
+    ...('prompt_tokens_details' in usage && {
+      promptTokensDetails:
+        prompt_tokens_details == null
+          ? prompt_tokens_details
+          : promptTokensDetailsFromWire(prompt_tokens_details),
+    }),
+    ...('service_tier' in usage && { serviceTier: service_tier }),
   }
 }
 
@@ -301,7 +345,7 @@ function chunkFromWire(chunk: WireContentChunk): ContentChunk {
       return {
         type: chunk.type,
         thinking: chunk.thinking.map(thinkingFromWire),
-        closed: chunk.closed,
+        ...(chunk.closed !== undefined && { closed: chunk.closed }),
       }
     case 'input_audio':
       return { type: chunk.type, inputAudio: chunk.input_audio }
@@ -312,8 +356,8 @@ function chunkFromWire(chunk: WireContentChunk): ContentChunk {
 
 function toolCallFromWire(call: ToolCall): ToolCall {
   return {
-    id: call.id ?? 'null',
-    type: call.type,
+    ...(call.id !== undefined && { id: call.id }),
+    type: call.type ?? 'function',
     function: { name: call.function.name, arguments: call.function.arguments },
     index: call.index ?? 0,
   }
@@ -324,8 +368,24 @@ function assistantFromWire(message: WireAssistant): AssistantMessage {
   return {
     role: message.role ?? 'assistant',
     content: Array.isArray(content) ? content.map(chunkFromWire) : content,
-    toolCalls: toolCalls && toolCalls.map(toolCallFromWire),
+    ...(toolCalls != null && {
+      toolCalls: toolCalls.map(toolCallFromWire),
+    }),
     prefix: message.prefix ?? false,
+  }
+}
+
+/** A `choices[].messages` entry. The SDK parses these as delta messages, which have no `prefix`. */
+function deltaFromWire(message: WireAssistant): DeltaMessage {
+  const { content, tool_calls: toolCalls } = message
+  return {
+    ...(message.role !== undefined && { role: message.role }),
+    ...(content !== undefined && {
+      content: Array.isArray(content) ? content.map(chunkFromWire) : content,
+    }),
+    ...(toolCalls != null && {
+      toolCalls: toolCalls.map(toolCallFromWire),
+    }),
   }
 }
 
@@ -341,8 +401,10 @@ export function chatCompletionResponseFromWire(
     created: wire.created,
     choices: wire.choices.map((choice) => ({
       index: choice.index,
-      message: choice.message && assistantFromWire(choice.message),
-      messages: choice.messages?.map(assistantFromWire),
+      ...(choice.message && { message: assistantFromWire(choice.message) }),
+      ...(choice.messages && {
+        messages: choice.messages.map(deltaFromWire),
+      }),
       finishReason: choice.finish_reason,
     })),
   }

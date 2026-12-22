@@ -3,9 +3,27 @@ import type {
   BetaCacheControlEphemeral,
   BetaContentBlockParam,
   BetaMessageParam,
+  BetaRequestToolAdditionBlock,
+  BetaRequestToolRemovalBlock,
+  BetaTextBlockParam,
 } from '@anthropic-ai/sdk/resources/beta/messages'
 import type { TextBlockParam } from '@anthropic-ai/sdk/resources/messages'
 import type { InternalTextProviderOptions } from './text/text-provider-options'
+
+type BetaSystemContentBlock =
+  | BetaTextBlockParam
+  | BetaRequestToolAdditionBlock
+  | BetaRequestToolRemovalBlock
+
+function isSystemContentBlock(
+  block: BetaContentBlockParam,
+): block is BetaSystemContentBlock {
+  return (
+    block.type === 'text' ||
+    block.type === 'tool_addition' ||
+    block.type === 'tool_removal'
+  )
+}
 
 /**
  * The block types that can take the automatic cache marker when they are
@@ -70,6 +88,16 @@ function withCacheControl<T extends object>(
   return { ...item, cache_control: cacheControl }
 }
 
+function messageContentBlocks(
+  content: BetaMessageParam['content'],
+): Array<BetaContentBlockParam> {
+  if (content === undefined) return []
+  if (typeof content === 'string') {
+    return content ? [{ type: 'text', text: content }] : []
+  }
+  return content
+}
+
 /**
  * The messages with a marker on the last block of the last message. Returns
  * `null` when that message is not from the user or a mid-conversation
@@ -78,20 +106,14 @@ function withCacheControl<T extends object>(
 function markLastUserMessage(
   messages: Array<BetaMessageParam>,
   cacheControl: BetaCacheControlEphemeral,
-) {
+): Array<BetaMessageParam> | null {
   const last = messages.at(-1)
   // A mid-conversation `system` message at the end takes the marker, as in
-  // pi 0.87.1. The SDK type has no `system` role, so compare it as a string.
-  const role: string | undefined = last?.role
-  if (last === undefined || (role !== 'user' && role !== 'system')) {
+  // pi 0.87.1.
+  if (last === undefined || (last.role !== 'user' && last.role !== 'system')) {
     return null
   }
-  const blocks: Array<BetaContentBlockParam> =
-    typeof last.content !== 'string'
-      ? last.content
-      : last.content
-        ? [{ type: 'text', text: last.content }]
-        : []
+  const blocks = messageContentBlocks(last.content)
   const lastBlock = blocks.at(-1)
   if (
     lastBlock === undefined ||
@@ -99,16 +121,15 @@ function markLastUserMessage(
   ) {
     return null
   }
-  return [
-    ...messages.slice(0, -1),
-    {
-      ...last,
-      content: [
-        ...blocks.slice(0, -1),
-        withCacheControl(lastBlock, cacheControl),
-      ],
-    },
+  const content = [
+    ...blocks.slice(0, -1),
+    withCacheControl(lastBlock, cacheControl),
   ]
+  if (last.role === 'system') {
+    if (!content.every(isSystemContentBlock)) return null
+    return [...messages.slice(0, -1), { ...last, content }]
+  }
+  return [...messages.slice(0, -1), { ...last, content }]
 }
 
 /**
@@ -138,7 +159,7 @@ function markLastUserMessage(
 export function applyAnthropicPromptCache(
   request: InternalTextProviderOptions,
   promptCache: ResolvedPromptCache | undefined,
-) {
+): InternalTextProviderOptions {
   const retention = promptCache?.retention ?? 'none'
   if (retention === 'none' || hasManualCacheControl(request)) return request
 

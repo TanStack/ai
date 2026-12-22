@@ -1,4 +1,6 @@
-import { EventClient } from '@tanstack/devtools-event-client'
+// 0.5's root export is a no-op unless NODE_ENV is development, which drops
+// events in tests and production. `/production` is the real client.
+import { EventClient } from '@tanstack/devtools-event-client/production'
 import type {
   AIDevtoolsEventSource,
   AIDevtoolsEventVisibility,

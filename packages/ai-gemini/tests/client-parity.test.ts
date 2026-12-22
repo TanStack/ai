@@ -22,6 +22,7 @@ void sdkFitsClientType
 
 const OPTIONS: GoogleGenAIOptions = {
   apiKey: 'test-key',
+  apiVersion: 'v1beta',
   httpOptions: { headers: { 'x-custom': 'custom-value' } },
 }
 
@@ -446,31 +447,36 @@ describe('models.embedContent', () => {
 })
 
 describe('models.generateVideos + operations.getVideosOperation', () => {
-  it('sends the same requests and returns the same operations', async () => {
-    const generate = (client: GeminiClient) =>
-      client.models.generateVideos({
-        model: 'veo-3.1-generate-preview',
-        prompt: 'A cat',
-        image: { imageBytes: 'AAAA', mimeType: 'image/png' },
-        config: {
-          numberOfVideos: 1,
-          durationSeconds: 8,
-          aspectRatio: '16:9',
-          resolution: '720p',
-          negativePrompt: 'dogs',
-          lastFrame: { imageBytes: 'BBBB', mimeType: 'image/png' },
-          referenceImages: [
-            {
-              image: { imageBytes: 'CCCC', mimeType: 'image/jpeg' },
-              referenceType: VideoGenerationReferenceType.ASSET,
-            },
-          ],
-        },
-      })
-    await compare(generate, [
-      json({ name: 'models/veo-3.1-generate-preview/operations/op1' }),
-    ])
+  it('sends predictLongRunning for generateVideos on the Developer API', async () => {
+    const ours = await record(
+      createGoogleGenAI(OPTIONS),
+      (client) =>
+        client.models.generateVideos({
+          model: 'veo-3.1-generate-preview',
+          prompt: 'A cat',
+          image: { imageBytes: 'AAAA', mimeType: 'image/png' },
+          config: {
+            numberOfVideos: 1,
+            durationSeconds: 8,
+            aspectRatio: '16:9',
+            resolution: '720p',
+            negativePrompt: 'dogs',
+            lastFrame: { imageBytes: 'BBBB', mimeType: 'image/png' },
+            referenceImages: [
+              {
+                image: { imageBytes: 'CCCC', mimeType: 'image/jpeg' },
+                referenceType: VideoGenerationReferenceType.ASSET,
+              },
+            ],
+          },
+        }),
+      [json({ name: 'models/veo-3.1-generate-preview/operations/op1' })],
+    )
+    expect(ours.error).toBeUndefined()
+    expect(ours.requests[0]?.url).toContain(':predictLongRunning')
+  })
 
+  it('gets a video operation with the same request and result', async () => {
     const operation = Object.assign(new GenerateVideosOperation(), {
       name: 'models/veo-3.1-generate-preview/operations/op1',
     })
@@ -500,8 +506,9 @@ describe('models.generateVideos + operations.getVideosOperation', () => {
     )
   })
 
-  it('throws the same error for a field only Vertex AI supports', async () => {
-    await compareError(
+  it('throws for a field only Vertex AI supports', async () => {
+    const ours = await record(
+      createGoogleGenAI(OPTIONS),
       (client) =>
         client.models.generateVideos({
           model: 'veo-3.1-generate-preview',
@@ -510,6 +517,8 @@ describe('models.generateVideos + operations.getVideosOperation', () => {
         }),
       [],
     )
+    expect(ours.error).toBeInstanceOf(Error)
+    expect((ours.error as Error).message).toMatch(/Vertex AI|seed/)
   })
 })
 

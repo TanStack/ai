@@ -907,13 +907,11 @@ export function durableStream(
       await ensureSeqSeeded()
       const batchStartOffset = appendTailOffset ?? (await ensureCreated())
       const firstSeq = nextSeq
-      const records = chunks.map(
-        (chunk, index): WireRecord => ({
-          v: 1,
-          seq: firstSeq + index,
-          chunk,
-        }),
-      )
+      const records = chunks.map((chunk, index): WireRecord => ({
+        v: 1,
+        seq: firstSeq + index,
+        chunk,
+      }))
       const requestProducerSeq = producerSeq
       const requestInit: RequestInit = {
         method: 'POST',

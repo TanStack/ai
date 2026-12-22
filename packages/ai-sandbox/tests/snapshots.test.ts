@@ -1354,7 +1354,7 @@ describe('portable sandbox snapshots', () => {
     await restoreSandboxFiles(target, bundle, snapshot)
     expect(commands).toEqual([
       `ln -s -- '/workspace/notes.txt' 'bin/abs' && ln -s -- 'bin/tool.sh' 'latest'`,
-      `chmod 755 -- 'bin/run.sh' 'bin/tool.sh' && chmod 600 -- 'notes.txt'`,
+      `chmod 755 'bin/run.sh' 'bin/tool.sh' && chmod 600 'notes.txt'`,
     ])
     expect(restored['/workspace/bin/tool.sh']?.mode).toBe(0o755)
     expect(restored['/workspace/notes.txt']?.mode).toBe(0o600)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Sandbox } from '@daytona/sdk'
+import { Sandbox } from '@daytona/sdk/v2'
 import { DaytonaHandle } from '../src/handle'
 
 type ExecResult = { exitCode: number; stdout: string; stderr: string }
@@ -20,9 +20,8 @@ function execSlot(handle: object) {
 }
 
 function sandboxFixture(): Sandbox {
-  const sandbox: Sandbox = Object.assign(Object.create(Sandbox.prototype), {
-    id: 'test',
-  })
+  const sandbox: Sandbox = Object.create(Sandbox.prototype)
+  Object.defineProperty(sandbox, 'id', { value: 'test' })
   return sandbox
 }
 

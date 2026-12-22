@@ -132,9 +132,9 @@ const daytona = daytonaSandbox({
 - **Isolation:** a managed cloud sandbox on a remote VM that you do not run.
 - **Auth and env:** needs `DAYTONA_API_KEY`. Put harness credentials in [workspace secrets](./provisioning).
 - **How secrets stay hidden:** at create and snapshot restore, Daytona stores each secret value as an organization Secret. It mounts a placeholder in the sandbox env. The create record, the dashboard env view, and session command strings do not contain the real value. Daytona puts the real value into outbound HTTPS requests.
-- **Per-command env:** `opts.env` uses the env argument of `executeCommand`, or a sourced env file. The provider never writes `export KEY=` prefixes into the command string.
-- **Snapshot and resume:** point-in-time snapshots after setup (the default when `lifecycle.snapshot` is `'after-setup'`). Pass `snapshot` on `daytonaSandbox()` to pick the Daytona image (for example `'daytona-medium'`). Resume starts a `stopped` or `archived` sandbox, then returns the handle.
-- **Idle stop:** Daytona stops an idle sandbox after 15 minutes by default. Set `autoStopInterval` in minutes to change that. Pass `0` to turn auto-stop off. Set `ephemeral: true` to delete the sandbox when it stops.
+- **Per-command env:** `opts.env` is the `env` option of `process.run`, or a sourced env file for a spawned process. The provider never writes `export KEY=` prefixes into the command string.
+- **Snapshot and resume:** point-in-time snapshots after setup (the default when `lifecycle.snapshot` is `'after-setup'`). Pass `snapshot` on `daytonaSandbox()` to pick the Daytona snapshot (for example `'daytona-medium'`). Resume starts a `stopped` or `paused` sandbox, then returns the handle.
+- **Idle stop:** Daytona stops an idle sandbox after 15 minutes by default. Set `autoStopInterval` in minutes to change that. Pass `0` to turn auto-stop off. Set `ephemeral: true` to delete the sandbox after that idle interval instead of stopping it.
 - **Network:** `policy.capabilities.network: 'deny'` blocks all outbound network at create.
 - **Working directory:** the portable root `/workspace` maps to `/home/daytona/workspace` by default. Set `workdir` on `daytonaSandbox()` for another path.
 - **Stdin:** spawned processes do not get host stdin (`writableStdin: false`). Daytona cannot close stdin, so a harness gets its prompt from a file.

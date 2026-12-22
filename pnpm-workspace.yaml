@@ -118,7 +118,7 @@ packageExtensions:
       typescript: 'npm:@typescript/typescript6@6.0.2'
   # knip drives the TS JS API, which TS7 dropped. Inject the 6.0.2 shim into
   # its node_modules so it resolves it instead of the root-hoisted TS7. knip's
-  # peer range already caps at `<7`. (kiira 0.6.0 type-checks with the project's
+  # peer range already caps at `<7`. (kiira 0.8.0 type-checks with the project's
   # native TS7 compiler directly, so it no longer needs the shim.)
   knip:
     dependencies:
@@ -156,9 +156,6 @@ packageExtensions:
 hoistPattern:
   - '*'
   - '!@types/bun'
-
-patchedDependencies:
-  '@changesets/assemble-release-plan@6.0.9': patches/@changesets__assemble-release-plan@6.0.9.patch
 
 packages:
   - 'packages/*'

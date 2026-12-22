@@ -77,10 +77,16 @@ async function converseRequest(
         headers: Record<string, string>
       }) {
         path = sent.path
-        body = JSON.parse(String(sent.body))
+        const raw = sent.body
+        const text =
+          typeof raw === 'string'
+            ? raw
+            : raw instanceof Uint8Array
+              ? Buffer.from(raw).toString('utf8')
+              : String(raw)
+        body = JSON.parse(text)
         contentLengthMatches =
-          Number(sent.headers['content-length']) ===
-          Buffer.byteLength(String(sent.body))
+          Number(sent.headers['content-length']) === Buffer.byteLength(text)
         throw new Error('Transport probe complete')
       },
     },

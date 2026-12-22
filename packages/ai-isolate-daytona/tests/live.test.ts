@@ -1,4 +1,4 @@
-import { CodeLanguage, Daytona } from '@daytona/sdk'
+import { Daytona, type DaytonaV2Client } from '@daytona/sdk'
 import { describe, expect, it } from 'vitest'
 import { createDaytonaIsolateDriver } from '../src/isolate-driver'
 import { DAYTONA_RESULT_MARKER } from '../src/wrap-code'
@@ -15,11 +15,20 @@ const liveEnabled =
   process.env.DAYTONA_API_KEY !== undefined &&
   process.env.DAYTONA_API_KEY.length > 0
 
+const CODE_TOOLBOX_LANGUAGE_LABEL = 'code-toolbox-language'
 const CREATE_TIMEOUT_SECONDS = 90
 const DELETE_TIMEOUT_SECONDS = 60
 const CODE_RUN_TIMEOUT_MS = 30_000
 
-type LiveSandbox = Awaited<ReturnType<Daytona['create']>>
+const CodeLanguage = {
+  TYPESCRIPT: 'typescript',
+  PYTHON: 'python',
+  JAVASCRIPT: 'javascript',
+} as const
+
+type CodeLanguage = (typeof CodeLanguage)[keyof typeof CodeLanguage]
+
+type LiveSandbox = Awaited<ReturnType<DaytonaV2Client['create']>>
 
 interface RawCodeRunCall {
   code: string
@@ -74,7 +83,21 @@ function hasMarker(response: DaytonaCodeRunResponse): boolean {
   )
 }
 
-function instrumentSandbox(sandbox: LiveSandbox): InstrumentedSandbox {
+function codeRunResponse(
+  result: Awaited<ReturnType<LiveSandbox['runCode']>>,
+): DaytonaCodeRunResponse {
+  const text = result.results.find((item) => item.isMainResult)?.text
+  return {
+    exitCode: result.process.exitCode,
+    result: text ?? result.logs.stdout,
+    artifacts: { stdout: result.logs.stdout },
+  }
+}
+
+function instrumentSandbox(
+  sandbox: LiveSandbox,
+  language: CodeLanguage,
+): InstrumentedSandbox {
   const calls: Array<RawCodeRunCall> = []
 
   return {
@@ -84,11 +107,13 @@ function instrumentSandbox(sandbox: LiveSandbox): InstrumentedSandbox {
         codeRun: async (code, params, timeoutSeconds) => {
           const call: RawCodeRunCall = { code, params, timeoutSeconds }
           calls.push(call)
-          const response = (await sandbox.process.codeRun(
-            code,
-            params,
-            timeoutSeconds,
-          )) as DaytonaCodeRunResponse
+          const response = codeRunResponse(
+            await sandbox.runCode(code, {
+              language,
+              ...(params?.env !== undefined ? { env: params.env } : {}),
+              ...(timeoutSeconds !== undefined ? { timeoutSeconds } : {}),
+            }),
+          )
           call.response = response
           return response
         },
@@ -128,33 +153,33 @@ async function captureWithLiveSandbox<T>(
   language: CodeLanguage,
   callback: (sandbox: LiveSandbox) => Promise<T>,
 ): Promise<SandboxRunReport<T>> {
-  const daytona = new Daytona()
+  const daytona = new Daytona().v2
   const cleanup: CleanupReport = { attempted: false, succeeded: false }
   let sandbox: LiveSandbox | undefined
   let result: T | undefined
   let error: unknown
 
   try {
-    sandbox = await daytona.create(
-      {
-        language,
-        name: uniqueSandboxName(language),
-        labels: {
-          package: 'tanstack-ai-isolate-daytona',
-          test: 'live-harness',
-        },
-        ephemeral: true,
-        autoStopInterval: 5,
+    sandbox = await daytona.create({
+      name: uniqueSandboxName(language),
+      labels: {
+        package: 'tanstack-ai-isolate-daytona',
+        test: 'live-harness',
+        [CODE_TOOLBOX_LANGUAGE_LABEL]: language,
       },
-      { timeout: CREATE_TIMEOUT_SECONDS },
-    )
+      lifecyclePolicy: {
+        idleExpirySeconds: 5 * 60,
+        onIdleTimeout: 'delete',
+      },
+      waitSeconds: CREATE_TIMEOUT_SECONDS,
+    })
     result = await callback(sandbox)
   } catch (caught) {
     error = caught
   } finally {
     if (sandbox !== undefined) {
       cleanup.attempted = true
-      await sandbox.delete(DELETE_TIMEOUT_SECONDS)
+      await sandbox.delete({ timeoutSeconds: DELETE_TIMEOUT_SECONDS })
       cleanup.succeeded = true
     }
   }
@@ -177,7 +202,7 @@ async function withLiveSandbox<T>(
 
 async function runLanguageSmoke(language: CodeLanguage): Promise<void> {
   await withLiveSandbox(language, async (liveSandbox) => {
-    const instrumented = instrumentSandbox(liveSandbox)
+    const instrumented = instrumentSandbox(liveSandbox, language)
     const add = makeBinding('external_add', (args) => {
       const input = args as { a: number; b: number }
       return Promise.resolve(input.a + input.b)
@@ -219,7 +244,10 @@ describe.skipIf(!liveEnabled)(
   () => {
     it('executes TypeScript Code Mode programs and tool replay against real Daytona', async () => {
       await withLiveSandbox(CodeLanguage.TYPESCRIPT, async (liveSandbox) => {
-        const instrumented = instrumentSandbox(liveSandbox)
+        const instrumented = instrumentSandbox(
+          liveSandbox,
+          CodeLanguage.TYPESCRIPT,
+        )
         const capturedArgs: Array<unknown> = []
         const externalAdd = makeBinding('external_add', (args) => {
           const input = args as { a: number; b: number }
@@ -438,7 +466,10 @@ describe.skipIf(!liveEnabled)(
 
     it('counts maxToolRounds as callback rounds, not total codeRun calls', async () => {
       await withLiveSandbox(CodeLanguage.TYPESCRIPT, async (liveSandbox) => {
-        const instrumented = instrumentSandbox(liveSandbox)
+        const instrumented = instrumentSandbox(
+          liveSandbox,
+          CodeLanguage.TYPESCRIPT,
+        )
         const externalAdd = makeBinding('external_add', (args) => {
           const input = args as { a: number; b: number }
           return Promise.resolve(input.a + input.b)
@@ -471,7 +502,10 @@ describe.skipIf(!liveEnabled)(
 
     it('returns a clear failure when Daytona codeRun times out', async () => {
       await withLiveSandbox(CodeLanguage.TYPESCRIPT, async (liveSandbox) => {
-        const instrumented = instrumentSandbox(liveSandbox)
+        const instrumented = instrumentSandbox(
+          liveSandbox,
+          CodeLanguage.TYPESCRIPT,
+        )
         const driver = createDaytonaIsolateDriver({
           sandbox: instrumented.sandbox,
           timeout: 1000,
@@ -492,7 +526,7 @@ describe.skipIf(!liveEnabled)(
 
     it('reports wrong sandbox language execution without a marker-shaped success', async () => {
       await withLiveSandbox(CodeLanguage.PYTHON, async (liveSandbox) => {
-        const instrumented = instrumentSandbox(liveSandbox)
+        const instrumented = instrumentSandbox(liveSandbox, CodeLanguage.PYTHON)
         const driver = createDaytonaIsolateDriver({
           sandbox: instrumented.sandbox,
           timeout: CODE_RUN_TIMEOUT_MS,
@@ -512,7 +546,9 @@ describe.skipIf(!liveEnabled)(
       const passing = await captureWithLiveSandbox(
         CodeLanguage.TYPESCRIPT,
         async (sandbox) => {
-          await sandbox.process.codeRun('console.log("cleanup pass")')
+          await sandbox.runCode('console.log("cleanup pass")', {
+            language: CodeLanguage.TYPESCRIPT,
+          })
           return 'passed'
         },
       )

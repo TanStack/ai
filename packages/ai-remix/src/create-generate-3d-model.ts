@@ -1,5 +1,5 @@
 import { createGeneration } from './create-generation.ts'
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import type { Model3dResult } from '@tanstack/ai'
 import type { Model3dGenerateInput } from '@tanstack/ai-client'
 import type {
@@ -60,7 +60,7 @@ export type CreateGenerate3dModelReturn<TOutput = Model3dResult> =
  * ```tsx
  * import { createGenerate3dModel } from '@tanstack/ai-remix'
  * import { fetchServerSentEvents } from '@tanstack/ai-client'
- * import type { Handle } from 'remix/ui'
+ * import type { Handle } from 'remix/component'
  *
  * function ModelGenerator(handle: Handle) {
  *   const model = createGenerate3dModel(handle, {

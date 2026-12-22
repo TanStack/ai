@@ -56,8 +56,8 @@
   ],
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0"
+    "@vitest/coverage-v8": "5.1.2",
+    "vite": "^8.4.2"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"
@@ -67,6 +67,6 @@
     "@tanstack/ai-typesafe": "workspace:^",
     "@tanstack/ai-utils": "workspace:^",
     "@tanstack/openai-base": "workspace:^",
-    "openai": "^7.30.0"
+    "openai": "^7.74.0"
   }
 }

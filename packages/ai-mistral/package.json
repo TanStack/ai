@@ -58,9 +58,9 @@
   ],
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
-    "google-auth-library": "^10.5.0",
-    "vite": "^8.4.0"
+    "@vitest/coverage-v8": "5.1.2",
+    "google-auth-library": "^10.9.1",
+    "vite": "^8.4.2"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
@@ -72,7 +72,7 @@
     }
   },
   "dependencies": {
-    "@mistralai/mistralai": "2.2.0",
+    "@mistralai/mistralai": "4.1.0",
     "@tanstack/ai-utils": "workspace:^"
   }
 }

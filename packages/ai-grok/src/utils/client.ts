@@ -1,5 +1,5 @@
 import { getApiKeyFromEnv } from '@tanstack/ai-utils'
-import type { ClientOptions } from 'openai'
+import type { ClientOptions } from '@tanstack/openai-base'
 
 export interface GrokClientConfig extends Omit<ClientOptions, 'apiKey'> {
   apiKey: string

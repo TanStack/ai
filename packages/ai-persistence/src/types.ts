@@ -1320,11 +1320,10 @@ type ResolvedStoreValue<
   TOverrides extends AIPersistenceOverrides,
   TKey extends StoreKey,
 > = TKey extends keyof TOverrides
-  ?
-      | Exclude<OverrideStoreValue<TOverrides, TKey>, false | undefined>
-      | (undefined extends OverrideStoreValue<TOverrides, TKey>
-          ? Exclude<BaseStoreValue<TBase, TKey>, undefined>
-          : never)
+  ? | Exclude<OverrideStoreValue<TOverrides, TKey>, false | undefined>
+    | (undefined extends OverrideStoreValue<TOverrides, TKey>
+        ? Exclude<BaseStoreValue<TBase, TKey>, undefined>
+        : never)
   : Exclude<BaseStoreValue<TBase, TKey>, undefined>
 
 type BaseStoreIsRequired<

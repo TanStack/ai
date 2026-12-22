@@ -214,19 +214,21 @@ function withPromptCacheKey(next: typeof fetch, key: string): typeof fetch {
 
 /**
  * `promptTokensDetails.cachedTokens` when Mistral read prompt tokens from the
- * cache. Mistral sends the count in `prompt_tokens_details.cached_tokens` or
- * in `num_cached_tokens`. The SDK keeps these raw keys on `usage` with no
- * types, so the values are checked here.
+ * cache. A parsed SDK usage object uses `promptTokensDetails.cachedTokens`.
+ * A raw stream chunk uses `prompt_tokens_details.cached_tokens` or
+ * `num_cached_tokens`.
  */
 function mistralCachedTokens(usage: Record<string, unknown>) {
-  const details = usage.prompt_tokens_details
-  const hasDetailsCount =
-    typeof details === 'object' &&
-    details !== null &&
-    'cached_tokens' in details
-  const cachedTokens = hasDetailsCount
-    ? details.cached_tokens
-    : usage.num_cached_tokens
+  const details = usage.promptTokensDetails ?? usage.prompt_tokens_details
+  const cachedFromDetails =
+    typeof details === 'object' && details !== null
+      ? 'cachedTokens' in details
+        ? details.cachedTokens
+        : 'cached_tokens' in details
+          ? details.cached_tokens
+          : undefined
+      : undefined
+  const cachedTokens = cachedFromDetails ?? usage.num_cached_tokens
   return typeof cachedTokens === 'number' && cachedTokens > 0
     ? { promptTokensDetails: { cachedTokens } }
     : {}

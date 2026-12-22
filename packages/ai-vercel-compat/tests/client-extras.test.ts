@@ -51,13 +51,11 @@ function textTurn(
   return [
     { type: 'start', messageId },
     { type: 'text-start', id: '0' },
-    ...deltas.map(
-      (delta): UIMessageChunk => ({
-        type: 'text-delta',
-        id: '0',
-        delta,
-      }),
-    ),
+    ...deltas.map((delta): UIMessageChunk => ({
+      type: 'text-delta',
+      id: '0',
+      delta,
+    })),
     { type: 'text-end', id: '0' },
     { type: 'finish', finishReason: 'stop' },
   ]

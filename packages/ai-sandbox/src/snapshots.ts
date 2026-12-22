@@ -732,7 +732,9 @@ function chmodCommand(files: ReadonlyArray<PlannedFile>) {
   }
   return Array.from(
     pathsByMode,
-    ([mode, paths]) => `chmod ${mode.toString(8)} -- ${paths.join(' ')}`,
+    // Paths are already single-quoted. BSD chmod (macOS) treats `--` as a
+    // filename, so do not add it.
+    ([mode, paths]) => `chmod ${mode.toString(8)} ${paths.join(' ')}`,
   ).join(' && ')
 }
 
