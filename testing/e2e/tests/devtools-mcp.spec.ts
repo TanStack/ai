@@ -20,7 +20,7 @@ test('MCP tab shows the servers of a run, their tools, and a skipped server', as
   await waitForDevtoolsHarness(page)
 
   const shop = page.getByRole('region', { name: 'Lenient Shop' })
-  await shop.getByRole('button').click()
+  await shop.getByRole('button', { name: 'Ask Lenient Shop' }).click()
   await expect(shop).toContainText('The strat guitar costs $1999.')
 
   // The panel opens after the run, so the servers come from the replay.
@@ -47,6 +47,13 @@ test('MCP tab shows the servers of a run, their tools, and a skipped server', as
   await expect(skipped.getByTestId('ai-devtools-mcp-error')).toContainText(
     'no_such_tool',
   )
+
+  // A run without MCP servers does not keep the servers of the run before it.
+  await shop.getByRole('button', { name: 'Ask without MCP' }).click()
+  await expect(shop).toContainText('Fender Stratocaster')
+  await expect(page.getByTestId('ai-devtools-mcp-panel')).toContainText(
+    'No MCP servers on this run',
+  )
 })
 
 test('MCP tab shows which server stopped a run', async ({
@@ -63,7 +70,7 @@ test('MCP tab shows which server stopped a run', async ({
   await expect(panel).toContainText('No MCP servers on this run')
 
   const shop = page.getByRole('region', { name: 'Strict Shop' })
-  await shop.getByRole('button').click()
+  await shop.getByRole('button', { name: 'Ask Strict Shop' }).click()
   await expect(shop).toContainText('no_such_tool')
 
   await expect(panel.getByTestId('ai-devtools-mcp-server')).toHaveCount(2)

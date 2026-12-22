@@ -11,7 +11,8 @@ import { createTextAdapter } from '@/lib/providers'
 /**
  * Chat endpoint for the `/devtools-mcp` E2E route. Both MCP clients connect,
  * but discovery fails on the second one: its `toolFilter` names a tool that the
- * server does not have. `forwardedProps.skipFailed` lets the run go on.
+ * server does not have. `forwardedProps.skipFailed` lets the run go on, and
+ * `forwardedProps.noMcp` runs without MCP servers.
  */
 export const Route = createFileRoute('/api/devtools-mcp')({
   server: {
@@ -33,14 +34,16 @@ export const Route = createFileRoute('/api/devtools-mcp')({
           fp.aimockPort != null ? Number(fp.aimockPort) : undefined
 
         const url = `${new URL(request.url).origin}/api/mcp-server`
-        const clients = await Promise.all([
-          createMCPClient({ transport: { type: 'http', url } }),
-          createMCPClient({
-            transport: { type: 'http', url },
-            prefix: 'typo',
-            toolFilter: ['no_such_tool'],
-          }),
-        ])
+        const clients = fp.noMcp
+          ? []
+          : await Promise.all([
+              createMCPClient({ transport: { type: 'http', url } }),
+              createMCPClient({
+                transport: { type: 'http', url },
+                prefix: 'typo',
+                toolFilter: ['no_such_tool'],
+              }),
+            ])
 
         const stream = chat({
           ...createTextAdapter('openai', undefined, aimockPort, testId),

@@ -38,6 +38,17 @@ function McpChat({ name, skipFailed }: { name: string; skipFailed: boolean }) {
       >
         Ask {name}
       </button>
+      <button
+        type="button"
+        className="ml-2 rounded border border-gray-600 px-3 py-1.5 text-sm"
+        onClick={() =>
+          void chat.sendMessage('[chat] recommend a guitar', {
+            body: { noMcp: true },
+          })
+        }
+      >
+        Ask without MCP
+      </button>
       <p>
         {chat.messages
           .flatMap((message) => message.parts)

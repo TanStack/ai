@@ -1777,7 +1777,7 @@ describe('ChatClient devtools bridge', () => {
       client.dispose()
     })
 
-    it('keeps the servers of every agent until the next run', async () => {
+    it('shows the servers of every agent of the last run', async () => {
       const files = { prefix: 'files', agent: 'coder', tools: [] }
       const web = { prefix: 'web', agent: 'researcher', tools: [] }
       const client = createClient({
@@ -1790,12 +1790,19 @@ describe('ChatClient devtools bridge', () => {
               // The agent loop sends one of these after each tool step.
               runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
               mcpStateChunk({ ...web, error: 'fetch failed' }),
+              // A handoff to the main agent starts the same run again.
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
               mcpStateChunk(docs),
             ],
             [
               runStartedChunk({ threadId: 'thread-1', runId: 'run-2' }),
               mcpStateChunk(docs),
               runFinishedChunk({ threadId: 'thread-1', runId: 'run-2' }),
+            ],
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-3' }),
+              textContentChunk({ messageId: 'msg-3', delta: 'No MCP' }),
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-3' }),
             ],
           ],
           [],
@@ -1812,7 +1819,32 @@ describe('ChatClient devtools bridge', () => {
       await client.sendMessage('second')
       expect(latestServers()).toEqual([docs])
 
+      await client.sendMessage('third')
+      expect(latestServers()).toEqual([])
+
       client.dispose()
+    })
+
+    it('stays silent after a newer client takes over the thread', async () => {
+      const older = createClient({
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              mcpStateChunk(docs),
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+            ],
+          ],
+          [],
+        ),
+      })
+      const newer = createClient()
+
+      await older.sendMessage('hi')
+      expect(latestServers()).toBeUndefined()
+
+      older.dispose()
+      newer.dispose()
     })
   })
 

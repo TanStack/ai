@@ -727,7 +727,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     this.deactivate()
   }
 
-  private prepareForEmit(): boolean {
+  protected prepareForEmit(): boolean {
     if (this.disposed || this.superseded) {
       return false
     }
@@ -915,7 +915,7 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   }> = []
   /** Last transported `skills:state` value, replayed when a panel opens. */
   private lastSkillsStateValue: unknown = null
-  /** MCP servers of the last run that had some, replayed when a panel opens. */
+  /** MCP servers of the last run, replayed when a panel opens. */
   private mcpServers: Array<MCPServerSnapshot> = []
   private mcpRunId: string | undefined
 
@@ -992,6 +992,13 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   observeChunk(chunk: StreamChunk): void {
     if (chunk.type === 'RUN_STARTED') {
       this.beginRun(chunk.runId, chunk.threadId)
+      // A handoff to the main agent starts the same run again. It keeps the
+      // servers of the subagents.
+      if (chunk.runId !== this.mcpRunId && this.mcpServers.length > 0) {
+        this.mcpServers = []
+        this.emitMcpSnapshot()
+      }
+      this.mcpRunId = chunk.runId
       return
     }
 
@@ -1032,18 +1039,14 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
 
   /**
    * Record a transported `mcp:state` value. The main agent and each subagent
-   * send their own servers, in any order. A new run starts a new list.
+   * send their own servers, in any order.
    */
   recordMcpState(rawValue: unknown): void {
     const servers = readMcpServers(rawValue)
-    // Not `currentRunId`: each RUN_FINISHED between two tool steps clears it.
-    const runId = this.lastRunEventContext?.runId
-    const others =
-      runId === this.mcpRunId
-        ? this.mcpServers.filter(({ agent }) => agent !== servers[0]?.agent)
-        : []
-    this.mcpRunId = runId
-    this.mcpServers = [...others, ...servers]
+    this.mcpServers = [
+      ...this.mcpServers.filter(({ agent }) => agent !== servers[0]?.agent),
+      ...servers,
+    ]
     this.emitMcpSnapshot()
   }
 
@@ -1162,6 +1165,7 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   }
 
   private emitMcpSnapshot(): void {
+    if (!this.prepareForEmit()) return
     const runContext = this.currentRunId ? { runId: this.currentRunId } : {}
     emitAIDevtoolsEvent('mcp:snapshot', {
       ...this.createEnvelope('mcp:snapshot', 'client-state', runContext),
