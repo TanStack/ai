@@ -140,57 +140,80 @@ describe('cancelRun request deadline', () => {
 })
 
 describe('ChatClient.stop() stopReason', () => {
-  it('marks the partial assistant message as aborted', async () => {
-    const sse = (chunk: object) => `data: ${JSON.stringify(chunk)}\n\n`
-    const fetchClient = vi.fn(
-      async (_: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-        const { threadId, runId } = JSON.parse(String(init?.body))
-        const body = new ReadableStream({
-          start(c) {
-            c.enqueue(
-              new TextEncoder().encode(
-                sse({ type: 'RUN_STARTED', threadId, runId }) +
-                  sse({
-                    type: 'TEXT_MESSAGE_START',
-                    messageId: 'a1',
-                    role: 'assistant',
-                  }) +
-                  sse({
-                    type: 'TEXT_MESSAGE_CONTENT',
-                    messageId: 'a1',
-                    delta: 'Partial answer',
-                  }),
-              ),
-            )
-            init?.signal?.addEventListener('abort', () =>
-              c.error(new DOMException('Aborted', 'AbortError')),
-            )
-          },
-        })
-        return new Response(body, {
-          headers: { 'Content-Type': 'text/event-stream' },
-        })
-      },
-    )
-    const client = new ChatClient({
-      threadId: 't1',
-      connection: fetchServerSentEvents('/api/chat', { fetchClient }),
-    })
-    void client.sendMessage('Question')
-    await vi.waitFor(() =>
-      expect(
-        client
-          .getSnapshot()
-          .messages.some((m) => m.role === 'assistant' && m.parts.length > 0),
-      ).toBe(true),
-    )
+  it.each(['none', 'activity', 'user'] as const)(
+    'marks only the partial assistant as aborted with trailing message: %s',
+    async (trailing) => {
+      const sse = (chunk: object) => `data: ${JSON.stringify(chunk)}\n\n`
+      const fetchClient = vi.fn(
+        async (_: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+          const { threadId, runId } = JSON.parse(String(init?.body))
+          const body = new ReadableStream({
+            start(c) {
+              c.enqueue(
+                new TextEncoder().encode(
+                  sse({ type: 'RUN_STARTED', threadId, runId }) +
+                    sse({
+                      type: 'TEXT_MESSAGE_START',
+                      messageId: 'a1',
+                      role: 'assistant',
+                    }) +
+                    sse({
+                      type: 'TEXT_MESSAGE_CONTENT',
+                      messageId: 'a1',
+                      delta: 'Partial answer',
+                    }),
+                ),
+              )
+              init?.signal?.addEventListener('abort', () =>
+                c.error(new DOMException('Aborted', 'AbortError')),
+              )
+            },
+          })
+          return new Response(body, {
+            headers: { 'Content-Type': 'text/event-stream' },
+          })
+        },
+      )
+      const client = new ChatClient({
+        threadId: 't1',
+        connection: fetchServerSentEvents('/api/chat', { fetchClient }),
+      })
+      void client.sendMessage('Question')
+      await vi.waitFor(() =>
+        expect(
+          client
+            .getSnapshot()
+            .messages.some((m) => m.role === 'assistant' && m.parts.length > 0),
+        ).toBe(true),
+      )
 
-    client.stop()
+      if (trailing === 'activity') {
+        await client.append({
+          id: 'activity-1',
+          role: 'activity',
+          parts: [
+            { type: 'activity', activityType: 'PLAN', content: { steps: [] } },
+          ],
+        })
+      } else if (trailing === 'user') {
+        await client.append({
+          id: 'user-2',
+          role: 'user',
+          parts: [{ type: 'text', content: 'Next question' }],
+        })
+      }
 
-    const last = client.getSnapshot().messages.at(-1)
-    expect(last?.role).toBe('assistant')
-    expect(last?.metadata).toMatchObject({
-      tanstack: { stopReason: 'aborted' },
-    })
-  })
+      const before = structuredClone(client.getMessages())
+      client.stop()
+
+      const [question, assistant, ...rest] = client.getMessages()
+      expect(question).toEqual(before[0])
+      expect(assistant).toMatchObject({
+        id: 'a1',
+        role: 'assistant',
+        metadata: { tanstack: { stopReason: 'aborted' } },
+      })
+      expect(rest).toEqual(before.slice(2))
+    },
+  )
 })

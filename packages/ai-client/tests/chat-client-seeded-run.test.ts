@@ -13,6 +13,7 @@ import type { UIMessage } from '../src/types'
 const user = createUIMessage('u1', 'Question')
 
 function seededClient(options: {
+  initialMessages?: Array<UIMessage>
   hydrate: () => Promise<ChatHydrationResult>
   cancelRun?: ResumableConnectConnectionAdapter['cancelRun']
 }) {
@@ -37,7 +38,7 @@ function seededClient(options: {
     threadId: 't1',
     persistence: true,
     history: { pageSize: 500 },
-    initialMessages: [user],
+    initialMessages: options.initialMessages ?? [user],
     initialResumeSnapshot: { resumeState: { threadId: 't1', runId: 'r1' } },
     connection,
   })
@@ -98,6 +99,45 @@ describe('ChatClient seeded in-flight run (persistence: true)', () => {
     expect(cancelRun).toHaveBeenCalledWith({ runId: 'r1', threadId: 't1' })
     expect(client.getIsLoading()).toBe(false)
     expect(client.getSnapshot()).toMatchObject({ runId: null })
+  })
+
+  it('marks the partial reply as aborted when stopped before attach()', () => {
+    const assistant = {
+      ...createUIMessage('a1', 'Partial answer', 'assistant'),
+      metadata: { tanstack: { run: { id: 'r1' } } },
+    }
+    const { client } = seededClient({
+      initialMessages: [user, assistant],
+      hydrate: () => new Promise(() => {}),
+    })
+
+    client.stop()
+
+    expect(client.getSnapshot().messages).toEqual([
+      user,
+      {
+        ...assistant,
+        metadata: { tanstack: { run: { id: 'r1' }, stopReason: 'aborted' } },
+      },
+    ])
+  })
+
+  it.each([
+    { run: { id: 'r1' }, finishReason: 'stop' },
+    { run: { id: 'other' } },
+  ])('preserves a reply with %j when stopped before attach()', (tanstack) => {
+    const assistant = {
+      ...createUIMessage('a1', 'Answer', 'assistant'),
+      metadata: { tanstack },
+    }
+    const { client } = seededClient({
+      initialMessages: [user, assistant],
+      hydrate: () => new Promise(() => {}),
+    })
+
+    client.stop()
+
+    expect(client.getSnapshot().messages).toEqual([user, assistant])
   })
 
   it('does not rejoin a seeded run after stop() then attach()', async () => {

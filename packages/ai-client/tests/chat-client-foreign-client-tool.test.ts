@@ -66,6 +66,49 @@ describe('client tools from a foreign AG-UI server', () => {
     expect(JSON.stringify(requests[1])).toContain('{\\"reply\\":\\"pong\\"}')
   })
 
+  it('preserves a completed model call without a finish reason when stopped', async () => {
+    let releaseTool!: () => void
+    const pendingTool = new Promise<void>((resolve) => {
+      releaseTool = resolve
+    })
+    const execute = vi.fn(async () => {
+      await pendingTool
+      return { reply: 'pong' }
+    })
+    const ping = toolDefinition({
+      name: 'ping',
+      description: 'Reply with pong',
+      inputSchema: z.object({}),
+    }).client(execute)
+    const { connection, requests } = foreignServer()
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      connection,
+      tools: [ping],
+    })
+
+    const sent = client.sendMessage('ping me')
+    try {
+      await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce())
+      const assistant = client.getMessages().find((m) => m.role === 'assistant')
+      expect(assistant).toBeDefined()
+      expect(assistant?.metadata).toMatchObject({
+        tanstack: { modelCallCompleted: true },
+      })
+      expect(assistant?.metadata?.tanstack).not.toHaveProperty('finishReason')
+
+      client.stop()
+
+      const stopped = client.getMessages().find((m) => m.id === assistant?.id)
+      expect(stopped).toEqual(assistant)
+      expect(stopped?.metadata?.tanstack).not.toHaveProperty('stopReason')
+    } finally {
+      releaseTool()
+      await sent
+    }
+    expect(requests).toHaveLength(1)
+  })
+
   it('runs the tool when the run ends with finishReason tool_calls', async () => {
     const execute = vi.fn(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5))

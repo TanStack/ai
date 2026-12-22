@@ -3797,6 +3797,10 @@ export class ChatClient<
     // This aborts the local request. A durable server run keeps going.
     this.continuationGeneration++
     const hadLocalStream = this.abortController !== null
+    const stoppedAssistantId = hadLocalStream
+      ? this.processor.getCurrentAssistantMessageId()
+      : null
+
     // `isLoading` without a stream is a seeded run that `attach()` has not
     // joined yet. It is still the run the user stops.
     const stoppedRunId =
@@ -3822,31 +3826,44 @@ export class ChatClient<
     this.pendingResumeItems = null
     this.activeInterruptSubmission = undefined
     this.interruptManager.reset()
+
+    const messages = this.processor.getMessages()
+    const lastIndex = messages.findLastIndex(
+      (message) =>
+        message.role === 'assistant' &&
+        (stoppedAssistantId !== null
+          ? message.id === stoppedAssistantId
+          : stoppedRunId !== null && messageRunIdOf(message) === stoppedRunId),
+    )
+
+    const last = messages[lastIndex]
+    const metadata = last && tanstackMetadata(last)
     if (hadLocalStream) {
       this.resetSessionGenerating()
-      // The stream is aborted, so the server's RUN_ERROR never arrives. Record
-      // the stop here, or a UI (and a reload from storage) cannot tell it apart
-      // from a finished run.
-      const messages = this.processor.getMessages()
-      const last = messages.at(-1)
-      const metadata = last && tanstackMetadata(last)
-      // A model call that has finished can still have a pending client tool.
-      // Keep that completed call in the history for replay.
-      if (
-        last?.role === 'assistant' &&
-        !metadata?.stopReason &&
-        !metadata?.finishReason
-      ) {
-        this.processor.setMessages([
-          ...messages.slice(0, -1),
-          {
-            ...last,
-            metadata: mergeMetadata(last.metadata, {
-              tanstack: { stopReason: 'aborted' },
-            }),
-          },
-        ])
-      }
+    }
+    // Record the stop even when a seeded run has no local stream.
+    // Preserve completed model calls and unrelated run history.
+
+    const lastRunId = last && messageRunIdOf(last)
+    if (
+      last?.role === 'assistant' &&
+      stoppedRunId &&
+      (lastRunId === stoppedRunId ||
+        (hadLocalStream && lastRunId === undefined)) &&
+      !metadata?.stopReason &&
+      !metadata?.finishReason &&
+      !metadata?.modelCallCompleted
+    ) {
+      this.processor.setMessages([
+        ...messages.slice(0, lastIndex),
+        {
+          ...last,
+          metadata: mergeMetadata(last.metadata, {
+            tanstack: { stopReason: 'aborted' },
+          }),
+        },
+        ...messages.slice(lastIndex + 1),
+      ])
     }
     // Settle queued approval rollbacks even when a rejoin never drains.
     void this.drainPostStreamActions()

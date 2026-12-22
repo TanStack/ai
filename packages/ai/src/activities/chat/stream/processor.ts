@@ -2857,6 +2857,7 @@ export class StreamProcessor {
       this.mergeMessageMetadata(
         messageId,
         withTanstackMetadata(chunk, {
+          modelCallCompleted: true,
           ...(model !== undefined ? { model } : {}),
           ...(responseId !== undefined ? { responseId } : {}),
         }).metadata,
