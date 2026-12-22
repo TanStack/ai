@@ -993,8 +993,9 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     if (chunk.type === 'RUN_STARTED') {
       this.beginRun(chunk.runId, chunk.threadId)
       // A handoff to the main agent starts the same run again. It keeps the
-      // servers of the subagents.
-      if (chunk.runId !== this.mcpRunId && this.mcpServers.length > 0) {
+      // servers of the subagents. A new run also sends an empty list, because
+      // the tab can still show the servers of an older client on this thread.
+      if (chunk.runId !== this.mcpRunId) {
         this.mcpServers = []
         this.emitMcpSnapshot()
       }

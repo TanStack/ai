@@ -1761,11 +1761,9 @@ describe('ChatClient devtools bridge', () => {
       })
 
       await client.sendMessage('hi')
-      expect(eventClientMock.emitted('mcp:snapshot')).toEqual([
-        [
-          'mcp:snapshot',
-          expect.objectContaining({ hookId: 'thread-1', servers: [docs] }),
-        ],
+      expect(eventClientMock.emitted('mcp:snapshot').at(-1)).toEqual([
+        'mcp:snapshot',
+        expect.objectContaining({ hookId: 'thread-1', servers: [docs] }),
       ])
       expect(onCustomEvent).not.toHaveBeenCalled()
 
@@ -1825,7 +1823,7 @@ describe('ChatClient devtools bridge', () => {
       client.dispose()
     })
 
-    it('stays silent after a newer client takes over the thread', async () => {
+    it('leaves the list to a newer client on the same thread', async () => {
       const older = createClient({
         connection: createRunTrackingAdapter(
           [
@@ -1838,10 +1836,24 @@ describe('ChatClient devtools bridge', () => {
           [],
         ),
       })
-      const newer = createClient()
+      const newer = createClient({
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-2' }),
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-2' }),
+            ],
+          ],
+          [],
+        ),
+      })
 
       await older.sendMessage('hi')
       expect(latestServers()).toBeUndefined()
+
+      // The tab can still show the servers of the older client.
+      await newer.sendMessage('hi')
+      expect(latestServers()).toEqual([])
 
       older.dispose()
       newer.dispose()
