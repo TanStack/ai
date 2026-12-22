@@ -845,9 +845,9 @@ describe.each(['text', 'structured output'])(
 
       const { chunks, states } = await run({ clients: [pool], maxTools: 2 })
 
-      const start = chunks.findIndex((chunk) => chunk.type === 'RUN_STARTED')
+      const index = chunks.findIndex((chunk) => chunk === states[0])
       expect(states).toHaveLength(1)
-      expect(chunks[start + 1]).toBe(states[0])
+      expect(chunks[index - 1]?.type).toBe('RUN_STARTED')
       expect(states[0]).toMatchObject({
         value: {
           servers: [
@@ -890,7 +890,12 @@ describe.each(['text', 'structured output'])(
 
     it('shows why a skipped server failed', async () => {
       const { chunks, error, states } = await run({
-        clients: [fakeSource(['search']), deadSource],
+        clients: [
+          fakeSource(['search']),
+          deadSource,
+          // Not every client rejects with an `Error`.
+          { ...deadSource, tools: () => Promise.reject({ message: 'busy' }) },
+        ],
         onDiscoveryError: () => {},
       })
 
@@ -898,7 +903,13 @@ describe.each(['text', 'structured output'])(
       expect(chunks.at(-1)?.type).toBe('RUN_FINISHED')
       expect(states).toHaveLength(1)
       expect(states[0]).toMatchObject({
-        value: { servers: [{ tools: [{ name: 'search' }] }, deadServer] },
+        value: {
+          servers: [
+            { tools: [{ name: 'search' }] },
+            deadServer,
+            { ...deadServer, error: 'busy' },
+          ],
+        },
       })
     })
 

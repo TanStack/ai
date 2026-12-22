@@ -1,3 +1,4 @@
+import { toRunErrorPayload } from '../../error-payload'
 import type {
   MCPServerSnapshot,
   MCPToolSnapshot,
@@ -35,7 +36,7 @@ function errorText(error: unknown): string {
     parts.push(current.message || String(code ?? current.name))
     current = current.cause
   }
-  return parts.join(': ') || String(error)
+  return parts.join(': ') || toRunErrorPayload(error).message
 }
 
 function mcpMetadata(tool: AnyServerTool) {
