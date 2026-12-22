@@ -421,8 +421,7 @@ async function localRestoreScenario() {
     await restoreSandboxCheckpoint({ handle: target, ...stores })
     return await target.process.exec('./run.sh')
   } finally {
-    await source.destroy()
-    await target.destroy()
+    await Promise.all([source.destroy(), target.destroy()])
   }
 }
 
