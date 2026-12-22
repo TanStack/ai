@@ -99,8 +99,15 @@ test('MCP tab ignores the runs of other browser tabs', async ({
   const received = page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        window.addEventListener('tanstack-ai-devtools:mcp:snapshot', () =>
-          resolve(),
+        window.addEventListener(
+          'tanstack-ai-devtools:mcp:snapshot',
+          (event) => {
+            const { payload } = (
+              event as CustomEvent<{ payload: { servers: Array<unknown> } }>
+            ).detail
+            // A run sends an empty list before its servers.
+            if (payload.servers.length > 0) resolve()
+          },
         )
       }),
   )
