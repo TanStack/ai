@@ -11,6 +11,7 @@ import {
   abortReasonMessage,
   createActivityAbortControls,
   raceWithAbort,
+  toAbortError,
 } from '../../utilities/activity-abort'
 import {
   createGenerationContext,
@@ -265,6 +266,9 @@ export async function embed<
   })
 
   try {
+    if (abortControls.signal?.aborted) {
+      throw toAbortError(abortControls.signal.reason)
+    }
     const result = await raceWithAbort(
       adapter.createEmbeddings({
         model,
