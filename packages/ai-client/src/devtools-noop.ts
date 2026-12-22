@@ -90,6 +90,7 @@ export class NoOpChatDevtoolsBridge {
   recordCompactionEvent(_eventType: string, _value: unknown): void {}
   recordCompactionState(_value: unknown): void {}
   recordSkillsState(_value: unknown): void {}
+  recordMcpState(_value: unknown): void {}
   beginRun(_runId: string, _threadId: string): void {}
   getCurrentRunEventContext(): ChatClientRunEventContext | undefined {
     return undefined

@@ -1,11 +1,18 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { chat } from '../src/activities/chat/index'
+import { defineAgent } from '../src/activities/chat/agents/define-agent'
 import { MCPDuplicateToolNameError } from '../src/activities/chat/mcp/manager'
 import { clientTool, collectChunks, createMockAdapter, ev } from './test-utils'
 import type { StreamChunk } from '../src/types'
-import type { MCPToolSource } from '../src/activities/chat/mcp/types'
-import type { ServerTool } from '../src/activities/chat/tools/tool-definition'
+import type {
+  ChatMCPOptions,
+  MCPToolSource,
+} from '../src/activities/chat/mcp/types'
+import type {
+  AnyServerTool,
+  ServerTool,
+} from '../src/activities/chat/tools/tool-definition'
 
 // ============================================================================
 // Fake MCP source factory
@@ -703,5 +710,270 @@ describe('chat({ mcp }) abort during discovery', () => {
     }).catch(() => undefined)
 
     expect(onAbort).toHaveBeenCalledOnce()
+  })
+})
+
+// ============================================================================
+// The MCP tab of the devtools reads the `mcp:state` chunk. It goes out only in
+// development: it has server names, tool lists, and error messages.
+// ============================================================================
+
+describe.each(['text', 'structured output'])(
+  'chat({ mcp }) devtools state on the %s stream',
+  (path) => {
+    beforeEach(() => {
+      vi.stubEnv('NODE_ENV', 'development')
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    /** Runs one chat and keeps the chunks that arrive before a throw. */
+    async function run(mcp: ChatMCPOptions) {
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('{"ok":true}'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+        structuredOutput: async () => ({
+          data: { ok: true },
+          rawText: '{"ok":true}',
+        }),
+      })
+      const base = {
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user' as const, content: 'hi' }],
+        mcp,
+      }
+      const stream = (
+        path === 'text'
+          ? chat(base)
+          : chat({
+              ...base,
+              outputSchema: z.object({ ok: z.boolean() }),
+              stream: true,
+            })
+      ) as AsyncIterable<StreamChunk>
+
+      const chunks: Array<StreamChunk> = []
+      let error: unknown
+      try {
+        for await (const chunk of stream) chunks.push(chunk)
+      } catch (thrown) {
+        error = thrown
+      }
+      const states = chunks.filter(
+        (chunk) => chunk.type === 'CUSTOM' && chunk.name === 'mcp:state',
+      )
+      return { chunks, error, states }
+    }
+
+    const deadSource: MCPToolSource = {
+      serverInfo: { name: 'docs-server', version: '0.3.1' },
+      getInfo: () => ({ prefix: 'docs' }),
+      // What Node throws when nothing listens on a localhost port.
+      tools: () =>
+        Promise.reject(
+          new TypeError('fetch failed', {
+            cause: Object.assign(new AggregateError([]), {
+              code: 'ECONNREFUSED',
+            }),
+          }),
+        ),
+      close: async () => {},
+    }
+    const deadServer = {
+      prefix: 'docs',
+      name: 'docs-server',
+      version: '0.3.1',
+      tools: [],
+      error: 'fetch failed: ECONNREFUSED',
+    }
+
+    it('sends the servers and their tools once, as the second chunk', async () => {
+      const mcpTool = (
+        name: string,
+        serverId: string,
+        options?: { needsApproval?: boolean; annotations?: object },
+      ): AnyServerTool => {
+        const { annotations, ...tool } = options ?? {}
+        return {
+          __toolSide: 'server',
+          name,
+          description: `About ${name}`,
+          metadata: { mcp: { serverId, annotations } },
+          ...tool,
+        }
+      }
+      const pool: MCPToolSource = {
+        clients: {
+          shop: {
+            serverInfo: { name: 'guitar-shop', version: '1.2.0' },
+            // The real client also returns the transport here.
+            getInfo: () => ({
+              prefix: 'shop',
+              transport: { headers: { Authorization: 'Bearer secret' } },
+            }),
+          },
+          // The prefix wins over the pool key.
+          docs: { getInfo: () => ({ prefix: 'kb' }) },
+          empty: { getInfo: () => ({ prefix: 'empty' }) },
+        },
+        tools: async () => [
+          mcpTool('shop_search', 'shop', {
+            annotations: { readOnlyHint: true },
+          }),
+          mcpTool('shop_buy', 'shop', {
+            annotations: { destructiveHint: true },
+            needsApproval: true,
+          }),
+          mcpTool('kb_lookup', 'kb'),
+        ],
+        close: async () => {},
+      }
+
+      const { chunks, states } = await run({ clients: [pool], maxTools: 2 })
+
+      expect(states).toHaveLength(1)
+      expect(chunks[1]).toBe(states[0])
+      expect(states[0]).toMatchObject({
+        value: {
+          servers: [
+            {
+              prefix: 'shop',
+              name: 'guitar-shop',
+              version: '1.2.0',
+              tools: [
+                {
+                  name: 'shop_search',
+                  description: 'About shop_search',
+                  readOnly: true,
+                },
+                {
+                  name: 'shop_buy',
+                  description: 'About shop_buy',
+                  destructive: true,
+                  needsApproval: true,
+                },
+              ],
+            },
+            {
+              prefix: 'kb',
+              // `maxTools: 2` moved this one behind tool discovery.
+              tools: [
+                {
+                  name: 'kb_lookup',
+                  description: 'About kb_lookup',
+                  lazy: true,
+                },
+              ],
+            },
+            { prefix: 'empty', tools: [] },
+          ],
+        },
+      })
+      expect(JSON.stringify(chunks)).not.toContain('secret')
+    })
+
+    it('shows why a skipped server failed', async () => {
+      const { chunks, error, states } = await run({
+        clients: [fakeSource(['search']), deadSource],
+        onDiscoveryError: () => {},
+      })
+
+      expect(error).toBeUndefined()
+      expect(chunks.at(-1)?.type).toBe('RUN_FINISHED')
+      expect(states).toHaveLength(1)
+      expect(states[0]).toMatchObject({
+        value: { servers: [{ tools: [{ name: 'search' }] }, deadServer] },
+      })
+    })
+
+    it('shows the servers of a run that a failed server stops', async () => {
+      const { chunks, error, states } = await run({
+        clients: [fakeSource(['search']), deadSource],
+      })
+
+      expect(error).toMatchObject({ message: 'fetch failed' })
+      expect(chunks.map((chunk) => chunk.type)).toEqual([
+        'RUN_STARTED',
+        'CUSTOM',
+      ])
+      expect(states[0]).toMatchObject({
+        value: { servers: [{ tools: [{ name: 'search' }] }, deadServer] },
+      })
+    })
+
+    it.each(['production', 'test', undefined])(
+      'sends nothing when NODE_ENV is %s',
+      async (env) => {
+        vi.stubEnv('NODE_ENV', env)
+
+        const healthy = await run({ clients: [fakeSource(['search'])] })
+        expect(healthy.states).toEqual([])
+        expect(healthy.error).toBeUndefined()
+
+        const failed = await run({ clients: [deadSource] })
+        expect(failed.chunks).toEqual([])
+        expect(failed.error).toMatchObject({ message: 'fetch failed' })
+      },
+    )
+  },
+)
+
+describe('chat({ mcp }) devtools state in a subagent', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('names the agent that uses the server', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.textStart(),
+          ev.textContent('Paris'),
+          ev.textEnd(),
+          ev.runFinished('stop'),
+        ],
+      ],
+    })
+    const researcher = defineAgent({
+      name: 'researcher',
+      description: 'Looks up facts',
+      run: (ctx) =>
+        chat({
+          adapter,
+          messages: ctx.messages,
+          mcp: { clients: [fakeSource(['search'])] },
+          ...ctx.forward,
+        }),
+    })
+
+    const chunks = await collectChunks(
+      chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        subagents: { agents: [researcher], router: () => 'researcher' },
+      }) as AsyncIterable<StreamChunk>,
+    )
+
+    expect(
+      chunks.find(
+        (chunk) => chunk.type === 'CUSTOM' && chunk.name === 'mcp:state',
+      ),
+    ).toMatchObject({
+      value: {
+        servers: [{ agent: 'researcher', tools: [{ name: 'search' }] }],
+      },
+    })
   })
 })

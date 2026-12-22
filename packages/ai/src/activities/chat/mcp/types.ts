@@ -50,6 +50,13 @@ export type MCPRequestMeta = (
   | undefined
   | Promise<Record<string, unknown> | undefined>
 
+/** What the devtools show about one MCP client. */
+export interface MCPClientIdentity {
+  /** The name and version from the server's handshake. */
+  readonly serverInfo?: { name: string; version: string }
+  getInfo?: () => { prefix?: string | undefined }
+}
+
 /**
  * Minimal structural shape that `chat({ mcp })` needs from an MCP client.
  *
@@ -57,7 +64,9 @@ export type MCPRequestMeta = (
  * shape — the core `@tanstack/ai` package does NOT import `@tanstack/ai-mcp`
  * (ai-mcp depends on ai, not the reverse).
  */
-export interface MCPToolSource {
+export interface MCPToolSource extends MCPClientIdentity {
+  /** The clients of a pool, by config key. Absent on a single client. */
+  readonly clients?: Readonly<Record<string, MCPClientIdentity>>
   // Keep the options shape in sync with ai-mcp's `ToolsOptions` — extra
   // optional fields added there still match structurally, but chat() only
   // forwards what is declared here.

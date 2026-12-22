@@ -1380,6 +1380,38 @@ export interface SkillsSnapshotEvent extends BaseEventContext {
   activated: Array<string>
 }
 
+/** One tool of an {@link MCPServerSnapshot}. */
+export interface MCPToolSnapshot {
+  /** The name the model sees, with the client prefix. */
+  name: string
+  description?: string
+  /** Hints from the server. A missing hint means that the server sent none. */
+  readOnly?: boolean
+  destructive?: boolean
+  /** The model must discover this tool before it can call it. */
+  lazy?: boolean
+  needsApproval?: boolean
+}
+
+/** One MCP server of a `chat({ mcp })` run. */
+export interface MCPServerSnapshot {
+  /** The client prefix. Absent when the client has none. */
+  prefix?: string
+  /** Name and version from the server's handshake. */
+  name?: string
+  version?: string
+  /** The subagent that uses this server. Absent for the root run. */
+  agent?: string
+  tools: Array<MCPToolSnapshot>
+  /** Why tool discovery failed. The model gets no tools from this server. */
+  error?: string
+}
+
+/** Emitted when `chat({ mcp })` sends its servers over the chat stream. */
+export interface MCPSnapshotEvent extends BaseEventContext {
+  servers: Array<MCPServerSnapshot>
+}
+
 // ===========================
 // Client Events
 // ===========================
@@ -1661,6 +1693,9 @@ export interface AIDevtoolsEventMap {
   'memory:error': MemoryErrorEvent
   'memory:snapshot': MemorySnapshotEvent
   'skills:snapshot': SkillsSnapshotEvent
+
+  // MCP events
+  'mcp:snapshot': MCPSnapshotEvent
 }
 
 class AiEventClient extends EventClient<AIDevtoolsEventMap> {
