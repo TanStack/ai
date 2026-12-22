@@ -1,6 +1,7 @@
 export { HookDashboard } from './HookDashboard'
 export { HookDetails } from './HookDetails'
 export { GenerationPanel, GenerationPreview } from './GenerationPanel'
+export { McpPanel } from './McpPanel'
 export { MemoryPanel } from './MemoryPanel'
 export { CompactionPanel } from './CompactionPanel'
 export { SkillsPanel } from './SkillsPanel'

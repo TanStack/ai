@@ -24,6 +24,7 @@ import { Route as ChatClientWatcherStatusRouteImport } from './routes/chat-clien
 import { Route as ClientMountHydrateRouteImport } from './routes/client-mount-hydrate'
 import { Route as DevtoolsChatRouteImport } from './routes/devtools-chat'
 import { Route as DevtoolsGenerationHooksRouteImport } from './routes/devtools-generation-hooks'
+import { Route as DevtoolsMcpRouteImport } from './routes/devtools-mcp'
 import { Route as DevtoolsMemoryRouteImport } from './routes/devtools-memory'
 import { Route as DevtoolsRouteARouteImport } from './routes/devtools-route-a'
 import { Route as DevtoolsRouteBRouteImport } from './routes/devtools-route-b'
@@ -115,6 +116,7 @@ import { Route as ApiContextOverflowRouteImport } from './routes/api.context-ove
 import { Route as ApiCopilotWireRouteImport } from './routes/api.copilot-wire'
 import { Route as ApiCrossModelReplayWireRouteImport } from './routes/api.cross-model-replay-wire'
 import { Route as ApiCustomOutputSchemaToolRouteImport } from './routes/api.custom-output-schema-tool'
+import { Route as ApiDevtoolsMcpRouteImport } from './routes/api.devtools-mcp'
 import { Route as ApiDevtoolsMemoryRouteImport } from './routes/api.devtools-memory'
 import { Route as ApiDurableDeliveryRouteImport } from './routes/api.durable-delivery'
 import { Route as ApiDurableDeliveryCancelRouteImport } from './routes/api.durable-delivery-cancel'
@@ -368,6 +370,11 @@ const DevtoolsChatRoute = DevtoolsChatRouteImport.update({
 const DevtoolsGenerationHooksRoute = DevtoolsGenerationHooksRouteImport.update({
   id: '/devtools-generation-hooks',
   path: '/devtools-generation-hooks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevtoolsMcpRoute = DevtoolsMcpRouteImport.update({
+  id: '/devtools-mcp',
+  path: '/devtools-mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevtoolsMemoryRoute = DevtoolsMemoryRouteImport.update({
@@ -852,6 +859,11 @@ const ApiCustomOutputSchemaToolRoute =
     path: '/api/custom-output-schema-tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiDevtoolsMcpRoute = ApiDevtoolsMcpRouteImport.update({
+  id: '/api/devtools-mcp',
+  path: '/api/devtools-mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDevtoolsMemoryRoute = ApiDevtoolsMemoryRouteImport.update({
   id: '/api/devtools-memory',
   path: '/api/devtools-memory',
@@ -1810,6 +1822,7 @@ export interface FileRoutesByFullPath {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -1900,6 +1913,7 @@ export interface FileRoutesByFullPath {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2095,6 +2109,7 @@ export interface FileRoutesByTo {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2185,6 +2200,7 @@ export interface FileRoutesByTo {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2381,6 +2397,7 @@ export interface FileRoutesById {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2471,6 +2488,7 @@ export interface FileRoutesById {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2668,6 +2686,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -2758,6 +2777,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -2953,6 +2973,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3043,6 +3064,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3238,6 +3260,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3328,6 +3351,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3524,6 +3548,7 @@ export interface RootRouteChildren {
   ClientMountHydrateRoute: typeof ClientMountHydrateRoute
   DevtoolsChatRoute: typeof DevtoolsChatRoute
   DevtoolsGenerationHooksRoute: typeof DevtoolsGenerationHooksRoute
+  DevtoolsMcpRoute: typeof DevtoolsMcpRoute
   DevtoolsMemoryRoute: typeof DevtoolsMemoryRoute
   DevtoolsRouteARoute: typeof DevtoolsRouteARoute
   DevtoolsRouteBRoute: typeof DevtoolsRouteBRoute
@@ -3614,6 +3639,7 @@ export interface RootRouteChildren {
   ApiCopilotWireRoute: typeof ApiCopilotWireRoute
   ApiCrossModelReplayWireRoute: typeof ApiCrossModelReplayWireRoute
   ApiCustomOutputSchemaToolRoute: typeof ApiCustomOutputSchemaToolRoute
+  ApiDevtoolsMcpRoute: typeof ApiDevtoolsMcpRoute
   ApiDevtoolsMemoryRoute: typeof ApiDevtoolsMemoryRoute
   ApiDurableDeliveryRoute: typeof ApiDurableDeliveryRoute
   ApiDurableDeliveryCancelRoute: typeof ApiDurableDeliveryCancelRoute
@@ -3894,6 +3920,13 @@ declare module '@tanstack/react-router' {
       path: '/devtools-generation-hooks'
       fullPath: '/devtools-generation-hooks'
       preLoaderRoute: typeof DevtoolsGenerationHooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/devtools-mcp': {
+      id: '/devtools-mcp'
+      path: '/devtools-mcp'
+      fullPath: '/devtools-mcp'
+      preLoaderRoute: typeof DevtoolsMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/devtools-memory': {
@@ -4531,6 +4564,13 @@ declare module '@tanstack/react-router' {
       path: '/api/custom-output-schema-tool'
       fullPath: '/api/custom-output-schema-tool'
       preLoaderRoute: typeof ApiCustomOutputSchemaToolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/devtools-mcp': {
+      id: '/api/devtools-mcp'
+      path: '/api/devtools-mcp'
+      fullPath: '/api/devtools-mcp'
+      preLoaderRoute: typeof ApiDevtoolsMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/devtools-memory': {
@@ -5849,6 +5889,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientMountHydrateRoute: ClientMountHydrateRoute,
   DevtoolsChatRoute: DevtoolsChatRoute,
   DevtoolsGenerationHooksRoute: DevtoolsGenerationHooksRoute,
+  DevtoolsMcpRoute: DevtoolsMcpRoute,
   DevtoolsMemoryRoute: DevtoolsMemoryRoute,
   DevtoolsRouteARoute: DevtoolsRouteARoute,
   DevtoolsRouteBRoute: DevtoolsRouteBRoute,
@@ -5947,6 +5988,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCopilotWireRoute: ApiCopilotWireRoute,
   ApiCrossModelReplayWireRoute: ApiCrossModelReplayWireRoute,
   ApiCustomOutputSchemaToolRoute: ApiCustomOutputSchemaToolRoute,
+  ApiDevtoolsMcpRoute: ApiDevtoolsMcpRoute,
   ApiDevtoolsMemoryRoute: ApiDevtoolsMemoryRoute,
   ApiDurableDeliveryRoute: ApiDurableDeliveryRoute,
   ApiDurableDeliveryCancelRoute: ApiDurableDeliveryCancelRoute,
