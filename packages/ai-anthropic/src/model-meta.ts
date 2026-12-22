@@ -786,6 +786,7 @@ const CLAUDE_OPUS_5_6 = {
     input: ['text', 'image', 'document'],
     tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
     AnthropicContainerOptions &
@@ -806,6 +807,7 @@ const CLAUDE_SONNET_5_6 = {
     input: ['text', 'image', 'document'],
     tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
     AnthropicContainerOptions &
@@ -1391,6 +1393,8 @@ const ANTHROPIC_REASONING = {
   [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.reasoning,
   [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.reasoning,
   [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.reasoning,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.reasoning,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.reasoning,
 }
 
 /**

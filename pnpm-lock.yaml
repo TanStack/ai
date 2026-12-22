@@ -1692,8 +1692,8 @@ importers:
         specifier: ^0.135.0
         version: 0.135.0(zod@4.2.1)
       '@elevenlabs/elevenlabs-js':
-        specifier: ^2.68.0
-        version: 2.68.0
+        specifier: ^2.85.0
+        version: 2.85.0
       '@mcp-ui/client':
         specifier: ^7.1.1
         version: 7.1.1(@cfworker/json-schema@4.1.1)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -3228,8 +3228,8 @@ importers:
         specifier: ^1.25.0
         version: 1.25.0(@types/dom-mediacapture-record@1.0.22)
       '@elevenlabs/elevenlabs-js':
-        specifier: ^2.68.0
-        version: 2.68.0
+        specifier: ^2.85.0
+        version: 2.85.0
       '@tanstack/ai-utils':
         specifier: workspace:^
         version: link:../ai-utils
@@ -6733,8 +6733,8 @@ packages:
   '@elevenlabs/client@1.25.0':
     resolution: {integrity: sha512-vBUCW7JNm0LXlReO1GQEuZSSg+AFwJ0EBvtVKfayPO2DpKh68Wq6WM6d27bMDrWkBf43C/Ifs9ZMBm6qaSj0Jg==}
 
-  '@elevenlabs/elevenlabs-js@2.68.0':
-    resolution: {integrity: sha512-X4woj/NPL5qLeuudubZERiA1xEnl8lLerqWOi3LMGDCwWJN+dLERTIQIowPhxeJ+gQcKPNxzG/SIeF9Uz5lPIQ==}
+  '@elevenlabs/elevenlabs-js@2.85.0':
+    resolution: {integrity: sha512-Inlk+07nNcZ6eXo8NhnVRmiUtwcdI9xhFJfyB4a1K4oD7obuTVloLO4JY5K1HurBeh+B7Ncf/gw9Bp0LMw7Z4w==}
     engines: {node: '>=18.0.0'}
 
   '@elevenlabs/types@0.23.0':
@@ -23736,7 +23736,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/dom-mediacapture-record'
 
-  '@elevenlabs/elevenlabs-js@2.68.0':
+  '@elevenlabs/elevenlabs-js@2.85.0':
     dependencies:
       command-exists: 1.2.9
       node-fetch: 2.7.0
