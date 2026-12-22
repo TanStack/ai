@@ -10,9 +10,8 @@ type JournalEntry = {
 }
 
 test.describe('openrouter — json_object structured output', () => {
-  test.beforeEach(async ({ request, aimockPort }) => {
-    await request.delete(`http://127.0.0.1:${aimockPort}/v1/_requests`)
-  })
+  // No journal reset here: parallel tests share the journal, so each test
+  // filters it by `testId`.
 
   test('preserves json_object through the SDK wire path (#1005)', async ({
     request,
