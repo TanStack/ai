@@ -397,7 +397,8 @@ export abstract class SessionTurn<
     let at = 0
     if (this.interrupted !== undefined) {
       at = this.queue.findIndex((turn) => turn.resume !== undefined)
-      if (at < 0) return
+      // A thread that waits for a human is idle once nothing else is queued.
+      if (at < 0) return this.checkIdle()
     }
     const [next] = this.queue.splice(at, 1)
     if (!next) return this.checkIdle()

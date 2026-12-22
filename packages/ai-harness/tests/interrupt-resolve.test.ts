@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { EventType, toolDefinition } from '@tanstack/ai'
+import { EventType, defineInterrupt, toolDefinition } from '@tanstack/ai'
 import { memoryLogStore, memoryPersistence } from '@tanstack/ai-persistence'
 import { createHarnessHost, defineHarness, definePlugin } from '../src'
 import {
@@ -12,7 +12,7 @@ import {
   toolCall,
   turnInterrupts,
 } from './helpers'
-import type { StreamChunk } from '@tanstack/ai'
+import type { AnyChatMiddleware, StreamChunk } from '@tanstack/ai'
 import type { Reply } from './helpers'
 
 // Coverage runs in CI are slow, so polled checks wait up to 5 s.
@@ -20,6 +20,12 @@ const waitFor = <T>(
   check: () => T | Promise<T>,
   options?: { timeout?: number; interval?: number },
 ) => vi.waitFor(check, { timeout: 5_000, ...options })
+
+/** An app interrupt that asks a person to review. */
+const review = defineInterrupt({
+  id: 'test/review',
+  responseSchema: z.object({ ok: z.boolean() }),
+})
 
 /** A client tool: the harness has no implementation, the client sends the result. */
 const openScreen = toolDefinition({
@@ -261,6 +267,11 @@ describe('resolve', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(calls).toHaveLength(1)
     expect(session.snapshot().status).toBe('requires_action')
+    // A message sent after the stop is refused, as with nothing queued.
+    expect(await session.send('And then?').receipt).toMatchObject({
+      status: 'rejected',
+      reason: 'pending_interrupts',
+    })
 
     const interruptId = turnInterrupts(session.snapshot())[0]?.id ?? ''
     await session.resolve({
@@ -272,6 +283,99 @@ describe('resolve', () => {
     })
     expect(execute).toHaveBeenCalledTimes(1)
     expect(messageTexts(calls[2]).at(-1)).toBe('Thanks.')
+    await host.close()
+  })
+
+  it('runs a message queued behind a turn that stops for an interrupt after the interrupt expires', async () => {
+    let isAsked = false
+    const asker: AnyChatMiddleware = {
+      name: 'test/review',
+      onInterruptBoundary: (run) => {
+        if (run.phase !== 'beforeTools' || isAsked) return undefined
+        isAsked = true
+        return {
+          interrupts: [
+            review.interrupt({
+              key: 'review-1',
+              reason: 'review',
+              message: 'Review the plan.',
+              expiresAt: new Date(Date.now() + 300).toISOString(),
+            }),
+          ],
+        }
+      },
+    }
+    const remove = toolDefinition({
+      name: 'remove',
+      description: 'Remove a file',
+      inputSchema: z.object({ path: z.string() }),
+    }).server(() => Promise.resolve({ removed: true }))
+    const held = gate()
+    const { adapter, calls } = mockAdapter([
+      () =>
+        (async function* () {
+          await held.opened
+          yield* toolCall('remove', { path: 'a' })
+        })(),
+      () => text('You are welcome.'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/queued-at-expiry',
+        adapter,
+        tools: [remove],
+        interrupts: [review],
+        middleware: [asker],
+      }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('Clean up.')
+    await waitFor(() => expect(calls).toHaveLength(1))
+    const queued = session.send('Thanks.', { inputId: 'queued' })
+    await queued.receipt
+    held.open()
+    expect((await turn).interrupts).toHaveLength(1)
+
+    // The interrupt expires unanswered: the queued message runs.
+    expect(await queued).toEqual({ text: 'You are welcome.', media: [] })
+    expect(messageTexts(calls[1]).at(-1)).toBe('Thanks.')
+    await host.close()
+  })
+
+  it('goes idle when a turn stops for an approval with nothing queued', async () => {
+    const deploy = toolDefinition({
+      name: 'deploy',
+      description: 'Deploy. Needs approval.',
+      needsApproval: true,
+      inputSchema: z.object({ env: z.string() }),
+    }).server(async () => ({ ok: true }))
+    const held = gate()
+    const { adapter, calls } = mockAdapter([
+      () =>
+        (async function* () {
+          await held.opened
+          yield* toolCall('deploy', { env: 'prod' })
+        })(),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/idle-at-approval',
+        adapter,
+        tools: [deploy],
+      }),
+      { threadId: 't1' },
+    )
+
+    const turn = session.send('Deploy.')
+    await waitFor(() => expect(calls).toHaveLength(1))
+    // Asked while the turn runs, so it waits for the turn's end.
+    const idle = session.whenIdle({ signal: AbortSignal.timeout(2_000) })
+    held.open()
+    expect((await turn).interrupts).toHaveLength(1)
+    await expect(idle).resolves.toBeUndefined()
     await host.close()
   })
 

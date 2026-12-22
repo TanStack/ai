@@ -1109,7 +1109,9 @@ export abstract class SessionRequests<
   // in its transcript. chat() repairs them at the next turn.
   protected async expireInterrupted(): Promise<void> {
     const stopped = this.interrupted
-    if (!stopped || this.activeTurn || this.queue.length > 0) return
+    // A prompt queued behind the turn that stopped waits for the answer, so
+    // only a running turn or a queued resume holds the expiry back.
+    if (!stopped || this.activeTurn || this.resumeQueued()) return
     const now = Date.now()
     const isDue = (at: number | undefined) => at !== undefined && at <= now
     const { interrupts } = stopped
@@ -1123,7 +1125,9 @@ export abstract class SessionRequests<
       await this.consumeResume(resume)
       this.interrupted = undefined
       await this.saveInterrupted(undefined)
-      this.checkIdle()
+      // The prompts that waited behind the interrupts run now. With none,
+      // drain() tells the idle listeners.
+      this.drain()
       return
     }
     const user = stopped.user
