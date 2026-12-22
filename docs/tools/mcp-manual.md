@@ -86,7 +86,7 @@ The `search` tool now has the argument type `{ query: string }`, and Zod checks 
 
 A server can send instructions that tell the model how to use its tools. Put them in the system prompt, so the model reads them before it calls a tool.
 
-Read them from `mcp.instructions` after connect. The value is `undefined` when the server sends none.
+Read them from `mcp.instructions` after connect. The value is `undefined` when the server sends none. The name and version of the server are in `mcp.serverInfo`.
 
 ```ts
 import { chat } from '@tanstack/ai'
