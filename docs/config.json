@@ -433,7 +433,7 @@
           "label": "Client Tools",
           "to": "tools/client-tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "WebMCP Tools",
@@ -487,13 +487,13 @@
           "label": "Middleware",
           "to": "advanced/middleware",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Built-in Middleware",
@@ -614,7 +614,8 @@
         {
           "label": "Artifacts",
           "to": "generative-ui/artifacts",
-          "addedAt": "2026-10-20"
+          "addedAt": "2026-10-20",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Live data",
@@ -886,7 +887,7 @@
           "label": "Advanced",
           "to": "resumable-streams/advanced",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "WebSockets",
@@ -928,7 +929,7 @@
           "label": "Client Persistence",
           "to": "persistence/client-persistence",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "Generation Persistence",
@@ -1037,13 +1038,13 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Transcription: Advanced",
           "to": "media/transcription-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-25"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Voice Creation",
@@ -1174,7 +1175,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-06"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Showing Code Mode in the UI",
@@ -1216,7 +1217,7 @@
           "label": "Computer Use",
           "to": "computer-use/computer-use",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Drivers",
@@ -1235,6 +1236,11 @@
           "to": "computer-use/custom-driver",
           "addedAt": "2026-10-20",
           "updatedAt": "2026-11-02"
+        },
+        {
+          "label": "Action Resolver",
+          "to": "computer-use/action-resolver",
+          "addedAt": "2026-12-16"
         }
       ],
       "tab": "guides"
@@ -1438,7 +1444,7 @@
           "label": "Auth and connectors",
           "to": "harness/auth",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Share a thread between people",
@@ -1508,7 +1514,7 @@
           "label": "Use from any MCP client",
           "to": "harness/mcp-server",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-18"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Use a harness from an editor (ACP)",
@@ -1850,7 +1856,12 @@
           "label": "Prompt Caching",
           "to": "advanced/prompt-caching",
           "addedAt": "2026-10-09",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-10-26"
+        },
+        {
+          "label": "Model Prices",
+          "to": "advanced/model-prices",
+          "addedAt": "2026-10-26"
         },
         {
           "label": "Mid-Conversation Changes",
