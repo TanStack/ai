@@ -415,6 +415,29 @@ describe('request-local replay', () => {
       expect(transformMessagesForReplay(messages).messages).toEqual(messages)
     },
   )
+  it('keeps the segments of a stray root in one turn after a failed segment', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 'u1', role: 'user', content: 'Go' },
+      { id: 's1', role: 'assistant', toolCallId: 'x', content: 'Stray.' },
+      {
+        id: 's1-segment-1',
+        role: 'assistant',
+        content: 'Broken.',
+        metadata: { tanstack: { stopReason: 'error' } },
+      },
+      {
+        id: 's1-segment-2',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('client-0')],
+      },
+      { id: 's1-segment-3', role: 'assistant', content: 'Waiting.' },
+      { id: 't1', role: 'tool', toolCallId: 'client-0', content: 'ok' },
+    ]
+    expect(transformMessagesForReplay(messages).messages).toEqual(
+      messages.filter((message) => message.id !== 's1-segment-1'),
+    )
+  })
   it('does not carry a stray root past a failed turn', () => {
     const messages: Array<ModelMessage> = [
       { id: 's1', role: 'assistant', toolCallId: 'x', content: 'Stray.' },

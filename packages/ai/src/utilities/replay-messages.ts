@@ -173,8 +173,11 @@ export function transformMessagesForReplay(
     if (message.role !== 'tool' && !nextSegment) {
       if (!isStrayToolCallRow(message)) {
         closePending()
-        if (message.role === 'assistant' && !isFailed(message))
-          turnId = openedTurnId(message, strayIds)
+        if (message.role === 'assistant') {
+          const openedId = openedTurnId(message, strayIds)
+          // A failed row opens no turn, unless it continues a stray root's turn.
+          if (!isFailed(message) || strayIds.has(openedId)) turnId = openedId
+        }
         strayIds.clear()
       } else if (message.role === 'assistant') {
         strayIds.add(openedTurnId(message, strayIds))
