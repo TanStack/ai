@@ -1820,9 +1820,9 @@ export class AnthropicTextAdapter<
         // An image sent without a caption arrives with an empty text part,
         // which Anthropic rejects. Keep it only when nothing else is left.
         const parts = message.content.filter((part) => !isBlankTextPart(part))
-        const contentBlocks = (
-          parts.length > 0 ? parts : message.content
-        ).map((part) => this.convertContentPartToAnthropic(part))
+        const contentBlocks = (parts.length > 0 ? parts : message.content).map(
+          (part) => this.convertContentPartToAnthropic(part),
+        )
         formattedMessages.push({
           role: 'user',
           content: contentBlocks,
@@ -1962,11 +1962,14 @@ export class AnthropicTextAdapter<
     const merged: InternalTextProviderOptions['messages'] = []
 
     for (const msg of messages) {
-      // Skip empty assistant messages (no content or empty string)
+      // Skip assistant messages with no content or only whitespace text.
+      // Whitespace beside another block, such as a tool call, stays.
       if (msg.role === 'assistant') {
         const hasContent = Array.isArray(msg.content)
-          ? msg.content.length > 0
-          : typeof msg.content === 'string' && msg.content.length > 0
+          ? msg.content.some(
+              (block) => block.type !== 'text' || block.text.trim() !== '',
+            )
+          : typeof msg.content === 'string' && msg.content.trim() !== ''
         if (!hasContent) {
           continue
         }
