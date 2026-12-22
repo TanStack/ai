@@ -84,3 +84,35 @@ test('MCP tab shows which server stopped a run', async ({
   await selectDevtoolsTab(page, 'MCP')
   await expect(panel).toContainText('No MCP servers on this run')
 })
+
+test('MCP tab ignores the runs of other browser tabs', async ({
+  page,
+  context,
+  testId,
+  aimockPort,
+}) => {
+  const url = devtoolsUrl('/devtools-mcp', testId, aimockPort)
+  await page.goto(url)
+  await openDevtools(page)
+  await selectHook(page, 'Lenient Shop')
+  await selectDevtoolsTab(page, 'MCP')
+  const received = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener('tanstack-ai-devtools:mcp:snapshot', () =>
+          resolve(),
+        )
+      }),
+  )
+
+  // The same chat runs in a second tab. The devtools bus reaches both tabs.
+  const otherTab = await context.newPage()
+  await otherTab.goto(url)
+  await waitForDevtoolsHarness(otherTab)
+  await otherTab.getByRole('button', { name: 'Ask Lenient Shop' }).click()
+
+  await received
+  await expect(page.getByTestId('ai-devtools-mcp-panel')).toContainText(
+    'No MCP servers on this run',
+  )
+})

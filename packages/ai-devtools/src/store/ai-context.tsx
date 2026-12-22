@@ -6,6 +6,7 @@ import {
   applyHookEvent,
   clearHookRegistry,
   createHookRegistryState,
+  isForeignClientRuntimeEvent,
   markHookViewed,
   removeSavedFixture,
   replaceSavedFixtures,
@@ -1306,6 +1307,7 @@ export const AIProvider: ParentComponent = (props) => {
         )
       }),
       aiEventClient.on('mcp:snapshot', (e) => {
+        if (isForeignClientRuntimeEvent(e.payload)) return
         setState('mcp', e.payload.hookId ?? '', e.payload.servers)
       }),
     )

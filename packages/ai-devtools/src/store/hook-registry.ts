@@ -509,7 +509,10 @@ function createTimelineEvent(
   }
 }
 
-function isForeignClientRuntimeEvent(event: RuntimeScopedHookEvent): boolean {
+/** The devtools bus sends every event to all tabs of the app. */
+export function isForeignClientRuntimeEvent(
+  event: Partial<AIDevtoolsEventEnvelope>,
+): boolean {
   return (
     event.source === 'client' &&
     typeof event.runtimeId === 'string' &&
