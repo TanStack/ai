@@ -444,7 +444,7 @@
           "label": "Client Tools",
           "to": "tools/client-tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "WebMCP Tools",
@@ -898,7 +898,7 @@
           "label": "Advanced",
           "to": "resumable-streams/advanced",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "WebSockets",
@@ -940,7 +940,7 @@
           "label": "Client Persistence",
           "to": "persistence/client-persistence",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "Generation Persistence",
@@ -1186,7 +1186,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-06"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Showing Code Mode in the UI",

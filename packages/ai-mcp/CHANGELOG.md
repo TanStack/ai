@@ -1,5 +1,15 @@
 # @tanstack/ai-mcp
 
+## 1.5.1
+
+### Patch Changes
+
+- [#2535](https://github.com/TanStack/ai/pull/2535) [`6cb0d20`](https://github.com/TanStack/ai/commit/6cb0d205913cda94b7110b2509e70cb8944d8a56) - `createHarnessMcpServer`: `tool_<name>` now answers with the output of the tool, not the state of its turn. A tool that throws answers with `isError` and its error text. `tool_<name>` also keeps the `metadata` (annotations) and the `outputSchema` of its tool. `@tanstack/ai` exports `parseToolOutput`.
+
+- Updated dependencies [[`1350273`](https://github.com/TanStack/ai/commit/13502734b8269c27b364bdffc60033268af38005), [`6cb0d20`](https://github.com/TanStack/ai/commit/6cb0d205913cda94b7110b2509e70cb8944d8a56)]:
+  - @tanstack/ai@1.16.0
+  - @tanstack/ai-harness@0.9.0
+
 ## 1.5.0
 
 ### Minor Changes

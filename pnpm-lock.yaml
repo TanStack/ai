@@ -3227,9 +3227,6 @@ importers:
 
   packages/ai-devtools:
     dependencies:
-      '@tanstack/ai':
-        specifier: workspace:^
-        version: link:../ai
       '@tanstack/ai-event-client':
         specifier: workspace:^
         version: link:../ai-event-client

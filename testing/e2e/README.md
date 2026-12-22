@@ -485,15 +485,20 @@ Both rows reuse the existing Grok and Mistral fixtures. Image, TTS, transcriptio
 
 ### Bedrock Converse coverage gap
 
-The `bedrock` and `bedrock-responses` providers in this matrix use `createBedrockText` with a `baseURL` pointing at aimock — they speak Bedrock's **OpenAI-compatible** endpoint, which aimock's OpenAI replay handles fine.
+The `bedrock` and `bedrock-responses` matrix entries call `createBedrockText` with `api: 'chat'` and `api: 'responses'`. They exercise Bedrock's OpenAI-compatible endpoints through aimock's OpenAI replay.
 
-The default `bedrock-converse` adapter (introduced later) uses `@aws-sdk/client-bedrock-runtime` and speaks AWS's **binary event-stream (`vnd.amazon.eventstream`) Converse protocol**, which `@copilotkit/aimock` does not currently mock. Adding `bedrock-converse` to the live matrix would fail without a Converse-capable aimock provider.
+The default `BedrockConverseTextAdapter` uses `@aws-sdk/client-bedrock-runtime` and AWS's binary `vnd.amazon.eventstream` Converse protocol. The pinned `@copilotkit/aimock` (`1.34.0`) already includes native HTTP/1.1 Converse replay on `POST /model/:id/converse` and `POST /model/:id/converse-stream`. Because the AWS SDK defaults to HTTP/2 for streaming, each Converse E2E route pins `NodeHttpHandler` for HTTP/1.1.
 
-**Coverage today:** the Converse translation layer (message converter, tool converter, stream processor, structured output, adapter) is covered by unit tests in `packages/ai-bedrock/tests/converse/` (64 tests). The OpenAI-compatible `bedrock` and `bedrock-responses` entries remain in the E2E matrix as-is.
+Four targeted specs exercise the Converse adapter today through native aimock replay or dedicated mounts in [global-setup.ts](global-setup.ts).
 
-**Partial coverage:** `bedrock-converse-cache.spec.ts` drives the real Converse adapter through the AWS SDK against a hand-crafted mount (`/bedrock-converse-cache` in `global-setup.ts`) that encodes `vnd.amazon.eventstream` frames with `@smithy/eventstream-codec`. It covers `metadata.cachePoint` placement and the cache usage counters. The mount answers one fixed stream, so it is not a general Converse replay.
+- Truncated tool calls at `length` and retry middleware hit native aimock replay with no mount prefix through the shared [fixtures/truncated-tool-call/basic.json](fixtures/truncated-tool-call/basic.json) fixture in [tests/bedrock-converse-truncated-tool-call.spec.ts](tests/bedrock-converse-truncated-tool-call.spec.ts).
+- Prompt cache `metadata.cachePoint` placement, cache usage counters, `requestMetadata`, and `serviceTier` run against the `/bedrock-converse-cache` mount in [tests/bedrock-converse-cache.spec.ts](tests/bedrock-converse-cache.spec.ts).
+- HTTP 400 `ValidationException` headers and `RUN_ERROR` reporting run against the `/bedrock-converse-error` mount in [tests/bedrock-converse-error.spec.ts](tests/bedrock-converse-error.spec.ts).
+- Streams that end without `messageStop` and complete streams run against the `/bedrock-converse-incomplete-stream` mount in [tests/bedrock-converse-incomplete-stream.spec.ts](tests/bedrock-converse-incomplete-stream.spec.ts).
 
-**Follow-up:** a Bedrock/Converse provider will be added to aimock to close this gap and enable full E2E coverage of the Converse path.
+Unit tests for the Converse translation layer and adapter live in [packages/ai-bedrock/tests/converse/](../../packages/ai-bedrock/tests/converse/).
+
+Two pieces are still missing in this repo. First, `bedrock-converse` is not registered in the E2E provider matrix (`src/lib/types.ts`, `src/lib/feature-support.ts`, `src/lib/providers.ts`, `tests/test-matrix.ts`), so general feature specs do not run against it yet. Second, `pnpm record` in [src/lib/llmock-server.ts](src/lib/llmock-server.ts) has no `bedrock` provider entry.
 
 ### BytePlus (Ark) path handling and record-mode gap
 
@@ -511,7 +516,7 @@ Five endpoints have no aimock equivalent and are mounted in `global-setup.ts`, a
 - `byteplusTTSMount()` — `POST /tts/create` (Seed Audio 1.0) and `POST /text-to-speech/{voice_id}/streaming` (Seed TTS 3.0)
 - `byteplusASRMount()` — `POST /auc/bigmodel/recognize/flash`
 
-**Record-mode gap:** aimock's `RecordProviderKey` union has no `byteplus` entry, so `pnpm record` can't proxy `ark.ap-southeast.bytepluses.com` or the Seed Speech host to capture real fixtures — the same situation as the Bedrock Converse gap above. Chat features reuse the existing provider-agnostic fixtures (aimock matches on message content, not provider); the media endpoints are served by the hand-written mounts listed above. Update those mounts by hand if the wire shapes change, and cross-check against the adapter unit tests in `packages/ai-byteplus/tests/`.
+**Record-mode gap:** aimock's `RecordProviderKey` union has no `byteplus` entry, so `pnpm record` cannot proxy `ark.ap-southeast.bytepluses.com` or the Seed Speech host to capture real fixtures. Chat features reuse the existing provider-agnostic fixtures (aimock matches on message content, not provider); the media endpoints are served by the hand-written mounts listed above. Update those mounts by hand if the wire shapes change, and cross-check against the adapter unit tests in `packages/ai-byteplus/tests/`.
 
 **SDK baseURL notes:**
 

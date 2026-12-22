@@ -146,13 +146,13 @@ async function attach(runId: string) {
 }
 ```
 
+This loop only logs chunks. If a `ChatClient` rejoins the run in a second tab, it can execute a [client tool](../tools/client-tools#the-client-tool-pause) registered there. After the replay ends, the client can send the result in a separate request, just as in a live stream.
+
 All four HTTP adapters (`fetchServerSentEvents`, `fetchHttpStream`, `xhrServerSentEvents`, `xhrHttpStream`) have `joinRun`.
 
 ### Disconnect, stop, and errors
 
 The producer of a durable run is not tied to the delivery socket. When the client disconnects (a page reload, a dropped connection), the response is cancelled, but the run keeps writing into the log until its own terminal. A reconnect or a `joinRun` at mount then reads it to the end. That is why a run resumes after a full reload, not only after a reconnect in the same session.
-
-If the replay ends on a client tool, the client sends the tool result after the replay finishes. That is the same path as a live stream.
 
 A run ends early only on a real cancel or a failure:
 
