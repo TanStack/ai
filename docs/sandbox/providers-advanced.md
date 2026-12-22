@@ -90,6 +90,21 @@ const isolated = dockerSandbox({ image: 'node:22' })
 - **Ports:** pass `publishPorts: [port]` to `dockerSandbox()`. Docker publishes each port on 127.0.0.1 only, so other computers cannot connect. `ports.connect(port)` returns `http://127.0.0.1:<host port>`.
 - **Snapshot and resume:** full commit-based snapshots, `fork`, and resume by id. Bootstrap takes a snapshot after `setup`, so later runs resume from it and skip setup.
 
+## Smol Machines
+
+```ts
+import { smolMachinesSandbox } from '@tanstack/ai-sandbox-smolmachines'
+
+const local = smolMachinesSandbox({ image: 'node:22-bookworm-slim' })
+const cloud = smolMachinesSandbox({ target: 'cloud', image: 'node:22-bookworm-slim' })
+```
+
+- Use a [supported host](https://smolmachines.com/docs/sdk/with-local) for local VMs. For cloud VMs, set `SMOL_CLOUD_TOKEN` on your server. Use an image with `sh`, GNU filesystem tools, and any tools your workspace needs, such as Git.
+- Guest egress starts off. Set `resources.network: true` to open it, or set `resources.allowHosts` or `resources.allowCidrs` to limit it. An effective workspace network policy of `deny` or `ask` blocks guest egress for that machine. Registry pulls happen on the host or cloud control plane.
+- Call `handle.ports.connect(port)` to publish TCP. Local port forwarding requires guest networking. Send the cloud endpoint headers only from your server. They contain the Smol Cloud API token.
+- Call `handle.fork()` for a live copy-on-write child. Files persist across stops. Call `destroy()` when the machine is no longer needed.
+- Set `checkpointDir` to a private directory on the local host with guest networking disabled, or set `checkpoints: true` on cloud, to enable native snapshots. A checkpoint includes live RAM and disk, which can hold secrets. Only enable checkpoints for workloads whose state you intend to retain.
+
 ## Docker Sandboxes (sbx)
 
 ```ts
@@ -423,7 +438,7 @@ Processes on Render:
 ## `writableStdin` per provider
 
 - `true`: local process, Docker container, Upstash Box, E2B, boxd, and Railway.
-- `false`: Docker Sandboxes (`sbx`), Daytona, Vercel, Sprites, Blaxel, Cloudflare, and Render. Daytona can write to stdin, but it cannot close stdin, so a process that reads to EOF never starts.
+- `false`: Docker Sandboxes (`sbx`), Smol Machines, Daytona, Vercel, Sprites, Blaxel, Cloudflare, and Render. Daytona can write to stdin, but it cannot close stdin, so a process that reads to EOF never starts.
 
 When the value is `false`, a harness that reads its prompt from stdin gets the prompt from a file. The shell redirects that file into the process.
 
@@ -442,6 +457,7 @@ If a provider cannot be measured yet, it stays `false`. A `false` value only mak
 | --- | --- | --- |
 | Local process | `true` | **Measured.** Kills the process group, not the wrapper. On POSIX: a `detached` spawn plus `process.kill(-pid, signal)`. A kill of only the `sh` left the command running, because dash does not always `exec`. On Windows: `taskkill /T` plus a sweep that makes sure, see [Windows process teardown](#windows-process-teardown-logger). |
 | Docker | `true` | **Measured.** Signals the process inside the container by the pid that the wrapper recorded, process group first, then `KILL`. Destroying the hijacked exec stream is not enough: it only detaches the client. |
+| Smol Machines | `true` locally, `false` on cloud | Local SDK stream abort terminates the guest process. Cloud SDK abort cancels the client request. |
 | Docker Sandboxes (`sbx`) | `false` | Not measured. Live tests skip by name until `sbx login`. The handle records a pid in the VM, but the flag stays `false` until a kill is observed. |
 | Daytona | `false` | `kill()` only aborts the client-side poll loop and does not wait for termination. The `deleteSession` that can end the command runs later, from the pump teardown. It swallows failures, and its docs call it cleanup for a completed session. Not measured. Needs `DAYTONA_API_KEY`. |
 | Vercel | `false` | The abort signal reaches only the HTTP request that starts a detached command. `kill()` sends the server-side `Command.kill` of the SDK. It is not measured whether that reaches a forked child. The follow command is a multi-statement shell, so `tail -f` is always a child. Needs Vercel credentials. |
