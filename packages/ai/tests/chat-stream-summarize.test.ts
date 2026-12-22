@@ -202,6 +202,59 @@ describe('ChatStreamSummarizeAdapter — spec stream chunks', () => {
     })
   })
 
+  it('keeps the HTTP status and retry details of a RUN_ERROR on the thrown error', async () => {
+    const adapter = new ChatStreamSummarizeAdapter(
+      textAdapter([
+        specRunStarted('options-model'),
+        {
+          type: EventType.RUN_ERROR,
+          timestamp: 1,
+          message: 'slow down',
+          code: 'rate_limit_exceeded',
+          rawEvent: { type: 'rate_limit_error' },
+          status: 429,
+          retryAfterMs: 2000,
+          requestId: 'req-1',
+        },
+      ]),
+      'options-model',
+      'openai',
+    )
+
+    await expect(
+      adapter.summarize({
+        threadId: 'thread-1',
+        model: 'options-model',
+        text: 'long text',
+        logger,
+      }),
+    ).rejects.toMatchObject({
+      message: 'slow down',
+      code: 'rate_limit_exceeded',
+      rawEvent: { type: 'rate_limit_error' },
+      status: 429,
+      retryAfterMs: 2000,
+      requestId: 'req-1',
+    })
+  })
+
+  it('falls back to a summarize message when RUN_ERROR.message is empty', async () => {
+    const adapter = new ChatStreamSummarizeAdapter(
+      textAdapter([{ type: EventType.RUN_ERROR, timestamp: 1, message: '' }]),
+      'options-model',
+      'openai',
+    )
+
+    await expect(
+      adapter.summarize({
+        threadId: 'thread-1',
+        model: 'options-model',
+        text: 'long text',
+        logger,
+      }),
+    ).rejects.toThrow('Summarization failed')
+  })
+
   it('puts the usage of a RUN_ERROR on the thrown error', async () => {
     const usage = { promptTokens: 900, completionTokens: 64, totalTokens: 964 }
     const adapter = new ChatStreamSummarizeAdapter(
