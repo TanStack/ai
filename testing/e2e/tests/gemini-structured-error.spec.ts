@@ -19,7 +19,10 @@ test('Gemini structuredOutput keeps the HTTP status on a quota error', async () 
         messages: [{ role: 'user', content: 'Return a city' }],
         logger: resolveDebugOption(false),
       },
-      outputSchema: { type: 'object', properties: { city: { type: 'string' } } },
+      outputSchema: {
+        type: 'object',
+        properties: { city: { type: 'string' } },
+      },
     }),
   ).rejects.toMatchObject({ name: 'ApiError', status: 429 })
 })
