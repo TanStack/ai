@@ -2212,7 +2212,6 @@ export abstract class SessionAgents<
             : {}),
         },
       )
-      await this.endAgentSteps(inputId)
       // The steers that joined the run settle with it, in one append. An
       // append that fails fails the run, as a failed `runs.update` did.
       const joined = this.joinedInputs(operation.id, inputId)
@@ -2224,6 +2223,9 @@ export abstract class SessionAgents<
         })),
         [...runEnd, agentResultRecord(operation.id, { inputId, ...ended })],
       )
+      // The secret answers go once the end is in the log: until then a host
+      // that stops leaves the run to recovery, which runs it again with them.
+      await this.endAgentSteps(inputId)
     }
     // The run settled already: a note that fails must not leave it open.
     const note = (ended: 'finished' | 'failed', result: unknown) =>
@@ -2297,9 +2299,9 @@ export abstract class SessionAgents<
   }
 
   /**
-   * The agent run of the input `inputId` ended: delete the secret answers of
-   * its steps, before its caller sees the end. A failed delete does not fail
-   * the end of the run.
+   * The agent run of the input `inputId` ended and its end is in the log:
+   * delete the secret answers of its steps, before its caller sees the end.
+   * A failed delete does not fail the end of the run.
    */
   protected async endAgentSteps(inputId: string) {
     await this.dropKeptAnswers(stepWaitPrefix(agentKey(inputId))).catch(
@@ -2450,7 +2452,6 @@ export abstract class SessionAgents<
       }
     }
     const { inputId } = waiting
-    await this.endAgentSteps(inputId)
     // The run's end rides in the settlement's append (see `end` in `runAgentOnce`).
     await this.settleWith(
       [inputId, ...this.joinedInputs(operation.id, inputId)].map((id) => ({
@@ -2469,6 +2470,7 @@ export abstract class SessionAgents<
         ),
       ],
     )
+    await this.endAgentSteps(inputId)
     for (const state of open) this.publishWaitSettled(state.wait.waitId)
     this.armSchedules()
     operation.publish({
@@ -2689,7 +2691,6 @@ export abstract class SessionAgents<
     const error = stopped.error ?? { message: AGENT_STOPPED }
     const patch = { status: 'failed' as const, finishedAt: Date.now(), error }
     if (inputId) {
-      await this.endAgentSteps(inputId)
       // The steers that joined the run settle with it. The run's end rides
       // in the same append (see `end` in `runAgentOnce`).
       await this.settleWith(
@@ -2708,6 +2709,7 @@ export abstract class SessionAgents<
           agentResultRecord(operationId, { inputId, status: 'failed', error }),
         ],
       )
+      await this.endAgentSteps(inputId)
     } else {
       await this.runStore.update(operationId, patch)
     }

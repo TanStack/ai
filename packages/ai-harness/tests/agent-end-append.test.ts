@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { memoryLogStore } from '@tanstack/ai-persistence'
 import { defineAgent, toolDefinition } from '@tanstack/ai'
+import { memoryCredentialStore } from '@tanstack/ai/byok/server'
 import { z } from 'zod'
 import {
   createHarnessHost,
@@ -20,11 +21,16 @@ const LOG = logIdOf({ logId: THREAD })
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * A log for one host that dies right after the first append with a record
- * that `dies` matches: from then on the host's calls never answer, as a
- * process that was killed. `inner` keeps what was appended.
+ * A log for one host that dies at the first append with a record that
+ * `dies` matches: right after it, or (`before`) in its place, so that append
+ * never lands. From then on the host's calls never answer, as a process that
+ * was killed. `inner` keeps what was appended.
  */
-function mortalLog(inner: LogStore, dies: (record: LogRecord) => boolean) {
+function mortalLog(
+  inner: LogStore,
+  dies: (record: LogRecord) => boolean,
+  at: 'after' | 'before' = 'after',
+) {
   const state = { dead: false }
   const log = new Proxy(inner, {
     get(store, name) {
@@ -34,10 +40,15 @@ function mortalLog(inner: LogStore, dies: (record: LogRecord) => boolean) {
       return (...args: Array<unknown>) => {
         if (name === 'subscribe') return method.apply(store, args)
         if (state.dead) return new Promise(() => {})
-        const result = method.apply(store, args)
         const records = (args[0] as { records?: Array<LogRecord> } | undefined)
           ?.records
-        if (name === 'append' && records?.some(dies)) {
+        const dying = name === 'append' && records?.some(dies) === true
+        if (dying && at === 'before') {
+          state.dead = true
+          return new Promise(() => {})
+        }
+        const result = method.apply(store, args)
+        if (dying) {
           return Promise.resolve(result).then((value) => {
             state.dead = true
             return value
@@ -69,6 +80,34 @@ const marksContinued = (record: LogRecord) => {
     type === 'harness.run.update' &&
     (patch?.error?.message ?? '').includes('continued this agent run')
   )
+}
+
+type EndRecord = {
+  type: string
+  inputId?: string
+  input?: { op?: string }
+  status?: string
+  outcome?: string
+  result?: unknown
+}
+
+/** Whether the log holds the agent's completed result and settlement. */
+function agentEnd(records: Array<EndRecord>) {
+  const agentInput = records.find(
+    (record) => record.type === 'harness.input' && record.input?.op === 'agent',
+  )
+  return {
+    result: records.some(
+      (record) =>
+        record.type === 'harness.agent.result' && record.status === 'completed',
+    ),
+    settled: records.some(
+      (record) =>
+        record.type === 'harness.input.settled' &&
+        record.inputId === agentInput?.inputId &&
+        record.outcome === 'completed',
+    ),
+  }
 }
 
 /**
@@ -162,25 +201,9 @@ async function startWorkerAndCrash(crash: 'end' | 'resume') {
     await reopened.recoverPendingWork()
     await sleep(1_000)
     const records = (await inner.read({ logId: LOG })).map(
-      (entry) =>
-        entry.record as {
-          type: string
-          inputId?: string
-          input?: { op?: string }
-        },
+      (entry) => entry.record as EndRecord,
     )
-    const agentInput = records.find(
-      (record) =>
-        record.type === 'harness.input' && record.input?.op === 'agent',
-    )
-    return {
-      result: records.some((record) => record.type === 'harness.agent.result'),
-      settled: records.some(
-        (record) =>
-          record.type === 'harness.input.settled' &&
-          record.inputId === agentInput?.inputId,
-      ),
-    }
+    return agentEnd(records)
   } finally {
     await workers.stop()
     await host.close()
@@ -200,5 +223,80 @@ describe('a background agent whose host stops between two appends', () => {
       result: true,
       settled: true,
     })
+  }, 20_000)
+
+  it('keeps a secret step answer for the run again when the host stops before the end lands', async () => {
+    const inner = memoryLogStore()
+    const credentials = memoryCredentialStore()
+    const first = mortalLog(inner, endsChild, 'before')
+    const asker = defineAgent({
+      name: 'asker',
+      description: 'Asks for a key',
+      run: async (ctx) => {
+        const key = await ctx.harness!.step.ask({
+          name: 'key',
+          message: 'Paste your key',
+          schema: z.string(),
+          secret: true,
+        })
+        return `Got ${key.length} characters.`
+      },
+    })
+    const harness = defineHarness({
+      name: 'test/agent-end-secret',
+      adapter: mockAdapter([]).adapter,
+      agents: [asker],
+    })
+    const hostA = createHarnessHost({
+      persistence: { stores: { log: first.log } },
+      credentials,
+      ownership: OWNERSHIP,
+    })
+    const session = await hostA.open(harness, { threadId: THREAD })
+    const run = session.agents.asker.start(undefined, {
+      runAgainAfterCrash: true,
+    })
+    run.then(
+      () => {},
+      () => {},
+    )
+    const wait = await session.waitForRun({
+      runId: run.id,
+      signal: AbortSignal.timeout(5_000),
+    })
+    expect(
+      await session.answer({ questionId: wait.waitId, value: 'sk-secret' }),
+    ).toMatchObject({ status: 'accepted' })
+    for (let i = 0; i < 100 && !first.state.dead; i++) await sleep(50)
+    expect(first.state.dead).toBe(true)
+    await sleep(1_200)
+
+    const host = createHarnessHost({
+      persistence: { stores: { log: inner } },
+      credentials,
+      ownership: OWNERSHIP,
+    })
+    try {
+      const reopened = await host.open(harness, { threadId: THREAD })
+      await reopened.recoverPendingWork()
+      // Recovery continues the run as a new run, which reads the answer.
+      const read = async () =>
+        (await inner.read({ logId: LOG })).map(
+          (entry) => entry.record as EndRecord,
+        )
+      for (let i = 0; i < 60; i++) {
+        if (agentEnd(await read()).result) break
+        await sleep(50)
+      }
+      const records = await read()
+      expect(agentEnd(records)).toEqual({ result: true, settled: true })
+      expect(
+        records.find((record) => record.type === 'harness.agent.result')
+          ?.result,
+      ).toBe('Got 9 characters.')
+      expect(await credentials.list({ threadId: THREAD })).toEqual([])
+    } finally {
+      await host.close()
+    }
   }, 20_000)
 })
