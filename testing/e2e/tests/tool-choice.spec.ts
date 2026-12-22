@@ -63,12 +63,14 @@ test.describe('tool choice — wire format', () => {
       label: 'forces the named tool',
       expected: { type: 'tool', name: 'getGuitars' },
     },
-    {
-      // This model rejects a forced tool, so the adapter falls back to auto.
-      model: 'claude-opus-5-5',
-      label: 'falls back to auto',
-      expected: { type: 'auto' },
-    },
+    // These models reject a forced tool, so the adapter falls back to auto.
+    ...['claude-opus-5-5', 'claude-opus-5-6', 'claude-sonnet-5-6'].map(
+      (model) => ({
+        model,
+        label: 'falls back to auto',
+        expected: { type: 'auto' },
+      }),
+    ),
   ]
 
   for (const { model, label, expected } of anthropicCases) {
