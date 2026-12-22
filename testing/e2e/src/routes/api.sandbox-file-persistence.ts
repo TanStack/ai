@@ -1,13 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { EventType, chat } from '@tanstack/ai'
 import {
+  InMemorySandboxCheckpointStore,
   InMemorySandboxInstanceStore,
+  captureSandboxCheckpoint,
   defineSandbox,
   defineWorkspace,
   memorySandboxSnapshots,
+  restoreSandboxCheckpoint,
   withSandbox,
 } from '@tanstack/ai-sandbox'
-import { withPersistence } from '@tanstack/ai-persistence'
+import { localProcessSandbox } from '@tanstack/ai-sandbox-local-process'
+import { memoryPersistence, withPersistence } from '@tanstack/ai-persistence'
 import type {
   DefaultMessageMetadataByModality,
   StreamChunk,
@@ -396,12 +400,40 @@ async function errorCheckpointScenario() {
   }
 }
 
+/**
+ * Restores a script into a new sandbox on the real disk, then runs it. The
+ * other scenarios fake `exec`. Here the shell of the host runs the restore
+ * commands, so they must work on macOS and on Linux.
+ */
+async function localRestoreScenario() {
+  const provider = localProcessSandbox()
+  const source = await provider.create({})
+  const target = await provider.create({})
+  const stores = {
+    checkpoints: new InMemorySandboxCheckpointStore(),
+    blobs: memoryPersistence().stores.blobs,
+    threadId: 'local-restore',
+  }
+  try {
+    await source.fs.write('/workspace/run.sh', '#!/bin/sh\necho restored\n')
+    await source.process.exec('chmod 755 run.sh')
+    await captureSandboxCheckpoint({ handle: source, ...stores })
+    await restoreSandboxCheckpoint({ handle: target, ...stores })
+    return await target.process.exec('./run.sh')
+  } finally {
+    await source.destroy()
+    await target.destroy()
+  }
+}
+
 export const Route = createFileRoute('/api/sandbox-file-persistence')({
   server: {
     handlers: {
       POST: async ({ request }) => {
         if (new URL(request.url).searchParams.get('mode') === 'error')
           return Response.json(await errorCheckpointScenario())
+        if (new URL(request.url).searchParams.get('mode') === 'local')
+          return Response.json(await localRestoreScenario())
 
         const threadId = `snapshot-source-${crypto.randomUUID()}`
         const destinationThreadId = `snapshot-fork-${crypto.randomUUID()}`

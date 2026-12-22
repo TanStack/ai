@@ -89,4 +89,19 @@ test.describe('sandbox portable file snapshots', () => {
       restoredFile: 'draft',
     })
   })
+
+  test('restores an executable file into a new local sandbox', async ({
+    request,
+  }) => {
+    const response = await request.post(
+      '/api/sandbox-file-persistence?mode=local',
+    )
+
+    expect(response.ok()).toBe(true)
+    await expect(response.json()).resolves.toEqual({
+      stdout: 'restored\n',
+      stderr: '',
+      exitCode: 0,
+    })
+  })
 })
