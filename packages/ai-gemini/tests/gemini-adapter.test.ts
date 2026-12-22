@@ -2314,6 +2314,30 @@ describe('Gemini adapter usage on error paths', () => {
     logger: testLogger,
   }
 
+  it('keeps the original error when structuredOutput fails', async () => {
+    const error = Object.assign(new Error('Quota exceeded'), { status: 429 })
+    mocks.generateContentSpy.mockRejectedValueOnce(error)
+
+    await expect(
+      createTextAdapter().structuredOutput({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    ).rejects.toBe(error)
+  })
+
+  it('keeps a non-Error rejection as the cause', async () => {
+    const cause = { reason: 'offline' }
+    mocks.generateContentSpy.mockRejectedValueOnce(cause)
+
+    await expect(
+      createTextAdapter().structuredOutput({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    ).rejects.toMatchObject({ cause })
+  })
+
   it('puts usage on the max_tokens RUN_ERROR and sends no RUN_FINISHED after it', async () => {
     mocks.generateContentStreamSpy.mockResolvedValue(
       createStream([
