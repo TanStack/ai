@@ -206,33 +206,35 @@ for (const provider of providersFor('transcription')) {
   })
 }
 
-test('elevenlabs -- keeps the spacing of the provider in segments', async ({
-  request,
-  testId,
-  aimockPort,
-}) => {
-  const transcribe = async (language: string) => {
-    const response = await request.post('/api/transcription', {
-      data: {
-        threadId: testId,
-        audio: 'data:audio/mpeg;base64,SGVsbG8=',
-        language,
-        provider: 'elevenlabs',
-        testId,
-        aimockPort,
-      },
-    })
-    expect(response.ok()).toBe(true)
-    return response.text()
-  }
+if (providersFor('transcription').includes('elevenlabs')) {
+  test('elevenlabs -- keeps the spacing of the provider in segments', async ({
+    request,
+    testId,
+    aimockPort,
+  }) => {
+    const transcribe = async (language: string) => {
+      const response = await request.post('/api/transcription', {
+        data: {
+          threadId: testId,
+          audio: 'data:audio/mpeg;base64,SGVsbG8=',
+          language,
+          provider: 'elevenlabs',
+          testId,
+          aimockPort,
+        },
+      })
+      expect(response.ok()).toBe(true)
+      return response.text()
+    }
 
-  expect(await transcribe('ja')).toContain(
-    '"segments":[{"id":0,"start":0,"end":0.9,"text":"今日は晴れ"}]',
-  )
-  expect(await transcribe('en')).toContain(
-    '"segments":[{"id":0,"start":0,"end":2.4,"text":"I would like to buy a Fender Stratocaster please"}]',
-  )
-})
+    expect(await transcribe('ja')).toContain(
+      '"segments":[{"id":0,"start":0,"end":0.9,"text":"今日は晴れ"}]',
+    )
+    expect(await transcribe('en')).toContain(
+      '"segments":[{"id":0,"start":0,"end":2.4,"text":"I would like to buy a Fender Stratocaster please"}]',
+    )
+  })
+}
 
 for (const provider of providersFor('transcription-diarization')) {
   test.describe(`${provider} -- transcription-diarization`, () => {
