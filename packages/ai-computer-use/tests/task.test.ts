@@ -631,6 +631,57 @@ it('checks the entire grouped output before the first edit', async () => {
   await computer.close()
 })
 
+it('reports a window switch when the plan edits nothing', async () => {
+  const { computer, planner, fallback, session, switchTo } = draftDesktop()
+  planner.setResponses([{ text: '["app","Calculator"]\n["done"]' }])
+  const repair = vi.fn(() => ({ text: '["stop"]' }))
+  fallback.setResponses([repair])
+  const { text } = await computer.run({
+    task: 'Open Calculator',
+    adapter: planner,
+  })
+  expect(text).toContain('Switched to another window')
+  expect(text).not.toContain('No actions taken')
+  expect(repair).toHaveBeenCalledOnce()
+  expect(switchTo).toHaveBeenCalledOnce()
+  expect(session.perform).not.toHaveBeenCalled()
+  await computer.close()
+})
+
+it('reports a window switch when the destination does not settle', async () => {
+  const { computer, planner, fallback, session, switchTo } = draftDesktop()
+  let reads = 0
+  session.observe.mockImplementation(async () => {
+    reads += 1
+    if (reads === 1) {
+      return [
+        {
+          id: 1,
+          name: 'Subject',
+          role: 'AXTextField',
+          value: '',
+          actions: ['fill'],
+          focused: true,
+        },
+      ]
+    }
+    return []
+  })
+  planner.setResponses([{ text: '["app","Calculator"]\n["done"]' }])
+  const repair = vi.fn(() => ({ text: '["fill","Subject","Hi"]\n["done"]' }))
+  fallback.setResponses([repair])
+  const { text } = await computer.run({
+    task: 'Open Calculator',
+    adapter: planner,
+  })
+  expect(text).toContain('Switched to another window')
+  expect(text).not.toContain('No actions taken')
+  expect(repair).not.toHaveBeenCalled()
+  expect(switchTo).toHaveBeenCalledOnce()
+  expect(session.perform).not.toHaveBeenCalled()
+  await computer.close()
+})
+
 it('hands a failed app switch to the screen tools instead of stopping', async () => {
   const { computer, planner, fallback, session, switchTo } = draftDesktop()
   switchTo.mockResolvedValue(false)

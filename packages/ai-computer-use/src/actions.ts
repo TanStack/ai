@@ -325,9 +325,22 @@ async function runAnthropicAction(
       )
       return undefined
     }
-    case 'left_mouse_down':
+    case 'left_mouse_down': {
+      // A drag checks its path first. This press has no coordinate, so use
+      // the cursor. Without one, the button stays up.
+      const check = pointChecks.get(driver)
+      if (check) {
+        if (!driver.cursorPosition) {
+          throw new Error(
+            'Refused: the screen changed and this driver has no cursorPosition method, so the mouse button stays up.',
+          )
+        }
+        const { x, y } = await driver.cursorPosition()
+        check(x, y)
+      }
       await driver.mouseDown('left')
       return undefined
+    }
     case 'left_mouse_up':
       await driver.mouseUp('left')
       return undefined

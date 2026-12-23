@@ -158,6 +158,8 @@ export async function executePrediction(
   // Pickers where "me" had no local account label.
   const skipped: Array<string> = []
   let pending = false
+  let switched = false
+  let unsettled = false
   const observe = async () => {
     signal?.throwIfAborted()
     const result = await session.observe(signal)
@@ -206,6 +208,7 @@ export async function executePrediction(
         ))
       )
         return
+      switched = true
       session.close()
       session = open()
       return settled((list) => list.length > 0)
@@ -363,7 +366,12 @@ export async function executePrediction(
           prediction.catch(() => {})
           const after = await perform(step, controls)
           signal?.throwIfAborted()
-          if (!after) break
+          if (!after) {
+            // A switch that did not settle must not fall through to the
+            // screen tools, and must not start the repair model.
+            unsettled = switched && !pending
+            break
+          }
           pending = false
           controls = after
           completed.push(step)
@@ -374,7 +382,8 @@ export async function executePrediction(
         attempt.abort()
         await stream.return()
       }
-      if (pending || model === config.fallback || !config.fallback) break
+      if (pending || unsettled || model === config.fallback || !config.fallback)
+        break
       controls = await observe()
       if (!controls?.length) break
     }
@@ -383,7 +392,9 @@ export async function executePrediction(
       !pending &&
       !completed.some(([kind]) => kind === 'fill' || kind === 'choose')
     )
-      return
+      return switched
+        ? 'Switched to another window. Check the screen before continuing.'
+        : undefined
     return (
       'Stopped after ' +
       completed.length +

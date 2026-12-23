@@ -1297,17 +1297,15 @@ export function openComputer(
             const seen = thread.lastFrame
             const now =
               guardScreenshots && seen && (await driver.screenshot({ signal }))
-            if (
-              guardScreenshots &&
-              (!seen ||
-                !now ||
-                !(
-                  sameFrame(seen, now) ||
-                  (guardScreenshots === 'target' &&
-                    (await changedAreas(seen, now, driver)))
-                ))
-            )
-              throw new Error('Screen changed before menu selection.')
+            if (guardScreenshots && (!seen || !now || !sameFrame(seen, now))) {
+              const areas =
+                guardScreenshots === 'target' && seen && now
+                  ? await changedAreas(seen, now, driver)
+                  : undefined
+              // An empty list is a byte change with no different pixels.
+              if (!areas || areas.length > 0)
+                throw new Error('Screen changed before menu selection.')
+            }
             const before = thread.lastFrame
             thread.lastFrame = undefined
             if (!(await session.selectMenu(path, signal, controls)))
