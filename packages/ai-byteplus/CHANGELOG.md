@@ -1,5 +1,14 @@
 # @tanstack/ai-byteplus
 
+## 1.4.1
+
+### Patch Changes
+
+- [#2610](https://github.com/TanStack/ai/pull/2610) [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160) - Update model metadata from modelschemas
+
+- Updated dependencies [[`990cd94`](https://github.com/TanStack/ai/commit/990cd947996579127117f027d4e0e8c4dbb3873c)]:
+  - @tanstack/openai-base@1.5.0
+
 ## 1.4.0
 
 ### Minor Changes

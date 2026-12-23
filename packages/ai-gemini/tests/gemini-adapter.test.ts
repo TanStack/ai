@@ -543,6 +543,7 @@ describe('GeminiAdapter through AI', () => {
     expect(chunks.filter((chunk) => chunk.type === 'RUN_FINISHED')).toEqual([
       expect.objectContaining({
         finishReason: 'content_filter',
+        metadata: expect.objectContaining({ providerStopReason: finishReason }),
         usage: expect.objectContaining({
           promptTokens: 4,
           completionTokens: 2,
@@ -2046,6 +2047,7 @@ describe('GeminiAdapter through AI', () => {
     expect(events.filter((event) => event.type === 'RUN_ERROR')).toEqual([
       expect.objectContaining({
         code: 'content_filter',
+        metadata: expect.objectContaining({ providerStopReason: 'SAFETY' }),
         usage: expect.objectContaining({ totalTokens: 6 }),
       }),
     ])
@@ -2314,6 +2316,30 @@ describe('Gemini adapter usage on error paths', () => {
     logger: testLogger,
   }
 
+  it('keeps the original error when structuredOutput fails', async () => {
+    const error = Object.assign(new Error('Quota exceeded'), { status: 429 })
+    mocks.generateContentSpy.mockRejectedValueOnce(error)
+
+    await expect(
+      createTextAdapter().structuredOutput({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    ).rejects.toBe(error)
+  })
+
+  it('keeps a non-Error rejection as the cause', async () => {
+    const cause = { reason: 'offline' }
+    mocks.generateContentSpy.mockRejectedValueOnce(cause)
+
+    await expect(
+      createTextAdapter().structuredOutput({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    ).rejects.toMatchObject({ cause })
+  })
+
   it('puts usage on the max_tokens RUN_ERROR and sends no RUN_FINISHED after it', async () => {
     mocks.generateContentStreamSpy.mockResolvedValue(
       createStream([
@@ -2356,6 +2382,7 @@ describe('Gemini adapter usage on error paths', () => {
 
       expect(runErrorEvent(chunks)).toMatchObject({
         code,
+        metadata: expect.objectContaining({ providerStopReason: finishReason }),
         usage: expectedUsage,
       })
       expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)

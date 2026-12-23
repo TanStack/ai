@@ -82,6 +82,42 @@ const DEEPSEEK_V4_1_FLASH_ECONOMY_261017 = {
   reasoning: EFFORT_DISABLED_HIGH_MAX,
 } as const satisfies ModelMeta
 
+const DEEPSEEK_V4_1_FLASH_261214 = {
+  name: 'deepseek-v4-1-flash-261214',
+  context_window: 1_048_576,
+  max_output_tokens: 393_216,
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['text'],
+    capabilities: ['reasoning', 'tool_calling'],
+    tools: [] as const,
+  },
+} as const satisfies ModelMeta
+
+const DEEPSEEK_V4_1_FLASH_ECONOMY_261214 = {
+  name: 'deepseek-v4-1-flash-economy-261214',
+  context_window: 1_048_576,
+  max_output_tokens: 393_216,
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['text'],
+    capabilities: ['reasoning', 'tool_calling'],
+    tools: [] as const,
+  },
+} as const satisfies ModelMeta
+
+const GLM_5_4_261123 = {
+  name: 'glm-5-4-261123',
+  context_window: 1_048_576,
+  max_output_tokens: 131_072,
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['text'],
+    capabilities: ['reasoning', 'tool_calling'],
+    tools: [] as const,
+  },
+} as const satisfies ModelMeta
+
 /**
  * BytePlus exposes no server-side provider tools (no hosted web search, code
  * interpreter, …) on the international Ark endpoint, so every chat model
@@ -384,6 +420,9 @@ const GPT_OSS_120B_250805 = {
  * All supported BytePlus chat model identifiers.
  */
 export const BYTEPLUS_CHAT_MODELS = [
+  DEEPSEEK_V4_1_FLASH_261214.name,
+  DEEPSEEK_V4_1_FLASH_ECONOMY_261214.name,
+  GLM_5_4_261123.name,
   DEEPSEEK_V4_1_FLASH_261017.name,
   DEEPSEEK_V4_1_FLASH_ECONOMY_261017.name,
   DOLA_SEED_2_1_TURBO.name,
@@ -534,6 +573,9 @@ export type BytePlusModelInputModalitiesByName = {
   [GPT_OSS_120B_250805.name]: typeof GPT_OSS_120B_250805.supports.input
   [DEEPSEEK_V4_1_FLASH_261017.name]: typeof DEEPSEEK_V4_1_FLASH_261017.supports.input
   [DEEPSEEK_V4_1_FLASH_ECONOMY_261017.name]: typeof DEEPSEEK_V4_1_FLASH_ECONOMY_261017.supports.input
+  [DEEPSEEK_V4_1_FLASH_261214.name]: typeof DEEPSEEK_V4_1_FLASH_261214.supports.input
+  [DEEPSEEK_V4_1_FLASH_ECONOMY_261214.name]: typeof DEEPSEEK_V4_1_FLASH_ECONOMY_261214.supports.input
+  [GLM_5_4_261123.name]: typeof GLM_5_4_261123.supports.input
 }
 
 /**
@@ -566,6 +608,10 @@ export const BYTEPLUS_MODEL_INPUT_MODALITIES: Readonly<
   [DEEPSEEK_V4_1_FLASH_261017.name]: DEEPSEEK_V4_1_FLASH_261017.supports.input,
   [DEEPSEEK_V4_1_FLASH_ECONOMY_261017.name]:
     DEEPSEEK_V4_1_FLASH_ECONOMY_261017.supports.input,
+  [DEEPSEEK_V4_1_FLASH_261214.name]: DEEPSEEK_V4_1_FLASH_261214.supports.input,
+  [DEEPSEEK_V4_1_FLASH_ECONOMY_261214.name]:
+    DEEPSEEK_V4_1_FLASH_ECONOMY_261214.supports.input,
+  [GLM_5_4_261123.name]: GLM_5_4_261123.supports.input,
 } satisfies BytePlusModelInputModalitiesByName
 
 /**
