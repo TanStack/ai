@@ -195,22 +195,25 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   }
 
   /** Sends one chat request with the generated client. */
-  private async postChat(options: TextOptions, body: OllamaPostApiChatBody) {
+  private async postChat(
+    options: TextOptions,
+    body: OllamaPostApiChatBody,
+    signal: AbortSignal | undefined = options.request?.signal ?? undefined,
+  ) {
     const { wrapFetch } = options
-    const caller = options.request?.signal ?? undefined
     const send = wrapFetch ? wrapFetch(fetch) : fetch
     const fetchWithSignal: typeof fetch = (input, init) =>
       send(input, {
         ...init,
-        signal:
-          init?.signal && caller
-            ? AbortSignal.any([init.signal, caller])
-            : (caller ?? init?.signal),
+        // The generated client also puts `signal` on the request. One signal
+        // is enough: chatStream already combined the caller signal with the
+        // one it aborts when the consumer stops.
+        signal: signal ?? init?.signal,
       })
     const { response } = await ollamaPostApiChat({
       client: createOllamaFetchClient(this.clientConfig, fetchWithSignal),
       body,
-      signal: caller,
+      signal,
     })
     return response
   }
@@ -227,17 +230,27 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         { provider: 'ollama', model: this.model },
       )
       const body: OllamaPostApiChatBody = { ...mappedOptions, stream: true }
+      // Cancelling the response body does not abort the fetch signal. This
+      // controller does, including when the consumer stops early. Aborting it
+      // leaves the caller's signal alone: chat() reuses that for the next step.
+      const stop = new AbortController()
+      const caller = options.request?.signal
+      const requestSignal = caller
+        ? AbortSignal.any([stop.signal, caller])
+        : stop.signal
       const injected =
         // @ts-expect-error public type mismatch: an injected `ollama` client takes the SDK ChatRequest; same JSON
         this.client && (await this.client.chat({ ...body, stream: true }))
       const stream =
-        injected || readChatStream(await this.postChat(options, body))
-      // ponytail: an injected client has no per-call signal, so stop this
-      // stream with its own abort(). It cannot cancel before the headers.
-      const signal = injected ? options.request?.signal : undefined
-      const onAbort = () => injected && injected.abort()
-      if (signal?.aborted) onAbort()
-      else signal?.addEventListener('abort', onAbort, { once: true })
+        injected ||
+        readChatStream(await this.postChat(options, body, requestSignal))
+      // An injected client has no per-call signal, so stop its iterator.
+      const onAbort = () => {
+        if (injected) injected.abort()
+        else stop.abort()
+      }
+      if (caller?.aborted) onAbort()
+      else caller?.addEventListener('abort', onAbort, { once: true })
       let ended = false
       try {
         for await (const chunk of this.processOllamaStreamChunks(
@@ -255,15 +268,8 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         }
         ended = true
       } finally {
-        if (signal) {
-          // chat() reuses one signal for every agent-loop step.
-          signal.removeEventListener('abort', onAbort)
-          // A consumer that stops early does not abort the request in
-          // `ollama`, and the listener is gone now, so stop it here.
-          // readChatStream cancels the generated response body in its own
-          // finally, with or without a caller signal.
-          if (!ended) onAbort()
-        }
+        caller?.removeEventListener('abort', onAbort)
+        if (!ended) onAbort()
       }
     } catch (error: unknown) {
       const errorPayload = toRunErrorPayload(

@@ -39,10 +39,8 @@ describe('Ollama defaultModelOptions', () => {
     })
 
     expect(adapter.defaultModelOptions).toEqual({ keep_alive: '5m' })
-    expect(sdkClientOptions()).toEqual({
-      host: 'http://remote:11434',
-      headers: undefined,
-    })
+    // The generated client sends. An SDK client exists only when one is passed in.
+    expect(mocks.constructorSpy).not.toHaveBeenCalled()
   })
 
   it('embedding adapter stores the defaults and keeps them out of the client', () => {

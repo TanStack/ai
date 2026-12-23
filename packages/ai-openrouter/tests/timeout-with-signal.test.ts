@@ -12,7 +12,7 @@ import type { OpenRouterClientOptions } from '../src/client/http'
 const operation = {
   method: 'POST' as const,
   path: 'rerank',
-  body: {},
+  body: '{}',
   accept: 'application/json',
   okStatus: 200,
   okTypes: ['application/json', 'text/event-stream'],

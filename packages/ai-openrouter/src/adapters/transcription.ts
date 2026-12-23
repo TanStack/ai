@@ -170,14 +170,14 @@ export class OpenRouterTranscriptionAdapter<
         {
           method: 'POST',
           path: 'audio/transcriptions',
-          body: {
+          body: JSON.stringify({
             ...modelOptions,
             model,
             input_audio: input,
             language,
             prompt,
             response_format: responseFormat,
-          },
+          }),
           accept: 'application/json',
           okStatus: 200,
           okTypes: ['application/json'],

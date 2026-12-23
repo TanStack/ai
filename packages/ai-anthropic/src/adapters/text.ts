@@ -1190,6 +1190,7 @@ export class AnthropicTextAdapter<
       {
         model: options.model,
         max_tokens: maxTokens,
+        // @ts-expect-error public type mismatch: BetaMessageParam vs BetaInputMessageUnion, messages
         messages,
         stream: false,
         compaction: { type: 'summarize' },

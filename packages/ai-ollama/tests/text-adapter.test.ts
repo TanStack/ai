@@ -191,7 +191,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -227,7 +227,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -263,7 +263,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('qwen3').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'qwen3').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'qwen3',

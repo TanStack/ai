@@ -21,7 +21,9 @@ export function createOpenRouterEmbeddingClient(
           {
             method: 'POST',
             path: 'embeddings',
-            body: remap(request.requestBody, EmbeddingRequest, OBJECTS),
+            body: JSON.stringify(
+              remap(request.requestBody, EmbeddingRequest, OBJECTS),
+            ),
             accept: 'application/json;q=1, text/event-stream;q=0',
             headers: request,
             okStatus: 200,
