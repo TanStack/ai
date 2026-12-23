@@ -8,12 +8,16 @@ import { computerUse, keepNewestScreenshots } from '../src/harness'
 import type { ModelMessage, TextOptions } from '@tanstack/ai'
 import type { FakeResponse } from '@tanstack/ai/testing'
 import type { HarnessHost, HarnessSession } from '@tanstack/ai-harness'
+import type { ActionResolver } from '../src/resolve-action'
 import type { ComputerDriver } from '../src/types'
 
 const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
 const PNG_BASE64 = 'iVBORw=='
+const ZOOM_BYTES = new Uint8Array([1, 2, 3])
 const CLICK = { action: { type: 'click', x: 10, y: 20, button: 'left' } }
 const CHECK = { id: 'sc_1', code: 'malicious_instructions', message: 'Look.' }
+const BATCHED =
+  'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.'
 
 const hosts: Array<HarnessHost> = []
 afterEach(async () => {
@@ -39,6 +43,7 @@ function createDriver() {
     keyUp: noop,
     press: noop,
     type: noop,
+    zoom: async () => ZOOM_BYTES,
   }
   return { driver, clicks }
 }
@@ -46,7 +51,7 @@ function createDriver() {
 /** A session whose model plays `answers`, then says `ok`. */
 async function open(
   answers: Array<FakeResponse>,
-  options: { permissions?: boolean } = {},
+  options: { permissions?: boolean; actionResolver?: ActionResolver } = {},
 ) {
   const { driver, clicks } = createDriver()
   const requests: Array<TextOptions> = []
@@ -58,7 +63,11 @@ async function open(
       return answer
     }),
   )
-  const plugin = computerUse({ driver, screenshotDelay: 0 })
+  const plugin = computerUse({
+    driver,
+    screenshotDelay: 0,
+    actionResolver: options.actionResolver,
+  })
   const harness = defineHarness({
     name: 'test/computer-use',
     adapter: fake,
@@ -141,6 +150,50 @@ describe('computerUse', () => {
     const [part] = Array.isArray(result?.content) ? result.content : []
     expect(mediaIdOf(part)).toBeDefined()
     expect(JSON.stringify(requests[1]?.messages)).toContain(PNG_BASE64)
+  })
+
+  it('gives actionResolver the screenshot stored as a harness url', async () => {
+    const frames: Array<Uint8Array | undefined> = []
+    const { session } = await open(
+      [{ toolCalls: [{ name: 'computer', input: CLICK }] }],
+      {
+        actionResolver: ({ frame }) => {
+          frames.push(frame)
+          return undefined
+        },
+      },
+    )
+
+    await session.send('click')
+
+    expect(frames).toEqual([undefined, PNG_BYTES])
+  })
+
+  it('gives actionResolver the full screenshot after a zoom', async () => {
+    const frames: Array<Uint8Array | undefined> = []
+    const { session } = await open(
+      [
+        { toolCalls: [{ name: 'computer', input: { action: 'screenshot' } }] },
+        {
+          toolCalls: [
+            {
+              name: 'computer',
+              input: { action: 'zoom', region: [0, 0, 10, 10] },
+            },
+          ],
+        },
+      ],
+      {
+        actionResolver: ({ frame }) => {
+          frames.push(frame)
+          return undefined
+        },
+      },
+    )
+
+    await session.send('zoom')
+
+    expect(frames).toEqual([undefined, PNG_BYTES, PNG_BYTES])
   })
 
   it('asks before a call with safety checks, and runs it after a yes', async () => {
@@ -231,5 +284,28 @@ describe('computerUse', () => {
     expect(JSON.stringify(requests[1]?.messages)).toContain(
       'Add permissions() to the plugins of the harness.',
     )
+  })
+
+  it('takes one screenshot after two Anthropic calls of one turn', async () => {
+    const { session, clicks } = await open([
+      {
+        toolCalls: [
+          {
+            name: 'computer',
+            input: { action: 'left_click', coordinate: [10, 20] },
+          },
+          { name: 'computer', input: { action: 'type', text: 'hi' } },
+        ],
+      },
+    ])
+
+    await session.send('fill')
+
+    expect(clicks).toEqual(['click'])
+    const results = toolMessages(await session.transcript())
+    expect(results).toHaveLength(2)
+    expect(results[0]?.content).toBe(BATCHED)
+    const [part] = Array.isArray(results[1]?.content) ? results[1].content : []
+    expect(mediaIdOf(part)).toBeDefined()
   })
 })

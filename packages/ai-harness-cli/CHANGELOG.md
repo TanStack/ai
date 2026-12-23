@@ -1,5 +1,15 @@
 # @tanstack/ai-harness-cli
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`f7425e1`](https://github.com/TanStack/ai/commit/f7425e102fed5d2e96ffc57ac9a85fcddb206f42), [`8f063d7`](https://github.com/TanStack/ai/commit/8f063d761144163e52c264a0812fda5328bd57fc), [`875583a`](https://github.com/TanStack/ai/commit/875583ae107a94d9841ba4523e4521d623175b8c), [`2f36081`](https://github.com/TanStack/ai/commit/2f36081798bcca2f0ff0b900ff4d7225171fa3e4), [`144a47e`](https://github.com/TanStack/ai/commit/144a47e711e246fe7c62cdaaa5bb542aac8bcf1d), [`27edf16`](https://github.com/TanStack/ai/commit/27edf162e18680161e9f931a435b185531a3a457), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`00b992c`](https://github.com/TanStack/ai/commit/00b992ccbe838b7cad779eca4a7a7a5c1f39eb3f), [`47792bc`](https://github.com/TanStack/ai/commit/47792bcfb4ff7a877447b62e27d1b86ee6d22b1e), [`e3ce468`](https://github.com/TanStack/ai/commit/e3ce4680c4e99c301e0ab96e91df4b3cf24a1ea9), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`c8a0b45`](https://github.com/TanStack/ai/commit/c8a0b45587f1f2771444f6feed0b1414462cb520), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-harness@0.9.0
+  - @tanstack/ai-mcp@1.5.0
+  - @tanstack/ai-acp@1.2.2
+
 ## 0.1.7
 
 ### Patch Changes

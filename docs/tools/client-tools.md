@@ -292,7 +292,8 @@ For approval forms, see [Tool Approval Flow](./tool-approval). For the approval 
 
 - The server pauses the run with an internal `client-tool-execution` item on the interrupt wire. It is not a public item in `interrupts`.
 - This pause uses the same atomic interrupt batch as approvals, so it can hold back a submit of several items. The client resolves it for you. You do not call `resolveInterrupt` for it.
-- After a reload, the client can run a pending tool again if it has no saved result. For recovery policies, see [Client persistence](../persistence/client-persistence#handle-restored-client-tools).
+- Two tabs on the same thread can receive the same pending call. If both register a `.client()` function for that tool, each can run it and submit a result. This includes a tab that did not start the turn.
+- If the client has no saved result after a reload, it can run a pending tool again. See [how to prevent duplicate changes](../persistence/client-persistence#handle-restored-client-tools).
 
 For the ephemeral lifecycle and batches, see [Interrupts](../interrupts/overview).
 

@@ -347,6 +347,8 @@ export type {
   AfterToolCallDecision,
   AfterToolCallInfo,
   IterationInfo,
+  ModelCallRequest,
+  ModelCallTurn,
   ToolPhaseCompleteInfo,
   SubagentUsageInfo,
   UsageInfo,
@@ -477,6 +479,21 @@ export type {
   LogRecord,
   LogRecordsWriter,
 } from './activities/chat/middleware/index'
+export {
+  genUI,
+  defineGenUIAdapter,
+  type GenUIAdapter,
+  type GenUIClientAdapter,
+  type GenUIMessageLike,
+  type GenUIOptions,
+  type GenUIServerAdapter,
+  type GenUIServerSession,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
+  type GenUIToolConfig,
+  type InferGenUISurface,
+} from './middlewares/gen-ui'
 // A persistence store gives the agent tools the stored children.
 export {
   LoadChildCapability,
@@ -706,6 +723,7 @@ export {
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
+  parseToolOutput,
 } from './utilities/tool-result'
 export {
   assertMessagesFileSourceSupport,

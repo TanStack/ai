@@ -6,7 +6,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
-  cancel-in-progress: true
+  # A push must not cancel a running release: that leaves versions off npm.
+  cancel-in-progress: false
 
 env:
   NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
@@ -60,6 +61,23 @@ jobs:
           publish: pnpm run changeset:publish
           commit: "ci: Version Packages"
           title: "ci: Version Packages"
+      # changesets/action skips publish when .changeset/ has files. After a
+      # partial publish, the next push only opens a version PR, so versions
+      # already on main (for example @tanstack/ai@1.14.0) stay off npm.
+      # Publish those from this commit. The script marks packages that 404
+      # as private in this checkout so one E404 does not abort the batch.
+      - name: Publish versions missing from npm
+        if: always() && (steps.changesets.conclusion == 'success' || steps.changesets.conclusion == 'failure') && steps.changesets.outputs.published != 'true'
+        run: |
+          git checkout -f "$GITHUB_SHA"
+          output="$(node scripts/publish-missing-versions.mjs --apply)"
+          printf '%s\n' "$output"
+          count="${output%%$'\n'*}"
+          if [ "$count" = "retry 0" ]; then
+            exit 0
+          fi
+          pnpm run changeset:publish
+          git push origin --tags
       - name: Generate Docs
         if: steps.changesets.outputs.published == 'true'
         run: pnpm generate-docs

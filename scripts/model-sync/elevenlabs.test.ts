@@ -15,6 +15,19 @@ const SOURCE = `export const ELEVENLABS_TTS_MODELS = [
 `
 
 describe('ttsModelIdsFromCatalog', () => {
+  it('keeps an unsafe id, so the insert refuses it', () => {
+    const ids = ttsModelIdsFromCatalog([
+      {
+        rawId: "eleven_v4'; alert(1)",
+        deprecatedAt: null,
+        providerMetadata: { canDoTextToSpeech: true },
+      },
+    ])
+    expect(() =>
+      insertMissingModels(SOURCE, 'ELEVENLABS_TTS_MODELS', ids),
+    ).toThrow(/Refusing/)
+  })
+
   const models: Array<ElevenLabsCatalogModel> = [
     {
       rawId: 'eleven_v3',
@@ -44,11 +57,6 @@ describe('ttsModelIdsFromCatalog', () => {
       rawId: 'eleven_old',
       firstSeenAt: 50,
       deprecatedAt: 60,
-      providerMetadata: { canDoTextToSpeech: true },
-    },
-    {
-      rawId: "eleven_v4'; alert(1)",
-      firstSeenAt: 90,
       providerMetadata: { canDoTextToSpeech: true },
     },
   ]

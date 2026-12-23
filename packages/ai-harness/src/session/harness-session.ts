@@ -51,6 +51,8 @@ import type { ScheduleOptions, WaitingSteer } from './types'
  * it is listed here.
  */
 type PublicSessionMember =
+  | 'addSecrets'
+  | 'removeSecrets'
   | 'agent'
   | 'agentResult'
   | 'agentRun'

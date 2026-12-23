@@ -1,5 +1,14 @@
 # @tanstack/preact-ai-devtools
 
+## 1.0.2
+
+### Patch Changes
+
+- [#2507](https://github.com/TanStack/ai/pull/2507) [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4) - Fix the Agent Skills link in the package READMEs. It pointed at a `skills` folder inside each package, which does not exist for most packages. It now points at the user-level skills in the repository root.
+
+- Updated dependencies [[`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4)]:
+  - @tanstack/ai-devtools-core@1.1.1
+
 ## 1.0.1
 
 ### Patch Changes
