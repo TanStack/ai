@@ -1031,6 +1031,14 @@ export class AnthropicTextAdapter<
           'anthropic.structuredOutput: the response was cut off because the maximum token limit was reached (stop_reason=max_tokens); raise modelOptions.max_tokens',
         )
       }
+      if (response.stop_reason === 'model_context_window_exceeded') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the response was cut off because the model reached the end of its context window (stop_reason=model_context_window_exceeded)',
+          ),
+          { code: CONTEXT_OVERFLOW_CODE },
+        )
+      }
 
       // Extract the tool use content from the response
       let parsed: unknown = null
@@ -1071,7 +1079,7 @@ export class AnthropicTextAdapter<
         model: response.model,
       }
     } catch (error: unknown) {
-      const err = error as Error
+      const err = error as Error & { code?: string }
       logger.errors('anthropic.structuredOutput fatal', {
         error,
         source: 'anthropic.structuredOutput',
@@ -1080,6 +1088,7 @@ export class AnthropicTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        err.code && { code: err.code },
         usage && { usage },
       )
     }
