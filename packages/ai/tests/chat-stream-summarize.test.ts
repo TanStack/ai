@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EventType } from '../src/types'
+import { summarize } from '../src/activities/summarize'
 import { ChatStreamSummarizeAdapter } from '../src/activities/summarize/chat-stream-summarize'
 import { resolveDebugOption } from '../src/logger/resolve'
 import type { ChatStreamCapable } from '../src/activities/summarize/chat-stream-summarize'
@@ -214,6 +215,7 @@ describe('ChatStreamSummarizeAdapter — spec stream chunks', () => {
           rawEvent: { type: 'rate_limit_error' },
           status: 429,
           retryAfterMs: 2000,
+          errorType: 'rate_limit_error',
           requestId: 'req-1',
         },
       ]),
@@ -234,8 +236,72 @@ describe('ChatStreamSummarizeAdapter — spec stream chunks', () => {
       rawEvent: { type: 'rate_limit_error' },
       status: 429,
       retryAfterMs: 2000,
+      errorType: 'rate_limit_error',
       requestId: 'req-1',
     })
+  })
+
+  it('leaves status off the thrown error when the RUN_ERROR has none', async () => {
+    const adapter = new ChatStreamSummarizeAdapter(
+      textAdapter([
+        { type: EventType.RUN_ERROR, timestamp: 1, message: 'boom' },
+      ]),
+      'options-model',
+      'openai',
+    )
+
+    const error = await adapter
+      .summarize({
+        threadId: 'thread-1',
+        model: 'options-model',
+        text: 'long text',
+        logger,
+      })
+      .catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toHaveProperty('status')
+  })
+
+  it('does not log the provider error body when summarize() rejects', async () => {
+    const errorLog = vi.fn()
+    const rawEvent = { type: 'rate_limit_error', param: 'provider-body' }
+
+    await expect(
+      summarize({
+        adapter: new ChatStreamSummarizeAdapter<string, object>(
+          textAdapter([
+            {
+              type: EventType.RUN_ERROR,
+              timestamp: 1,
+              message: 'slow down',
+              code: 'rate_limit_exceeded',
+              rawEvent,
+            },
+          ]),
+          'options-model',
+          'openai',
+        ),
+        threadId: 'thread-1',
+        text: 'long text',
+        debug: {
+          logger: {
+            debug: vi.fn(),
+            info: vi.fn(),
+            warn: vi.fn(),
+            error: errorLog,
+          },
+        },
+      }),
+    ).rejects.toMatchObject({ rawEvent })
+
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.stringContaining('summarize activity failed'),
+      {
+        error: { message: 'slow down', code: 'rate_limit_exceeded' },
+        source: 'summarize',
+      },
+    )
   })
 
   it('falls back to a summarize message when RUN_ERROR.message is empty', async () => {
