@@ -1,3 +1,5 @@
+import { createOpenaiImage, createOpenaiVideo } from '@tanstack/ai-openai'
+import { openaiByok } from '@tanstack/ai-openai/byok'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import {
@@ -55,6 +57,7 @@ import type { ByokProvider } from '@tanstack/ai/byok'
 import type {
   LiveVideoModelId,
   LiveVideoResolution,
+  OmniTaskMode,
   WorldModelId,
   WorldResolution,
 } from './models'
@@ -84,7 +87,6 @@ import type {
   TextPart,
   VideoPart,
 } from '@tanstack/ai/client'
-import type { OmniTaskMode } from './models'
 import type { SeedanceCapability, SeedanceJobOptions } from './seedance'
 import { SEEDANCE_RESOLUTION_TIERS } from './seedance'
 
@@ -286,6 +288,13 @@ export const generateImageFn = createServerFn({ method: 'POST' })
     // Pass size information in modelOptions for the Fal adapter instead of size to be sure you are using the correct resolution
 
     switch (data.model) {
+      case 'gpt-image-2':
+        return generateImage({
+          threadId: 'media-image',
+          adapter: createOpenaiImage('gpt-image-2', requireByok(openaiByok)),
+          prompt: asImagePrompt(data.prompt),
+          numberOfImages: 1,
+        })
       case 'fal-ai/nano-banana-pro': {
         return generateImage({
           threadId: 'media-image',
@@ -479,6 +488,14 @@ async function videoStreamForModel(
   // nearest supported value so a UI slider never has to know the literal.
   switch (data.model) {
     // Text-to-video models
+    case 'sora-2':
+      return generateVideo({
+        threadId: 'media-video',
+        stream: true,
+        pollingInterval: VIDEO_POLL_INTERVAL_MS,
+        adapter: createOpenaiVideo('sora-2', requireByok(openaiByok)),
+        prompt: asTextPrompt(data.prompt),
+      })
     case 'fal-ai/kling-video/v3/pro/text-to-video': {
       const adapter = falV('fal-ai/kling-video/v3/pro/text-to-video')
       return generateVideo({

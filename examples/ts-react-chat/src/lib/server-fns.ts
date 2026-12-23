@@ -1,7 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import {
-  chat,
   generateAudio,
   generateImage,
   generateSpeech,
@@ -17,9 +16,10 @@ import {
   getGenerationHydration,
   withGenerationPersistence,
 } from '@tanstack/ai-persistence'
-import { openaiSummarize, openaiText } from '@tanstack/ai-openai'
+import { openaiSummarize } from '@tanstack/ai-openai'
 import { grokImage, grokVideo } from '@tanstack/ai-grok'
-import type { UIMessage } from '@tanstack/ai'
+import { getRequest } from '@tanstack/react-start/server'
+import { handleChat } from './tanchat.server'
 import {
   InvalidModelOverrideError,
   UnknownProviderError,
@@ -490,27 +490,6 @@ export const generateVideoStreamFn = createServerFn({ method: 'POST' })
     )
   })
 
-// =============================================================================
-// Chat server function â€” pairs with useChat({ fetcher })
-// =============================================================================
-
 export const chatFn = createServerFn({ method: 'POST' })
-  .validator(
-    (data: {
-      messages: Array<UIMessage>
-      threadId: string
-      data?: Record<string, any>
-    }) => data,
-  )
-  .handler(({ data }) =>
-    toServerSentEventsResponse(
-      chat({
-        adapter: openaiText('gpt-5.2'),
-        threadId: data.threadId,
-        messages: data.messages as any,
-        systemPrompts: [
-          'You are a helpful assistant. Keep replies short and friendly.',
-        ],
-      }),
-    ),
-  )
+  .validator(z.string())
+  .handler(({ data }) => handleChat(getRequest(), data))

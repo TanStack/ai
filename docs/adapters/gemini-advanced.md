@@ -212,7 +212,7 @@ function GeminiChat() {
 }
 ```
 
-The full example is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). See `src/routes/index.tsx` for the client and `src/routes/api.tanchat.ts` for the route.
+The full example is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). See `src/routes/chat.tsx` for the client and `src/lib/tanchat.server.ts` for the shared chat handler.
 
 ### How it differs from `geminiText`
 

@@ -290,13 +290,13 @@ export default function SeedanceStudio({
     setAttachError(null)
     try {
       apply(await readMediaFile(file))
-    } catch (error) {
+    } catch (caught) {
       // The input was already reset above, so without this the failure has no
       // observable effect at all: no message, no console entry, and the same
       // file re-picks to the same silence. Surface it next to the picker.
       setAttachError(
         `Could not read "${file.name}": ${
-          error instanceof Error ? error.message : String(error)
+          caught instanceof Error ? caught.message : String(caught)
         }`,
       )
     }
