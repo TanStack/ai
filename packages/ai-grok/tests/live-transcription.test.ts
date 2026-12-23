@@ -4,7 +4,7 @@ import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
 import { grokLiveTranscription } from '../src'
 
 describe('grokLiveTranscription', () => {
-  it('waits for transcript.created and de-duplicates utterance finals', async () => {
+  it('waits for transcript.created and emits only utterance finals as final', async () => {
     const ws = fakeWebSocket()
     const opening = transcriptionSession({
       adapter: grokLiveTranscription('grok-voice-transcribe-2.0', {
@@ -40,9 +40,9 @@ describe('grokLiveTranscription', () => {
     socket.receive(partial('book a', false, false))
     socket.receive(partial('Book a table.', true, false))
     socket.receive(partial('Book a table. For two.', true, true))
-    // The repeat can change punctuation and case.
-    socket.receive(partial('at seven', true, false))
-    socket.receive(partial('At seven. Thanks.', true, true))
+    // The repeat can change punctuation, case, and number format.
+    socket.receive(partial('at seven thirty', true, false))
+    socket.receive(partial('At 7:30. Thanks.', true, true))
     const closing = session.close()
     expect(socket.json()).toEqual([{ type: 'audio.done' }])
     socket.serverClose(1000)
@@ -50,11 +50,11 @@ describe('grokLiveTranscription', () => {
     await ended
     expect(events).toEqual([
       { type: 'interim', text: 'book a' },
-      { type: 'final', text: 'Book a table.' },
-      { type: 'final', text: 'For two.' },
+      { type: 'interim', text: 'Book a table.' },
+      { type: 'final', text: 'Book a table. For two.' },
       { type: 'turn-end' },
-      { type: 'final', text: 'at seven' },
-      { type: 'final', text: 'Thanks.' },
+      { type: 'interim', text: 'at seven thirty' },
+      { type: 'final', text: 'At 7:30. Thanks.' },
       { type: 'turn-end' },
     ])
   })

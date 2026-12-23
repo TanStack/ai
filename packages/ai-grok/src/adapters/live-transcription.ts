@@ -94,7 +94,9 @@ export function grokLiveTranscription<
       for (const [k, v] of Object.entries(opts.params ?? {}))
         query.set(k, String(v))
 
-      // Text already emitted as `final` in the current utterance.
+      // Chunk-final text of the current utterance. The utterance-final
+      // repeats it, maybe with other punctuation or number format, so chunk
+      // finals are interim text and only the utterance-final is a `final`.
       let committed = ''
       const live = await openLiveSocket({
         url: `${config.baseURL ?? 'wss://api.x.ai/v1/stt'}?${query}`,
@@ -106,25 +108,16 @@ export function grokLiveTranscription<
           const m = message as GrokSttMessage
           if (m.type === 'transcript.partial') {
             const text = m.text?.trim() ?? ''
-            if (!m.is_final) {
-              if (text) options.emit({ type: 'interim', text })
+            if (m.speech_final) {
+              const final = text || committed
+              committed = ''
+              if (final) options.emit({ type: 'final', text: final })
+              options.emit({ type: 'turn-end' })
               return
             }
-            // An utterance-final repeats the whole utterance. Emit only the
-            // part that earlier chunk-finals did not. Skip by word count, not
-            // by exact text: the repeat can change punctuation or case.
-            // ponytail: a repeat that merges or splits words shifts the cut
-            // by that many words. Align words if that shows up.
-            const rest =
-              m.speech_final && committed
-                ? text
-                    .split(/\s+/)
-                    .slice(committed.split(/\s+/).length)
-                    .join(' ')
-                : text
-            if (rest) options.emit({ type: 'final', text: rest })
-            committed = m.speech_final ? '' : `${committed} ${rest}`.trim()
-            if (m.speech_final) options.emit({ type: 'turn-end' })
+            const interim = `${committed} ${text}`.trim()
+            if (m.is_final) committed = interim
+            if (interim) options.emit({ type: 'interim', text: interim })
           } else if (m.type === 'error') {
             socket.fail(new Error(m.message ?? 'xAI speech-to-text error'))
           }
