@@ -125,6 +125,8 @@ When `cwd` changes, the model gets a short note before its next call. So it stop
 
 The note is an assistant message in the transcript, so it stays after a restart. A change while a turn runs adds the note before the next turn. The log keeps that waiting note, and the next host adds it once after a crash.
 
+The default folder is the root of the workspace tools, or the [`cwd` option of `workspaceTools()`](./coding-tools#a-default-working-folder).
+
 ## What you have now
 
 - A model menu per thread, from the `models` of the harness.
