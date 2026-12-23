@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type {
   ChatMiddlewareConfig,
@@ -133,6 +134,15 @@ const call: ToolCall = {
 }
 
 describe('withCompaction', () => {
+  it('does not strongly retain native inputs by thread', () => {
+    const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
+    expect(source).toMatch(
+      /const nativeInputs = new WeakMap<\s*ChatMiddlewareContext,/,
+    )
+    expect(source).toContain('nativeInputs.set(ctx, {')
+    expect(source).toContain('nativeInputs.get(ctx)')
+  })
+
   it('passes through when under the token budget', async () => {
     const mw = withCompaction({ maxTokens: 1000 })
     const result = await runOnConfig(mw, [
