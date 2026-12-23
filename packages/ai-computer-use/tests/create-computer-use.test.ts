@@ -2319,6 +2319,31 @@ it("lets a change away from the target pass the 'target' guard", async () => {
   await computer.close()
 })
 
+it('refuses a drag into a changed area before the button goes down', async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  const computer = setupWith(driver, { guardScreenshots: 'target' })
+  await computer.execute({ action: { type: 'screenshot' } })
+  screen = framePng([[50, 50]])
+  const drag = {
+    action: {
+      type: 'drag',
+      path: [
+        { x: 10, y: 10 },
+        { x: 50, y: 50 },
+      ],
+    },
+  }
+  expect(await computer.execute(drag, 'call_2')).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  expect(calls.filter((c) => c.startsWith('mouse'))).toEqual([])
+  await computer.close()
+})
+
 it('lets a color change of 2 levels pass the guard but not 3', async () => {
   let screen = framePng()
   const { driver, calls } = createDriver()

@@ -16,6 +16,7 @@ import type {
 
 const run = promisify(execFile)
 let helper: Promise<string> | undefined
+let warned = false
 
 // Only the first opt-in lookup on a Mac needs the Swift compiler. Keep the
 // executable private to this process and out of the package install.
@@ -38,8 +39,14 @@ async function compile() {
 // A caller may stop waiting without cancelling another session's compiler.
 async function getHelper(signal?: AbortSignal) {
   signal?.throwIfAborted()
-  helper ??= compile().catch((error) => {
+  helper ??= compile().catch((error: unknown) => {
     helper = undefined
+    if (!warned) {
+      warned = true
+      console.warn(
+        `@tanstack/ai-computer-local: the macOS control helper is not available, so the driver reads no controls. It did not compile: ${error instanceof Error ? error.message.slice(0, 300) : String(error)}`,
+      )
+    }
     throw error
   })
   if (!signal) return helper

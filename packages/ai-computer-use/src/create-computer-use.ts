@@ -13,6 +13,7 @@ import { z } from 'zod'
 import {
   isRecord,
   isWebUrl,
+  pointChecks,
   runComputerAction,
   sleep,
   withSignal,
@@ -369,7 +370,7 @@ function avoiding(
     )
       throw new ScreenChanged()
   }
-  return {
+  const guarded: ComputerDriver = {
     ...driver,
     click: (x, y, options) => (check(x, y), driver.click(x, y, options)),
     move: (x, y, options) => (check(x, y), driver.move(x, y, options)),
@@ -378,6 +379,8 @@ function avoiding(
       driver.scroll(x, y, dx, dy, options)
     ),
   }
+  pointChecks.set(guarded, check)
+  return guarded
 }
 
 function onlyObserves(input: unknown) {

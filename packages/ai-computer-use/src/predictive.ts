@@ -78,6 +78,17 @@ function sameControls(a: Controls, b: Controls) {
   )
 }
 
+let warned = false
+
+/** Tell once why a planner gave no plan, so a wrong key or model id shows. */
+function warnPlanner(reason: unknown) {
+  if (warned) return
+  warned = true
+  console.warn(
+    `@tanstack/ai-computer-use: the planner request failed, so the task goes on without its plan. ${String(reason).slice(0, 300)}`,
+  )
+}
+
 // Some adapters emit all actions in a single JSON array. Validate that
 // entire group before exposing its first action.
 function parseLine(line: string): Array<Instruction> {
@@ -106,7 +117,10 @@ async function* readPlan(
       abortController: controller,
       messages: [{ role: 'user', content: prompt }],
     })) {
-      if (event.type === 'RUN_ERROR') return
+      if (event.type === 'RUN_ERROR') {
+        warnPlanner(event.message)
+        return
+      }
       if (event.type !== 'TEXT_MESSAGE_CONTENT') continue
       buffer += event.delta
       const lines = buffer.split('\n')
@@ -119,8 +133,9 @@ async function* readPlan(
       }
     }
     if (buffer.trim()) yield* parseLine(buffer)
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted()
+    warnPlanner(error)
   } finally {
     signal?.removeEventListener('abort', abort)
     controller.abort()
@@ -291,12 +306,16 @@ export async function executePrediction(
           JSON.stringify(describe(controls, config.self)),
         'Verified actions, do not repeat: ' + JSON.stringify(completed),
       ].join('\n')
+      // AbortSignal.any needs Node 20.3. The package supports Node 18.
       const attempt = new AbortController()
+      const stop = () => attempt.abort(signal?.reason)
+      signal?.throwIfAborted()
+      signal?.addEventListener('abort', stop, { once: true })
       const stream = readPlan(
         model,
         prompt,
         model !== config.planner,
-        signal ? AbortSignal.any([signal, attempt.signal]) : attempt.signal,
+        attempt.signal,
       )
       try {
         let next = await stream.next()
@@ -351,6 +370,7 @@ export async function executePrediction(
           next = await prediction
         }
       } finally {
+        signal?.removeEventListener('abort', stop)
         attempt.abort()
         await stream.return()
       }

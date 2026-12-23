@@ -51,9 +51,14 @@ function createDriver() {
 /** A session whose model plays `answers`, then says `ok`. */
 async function open(
   answers: Array<FakeResponse>,
-  options: { permissions?: boolean; actionResolver?: ActionResolver } = {},
+  options: {
+    permissions?: boolean
+    actionResolver?: ActionResolver
+    openControls?: ComputerDriver['openControls']
+  } = {},
 ) {
   const { driver, clicks } = createDriver()
+  if (options.openControls) driver.openControls = options.openControls
   const requests: Array<TextOptions> = []
   const fake = fakeText()
   const steps = [...answers, { text: 'ok' }]
@@ -261,6 +266,33 @@ describe('computerUse', () => {
     await session.send('click')
 
     expect(clicks).toEqual([])
+    expect(JSON.stringify(requests[1]?.messages)).toContain(
+      'This tool is not allowed in plan mode.',
+    )
+  })
+
+  it('refuses the accessibility tool in plan mode', async () => {
+    const observe = vi.fn(async () => undefined)
+    const { session, requests } = await open(
+      [
+        {
+          toolCalls: [{ name: 'accessibility', input: { action: 'observe' } }],
+        },
+      ],
+      {
+        permissions: true,
+        openControls: () => ({
+          observe,
+          perform: async () => false,
+          close: () => {},
+        }),
+      },
+    )
+    await session.runCommand({ name: 'mode', input: 'plan' })
+
+    await session.send('press Save')
+
+    expect(observe).not.toHaveBeenCalled()
     expect(JSON.stringify(requests[1]?.messages)).toContain(
       'This tool is not allowed in plan mode.',
     )

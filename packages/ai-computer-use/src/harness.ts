@@ -280,6 +280,17 @@ export function computerUse({
                 }),
               ]
             : []),
+          // These tools press, type and choose too. Without a rule, the
+          // plan mode lets them run.
+          ...['accessibility', 'select_menu']
+            .filter((tool) => names.has(tool))
+            .map((tool) =>
+              PermissionRules.item({
+                tool,
+                decision: 'allow',
+                kind: 'execute',
+              }),
+            ),
           PermissionRules.item({ tool: SAFETY_CHECK, decision: 'ask' }),
           PermissionRules.item({ tool: PLAN_APPROVAL, decision: 'ask' }),
           PermissionResources.item({
