@@ -218,6 +218,9 @@ export function useChat<
         ...(initialOptions.interrupts !== undefined && {
           interrupts: initialOptions.interrupts,
         }),
+        ...(initialOptions.genUi !== undefined && {
+          genUi: initialOptions.genUi,
+        }),
         onCustomEvent: (eventType, data, context) => {
           runOrQueueForActiveInstance(() => {
             optionsRef.current.onCustomEvent?.(eventType, data, context)
@@ -299,6 +302,12 @@ export function useChat<
       client.updateOptions({ tools: options.tools })
     }
   }, [client, options.tools])
+
+  useEffect(() => {
+    if (options.genUi !== undefined) {
+      client.updateOptions({ genUi: options.genUi })
+    }
+  }, [client, options.genUi])
 
   useEffect(() => {
     client.updateOptions({ context: options.context })
@@ -575,6 +584,7 @@ export function useChat<
     runId: snapshot.runId,
     interrupts: snapshot.interruptState.interrupts,
     interruptErrors: snapshot.interruptState.interruptErrors,
+    hasPendingInterrupts: snapshot.interruptState.hasPendingInterrupts,
     resuming: snapshot.interruptState.resuming,
     resolveInterrupts,
     cancelInterrupts,

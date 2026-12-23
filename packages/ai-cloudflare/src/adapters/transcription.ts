@@ -124,9 +124,17 @@ export class CloudflareTranscriptionAdapter<
         fetchImpl,
         options.abortSignal,
       )
+      const config =
+        options.wrapFetch && !isBindingConfig(this.cfConfig)
+          ? {
+              ...this.cfConfig,
+              fetch: options.wrapFetch(this.cfConfig.fetch ?? fetch),
+            }
+          : this.cfConfig
       const output = model.startsWith('@cf/deepgram/')
-        ? await this.runNova(model, bytes, contentType, options)
+        ? await this.runNova(config, model, bytes, contentType, options)
         : await this.runWhisper(
+            config,
             model,
             bytes,
             { language, prompt, ...options.modelOptions },
@@ -159,6 +167,7 @@ export class CloudflareTranscriptionAdapter<
   }
 
   private async runWhisper(
+    config: CloudflareConfig,
     model: string,
     bytes: ArrayBuffer,
     inputs: { language?: string; prompt?: string } & Record<string, unknown>,
@@ -166,7 +175,7 @@ export class CloudflareTranscriptionAdapter<
   ): Promise<Omit<TranscriptionResult, 'id' | 'model'>> {
     const { language, prompt, ...rest } = inputs
     const output = (await runModel(
-      this.cfConfig,
+      config,
       model,
       {
         ...(language && { language }),
@@ -196,13 +205,14 @@ export class CloudflareTranscriptionAdapter<
   }
 
   private async runNova(
+    config: CloudflareConfig,
     model: string,
     bytes: ArrayBuffer,
     contentType: string,
     options: TranscriptionOptions<CloudflareTranscriptionProviderOptions>,
   ): Promise<Omit<TranscriptionResult, 'id' | 'model'>> {
     const output = (await runModel(
-      this.cfConfig,
+      config,
       model,
       {
         ...(options.language && { language: options.language }),

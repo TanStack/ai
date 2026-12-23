@@ -41,6 +41,23 @@ test.describe('withCompaction: usage, compactNext, overflow, durable, background
     expect(result.reasons).toEqual(['threshold'])
   })
 
+  test('reuses the checkpoint when an earlier middleware sets providerMessages', async ({
+    request,
+  }) => {
+    const result = await runCase(request, 'provider-view')
+
+    // The first run summarizes the folded message away.
+    const first = JSON.stringify(result.bodies[0])
+    expect(first).toContain('EARLIER_SUMMARY_1')
+    expect(first).not.toContain('FOLDED_SPEAKER')
+    // The second run reuses that summary and does not summarize again.
+    const second = JSON.stringify(result.bodies[1])
+    expect(second).toContain('EARLIER_SUMMARY_1')
+    expect(second).not.toContain('EARLIER_SUMMARY_2')
+    expect(second).not.toContain('FOLDED_SPEAKER')
+    expect(result.reasons).toEqual(['threshold'])
+  })
+
   test('compactNext compacts the next call under maxTokens with auto off', async ({
     request,
   }) => {

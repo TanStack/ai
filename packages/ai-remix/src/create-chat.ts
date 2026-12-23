@@ -338,6 +338,9 @@ export function createChat<
     get interruptErrors() {
       return client.getSnapshot().interruptState.interruptErrors
     },
+    get hasPendingInterrupts() {
+      return client.getSnapshot().interruptState.hasPendingInterrupts
+    },
     get resuming() {
       return client.getSnapshot().interruptState.resuming
     },

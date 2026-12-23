@@ -811,14 +811,14 @@ export class GeminiTextAdapter<
         source: 'gemini.structuredOutput',
       })
       // The provider already billed the tokens, so the caller still gets them.
-      throw Object.assign(
-        new Error(
-          error instanceof Error
-            ? error.message
-            : 'An unknown error occurred during structured output generation.',
-        ),
-        usage && { usage },
-      )
+      const failure =
+        error instanceof Error
+          ? error
+          : new Error(
+              'An unknown error occurred during structured output generation.',
+              { cause: error },
+            )
+      throw usage ? Object.assign(failure, { usage }) : failure
     }
   }
 

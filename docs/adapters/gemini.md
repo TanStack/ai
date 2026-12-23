@@ -393,6 +393,10 @@ const stream = chat({
 
 Image models keep their own `thinkingConfig` in `modelOptions`. See [Image model options](./gemini-advanced#image-model-options).
 
+### Structured output errors
+
+If you call `adapter.structuredOutput()` directly and Gemini rejects the request, catch the original `ApiError`. Read its `status` for the HTTP code, such as `429` for a quota limit. If a custom fetch rejects with a value other than an `Error`, the adapter puts that value in `error.cause`.
+
 ### Filtered responses
 
 When a Gemini content filter stops a reply, the stream still ends with `RUN_FINISHED`. `metadata.tanstack.finishReason` is `"content_filter"`. The text before the stop is already in the message, so decide whether to show it:

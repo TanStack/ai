@@ -150,6 +150,8 @@ const adapter = anthropicText('claude-opus-5-5')
 
 Chromium starts on the first action. Each thread gets a new page on its own first action, and that page opens `startUrl`. After each action, the model gets a new screenshot.
 
+Do simple steps, like a wait for a page to load, still wait on the model? An [action resolver](./action-resolver) answers them with your own fast code.
+
 Do you need a full Linux desktop or your own computer, and not a browser page? See [Drivers](./drivers). For a machine that no driver controls, see [Custom driver](./custom-driver).
 
 ## Advanced
@@ -206,11 +208,12 @@ To keep the machine off your network, use a [sandbox driver](./drivers#linux-des
 
 The model clicks, double-clicks, drags, moves the mouse, scrolls, types text, and presses key combos. It can also wait.
 
-- A normal action returns a screenshot 500 ms later, so the page can settle. An OpenAI batch returns one screenshot after the last action.
+- A normal action returns a screenshot 250 ms later, so the page can settle. An OpenAI batch returns one screenshot after the last action.
+- When one model turn has several Anthropic computer calls, only the last call returns a screenshot. See [One screenshot per turn](#one-screenshot-per-turn).
 - `zoom` returns an image of one region. `cursor_position` returns the mouse position as text. Neither takes another screenshot.
 - `navigate` opens a URL, then returns a screenshot.
 
-To change the delay, set `screenshotDelay` in ms:
+If a page updates slowly or animates for a long time, set a longer `screenshotDelay` in ms:
 
 ```ts
 import { createComputerUse } from '@tanstack/ai-computer-use'
@@ -221,6 +224,37 @@ const computerUse = createComputerUse({
   screenshotDelay: 1000,
 })
 ```
+
+### One screenshot per turn
+
+Claude can send several computer calls in one turn, for example a click on a field and then the text to type. Claude picks all of these actions before it sees a screenshot. A screenshot after each call adds time and input tokens, but the model does not use it in that turn.
+
+By default, the calls of one turn share one screenshot:
+
+- The last call that takes a screenshot waits `screenshotDelay`, then returns the screenshot.
+- Each earlier call runs with no wait and returns this text:
+
+```text
+Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.
+```
+
+In the computer-use benchmark, a form with three actions in one turn takes 1.7 s. With `batchScreenshots: false`, it takes 2.7 s.
+
+This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI calls always return a screenshot, because OpenAI needs one in each computer result.
+
+The calls of a turn run with no wait between them. If your page changes after each action, for example a click that loads a new view, turn this off. Then each call waits and returns its own screenshot:
+
+```ts
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+
+const computerUse = createComputerUse({
+  driver: playwrightComputer({ startUrl: 'https://tanstack.com' }),
+  batchScreenshots: false,
+})
+```
+
+If a call of the turn fails, the calls after it do not run, and the turn returns no screenshot. The same happens when a later call is declined or skipped. The model gets the error and can ask for a screenshot in the next turn.
 
 ### Order and failures
 

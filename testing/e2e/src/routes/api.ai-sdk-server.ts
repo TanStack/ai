@@ -142,8 +142,8 @@ function scenarioOf(messages: Array<UIMessage>): string {
 // - no tag, `[ai-sdk-approval]`: `streamText` on aimock's OpenAI API.
 // - `[ai-sdk-deny]`, `-tool-error`, `-bad-args`, `-reasoning`, `-structured`,
 //   `-client-tool`: `streamText` on the AI SDK mock model.
-// - `[ai-sdk-data]`, `-data-two`, `-error`, `-abort`, `-early-end`, `-drop`:
-//   hand-written UI message chunks.
+// - `[ai-sdk-data]`, `-data-two`, `-error`, `-abort`, `-early-end`, `-drop`,
+//   `-signature-start`, `-signature-delta`: hand-written UI message chunks.
 // This route has no resume `GET`, so a reconnect gets a 404.
 export const Route = createFileRoute('/api/ai-sdk-server')({
   server: {
@@ -206,6 +206,27 @@ export const Route = createFileRoute('/api/ai-sdk-server')({
               [{ type: 'start' }, ...textChunks('Before the drop')],
               'drop',
             )
+          case '[ai-sdk-signature-start]':
+          case '[ai-sdk-signature-delta]': {
+            // The signature comes before `reasoning-end`, which has none.
+            const meta = {
+              providerMetadata: { google: { thoughtSignature: 'sig-1' } },
+            }
+            const onStart = scenario === '[ai-sdk-signature-start]'
+            return chunkResponse([
+              { type: 'start' },
+              { type: 'reasoning-start', id: 'r', ...(onStart ? meta : {}) },
+              {
+                type: 'reasoning-delta',
+                id: 'r',
+                delta: 'Compare necks.',
+                ...(onStart ? {} : meta),
+              },
+              { type: 'reasoning-end', id: 'r' },
+              ...textChunks('Pick the Stratocaster.'),
+              { type: 'finish' },
+            ])
+          }
         }
 
         const modelMessages = await convertToModelMessages(messages)

@@ -1,7 +1,7 @@
 ---
 title: Neon AI Gateway
 id: neon-adapter
-description: "Call Claude, GPT, Gemini, and open models with one Neon credential through the Neon AI Gateway. Chat, embeddings, and summarize work with @tanstack/ai-neon."
+description: "Call Claude, GPT, Gemini, and open models with one Neon credential through the Neon AI Gateway. Use @tanstack/ai-neon for chat, summaries, embeddings, images, and decisions."
 keywords:
   - tanstack ai
   - neon
@@ -13,9 +13,7 @@ keywords:
   - pgvector
 ---
 
-You want Claude, GPT, and Gemini in your app, and you do not want an account and a key for each provider. The Neon AI Gateway gives your Neon branch one credential for every model in its catalog.
-
-Install `@tanstack/ai-neon`. Then call `neonText` with a model id such as `claude-opus-5-5`.
+Call `neonText("claude-fable-5-2")` to chat with Claude through Neon AI Gateway. You can use the same Neon credential for every model your branch can access.
 
 ## Installation
 
@@ -51,7 +49,7 @@ You can also pass the token to a `create*` factory. `baseURL` is the same bare h
 ```typescript
 import { createNeonText } from "@tanstack/ai-neon"
 
-const adapter = createNeonText("claude-opus-5-5", process.env.NEON_AI_GATEWAY_TOKEN!, {
+const adapter = createNeonText("claude-fable-5-2", process.env.NEON_AI_GATEWAY_TOKEN!, {
   baseURL: process.env.NEON_AI_GATEWAY_BASE_URL,
 })
 ```
@@ -74,7 +72,7 @@ export async function POST(request: Request) {
   const { messages, threadId, runId } = await chatParamsFromRequest(request)
 
   const stream = chat({
-    adapter: neonText("claude-opus-5-5"),
+    adapter: neonText("claude-fable-5-2"),
     messages,
     threadId,
     runId,
@@ -135,11 +133,9 @@ The gateway has one endpoint per API style. `neonText` sends each model to the e
 
 | Models | Endpoint | What you get |
 | --- | --- | --- |
-| Claude (`claude-*`) | `/anthropic/v1/messages` | The [Anthropic adapter](./anthropic), with thinking budgets and prompt caching |
+| Models in `NEON_ANTHROPIC_MODELS` | `/anthropic/v1/messages` | [Anthropic model options](./anthropic) |
 | `gpt-5-3-codex`, `gpt-5-5-pro` | `/openai/v1/responses` | The OpenAI Responses API, the only API that serves these models |
-| All other models | `/v1/chat/completions` | Chat Completions, which serves every model in the catalog |
-
-The types follow the endpoint. For example, a Claude model takes the Anthropic model options.
+| Other chat models, such as `gemini-4-neon` and `kimi-k3-1-pro` | `/v1/chat/completions` | Chat Completions |
 
 Chat Completions accepts text and images through this adapter. For documents, use Claude or a GPT model with `api: "responses"`. Audio and video inputs are not supported.
 
@@ -150,7 +146,7 @@ import { chat } from "@tanstack/ai"
 import { neonText } from "@tanstack/ai-neon"
 
 const stream = chat({
-  adapter: neonText("gpt-6-1-sol", { api: "responses" }),
+  adapter: neonText("gpt-6-1-terra", { api: "responses" }),
   messages: [{ role: "user", content: "Hello" }],
   threadId: "thread-1",
 })
@@ -169,7 +165,7 @@ import { chat } from "@tanstack/ai"
 import { neonText } from "@tanstack/ai-neon"
 
 const stream = chat({
-  adapter: neonText("gemini-3-8-flash"),
+  adapter: neonText("gemini-4-carbon"),
   messages: [{ role: "user", content: "Plan a database migration." }],
   threadId: "thread-1",
   reasoning: "high",
@@ -209,7 +205,7 @@ import { summarize } from "@tanstack/ai"
 import { neonSummarize } from "@tanstack/ai-neon"
 
 const result = await summarize({
-  adapter: neonSummarize("gpt-6-1-sol"),
+  adapter: neonSummarize("gpt-6-1-terra"),
   threadId: "thread-1",
   text: "The Fender Stratocaster is a versatile electric guitar.",
   maxLength: 60,
@@ -218,16 +214,60 @@ const result = await summarize({
 
 Summarize uses the same endpoint and route options as `neonText` for the model. With `api: "responses"`, `modelOptions` accepts Responses options such as `max_output_tokens`.
 
+## Generate an image
+
+Use `neonImage` with [`generateImage()`](../media/image-generation) to get the image bytes from Gemini. The prompt can include text and reference images.
+
+```typescript
+import { generateImage } from "@tanstack/ai"
+import { neonImage } from "@tanstack/ai-neon"
+
+const result = await generateImage({
+  adapter: neonImage("gemini-nano-banana-2-1"),
+  threadId: "illustration",
+  prompt: "Draw a robin on a branch in black ink.",
+})
+
+console.log(result.images[0]?.b64Json)
+```
+
+[Neon Chat Completions](https://neon.com/docs/ai-gateway/recipes/image-generation#gemini-image-generation) returns a 1K image. Request one image per call. Omit `size`.
+
+## Decisions
+
+Use `neonDecider` with [`decide()`](../evaluate/evaluate) to ask Jev or OpenJev a question about your data.
+
+```typescript
+import { boolean, decide } from "@tanstack/ai"
+import { neonDecider } from "@tanstack/ai-neon"
+
+const result = await decide({
+  adapter: neonDecider("typesafeai-jev-1-14-0"),
+  state: "Please refund the second charge.",
+  questions: {
+    refund: boolean({ instructions: "Does the customer want a refund?" }),
+  },
+})
+
+console.log(result.refund.value, result.refund.probability)
+```
+
+For OpenJev, pass `openjev-qwen35-4b` to `neonDecider`. Both models use the [System One endpoint](https://neon.com/docs/ai-gateway/decisions).
+
 ## Models
 
-Pass a model id from the catalog. TypeScript rejects an id that is not on a list.
+Pass a model ID from the list for your adapter. TypeScript checks the ID for you.
 
-- `NEON_CHAT_MODELS`: every chat model.
-- `NEON_ANTHROPIC_MODELS`: the Claude models that go to the Anthropic endpoint.
-- `NEON_RESPONSES_MODELS`: the models that take `api: "responses"`.
-- `NEON_EMBEDDING_MODELS`: the embedding models.
+| Adapter | Model IDs |
+| --- | --- |
+| `neonText` and `neonSummarize` | `NEON_CHAT_MODELS` |
+| `neonEmbedding` | `NEON_EMBEDDING_MODELS` |
+| `neonImage` | `NEON_IMAGE_MODELS` |
+| `neonDecider` | `NEON_EVALUATE_MODELS` |
 
-The lists come from the [Neon model catalog](https://neon.com/models). Your account can have a smaller set. To see the models your branch can call, ask the gateway:
+`NEON_ANTHROPIC_MODELS` lists the chat models that use the Anthropic endpoint.
+
+The lists come from the [Neon model catalog](https://neon.com/models). To check which models your branch can call, run this command.
 
 ```bash
 curl "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
