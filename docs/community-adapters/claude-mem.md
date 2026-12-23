@@ -23,14 +23,14 @@ It is community-maintained under `ajsai47` and connects to any of three verified
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
-vue: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
-solid: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
-svelte: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
-preact: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
-angular: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
-vanilla: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
-octane: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai
+react: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
+vue: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
+solid: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
+svelte: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
+preact: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
+angular: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
+vanilla: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
+octane: @ajsai47/tanstack-ai-claude-mem @tanstack/ai-memory @tanstack/ai @tanstack/ai-openai
 
 <!-- ::end:tabs -->
 
@@ -102,7 +102,11 @@ export const stream = chat({
 
 ### Local stdio MCP (`claude-mem@17.18.1`)
 
-To expose Claude-Mem MCP tools directly over opt-in local stdio without auto-starting background daemons by default, pass `createClaudeMemStdioConfig()` (`npx -y claude-mem@17.18.1 mcp`) to `@tanstack/ai-mcp/stdio`:
+To expose Claude-Mem MCP tools directly over opt-in local stdio without auto-starting background daemons by default, install `@tanstack/ai-mcp` and pass `createClaudeMemStdioConfig()` (`npx -y claude-mem@17.18.1 mcp`) to `@tanstack/ai-mcp/stdio`:
+
+```bash
+npm install @tanstack/ai-mcp
+```
 
 ```ts
 import { createMCPClient } from '@tanstack/ai-mcp'
