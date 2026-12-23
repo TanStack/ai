@@ -196,6 +196,15 @@ async function withKeys(
   if (releaseError !== undefined) throw releaseError
 }
 
+/**
+ * The point check of a guarded driver. It throws for a point that the
+ * pointer must not go to.
+ */
+export const pointChecks = new WeakMap<
+  ComputerDriver,
+  (x: number, y: number) => void
+>()
+
 async function drag(
   driver: ComputerDriver,
   path: Array<Point>,
@@ -203,6 +212,10 @@ async function drag(
 ) {
   const [start, ...rest] = path
   if (start === undefined) throw invalid('path', 'a non-empty array')
+  // Check the whole path first. A refused point after the button goes down
+  // drops the item at the wrong place.
+  const check = pointChecks.get(driver)
+  for (const point of path) check?.(point.x, point.y)
   await driver.move(start.x, start.y)
   signal?.throwIfAborted()
   // After the button goes down, an abort does not stop the drag. Each
