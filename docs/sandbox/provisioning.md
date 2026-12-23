@@ -121,6 +121,8 @@ These MCP servers are third-party services. To give the agent your **own app's**
 
 ### `gitSkill` clone path
 
+If the destination already contains a Git clone, sandbox setup reuses it and continues with the remaining skills.
+
 `into` sets where the repo is cloned. It is an absolute path inside the sandbox. The default is `.tanstack-skills/<repo-basename>` under the workspace root. Bootstrap creates the parent directory before the clone.
 
 A path that starts with `/workspace` uses the portable workspace root, and the provider maps it to its real workdir. Keep `/workspace/...` unless you must pin a provider-specific path.

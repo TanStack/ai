@@ -414,7 +414,7 @@ function makeProvisioningHandle(identity?: {
       remove: () => Promise.resolve(),
       rename: () => Promise.resolve(),
       // Source is already cloned; skill dirs are not yet present.
-      exists: (path) => Promise.resolve(path.endsWith('/.git')),
+      exists: (path) => Promise.resolve(path === '/workspace/.git'),
     },
     git: {
       clone: (opts) => {

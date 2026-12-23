@@ -104,6 +104,11 @@ export async function bootstrapWorkspace(
         handle,
         skill.into ?? resolveGitSkillDir(root, skill),
       )
+      const skillPath =
+        handle.provider === 'local-process' && dir.startsWith(`${handle.id}/`)
+          ? dir.slice(handle.id.length + 1)
+          : dir
+      if (await handle.fs.exists(`${skillPath}/.git`, options)) continue
       const auth =
         skill.secret !== undefined && workspace.secrets !== undefined
           ? { token: resolveSecret(workspace.secrets, skill.secret) }
