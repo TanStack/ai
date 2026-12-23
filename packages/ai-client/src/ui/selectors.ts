@@ -91,6 +91,20 @@ function isToolApproval(
   return interrupt.kind === 'tool-approval'
 }
 
+function collectToolCallIds(
+  messages: ReadonlyArray<UIMessage>,
+  callIds: Set<string>,
+): void {
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (isToolCallPart(part)) callIds.add(part.id)
+      if (part.type === 'subagent') {
+        collectToolCallIds(part.subagent.messages, callIds)
+      }
+    }
+  }
+}
+
 function collectToolParts(
   messages: ReadonlyArray<UIMessage>,
   callIds: Set<string>,
@@ -105,6 +119,48 @@ function collectToolParts(
       }
     }
   }
+}
+
+function filterStandaloneInterrupts(
+  interrupts: ReadonlyArray<ChatUIInterrupt>,
+  inlineSet: ReadonlySet<string>,
+  callIds: ReadonlySet<string>,
+): Array<ChatUIInterrupt> {
+  return interrupts.filter((interrupt) => {
+    if (!isToolApproval(interrupt)) return true
+    if (!inlineSet.has(interrupt.toolName)) return true
+    return !callIds.has(interrupt.toolCallId)
+  })
+}
+
+export function selectChatInterrupts<
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
+    undefined,
+>(
+  input: Pick<
+    ChatUISelectInput<TActivities>,
+    'messages' | 'interrupts' | 'inlineToolNames'
+  >,
+): Array<ChatUIInterrupt> {
+  const interrupts = input.interrupts ?? []
+  if (interrupts.length === 0) return []
+  const inlineToolNames = input.inlineToolNames
+  if (!inlineToolNames || inlineToolNames.length === 0) {
+    return [...interrupts]
+  }
+  const inlineSet = new Set(inlineToolNames)
+  let hasRelevantApproval = false
+  for (const interrupt of interrupts) {
+    if (isToolApproval(interrupt) && inlineSet.has(interrupt.toolName)) {
+      hasRelevantApproval = true
+      break
+    }
+  }
+  if (!hasRelevantApproval) return [...interrupts]
+
+  const callIds = new Set<string>()
+  collectToolCallIds(input.messages, callIds)
+  return filterStandaloneInterrupts(interrupts, inlineSet, callIds)
 }
 
 export function selectChatUI<
@@ -136,11 +192,11 @@ export function selectChatUI<
 
   return {
     messages: selectedMessages,
-    interrupts: interrupts.filter((interrupt) => {
-      if (!isToolApproval(interrupt)) return true
-      if (!inlineToolNames.has(interrupt.toolName)) return true
-      return !callIds.has(interrupt.toolCallId)
-    }),
+    interrupts: filterStandaloneInterrupts(
+      interrupts,
+      inlineToolNames,
+      callIds,
+    ),
   }
 }
 
