@@ -7,7 +7,7 @@ Each hop of the call, listen, think, and speak, runs on OpenAI, Gemini, or Grok,
 ## Run it
 
 1. From the repo root, run `pnpm install`, then `pnpm build`.
-2. Copy `.env.example` to `.env.local` and set a key, or paste keys into the page later.
+2. Copy `.env.example` to `.env.local` and set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY`, or paste keys into the page later. The defaults listen and speak with ElevenLabs and think with OpenAI. Twilio calls use the same defaults for any hop the TwiML leaves out.
 3. Run `pnpm --filter voice-support-agent dev`.
 4. Open http://localhost:3100, pick a character and providers, and click the green handset.
 5. Ask "How do I add a server tool?" and pause.
