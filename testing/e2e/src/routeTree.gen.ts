@@ -205,6 +205,7 @@ import { Route as ApiMotionRouteImport } from './routes/api.motion'
 import { Route as ApiMultimodalToolResultWireRouteImport } from './routes/api.multimodal-tool-result-wire'
 import { Route as ApiNeonWireRouteImport } from './routes/api.neon-wire'
 import { Route as ApiNonStreamingRunErrorRouteImport } from './routes/api.non-streaming-run-error'
+import { Route as ApiOllamaDoneChunkContentRouteImport } from './routes/api.ollama-done-chunk-content'
 import { Route as ApiOllamaEarlyStopRouteImport } from './routes/api.ollama-early-stop'
 import { Route as ApiOllamaImageUrlRouteImport } from './routes/api.ollama-image-url'
 import { Route as ApiOllamaLengthTruncationRouteImport } from './routes/api.ollama-length-truncation'
@@ -283,6 +284,7 @@ import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-res
 import { Route as ApiAudioStreamRouteImport } from './routes/api.audio.stream'
 import { Route as ApiGeminiAbnormalFinishReasonSplatRouteImport } from './routes/api.gemini-abnormal-finish-reason.$'
 import { Route as ApiGeminiIncompleteStreamSplatRouteImport } from './routes/api.gemini-incomplete-stream.$'
+import { Route as ApiGeminiToolUseUsageSplatRouteImport } from './routes/api.gemini-tool-use-usage.$'
 import { Route as ApiHarnessHandoffSplatRouteImport } from './routes/api.harness-handoff.$'
 import { Route as ApiHarnessObservabilitySplatRouteImport } from './routes/api.harness-observability.$'
 import { Route as ApiHarnessProtocolSplatRouteImport } from './routes/api.harness-protocol.$'
@@ -1321,6 +1323,12 @@ const ApiNonStreamingRunErrorRoute = ApiNonStreamingRunErrorRouteImport.update({
   path: '/api/non-streaming-run-error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOllamaDoneChunkContentRoute =
+  ApiOllamaDoneChunkContentRouteImport.update({
+    id: '/api/ollama-done-chunk-content',
+    path: '/api/ollama-done-chunk-content',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOllamaEarlyStopRoute = ApiOllamaEarlyStopRouteImport.update({
   id: '/api/ollama-early-stop',
   path: '/api/ollama-early-stop',
@@ -1746,6 +1754,12 @@ const ApiGeminiIncompleteStreamSplatRoute =
     path: '/api/gemini-incomplete-stream/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGeminiToolUseUsageSplatRoute =
+  ApiGeminiToolUseUsageSplatRouteImport.update({
+    id: '/api/gemini-tool-use-usage/$',
+    path: '/api/gemini-tool-use-usage/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiHarnessHandoffSplatRoute = ApiHarnessHandoffSplatRouteImport.update({
   id: '/api/harness-handoff/$',
   path: '/api/harness-handoff/$',
@@ -1996,6 +2010,7 @@ export interface FileRoutesByFullPath {
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
+  '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
   '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
@@ -2075,6 +2090,7 @@ export interface FileRoutesByFullPath {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
   '/api/harness-protocol/$': typeof ApiHarnessProtocolSplatRoute
@@ -2282,6 +2298,7 @@ export interface FileRoutesByTo {
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
+  '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
   '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
@@ -2361,6 +2378,7 @@ export interface FileRoutesByTo {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
   '/api/harness-protocol/$': typeof ApiHarnessProtocolSplatRoute
@@ -2569,6 +2587,7 @@ export interface FileRoutesById {
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
+  '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
   '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
@@ -2648,6 +2667,7 @@ export interface FileRoutesById {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
   '/api/harness-protocol/$': typeof ApiHarnessProtocolSplatRoute
@@ -2857,6 +2877,7 @@ export interface FileRouteTypes {
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
+    | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
     | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
@@ -2936,6 +2957,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
     | '/api/harness-protocol/$'
@@ -3143,6 +3165,7 @@ export interface FileRouteTypes {
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
+    | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
     | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
@@ -3222,6 +3245,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
     | '/api/harness-protocol/$'
@@ -3429,6 +3453,7 @@ export interface FileRouteTypes {
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
+    | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
     | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
@@ -3508,6 +3533,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
     | '/api/harness-protocol/$'
@@ -3716,6 +3742,7 @@ export interface RootRouteChildren {
   ApiMultimodalToolResultWireRoute: typeof ApiMultimodalToolResultWireRoute
   ApiNeonWireRoute: typeof ApiNeonWireRoute
   ApiNonStreamingRunErrorRoute: typeof ApiNonStreamingRunErrorRoute
+  ApiOllamaDoneChunkContentRoute: typeof ApiOllamaDoneChunkContentRoute
   ApiOllamaEarlyStopRoute: typeof ApiOllamaEarlyStopRoute
   ApiOllamaImageUrlRoute: typeof ApiOllamaImageUrlRoute
   ApiOllamaLengthTruncationRoute: typeof ApiOllamaLengthTruncationRoute
@@ -3794,6 +3821,7 @@ export interface RootRouteChildren {
   ApiAiSdkResumeSplatRoute: typeof ApiAiSdkResumeSplatRoute
   ApiGeminiAbnormalFinishReasonSplatRoute: typeof ApiGeminiAbnormalFinishReasonSplatRoute
   ApiGeminiIncompleteStreamSplatRoute: typeof ApiGeminiIncompleteStreamSplatRoute
+  ApiGeminiToolUseUsageSplatRoute: typeof ApiGeminiToolUseUsageSplatRoute
   ApiHarnessHandoffSplatRoute: typeof ApiHarnessHandoffSplatRoute
   ApiHarnessObservabilitySplatRoute: typeof ApiHarnessObservabilitySplatRoute
   ApiHarnessProtocolSplatRoute: typeof ApiHarnessProtocolSplatRoute
@@ -5176,6 +5204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNonStreamingRunErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ollama-done-chunk-content': {
+      id: '/api/ollama-done-chunk-content'
+      path: '/api/ollama-done-chunk-content'
+      fullPath: '/api/ollama-done-chunk-content'
+      preLoaderRoute: typeof ApiOllamaDoneChunkContentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ollama-early-stop': {
       id: '/api/ollama-early-stop'
       path: '/api/ollama-early-stop'
@@ -5722,6 +5757,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGeminiIncompleteStreamSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gemini-tool-use-usage/$': {
+      id: '/api/gemini-tool-use-usage/$'
+      path: '/api/gemini-tool-use-usage/$'
+      fullPath: '/api/gemini-tool-use-usage/$'
+      preLoaderRoute: typeof ApiGeminiToolUseUsageSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/harness-handoff/$': {
       id: '/api/harness-handoff/$'
       path: '/api/harness-handoff/$'
@@ -6058,6 +6100,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMultimodalToolResultWireRoute: ApiMultimodalToolResultWireRoute,
   ApiNeonWireRoute: ApiNeonWireRoute,
   ApiNonStreamingRunErrorRoute: ApiNonStreamingRunErrorRoute,
+  ApiOllamaDoneChunkContentRoute: ApiOllamaDoneChunkContentRoute,
   ApiOllamaEarlyStopRoute: ApiOllamaEarlyStopRoute,
   ApiOllamaImageUrlRoute: ApiOllamaImageUrlRoute,
   ApiOllamaLengthTruncationRoute: ApiOllamaLengthTruncationRoute,
@@ -6143,6 +6186,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGeminiAbnormalFinishReasonSplatRoute:
     ApiGeminiAbnormalFinishReasonSplatRoute,
   ApiGeminiIncompleteStreamSplatRoute: ApiGeminiIncompleteStreamSplatRoute,
+  ApiGeminiToolUseUsageSplatRoute: ApiGeminiToolUseUsageSplatRoute,
   ApiHarnessHandoffSplatRoute: ApiHarnessHandoffSplatRoute,
   ApiHarnessObservabilitySplatRoute: ApiHarnessObservabilitySplatRoute,
   ApiHarnessProtocolSplatRoute: ApiHarnessProtocolSplatRoute,
