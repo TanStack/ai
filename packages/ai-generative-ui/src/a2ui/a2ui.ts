@@ -182,6 +182,12 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
+function isValidComponentList(v: unknown): boolean {
+  return (
+    Array.isArray(v) && v.every((c) => isRecord(c) && typeof c.id === 'string')
+  )
+}
+
 /**
  * Validate an operation's payload before the surface store consumes it. The
  * model supplies the payload, and the store dereferences `components`, `path`,
@@ -197,15 +203,13 @@ function isValidOpPayload(
   if (!isRecord(p) || typeof p.surfaceId !== 'string') return false
   switch (kind) {
     case 'updateComponents':
-      return (
-        Array.isArray(p.components) &&
-        p.components.every((c) => isRecord(c) && typeof c.id === 'string')
-      )
+      return isValidComponentList(p.components)
     case 'updateDataModel':
       return version === '1.0'
         ? p.path === undefined || typeof p.path === 'string'
         : typeof p.path === 'string'
     case 'createSurface':
+      return p.components === undefined || isValidComponentList(p.components)
     case 'deleteSurface':
       // A valid `surfaceId` (checked above) is all the store dereferences.
       return true
