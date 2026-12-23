@@ -49,7 +49,7 @@ import { claudeMem } from '@ajsai47/tanstack-ai-claude-mem'
 declare const session: { userId: string }
 
 export const stream = chat({
-  adapter: openaiText('gpt-5.5'),
+  adapter: openaiText('gpt-6.3-astra'),
   messages: [{ role: 'user', content: 'Which cache engine did we select?' }],
   threadId: 'support-chat',
   middleware: [
@@ -82,7 +82,7 @@ declare function getOAuthAccessToken(): Promise<string>
 declare const session: { userId: string }
 
 export const stream = chat({
-  adapter: openaiText('gpt-5.5'),
+  adapter: openaiText('gpt-6.3-astra'),
   messages: [{ role: 'user', content: 'Summarize prior deployment decisions.' }],
   threadId: 'ops-chat',
   middleware: [
@@ -104,9 +104,18 @@ export const stream = chat({
 
 To expose Claude-Mem MCP tools directly over opt-in local stdio without auto-starting background daemons by default, install `@tanstack/ai-mcp` and pass `createClaudeMemStdioConfig()` (`npx -y claude-mem@17.18.1 mcp`) to `@tanstack/ai-mcp/stdio`:
 
-```bash
-npm install @tanstack/ai-mcp
-```
+<!-- ::start:tabs variant="package-manager" mode="install" -->
+
+react: @tanstack/ai-mcp
+vue: @tanstack/ai-mcp
+solid: @tanstack/ai-mcp
+svelte: @tanstack/ai-mcp
+preact: @tanstack/ai-mcp
+angular: @tanstack/ai-mcp
+vanilla: @tanstack/ai-mcp
+octane: @tanstack/ai-mcp
+
+<!-- ::end:tabs -->
 
 ```ts
 import { createMCPClient } from '@tanstack/ai-mcp'
