@@ -80,7 +80,8 @@ export class OllayaEvaluateAdapter<
     const { model, state, questions, modelOptions, abortSignal, logger } =
       options
     const body = { ...modelOptions, model, state, questions }
-    const fetchFn = this.fetchFn ?? globalThis.fetch
+    const baseFetch = this.fetchFn ?? globalThis.fetch
+    const fetchFn = options.wrapFetch ? options.wrapFetch(baseFetch) : baseFetch
 
     logger.request(`activity=evaluate provider=${this.name} model=${model}`, {
       provider: this.name,

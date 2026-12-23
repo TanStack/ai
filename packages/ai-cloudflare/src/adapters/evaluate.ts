@@ -1,7 +1,7 @@
 import { BaseEvaluateAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { buildBaseUsage } from '@tanstack/ai'
-import { resolveConfigFromEnv } from '../utils/config'
+import { isBindingConfig, resolveConfigFromEnv } from '../utils/config'
 import { runModel } from '../utils/run'
 import type { EvaluateOptions, WireAnswer } from '@tanstack/ai/adapters'
 import type {
@@ -58,9 +58,17 @@ export class CloudflareEvaluateAdapter<
         provider: this.name,
         model,
       })
+      // The binding sends no HTTP request, so only the REST path is wrapped.
+      const config =
+        options.wrapFetch && !isBindingConfig(this.cfConfig)
+          ? {
+              ...this.cfConfig,
+              fetch: options.wrapFetch(this.cfConfig.fetch ?? fetch),
+            }
+          : this.cfConfig
       // Workers AI wraps third-party model output in `{ state, result }`.
       const { result: output } = (await runModel(
-        this.cfConfig,
+        config,
         model,
         { ...modelOptions, state, questions },
         { signal: abortSignal },

@@ -1,6 +1,6 @@
 import type { DefaultModelOptionsConfig } from '../default-model-options'
 import type { InternalLogger } from '../../logger/internal-logger'
-import type { TokenUsage } from '../../types'
+import type { FetchWrapper, TokenUsage } from '../../types'
 
 /**
  * Configuration for evaluate adapter instances.
@@ -121,6 +121,11 @@ export interface EvaluateOptions<
    * blocks.
    */
   logger: InternalLogger
+  /**
+   * Wraps the fetch of this request. An adapter that supports it calls
+   * `wrapFetch(baseFetch)` and sends the request with the result.
+   */
+  wrapFetch?: FetchWrapper
 }
 
 /**

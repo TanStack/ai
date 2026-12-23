@@ -177,6 +177,7 @@ export class VercelGatewayEvaluateAdapter<
               : undefined,
         },
         abortSignal,
+        ...(options.wrapFetch ? { wrapFetch: options.wrapFetch } : {}),
       })
       if (!isRecord(json) || !isRecord(json.answers)) {
         throw new Error('Vercel Gateway decision response was missing answers')
