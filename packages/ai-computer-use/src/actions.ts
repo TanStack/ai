@@ -2,7 +2,7 @@ import { parseKeyCombo, toCombo, toKey } from './keys'
 import type { ComputerDriver, MouseButton } from './types'
 
 /** One Anthropic `scroll_amount` step, in pixels. */
-const SCROLL_STEP = 100
+export const SCROLL_STEP = 100
 
 // ponytail: an OpenAI `wait` has no duration. 2 s is the wait in the OpenAI samples.
 const OPENAI_WAIT_MS = 2000
@@ -15,7 +15,7 @@ const MAX_WAIT_SECONDS = 300
 type Point = { x: number; y: number }
 type Input = Record<string, unknown>
 
-function isRecord(value: unknown): value is Input {
+export function isRecord(value: unknown): value is Input {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -97,11 +97,11 @@ export function withSignal(
   }
 }
 
-function invalid(key: string, expected: string) {
+export function invalid(key: string, expected: string) {
   return new Error(`Invalid computer action: "${key}" must be ${expected}.`)
 }
 
-function readNumber(input: Input, key: string) {
+export function readNumber(input: Input, key: string) {
   const value = input[key]
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw invalid(key, 'a number')
@@ -109,7 +109,18 @@ function readNumber(input: Input, key: string) {
   return value
 }
 
-function readString(input: Input, key: string) {
+/** The `keys` of an OpenAI `keypress`: a non-empty array of strings. */
+export function readKeys(input: Input) {
+  const keys = input['keys']
+  const isValid =
+    Array.isArray(keys) &&
+    keys.length > 0 &&
+    keys.every((key) => typeof key === 'string')
+  if (!isValid) throw invalid('keys', 'a non-empty array of strings')
+  return keys.filter((key) => typeof key === 'string')
+}
+
+export function readString(input: Input, key: string) {
   const value = input[key]
   if (typeof value !== 'string') throw invalid(key, 'a string')
   return value
@@ -424,16 +435,9 @@ async function runOpenAIAction(
       )
       return
     }
-    case 'keypress': {
-      const keys = input['keys']
-      const isValid =
-        Array.isArray(keys) &&
-        keys.length > 0 &&
-        keys.every((key) => typeof key === 'string')
-      if (!isValid) throw invalid('keys', 'a non-empty array of strings')
-      await driver.press(toCombo(keys.filter((key) => typeof key === 'string')))
+    case 'keypress':
+      await driver.press(toCombo(readKeys(input)))
       return
-    }
     case 'move': {
       const x = readNumber(input, 'x')
       const y = readNumber(input, 'y')

@@ -335,6 +335,29 @@ export function providerKeysFor(
 export type Redactor = ReturnType<typeof createRedactor>
 
 /**
+ * Secret values for `host.open` and `session.addSecrets`: a string, an array
+ * of strings, or a record of strings. An `undefined` field is skipped. Pass
+ * `resolveAllSecrets(secrets)`, not the object of `createSecrets`: its fields
+ * are the secret names, not the values.
+ */
+export type SecretValues =
+  | string
+  | ReadonlyArray<string>
+  | Readonly<Record<string, string | undefined>>
+
+/**
+ * The raw, JSON-escaped, and URL-encoded forms of `value`. A value with a
+ * lone surrogate has no URL-encoded form: `encodeURIComponent` throws.
+ */
+const formsOf = (value: string) => {
+  const forms = [value, JSON.stringify(value).slice(1, -1)]
+  try {
+    forms.push(encodeURIComponent(value))
+  } catch {}
+  return forms
+}
+
+/**
  * @internal A {@link Redactor} with no secret yet.
  *
  * `redact` never changes its input. It returns the same value when no
@@ -343,38 +366,82 @@ export type Redactor = ReturnType<typeof createRedactor>
 export function createRedactor() {
   const values: Array<string> = []
   /** Each form that `scrubSecrets` replaces: raw, JSON-escaped, URL-encoded. */
-  const forms: Array<string> = []
+  let forms: Array<string> = []
+  /** The values that `remove` keeps: a credential or a secret answer. */
+  const pinned = new Set<string>()
+
+  /** Each string of `value`: itself, or each string in an array or object. */
+  const stringsOf = (value: unknown): Array<string> =>
+    typeof value === 'object' && value !== null
+      ? Object.values(value).flatMap(stringsOf)
+      : typeof value === 'string' && value.length >= 6
+        ? [value]
+        : []
 
   /**
    * Scrub `value` from now on: a string, or each string in an array or a
    * plain object (a secret answer with fields). A string shorter than 6
-   * characters is left.
+   * characters is left. Only a `removable` value can leave by `remove`.
    */
-  const add = (value: unknown): void => {
-    if (typeof value === 'object' && value !== null) {
-      for (const item of Object.values(value)) add(item)
-      return
-    }
-    if (typeof value !== 'string' || value.length < 6) return
-    if (values.includes(value)) return
-    values.push(value)
-    for (const form of [
-      value,
-      JSON.stringify(value).slice(1, -1),
-      encodeURIComponent(value),
-    ]) {
-      if (!forms.includes(form)) forms.push(form)
+  const add = (value: unknown, removable = false): void => {
+    for (const item of stringsOf(value)) {
+      if (!removable) pinned.add(item)
+      if (values.includes(item)) continue
+      values.push(item)
+      for (const form of formsOf(item)) {
+        if (!forms.includes(form)) forms.push(form)
+      }
     }
   }
 
-  /** `text` without the secrets. The same string when it has none. */
-  const scrub = (text: string): string => {
-    // A quick check first, so a text without a secret makes no copy.
-    for (const form of forms) {
-      if (text.includes(form)) return scrubSecrets(text, values)
+  /**
+   * Values that `remove` dropped. `scrubLogged` still replaces them, so a
+   * retry matches a logged `[redacted]`. New writes use `scrub` only.
+   */
+  const dropped: Array<string> = []
+
+  /**
+   * Stop scrubbing each string of `value` that `add` took as `removable`. A
+   * value that was also added without `removable` stays.
+   */
+  const remove = (value: unknown): void => {
+    const gone = new Set(stringsOf(value).filter((item) => !pinned.has(item)))
+    if (gone.size === 0) return
+    for (const item of values) {
+      if (gone.has(item) && !dropped.includes(item)) dropped.push(item)
+    }
+    const kept = values.filter((item) => !gone.has(item))
+    values.splice(0, values.length, ...kept)
+    forms = [...new Set(kept.flatMap(formsOf))]
+  }
+
+  /** `text` without `secrets`. The same string when it has none of `secretForms`. */
+  const scrubWith = (
+    text: string,
+    secrets: Array<string>,
+    secretForms: Array<string>,
+  ): string => {
+    for (const form of secretForms) {
+      if (text.includes(form)) return scrubSecrets(text, secrets)
     }
     return text
   }
+
+  /** `text` without the secrets. The same string when it has none. */
+  const scrub = (text: string): string => scrubWith(text, values, forms)
+
+  /**
+   * Like `scrub`, and also each value that `remove` dropped. The log already
+   * stored `[redacted]` for those. A retry of the same input still matches.
+   */
+  const scrubLogged = (text: string): string =>
+    dropped.length === 0
+      ? scrub(text)
+      : scrubWith(
+          text,
+          [...values, ...dropped],
+          [...forms, ...dropped.flatMap(formsOf)],
+        )
 
   /** `items` with their secrets scrubbed, or `undefined` when none changed. */
   const walkAll = (items: Array<unknown>) => {
@@ -425,7 +492,9 @@ export function createRedactor() {
       return forms.length === 0
     },
     add,
+    remove,
     scrub,
+    scrubLogged,
     /**
      * `value` with each string in it scrubbed, in arrays, plain objects,
      * `Map`s, and `Set`s at any depth. A changed container is a copy. Other

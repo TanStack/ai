@@ -66,10 +66,13 @@ export default defineConfig({
     '@cloudflare/workers-types': '^4.20260317.1',
     '@decartai/tanstack-ai-adapter': '^0.0.2',
     '@mynthio/tanstack-ai-adapter': '^0.0.14',
+    // Live model prices (docs/advanced/model-prices.md)
+    '@modelschemas/rate-card': '^0.2.1',
     '@cencori/ai-sdk': '^0.4.0',
     '@soniox/tanstack-ai-adapter': '^0.1.2',
     '@upstash/agentkit-tanstack-ai': '^0.5.1',
     '@upstash/blob': '^0.0.8',
+    '@ajsai47/tanstack-ai-claude-mem': '^0.1.0',
     '@fal-ai/client': '1.11.0-alpha.5',
     // Octane is a peer of @tanstack/ai-octane, not a root workspace dep.
     octane: '^0.1.17',

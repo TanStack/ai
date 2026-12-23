@@ -811,14 +811,14 @@ export class GeminiTextAdapter<
         source: 'gemini.structuredOutput',
       })
       // The provider already billed the tokens, so the caller still gets them.
-      throw Object.assign(
-        new Error(
-          error instanceof Error
-            ? error.message
-            : 'An unknown error occurred during structured output generation.',
-        ),
-        usage && { usage },
-      )
+      const failure =
+        error instanceof Error
+          ? error
+          : new Error(
+              'An unknown error occurred during structured output generation.',
+              { cause: error },
+            )
+      throw usage ? Object.assign(failure, { usage }) : failure
     }
   }
 
@@ -900,12 +900,15 @@ export class GeminiTextAdapter<
         return
       }
       if (finished.finishReason === 'content_filter') {
-        yield structuredStreamError(
-          chatOptions,
-          'Gemini structured-output stream was stopped by a content filter',
-          'content_filter',
-          finished.usage,
-        )
+        yield {
+          ...structuredStreamError(
+            chatOptions,
+            'Gemini structured-output stream was stopped by a content filter',
+            'content_filter',
+            finished.usage,
+          ),
+          metadata: finished.metadata,
+        }
         return
       }
       if (!rawText) {
@@ -1359,6 +1362,7 @@ export class GeminiTextAdapter<
             timestamp: Date.now(),
             message: errorMessage,
             code: errorCode,
+            metadata: { providerStopReason: finishReason },
             error: { message: errorMessage, code: errorCode },
             ...(usage && { usage }),
           }
@@ -1371,6 +1375,7 @@ export class GeminiTextAdapter<
         yield {
           type: EventType.RUN_FINISHED,
           metadata: {
+            providerStopReason: finishReason,
             tanstack: {
               ...(responseId && { responseId }),
               ...(reportedModel && { model: reportedModel }),

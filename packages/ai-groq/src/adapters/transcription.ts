@@ -139,7 +139,8 @@ export class GroqTranscriptionAdapter<
         { provider: this.name, model },
       )
 
-      const response = await fetch(`${this.baseURL}/audio/transcriptions`, {
+      const send = options.wrapFetch ? options.wrapFetch(fetch) : fetch
+      const response = await send(`${this.baseURL}/audio/transcriptions`, {
         method: 'POST',
         headers: {
           ...this.defaultHeaders,

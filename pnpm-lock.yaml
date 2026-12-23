@@ -29,6 +29,9 @@ importers:
       '@faker-js/faker':
         specifier: ^10.1.0
         version: 10.1.0
+      '@modelschemas/client':
+        specifier: ^0.2.8
+        version: 0.2.8
       '@stylistic/eslint-plugin':
         specifier: ^5.10.0
         version: 5.10.0(eslint@9.39.4(jiti@2.7.0))
@@ -1689,8 +1692,8 @@ importers:
         specifier: ^0.135.0
         version: 0.135.0(zod@4.2.1)
       '@elevenlabs/elevenlabs-js':
-        specifier: ^2.68.0
-        version: 2.68.0
+        specifier: ^2.85.0
+        version: 2.85.0
       '@mcp-ui/client':
         specifier: ^7.1.1
         version: 7.1.1(@cfworker/json-schema@4.1.1)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -3160,9 +3163,6 @@ importers:
 
   packages/ai-devtools:
     dependencies:
-      '@tanstack/ai':
-        specifier: workspace:^
-        version: link:../ai
       '@tanstack/ai-event-client':
         specifier: workspace:^
         version: link:../ai-event-client
@@ -3228,8 +3228,8 @@ importers:
         specifier: ^1.25.0
         version: 1.25.0(@types/dom-mediacapture-record@1.0.22)
       '@elevenlabs/elevenlabs-js':
-        specifier: ^2.68.0
-        version: 2.68.0
+        specifier: ^2.85.0
+        version: 2.85.0
       '@tanstack/ai-utils':
         specifier: workspace:^
         version: link:../ai-utils
@@ -4152,8 +4152,8 @@ importers:
   packages/ai-sandbox-boxd:
     dependencies:
       '@boxd-sh/sdk':
-        specifier: ^0.2.9
-        version: 0.2.10
+        specifier: ^0.3.9
+        version: 0.3.9
     devDependencies:
       '@tanstack/ai-sandbox':
         specifier: workspace:*
@@ -6434,8 +6434,8 @@ packages:
     resolution: {integrity: sha512-vkFMd3jVbC4zz8BQ5LuVw4BcK1KVVIgQTeHTG/1cGu9CAeaHined1WP68XRoxksXC+zGmCnMv619IuMGjQhkDw==}
     engines: {node: '>=18'}
 
-  '@boxd-sh/sdk@0.2.10':
-    resolution: {integrity: sha512-jfZFaI9w9r5VO/GaHwh98zWDZ6Zwv7M+Q3EaLQ1GdZn9xtlUvblxdjFrDiCtl06xduuE/xX+iSSWObswdJb17g==}
+  '@boxd-sh/sdk@0.3.9':
+    resolution: {integrity: sha512-8FkMQJ0fssG4kOqzWGB5Mr83UUFWOd/8Mn8aUrRk0/K79jg39xIk7vO0oWQtEs1fvcs1BRXLR0BTLVmRPJywPA==}
     engines: {node: '>=20'}
 
   '@bufbuild/protobuf@1.10.1':
@@ -6733,8 +6733,8 @@ packages:
   '@elevenlabs/client@1.25.0':
     resolution: {integrity: sha512-vBUCW7JNm0LXlReO1GQEuZSSg+AFwJ0EBvtVKfayPO2DpKh68Wq6WM6d27bMDrWkBf43C/Ifs9ZMBm6qaSj0Jg==}
 
-  '@elevenlabs/elevenlabs-js@2.68.0':
-    resolution: {integrity: sha512-X4woj/NPL5qLeuudubZERiA1xEnl8lLerqWOi3LMGDCwWJN+dLERTIQIowPhxeJ+gQcKPNxzG/SIeF9Uz5lPIQ==}
+  '@elevenlabs/elevenlabs-js@2.85.0':
+    resolution: {integrity: sha512-Inlk+07nNcZ6eXo8NhnVRmiUtwcdI9xhFJfyB4a1K4oD7obuTVloLO4JY5K1HurBeh+B7Ncf/gw9Bp0LMw7Z4w==}
     engines: {node: '>=18.0.0'}
 
   '@elevenlabs/types@0.23.0':
@@ -8141,6 +8141,9 @@ packages:
   '@modelcontextprotocol/server@2.1.0':
     resolution: {integrity: sha512-FdvwZU5N03O77Suh35JqjAqq5R1ZTEPFtwu6N4BgBq28qrQtrCnpbLL5U2pwYCuE194jAw0xnlOVmIqhfoYuUQ==}
     engines: {node: '>=20'}
+
+  '@modelschemas/client@0.2.8':
+    resolution: {integrity: sha512-OksRicYXquXq7EoimW1kIIb2thpCrh8FImVigWlElMKqfY4twix/FrCBUnzwX0v5VhS7HnUnoaIp0QBzV7dhrg==}
 
   '@monogrid/gainmap-js@3.7.3':
     resolution: {integrity: sha512-YjgdH65wZ9lQnzkVWerrR9FJR0JYhn3ahV7DJqDZVtIvR/kWv7XzFbMSIOFS/47+nWbZ5zFTRxsFhq0OX//SuA==}
@@ -23345,7 +23348,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@boxd-sh/sdk@0.2.10':
+  '@boxd-sh/sdk@0.3.9':
     dependencies:
       '@bufbuild/protobuf': 2.15.0
       '@grpc/grpc-js': 1.14.4
@@ -23733,7 +23736,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/dom-mediacapture-record'
 
-  '@elevenlabs/elevenlabs-js@2.68.0':
+  '@elevenlabs/elevenlabs-js@2.85.0':
     dependencies:
       command-exists: 1.2.9
       node-fetch: 2.7.0
@@ -25210,6 +25213,8 @@ snapshots:
     dependencies:
       '@modelcontextprotocol/core': 2.1.0
       zod: 4.6.5
+
+  '@modelschemas/client@0.2.8': {}
 
   '@monogrid/gainmap-js@3.7.3(three@0.183.2)':
     dependencies:
