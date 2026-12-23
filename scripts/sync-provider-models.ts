@@ -16,8 +16,9 @@
  *
  * ## Providers deliberately NOT synced
  *
- * - **fal** — 1k+ model-grained endpoints; image field maps have their own
- *   generator (`scripts/generate-fal-image-field-map.ts`).
+ * - **fal** — 1k+ model-grained endpoints. Endpoint types, image fields and
+ *   video durations come from the modelschemas activity documents
+ *   (`pnpm generate:provider-clients`).
  * - **elevenlabs** — id arrays, not ModelMeta constants; see
  *   `scripts/sync-elevenlabs-models.ts`.
  * - **bedrock** — ids are AWS-region-qualified; see

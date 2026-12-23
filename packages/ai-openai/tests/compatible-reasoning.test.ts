@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { EventType, createModel } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import {
@@ -29,12 +29,14 @@ function createAsyncIterable<T>(chunks: Array<T>): AsyncIterable<T> {
 }
 
 function makeAdapter(streamChunks: Array<Record<string, unknown>>) {
-  const client = new OpenAI({ apiKey: 'test-api-key' })
-  client.chat.completions.create = vi
-    .fn()
-    .mockResolvedValue(
-      createAsyncIterable(streamChunks),
-    ) as typeof client.chat.completions.create
+  const client = createOpenAIClient({
+    apiKey: 'test-api-key',
+    fetch: () => Promise.reject(new Error('No network in this test')),
+  })
+  // The raw chunks stand in for SDK chunks; the test checks the events.
+  const create: (...args: Array<unknown>) => Promise<any> = async () =>
+    createAsyncIterable(streamChunks)
+  vi.spyOn(client.chat.completions, 'create').mockImplementation(create)
   return new OpenAICompatibleChatAdapter(
     client,
     'deepseek-reasoner',
@@ -165,7 +167,7 @@ describe('OpenAI-compatible adapters send chat({ reasoning })', () => {
     reasoning: ReasoningRequest | undefined,
     withLevels = true,
   ) {
-    const client = new OpenAI({ apiKey: 'test-api-key' })
+    const client = createOpenAIClient({ apiKey: 'test-api-key' })
     const create = vi.fn().mockResolvedValue(createAsyncIterable([]))
     if (api === 'chat') {
       client.chat.completions.create =
@@ -304,7 +306,7 @@ describe('the OpenAI-compatible factories send the levels of the model', () => {
 /** Issue #2202: the thinking of an assistant message goes back on request. */
 describe('OpenAICompatibleChatAdapter replayReasoningAs', () => {
   async function sentAssistant(replayReasoningAs?: string) {
-    const client = new OpenAI({ apiKey: 'test-api-key' })
+    const client = createOpenAIClient({ apiKey: 'test-api-key' })
     const create = vi.fn().mockResolvedValue(createAsyncIterable([]))
     client.chat.completions.create =
       create as typeof client.chat.completions.create

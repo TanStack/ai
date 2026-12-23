@@ -516,7 +516,7 @@ Named sizes change by model.
 
 ### Video durations
 
-`duration` gets its type for each model from the `EndpointTypeMap` of `@fal-ai/client`. Popular models also have `availableDurations()` and `snapDuration()`, for a UI slider:
+`duration` gets its type for each model from the fal activity schemas (`EndpointTypeMap`). Popular models also have `availableDurations()` and `snapDuration()`, for a UI slider:
 
 | Model | `duration` type | `availableDurations()` |
 | --- | --- | --- |
@@ -528,8 +528,6 @@ Named sizes change by model.
 | `fal-ai/wan-25-preview/text-to-video` | `"5"` or `"10"` | discrete |
 | `fal-ai/minimax/video-01` | not accepted | `{ kind: "none" }` |
 | `fal-ai/hunyuan-video-v1.5/text-to-video` | not accepted (uses `num_frames`) | `{ kind: "none" }` |
-
-`@fal-ai/client` has no types for Veo and Kling 1.6. For these models, `duration` takes any value. Use `snapDuration()` to get a valid one.
 
 ```typescript
 import { generateVideo } from "@tanstack/ai";
