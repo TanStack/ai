@@ -13,6 +13,10 @@ test('Bedrock Converse structuredOutput reports model_context_window_exceeded as
     rejected: true,
     code: 'context_overflow',
   })
+  // chat({ stream: false }) still calls structuredOutputStream when that
+  // method exists. This must be the non-streaming method, or removing its
+  // overflow guard would leave this test green.
+  expect(result.message).toMatch(/\.structuredOutput:/)
   expect(result.message).toMatch(/model_context_window_exceeded/)
 })
 

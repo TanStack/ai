@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { chat } from '@tanstack/ai'
+import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import { BedrockConverseTextAdapter } from '@tanstack/ai-bedrock'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { z } from 'zod'
@@ -26,10 +27,12 @@ const outputSchema = z.object({
 })
 
 /**
- * POST ?mode=nonstream runs chat({ outputSchema, stream: false }) against a
- * Converse response with stopReason='model_context_window_exceeded'.
+ * POST ?mode=nonstream calls adapter.structuredOutput() against a Converse
+ * JSON response with stopReason='model_context_window_exceeded'.
+ * chat({ stream: false }) still selects structuredOutputStream when that
+ * method exists, so it never reaches this handler or the /converse fixture.
  * POST ?mode=stream runs chat({ outputSchema, stream: true }) against a
- * Converse stream with stopReason='model_context_window_exceeded'.
+ * Converse stream with the same stop reason.
  * The mock is `bedrockConverseStructuredOverflowMount` in global-setup.ts.
  */
 export const Route = createFileRoute(
@@ -50,13 +53,18 @@ export const Route = createFileRoute(
 
         if (mode === 'nonstream') {
           try {
-            await chat({
-              threadId: 'bedrock-converse-structured-overflow-nonstream',
-              adapter,
-              messages: [{ role: 'user', content: 'Answer in JSON' }],
-              outputSchema,
-              stream: false,
-              debug: false,
+            await adapter.structuredOutput({
+              chatOptions: {
+                threadId: 'bedrock-converse-structured-overflow-nonstream',
+                model: MODEL,
+                messages: [{ role: 'user', content: 'Answer in JSON' }],
+                logger: resolveDebugOption(false),
+              },
+              outputSchema: {
+                type: 'object',
+                properties: { answer: { type: 'string' } },
+                required: ['answer'],
+              },
             })
             return Response.json({ rejected: false })
           } catch (error) {
