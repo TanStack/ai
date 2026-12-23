@@ -10,6 +10,7 @@ import {
   type SafetySetting,
 } from '@google/genai'
 import { GeminiTextAdapter } from '../src/adapters/text'
+import { ApiError } from '../src/client/api'
 import { codeExecutionTool, googleSearchTool } from '../src/tools'
 import { createGeminiSummarize } from '../src/adapters/summarize'
 import type { GeminiTextProviderOptions } from '../src/adapters/text'
@@ -2257,12 +2258,15 @@ describe('Gemini adapter error handling', () => {
   })
 
   /** Runs one call that fails with an SDK error. Gives back its RUN_ERROR. */
-  async function runErrorFor(status: number, message: string) {
-    mocks.generateContentStreamSpy.mockRejectedValueOnce(
-      Object.assign(new Error(JSON.stringify({ error: { message } })), {
-        status,
-      }),
+  function runErrorFor(status: number, message: string) {
+    return runErrorWith(
+      new ApiError({ message: JSON.stringify({ error: { message } }), status }),
     )
+  }
+
+  /** Runs one call that fails with `error`. Gives back its RUN_ERROR. */
+  async function runErrorWith(error: unknown) {
+    mocks.generateContentStreamSpy.mockRejectedValueOnce(error)
     const chunks: AdapterYieldChunk[] = []
     for await (const chunk of createTextAdapter().chatStream({
       threadId: 'thread-1',
@@ -2295,6 +2299,19 @@ describe('Gemini adapter error handling', () => {
   it('does not set it on another bad request', async () => {
     const runError = await runErrorFor(400, 'Invalid JSON payload received.')
     expect(runError).not.toHaveProperty('code')
+  })
+
+  it('keeps the HTTP status of a failed request on RUN_ERROR', async () => {
+    const runError = await runErrorFor(429, 'Resource has been exhausted')
+    expect(runError).toMatchObject({ type: 'RUN_ERROR', status: 429 })
+    expect(runError).not.toHaveProperty('errorType')
+    expect(runError).not.toHaveProperty('requestId')
+  })
+
+  it('leaves status out when the error has none', async () => {
+    const runError = await runErrorWith(new Error('offline'))
+    expect(runError?.type).toBe('RUN_ERROR')
+    expect(runError).not.toHaveProperty('status')
   })
 })
 
@@ -2533,6 +2550,22 @@ describe('Gemini adapter usage on error paths', () => {
         usage: expectedUsage,
       })
     }
+  })
+
+  it('keeps the HTTP status of a failed structured stream request', async () => {
+    mocks.generateContentStreamSpy.mockRejectedValueOnce(
+      new ApiError({ message: 'Resource has been exhausted', status: 429 }),
+    )
+    const events = await collectChunks(
+      createTextAdapter().structuredOutputStream({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    )
+    expect(runErrorEvent(events)).toMatchObject({
+      code: 'provider-error',
+      status: 429,
+    })
   })
 
   it('attaches usage to the errors structuredOutput throws after a response', async () => {

@@ -10,6 +10,7 @@ import {
   hashToolCallId,
   orderedAssistantBlocks,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
@@ -582,6 +583,7 @@ export class GeminiTextAdapter<
         // toRunErrorRawEvent); omitted otherwise.
         ...(rawEvent !== undefined && { rawEvent }),
         ...(usage && { usage }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -730,6 +732,7 @@ export class GeminiTextAdapter<
             : 'An unknown error occurred during the chat stream.',
         ...(overflow && { code: CONTEXT_OVERFLOW_CODE }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -960,6 +963,7 @@ export class GeminiTextAdapter<
           failed ? undefined : buildGeminiUsage(seen.usageMetadata),
         ),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
       }
     }
   }
