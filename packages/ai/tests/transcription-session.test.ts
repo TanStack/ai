@@ -185,6 +185,16 @@ describe('transcriptionSession', () => {
     expect(ends).toBe(1)
   })
 
+  it('runs an end handler added after the session ended', async () => {
+    const fake = fakeAdapter([{ encoding: 'mulaw' }])
+    const session = await transcriptionSession({
+      adapter: fake.adapter,
+      audio: { encoding: 'mulaw', sampleRate: 8000 },
+    })
+    await session.close()
+    await new Promise<void>((resolve) => session.on('end', resolve))
+  })
+
   it('drops audio sent while close() is still flushing', async () => {
     const fake = fakeAdapter([{ encoding: 'mulaw' }])
     let finish!: () => void

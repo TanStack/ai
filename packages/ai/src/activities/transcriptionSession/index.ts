@@ -7,7 +7,9 @@
  */
 
 import { base64ToUint8Array } from '@tanstack/ai-utils'
+import { resolveDebugOption } from '../../logger/resolve'
 import { createAudioConverter, pickAudioFormat } from './audio'
+import type { DebugOption } from '../../logger/types'
 import type {
   LiveAudioFormat,
   LiveTranscriptionAdapter,
@@ -51,6 +53,11 @@ export interface TranscriptionSessionOptions<
    * Then the session ends anyway. Default 1000.
    */
   closeHandshakeMs?: number
+  /**
+   * Enable debug logging. Pass `true` for all categories, or an object to
+   * pick categories. Errors are logged by default.
+   */
+  debug?: DebugOption
 }
 
 /**
@@ -80,7 +87,8 @@ export interface TranscriptionSession {
   /**
    * Call `handler` for each event of this type. Returns a function that
    * removes the handler. Add handlers before you send audio: events that no
-   * handler takes are dropped.
+   * handler takes are dropped. An `end` handler added after the session
+   * ended runs at once.
    */
   on: <T extends keyof TranscriptionSessionHandlers>(
     type: T,
@@ -121,6 +129,7 @@ export async function transcriptionSession<
     closeGraceMs,
     closeHandshakeMs,
   } = options
+  const logger = resolveDebugOption(options.debug)
   const target = pickAudioFormat(audio, adapter.audioInputs)
   const convert = createAudioConverter(audio, target)
 
@@ -131,23 +140,41 @@ export async function transcriptionSession<
   }
   let done = false
 
-  const connection = await adapter.connect({
+  logger.request(`activity=transcriptionSession provider=${adapter.name}`, {
+    provider: adapter.name,
     model: adapter.model,
-    audio: target,
-    language,
-    modelOptions,
-    abortSignal,
-    closeGraceMs: closeGraceMs ?? 1000,
-    closeHandshakeMs: closeHandshakeMs ?? 1000,
-    emit: (event) => {
-      if (!done) fire(event.type, event)
-    },
-    end: () => {
-      if (done) return
-      done = true
-      fire('end')
-    },
   })
+  const connection = await adapter
+    .connect({
+      model: adapter.model,
+      audio: target,
+      language,
+      modelOptions,
+      abortSignal,
+      closeGraceMs: closeGraceMs ?? 1000,
+      closeHandshakeMs: closeHandshakeMs ?? 1000,
+      emit: (event) => {
+        if (done) return
+        if (event.type === 'error')
+          logger.errors('transcriptionSession error', {
+            error: event.error,
+            provider: adapter.name,
+          })
+        fire(event.type, event)
+      },
+      end: () => {
+        if (done) return
+        done = true
+        fire('end')
+      },
+    })
+    .catch((error: unknown) => {
+      logger.errors('transcriptionSession connect failed', {
+        error,
+        provider: adapter.name,
+      })
+      throw error
+    })
 
   // After close() starts, audio would go out after the provider's last
   // commit or end message, so it is dropped.
@@ -169,6 +196,11 @@ export async function transcriptionSession<
       return connection.close()
     },
     on: (type, handler) => {
+      // `end` fires once. A late `end` handler would never run, so run it now.
+      if (type === 'end' && done) {
+        queueMicrotask(() => (handler as () => void)())
+        return () => {}
+      }
       let set = handlers.get(type)
       if (!set) handlers.set(type, (set = new Set()))
       set.add(handler)

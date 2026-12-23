@@ -139,6 +139,21 @@ const session = await transcriptionSession({
 
 If the last words of a call are missing, increase `closeGraceMs`.
 
+## Log a session
+
+A session logs a failed connect and each `error` event to the console by default. Pass `debug: true` to also log when the session opens, or `debug: false` to turn logging off. See [Debug logging](../advanced/debug-logging) for the categories.
+
+```typescript
+import { transcriptionSession } from '@tanstack/ai'
+import { grokLiveTranscription } from '@tanstack/ai-grok'
+
+const session = await transcriptionSession({
+  adapter: grokLiveTranscription('grok-voice-transcribe-2.0'),
+  audio: { encoding: 'mulaw', sampleRate: 8000 },
+  debug: true,
+})
+```
+
 ## Write an adapter
 
 An adapter has a name, a model, the audio formats it takes, and a `connect()` function. `connect()` opens the provider connection, and calls `emit()` for each event and `end()` once when the connection is gone:
