@@ -9,7 +9,7 @@
  */
 import { beforeAll, describe, expectTypeOf, it } from 'vitest'
 import { chat, createChatOptions } from '@tanstack/ai'
-import { openaiText } from '../src'
+import { openaiChatCompletions, openaiText } from '../src'
 import type { OpenAIChatModelProviderOptionsByName } from '../src'
 
 // Set a dummy API key so adapter construction does not throw at runtime.
@@ -200,6 +200,18 @@ describe('OpenAI per-model chat modelOptions gating', () => {
         modelOptions: {
           // @ts-expect-error - 'reasoning' is not available on gpt-audio
           reasoning: { effort: 'low' },
+        },
+      })
+    })
+
+    it('rejects structured-output `text` option on the Chat Completions adapter', () => {
+      chat({
+        threadId: 'thread-1',
+        adapter: openaiChatCompletions('gpt-audio'),
+        messages: [{ role: 'user', content: 'hi' }],
+        modelOptions: {
+          // @ts-expect-error - 'text' is not available on gpt-audio
+          text: { format: { type: 'text' } },
         },
       })
     })

@@ -51,11 +51,11 @@ Now pick a model without structured outputs. The same option is a type error:
 
 ```typescript ignore
 import { chat } from '@tanstack/ai'
-import { openaiText } from '@tanstack/ai-openai'
+import { openaiChatCompletions } from '@tanstack/ai-openai'
 
 // gpt-audio does not support structured outputs, so `text` is rejected.
 const stream = chat({
-  adapter: openaiText('gpt-audio'),
+  adapter: openaiChatCompletions('gpt-audio'),
   messages: [{ role: 'user', content: 'Give me a short answer.' }],
   threadId: 'thread-1',
   modelOptions: {
