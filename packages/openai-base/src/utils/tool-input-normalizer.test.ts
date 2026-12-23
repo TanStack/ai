@@ -367,6 +367,54 @@ describe('discriminated unions', () => {
     expect(normalize(filterTool.name, { filter: null })).toEqual({})
   })
 
+  it('restores a record inside a variant, picked by the discriminator', () => {
+    const nodesTool: Tool = {
+      name: 'page',
+      description: 'Lay out a page',
+      inputSchema: z.object({
+        nodes: z.array(
+          z.discriminatedUnion('type', [
+            z.object({ type: z.literal('text'), markdown: z.string() }),
+            z.object({
+              type: z.literal('table'),
+              filters: z
+                .record(
+                  z.string(),
+                  z.object({ value: z.string(), label: z.string().optional() }),
+                )
+                .optional(),
+            }),
+          ]),
+        ),
+      }),
+    }
+    const jsonTool = {
+      ...nodesTool,
+      inputSchema: convertSchemaToJsonSchema(nodesTool.inputSchema),
+    }
+    expect(convertFunctionToolToResponsesFormat(jsonTool).strict).toBe(true)
+
+    const normalize = createToolInputNormalizer([nodesTool])
+    expect(
+      normalize(nodesTool.name, {
+        nodes: [
+          { type: 'text', markdown: 'Hi' },
+          {
+            type: 'table',
+            filters: [{ key: 'stage', value: { value: 'won', label: null } }],
+          },
+          { type: 'table', filters: null },
+        ],
+      }),
+    ).toEqual({
+      nodes: [
+        { type: 'text', markdown: 'Hi' },
+        { type: 'table', filters: { stage: { value: 'won' } } },
+        { type: 'table' },
+      ],
+    })
+  })
+
   it('keeps a oneOf without a discriminator non-strict', () => {
     const oneOfTool: Tool = {
       name: 'pick',
