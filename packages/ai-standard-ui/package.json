@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-standard-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Optional Standard UI adapter for TanStack AI genUI() and useGenUi()",
   "author": "Tanner Linsley",
   "license": "MIT",

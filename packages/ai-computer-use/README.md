@@ -99,7 +99,7 @@ await computerUse.close() // every thread, then the browser
 - A driver that you pass in is one machine. Its actions run one at a time, across all threads.
 - Safety-check approvals belong to one thread.
 - `tools` is `[computer]`. When the driver can navigate, it is `[computer, navigate]`. `navigate` opens only `http:` and `https:` URLs.
-- A normal action returns a screenshot 500 ms later. Set `screenshotDelay` to change that wait.
+- A normal action returns a screenshot 250 ms later. Set `screenshotDelay` to change that wait.
 - An OpenAI batch returns one screenshot, after the last action.
 - `zoom` returns a region image, and `cursor_position` returns text. Neither takes another screenshot.
 - When an action fails, the other actions of the same model turn do not run.

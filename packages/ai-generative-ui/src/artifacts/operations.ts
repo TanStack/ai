@@ -61,6 +61,11 @@ export function createFrameArtifacts(ctx: FrameArtifactsContext) {
   const genId = ctx.genId ?? defaultGenId
   const baseUrl = ctx.baseUrl ?? ''
   const pageUrl = (artifactId: string) => `${baseUrl}/a/${artifactId}`
+  // Same fallback as create, so a missing ownerId is one shared owner.
+  const actorId = () => ctx.ownerId ?? 'anon'
+  const visibleToActor = (record: ArtifactRecord) =>
+    record.ownership.scope !== 'private' ||
+    record.ownership.ownerId === actorId()
 
   async function buildAndSave(partial: {
     artifactId: string
@@ -74,6 +79,7 @@ export function createFrameArtifacts(ctx: FrameArtifactsContext) {
     networkGrants?: Array<string>
     data?: unknown
     dataSource?: ArtifactRecord['dataSource']
+    ownerId?: string
   }): Promise<ArtifactToolResult> {
     const build = await ctx.builder.build({
       kind: partial.kind,
@@ -113,7 +119,7 @@ export function createFrameArtifacts(ctx: FrameArtifactsContext) {
       dataSource: partial.dataSource,
       provenance: { driver: 'live', ...ctx.provenance },
       ownership: {
-        ownerId: ctx.ownerId ?? 'anon',
+        ownerId: partial.ownerId ?? actorId(),
         scope: partial.scope,
         channelId: ctx.channelId,
       },
@@ -150,7 +156,7 @@ export function createFrameArtifacts(ctx: FrameArtifactsContext) {
 
     async revise(input: ReviseArtifactInput): Promise<ArtifactToolResult> {
       const prev = await ctx.store.latest(input.artifactId)
-      if (!prev)
+      if (!prev || !visibleToActor(prev))
         return {
           error: 'build-failed',
           buildLog: `Unknown artifact ${input.artifactId}`,
@@ -168,14 +174,17 @@ export function createFrameArtifacts(ctx: FrameArtifactsContext) {
         networkGrants: prev.networkGrants,
         data: prev.data,
         dataSource: prev.dataSource,
+        ownerId: prev.ownership.ownerId,
       })
     },
 
-    read(input: {
+    async read(input: {
       artifactId: string
       revision?: number
     }): Promise<ArtifactRecord | undefined> {
-      return ctx.store.get(input.artifactId, input.revision)
+      const record = await ctx.store.get(input.artifactId, input.revision)
+      if (!record || !visibleToActor(record)) return undefined
+      return record
     },
 
     list(
@@ -184,7 +193,13 @@ export function createFrameArtifacts(ctx: FrameArtifactsContext) {
         query?: string
       } = {},
     ): Promise<Array<ArtifactRecord>> {
-      return ctx.store.list({ scope: input.scope, query: input.query })
+      const sharedScope = input.scope === 'pod' || input.scope === 'public-link'
+      return ctx.store.list({
+        scope: input.scope,
+        query: input.query,
+        // Private artifacts (and the default library) stay with this owner.
+        ...(sharedScope ? {} : { ownerId: actorId() }),
+      })
     },
   }
 }

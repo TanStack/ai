@@ -26,6 +26,25 @@ test.describe('genUI middleware + pluggable adapters', () => {
     await expect(surface).toContainText('"temp":"68F"')
   })
 
+  test('preserves A2UI data when deleting missing nested paths', async ({
+    page,
+    testId,
+    aimockPort,
+  }) => {
+    await page.goto(
+      `/gen-ui-test?mode=a2ui&testId=${encodeURIComponent(testId)}&aimockPort=${aimockPort}`,
+    )
+
+    await sendMessage(page, '[gen-ui] a2ui-delete-missing')
+    await waitForAssistantText(page, 'Preserved A2UI weather surface.')
+
+    const surface = page.getByTestId('gen-ui-surface')
+    await expect(surface).toHaveAttribute('data-surface-status', 'ready')
+    const { dataModel } = JSON.parse(await surface.innerText()).extra
+    expect(dataModel).toEqual({ city: 'Portland', temp: '68F' })
+    await expect(surface).not.toContainText('"missing"')
+  })
+
   test('streams Standard UI surfaces through @tanstack/ai-standard-ui', async ({
     page,
     testId,
