@@ -20,7 +20,14 @@ export const Route = createFileRoute('/api/openrouter-json-object-wire')({
         const testId = url.searchParams.get('testId') ?? undefined
         // `via=catalog`: a json_object-only catalog model, no modelOptions.
         const catalog = url.searchParams.get('via') === 'catalog'
-        const model = catalog ? 'qwen/qwen3.7-flash' : 'openai/gpt-4o'
+        // `via=variant`: a `:free` catalog model that cannot take tools and a
+        // schema in one request, although its base model can.
+        const variant = url.searchParams.get('via') === 'variant'
+        const model = variant
+          ? 'nvidia/nemotron-3-ultra-550b-a55b:free'
+          : catalog
+            ? 'qwen/qwen3.7-flash'
+            : 'openai/gpt-4o'
 
         const httpClient = new HTTPClient()
         if (testId) {
@@ -46,7 +53,10 @@ export const Route = createFileRoute('/api/openrouter-json-object-wire')({
                 content: '[json-object-wire] return a person as json',
               },
             ],
-            ...(catalog
+            ...(variant
+              ? { tools: [{ name: 'lookup', description: 'Find a person' }] }
+              : {}),
+            ...(catalog || variant
               ? {}
               : { modelOptions: { responseFormat: { type: 'json_object' } } }),
             outputSchema: {

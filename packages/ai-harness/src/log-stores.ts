@@ -6,7 +6,7 @@ import type {
   RunStore,
 } from '@tanstack/ai-persistence'
 import type { LogWriter } from './log'
-import type { ClearableRunField, RunPatch } from './log-records'
+import type { ClearableRunField, RunPatch, ThreadRecord } from './log-records'
 
 /** What the stores need of a session's view of its log. */
 type LogView = Pick<LogWriter, 'state' | 'append'>
@@ -36,6 +36,30 @@ function clearedFields(patch: RunPatch) {
   return Object.keys(patch)
     .filter(isClearable)
     .filter((field) => patch[field] === undefined)
+}
+
+/**
+ * The record of `RunStore.update(runId, patch)` on the log: none for a run
+ * that `runs` does not know. A caller that must change a run in the same
+ * append as other records, such as the settlement of its input, appends it
+ * with them, so a host that stops between two appends cannot keep one
+ * without the other.
+ */
+export function runUpdateRecords(
+  runs: ReadonlyMap<string, RunRecord>,
+  runId: string,
+  patch: RunPatch,
+): Array<ThreadRecord> {
+  if (!runs.has(runId)) return []
+  const unset = clearedFields(patch)
+  return [
+    {
+      type: 'harness.run.update',
+      runId,
+      patch,
+      ...(unset.length > 0 ? { unset } : {}),
+    },
+  ]
 }
 
 const byStartedAt = (a: RunRecord, b: RunRecord) => a.startedAt - b.startedAt
@@ -95,16 +119,8 @@ export function logChatStores(writer: LogView) {
       return runsOf().get(input.runId) ?? run
     },
     update: async (runId, patch) => {
-      if (!runsOf().has(runId)) return
-      const unset = clearedFields(patch)
-      await writer.append([
-        {
-          type: 'harness.run.update',
-          runId,
-          patch,
-          ...(unset.length > 0 ? { unset } : {}),
-        },
-      ])
+      const records = runUpdateRecords(runsOf(), runId, patch)
+      if (records.length > 0) await writer.append(records)
     },
     get: (runId) => Promise.resolve(runsOf().get(runId) ?? null),
     findActiveRun: (threadId) =>

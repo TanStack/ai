@@ -52,6 +52,7 @@ import {
   TIMEOUT_REASON,
   linkSignal,
 } from './helpers'
+import { runUpdateRecords } from '../log-stores'
 import type { HeldPlugins } from './helpers'
 import { SessionTurnParts, stepWaitPrefix } from './turn-parts'
 import type {
@@ -2048,22 +2049,28 @@ export abstract class SessionAgents<
       if (this.logFailure) return
       // The model use of the run and of the runs below it.
       const used = this.writer.state.runUsage.get(operation.id)
-      await runs.update(operation.id, {
-        ...run,
-        finishedAt: Date.now(),
-        ...(used
-          ? {
-              usage: {
-                promptTokens: used.promptTokens,
-                completionTokens: used.completionTokens,
-                totalTokens: used.totalTokens,
-              },
-            }
-          : {}),
-      })
-      await this.endAgentSteps(inputId)
-      // A refused append stops the session. The operation still ends. The
-      // steers that joined the run settle with it, in one append.
+      // The run's end goes in the append of its result and settlement: a
+      // host that stopped between the two left an ended run on an applied
+      // input, which recovery skips, so the result was lost.
+      const runEnd = runUpdateRecords(
+        this.writer.state.thread.runs,
+        operation.id,
+        {
+          ...run,
+          finishedAt: Date.now(),
+          ...(used
+            ? {
+                usage: {
+                  promptTokens: used.promptTokens,
+                  completionTokens: used.completionTokens,
+                  totalTokens: used.totalTokens,
+                },
+              }
+            : {}),
+        },
+      )
+      // The steers that joined the run settle with it, in one append. An
+      // append that fails fails the run, as a failed `runs.update` did.
       const joined = this.joinedInputs(operation.id, inputId)
       await this.settleWith(
         [inputId, ...joined].map((id) => ({
@@ -2071,8 +2078,11 @@ export abstract class SessionAgents<
           operationId: operation.id,
           ...settlement,
         })),
-        [agentResultRecord(operation.id, { inputId, ...ended })],
-      ).catch((error: unknown) => this.warnSession('harness:agents', error))
+        [...runEnd, agentResultRecord(operation.id, { inputId, ...ended })],
+      )
+      // The secret answers go once the end is in the log: until then a host
+      // that stops leaves the run to recovery, which runs it again with them.
+      await this.endAgentSteps(inputId)
     }
     // The run settled already: a note that fails must not leave it open.
     const note = (ended: 'finished' | 'failed', result: unknown) =>
@@ -2321,9 +2331,9 @@ export abstract class SessionAgents<
   }
 
   /**
-   * The agent run of the input `inputId` ended: delete the secret answers of
-   * its steps, before its caller sees the end. A failed delete does not fail
-   * the end of the run.
+   * The agent run of the input `inputId` ended and its end is in the log:
+   * delete the secret answers of its steps, before its caller sees the end.
+   * A failed delete does not fail the end of the run.
    */
   protected async endAgentSteps(inputId: string) {
     await this.dropKeptAnswers(stepWaitPrefix(agentKey(inputId))).catch(
@@ -2473,12 +2483,8 @@ export abstract class SessionAgents<
         await this.interruptStore.cancel(wait.waitId)
       }
     }
-    await this.runStore.update(operation.id, {
-      status: 'aborted',
-      finishedAt: Date.now(),
-    })
     const { inputId } = waiting
-    await this.endAgentSteps(inputId)
+    // The run's end rides in the settlement's append (see `end` in `runAgentOnce`).
     await this.settleWith(
       [inputId, ...this.joinedInputs(operation.id, inputId)].map((id) => ({
         inputId: id,
@@ -2486,12 +2492,17 @@ export abstract class SessionAgents<
         outcome: 'aborted' as const,
       })),
       [
+        ...runUpdateRecords(this.writer.state.thread.runs, operation.id, {
+          status: 'aborted',
+          finishedAt: Date.now(),
+        }),
         agentResultRecord(operation.id, { inputId, status: 'cancelled' }),
         ...open.flatMap((state) =>
           this.waitEndRecords(state.wait.waitId, 'cancelled'),
         ),
       ],
     )
+    await this.endAgentSteps(inputId)
     for (const state of open) this.publishWaitSettled(state.wait.waitId)
     this.armSchedules()
     operation.publish({
@@ -2710,14 +2721,10 @@ export abstract class SessionAgents<
   }): Promise<void> {
     const { operationId, inputId } = stopped
     const error = stopped.error ?? { message: AGENT_STOPPED }
-    await this.runStore.update(operationId, {
-      status: 'failed',
-      finishedAt: Date.now(),
-      error,
-    })
+    const patch = { status: 'failed' as const, finishedAt: Date.now(), error }
     if (inputId) {
-      await this.endAgentSteps(inputId)
-      // The steers that joined the run settle with it.
+      // The steers that joined the run settle with it. The run's end rides
+      // in the same append (see `end` in `runAgentOnce`).
       await this.settleWith(
         [inputId, ...this.joinedInputs(operationId, inputId)].map((id) => ({
           inputId: id,
@@ -2725,8 +2732,18 @@ export abstract class SessionAgents<
           outcome: 'failed' as const,
           error,
         })),
-        [agentResultRecord(operationId, { inputId, status: 'failed', error })],
+        [
+          ...runUpdateRecords(
+            this.writer.state.thread.runs,
+            operationId,
+            patch,
+          ),
+          agentResultRecord(operationId, { inputId, status: 'failed', error }),
+        ],
       )
+      await this.endAgentSteps(inputId)
+    } else {
+      await this.runStore.update(operationId, patch)
     }
     this.feed.publish(operationId, {
       type: EventType.RUN_ERROR,
