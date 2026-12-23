@@ -1167,6 +1167,7 @@ test.describe('computer use with localComputer', () => {
       driver: localComputer({
         robot,
         accessibility: true,
+        realtime: false,
         browser: playwrightAdapter({
           browser: {
             async newContext(options) {
@@ -1250,6 +1251,7 @@ test.describe('computer use with localComputer', () => {
       screenshotDelay: 0,
       driver: localComputer({
         robot,
+        accessibility: false,
         browser: playwrightAdapter({ browser }),
       }),
     })
@@ -1323,6 +1325,7 @@ test.describe('computer use with localComputer', () => {
       driver: localComputer({
         robot,
         accessibility: true,
+        realtime: false,
         browser: playwrightAdapter({
           browser: {
             async newContext(options) {
@@ -1404,7 +1407,7 @@ test.describe('computer use with localComputer', () => {
     const { robot, calls } = fakeRobot()
     const computer = createComputerUse({
       driver: {
-        ...localComputer({ robot }),
+        ...localComputer({ robot, accessibility: false }),
         openControls: () => ({
           observe: async () => [
             {
@@ -1466,6 +1469,7 @@ test.describe('computer use with localComputer', () => {
     const computer = createComputerUse({
       driver: localComputer({
         robot,
+        accessibility: false,
         browser: playwrightAdapter({
           browser,
           startUrl: 'data:text/html,<label>Title<input></label>',

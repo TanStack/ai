@@ -424,7 +424,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
     ...(live && { warmup: startControls }),
     ...(frames && { stopCapture: frames.close }),
     ...(options.browser && { browser: options.browser }),
-    ...(live && allowMenu && { allowMenu }),
+    ...(openControls && allowMenu && { allowMenu }),
     ...((live || frames) && {
       async close() {
         warmControls?.stop()
@@ -441,12 +441,14 @@ export function localComputer(options: LocalComputerOptions = {}) {
             : robot.screen.capture(0, 0, size.width, size.height)
         return toPng(bitmap, display.width, display.height)
       }
+      // A stopped screenshot must not come back as a robotjs image.
+      const fallback = () => (signal?.throwIfAborted(), capture())
       startControls()
       warmFrames?.touch()
       if (frames)
-        return stableFrame((s) => frames.capture(s), signal).catch(capture)
+        return stableFrame((s) => frames.capture(s), signal).catch(fallback)
       return useScreenCaptureKit
-        ? captureMacScreen(display.width, display.height).catch(capture)
+        ? captureMacScreen(display.width, display.height).catch(fallback)
         : capture()
     },
     async click(x, y, { button, count }) {
@@ -478,7 +480,12 @@ export function localComputer(options: LocalComputerOptions = {}) {
     async keyUp(key) {
       robot.keyToggle(toRobotKey(key), 'up')
     },
-    async press(keys) {
+    async press(keys, { signal }: { signal?: AbortSignal } = {}) {
+      // A symbol goes out as text, so it gets the same check as `type`.
+      const typeSymbol = async (symbol: string) => {
+        if (options.accessibility !== false) await checkFocus(signal)
+        robot.typeString(symbol)
+      }
       // Models press Shift and a US key for a symbol, like Shift+8 for "*".
       // On another layout those keys type something else. Send the symbol.
       const [first, second] = keys.map(toRobotKey)
@@ -486,7 +493,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
         keys.length === 2 && first === 'shift' && second
           ? US_SHIFTED[second]
           : undefined
-      if (symbol) return robot.typeString(symbol)
+      if (symbol) return typeSymbol(symbol)
       // macOS reads flags on the key event itself. RobotJS clears them on
       // a separate keyToggle, so Command+A would type a literal "a".
       if (process.platform === 'darwin' && robot.keyTap && keys.length > 1) {
@@ -514,7 +521,7 @@ export function localComputer(options: LocalComputerOptions = {}) {
         single?.length === 1 &&
         !/[\p{L}\p{N} ]/u.test(single)
       )
-        return robot.typeString(single)
+        return typeSymbol(single)
       // Release the pressed keys also when a later key is not valid.
       const pressed: Array<string> = []
       try {

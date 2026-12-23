@@ -71,10 +71,11 @@ func find(_ window: AXUIElement, _ role: String, _ name: String) -> AXUIElement?
   return found
 }
 
-// Chromium may hit the label inside a button. Never cross another control.
+// Chromium may hit the label inside a button or a link. Never cross another control.
 func hitsControl(_ hit: AXUIElement, _ target: AXUIElement, _ role: String) -> Bool {
   if CFEqual(hit, target) { return true }
-  guard role == "AXButton" || role == "AXStaticText" else { return false }
+  guard ["AXButton", "AXLink", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXStaticText"]
+    .contains(role) else { return false }
   var node = hit
   for _ in 0..<8 {
     var names: CFArray?

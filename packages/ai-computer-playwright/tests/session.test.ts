@@ -65,6 +65,16 @@ it('pins one exact target, applies one write per observation, and releases the h
   expect(await controls.observe()).toBeUndefined()
 })
 
+it('pins the current element again on each observation', async () => {
+  const { controls, element, locator } = setup()
+  await controls.observe()
+  // After a page load the first handle is stale. A new read must not keep it.
+  expect(await controls.observe()).toBeDefined()
+  expect(locator.elementHandles).toHaveBeenCalledTimes(2)
+  expect(element.dispose).toHaveBeenCalledTimes(1)
+  controls.close()
+})
+
 it('rejects missing and ambiguous matches, changed values and superseded reads', async () => {
   const { controls, element, locator, state } = setup('button')
   const step = { type: 'press', id: 1 } as const

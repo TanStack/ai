@@ -1,5 +1,7 @@
 import type { ControlSession } from '@tanstack/ai-computer-use'
 
+const POLL_MS = 300
+
 // Keep a pinned window warm while the model is working. Hand the session
 // exclusively to one consumer so polling can never supersede an approval.
 export function liveControls(open: () => ControlSession) {
@@ -8,6 +10,9 @@ export function liveControls(open: () => ControlSession) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let running = false
   let busy = 0
+  // ponytail: an empty read doubles the wait, up to 5 s. A helper that cannot
+  // start still restarts at that pace: keep the failure if that is too often.
+  let delay = POLL_MS
   function poll() {
     if (!running || busy || pending) return
     const session = (idle ??= open())
@@ -15,6 +20,7 @@ export function liveControls(open: () => ControlSession) {
       .observe()
       .catch(() => undefined)
       .then((controls) => {
+        delay = controls ? POLL_MS : Math.min(delay * 2, 5000)
         if (!controls && idle === session) {
           session.close()
           idle = undefined
@@ -23,7 +29,7 @@ export function liveControls(open: () => ControlSession) {
       .finally(() => {
         pending = undefined
         if (running && !busy) {
-          timer = setTimeout(poll, 300)
+          timer = setTimeout(poll, delay)
           timer.unref?.()
         }
       })

@@ -35,6 +35,25 @@ it('polls while idle and leaves an outstanding observation alone until released'
   }
 })
 
+it('polls less often while a session reads nothing', async () => {
+  vi.useFakeTimers()
+  const observe = vi.fn(async () => undefined)
+  const watch = liveControls(() => ({
+    observe,
+    perform: async () => false,
+    close() {},
+  }))
+  try {
+    watch.start()
+    // 0, 600 and 1800 ms. At a fixed 300 ms it would be 10 reads.
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(observe).toHaveBeenCalledTimes(3)
+  } finally {
+    watch.close()
+    vi.useRealTimers()
+  }
+})
+
 it('waits for two matching stream frames before it returns one', async () => {
   const frames = [[1], [2], [3], [3]].map((f) => new Uint8Array(f))
   const capture = vi.fn(async () => frames.shift()!)

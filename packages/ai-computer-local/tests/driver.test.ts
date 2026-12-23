@@ -423,6 +423,11 @@ describe('localComputer keyboard', () => {
       )
       await driver.press(['Meta'])
       expect(calls).toEqual(['keyToggle command down', 'keyToggle command up'])
+      // A symbol goes out as text, so it is refused like text.
+      await expect(driver.press(['Shift', '8'])).rejects.toThrow(
+        'another monitor',
+      )
+      expect(calls).toHaveLength(2)
 
       focusOnDisplay.mockResolvedValue(true)
       await driver.type('calculator')

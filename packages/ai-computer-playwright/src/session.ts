@@ -59,10 +59,17 @@ export function browserControls(
     return undefined
   }
 
+  function release() {
+    for (const handle of handles.values()) void handle.dispose().catch(() => {})
+    handles.clear()
+  }
+
   return {
     async observe(signal) {
       const token = ++revision
       latest = undefined
+      // A page load or a remount replaces the elements. Pin the current ones.
+      release()
       const current = await snapshot(signal)
       if (token !== revision) return undefined
       latest = current
@@ -109,9 +116,7 @@ export function browserControls(
       revision++
       closed = true
       latest = undefined
-      for (const handle of handles.values())
-        void handle.dispose().catch(() => {})
-      handles.clear()
+      release()
     },
   }
 }
