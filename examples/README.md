@@ -78,7 +78,7 @@ A phone support agent for TanStack AI. Talk into the microphone, and the agent a
 pnpm --filter voice-support-agent dev
 ```
 
-Set `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Start call and ask a question.
+Set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in `.env.local`. The defaults listen and speak with ElevenLabs and think with OpenAI. Open http://localhost:3100. Click Start call and ask a question.
 
 📖 [Full Documentation](react/voice-support-agent/README.md)
 
