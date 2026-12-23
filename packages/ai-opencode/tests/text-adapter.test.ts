@@ -8,7 +8,7 @@
  * missing-sandbox path. A full session round-trip is covered by the gated live
  * path.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { startOpencodeServerInSandbox } from '../src/process/sandbox-server'
 import { opencodeText } from '../src/index'
 import type { InternalLogger } from '@tanstack/ai/adapter-internals'
@@ -44,7 +44,7 @@ function mockSandbox(stdout: Array<string>): SandboxHandle {
   return {
     id: 'sbx',
     provider: 'mock',
-    capabilities: {} as SandboxHandle['capabilities'],
+    capabilities: { killableProcesses: true } as SandboxHandle['capabilities'],
     fs: {} as SandboxHandle['fs'],
     git: {} as SandboxHandle['git'],
     process: {
@@ -68,6 +68,19 @@ async function collect(
 }
 
 describe('startOpencodeServerInSandbox', () => {
+  it('rejects before spawning when the provider cannot stop a process', async () => {
+    const sandbox = mockSandbox([])
+    sandbox.capabilities.killableProcesses = false
+    const spawn = vi.spyOn(sandbox.process, 'spawn')
+    await expect(
+      startOpencodeServerInSandbox(sandbox, {
+        port: 4096,
+        cwd: '/workspace',
+      }),
+    ).rejects.toThrow(/killableProcesses/)
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
   it('resolves baseUrl once the server logs readiness', async () => {
     const sandbox = mockSandbox([
       'booting...\n',

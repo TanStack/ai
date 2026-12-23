@@ -84,6 +84,19 @@ test('Smol Machines runs a chat tool inside a local microVM', () => {
           }
           assert.equal((await provider.resume({ id: sandbox.id })).id, sandbox.id)
           const networked = smolMachinesSandbox({ resources: { allowHosts: ['example.com'] } })
+          const networkContext = { threadId: randomUUID(), runId: randomUUID() }
+          const allowed = defineSandbox({ id: 'egress-change', provider: networked })
+          const denied = defineSandbox({
+            id: allowed.id,
+            provider: networked,
+            policy: { capabilities: { network: 'deny' } },
+          })
+          try {
+            await allowed.ensure(networkContext)
+            await assert.rejects(denied.ensure(networkContext), /provider settings changed/)
+          } finally {
+            await allowed.destroy(networkContext)
+          }
           const offline = await networked.create({ policy: { capabilities: { network: 'deny' } } })
           try {
             const resumed = await networked.resume({ id: offline.id })

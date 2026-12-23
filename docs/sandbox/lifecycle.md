@@ -70,6 +70,10 @@ Providers without snapshot support (for example `localProcessSandbox`) skip the 
 
 The sandbox record keeps one snapshot id. When a newer snapshot replaces it, or the sandbox is destroyed (`destroy`, `destroyOnComplete`, an aborted run, or `reclaimSandbox`), the old snapshot is deleted through the provider's optional `deleteSnapshot`. A failed delete is logged and does not fail the run. Providers without `deleteSnapshot` keep their snapshots.
 
+Smol Machines checks stored egress settings before reusing a machine. If those settings change or an older record lacks them, destroy the recorded sandbox before reusing the same identity.
+
+If writing the instance record fails, the controller checks the store before releasing new resources. It keeps resources the store has recorded. If the store cannot confirm ownership, check provider resources using the IDs in the cleanup warning.
+
 ### The sandbox instance key
 
 A sandbox is found by a compound key:

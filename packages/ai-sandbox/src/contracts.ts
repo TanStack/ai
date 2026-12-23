@@ -315,6 +315,8 @@ export interface SandboxDeleteSnapshotInput {
  */
 export interface SandboxProvider {
   readonly name: string
+  /** Persisted identity for settings that must match before reusing a machine. */
+  reuseFingerprint?: (policy?: SandboxPolicy) => string
   /** Static capability descriptor. */
   capabilities: () => SandboxCapabilities
   create: (input: SandboxCreateInput) => Promise<SandboxHandle>

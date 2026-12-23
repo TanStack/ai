@@ -67,7 +67,7 @@ Start a run with this sandbox and `claudeCodeText`. The agent can use the skills
 
 ## How it works
 
-- **Secrets** stay as refs everywhere in your config. The real values are resolved only into the live sandbox env, at create, resume, and snapshot restore. They are never written to snapshots, the sandbox store, or the event log.
+- **Secrets** stay as refs everywhere in your config. The real values are resolved only into the live sandbox env, at create, resume, and snapshot restore. The core does not store those values in instance records or event logs. Native VM checkpoints can retain guest secrets.
 - **Skills, MCP servers, and plugins** are written by the harness adapter at bootstrap, each in its CLI's native place. See [Per-harness projection](#per-harness-projection).
 - **Instructions** go to `AGENTS.md` at the workspace root. `CLAUDE.md` and `GEMINI.md` point to it.
 - **A CLI that lacks a concept** warns and skips that entry. It does not throw. So one definition works with every harness, and each agent takes the parts it understands.
@@ -76,14 +76,16 @@ To limit what the agent is **allowed** to do (which commands run, which ask, whi
 
 ## Advanced
 
-### Why secret values never leak
+### How secret references work
 
 `createSecrets` keeps the real strings in a **non-enumerable, symbol-keyed registry** on the object it returns. Each property you read (`secrets.GH`) is a `SecretRef` token, not the string. So:
 
 - `Object.keys(secrets)`, spreads, and `JSON.stringify(secrets)` never show the values.
 - The workspace definition is safe to hash, store, and replay for resume, with no credential in it.
 
-`secrets` is [declared on the workspace](./workspace). The harness adapters write secret-bearing MCP config again on every run, with fresh values. So a snapshot never serves a stale or rotated secret.
+`secrets` is [declared on the workspace](./workspace). The harness adapters write secret-bearing MCP config again on every run, with fresh values.
+
+Portable file snapshots filter known workspace secrets. Native checkpoints that capture live VM memory and disk, such as Smol Machines checkpoints, can keep secrets from setup or running processes. Fresh values on resume do not remove secrets from captured state. Keep native checkpoints disabled for workspaces whose secret-bearing state you cannot retain.
 
 ### Where a `SecretRef` goes
 

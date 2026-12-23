@@ -17,6 +17,8 @@ export interface SandboxInstanceRecord {
   provider: string
   /** Provider-assigned sandbox id used to resume. */
   providerSandboxId: string
+  /** Provider settings captured when this machine was created. */
+  reuseFingerprint?: string
   /** Most recent snapshot id, when the provider supports snapshots. */
   latestSnapshotId?: string
   threadId: string
@@ -47,8 +49,7 @@ export interface SandboxInstanceStore {
   /**
    * Insert or fully replace the record for `record.key`.
    *
-   * INVARIANT (full replace): omitted optional fields (`latestSnapshotId`,
-   * `latestRunId`) MUST clear any previously stored values. Do not merge with
+   * INVARIANT (full replace): omitted optional fields MUST clear any previously stored values. Do not merge with
    * the prior row — a create-without-snapshot path must not leave a stale
    * snapshot id.
    *

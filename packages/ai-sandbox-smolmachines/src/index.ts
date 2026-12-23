@@ -137,6 +137,8 @@ export function smolMachinesSandbox(
 
   return {
     name: 'smolmachines',
+    reuseFingerprint: (policy) =>
+      JSON.stringify([connection.target, networkPolicy(policy)]),
     capabilities: () => capabilities,
     async create(input) {
       input.signal?.throwIfAborted()

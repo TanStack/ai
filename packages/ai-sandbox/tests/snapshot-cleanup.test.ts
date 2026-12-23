@@ -11,7 +11,12 @@ import { defineSandbox } from '../src/sandbox'
 import { withSandbox } from '../src/middleware'
 import { reclaimSandbox } from '../src/reclaim'
 import { InMemorySandboxInstanceStore } from '../src/instance-store'
-import { captureLogger, makeFakeProvider, makeMiddlewareCtx } from './fakes'
+import {
+  captureLogger,
+  makeFakeHandle,
+  makeFakeProvider,
+  makeMiddlewareCtx,
+} from './fakes'
 import type { SandboxHandle } from '../src/contracts'
 import type { SandboxLifecycle } from '../src/sandbox'
 import type { FakeProvider } from './fakes'
@@ -476,4 +481,68 @@ describe('snapshot cleanup on destroy', () => {
     expect(await reclaimed).toBe('destroyed')
     expect(provider.deleted).toEqual(['snap-old'])
   })
+})
+
+it('releases a new machine and checkpoint if its instance write fails', async () => {
+  const provider = cleanupProvider()
+  const { def, ctx } = setup(provider)
+  const failure = new Error('write failed')
+  vi.spyOn(ctx.store, 'upsert').mockRejectedValueOnce(failure)
+
+  await expect(def.ensure(ctx)).rejects.toBe(failure)
+  expect(provider.handles[0]?.destroyed).toBe(true)
+  expect(provider.deleted).toEqual(['snap-1'])
+})
+
+it('keeps resources if the instance write commits before rejecting', async () => {
+  const provider = cleanupProvider()
+  const { def, ctx } = setup(provider)
+  const failure = new Error('write acknowledgement failed')
+  const upsert = ctx.store.upsert.bind(ctx.store)
+  vi.spyOn(ctx.store, 'upsert').mockImplementationOnce(async (record) => {
+    await upsert(record)
+    throw failure
+  })
+
+  await expect(def.ensure(ctx)).rejects.toBe(failure)
+  expect(provider.handles[0]?.destroyed).toBe(false)
+  expect(provider.deleted).toEqual([])
+})
+
+it('rejects changed reuse settings before resuming a stored machine', async () => {
+  const provider = cleanupProvider()
+  provider.reuseFingerprint = (policy) =>
+    policy?.capabilities?.network ?? 'allow'
+  const { def, ctx } = setup(provider)
+  await def.ensure(ctx)
+  const resume = vi.spyOn(provider, 'resume')
+  const restricted = defineSandbox({
+    id: def.id,
+    provider,
+    policy: { capabilities: { network: 'deny' } },
+  })
+
+  await expect(restricted.ensure(ctx)).rejects.toThrow(/settings changed/)
+  await expect(restricted.ensureExisting(ctx)).rejects.toThrow(
+    /settings changed/,
+  )
+  expect(resume).not.toHaveBeenCalled()
+})
+
+it('releases a restored machine when its replacement record cannot be written', async () => {
+  const provider = cleanupProvider()
+  const { def, ctx } = setup(provider)
+  const original = await def.ensure(ctx)
+  const replacement = makeFakeHandle('restored-machine', provider.name)
+  provider.resume = async () => null
+  provider.restoreSnapshot = async () => replacement
+  const failure = new Error('restore write failed')
+  vi.spyOn(ctx.store, 'upsert').mockRejectedValueOnce(failure)
+
+  await expect(def.ensure(ctx)).rejects.toBe(failure)
+  expect(replacement.destroyed).toBe(true)
+  expect(provider.deleted).toEqual([])
+  expect((await ctx.store.get(def.key(ctx)))?.providerSandboxId).toBe(
+    original.id,
+  )
 })

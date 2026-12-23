@@ -80,7 +80,7 @@ function mockSandbox(): SandboxHandle & { spawns: Array<string> } {
   const handle = {
     id: 'sbx',
     provider: 'mock',
-    capabilities: {} as SandboxHandle['capabilities'],
+    capabilities: { killableProcesses: true } as SandboxHandle['capabilities'],
     fs: { write: () => Promise.resolve() } as unknown as SandboxHandle['fs'],
     git: {} as SandboxHandle['git'],
     process: {

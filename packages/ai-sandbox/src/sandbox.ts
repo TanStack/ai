@@ -15,7 +15,10 @@ import type { LockStore } from '@tanstack/ai/locks'
 import type { InternalLogger } from '@tanstack/ai/adapter-internals'
 import type { SandboxFileHookEvent } from '@tanstack/ai'
 import { InMemorySandboxInstanceStore } from './instance-store'
-import type { SandboxInstanceStore } from './instance-store'
+import type {
+  SandboxInstanceRecord,
+  SandboxInstanceStore,
+} from './instance-store'
 import type { SandboxHandle, SandboxProvider } from './contracts'
 import type { SandboxKeyInput } from './key'
 import type { SandboxPolicy } from './policy'
@@ -236,6 +239,55 @@ export function defineSandbox(config: SandboxConfig): SandboxDefinition {
     tenant: ctx.tenant,
   })
 
+  function assertReusable(existing: SandboxInstanceRecord): void {
+    const fingerprint = config.provider.reuseFingerprint?.(config.policy)
+    if (
+      fingerprint !== undefined &&
+      existing.reuseFingerprint !== fingerprint
+    ) {
+      throw new Error(
+        'Sandbox provider settings changed. Destroy the existing sandbox before reusing this identity.',
+      )
+    }
+  }
+
+  async function releaseUnrecorded(
+    store: SandboxInstanceStore,
+    key: string,
+    handle: SandboxHandle,
+    ctx: SandboxEnsureContext,
+    snapshotId?: string,
+  ): Promise<void> {
+    // A store can commit and then reject. Keep resources that the record owns.
+    try {
+      const recorded = await store.get(key)
+      if (recorded?.providerSandboxId !== handle.id) {
+        await handle.destroy().catch((error) => {
+          ctx.logger?.warn('sandbox destroy failed for unrecorded machine', {
+            key,
+            providerSandboxId: handle.id,
+            error,
+          })
+        })
+      }
+      if (recorded?.latestSnapshotId !== snapshotId) {
+        await deleteSnapshotQuietly(config.provider, snapshotId, {
+          logger: ctx.logger,
+        })
+      }
+    } catch (error) {
+      ctx.logger?.warn(
+        'sandbox cleanup could not confirm or release unrecorded resources',
+        {
+          key,
+          providerSandboxId: handle.id,
+          snapshotId,
+          error,
+        },
+      )
+    }
+  }
+
   const ensureWithOutcome = async (
     ctx: SandboxEnsureContext,
   ): Promise<SandboxEnsureOutcome> => {
@@ -251,6 +303,7 @@ export function defineSandbox(config: SandboxConfig): SandboxDefinition {
 
       const existing = await store.get(key)
       if (existing) {
+        assertReusable(existing)
         // Check whether the record has exceeded snapshotMaxAge; if so,
         // discard and fall through to a fresh create.
         const tooOld =
@@ -287,13 +340,18 @@ export function defineSandbox(config: SandboxConfig): SandboxDefinition {
                   : undefined,
               signal: ctx.signal,
             })
-            await applyWorkspaceSecrets(restored, config.workspace)
-            await store.upsert({
-              ...existing,
-              providerSandboxId: restored.id,
-              latestRunId: ctx.runId,
-              updatedAt: Date.now(),
-            })
+            try {
+              await applyWorkspaceSecrets(restored, config.workspace)
+              await store.upsert({
+                ...existing,
+                providerSandboxId: restored.id,
+                latestRunId: ctx.runId,
+                updatedAt: Date.now(),
+              })
+            } catch (error) {
+              await releaseUnrecorded(store, key, restored, ctx)
+              throw error
+            }
             return { handle: restored, outcome: 'native-restored' }
           }
         }
@@ -302,6 +360,7 @@ export function defineSandbox(config: SandboxConfig): SandboxDefinition {
         //    snapshotMaxAge TTL exceeded).
       }
 
+      const fingerprint = config.provider.reuseFingerprint?.(config.policy)
       const created = await config.provider.create({
         // Deterministic id so consumers can reconstruct the provider sandbox
         // address from run context (not just from the store record).
@@ -316,38 +375,35 @@ export function defineSandbox(config: SandboxConfig): SandboxDefinition {
         adapterName: ctx.adapterName,
       })
 
-      if (config.workspace) {
-        try {
+      let latestSnapshotId: string | undefined
+      try {
+        if (config.workspace) {
           await bootstrapWorkspace(created, config.workspace, {
             signal: ctx.signal,
           })
-        } catch (error) {
-          // Bootstrap failed after the sandbox was created but before it was
-          // recorded — destroy the orphan so a failed/retried run doesn't leak
-          // a (billed) sandbox, then surface the original error.
-          await created.destroy().catch(() => {})
-          throw error
         }
-      }
+        if (
+          effectiveSnapshot === 'after-setup' &&
+          caps.snapshots &&
+          created.snapshot
+        ) {
+          latestSnapshotId = (await created.snapshot('after-setup')).id
+        }
 
-      let latestSnapshotId: string | undefined
-      if (
-        effectiveSnapshot === 'after-setup' &&
-        caps.snapshots &&
-        created.snapshot
-      ) {
-        latestSnapshotId = (await created.snapshot('after-setup')).id
+        await store.upsert({
+          key,
+          provider: config.provider.name,
+          providerSandboxId: created.id,
+          ...(fingerprint !== undefined && { reuseFingerprint: fingerprint }),
+          latestSnapshotId,
+          threadId: ctx.threadId,
+          latestRunId: ctx.runId,
+          updatedAt: Date.now(),
+        })
+      } catch (error) {
+        await releaseUnrecorded(store, key, created, ctx, latestSnapshotId)
+        throw error
       }
-
-      await store.upsert({
-        key,
-        provider: config.provider.name,
-        providerSandboxId: created.id,
-        latestSnapshotId,
-        threadId: ctx.threadId,
-        latestRunId: ctx.runId,
-        updatedAt: Date.now(),
-      })
       // The re-create replaced the record, so a snapshot it pointed at (a
       // `snapshotMaxAge` expiry, or a provider that could not restore it) is
       // now unreferenced. Some providers reuse a deterministic snapshot name,
@@ -385,6 +441,7 @@ export function defineSandbox(config: SandboxConfig): SandboxDefinition {
         (maxAgeMs !== undefined && Date.now() - existing.updatedAt > maxAgeMs)
       )
         return null
+      assertReusable(existing)
       const resumed = await resume({
         id: existing.providerSandboxId,
         signal: ctx.signal,

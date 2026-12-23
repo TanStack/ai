@@ -68,6 +68,7 @@ export function runSandboxInstanceStoreConformance(
     it('round-trips an upserted record with all fields', async () => {
       const store = await makeStore()
       const record = makeRecord({
+        reuseFingerprint: 'settings-v1',
         latestSnapshotId: 'snap-1',
         latestRunId: 'run-1',
       })
@@ -81,21 +82,27 @@ export function runSandboxInstanceStoreConformance(
       await store.upsert(record)
       const loaded = await store.get(record.key)
       expect(loaded).toEqual(record)
+      expect(loaded && 'reuseFingerprint' in loaded).toBe(false)
       expect(loaded && 'latestSnapshotId' in loaded).toBe(false)
       expect(loaded && 'latestRunId' in loaded).toBe(false)
     })
 
     it('overwrites an existing record on re-upsert', async () => {
       const store = await makeStore()
-      await store.upsert(makeRecord({ latestSnapshotId: 'snap-1' }))
+      await store.upsert(
+        makeRecord({
+          reuseFingerprint: 'settings-v1',
+          latestSnapshotId: 'snap-1',
+        }),
+      )
       await store.upsert(
         makeRecord({ providerSandboxId: 'sb-2', updatedAt: 2 }),
       )
       const loaded = await store.get('thread-1')
       expect(loaded?.providerSandboxId).toBe('sb-2')
       expect(loaded?.updatedAt).toBe(2)
-      // The overwrite dropped latestSnapshotId — a durable store must clear it,
-      // not retain the prior value.
+      // The overwrite drops both optional values.
+      expect(loaded && 'reuseFingerprint' in loaded).toBe(false)
       expect(loaded && 'latestSnapshotId' in loaded).toBe(false)
     })
 

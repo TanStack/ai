@@ -102,6 +102,8 @@ const pi = acpCompatible({
 
 The [ACP-Compatible Harness](../adapters/acp-compatible) guide has the full config: typed models, `modelOptions` for each call, WebSocket transports, permissions, and protocol coverage. To find agents, see the [ACP agents list](https://agentclientprotocol.com/get-started/agents) and the [ACP registry](https://agentclientprotocol.com/get-started/registry).
 
+When launching an ACP or OpenCode server inside a sandbox, choose a provider that can stop spawned processes. The server adapters check `killableProcesses` before launch.
+
 ## Advanced
 
 ### Harness output can go to a journal

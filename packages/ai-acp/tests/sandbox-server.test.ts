@@ -39,6 +39,25 @@ function fakeProc(
 }
 
 describe('startAcpServerInSandbox', () => {
+  it('rejects before spawning when the provider cannot stop a process', async () => {
+    const spawn = vi.fn()
+    const sandbox = {
+      provider: 'smolmachines',
+      capabilities: { killableProcesses: false },
+      process: { spawn },
+    } as unknown as SandboxHandle
+    await expect(
+      startAcpServerInSandbox(sandbox, {
+        port: 2419,
+        cwd: '/workspace',
+        command: 'grok agent serve',
+        buildWsUrl: () => 'ws://localhost:2419',
+        readyMarker: 'ready',
+      }),
+    ).rejects.toThrow(/killableProcesses/)
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
   it('detects readiness when the marker is printed to stderr (grok agent serve)', async () => {
     const { proc, killed } = fakeProc(
       empty(),
@@ -54,6 +73,7 @@ describe('startAcpServerInSandbox', () => {
     }))
 
     const sandbox = {
+      capabilities: { killableProcesses: true },
       process: { spawn: vi.fn(async () => proc) },
       ports: { connect },
     } as unknown as SandboxHandle

@@ -1550,7 +1550,7 @@
           "label": "Harnesses",
           "to": "sandbox/harnesses",
           "addedAt": "2026-06-30",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Harness Auth",
@@ -1580,7 +1580,7 @@
           "label": "Lifecycle & Snapshots",
           "to": "sandbox/lifecycle",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Portable Snapshots",

@@ -1,3 +1,4 @@
+import { UnsupportedCapabilityError } from '@tanstack/ai-sandbox'
 /**
  * Boot an `opencode serve` HTTP server INSIDE a sandbox and expose its port so
  * the host `@opencode-ai/sdk` client can connect over `baseUrl`. Mirrors the
@@ -35,6 +36,9 @@ export async function startOpencodeServerInSandbox(
   sandbox: SandboxHandle,
   options: StartServerOptions,
 ): Promise<SandboxOpencodeServer> {
+  if (!sandbox.capabilities.killableProcesses) {
+    throw new UnsupportedCapabilityError(sandbox.provider, 'killableProcesses')
+  }
   const hostname = options.hostname ?? '0.0.0.0'
   const command = `opencode serve --hostname=${hostname} --port=${options.port}`
   const proc: SpawnHandle = await sandbox.process.spawn(command, {

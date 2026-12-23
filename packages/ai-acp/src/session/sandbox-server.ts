@@ -1,3 +1,4 @@
+import { UnsupportedCapabilityError } from '@tanstack/ai-sandbox'
 import { connectAcpWebSocket } from '../transport/websocket'
 import type {
   SandboxChannel,
@@ -146,6 +147,9 @@ export async function startAcpServerInSandbox(
   sandbox: SandboxHandle,
   options: StartAcpServerOptions,
 ): Promise<AcpSandboxServer> {
+  if (!sandbox.capabilities.killableProcesses) {
+    throw new UnsupportedCapabilityError(sandbox.provider, 'killableProcesses')
+  }
   const proc = await sandbox.process.spawn(options.command, {
     cwd: options.cwd,
     ...(options.env ? { env: options.env } : {}),
