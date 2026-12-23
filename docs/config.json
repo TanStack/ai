@@ -1544,7 +1544,7 @@
           "label": "Providers",
           "to": "sandbox/providers",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-12-22"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Harnesses",
@@ -1562,7 +1562,7 @@
           "label": "Workspace",
           "to": "sandbox/workspace",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Tools",

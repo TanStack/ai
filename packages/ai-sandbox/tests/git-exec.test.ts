@@ -164,3 +164,24 @@ describe('createExecBackedGit signal', () => {
     expect(calls.map((c) => c.options)).toEqual([undefined, undefined])
   })
 })
+
+it('rejects nonzero exit codes from Git mutations', async () => {
+  const git = createExecBackedGit(
+    {
+      ...recordingProcess().process,
+      exec: async () => ({ exitCode: 128, stdout: '', stderr: 'fatal' }),
+    },
+    '/workspace',
+  )
+  await expect(git.clone({ url: 'https://example.com/repo' })).rejects.toThrow(
+    'git clone failed with exit code 128',
+  )
+  await expect(git.add(['file'])).rejects.toThrow(
+    'git add failed with exit code 128',
+  )
+  await expect(git.commit('message')).rejects.toThrow(
+    'git commit failed with exit code 128',
+  )
+  await expect(git.push()).rejects.toThrow('git push failed with exit code 128')
+  await expect(git.pull()).rejects.toThrow('git pull failed with exit code 128')
+})

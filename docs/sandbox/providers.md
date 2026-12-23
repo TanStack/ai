@@ -90,7 +90,10 @@ import { renderSandbox } from '@tanstack/ai-sandbox-render'
 const dev = localProcessSandbox() // runs on your host
 const isolated = dockerSandbox({ image: 'node:22' }) // container
 const microvm = sbxSandbox() // Docker Sandboxes microVM
-const smol = smolMachinesSandbox() // local microVM
+const smol = smolMachinesSandbox({
+  image: 'node:22-bookworm', // includes Git and Corepack
+  resources: { network: true }, // clone the repo and install packages
+})
 const daytona = daytonaSandbox({ apiKey: process.env.DAYTONA_API_KEY })
 const vercel = vercelSandbox({ runtime: 'node24' })
 const sprites = spritesSandbox({ apiKey: process.env.SPRITES_API_KEY })

@@ -50,6 +50,16 @@ export function createExecBackedGit(
     return q(d)
   }
 
+  async function mutate(
+    operation: string,
+    ...args: Parameters<SandboxProcess['exec']>
+  ): Promise<void> {
+    const { exitCode } = await process.exec(...args)
+    if (exitCode !== 0) {
+      throw new Error(`git ${operation} failed with exit code ${exitCode}`)
+    }
+  }
+
   return {
     clone: async ({ url, dir, ref, auth, depth, signal }) => {
       assertNoLeadingDash(url, 'url')
@@ -76,14 +86,16 @@ export function createExecBackedGit(
       // `<root>/.tanstack-skills/<name>`, so create that parent first.
       const parentSlash = target.lastIndexOf('/')
       if (parentSlash > 0) {
-        await process.exec(
+        await mutate(
+          'clone setup',
           `mkdir -p ${q(target.slice(0, parentSlash))}`,
           signal && { signal },
         )
       }
 
       if (auth?.token) {
-        await process.exec(
+        await mutate(
+          'clone',
           `git -c credential.helper=${q(CREDENTIAL_HELPER)} clone ${refArg}${depthArg}-- ${q(url)} ${q(target)}`,
           {
             // Token lives only in the child env, never in argv.
@@ -98,7 +110,8 @@ export function createExecBackedGit(
         return
       }
 
-      await process.exec(
+      await mutate(
+        'clone',
         `git clone ${refArg}${depthArg}-- ${q(url)} ${q(target)}`,
         signal && { signal },
       )
@@ -107,16 +120,16 @@ export function createExecBackedGit(
       (await process.exec(`git -C ${at(dir)} status --porcelain`)).stdout,
     add: async (paths, dir) => {
       paths.forEach((p, i) => assertNoLeadingDash(p, `path[${i}]`))
-      await process.exec(`git -C ${at(dir)} add -- ${paths.map(q).join(' ')}`)
+      await mutate('add', `git -C ${at(dir)} add -- ${paths.map(q).join(' ')}`)
     },
     commit: async (message, dir) => {
-      await process.exec(`git -C ${at(dir)} commit -m ${q(message)}`)
+      await mutate('commit', `git -C ${at(dir)} commit -m ${q(message)}`)
     },
     push: async (dir, options) => {
-      await process.exec(`git -C ${at(dir)} push`, signalOnly(options))
+      await mutate('push', `git -C ${at(dir)} push`, signalOnly(options))
     },
     pull: async (dir, options) => {
-      await process.exec(`git -C ${at(dir)} pull`, signalOnly(options))
+      await mutate('pull', `git -C ${at(dir)} pull`, signalOnly(options))
     },
     branch: async (dir) =>
       (

@@ -127,8 +127,12 @@ export function smolMachinesSandbox(
       }
     : undefined
 
-  function handle(machine: Machine, env?: Record<string, string>) {
-    return machineHandle(machine, capabilities, snapshot, env)
+  function handle(
+    machine: Machine,
+    ports: boolean,
+    env?: Record<string, string>,
+  ) {
+    return machineHandle(machine, { ...capabilities, ports }, snapshot, env)
   }
 
   return {
@@ -156,14 +160,7 @@ export function smolMachinesSandbox(
         connection,
       )
       await settle(machine, input.signal)
-      const created = handle(machine, input.env)
-      if (cloud || policy !== 'deny-all') return created
-      return machineHandle(
-        machine,
-        { ...capabilities, ports: false },
-        snapshot,
-        input.env,
-      )
+      return handle(machine, cloud || policy !== 'deny-all', input.env)
     },
     async resume({ id, signal }) {
       signal?.throwIfAborted()
@@ -184,7 +181,21 @@ export function smolMachinesSandbox(
           waitForPorts: false,
         })
       signal?.throwIfAborted()
-      return handle(machine)
+      // The local SDK does not expose network settings on an opened machine.
+      // A device-backed interface distinguishes virtio networking from loopback.
+      const ports =
+        cloud ||
+        (
+          await machine.exec(
+            [
+              'sh',
+              '-c',
+              'for device in /sys/class/net/*/device; do [ ! -e "$device" ] || exit 0; done; exit 1',
+            ],
+            { signal },
+          )
+        ).exitCode === 0
+      return handle(machine, ports)
     },
     ...(snapshots && {
       async restoreSnapshot(input) {
@@ -196,7 +207,7 @@ export function smolMachinesSandbox(
           cloud ? { networkPolicy: networkPolicy(input.policy) } : undefined,
         )
         await settle(machine, input.signal)
-        return handle(machine, input.env)
+        return handle(machine, cloud, input.env)
       },
       async deleteSnapshot({ snapshotId, signal }) {
         signal?.throwIfAborted()

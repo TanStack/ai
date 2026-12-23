@@ -83,9 +83,22 @@ test('Smol Machines runs a chat tool inside a local microVM', () => {
             await branch.destroy()
           }
           assert.equal((await provider.resume({ id: sandbox.id })).id, sandbox.id)
-          const preview = await smolMachinesSandbox({
-            resources: { allowHosts: ['example.com'] },
-          }).create({})
+          const networked = smolMachinesSandbox({ resources: { allowHosts: ['example.com'] } })
+          const offline = await networked.create({ policy: { capabilities: { network: 'deny' } } })
+          try {
+            const resumed = await networked.resume({ id: offline.id })
+            assert.equal(resumed.capabilities.ports, false)
+            await assert.rejects(resumed.ports.connect(3000), { name: 'UnsupportedCapabilityError' })
+            const fork = await resumed.fork()
+            try {
+              assert.equal(fork.capabilities.ports, false)
+            } finally {
+              await fork.destroy()
+            }
+          } finally {
+            await offline.destroy()
+          }
+          const preview = await networked.create({})
           try {
             const server = await preview.process.spawn(
               'exec node -e "require(\\'http\\').createServer((req, res) => res.end(\\'guest\\')).listen(3000, \\'0.0.0.0\\', () => console.log(\\'ready\\'))"'
@@ -94,7 +107,9 @@ test('Smol Machines runs a chat tool inside a local microVM', () => {
               for await (const chunk of server.stdout) {
                 if (chunk.includes('ready')) break
               }
-              const { url } = await preview.ports.connect(3000)
+              const resumed = await networked.resume({ id: preview.id })
+              assert.equal(resumed.capabilities.ports, true)
+              const { url } = await resumed.ports.connect(3000)
               assert.equal(await (await fetch(url, { signal: AbortSignal.timeout(5000) })).text(), 'guest')
             } finally {
               await server.kill()

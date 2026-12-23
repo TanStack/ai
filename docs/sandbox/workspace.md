@@ -161,6 +161,8 @@ Named scripts also give [Policy](./policy) stable names to allow, ask about, or 
 
 ### Installing an agent CLI
 
+A failed Git clone stops bootstrap before setup runs.
+
 Every setup step runs through `sh -c`. A step with a non-zero exit code fails the bootstrap.
 
 When a step installs a harness CLI globally, run the CLI at the end of the step. The agent CLIs (`@openai/codex`, `@anthropic-ai/claude-code`, and more) ship their native binary as a platform-specific **optional** dependency. npm treats optional dependencies as best effort:
