@@ -133,6 +133,7 @@ import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-
 import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-client-tool'
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
+import { Route as ApiGeminiEarlyStopRouteImport } from './routes/api.gemini-early-stop'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
@@ -947,6 +948,11 @@ const ApiGeminiCustomFetchWireRoute =
     path: '/api/gemini-custom-fetch-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGeminiEarlyStopRoute = ApiGeminiEarlyStopRouteImport.update({
+  id: '/api/gemini-early-stop',
+  path: '/api/gemini-early-stop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGeminiImageGaModelsRoute = ApiGeminiImageGaModelsRouteImport.update({
   id: '/api/gemini-image-ga-models',
   path: '/api/gemini-image-ga-models',
@@ -1932,6 +1938,7 @@ export interface FileRoutesByFullPath {
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
+  '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
@@ -2219,6 +2226,7 @@ export interface FileRoutesByTo {
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
+  '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
@@ -2507,6 +2515,7 @@ export interface FileRoutesById {
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
+  '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
@@ -2796,6 +2805,7 @@ export interface FileRouteTypes {
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
+    | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
@@ -3083,6 +3093,7 @@ export interface FileRouteTypes {
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
+    | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
@@ -3370,6 +3381,7 @@ export interface FileRouteTypes {
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
     | '/api/gemini-custom-fetch-wire'
+    | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
@@ -3658,6 +3670,7 @@ export interface RootRouteChildren {
   ApiForeignClientToolRoute: typeof ApiForeignClientToolRoute
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
+  ApiGeminiEarlyStopRoute: typeof ApiGeminiEarlyStopRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
@@ -4685,6 +4698,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-custom-fetch-wire'
       fullPath: '/api/gemini-custom-fetch-wire'
       preLoaderRoute: typeof ApiGeminiCustomFetchWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-early-stop': {
+      id: '/api/gemini-early-stop'
+      path: '/api/gemini-early-stop'
+      fullPath: '/api/gemini-early-stop'
+      preLoaderRoute: typeof ApiGeminiEarlyStopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gemini-image-ga-models': {
@@ -6007,6 +6027,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignClientToolRoute: ApiForeignClientToolRoute,
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
+  ApiGeminiEarlyStopRoute: ApiGeminiEarlyStopRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
   ApiGeminiInteractionsSystemPromptsWireRoute:
     ApiGeminiInteractionsSystemPromptsWireRoute,
