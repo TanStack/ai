@@ -478,6 +478,41 @@ describe('Anthropic mid-conversation request', () => {
     ])
   })
 
+  it('does not mark deferred tools when the placeholder is first', () => {
+    const body = applyAnthropicPromptCache(
+      {
+        model: 'claude-opus-5-5',
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: 'hi' }],
+        system: [
+          { type: 'text', text: 'system 1' },
+          { type: 'text', text: 'system 2' },
+          { type: 'text', text: 'system 3' },
+        ],
+        tools: [
+          PLACEHOLDER,
+          {
+            name: 'deferred_tool',
+            description: 'added mid-conversation',
+            input_schema: { type: 'object' },
+            defer_loading: true,
+          },
+        ],
+      },
+      { retention: 'short' },
+    )
+
+    expect(
+      body.tools?.some(
+        (tool) => 'cache_control' in tool && tool.cache_control,
+      ),
+    ).toBe(false)
+    expect(body.system?.filter((block) => block.cache_control)).toHaveLength(3)
+    expect(body.messages[0]?.content).toEqual([
+      { type: 'text', text: 'hi', cache_control: SHORT },
+    ])
+  })
+
   it("adds no cache marker in tool mode with promptCache: 'none'", async () => {
     const body = await send('claude-opus-5-5', {
       messages: toolTurn,
