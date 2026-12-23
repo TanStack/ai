@@ -103,46 +103,6 @@ describe('OpenAI per-model chat modelOptions gating', () => {
     })
   })
 
-  describe('gpt-4 — tools + streaming + metadata (NO reasoning, NO structured output)', () => {
-    it('accepts tools + streaming + metadata', () => {
-      chat({
-        threadId: 'thread-1',
-        adapter: openaiText('gpt-4'),
-        messages: [{ role: 'user', content: 'hi' }],
-        modelOptions: {
-          tool_choice: 'auto',
-          max_tool_calls: 2,
-          stream_options: { include_obfuscation: false },
-          metadata: { tier: 'b' },
-        },
-      })
-    })
-
-    it('rejects reasoning option', () => {
-      chat({
-        threadId: 'thread-1',
-        adapter: openaiText('gpt-4'),
-        messages: [{ role: 'user', content: 'hi' }],
-        modelOptions: {
-          // @ts-expect-error - 'reasoning' is not available on gpt-4
-          reasoning: { effort: 'low' },
-        },
-      })
-    })
-
-    it('rejects structured-output `text` option', () => {
-      chat({
-        threadId: 'thread-1',
-        adapter: openaiText('gpt-4'),
-        messages: [{ role: 'user', content: 'hi' }],
-        modelOptions: {
-          // @ts-expect-error - 'text' is not available on gpt-4
-          text: { format: { type: 'text' } },
-        },
-      })
-    })
-  })
-
   describe('gpt-3.5-turbo — tools + streaming + metadata (NO reasoning, NO structured output)', () => {
     it('accepts tools + streaming options', () => {
       chat({
@@ -422,6 +382,19 @@ describe('OpenAI per-model chat modelOptions gating', () => {
       // @ts-expect-error - 'gpt-unknown-9000' is not a valid OpenAI chat model
       openaiText('gpt-unknown-9000')
     })
+
+    it.each([
+      'gpt-4',
+      'gpt-4-turbo',
+      'gpt-4.1-nano',
+      'o1',
+      'o1-pro',
+      'o3-mini',
+      'o4-mini',
+    ] as const)('rejects retired chat model %s', (model) => {
+      // @ts-expect-error - the model shut down and is no longer exported
+      openaiText(model)
+    })
   })
 })
 
@@ -466,8 +439,8 @@ describe('OpenAI provider options shape assertions', () => {
     })
   })
 
-  describe('gpt-4 — tools + streaming + metadata (no reasoning, no structured output)', () => {
-    type Options = OpenAIChatModelProviderOptionsByName['gpt-4']
+  describe('gpt-3.5-turbo — tools + streaming + metadata (no reasoning, no structured output)', () => {
+    type Options = OpenAIChatModelProviderOptionsByName['gpt-3.5-turbo']
 
     it('has tool_choice', () => {
       expectTypeOf<Options>().toHaveProperty('tool_choice')

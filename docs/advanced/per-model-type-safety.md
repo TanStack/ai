@@ -53,9 +53,9 @@ Now pick a model without structured outputs. The same option is a type error:
 import { chat } from '@tanstack/ai'
 import { openaiText } from '@tanstack/ai-openai'
 
-// gpt-4-turbo does not support structured outputs, so `text` is rejected.
+// gpt-audio does not support structured outputs, so `text` is rejected.
 const stream = chat({
-  adapter: openaiText('gpt-4-turbo'),
+  adapter: openaiText('gpt-audio'),
   messages: [{ role: 'user', content: 'Give me a short answer.' }],
   threadId: 'thread-1',
   modelOptions: {

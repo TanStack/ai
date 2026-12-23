@@ -117,7 +117,7 @@ export function createImageAdapter(
         defaultHeaders: headers,
       }),
     openai: () =>
-      createOpenaiImage('gpt-image-1', DUMMY_KEY, {
+      createOpenaiImage('gpt-image-2', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
         defaultHeaders: headers,
       }),

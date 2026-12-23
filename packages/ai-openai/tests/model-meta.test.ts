@@ -1,4 +1,5 @@
-import { describe, it, expectTypeOf } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { OPENAI_CHAT_MODELS, OPENAI_IMAGE_MODELS } from '../src/model-meta'
 import type {
   OpenAIChatModelProviderOptionsByName,
   OpenAIModelInputModalitiesByName,
@@ -213,16 +214,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<Options>().toExtend<BaseOptions>()
     })
 
-    it('gpt-4.1-nano should have structured output and tools but NOT reasoning', () => {
-      type Options = OpenAIChatModelProviderOptionsByName['gpt-4.1-nano']
-
-      expectTypeOf<Options>().not.toHaveProperty('reasoning')
-      expectTypeOf<Options>().toExtend<OpenAIStructuredOutputOptions>()
-      expectTypeOf<Options>().toExtend<OpenAIToolsOptions>()
-      expectTypeOf<Options>().toExtend<OpenAIStreamingOptions>()
-      expectTypeOf<Options>().toExtend<BaseOptions>()
-    })
-
     it('gpt-4o should have structured output and tools but NOT reasoning', () => {
       type Options = OpenAIChatModelProviderOptionsByName['gpt-4o']
 
@@ -274,26 +265,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<Options>().toExtend<BaseOptions>()
     })
 
-    it('o3-mini should have reasoning but NOT structured output or tools', () => {
-      type Options = OpenAIChatModelProviderOptionsByName['o3-mini']
-
-      expectTypeOf<Options>().not.toHaveProperty('reasoning')
-      expectTypeOf<Options>().not.toExtend<OpenAIStructuredOutputOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIToolsOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIStreamingOptions>()
-      expectTypeOf<Options>().toExtend<BaseOptions>()
-    })
-
-    it('o4-mini should have reasoning but NOT structured output or tools', () => {
-      type Options = OpenAIChatModelProviderOptionsByName['o4-mini']
-
-      expectTypeOf<Options>().not.toHaveProperty('reasoning')
-      expectTypeOf<Options>().not.toExtend<OpenAIStructuredOutputOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIToolsOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIStreamingOptions>()
-      expectTypeOf<Options>().toExtend<BaseOptions>()
-    })
-
     it('o3-deep-research should have reasoning but NOT structured output or tools', () => {
       type Options = OpenAIChatModelProviderOptionsByName['o3-deep-research']
 
@@ -314,49 +285,9 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<Options>().not.toExtend<OpenAIStreamingOptions>()
       expectTypeOf<Options>().toExtend<BaseOptions>()
     })
-
-    it('o1 should have reasoning but NOT structured output or tools', () => {
-      type Options = OpenAIChatModelProviderOptionsByName['o1']
-
-      expectTypeOf<Options>().not.toHaveProperty('reasoning')
-      expectTypeOf<Options>().not.toExtend<OpenAIStructuredOutputOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIToolsOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIStreamingOptions>()
-      expectTypeOf<Options>().toExtend<BaseOptions>()
-    })
-
-    it('o1-pro should have reasoning but NOT structured output or tools', () => {
-      type Options = OpenAIChatModelProviderOptionsByName['o1-pro']
-
-      expectTypeOf<Options>().not.toHaveProperty('reasoning')
-      expectTypeOf<Options>().not.toExtend<OpenAIStructuredOutputOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIToolsOptions>()
-      expectTypeOf<Options>().not.toExtend<OpenAIStreamingOptions>()
-      expectTypeOf<Options>().toExtend<BaseOptions>()
-    })
   })
 
   describe('Models WITH tools but WITHOUT structured output or reasoning (Legacy Models)', () => {
-    it('gpt-4 should have tools and streaming but NOT reasoning or structured output', () => {
-      type Options = OpenAIChatModelProviderOptionsByName['gpt-4']
-
-      expectTypeOf<Options>().not.toHaveProperty('reasoning')
-      expectTypeOf<Options>().not.toExtend<OpenAIStructuredOutputOptions>()
-      expectTypeOf<Options>().toExtend<OpenAIToolsOptions>()
-      expectTypeOf<Options>().toExtend<OpenAIStreamingOptions>()
-      expectTypeOf<Options>().toExtend<BaseOptions>()
-    })
-
-    it('gpt-4-turbo should have tools and streaming but NOT reasoning or structured output', () => {
-      type Options = OpenAIChatModelProviderOptionsByName['gpt-4-turbo']
-
-      expectTypeOf<Options>().not.toHaveProperty('reasoning')
-      expectTypeOf<Options>().not.toExtend<OpenAIStructuredOutputOptions>()
-      expectTypeOf<Options>().toExtend<OpenAIToolsOptions>()
-      expectTypeOf<Options>().toExtend<OpenAIStreamingOptions>()
-      expectTypeOf<Options>().toExtend<BaseOptions>()
-    })
-
     it('gpt-3.5-turbo should have tools and streaming but NOT reasoning or structured output', () => {
       type Options = OpenAIChatModelProviderOptionsByName['gpt-3.5-turbo']
 
@@ -462,23 +393,16 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<'gpt-5-codex'>().toExtend<Keys>()
       expectTypeOf<'gpt-4.1'>().toExtend<Keys>()
       expectTypeOf<'gpt-4.1-mini'>().toExtend<Keys>()
-      expectTypeOf<'gpt-4.1-nano'>().toExtend<Keys>()
       expectTypeOf<'gpt-4o'>().toExtend<Keys>()
       expectTypeOf<'gpt-4o-mini'>().toExtend<Keys>()
 
       // Reasoning-only models
       expectTypeOf<'o3'>().toExtend<Keys>()
       expectTypeOf<'o3-pro'>().toExtend<Keys>()
-      expectTypeOf<'o3-mini'>().toExtend<Keys>()
-      expectTypeOf<'o4-mini'>().toExtend<Keys>()
       expectTypeOf<'o3-deep-research'>().toExtend<Keys>()
       expectTypeOf<'o4-mini-deep-research'>().toExtend<Keys>()
-      expectTypeOf<'o1'>().toExtend<Keys>()
-      expectTypeOf<'o1-pro'>().toExtend<Keys>()
 
       // Legacy models
-      expectTypeOf<'gpt-4'>().toExtend<Keys>()
-      expectTypeOf<'gpt-4-turbo'>().toExtend<Keys>()
       expectTypeOf<'gpt-3.5-turbo'>().toExtend<Keys>()
 
       // Basic models
@@ -516,12 +440,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<OpenAIChatModelProviderOptionsByName['o3']>().toHaveProperty(
         'metadata',
       )
-      expectTypeOf<OpenAIChatModelProviderOptionsByName['o1']>().toHaveProperty(
-        'metadata',
-      )
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['gpt-4']
-      >().toHaveProperty('metadata')
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['gpt-3.5-turbo']
       >().toHaveProperty('metadata')
@@ -546,12 +464,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<OpenAIChatModelProviderOptionsByName['o3']>().toHaveProperty(
         'store',
       )
-      expectTypeOf<OpenAIChatModelProviderOptionsByName['o1']>().toHaveProperty(
-        'store',
-      )
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['gpt-4']
-      >().toHaveProperty('store')
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['gpt-3.5-turbo']
       >().toHaveProperty('store')
@@ -576,12 +488,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<OpenAIChatModelProviderOptionsByName['o3']>().toHaveProperty(
         'service_tier',
       )
-      expectTypeOf<OpenAIChatModelProviderOptionsByName['o1']>().toHaveProperty(
-        'service_tier',
-      )
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['gpt-4']
-      >().toHaveProperty('service_tier')
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['gpt-3.5-turbo']
       >().toHaveProperty('service_tier')
@@ -605,9 +511,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       >().toHaveProperty('tool_choice')
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['gpt-4o']
-      >().toHaveProperty('tool_choice')
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['gpt-4']
       >().toHaveProperty('tool_choice')
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['gpt-3.5-turbo']
@@ -653,9 +556,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       >().toHaveProperty('stream_options')
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['gpt-4o']
-      >().toHaveProperty('stream_options')
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['gpt-4']
       >().toHaveProperty('stream_options')
     })
   })
@@ -715,18 +615,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['o3-pro']
       >().toExtend<ReasoningOnlyOptions>()
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['o3-mini']
-      >().toExtend<ReasoningOnlyOptions>()
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['o4-mini']
-      >().toExtend<ReasoningOnlyOptions>()
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['o1']
-      >().toExtend<ReasoningOnlyOptions>()
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['o1-pro']
-      >().toExtend<ReasoningOnlyOptions>()
 
       // Verify these do NOT extend structured output or tools options
       expectTypeOf<
@@ -735,9 +623,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['o3']
       >().not.toExtend<OpenAIToolsOptions>()
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['o1']
-      >().not.toExtend<OpenAIStructuredOutputOptions>()
     })
 
     it('all models should extend base options', () => {
@@ -758,12 +643,6 @@ describe('OpenAI Chat Model Provider Options Type Assertions', () => {
       >().toExtend<BaseOptions>()
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['o3']
-      >().toExtend<BaseOptions>()
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['o1']
-      >().toExtend<BaseOptions>()
-      expectTypeOf<
-        OpenAIChatModelProviderOptionsByName['gpt-4']
       >().toExtend<BaseOptions>()
       expectTypeOf<
         OpenAIChatModelProviderOptionsByName['gpt-3.5-turbo']
@@ -977,26 +856,6 @@ describe('OpenAI Model Input Modality Type Assertions', () => {
     })
   })
 
-  describe('gpt-4.1-nano (text + image + document)', () => {
-    type Modalities = OpenAIModelInputModalitiesByName['gpt-4.1-nano']
-    type Message = ConstrainedModelMessage<MakeInputModalitiesTypes<Modalities>>
-
-    it('should allow TextPart, ImagePart, and DocumentPart', () => {
-      expectTypeOf<MessageWithContent<OpenAITextPart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIImagePart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIDocumentPart>>().toExtend<Message>()
-    })
-
-    it('should NOT allow AudioPart or VideoPart', () => {
-      expectTypeOf<
-        MessageWithContent<OpenAIAudioPart>
-      >().not.toExtend<Message>()
-      expectTypeOf<
-        MessageWithContent<OpenAIVideoPart>
-      >().not.toExtend<Message>()
-    })
-  })
-
   describe('o3 (text + image + document)', () => {
     type Modalities = OpenAIModelInputModalitiesByName['o3']
     type Message = ConstrainedModelMessage<MakeInputModalitiesTypes<Modalities>>
@@ -1081,66 +940,6 @@ describe('OpenAI Model Input Modality Type Assertions', () => {
     })
   })
 
-  describe('o4-mini (text + image + document)', () => {
-    type Modalities = OpenAIModelInputModalitiesByName['o4-mini']
-    type Message = ConstrainedModelMessage<MakeInputModalitiesTypes<Modalities>>
-
-    it('should allow TextPart, ImagePart, and DocumentPart', () => {
-      expectTypeOf<MessageWithContent<OpenAITextPart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIImagePart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIDocumentPart>>().toExtend<Message>()
-    })
-
-    it('should NOT allow AudioPart or VideoPart', () => {
-      expectTypeOf<
-        MessageWithContent<OpenAIAudioPart>
-      >().not.toExtend<Message>()
-      expectTypeOf<
-        MessageWithContent<OpenAIVideoPart>
-      >().not.toExtend<Message>()
-    })
-  })
-
-  describe('o1 (text + image + document)', () => {
-    type Modalities = OpenAIModelInputModalitiesByName['o1']
-    type Message = ConstrainedModelMessage<MakeInputModalitiesTypes<Modalities>>
-
-    it('should allow TextPart, ImagePart, and DocumentPart', () => {
-      expectTypeOf<MessageWithContent<OpenAITextPart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIImagePart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIDocumentPart>>().toExtend<Message>()
-    })
-
-    it('should NOT allow AudioPart or VideoPart', () => {
-      expectTypeOf<
-        MessageWithContent<OpenAIAudioPart>
-      >().not.toExtend<Message>()
-      expectTypeOf<
-        MessageWithContent<OpenAIVideoPart>
-      >().not.toExtend<Message>()
-    })
-  })
-
-  describe('o1-pro (text + image + document)', () => {
-    type Modalities = OpenAIModelInputModalitiesByName['o1-pro']
-    type Message = ConstrainedModelMessage<MakeInputModalitiesTypes<Modalities>>
-
-    it('should allow TextPart, ImagePart, and DocumentPart', () => {
-      expectTypeOf<MessageWithContent<OpenAITextPart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIImagePart>>().toExtend<Message>()
-      expectTypeOf<MessageWithContent<OpenAIDocumentPart>>().toExtend<Message>()
-    })
-
-    it('should NOT allow AudioPart or VideoPart', () => {
-      expectTypeOf<
-        MessageWithContent<OpenAIAudioPart>
-      >().not.toExtend<Message>()
-      expectTypeOf<
-        MessageWithContent<OpenAIVideoPart>
-      >().not.toExtend<Message>()
-    })
-  })
-
   // ===== Models with text + audio input =====
 
   describe('gpt-audio (text + audio)', () => {
@@ -1189,8 +988,8 @@ describe('OpenAI Model Input Modality Type Assertions', () => {
 
   // ===== Models with text only input =====
 
-  describe('o3-mini (text only)', () => {
-    type Modalities = OpenAIModelInputModalitiesByName['o3-mini']
+  describe('gpt-3.5-turbo (text only)', () => {
+    type Modalities = OpenAIModelInputModalitiesByName['gpt-3.5-turbo']
     type Message = ConstrainedModelMessage<MakeInputModalitiesTypes<Modalities>>
 
     it('should allow TextPart', () => {
@@ -1229,14 +1028,16 @@ describe('OpenAI Model Input Modality Type Assertions', () => {
     })
 
     it('text-only models should allow string content', () => {
-      type O3MiniMessage = ConstrainedModelMessage<
-        MakeInputModalitiesTypes<OpenAIModelInputModalitiesByName['o3-mini']>
+      type GPT35Message = ConstrainedModelMessage<
+        MakeInputModalitiesTypes<
+          OpenAIModelInputModalitiesByName['gpt-3.5-turbo']
+        >
       >
 
       expectTypeOf<{
         role: 'user'
         content: string
-      }>().toExtend<O3MiniMessage>()
+      }>().toExtend<GPT35Message>()
     })
 
     it('text+audio models should allow string content', () => {
@@ -1254,8 +1055,10 @@ describe('OpenAI Model Input Modality Type Assertions', () => {
       type GPT51Message = ConstrainedModelMessage<
         MakeInputModalitiesTypes<OpenAIModelInputModalitiesByName['gpt-5.1']>
       >
-      type O3MiniMessage = ConstrainedModelMessage<
-        MakeInputModalitiesTypes<OpenAIModelInputModalitiesByName['o3-mini']>
+      type GPT35Message = ConstrainedModelMessage<
+        MakeInputModalitiesTypes<
+          OpenAIModelInputModalitiesByName['gpt-3.5-turbo']
+        >
       >
       type GPTAudioMessage = ConstrainedModelMessage<
         MakeInputModalitiesTypes<OpenAIModelInputModalitiesByName['gpt-audio']>
@@ -1268,7 +1071,7 @@ describe('OpenAI Model Input Modality Type Assertions', () => {
       expectTypeOf<{
         role: 'assistant'
         content: null
-      }>().toExtend<O3MiniMessage>()
+      }>().toExtend<GPT35Message>()
       expectTypeOf<{
         role: 'assistant'
         content: null
@@ -1305,5 +1108,27 @@ describe('OpenAI Model Input Modality Type Assertions', () => {
         MessageWithContent<OpenAITextPart | OpenAIImagePart>
       >().toExtend<GPT51Message>()
     })
+  })
+})
+
+describe('Retired model ids', () => {
+  it('does not export models that OpenAI has shut down', () => {
+    const chatModels: ReadonlyArray<string> = OPENAI_CHAT_MODELS
+    const imageModels: ReadonlyArray<string> = OPENAI_IMAGE_MODELS
+
+    for (const model of [
+      'gpt-4',
+      'gpt-4-turbo',
+      'gpt-4.1-nano',
+      'o1',
+      'o1-pro',
+      'o3-mini',
+      'o4-mini',
+    ]) {
+      expect(chatModels).not.toContain(model)
+    }
+    for (const model of ['gpt-image-1', 'gpt-image-1-mini']) {
+      expect(imageModels).not.toContain(model)
+    }
   })
 })

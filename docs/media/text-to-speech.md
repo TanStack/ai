@@ -372,6 +372,8 @@ OpenAI models:
 | `tts-1-hd` | High | Slower | Production audio |
 | `gpt-4o-mini-tts` | Highest | Changes | Voice style control |
 
+These three models shut down on January 6, 2027. OpenAI's replacement, `gpt-realtime-2.1-mini`, cannot run on `/v1/audio/speech`. To use it, switch to the Realtime API through `openaiRealtime()` and `openaiRealtimeToken()`. See [Realtime Voice Chat](./realtime-chat).
+
 `voice`, `format`, and `speed` are top-level options of `generateSpeech()`. They are not `modelOptions` keys. `speed` goes from 0.25 to 4.0.
 
 `modelOptions.instructions` sets the speaking style. Only `gpt-4o-mini-tts` accepts it. On `tts-1` and `tts-1-hd`, the call throws.

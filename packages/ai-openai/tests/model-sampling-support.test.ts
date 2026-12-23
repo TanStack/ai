@@ -8,11 +8,7 @@ import {
 describe('openAIModelRejectsSamplingParams', () => {
   it('flags o-series and GPT-5 reasoning models', () => {
     for (const model of [
-      'o1',
-      'o1-pro',
       'o3',
-      'o3-mini',
-      'o4-mini',
       'gpt-5',
       'gpt-5-mini',
       'gpt-5-pro',
