@@ -627,6 +627,9 @@ export class InterruptManager<
       interrupts: cloneAndDeepFreezeJson(hydration.interrupts),
     }
     const firstPartyIndexes = this.countFirstPartyIndexes(hydration.interrupts)
+    for (const item of this.items) {
+      item.validationGeneration++
+    }
     this.items = hydration.interrupts.map((interrupt) =>
       this.hydrateInterrupt(interrupt, hydration, firstPartyIndexes),
     )
@@ -683,6 +686,9 @@ export class InterruptManager<
   }): void {
     this.activeSubmissionOperation = undefined
     this.hydration = undefined
+    for (const item of this.items) {
+      item.validationGeneration++
+    }
     this.items = []
     if (options?.preserveRootErrors !== true) {
       this.rootErrors = Object.freeze([])
