@@ -288,7 +288,11 @@ The next `sendMessage` does not send activity rows as model input.
 
 If a network error prevents delivery of a client tool result, call `retryInterrupts()`. If the server still reports the same pending batch, the same chat client sends the original result without another tool call.
 
-After a page reload, the client can run a pending tool again. If the tool changes data, use the tool call ID to prevent duplicate changes. Client tool executions stay hidden from `interrupts`.
+After a page reload, the client can run a pending tool again. Client tool executions stay hidden from `interrupts`.
+
+With `persistence: true`, two tabs or devices can restore the same pending call. If both register the `.client()` function and neither has a saved result, each can run the tool and submit a result. The server can reject one submission with a `conflict` error. This does not undo changes the tool made in either tab.
+
+If the tool writes to a shared database, use `ctx.threadId` and `ctx.toolCallId` together as an idempotency key. For example, a unique constraint on that pair lets the database accept only one comment per tool call.
 
 Use `onInterruptStateChange` to tell restored interrupt state from live updates. This example requests cancellation for each restored batch.
 

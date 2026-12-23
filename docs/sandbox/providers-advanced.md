@@ -279,14 +279,14 @@ const boxd = boxdSandbox({
 
 - **Isolation:** a managed [boxd](https://boxd.sh) KVM microVM that you do not run. Every machine is created `isolated`: no `boxd` CLI in the VM, no metadata endpoint, no org integrations, and no peers on the org network.
 - **Image:** Ubuntu 24.04 with Node 24, Python 3, git, Docker, and the Claude Code and Codex CLIs.
-- **Auth and env:** needs `BOXD_API_KEY` (or `apiKey`) and the org of that key (`org` or `BOXD_ORG`). Set `baseUrl` or `BOXD_BASE_URL` for another endpoint. Harness credentials are workspace secrets and travel as env for each command. The API key never goes into the machine.
+- **Auth and env:** needs `BOXD_API_KEY` (or `apiKey`) and the org of that key (`org` or `BOXD_ORG`). Set `baseUrl` or `BOXD_BASE_URL` for another endpoint. The SDK reads `BOXD_REGION` to pick the region. Keep it the same for as long as a machine lives. A `BOXD_REGION` that names no region throws. Harness credentials are workspace secrets and travel as env for each command. The API key never goes into the machine.
 - **Size:** set `vcpu` to `1`, `2`, or `4`. boxd sets memory from it: 4, 8, or 16 GiB. The default is the default size of the org. Every machine has a 100 GB disk.
 - **Working directory:** `/workspace` maps to `/home/boxd/workspace`. Set `workdir` to change it.
 - **Cancel:** if you abort create or snapshot restore during startup, the provider tries to delete the new machine after the current SDK call ends.
 - **Processes:** `spawn()` opens a streaming exec with separate stdout and stderr and a writable stdin. `kill()` signals the process group inside the machine and makes sure that it is gone. So `killableProcesses` is measured.
 - **Snapshot and resume:** `snapshot()` saves memory and disk into a boxd snapshot named `<machine>-<label>`. It waits until the snapshot can be restored (about 25 s for an 8 GiB machine). `restoreSnapshot()` boots a new machine from it in about 1 s, and the saved processes are still running. Resume by id connects to the same machine across stop (2 to 3 s to start), suspend (about 140 ms), and hibernate.
 - **Fork:** `fork()` is a live boxd fork of disk, memory, and running processes. It is ready in less than a second.
-- **Ports:** every machine has one public HTTPS URL, `https://<name>.boxd.sh`. `ports.connect(port)` points that URL at `port` and returns it. The URL is public: anyone who has it can reach the port.
+- **Ports:** every machine has one public HTTPS URL, `https://<name>.boxd.sh`. `ports.connect(port)` points that URL at `port` and returns it. If boxd bot protection on the machine is `on`, which checks every request in a browser, `connect()` sets it to `sleep_only`, so your server can call the URL while the machine runs. `off` and `sleep_only` stay as they are. A request that would wake a sleeping machine still needs a browser, so resume the sandbox before you call the URL. The setting stays on the machine, and a snapshot taken after it keeps it. The URL is public: anyone who has it, crawlers too, can reach the port while the machine runs.
 - **Golden image:** pass `fromSnapshot` to boot every new sandbox from a snapshot that you made after `setup`. The snapshot then sets the size.
 - **Bridge:** a remote VM, so bridged tools need the tunnel in local dev. See [Tools](./tools).
 

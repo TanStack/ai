@@ -1,5 +1,13 @@
 # @tanstack/openai-base
 
+## 1.5.0
+
+### Minor Changes
+
+- [#2567](https://github.com/TanStack/ai/pull/2567) [`990cd94`](https://github.com/TanStack/ai/commit/990cd947996579127117f027d4e0e8c4dbb3873c) - Structured output schemas with a discriminated union (`z.discriminatedUnion()`) now stay strict, like tool inputs. The union is sent as `anyOf`, and strict-mode nulls are undone per variant before validation. Before, these schemas went out with `oneOf`, which OpenAI's strict mode rejects, so the request failed.
+
+  A record inside a discriminated union variant now stays strict too, for tool inputs and structured output. It is restored with the matching variant's map. Before, such a tool input fell back to `strict: false`.
+
 ## 1.4.0
 
 ### Minor Changes

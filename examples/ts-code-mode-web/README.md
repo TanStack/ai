@@ -7,7 +7,7 @@ TanStack AI Code Mode web example using React and TanStack Start.
 ### Prerequisites
 
 - Node.js: the Node 24 version in the repo `.nvmrc` (Node 26 also works)
-- pnpm@11.9.0
+- pnpm@11.29.1
 
 ### Installation
 

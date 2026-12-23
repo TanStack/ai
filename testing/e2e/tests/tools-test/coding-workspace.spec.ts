@@ -142,4 +142,19 @@ test.describe('Coding tools workspace', () => {
       'Read notes.txt on pod-a again.',
     ])
   })
+
+  test('relative paths start in the cwd option, and the cwd setting of the thread wins', async ({
+    request,
+  }) => {
+    await mkdir(file('packages/app'), { recursive: true })
+    await mkdir(file('packages/lib'))
+    await writeFile(file('README.md'), 'root\n')
+    await writeFile(file('packages/app/README.md'), 'app\n')
+    await writeFile(file('packages/lib/README.md'), 'lib\n')
+
+    const result = await run(request, 'default-cwd')
+
+    expect(result.option).toEqual({ results: ['1\tapp'] })
+    expect(result.setting).toEqual({ results: ['1\tlib'] })
+  })
 })
