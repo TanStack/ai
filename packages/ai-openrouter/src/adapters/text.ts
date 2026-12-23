@@ -380,6 +380,13 @@ export class OpenRouterTextAdapter<
       const fail = (message: string) =>
         Object.assign(new Error(message), usage && { usage })
 
+      if (choice?.message.refusal) {
+        throw Object.assign(
+          fail(`Model refused to respond: ${choice.message.refusal}`),
+          { code: 'refusal' },
+        )
+      }
+
       // A response cut off at the output cap is a truncated JSON document —
       // or, for reasoning models, no content at all once the budget went to
       // reasoning. Report it as truncation before the empty-content and
@@ -489,6 +496,7 @@ export class OpenRouterTextAdapter<
     }
 
     let accumulatedContent = ''
+    let refusal = ''
     let accumulatedReasoning = ''
     let hasEmittedTextMessageStart = false
     let reasoningMessageId: string | undefined
@@ -627,6 +635,8 @@ export class OpenRouterTextAdapter<
         if (!choice) continue
         if (choice.finishReason) finishReason = choice.finishReason
 
+        if (choice.delta.refusal) refusal += choice.delta.refusal
+
         const deltaContent = choice.delta.content
         if (deltaContent) {
           yield* closeReasoningLifecycle()
@@ -664,6 +674,21 @@ export class OpenRouterTextAdapter<
           model: lastModel || chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (refusal) {
+        const message = `Model refused: ${refusal}`
+        yield {
+          type: EventType.RUN_ERROR,
+          ...(lastUsage && { usage: lastUsage }),
+          runId: aguiState.runId,
+          model: lastModel || chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: 'refusal',
+          error: { message, code: 'refusal' },
+        }
+        return
       }
 
       // Same truncation check as `structuredOutput()`: report the token limit
@@ -887,6 +912,7 @@ export class OpenRouterTextAdapter<
       return usage && { ...usage, ...extractUsageCost(lastUsage) }
     }
     let pendingFinishReason: ChatStreamChoice['finishReason'] | undefined
+    let refusal = ''
     // Set from the last chunk only. A usage-only tail completes the body.
     // An early EOF has no finish reason and no usage-only tail.
     let endsWithUsageOnlyChunk = false
@@ -1021,6 +1047,7 @@ export class OpenRouterTextAdapter<
         if (!choice) continue
 
         const delta = choice.delta
+        if (delta.refusal) refusal += delta.refusal
         const deltaContent = delta.content
         const deltaToolCalls = delta.toolCalls
 
@@ -1298,6 +1325,22 @@ export class OpenRouterTextAdapter<
             timestamp: Date.now(),
           }
           reasoningMessageId = undefined
+        }
+
+        // A refusal is not an answer: report it instead of an empty stop.
+        if (refusal) {
+          const usage = runUsage()
+          yield {
+            type: EventType.RUN_ERROR,
+            ...(usage && { usage }),
+            runId: aguiState.runId,
+            model: lastModel || options.model,
+            timestamp: Date.now(),
+            message: refusal,
+            code: 'refusal',
+            error: { message: refusal, code: 'refusal' },
+          }
+          return
         }
 
         if (!pendingFinishReason && !endsWithUsageOnlyChunk) {

@@ -3697,3 +3697,82 @@ describe('OpenRouter stream termination', () => {
     )
   })
 })
+
+describe('OpenRouter refusals', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const refusalChunks = [
+    {
+      id: 'chatcmpl-refusal',
+      model: 'openai/gpt-4o-mini',
+      choices: [{ delta: { refusal: "I can't " }, finishReason: null }],
+    },
+    {
+      id: 'chatcmpl-refusal',
+      model: 'openai/gpt-4o-mini',
+      choices: [
+        { delta: { refusal: 'help with that.' }, finishReason: 'stop' },
+      ],
+    },
+  ]
+  const chatOptions = {
+    threadId: 'thread-1',
+    model: 'openai/gpt-4o-mini',
+    messages: [{ role: 'user' as const, content: 'Hello' }],
+    logger: testLogger,
+  }
+  const outputSchema = {
+    type: 'object',
+    properties: { title: { type: 'string' } },
+    required: ['title'],
+  }
+
+  it('reports a chat stream refusal as RUN_ERROR', async () => {
+    setupMockSdkClient(refusalChunks)
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createAdapter().chatStream(chatOptions)) {
+      chunks.push(chunk)
+    }
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: "I can't help with that.",
+      code: 'refusal',
+    })
+    expect(chunks.map((chunk) => chunk.type)).not.toContain('RUN_FINISHED')
+  })
+
+  it('reports a structured output stream refusal as RUN_ERROR', async () => {
+    setupMockSdkClient(refusalChunks)
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createAdapter().structuredOutputStream({
+      chatOptions,
+      outputSchema,
+    })) {
+      chunks.push(chunk)
+    }
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: "Model refused: I can't help with that.",
+      code: 'refusal',
+    })
+  })
+
+  it('rejects a non-streaming structured output refusal', async () => {
+    setupMockSdkClient([], {
+      choices: [
+        {
+          message: { content: null, refusal: 'No.' },
+          finishReason: 'stop',
+        },
+      ],
+    })
+    await expect(
+      createAdapter().structuredOutput({ chatOptions, outputSchema }),
+    ).rejects.toMatchObject({
+      message: 'Model refused to respond: No.',
+      code: 'refusal',
+    })
+  })
+})
