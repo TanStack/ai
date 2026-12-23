@@ -1360,7 +1360,7 @@
           "label": "Store settings per thread",
           "to": "harness/thread-settings",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Compact a long session",
@@ -1402,7 +1402,7 @@
           "label": "Give your agent coding tools",
           "to": "harness/coding-tools",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Sandbox and extend the coding tools",
@@ -1670,7 +1670,7 @@
           "label": "Providers (Advanced)",
           "to": "sandbox/providers-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "The Run Journal",
