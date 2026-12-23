@@ -126,6 +126,63 @@ describe('convertSchemaToJsonSchema', () => {
     expect(result?.required).toContain('unit')
   })
 
+  it('gives an optional union a null branch for structured output', () => {
+    const schema = z.object({
+      value: z.union([z.string(), z.number()]).optional(),
+      nullish: z.union([z.string(), z.number()]).nullish(),
+      nullableBranch: z.union([z.string(), z.number().nullable()]).optional(),
+    })
+    const result = convertSchemaToJsonSchema(schema, {
+      forStructuredOutput: true,
+    })
+
+    expect(result?.properties?.['value']).toEqual({
+      anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }],
+    })
+    // A union that already allows null gets no second null branch.
+    expect(
+      result?.properties?.['nullish']?.anyOf?.filter(
+        (variant) => variant.type === 'null',
+      ),
+    ).toHaveLength(1)
+    // A null already allowed inside a branch is a real value: no null branch.
+    expect(result?.properties?.['nullableBranch']?.anyOf).toHaveLength(2)
+    expect(result?.required).toEqual(['value', 'nullish', 'nullableBranch'])
+  })
+
+  it('adds null to the type of an optional field that also has anyOf', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: {
+          code: {
+            type: 'string',
+            anyOf: [{ minLength: 3 }, { pattern: '^x' }],
+          },
+        },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['code']).toEqual({
+      type: ['string', 'null'],
+      anyOf: [{ minLength: 3 }, { pattern: '^x' }],
+    })
+  })
+
+  it('lets an optional literal be null for structured output', () => {
+    const schema = z.object({ confirmed: z.literal('yes').optional() })
+    const result = convertSchemaToJsonSchema(schema, {
+      forStructuredOutput: true,
+    })
+
+    // A `const` alone would let strict decoding send only "yes".
+    expect(result?.properties?.['confirmed']).toEqual({
+      type: ['string', 'null'],
+      enum: ['yes', null],
+    })
+  })
+
   it('should handle descriptions', () => {
     const schema = z.object({
       location: z.string().describe('City name'),

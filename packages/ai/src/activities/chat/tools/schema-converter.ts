@@ -117,6 +117,41 @@ function unwrapAllOfRef(schema: JSONSchema): JSONSchema {
   return { ...rest, ...allOf[0] }
 }
 
+/** True when `schema` accepts null: by type, enum, const, a branch or a `$ref`. */
+function allowsNull(schema: JSONSchema, defs: DefinitionMaps): boolean {
+  return (
+    [schema.type].flat().includes('null') ||
+    !!schema.enum?.includes(null) ||
+    schema.const === null ||
+    !!schema.anyOf?.some((variant) => allowsNull(variant, defs)) ||
+    (typeof schema.$ref === 'string' && !!defs[schema.$ref]?.nullable)
+  )
+}
+
+/**
+ * `schema` that also accepts null, or undefined when it already does or has no
+ * type or `anyOf` to add null to. An enum or const lists null too.
+ */
+function withNullValue(
+  schema: JSONSchema,
+  defs: DefinitionMaps,
+): JSONSchema | undefined {
+  if (allowsNull(schema, defs)) return undefined
+  if (schema.type) {
+    const { const: constValue, ...rest } = schema
+    return {
+      ...rest,
+      ...('const' in schema ? { enum: [constValue, null] } : {}),
+      ...(Array.isArray(schema.enum) ? { enum: [...schema.enum, null] } : {}),
+      type: [...[schema.type].flat(), 'null'],
+    }
+  }
+  if (schema.anyOf) {
+    return { ...schema, anyOf: [...schema.anyOf, { type: 'null' }] }
+  }
+  return undefined
+}
+
 function coerceArrayItems(
   items: JSONSchema | Array<JSONSchema>,
   defs: DefinitionMaps,
@@ -249,28 +284,11 @@ function makeStructuredOutputCompatible(
         }
         childMap = defs[prop.$ref]?.map
       } else if (wasOptional) {
-        // Make optional fields nullable by adding null to the type. Mark
-        // `widenedHere` only where we actually add `null`; a field already
-        // typed nullable (`.nullish()`) is left as-is and keeps its null.
-        // An enum must list null too: Anthropic refuses an enum that leaves
-        // out a type it declares.
-        const nullEnum =
-          Array.isArray(prop.enum) && !prop.enum.includes(null)
-            ? { enum: [...prop.enum, null] }
-            : {}
-        if (prop.type && !Array.isArray(prop.type)) {
-          properties[propName] = {
-            ...prop,
-            ...nullEnum,
-            type: [prop.type, 'null'],
-          }
-          widenedHere = true
-        } else if (Array.isArray(prop.type) && !prop.type.includes('null')) {
-          properties[propName] = {
-            ...prop,
-            ...nullEnum,
-            type: [...prop.type, 'null'],
-          }
+        // Give an optional field a null value, so the model can leave it out.
+        // A field that already allows null (`.nullish()`) keeps its real null.
+        const nullable = withNullValue(prop, defs)
+        if (nullable) {
+          properties[propName] = nullable
           widenedHere = true
         }
       }

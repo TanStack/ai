@@ -93,6 +93,27 @@ describe('structured output null normalization', () => {
     expect('note' in result).toBe(false)
   })
 
+  it.each([
+    ['union', z.union([z.string(), z.number()]).optional()],
+    ['literal', z.literal('yes').optional()],
+  ])('drops a provider null for an optional %s', async (_, note) => {
+    const { adapter } = createMockAdapter({
+      structuredOutput: async () => ({
+        data: { title: 'Ship it', note: null },
+        rawText: '{"title":"Ship it","note":null}',
+      }),
+    })
+
+    const result = await chat({
+      threadId: 'thread-1',
+      adapter,
+      messages,
+      outputSchema: z.object({ title: z.string(), note }),
+    })
+
+    expect(result).toEqual({ title: 'Ship it' })
+  })
+
   it('keeps a genuine null for a nullable field', async () => {
     const outputSchema = z.object({
       title: z.string(),
