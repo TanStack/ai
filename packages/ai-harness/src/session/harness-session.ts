@@ -13,6 +13,7 @@ import {
 } from '../resume'
 import { HARNESS_EVENTS } from '../types'
 import {
+  AGENT_CONTINUED,
   chainInputOf,
   createMessageId,
   customEvent,
@@ -1355,8 +1356,15 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           this.adoptWaitingRun(input, first, run)
           continue
         }
-        // A run that ended before its settle record landed did not stop.
-        if (!run || run.status === 'running' || run.status === 'interrupted') {
+        // A run that ended before its settle record landed did not stop. A
+        // run marked as continued did not end either: the host stopped
+        // between marking it and starting the run that continues it.
+        if (
+          !run ||
+          run.status === 'running' ||
+          run.status === 'interrupted' ||
+          run.error?.message === AGENT_CONTINUED
+        ) {
           const isResumable = first.input.runAgainAfterCrash === true
           // `limits.maxAttempts` of the run wins over the harness's.
           const runMax =
@@ -1367,10 +1375,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
               await runs.update(input.operationId, {
                 status: 'failed',
                 finishedAt: now,
-                error: {
-                  message:
-                    'The host stopped. The session continued this agent run in a new run.',
-                },
+                error: { message: AGENT_CONTINUED },
               })
             }
             // A stop before the run record leaves the child id in the node.
