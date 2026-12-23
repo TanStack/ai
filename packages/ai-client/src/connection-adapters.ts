@@ -2941,21 +2941,7 @@ export function webSocket(
       if (abortSignal?.aborted) return
       const target = typeof url === 'function' ? url() : url
       const ws = openOnce(runIdQuery(target, runContext.runId), 'run')
-      if (abortSignal) {
-        let onAbort: (() => void) | undefined
-        const aborted = new Promise<void>((resolve) => {
-          onAbort = () => resolve()
-          abortSignal.addEventListener('abort', onAbort, { once: true })
-        })
-        try {
-          await Promise.race([waitOpen(ws), aborted])
-        } finally {
-          if (onAbort) abortSignal.removeEventListener('abort', onAbort)
-        }
-        if (abortSignal.aborted) return
-      } else {
-        await waitOpen(ws)
-      }
+      await waitOpen(ws)
       // Establish (or continue) the run session this socket is driving, so
       // an unterminated drop can auto-resume it. A distinct runId starts a
       // fresh tracker (a new run's offsets are unrelated to the last one's);
@@ -3004,6 +2990,10 @@ export function webSocket(
         },
         { once: true },
       )
+      // Aborted during the handshake: the session above already records the
+      // aborted signal (so a later close stays silent), but the run frame must
+      // not go out. The listener above never fires for an already-aborted signal.
+      if (abortSignal?.aborted) return
       const body = buildRunAgentInputBody(messages, data, runContext, {
         body: options.body,
       })

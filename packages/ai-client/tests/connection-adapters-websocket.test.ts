@@ -779,7 +779,39 @@ describe('webSocket() run/resume socket isolation', () => {
     await pending
     await tick()
 
-    const ws = FakeWebSocket.instances[0]
-    expect(ws?.sent ?? []).toEqual([])
+    expect(FakeWebSocket.instances.length).toBe(1)
+    expect(FakeWebSocket.instances[0]!.sent).toEqual([])
+  })
+
+  it('a socket close after a handshake abort does not fail subscribers', async () => {
+    FakeWebSocket.instances = []
+    const conn = webSocket('wss://x/api/chat', {
+      WebSocketImpl: FakeWebSocket as unknown as typeof WebSocket,
+    })
+    const subAc = new AbortController()
+    const next = conn
+      .subscribe(subAc.signal)
+      [Symbol.asyncIterator]()
+      .next()
+      .then(
+        () => 'settled',
+        () => 'failed',
+      )
+    const ac = new AbortController()
+
+    const pending = conn.send(
+      [{ role: 'user', content: 'hi' } as any],
+      undefined,
+      ac.signal,
+      { threadId: 't', runId: 'run-aborted-then-closed' },
+    )
+    ac.abort()
+    await pending
+    FakeWebSocket.instances[0]!.close()
+
+    expect(await Promise.race([next, tick().then(() => 'pending')])).toBe(
+      'pending',
+    )
+    subAc.abort()
   })
 })
