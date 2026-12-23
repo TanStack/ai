@@ -117,39 +117,65 @@ function unwrapAllOfRef(schema: JSONSchema): JSONSchema {
   return { ...rest, ...allOf[0] }
 }
 
-/** True when `schema` accepts null: by type, enum, const, a branch or a `$ref`. */
+/** True when every keyword of `schema` that limits values lets null through. */
 function allowsNull(schema: JSONSchema, defs: DefinitionMaps): boolean {
+  const branchAllowsNull = (variant: JSONSchema) => allowsNull(variant, defs)
   return (
-    [schema.type].flat().includes('null') ||
-    !!schema.enum?.includes(null) ||
-    schema.const === null ||
-    !!schema.anyOf?.some((variant) => allowsNull(variant, defs)) ||
-    (typeof schema.$ref === 'string' && !!defs[schema.$ref]?.nullable)
+    (schema.type === undefined || [schema.type].flat().includes('null')) &&
+    (schema.enum === undefined || schema.enum.includes(null)) &&
+    (!('const' in schema) || schema.const === null) &&
+    (schema.anyOf === undefined || schema.anyOf.some(branchAllowsNull)) &&
+    (schema.oneOf === undefined || schema.oneOf.some(branchAllowsNull)) &&
+    (schema.allOf === undefined || schema.allOf.every(branchAllowsNull)) &&
+    (typeof schema.$ref !== 'string' || !!defs[schema.$ref]?.nullable)
   )
 }
 
 /**
- * `schema` that also accepts null, or undefined when it already does or has no
- * type or `anyOf` to add null to. An enum or const lists null too.
+ * `schema` that also accepts null, or undefined when it already does or has
+ * nothing to add null to. An enum or const lists null too.
  */
 function withNullValue(
   schema: JSONSchema,
   defs: DefinitionMaps,
 ): JSONSchema | undefined {
   if (allowsNull(schema, defs)) return undefined
+  const { const: constValue, ...rest } = schema
+  const values =
+    'const' in schema
+      ? { enum: [constValue, null] }
+      : Array.isArray(schema.enum)
+        ? { enum: [...schema.enum, null] }
+        : {}
   if (schema.type) {
-    const { const: constValue, ...rest } = schema
     return {
       ...rest,
-      ...('const' in schema ? { enum: [constValue, null] } : {}),
-      ...(Array.isArray(schema.enum) ? { enum: [...schema.enum, null] } : {}),
-      type: [...[schema.type].flat(), 'null'],
+      ...values,
+      type: [...new Set([...[schema.type].flat(), 'null'])],
     }
   }
   if (schema.anyOf) {
     return { ...schema, anyOf: [...schema.anyOf, { type: 'null' }] }
   }
-  return undefined
+  return 'enum' in values ? { ...rest, ...values } : undefined
+}
+
+/** Sets `nullable` on each definition, also through `$ref`s to later ones. */
+function markNullableDefinitions(
+  entries: Array<{ ref: string; def: JSONSchema }>,
+  defs: DefinitionMaps,
+): void {
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const { ref, def } of entries) {
+      const entry = defs[ref]
+      if (entry && !entry.nullable && allowsNull(def, defs)) {
+        entry.nullable = true
+        changed = true
+      }
+    }
+  }
 }
 
 function coerceArrayItems(
@@ -216,15 +242,12 @@ function makeStructuredOutputCompatible(
     Object.entries(result[pool] ?? {}).map(([name, def]) => {
       const properties: Record<string, NullWideningMap> = {}
       const defMap = { properties }
-      defs[`#/${pool}/${name}`] = {
-        map: defMap,
-        nullable:
-          [def.type].flat().includes('null') ||
-          !!def.anyOf?.some((variant) => variant.type === 'null'),
-      }
-      return { pool, name, def, defMap, properties }
+      const ref = `#/${pool}/${name}`
+      defs[ref] = { map: defMap, nullable: false }
+      return { ref, pool, name, def, defMap, properties }
     }),
   )
+  markNullableDefinitions(entries, defs)
   for (const { pool, name, def, defMap, properties } of entries) {
     const nested = makeStructuredOutputCompatible(def, def.required || [], defs)
     // Fill the shared map in place. A widened `$ref` holds a copy of it made

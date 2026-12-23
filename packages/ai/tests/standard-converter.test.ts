@@ -150,6 +150,74 @@ describe('convertSchemaToJsonSchema', () => {
     expect(result?.required).toEqual(['value', 'nullish', 'nullableBranch'])
   })
 
+  it('keeps a real null that an optional field already accepts', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: {
+          anything: { anyOf: [{ type: 'string' }, {}] },
+          choice: { $ref: '#/$defs/Choice' },
+        },
+        $defs: { Choice: { enum: ['a', null] } },
+      },
+      { forStructuredOutput: true },
+    )
+
+    // `{}` and the referenced enum accept null, so no null is added.
+    expect(result?.properties?.['anything']).toEqual({
+      anyOf: [{ type: 'string' }, {}],
+    })
+    expect(result?.properties?.['choice']).toEqual({
+      $ref: '#/$defs/Choice',
+    })
+  })
+
+  it('reads a definition as nullable through a later definition', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: {
+          a: { anyOf: [{ $ref: '#/$defs/A' }, { type: 'boolean' }] },
+        },
+        $defs: {
+          A: { anyOf: [{ $ref: '#/$defs/B' }, { type: 'number' }] },
+          B: { type: ['string', 'null'] },
+        },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['a']?.anyOf).toHaveLength(2)
+  })
+
+  it('lists null once in the type of a nullable field with an enum', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { tag: { type: ['string', 'null'], enum: ['x'] } },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['tag']).toEqual({
+      type: ['string', 'null'],
+      enum: ['x', null],
+    })
+  })
+
+  it('adds null to an optional enum or const without a type', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { size: { enum: ['s', 1] }, mode: { const: 'on' } },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['size']).toEqual({ enum: ['s', 1, null] })
+    expect(result?.properties?.['mode']).toEqual({ enum: ['on', null] })
+  })
+
   it('adds null to the type of an optional field that also has anyOf', () => {
     const result = convertSchemaToJsonSchema(
       {
