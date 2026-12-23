@@ -1769,7 +1769,7 @@
           "label": "Adapters",
           "to": "memory/adapters",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Custom Adapter",
@@ -2218,6 +2218,12 @@
           "to": "community-adapters/upstash",
           "addedAt": "2026-09-29",
           "updatedAt": "2026-12-08"
+        },
+        {
+          "label": "Claude-Mem",
+          "to": "community-adapters/claude-mem",
+          "addedAt": "2026-12-22",
+          "updatedAt": "2026-12-22"
         }
       ]
     },
