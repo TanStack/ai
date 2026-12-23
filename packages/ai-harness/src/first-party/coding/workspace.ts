@@ -91,6 +91,13 @@ type WorkspaceSource =
     }
 
 export type WorkspaceToolsOptions = WorkspaceSource & {
+  /**
+   * The working folder of a thread that has no `cwd` setting, relative to
+   * `root`. Relative paths start there, and `bash` runs there. The `cwd`
+   * setting of `session.updateThreadSettings` wins over it. A folder
+   * outside `root` is refused, like that setting. Default: `root`.
+   */
+  cwd?: string
   bashTimeoutMs?: number
   /**
    * A path outside `root`. `'deny'` (default) refuses it. `'ask'` makes the
@@ -132,8 +139,9 @@ export interface OutsideAccess {
   mode: () => unknown
   /**
    * The working folder of the thread, from `root` (the `cwd` setting of
-   * `session.updateThreadSettings`). Relative paths start there. Read at each call. A
-   * folder outside the workspace is refused.
+   * `session.updateThreadSettings`, or the `cwd` option). Relative paths
+   * start there. Read at each call. A folder outside the workspace is
+   * refused.
    */
   cwd?: () => string | undefined
   /**
@@ -240,6 +248,11 @@ function prefersPatch(model: string) {
 export interface ThreadWorkspaces {
   /** True when each thread has its own workspace (`workspace.bind`). */
   perThread: boolean
+  /**
+   * The working folder of the thread of the session, from the root: its
+   * `cwd` setting, or the `cwd` option. Read at each call.
+   */
+  cwd: () => string | undefined
   /** The workspace of the thread of `run`. It binds the thread first. */
   of: (run: RunContext) => Promise<BoundWorkspace | undefined>
   /** The workspace of the thread `threadId`, when it is bound already. */
@@ -973,6 +986,7 @@ function threadTools(
   }
   const threads: ThreadWorkspaces = {
     perThread: true,
+    cwd: () => session.access?.cwd?.(),
     of: async (run) => {
       await bind(run)
       return opened.get(keyOf(run))
@@ -1084,6 +1098,7 @@ function fixedTools(
   // One workspace for every thread: the other plugins keep their own root.
   const threads: ThreadWorkspaces = {
     perThread: false,
+    cwd: () => session.access?.cwd?.(),
     of: async () => undefined,
     bound: () => undefined,
     ending: async () => undefined,
@@ -1164,8 +1179,9 @@ export function workspaceTools(options: WorkspaceToolsOptions) {
         createWorkspaceTools(options, {
           access: {
             mode: () => ctx.config.get('mode'),
-            // The working folder is the thread's `cwd` setting, read at each call.
-            cwd: () => ctx.session.threadSettings().cwd,
+            // The working folder is the thread's `cwd` setting, read at each
+            // call, or else the `cwd` option.
+            cwd: () => ctx.session.threadSettings().cwd ?? options.cwd,
             // Read at each call, so permissions() can come after this plugin.
             rules: () => {
               const decide = ctx.getOptional(PermissionDecisionCapability)

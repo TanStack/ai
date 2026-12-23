@@ -15,8 +15,10 @@
  * included).
  */
 import { randomUUID } from 'node:crypto'
+import { NotFoundError } from '@boxd-sh/sdk'
 import { createExecBackedGit } from '@tanstack/ai-sandbox'
 import type {
+  BotProtectionMode,
   CreatedProxy,
   CreatedSnapshot,
   ExecParams,
@@ -97,6 +99,12 @@ export interface BoxdClientLike {
     wake: (id: string) => Promise<void>
     resume: (id: string) => Promise<{ resumeUs: number }>
     fork: (id: string, params?: MachineForkParams) => Promise<Machine>
+    /**
+     * Optional so a client written against an older shape keeps compiling;
+     * the SDK has it. Without it, `ports.connect()` leaves the machine's bot
+     * protection as it is.
+     */
+    setBotProtection?: (id: string, mode: BotProtectionMode) => Promise<void>
     exec: (id: string, params: ExecParams) => Promise<BoxdExecResult>
     streamExec: (id: string, params: StreamExecParams) => BoxdExecStream
     waitUntilReady: (
@@ -455,6 +463,9 @@ export class BoxdHandle implements SandboxHandle {
    * before the call only; a command already running finishes on its own.
    * There is no client-side deadline: a 65 s command completed (measured), and
    * the server only drops a non-PTY exec after 30 min without output.
+   *
+   * `|| exit` stops the whole command when the cwd is missing. With `&&`, a
+   * command like `a; b` still ran `b`, in the home directory.
    */
   private async exec(
     command: string,
@@ -462,7 +473,7 @@ export class BoxdHandle implements SandboxHandle {
   ): Promise<ExecResult> {
     opts?.signal?.throwIfAborted()
     const r = await this.client.machines.exec(this.id, {
-      command: ['bash', '-c', `cd ${q(this.cwd(opts))} && ${command}`],
+      command: ['bash', '-c', `cd ${q(this.cwd(opts))} || exit; ${command}`],
       env: this.mergedEnv(opts?.env),
     })
     return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode }
@@ -560,11 +571,32 @@ export class BoxdHandle implements SandboxHandle {
   /**
    * Every machine has one public HTTPS route, `https://<name>.boxd.sh`, whose
    * target port is auto-detected by default. `connect(port)` pins that route
-   * to `port` and returns the URL. The URL is public: anyone who has it can
-   * reach the port.
+   * to `port` and returns the URL. boxd bot protection in mode `on` sends
+   * every request through a browser check, which stops the host and any other
+   * non-browser client, so `connect()` lowers `on` to `sleep_only`: requests
+   * reach the running machine, and only a request that would wake a sleeping
+   * one must come from a browser. `sleep_only` and `off` stay as they are.
+   * The URL is public: anyone who has it can reach the port while the
+   * machine runs.
    */
   private async connectPort(port: number): Promise<SandboxChannel> {
     await this.client.machines.proxies.setPort(this.id, port)
+    const machines = this.client.machines
+    if (machines.setBotProtection === undefined) {
+      this.logger?.warn(
+        'boxd: this client has no setBotProtection, so bot protection was left as it is',
+        { port },
+      )
+    } else {
+      const { botProtection, botProtectionMode } = await machines.get(this.id)
+      // A null mode comes from an older server: `botProtection` then means on.
+      if (
+        botProtectionMode === 'on' ||
+        (botProtectionMode === null && botProtection)
+      ) {
+        await machines.setBotProtection(this.id, 'sleep_only')
+      }
+    }
     return { url: this.url }
   }
 
@@ -648,8 +680,29 @@ export class BoxdHandle implements SandboxHandle {
   }
 
   async destroy(): Promise<void> {
-    await this.client.machines.delete(this.id)
+    try {
+      await this.client.machines.delete(this.id)
+    } catch (error) {
+      // Already gone is success, as in the provider's destroy(). Anything else
+      // surfaces, so the caller never believes a running machine is gone.
+      if (!isGone(error)) throw error
+    }
   }
+}
+
+/**
+ * A NotFoundError means the machine is gone only when the region exists and
+ * boxd names no other region that has it. A `BOXD_REGION` that names no
+ * region must surface, not read as deleted, and so must a machine that
+ * `elsewhere` names in another region. Keep `BOXD_REGION` the same for a
+ * machine's life.
+ */
+export function isGone(error: unknown): boolean {
+  return (
+    error instanceof NotFoundError &&
+    error.reason !== 'unknown_region' &&
+    (error.elsewhere ?? []).length === 0
+  )
 }
 
 /** POSIX single-quote escape for embedding text in `bash -c`. */

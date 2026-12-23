@@ -90,6 +90,7 @@ export function applyA2uiDataUpdate(
       }
       const existing = cursor[index]
       if (!Array.isArray(existing) && !isRecord(existing)) {
+        if (value === null) return root
         cursor[index] = {}
       }
       cursor = cursor[index] as Record<string, unknown> | Array<unknown>
@@ -104,6 +105,7 @@ export function applyA2uiDataUpdate(
       }
       const existing = cursor[token]
       if (!Array.isArray(existing) && !isRecord(existing)) {
+        if (value === null) return root
         cursor[token] = {}
       }
       cursor = cursor[token] as Record<string, unknown> | Array<unknown>
