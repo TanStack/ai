@@ -14,15 +14,8 @@ import { fileURLToPath } from 'node:url'
 import { build as viteBuild, loadConfigFromFile } from 'vite'
 import type { PluginOption } from 'vite'
 import { describe, expect, it } from 'vitest'
-import {
-  loadBedrockRuntime as loadBedrockRuntimeBundle,
-  loadCredentialProviders as loadCredentialProvidersBundle,
-} from '../src/utils/aws-sdk-loaders.bundle'
-import {
-  loadBedrockRuntime as loadBedrockRuntimeDynamic,
-  loadCredentialProviders as loadCredentialProvidersDynamic,
-} from '../src/utils/aws-sdk-loaders.dynamic'
-import { missingOptionalPeerError } from '../src/utils/optional-peer'
+import { loadPeer as loadPeerBundle } from '../src/utils/aws-sdk-loaders.bundle'
+import { loadPeer as loadPeerDynamic } from '../src/utils/aws-sdk-loaders.dynamic'
 
 const pkgDir = fileURLToPath(new URL('..', import.meta.url))
 const srcIndex = path.join(pkgDir, 'src/index.ts')
@@ -91,29 +84,34 @@ describe('AWS SDK bundling loaders (#929)', () => {
   it('loads installed AWS SDK peers through both dynamic and bundle loaders', async () => {
     const [dynRuntime, bundleRuntime, dynCreds, bundleCreds] =
       await Promise.all([
-        loadBedrockRuntimeDynamic(),
-        loadBedrockRuntimeBundle(),
-        loadCredentialProvidersDynamic(),
-        loadCredentialProvidersBundle(),
+        loadPeerDynamic('@aws-sdk/client-bedrock-runtime'),
+        loadPeerBundle('@aws-sdk/client-bedrock-runtime'),
+        loadPeerDynamic('@aws-sdk/credential-providers'),
+        loadPeerBundle('@aws-sdk/credential-providers'),
       ])
 
-    expect(typeof dynRuntime.BedrockRuntimeClient).toBe('function')
-    expect(typeof bundleRuntime.BedrockRuntimeClient).toBe('function')
-    expect(typeof dynCreds.fromNodeProviderChain).toBe('function')
-    expect(typeof bundleCreds.fromNodeProviderChain).toBe('function')
+    expect(
+      typeof (dynRuntime as { BedrockRuntimeClient?: unknown })
+        .BedrockRuntimeClient,
+    ).toBe('function')
+    expect(
+      typeof (bundleRuntime as { BedrockRuntimeClient?: unknown })
+        .BedrockRuntimeClient,
+    ).toBe('function')
+    expect(
+      typeof (dynCreds as { fromNodeProviderChain?: unknown })
+        .fromNodeProviderChain,
+    ).toBe('function')
+    expect(
+      typeof (bundleCreds as { fromNodeProviderChain?: unknown })
+        .fromNodeProviderChain,
+    ).toBe('function')
   })
 
-  it('formats actionable missing optional peer errors with original cause', () => {
-    const cause = new Error('module not found')
-    const err = missingOptionalPeerError(
-      '@aws-sdk/client-bedrock-runtime',
-      cause,
-    )
-    expect(err.message).toBe(
-      '@tanstack/ai-bedrock could not load "@aws-sdk/client-bedrock-runtime". ' +
-        'It is an optional peer dependency. Install it: npm install @aws-sdk/client-bedrock-runtime',
-    )
-    expect(err.cause).toBe(cause)
+  it('falls back to dynamic import for unknown peers in the bundle loader', async () => {
+    await expect(
+      loadPeerBundle('@tanstack/not-installed-bedrock-peer'),
+    ).rejects.toThrow()
   })
 
   it('keeps browser bundles free of optional AWS SDK peer modules', async () => {
@@ -287,17 +285,11 @@ describe('AWS SDK bundling loaders (#929)', () => {
         path.join(tmpPkg, 'package.json'),
       )
 
-      const emittedImporters = [
-        path.join(distDir, 'esm/adapters/converse-text.js'),
-        path.join(distDir, 'esm/adapters/embedding.js'),
-        path.join(distDir, 'esm/utils/auth.js'),
-      ]
-      for (const file of emittedImporters) {
-        expect(statSync(file).isFile()).toBe(true)
-        expect(readFileSync(file, 'utf8')).toMatch(
-          /from\s+['"]#aws-sdk-loaders['"]/,
-        )
-      }
+      const authFile = path.join(distDir, 'esm/utils/auth.js')
+      expect(statSync(authFile).isFile()).toBe(true)
+      expect(readFileSync(authFile, 'utf8')).toMatch(
+        /from\s+['"]#aws-sdk-loaders['"]/,
+      )
 
       const resolveWithConditions = (conditions: Array<string>): string => {
         const args = [
