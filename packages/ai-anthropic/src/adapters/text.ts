@@ -1031,10 +1031,7 @@ export class AnthropicTextAdapter<
           'anthropic.structuredOutput: the response was cut off because the maximum token limit was reached (stop_reason=max_tokens); raise modelOptions.max_tokens',
         )
       }
-      if (
-        (response.stop_reason as string | null | undefined) ===
-        'model_context_window_exceeded'
-      ) {
+      if (response.stop_reason === 'model_context_window_exceeded') {
         throw Object.assign(
           new Error(
             'anthropic.structuredOutput: the response was cut off because the model reached the end of its context window (stop_reason=model_context_window_exceeded)',

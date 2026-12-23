@@ -371,10 +371,7 @@ export class BedrockConverseTextAdapter<
           usage && { usage },
         )
       }
-      if (
-        (res.stopReason as string | undefined) ===
-        'model_context_window_exceeded'
-      ) {
+      if (res.stopReason === 'model_context_window_exceeded') {
         throw Object.assign(
           new Error(
             `${this.name}.structuredOutput: the response was cut off because the model reached the end of its context window (stopReason=model_context_window_exceeded)`,
@@ -496,7 +493,7 @@ export class BedrockConverseTextAdapter<
         }
 
         if ('messageStop' in ev) {
-          const stopReason: string | undefined = ev.messageStop?.stopReason
+          const stopReason = ev.messageStop?.stopReason
           contextWindowExceeded = stopReason === 'model_context_window_exceeded'
           // The forced structured-output tool produces stopReason 'tool_use' on
           // success, but that's an implementation detail — a cleanly-completed

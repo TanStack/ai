@@ -3343,7 +3343,7 @@ function bedrockConverseIncompleteStreamMount(): Mountable {
 }
 
 /**
- * Answers `POST /model/{modelId}/converse` and `/converse-stream` with a
+ * Answers `POST /model/{modelId}/converse-stream` with a
  * `model_context_window_exceeded` stopReason on a forced `structured_output`
  * tool call.
  */
@@ -3351,31 +3351,6 @@ function bedrockConverseStructuredOverflowMount(): Mountable {
   return {
     async handleRequest(req, res, pathname) {
       if (req.method !== 'POST') return false
-      if (/^\/model\/[^/]+\/converse$/.test(pathname)) {
-        res.statusCode = 200
-        res.setHeader('Content-Type', 'application/json')
-        res.end(
-          JSON.stringify({
-            output: {
-              message: {
-                role: 'assistant',
-                content: [
-                  {
-                    toolUse: {
-                      toolUseId: 'tooluse_overflow_1',
-                      name: 'structured_output',
-                      input: {},
-                    },
-                  },
-                ],
-              },
-            },
-            stopReason: 'model_context_window_exceeded',
-            usage: { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 },
-          }),
-        )
-        return true
-      }
       if (/^\/model\/[^/]+\/converse-stream$/.test(pathname)) {
         res.statusCode = 200
         res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
