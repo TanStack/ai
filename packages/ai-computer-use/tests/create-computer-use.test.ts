@@ -141,7 +141,7 @@ function createFactory(options: FactoryOptions = {}) {
 
 interface SetupOptions {
   screenshotDelay?: number | { quietMs: number; maxMs: number; pollMs: number }
-  guardScreenshots?: boolean
+  guardScreenshots?: boolean | 'target'
   idleTimeout?: number | false
   actionResolver?: ActionResolver
   maxResolvedTurns?: number
@@ -2279,6 +2279,43 @@ it('lets a menu bar change pass the guard but refuses pointer input there', asyn
     content: expect.stringContaining('did not run'),
   })
   expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  await computer.close()
+})
+
+it("lets a change away from the target pass the 'target' guard", async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  const computer = setupWith(driver, { guardScreenshots: 'target' })
+  const click = (x: number, y: number) => ({
+    action: { type: 'click', x, y, button: 'left' },
+  })
+  const refused = {
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  }
+  await computer.execute({ action: { type: 'screenshot' } })
+  // A spinner turns far from the target.
+  screen = framePng([[50, 50]])
+  await computer.execute(click(10, 20), 'call_2')
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  // The change is next to the target.
+  screen = framePng()
+  expect(await computer.execute(click(40, 40), 'call_3')).toContainEqual(
+    refused,
+  )
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  screen = framePng([[50, 50]])
+  await computer.execute(TYPE, 'call_4')
+  expect(calls.filter((c) => c === 'type')).toHaveLength(1)
+  // Another window covers the screen.
+  const all = [0, 16, 32, 48, 64, 80, 96]
+  screen = framePng(
+    all.flatMap((x) => all.map((y): [number, number] => [x, y])),
+  )
+  expect(await computer.execute(TYPE, 'call_5')).toContainEqual(refused)
+  expect(calls.filter((c) => c === 'type')).toHaveLength(1)
   await computer.close()
 })
 

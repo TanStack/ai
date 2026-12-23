@@ -644,6 +644,43 @@ test.describe('computer use with a Playwright page', () => {
     })
   })
 
+  test("the 'target' guard lets a click run while a spinner far from it changes", async ({
+    page,
+  }) => {
+    const { button } = await openForm(page)
+    // A corner of the page changes color every 30 ms and never repeats.
+    await page.evaluate(() => {
+      const spinner = document.createElement('div')
+      spinner.style.cssText =
+        'position:fixed;right:0;bottom:0;width:20px;height:20px'
+      document.body.append(spinner)
+      let tick = 0
+      setInterval(() => {
+        tick += 1
+        spinner.style.background = `rgb(${(tick * 37) % 256},0,0)`
+      }, 30)
+    })
+    const computerUse = createComputerUse({
+      driver: createPlaywrightComputerDriver({ page }),
+      screenshotDelay: 0,
+      guardScreenshots: 'target',
+    })
+    const model = mockModel([
+      openaiStream('resp_guard_1', [
+        computerCall('look', { type: 'screenshot' }),
+      ]),
+      openaiStream('resp_guard_2', [
+        computerCall('click', { type: 'click', button: 'left', ...button }),
+      ]),
+      openaiStream('resp_guard_3', [OPENAI_ANSWER]),
+    ])
+
+    await runOpenai(computerUse, model, 'thread-cu-guard')
+
+    await expect(page.locator('#status')).toHaveText('clicked')
+    expect(JSON.stringify(model.bodies[2])).not.toContain('did not run')
+  })
+
   test('a stopped run ends a wait action at once and runs no later action', async ({
     page,
   }) => {

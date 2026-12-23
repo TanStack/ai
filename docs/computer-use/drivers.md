@@ -454,7 +454,7 @@ export function createAgent(planner: AnyTextAdapter, fallback: AnyTextAdapter) {
 
 - On the desktop, the planner can fill blank fields through macOS or Windows accessibility. On a browser page with a **Title** textbox, it can fill and verify that field through Playwright.
 - A custom driver can provide `openControls()` for a fresh session or `controls` for a session it owns. The runner closes only sessions it opens. A factory can set `capabilities.controls` to `false` to skip planning.
-- Without controls, the chat adapter gets a screenshot. Use an adapter that supports computer use. Predictive execution turns on `guardScreenshots` by default.
+- Without controls, the chat adapter gets a screenshot. Use an adapter that supports computer use. Predictive execution sets [`guardScreenshots: 'target'`](./computer-use#wait-for-a-stable-screen) by default.
 - To skip planning for one task, pass `strategy: 'standard'` to `computer.run()`. The next task uses the configured strategy. A custom `execution.allow` policy prevents this override and keeps screen tools unavailable.
 
 ### Let the model switch between your desktop and a browser

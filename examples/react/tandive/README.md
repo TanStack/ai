@@ -5,7 +5,7 @@ A chat with your own computer plugged in. Type a task, and the model does it on 
 ## Run it
 
 1. From the repo root, run `pnpm install`.
-2. On macOS, give your terminal **Accessibility** and **Screen Recording** access in System Settings. On Windows, make sure that the .NET Framework 4.x is installed.
+2. On macOS, give **Accessibility** and **Screen Recording** access in System Settings to the app that runs the server: your terminal, or the tool that starts your shell. On Windows, make sure that the .NET Framework 4.x is installed.
 3. Copy `.env.example` to `.env.local`, then set `OPENAI_API_KEY`. Model calls cost money.
 4. Run `pnpm --filter tandive dev`.
 5. Open http://localhost:3100 and send "Open Calculator and calculate 128 times 37."

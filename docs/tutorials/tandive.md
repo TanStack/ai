@@ -40,7 +40,7 @@ react: @tanstack/ai @tanstack/ai-react @tanstack/ai-openai @tanstack/ai-computer
 
 Give your computer permission to be controlled:
 
-- **macOS.** Install the Xcode Command Line Tools. In System Settings, give your terminal **Accessibility** and **Screen Recording** access.
+- **macOS.** Install the Xcode Command Line Tools. In System Settings, give **Accessibility** and **Screen Recording** access to the app that runs the server. That app is your terminal, or the tool that starts your shell, such as a terminal multiplexer. Without Accessibility, the model sees the screen but its clicks and keys do nothing.
 - **Windows.** Make sure that the .NET Framework 4.x is installed. The first request compiles a small helper with it.
 
 Set `OPENAI_API_KEY` in `.env.local`. Keep this file out of source control.
@@ -205,6 +205,8 @@ To show each screenshot in the chat, see [Show the screenshots](./computer-use#3
 1. Run `npm run dev` and open the app.
 2. Send **"Open Calculator and calculate 128 times 37."**
 3. Calculator opens and shows **4736**. The model says the answer in the chat.
+
+Keep the app in view while the model works. If you switch to another window or desktop, the next action does not run. The model looks at the screen again, then continues.
 
 Name the app in your task. The page that you type in is the front window, so the model must know where to go. Try these next:
 

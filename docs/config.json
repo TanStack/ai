@@ -114,7 +114,7 @@
           "label": "TanDive - SkyDive with TanStack AI",
           "to": "tutorials/tandive",
           "addedAt": "2026-12-16",
-          "updatedAt": "2026-12-17"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Sign In Without the Model",
@@ -1228,7 +1228,7 @@
           "label": "Computer Use",
           "to": "computer-use/computer-use",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-12-17"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Drivers",

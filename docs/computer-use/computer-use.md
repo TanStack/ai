@@ -253,6 +253,14 @@ Use `settleScreenshot(capture, options)` for the same timing outside chat. Pass 
 - A color change of 2 levels or less per channel does not count as a change.
 - `localComputer()` ignores changes in the macOS menu bar and the Windows taskbar, such as the clock. A click there gets the new screen and does not run.
 
+**On a real desktop, use `guardScreenshots: 'target'`.** A desktop always has something that moves, such as a spinner or a text cursor. With `'target'`, a small change does not stop the call:
+
+- A click, move or scroll does not run if the screen changed within 24 pixels of its point.
+- No action runs if more than half of the screen changed, for example after a switch to another window.
+- Keys and text run after a smaller change. The guard does not detect a small dialog that takes the keyboard focus.
+
+[Predictive execution](./action-resolver#draft-from-one-command) uses `'target'` by default.
+
 The check runs once per provider call. An OpenAI batch counts as one call. This option disables screenshot batching across Anthropic calls. For checks on each action, use a [control plan](./action-resolver#stream-a-plan-to-native-controls).
 
 ### One screenshot per turn

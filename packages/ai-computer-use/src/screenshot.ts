@@ -83,27 +83,19 @@ async function decodePng(png: Uint8Array) {
  */
 const NOISE = 2
 
-export async function changedOnlyIn(
+type Decoded = NonNullable<Awaited<ReturnType<typeof decodePng>>>
+
+/** Visit each pixel that differs between two PNG frames. Stop when `visit` returns `false`. */
+async function eachChange(
   a: Uint8Array,
   b: Uint8Array,
-  regions: ReadonlyArray<ScreenRegion>,
-  display: { width: number; height: number },
+  visit: (px: number, py: number, frame: Decoded) => boolean,
 ) {
   const [x, y] = await Promise.all([decodePng(a), decodePng(b)]).catch(() => [
     undefined,
     undefined,
   ])
   if (!x || !y || x.width !== y.width || x.height !== y.height) return false
-  const sx = x.width / display.width
-  const sy = x.height / display.height
-  const inside = (px: number, py: number) =>
-    regions.some(
-      (r) =>
-        px >= r.x * sx &&
-        px < (r.x + r.width) * sx &&
-        py >= r.y * sy &&
-        py < (r.y + r.height) * sy,
-    )
   for (let py = 0; py < x.height; py++) {
     for (let px = 0; px < x.width; px++) {
       const p = (py * x.width + px) * x.channels
@@ -112,10 +104,65 @@ export async function changedOnlyIn(
         (c) =>
           Math.abs((x.pixels[p + c] ?? 0) - (y.pixels[q + c] ?? 0)) > NOISE,
       )
-      if (changed && !inside(px, py)) return false
+      if (changed && !visit(px, py, x)) return false
     }
   }
   return true
+}
+
+export function changedOnlyIn(
+  a: Uint8Array,
+  b: Uint8Array,
+  regions: ReadonlyArray<ScreenRegion>,
+  display: { width: number; height: number },
+) {
+  return eachChange(a, b, (px, py, frame) => {
+    const sx = frame.width / display.width
+    const sy = frame.height / display.height
+    return regions.some(
+      (r) =>
+        px >= r.x * sx &&
+        px < (r.x + r.width) * sx &&
+        py >= r.y * sy &&
+        py < (r.y + r.height) * sy,
+    )
+  })
+}
+
+/** The side of one compared square, in driver coordinates. */
+const CELL = 16
+
+/**
+ * The squares of the screen that differ between two PNG frames, in driver
+ * coordinates, and their share of the screen. `undefined` when the frames
+ * cannot be compared.
+ */
+export async function changedCells(
+  a: Uint8Array,
+  b: Uint8Array,
+  display: { width: number; height: number },
+) {
+  const columns = Math.ceil(display.width / CELL)
+  const rows = Math.ceil(display.height / CELL)
+  const hit = new Uint8Array(columns * rows)
+  const comparable = await eachChange(a, b, (px, py, frame) => {
+    const column = Math.floor((px * display.width) / frame.width / CELL)
+    const row = Math.floor((py * display.height) / frame.height / CELL)
+    hit[row * columns + column] = 1
+    return true
+  })
+  if (!comparable) return
+  const regions: Array<ScreenRegion> = []
+  hit.forEach((changed, i) => {
+    if (changed)
+      regions.push({
+        x: (i % columns) * CELL,
+        y: Math.floor(i / columns) * CELL,
+        width: CELL,
+        height: CELL,
+      })
+  })
+  return { regions, share: regions.length / hit.length }
 }
 
 export function checkDelay({

@@ -20,6 +20,7 @@ import {
 import { accessibilityDefinition, useAccessibility } from './accessibility'
 import type { Observation } from './accessibility'
 import {
+  changedCells,
   changedOnlyIn,
   checkDelay,
   sameFrame,
@@ -81,8 +82,13 @@ export interface CreateComputerUseOptions {
    * desktop gets this time to settle. The default is 250.
    */
   screenshotDelay?: number | AdaptiveScreenshotDelay
-  /** Require an unchanged full screenshot before each mouse or keyboard call. */
-  guardScreenshots?: boolean
+  /**
+   * Check the live screen against the last full screenshot before each mouse
+   * or keyboard call. `true` requires an unchanged screen. `'target'` lets
+   * the call run when less than half of the screen changed, but refuses a
+   * click, move or scroll near a change. Predictive execution uses `'target'`.
+   */
+  guardScreenshots?: boolean | 'target'
   /**
    * The time in ms that a thread can stay idle. After this time, the state of
    * the thread is dropped, and its machine from the factory is closed. The
@@ -347,6 +353,9 @@ class ScreenChanged extends Error {
   }
 }
 
+/** How near a change a pointer target can be, in driver coordinates. */
+const TARGET_MARGIN = 24
+
 /** Refuse pointer input into regions that changed since the last screenshot. */
 function avoiding(
   driver: ComputerDriver,
@@ -551,7 +560,7 @@ export function openComputer(
   const { driver, idleTimeout = 600_000 } = options
   const {
     screenshotDelay = 250,
-    guardScreenshots = !!execution,
+    guardScreenshots = execution ? 'target' : false,
     actionResolver,
     maxResolvedTurns = 3,
     maxResolvedActions = 1,
@@ -738,6 +747,31 @@ export function openComputer(
     return imageResult(bytes)
   }
 
+  /** Where the pointer must not go after a change. `undefined`: do not act. */
+  async function changedAreas(
+    seen: Uint8Array,
+    now: Uint8Array,
+    machine: ComputerDriver,
+  ): Promise<ReadonlyArray<ScreenRegion> | undefined> {
+    if (guardScreenshots !== 'target') {
+      const regions = machine.volatileRegions ?? []
+      return (await changedOnlyIn(seen, now, regions, machine.display))
+        ? regions
+        : undefined
+    }
+    const diff = await changedCells(seen, now, machine.display)
+    // ponytail: pixels cannot tell where the keyboard focus is. A change of
+    // most of the screen is another window or desktop. A small dialog that
+    // takes the focus passes: compare the focused window if that matters.
+    if (!diff || diff.share > 0.5) return
+    return diff.regions.map((r) => ({
+      x: r.x - TARGET_MARGIN,
+      y: r.y - TARGET_MARGIN,
+      width: r.width + 2 * TARGET_MARGIN,
+      height: r.height + 2 * TARGET_MARGIN,
+    }))
+  }
+
   const computer = brandProviderTool<ComputerTool>({
     name: TOOL_NAME,
     description: 'Use a computer with a mouse and a keyboard.',
@@ -761,20 +795,14 @@ export function openComputer(
         if (guardScreenshots && !onlyObserves(input)) {
           const seen = thread.lastFrame
           const now = seen && (await machine.screenshot())
-          const regions = raw.volatileRegions ?? []
-          const same = !!seen && !!now && sameFrame(seen, now)
-          // A clock in the menu bar can change. A target the model saw cannot.
-          const outside =
-            !same &&
-            !!seen &&
-            !!now &&
-            (await changedOnlyIn(seen, now, regions, raw.display))
-          if (!same && !outside) {
+          if (!seen || !now || !sameFrame(seen, now)) {
+            // A clock or a spinner can change. A target the model saw cannot.
+            const avoid = seen && now && (await changedAreas(seen, now, raw))
             // Show the model the screen now so it can go on from there.
-            return changedResult(thread, now ?? (await machine.screenshot()))
+            if (!avoid)
+              return changedResult(thread, now ?? (await machine.screenshot()))
+            if (avoid.length > 0) machine = avoiding(machine, avoid)
           }
-          if (outside && regions.length > 0)
-            machine = avoiding(machine, regions)
         }
         discardObservation(thread)
         let result: Awaited<ReturnType<typeof runComputerAction>>
@@ -1263,12 +1291,17 @@ export function openComputer(
             signal?.throwIfAborted()
             if (!controls || !session.selectMenu)
               throw new Error('Menu unavailable.')
+            const seen = thread.lastFrame
+            const now =
+              guardScreenshots && seen && (await driver.screenshot({ signal }))
             if (
               guardScreenshots &&
-              (!thread.lastFrame ||
-                !sameFrame(
-                  thread.lastFrame,
-                  await driver.screenshot({ signal }),
+              (!seen ||
+                !now ||
+                !(
+                  sameFrame(seen, now) ||
+                  (guardScreenshots === 'target' &&
+                    (await changedAreas(seen, now, driver)))
                 ))
             )
               throw new Error('Screen changed before menu selection.')
