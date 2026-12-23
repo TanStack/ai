@@ -5,6 +5,79 @@ function isSchemaObject(schema: unknown): schema is Record<string, any> {
   return typeof schema === 'object' && schema !== null && !Array.isArray(schema)
 }
 
+/** True when a JSON Schema `type` is, or includes, `name` (a nullable object). */
+function hasType(schema: Record<string, any>, name: string): boolean {
+  const type = schema.type
+  return type === name || (Array.isArray(type) && type.includes(name))
+}
+
+type DiscriminatorValue = string | number | boolean
+
+/** The single non-null literal a discriminator property allows, if any. */
+export function literalValue(
+  schema: unknown,
+): { value: DiscriminatorValue } | undefined {
+  if (!isSchemaObject(schema)) return undefined
+  const [value] =
+    'const' in schema
+      ? [schema.const]
+      : Array.isArray(schema.enum) && schema.enum.length === 1
+        ? schema.enum
+        : []
+  return typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+    ? { value }
+    : undefined
+}
+
+/**
+ * The property that tells the variants of a union apart: every variant is an
+ * object that requires it and gives it a distinct literal.
+ */
+export function unionDiscriminator(
+  variants: Array<unknown>,
+): string | undefined {
+  if (variants.length < 2) return undefined
+  const objects = variants.filter(
+    (variant): variant is Record<string, any> =>
+      isSchemaObject(variant) &&
+      variant.type === 'object' &&
+      isSchemaObject(variant.properties),
+  )
+  const [first] = objects
+  if (!first || objects.length !== variants.length) return undefined
+  return Object.keys(first.properties).find((key) => {
+    const values = objects.map((variant) =>
+      Array.isArray(variant.required) && variant.required.includes(key)
+        ? literalValue(variant.properties[key])?.value
+        : undefined,
+    )
+    return (
+      values.every((value) => value !== undefined) &&
+      new Set(values).size === values.length
+    )
+  })
+}
+
+/**
+ * A discriminated union's variants never overlap, so its `oneOf` means the
+ * same as `anyOf`, which strict mode accepts. Other `oneOf`s still throw.
+ */
+function discriminatedOneOfToAnyOf(
+  schema: Record<string, any>,
+): Record<string, any> {
+  if (
+    !Array.isArray(schema.oneOf) ||
+    'anyOf' in schema ||
+    unionDiscriminator(schema.oneOf) === undefined
+  ) {
+    return schema
+  }
+  const { oneOf, ...rest } = schema
+  return { ...rest, anyOf: oneOf }
+}
+
 /** Target of a `$ref` to the root or to a root definition pool entry. */
 function resolveRef(ref: string, root: Record<string, any>): unknown {
   if (ref === '#') return root
@@ -86,12 +159,16 @@ function coerceStrictSchema(
   originalRequired: Array<string> | undefined,
   root: Record<string, any>,
 ): Record<string, any> {
-  const result = { ...unwrapSingleRefAllOf(schema) }
+  // The root keeps its `oneOf`: strict mode needs an object root.
+  const unwrapped = unwrapSingleRefAllOf(schema)
+  const result = {
+    ...(schema === root ? unwrapped : discriminatedOneOfToAnyOf(unwrapped)),
+  }
   const required =
     originalRequired ??
     (Array.isArray(result['required']) ? result['required'] : [])
 
-  if (result.type === 'object' && result.properties) {
+  if (hasType(result, 'object') && result.properties) {
     const properties = { ...result.properties }
     const allPropertyNames = Object.keys(properties)
 
@@ -101,14 +178,12 @@ function coerceStrictSchema(
       const wasOptional = !required.includes(propName)
 
       // Step 1: Recurse into nested structures
-      if (prop.type === 'object' && prop.properties) {
+      if (hasType(prop, 'object') && prop.properties) {
         prop = coerceStrictSchema(prop, prop.required || [], root)
-      } else if (prop.type === 'array' && prop.items) {
+      } else if (hasType(prop, 'array') && prop.items) {
         prop = { ...prop, items: coerceItems(prop.items, root) }
-      } else if (prop.anyOf) {
+      } else if (prop.anyOf || prop.oneOf) {
         prop = coerceStrictSchema(prop, prop.required || [], root)
-      } else if (prop.oneOf) {
-        throw new Error(ONE_OF_ERROR)
       }
 
       // Step 2: Apply null-widening for optional properties (after recursion)
@@ -143,7 +218,7 @@ function coerceStrictSchema(
     result.additionalProperties = false
   }
 
-  if (result.type === 'array' && result.items) {
+  if (hasType(result, 'array') && result.items) {
     result.items = coerceItems(result.items, root)
   }
 

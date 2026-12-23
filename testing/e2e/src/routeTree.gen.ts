@@ -222,6 +222,7 @@ import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-u
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterDefaultModelOptionsWireRouteImport } from './routes/api.openrouter-default-model-options-wire'
+import { Route as ApiOpenrouterDiscriminatedUnionWireRouteImport } from './routes/api.openrouter-discriminated-union-wire'
 import { Route as ApiOpenrouterEarlyEofRouteImport } from './routes/api.openrouter-early-eof'
 import { Route as ApiOpenrouterJsonObjectWireRouteImport } from './routes/api.openrouter-json-object-wire'
 import { Route as ApiOpenrouterLengthToolCutWireRouteImport } from './routes/api.openrouter-length-tool-cut-wire'
@@ -1417,6 +1418,12 @@ const ApiOpenrouterDefaultModelOptionsWireRoute =
     path: '/api/openrouter-default-model-options-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenrouterDiscriminatedUnionWireRoute =
+  ApiOpenrouterDiscriminatedUnionWireRouteImport.update({
+    id: '/api/openrouter-discriminated-union-wire',
+    path: '/api/openrouter-discriminated-union-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenrouterEarlyEofRoute = ApiOpenrouterEarlyEofRouteImport.update({
   id: '/api/openrouter-early-eof',
   path: '/api/openrouter-early-eof',
@@ -2021,6 +2028,7 @@ export interface FileRoutesByFullPath {
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  '/api/openrouter-discriminated-union-wire': typeof ApiOpenrouterDiscriminatedUnionWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
@@ -2308,6 +2316,7 @@ export interface FileRoutesByTo {
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  '/api/openrouter-discriminated-union-wire': typeof ApiOpenrouterDiscriminatedUnionWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
@@ -2596,6 +2605,7 @@ export interface FileRoutesById {
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  '/api/openrouter-discriminated-union-wire': typeof ApiOpenrouterDiscriminatedUnionWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
@@ -2885,6 +2895,7 @@ export interface FileRouteTypes {
     | '/api/opencode-events'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
+    | '/api/openrouter-discriminated-union-wire'
     | '/api/openrouter-early-eof'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-length-tool-cut-wire'
@@ -3172,6 +3183,7 @@ export interface FileRouteTypes {
     | '/api/opencode-events'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
+    | '/api/openrouter-discriminated-union-wire'
     | '/api/openrouter-early-eof'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-length-tool-cut-wire'
@@ -3459,6 +3471,7 @@ export interface FileRouteTypes {
     | '/api/opencode-events'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
+    | '/api/openrouter-discriminated-union-wire'
     | '/api/openrouter-early-eof'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-length-tool-cut-wire'
@@ -3747,6 +3760,7 @@ export interface RootRouteChildren {
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterDefaultModelOptionsWireRoute: typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  ApiOpenrouterDiscriminatedUnionWireRoute: typeof ApiOpenrouterDiscriminatedUnionWireRoute
   ApiOpenrouterEarlyEofRoute: typeof ApiOpenrouterEarlyEofRoute
   ApiOpenrouterJsonObjectWireRoute: typeof ApiOpenrouterJsonObjectWireRoute
   ApiOpenrouterLengthToolCutWireRoute: typeof ApiOpenrouterLengthToolCutWireRoute
@@ -5310,6 +5324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenrouterDefaultModelOptionsWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openrouter-discriminated-union-wire': {
+      id: '/api/openrouter-discriminated-union-wire'
+      path: '/api/openrouter-discriminated-union-wire'
+      fullPath: '/api/openrouter-discriminated-union-wire'
+      preLoaderRoute: typeof ApiOpenrouterDiscriminatedUnionWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openrouter-early-eof': {
       id: '/api/openrouter-early-eof'
       path: '/api/openrouter-early-eof'
@@ -6099,6 +6120,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterDefaultModelOptionsWireRoute:
     ApiOpenrouterDefaultModelOptionsWireRoute,
+  ApiOpenrouterDiscriminatedUnionWireRoute:
+    ApiOpenrouterDiscriminatedUnionWireRoute,
   ApiOpenrouterEarlyEofRoute: ApiOpenrouterEarlyEofRoute,
   ApiOpenrouterJsonObjectWireRoute: ApiOpenrouterJsonObjectWireRoute,
   ApiOpenrouterLengthToolCutWireRoute: ApiOpenrouterLengthToolCutWireRoute,

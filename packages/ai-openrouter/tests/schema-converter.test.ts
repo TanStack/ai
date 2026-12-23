@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { makeStructuredOutputCompatible } from '../src/internal/schema-converter'
-import { createToolInputNormalizer } from '../src/internal/responses-tool-converter'
+import {
+  createToolInputNormalizer,
+  undoWireNullWidening,
+} from '../src/internal/responses-tool-converter'
+import type { JSONSchema } from '@tanstack/ai'
 
 describe('definition pools', () => {
   it.each(['$defs', 'definitions'])(
@@ -265,5 +269,130 @@ describe('tuple items and optional const inside definitions', () => {
       type: ['string', 'null'],
       enum: ['x', null],
     })
+  })
+})
+
+describe('discriminated unions', () => {
+  const shape: JSONSchema = {
+    oneOf: [
+      {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', const: 'circle' },
+          radius: { type: 'number' },
+          label: { type: ['string', 'null'] },
+        },
+        required: ['kind', 'label'],
+      },
+      {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', const: 'square' },
+          side: { type: 'number' },
+        },
+        required: ['kind', 'side'],
+      },
+    ],
+  }
+  const schema: JSONSchema & { required: Array<string> } = {
+    type: 'object',
+    properties: {
+      shape,
+      shapes: { type: 'array', items: shape },
+      maybe: { anyOf: [shape, { type: 'null' }] },
+    },
+    required: ['shape', 'shapes', 'maybe'],
+  }
+
+  it('sends a discriminated oneOf as anyOf of strict objects', () => {
+    const result: any = makeStructuredOutputCompatible(schema, schema.required)
+
+    for (const union of [
+      result.properties.shape,
+      result.properties.shapes.items,
+      result.properties.maybe.anyOf[0],
+    ]) {
+      expect(union.oneOf).toBeUndefined()
+      expect(union.anyOf[0]).toMatchObject({
+        additionalProperties: false,
+        required: ['kind', 'radius', 'label'],
+        properties: { radius: { type: ['number', 'null'] } },
+      })
+      expect(union.anyOf[1].required).toEqual(['kind', 'side'])
+    }
+  })
+
+  it('reaches a union inside a nullable array or object', () => {
+    const result: any = makeStructuredOutputCompatible({
+      type: 'object',
+      properties: {
+        list: { type: ['array', 'null'], items: shape },
+        box: {
+          type: ['object', 'null'],
+          properties: { shape },
+          required: ['shape'],
+        },
+      },
+      required: ['list', 'box'],
+    })
+
+    expect(result.properties.list.items.anyOf).toHaveLength(2)
+    expect(result.properties.box.properties.shape.anyOf).toHaveLength(2)
+  })
+
+  it('still rejects a oneOf without a discriminator', () => {
+    expect(() =>
+      makeStructuredOutputCompatible({
+        type: 'object',
+        properties: { v: { oneOf: [{ type: 'string' }, { type: 'number' }] } },
+        required: ['v'],
+      }),
+    ).toThrow('oneOf is not supported')
+  })
+
+  const sent = {
+    shape: { kind: 'circle', radius: null, label: null },
+    shapes: [
+      { kind: 'circle', radius: null, label: 'a' },
+      { kind: 'square', side: 2 },
+    ],
+    maybe: { kind: 'circle', radius: 1, label: null },
+  }
+  const expected = {
+    shape: { kind: 'circle', label: null },
+    shapes: [
+      { kind: 'circle', label: 'a' },
+      { kind: 'square', side: 2 },
+    ],
+    maybe: { kind: 'circle', radius: 1, label: null },
+  }
+
+  it('strips the nulls added inside each variant of a tool input', () => {
+    const normalize = createToolInputNormalizer([
+      { name: 'draw', description: 'Draw', inputSchema: schema },
+    ])
+    expect(normalize('draw', sent)).toEqual(expected)
+  })
+
+  it('strips the nulls added inside each variant of structured output', () => {
+    expect(
+      undoWireNullWidening(sent, schema, makeStructuredOutputCompatible),
+    ).toEqual(expected)
+  })
+
+  it('strips the nulls inside a union kept in a definition', () => {
+    const withDefs: JSONSchema = {
+      type: 'object',
+      properties: { shape: { $ref: '#/$defs/Shape' } },
+      required: ['shape'],
+      $defs: { Shape: shape },
+    }
+    expect(
+      undoWireNullWidening(
+        { shape: { kind: 'circle', radius: null, label: null } },
+        withDefs,
+        makeStructuredOutputCompatible,
+      ),
+    ).toEqual({ shape: { kind: 'circle', label: null } })
   })
 })

@@ -1,5 +1,9 @@
 import { undoNullWidening } from '@tanstack/ai-utils'
-import { makeStructuredOutputCompatible } from './schema-converter'
+import {
+  literalValue,
+  makeStructuredOutputCompatible,
+  unionDiscriminator,
+} from './schema-converter'
 import type { JSONSchema, Tool } from '@tanstack/ai'
 import type { NullWideningMap } from '@tanstack/ai-utils'
 
@@ -151,8 +155,34 @@ function definitionMaps(
     }
     if (filled.items) slot.map.items = filled.items
     if (filled.widened) slot.map.widened = true
+    if (filled.variants) slot.map.variants = filled.variants
   }
   return maps
+}
+
+/**
+ * A discriminated union is widened inside each variant. Map each variant by
+ * its discriminator value, so the undo picks the right one.
+ */
+function variantMaps(
+  source: JSONSchema,
+  sent: JSONSchema,
+  defs: DefinitionMaps,
+): NullWideningMap['variants'] {
+  const originals = source.oneOf ?? source.anyOf ?? []
+  const wires = (sent.anyOf ?? []).filter((variant) => variant.type !== 'null')
+  const discriminator = unionDiscriminator(originals)
+  if (discriminator === undefined || originals.length !== wires.length) {
+    return undefined
+  }
+  const maps = originals.flatMap(
+    (variant, index): NonNullable<NullWideningMap['variants']>['maps'] => {
+      const map = diffNullWidening(variant, wires[index], defs)
+      const literal = literalValue(variant.properties?.[discriminator])
+      return map && literal ? [[literal.value, map]] : []
+    },
+  )
+  return maps.length > 0 ? { discriminator, maps } : undefined
 }
 
 /**
@@ -230,7 +260,10 @@ function diffNullWidening(
     const inner = diffNullWidening(originalVariants[0], wireVariants[0], defs)
     if (inner?.properties) map.properties = inner.properties
     if (inner?.items) map.items = inner.items
+    if (inner?.variants) map.variants = inner.variants
   }
+  const variants = variantMaps(source, sent, defs)
+  if (variants) map.variants = variants
 
   const built = Object.keys(map).length > 0 ? map : undefined
   if (!rootMap) return built
@@ -273,4 +306,25 @@ export function createToolInputNormalizer(
     if (map) maps.set(tool.name, map)
   }
   return (toolName, input) => undoNullWidening(input, maps.get(toolName))
+}
+
+/**
+ * Strip the nulls the strict wire schema added where the engine's own undo
+ * does not reach, such as inside discriminated-union variants.
+ */
+export function undoWireNullWidening(
+  value: unknown,
+  schema: JSONSchema,
+  schemaConverter: NonNullable<
+    Parameters<typeof convertFunctionToolToResponsesFormat>[1]
+  >,
+): unknown {
+  let wire: JSONSchema
+  try {
+    wire = schemaConverter(schema, schema.required ?? [])
+  } catch {
+    // JSON mode sends no schema, so a schema the converter rejects gets here.
+    return value
+  }
+  return undoNullWidening(value, diffNullWidening(schema, wire))
 }
