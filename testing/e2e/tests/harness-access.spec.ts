@@ -71,12 +71,14 @@ function asUser(
     baseURL,
   }: { testId: string; aimockPort: number; baseURL: string | undefined },
   token: string,
+  refusedThread?: 'not_found',
 ) {
   const headers = {
     authorization: `Bearer ${token}`,
     'x-test-id': testId,
     'x-aimock-port': String(aimockPort),
     'x-harness-access': 'members',
+    ...(refusedThread ? { 'x-harness-refused': refusedThread } : {}),
   }
   const json = { ...headers, 'content-type': 'application/json' }
   return {
@@ -177,5 +179,49 @@ test.describe('harness access', () => {
     expect(
       await refusalOf(await bob.send(threadId, `access-bob-again-${testId}`)),
     ).toEqual(FORBIDDEN)
+  })
+
+  test("with refusedThread 'not_found', a third user cannot tell a thread from a missing one", async ({
+    request,
+    baseURL,
+    testId,
+    aimockPort,
+  }) => {
+    const owner = asUser(
+      request,
+      { testId, aimockPort, baseURL },
+      'e2e-token',
+      'not_found',
+    )
+    const carol = asUser(
+      request,
+      { testId, aimockPort, baseURL },
+      'e2e-token-carol',
+      'not_found',
+    )
+    const threadId = `hidden-${testId}`
+    const missingId = `missing-${testId}`
+    expect(
+      await answerOf(await owner.send(threadId, `hidden-owner-${testId}`)),
+    ).toBe(ANSWER)
+
+    // Carol is not a member: the thread answers as one that does not exist.
+    expect(await carol.events(threadId)).toEqual(NOT_FOUND)
+    expect(await carol.events(threadId)).toEqual(await carol.events(missingId))
+    expect(await (await carol.hydrate(threadId)).json()).toEqual(
+      await (await carol.hydrate(missingId)).json(),
+    )
+    expect(
+      await refusalOf(await carol.send(threadId, `hidden-carol-${testId}`)),
+    ).toEqual(NOT_FOUND)
+    expect(
+      await refusalOf(await carol.sessions({ op: 'delete', threadId })),
+    ).toEqual(NOT_FOUND)
+
+    // The owner still reads the thread.
+    expect(await owner.events(threadId)).toMatchObject({
+      status: 200,
+      body: { type: 'harness.event' },
+    })
   })
 })

@@ -1061,7 +1061,7 @@
           "label": "Voice Creation",
           "to": "media/voice-creation",
           "addedAt": "2026-09-16",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Audio Recording",
@@ -1289,13 +1289,13 @@
           "label": "Write a client in any language",
           "to": "harness/protocol",
           "addedAt": "2026-10-17",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Access and tenants",
           "to": "harness/access",
           "addedAt": "2026-10-17",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Run in the terminal",
@@ -1372,7 +1372,7 @@
           "label": "Store settings per thread",
           "to": "harness/thread-settings",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Compact a long session",
@@ -1414,7 +1414,7 @@
           "label": "Give your agent coding tools",
           "to": "harness/coding-tools",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Sandbox and extend the coding tools",
@@ -1581,7 +1581,7 @@
           "label": "Tools",
           "to": "sandbox/tools",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Policy",
@@ -1683,7 +1683,7 @@
           "label": "Providers (Advanced)",
           "to": "sandbox/providers-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "The Run Journal",
@@ -1943,7 +1943,7 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Google Gemini: Advanced",
@@ -2003,7 +2003,7 @@
           "label": "ElevenLabs",
           "to": "adapters/elevenlabs",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Cartesia",
