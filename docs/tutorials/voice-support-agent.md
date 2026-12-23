@@ -787,10 +787,11 @@ export async function handleCall(
     if (!turn) return
     const question = turn
     turn = ''
+    // A turn can end with no interim event first. Stop the last reply
+    // first, so the part of it the caller heard is saved before the question.
+    stopTalking()
     carrier.caption('caller', question, true)
     messages.push({ role: 'user', content: question })
-    // A turn can end with no interim event first. Stop the last reply.
-    stopTalking()
     replying = new AbortController()
     reply(callId, messages, carrier, setup, replying).catch(
       (error: unknown) => {
@@ -801,6 +802,11 @@ export async function handleCall(
   })
   session.on('error', (event) => {
     console.error('transcription error', event.error)
+  })
+  // The provider dropped. With no transcription the call cannot go on.
+  session.on('end', () => {
+    stopTalking()
+    ws.close()
   })
 
   send = (audio) => session.send(audio)
@@ -816,12 +822,25 @@ async function reply(
 ) {
   const { signal } = abortController
   let pending = ''
-  let full = ''
+  // Only the sentences that went to the carrier. A barge-in drops the rest,
+  // so the history matches what the caller heard.
+  let spoken = ''
+  let saved = false
+  const save = () => {
+    if (saved) return
+    saved = true
+    const text = spoken.trim()
+    if (!text) return
+    messages.push({ role: 'assistant', content: text })
+    carrier.caption('agent', text, true)
+  }
+  // Runs during `abort()`, so a barge-in saves before the next question.
+  signal.addEventListener('abort', save, { once: true })
   let filled = false
   let failed: unknown
   // Start text-to-speech for each sentence at once. Deliver them in order.
   let delivery = Promise.resolve()
-  const say = (sentence: string) => {
+  const say = (sentence: string, keep = true) => {
     const audio = setup
       .speak(sentence, setup.character, callId, signal)
       .catch((error: unknown) => {
@@ -835,7 +854,9 @@ async function reply(
       })
     delivery = delivery.then(async () => {
       const pcm = await audio
-      if (pcm && !signal.aborted) carrier.speak(pcm)
+      if (!pcm || signal.aborted) return
+      carrier.speak(pcm)
+      if (keep) spoken += `${sentence} `
     })
   }
 
@@ -851,11 +872,10 @@ async function reply(
       // The docs search takes a few seconds. Say something while it runs.
       if (chunk.type === 'TOOL_CALL_START' && !filled) {
         filled = true
-        say(setup.character.filler)
+        say(setup.character.filler, false)
       }
       if (chunk.type !== 'TEXT_MESSAGE_CONTENT') continue
       pending += chunk.delta
-      full += chunk.delta
       // A sentence ends at . ! or ? followed by a space.
       let end = pending.search(/[.!?]\s/)
       while (end !== -1) {
@@ -872,10 +892,7 @@ async function reply(
     throw failed ?? error
   }
   if (failed !== undefined) throw failed
-  if (full) {
-    messages.push({ role: 'assistant', content: full })
-    carrier.caption('agent', full, true)
-  }
+  save()
 }
 ```
 
@@ -883,9 +900,9 @@ Five things make it feel like a call and not a form:
 
 - **Pin the language.** The transcriber guesses the language for each utterance unless you set `language`. A one-word answer gives it nothing to guess from. The `prompt` tells it which product names to expect.
 - **Listen first.** The socket listeners attach before `transcriptionSession()` opens. Audio that arrives in that gap waits in `early`, then goes in.
-- **Turns, not files.** `final` text piles up in `turn`. `turn-end` means the caller paused, so that text becomes one user message and `chat()` runs.
+- **Turns, not files.** `final` text piles up in `turn`. `turn-end` means the caller paused, so that text becomes one user message and `chat()` runs. If the transcriber drops, `end` closes the call.
 - **Speak by the sentence.** `generateSpeech()` starts the moment a sentence is complete, while the model still writes the next one. The promise chain keeps playback in order. The caller hears the first sentence in about a second. If one clip fails, the reply stops and the error goes to the `.catch` on `reply()`.
-- **Barge-in.** An `interim` event while the agent is talking means the caller spoke over it. `stopTalking()` aborts the greeting or the reply and tells the carrier to clear its audio. A new `turn-end` and a hang-up stop the last reply too.
+- **Barge-in.** An `interim` event while the agent is talking means the caller spoke over it. `stopTalking()` aborts the greeting or the reply and tells the carrier to clear its audio. A new `turn-end` and a hang-up stop the last reply too. Only the sentences that went to the carrier are saved, so the model knows what the caller heard.
 
 The system prompt is a procedure for a reader that cannot see. Short answers, no URLs, and a rule to search before it speaks.
 

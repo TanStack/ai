@@ -186,6 +186,13 @@ export function openaiLiveTranscription<
               closeWhenDone(socket)
             } else {
               socket.fail(new Error(m.error.message ?? 'OpenAI realtime error'))
+              // A failed item never completes, so `close()` must not wait for it.
+              if (
+                m.type === 'conversation.item.input_audio_transcription.failed'
+              ) {
+                interim.delete(m.item_id)
+                closeWhenDone(socket)
+              }
             }
           }
         },

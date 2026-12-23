@@ -114,6 +114,35 @@ describe('openaiLiveTranscription', () => {
     ])
   })
 
+  it('does not wait on close for an item that failed', async () => {
+    const ws = fakeWebSocket()
+    const opening = transcriptionSession({
+      adapter: openaiLiveTranscription('gpt-transcribe', {
+        apiKey: 'k',
+        WebSocket: ws.WebSocket,
+      }),
+      audio: { encoding: 'mulaw', sampleRate: 8000 },
+    })
+    const socket = ws.sockets[0]!
+    socket.open()
+    socket.receive({ type: 'session.updated' })
+    const session = await opening
+    const { events, ended } = recordEvents(session)
+
+    session.send(new Uint8Array([0xff]))
+    socket.receive({ type: 'input_audio_buffer.committed', item_id: 'a' })
+    const closing = session.close()
+    socket.receive(empty)
+    socket.receive({
+      type: 'conversation.item.input_audio_transcription.failed',
+      item_id: 'a',
+      error: { message: 'bad audio' },
+    })
+    await closing
+    await ended
+    expect(events.map((e) => e.type)).toEqual(['error'])
+  })
+
   it('waits on close for audio sent after the last commit', async () => {
     const ws = fakeWebSocket()
     const opening = transcriptionSession({

@@ -35,9 +35,7 @@ const session = await transcriptionSession({
   audio: { encoding: 'mulaw', sampleRate: 8000 },
 })
 
-for await (const event of session) {
-  if (event.type === 'final') console.log(event.text)
-}
+session.on('final', (event) => console.log(event.text))
 ```
 
 The adapter reads `DEEPGRAM_API_KEY`. See the [Deepgram adapter docs](https://tanstack.com/ai/latest/docs/adapters/deepgram) and [Live Transcription](https://tanstack.com/ai/latest/docs/media/live-transcription).

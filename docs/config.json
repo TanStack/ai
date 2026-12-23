@@ -139,7 +139,8 @@
         {
           "label": "Voice Support Agent",
           "to": "tutorials/voice-support-agent",
-          "addedAt": "2026-11-05"
+          "addedAt": "2026-11-05",
+          "updatedAt": "2026-12-24"
         }
       ]
     },
