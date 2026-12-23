@@ -65,6 +65,17 @@ const weatherTool: Tool = {
   description: 'Return the weather for a location',
 }
 
+const computerTool: Tool = {
+  name: 'computer',
+  description: 'Use a computer',
+  metadata: {
+    __kind: 'computer_use',
+    display: { width: 100, height: 100 },
+    environment: 'browser',
+    capabilities: { zoom: false, cursorPosition: false },
+  },
+}
+
 const createStream = (chunks: Array<Record<string, unknown>>) => {
   return (async function* () {
     for (const chunk of chunks) {
@@ -777,6 +788,53 @@ describe('GeminiAdapter through AI', () => {
     const end = chunks.find((c) => c.type === 'TOOL_CALL_END')
     expect(end).toMatchObject({ args: '{"a":' })
     expect(end).not.toHaveProperty('input')
+  })
+
+  it('closes a blocked Gemini computer call with a tool error', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call_block',
+                      name: 'click',
+                      args: { safety_decision: { decision: 'blocked' } },
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createTextAdapter().chatStream({
+      threadId: 'thread-1',
+      model: 'gemini-2.5-pro',
+      logger: testLogger,
+      messages: [{ role: 'user', content: 'Go' }],
+      tools: [computerTool],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.find((chunk) => chunk.type === 'RUN_ERROR')).toBeUndefined()
+    const ends = chunks.filter((chunk) => chunk.type === 'TOOL_CALL_END')
+    expect(ends).toHaveLength(1)
+    expect(ends[0]).toMatchObject({
+      toolCallName: 'computer',
+      state: 'output-error',
+      result: JSON.stringify({
+        error: 'Gemini blocked this computer action. No action was taken.',
+      }),
+    })
   })
 
   it('emits grounded web search sources and omits the provider call on the next turn', async () => {

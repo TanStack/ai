@@ -44,12 +44,27 @@ export async function openaiResponsesSocket({
       handshakeTimeout: 60000,
     })
   const lifetime = new AbortController()
+  let failure: Error | undefined
   const close = () => {
     signal.removeEventListener('abort', close)
     if (ws.readyState !== WebSocket.CLOSED) ws.terminate()
-    lifetime.abort()
+    if (lifetime.signal.aborted) return
+    // A caller abort stays an AbortError. A dropped socket is its own error.
+    if (signal.aborted) lifetime.abort()
+    else lifetime.abort(failure ?? new Error('Responses socket closed'))
   }
-  ws.on('error', close)
+  ws.on('error', (error) => {
+    // `ws` reports some drops as AbortError. Keep a real socket error, and
+    // do not let that generic abort look like the caller cancelled.
+    if (
+      !failure &&
+      error instanceof Error &&
+      error.name !== 'AbortError' &&
+      error.message !== 'The operation was aborted'
+    )
+      failure = error
+    close()
+  })
   ws.once('close', close)
   signal.addEventListener('abort', close, { once: true })
   try {
@@ -155,8 +170,14 @@ export async function openaiResponsesSocket({
               event.type === 'response.cancelled' ||
               event.type === 'response.incomplete'
             ) {
+              const nested = event.error
+              const nestedMessage =
+                typeof nested === 'string' ? nested : nested?.message
               throw new Error(
-                event.response?.error?.message ?? event.message ?? event.type,
+                event.response?.error?.message ??
+                  nestedMessage ??
+                  event.message ??
+                  event.type,
               )
             }
             if (event.type === 'response.completed') {
@@ -206,7 +227,19 @@ export async function openaiResponsesSocket({
           throw new Error('Responses socket closed during a turn')
         } catch (error) {
           // A late event from this request must never reach another task.
+          // Node's abort listener throws AbortError and keeps the reason on cause.
+          const callerAbort = signal.aborted || request.signal.aborted
           close()
+          if (
+            !callerAbort &&
+            error instanceof Error &&
+            (error.name === 'AbortError' ||
+              error.message === 'The operation was aborted')
+          ) {
+            throw error.cause instanceof Error
+              ? error.cause
+              : new Error('Responses socket closed')
+          }
           throw error
         } finally {
           request.signal.removeEventListener('abort', close)
