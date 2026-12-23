@@ -30,6 +30,12 @@ import type { LogStore } from '@tanstack/ai-persistence'
  *     the model of `writer` calls `deploy`. The turn stops with the approval
  *     wait of the agent. After the answer, the agent goes on, and the main
  *     model answers with the result of the agent.
+ *   - `run-tool-approval`: `session.runTool({ name: 'guarded', args: {} })`
+ *     stops for approval without calling the model, and resolves on host B
+ *     with zero model calls and an empty resolved turn text.
+ *   - `run-tool-ask`: `session.runTool({ name: 'confirm', args: {} })`
+ *     stops on `step.ask` without calling the model, and resolves on host B
+ *     with zero model calls and an empty resolved turn text.
  * - `POST .../control?runId=` goes to the handler of host B.
  * - `GET .../debug?runId=` returns what the test checks: how the first turn
  *   on host A ended, the snapshot and the transcript that host B reads from
@@ -46,7 +52,12 @@ const NAME = 'e2e/harness-waits'
 /** How long the question of the `expiry` scenario waits. */
 const EXPIRY_MS = 2_000
 
-type Scenario = 'approval' | 'expiry' | 'agent-approval'
+type Scenario =
+  | 'approval'
+  | 'expiry'
+  | 'agent-approval'
+  | 'run-tool-approval'
+  | 'run-tool-ask'
 type AnthropicEvent = { type: string } & Record<string, unknown>
 
 const sseOf = (events: Array<AnthropicEvent>) =>
@@ -129,6 +140,8 @@ const SCRIPTS: Record<Scenario, { tool: string; done: string }> = {
   approval: { tool: 'deploy', done: 'Deployed v2.' },
   expiry: { tool: 'confirm', done: 'Nobody confirmed, so I stopped.' },
   'agent-approval': { tool: 'writer', done: 'The writer deployed v2.' },
+  'run-tool-approval': { tool: 'guarded', done: 'Unexpected model call.' },
+  'run-tool-ask': { tool: 'confirm', done: 'Unexpected model call.' },
 }
 
 /** The last answer of the `writer` agent. */
@@ -165,9 +178,18 @@ function scriptedModel(
  * goes on the same way on any host. `calls` counts the requests that reach
  * the model of this host.
  */
-function harnessWith(scenario: Scenario) {
+function harnessWith(scenario: Scenario, toolExecutions: { count: number }) {
   const script = SCRIPTS[scenario]
   const counter = { calls: 0 }
+  const guarded = toolDefinition({
+    name: 'guarded',
+    description: 'Guarded tool that needs approval before running.',
+    inputSchema: z.object({}),
+    needsApproval: true,
+  }).server(() => {
+    toolExecutions.count += 1
+    return Promise.resolve({ guarded: 'ok' })
+  })
   // The model of `writer` calls `deploy`. Its calls count with the main model.
   const writer = defineAgent({
     name: 'writer',
@@ -200,7 +222,8 @@ function harnessWith(scenario: Scenario) {
       done,
       counter,
     ),
-    tools: [deploy],
+    tools: [deploy, guarded],
+    expose: { tools: ['deploy', 'guarded'] },
     subagents: { agents: [writer] },
     plugins: () => [
       permissions({ rules: [{ tool: 'deploy', decision: 'ask' }] }),
@@ -213,7 +236,9 @@ function harnessWith(scenario: Scenario) {
                 name: 'confirm',
                 message: 'Go on with the plan?',
                 schema: z.boolean(),
-                expiresAt: Date.now() + EXPIRY_MS,
+                ...(scenario === 'expiry'
+                  ? { expiresAt: Date.now() + EXPIRY_MS }
+                  : {}),
               })
               return { confirmed: ok }
             }),
@@ -225,14 +250,19 @@ function harnessWith(scenario: Scenario) {
   return { harness, counter }
 }
 
-/** The records of the log of `threadId` that open or end a wait. */
-async function waitRecords(log: LogStore, threadId: string) {
+/** The records of the log of `threadId` that open or end a wait, and resolved text. */
+async function readLogDetails(
+  log: LogStore,
+  threadId: string,
+  initialOperationId: string,
+) {
   const logId = logIdOf({ logId: threadId })
   const records: Array<Record<string, unknown>> = []
+  let resolveText = ''
   let after = 0
   for (;;) {
     const page = await log.read({ logId, after, limit: 256 })
-    if (page.length === 0) return records
+    if (page.length === 0) return { records, resolveText }
     for (const entry of page) {
       after = entry.seq
       const { type } = entry.record
@@ -243,6 +273,20 @@ async function waitRecords(log: LogStore, threadId: string) {
         type === 'harness.wait.settled'
       ) {
         records.push(entry.record)
+      }
+      if (
+        type === 'harness.event' &&
+        entry.record.operationId !== initialOperationId
+      ) {
+        const event = entry.record.event as
+          | { type?: unknown; delta?: unknown }
+          | undefined
+        if (
+          event?.type === 'TEXT_MESSAGE_CONTENT' &&
+          typeof event.delta === 'string'
+        ) {
+          resolveText += event.delta
+        }
       }
     }
   }
@@ -260,10 +304,12 @@ const textsOf = (messages: Array<{ role: string; content: unknown }>) =>
 
 interface Run {
   threadId: string
+  initialOperationId: string
   hostB: HarnessHost
   log: LogStore
   a: ReturnType<typeof harnessWith>
   b: ReturnType<typeof harnessWith>
+  toolExecutions: { count: number }
   handlerB: (request: Request) => Promise<Response>
   /** How the first turn of host A ended. */
   turn: { text?: string; interrupts?: number; error?: string }
@@ -288,8 +334,9 @@ async function start(request: Request) {
   const hostB = createHarnessHost({
     persistence: { stores: { log: memoryLogStore({ state: logState }) } },
   })
-  const a = harnessWith(scenario)
-  const b = harnessWith(scenario)
+  const toolExecutions = { count: 0 }
+  const a = harnessWith(scenario, toolExecutions)
+  const b = harnessWith(scenario, toolExecutions)
   try {
     const owner = await hostA.open(a.harness, { threadId })
     const handlerB = createHarnessHandler({
@@ -298,7 +345,13 @@ async function start(request: Request) {
       openAccess: true,
     })
     const turn: Run['turn'] = {}
-    owner.send(`[harness-waits] ${scenario}`).then(
+    const operation =
+      scenario === 'run-tool-approval'
+        ? owner.runTool({ name: 'guarded', args: {} })
+        : scenario === 'run-tool-ask'
+          ? owner.runTool({ name: 'confirm', args: {} })
+          : owner.send(`[harness-waits] ${scenario}`)
+    operation.then(
       (result) => {
         turn.text = result.text
         turn.interrupts = result.interrupts?.length ?? 0
@@ -313,7 +366,18 @@ async function start(request: Request) {
       await hostA.close()
       await hostB.close()
     }
-    runs.set(runId, { threadId, hostB, log, a, b, handlerB, turn, stop })
+    runs.set(runId, {
+      threadId,
+      initialOperationId: operation.id,
+      hostB,
+      log,
+      a,
+      b,
+      toolExecutions,
+      handlerB,
+      turn,
+      stop,
+    })
     setTimeout(() => void stop(), RUN_TTL_MS)
     return Response.json({ runId, threadId })
   } catch (error) {
@@ -329,12 +393,19 @@ async function debug(run: Run) {
     threadId: run.threadId,
   })
   const snapshot = await view.snapshot()
+  const { records, resolveText } = await readLogDetails(
+    run.log,
+    run.threadId,
+    run.initialOperationId,
+  )
   return Response.json({
     turn: run.turn,
     status: snapshot.status,
     pendingWaits: snapshot.pendingWaits,
     transcript: textsOf(await view.transcript()),
-    records: await waitRecords(run.log, run.threadId),
+    records,
+    resolveText,
+    toolExecutions: run.toolExecutions.count,
     modelCallsA: run.a.counter.calls,
     modelCallsB: run.b.counter.calls,
   })

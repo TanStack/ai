@@ -70,6 +70,8 @@ export interface InterruptedTurnRecord {
   handoff?: Omit<HandoffRecord, 'runId'>
   /** Who sent the input of the stopped turn. */
   user?: RecordUser
+  /** `true` when the stopped turn started with no user. */
+  anonymous?: boolean
   /** The `context` of the stopped turn's input. JSON. */
   context?: unknown
   /** The JSON overrides of the stopped turn, so a resolve keeps them. */

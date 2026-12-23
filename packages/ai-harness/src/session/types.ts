@@ -632,6 +632,12 @@ export interface InterruptedTurn {
    * credential answers its sign-ins.
    */
   user?: { id: string; name?: string; tenantId?: string }
+  /**
+   * `true` when the stopped turn started with no user (distinguishing an
+   * intentionally userless turn from a legacy record where `user` was
+   * omitted).
+   */
+  anonymous?: boolean
   /** The `context` of the stopped turn's input, so the resume sees it too. */
   context?: unknown
   /** The JSON overrides of the stopped turn, so a resolve keeps them. */

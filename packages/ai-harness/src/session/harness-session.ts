@@ -1279,7 +1279,9 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             resume,
             answers: this.interrupted,
-            user: this.interrupted.user ?? input.user,
+            user: this.interrupted.anonymous
+              ? undefined
+              : (this.interrupted.user ?? input.user),
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
             ...(this.interrupted.tool ? { tool: this.interrupted.tool } : {}),
@@ -1572,10 +1574,17 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
               interruptedBeforeDrop,
             )
             if (resolvedTool) {
+              const {
+                user: _prevUser,
+                anonymous: _prevAnonymous,
+                ...restInterrupted
+              } = this.interrupted
               this.interrupted = {
-                ...this.interrupted,
+                ...restInterrupted,
                 tool: resolvedTool.tool,
-                ...storedUser(resolvedTool.user),
+                ...(resolvedTool.user
+                  ? storedUser(resolvedTool.user)
+                  : { anonymous: true }),
               }
               await this.saveInterrupted(this.interrupted)
             }
@@ -1654,7 +1663,9 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             resume: remainingResume,
             answers: this.interrupted,
-            user: this.interrupted.user ?? input.user,
+            user: this.interrupted.anonymous
+              ? undefined
+              : (this.interrupted.user ?? input.user),
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
             ...(this.interrupted.tool ? { tool: this.interrupted.tool } : {}),
@@ -1719,7 +1730,9 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       this.enqueueTurn({
         operation,
         inputId: input.inputId,
-        user: resolvedToolContinuation?.user ?? input.user,
+        user: resolvedToolContinuation
+          ? resolvedToolContinuation.user
+          : input.user,
         ...(resolvedToolContinuation && input.user
           ? { sender: input.user }
           : {}),

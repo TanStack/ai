@@ -1446,6 +1446,7 @@ export abstract class SessionTurn<
                 ...(messages ? { routed: { messages, root: isRootPart } } : {}),
                 ...(handoff ? { handoff } : {}),
                 ...storedUser(sender),
+                ...(sender === undefined ? { anonymous: true } : {}),
                 ...(turn.context !== undefined
                   ? { context: turn.context }
                   : {}),
@@ -2015,6 +2016,7 @@ export abstract class SessionTurn<
             runId: operation.id,
             interrupts,
             ...storedUser(sender),
+            ...(sender === undefined ? { anonymous: true } : {}),
             ...(turn.context !== undefined ? { context: turn.context } : {}),
             ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
             ...(toolTurn ? { tool: toolTurn } : {}),
