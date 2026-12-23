@@ -197,7 +197,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
       .map((c) => (c as { delta: string }).delta)
       .join('')
     expect(text).toBe('Sure, {not a call}')
-    const types = chunks.map((c) => c.type)
+    const types: Array<string> = chunks.map((c) => c.type)
     expect(types.lastIndexOf('TEXT_MESSAGE_CONTENT')).toBeLessThan(
       types.indexOf('TEXT_MESSAGE_END'),
     )
@@ -268,7 +268,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
       .map((c) => (c as { delta: string }).delta)
       .join('')
     expect(reasoning).toBe('let me think')
-    const types = chunks.map((c) => c.type)
+    const types: Array<string> = chunks.map((c) => c.type)
     expect(types.indexOf('REASONING_END')).toBeLessThan(
       types.indexOf('RUN_FINISHED'),
     )
