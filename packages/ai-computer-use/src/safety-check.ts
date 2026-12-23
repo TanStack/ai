@@ -1,7 +1,7 @@
 import { defineInterrupt } from '@tanstack/ai'
 import { z } from 'zod'
 
-/** One OpenAI pending safety check on a computer call. */
+/** One pending safety check on a computer call. */
 export const safetyCheckSchema = z.object({
   id: z.string(),
   code: z.string().nullish(),
@@ -9,7 +9,7 @@ export const safetyCheckSchema = z.object({
 })
 
 /**
- * The interrupt that asks a person to approve a computer action with OpenAI
+ * The interrupt that asks a person to approve a computer action with provider
  * safety checks. The interrupt key is the tool call id.
  *
  * - Payload: `{ checks, action }`. `checks` are the pending safety checks.
