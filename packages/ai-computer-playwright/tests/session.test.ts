@@ -65,13 +65,18 @@ it('pins one exact target, applies one write per observation, and releases the h
   expect(await controls.observe()).toBeUndefined()
 })
 
-it('pins the current element again on each observation', async () => {
+it('fails one read when the page replaces an element, then pins the new one', async () => {
   const { controls, element, locator } = setup()
-  await controls.observe()
-  // After a page load the first handle is stale. A new read must not keep it.
+  const approved = await controls.observe()
+  // After a page load the pinned handle no longer matches.
+  locator.evaluateAll.mockResolvedValueOnce(undefined as never)
+  expect(await controls.observe()).toBeUndefined()
+  const step = { type: 'fill', id: 1, text: 'Hello' } as const
+  expect(await controls.perform(step, undefined, approved)).toBe(false)
   expect(await controls.observe()).toBeDefined()
   expect(locator.elementHandles).toHaveBeenCalledTimes(2)
   expect(element.dispose).toHaveBeenCalledTimes(1)
+  expect(element.fill).not.toHaveBeenCalled()
   controls.close()
 })
 

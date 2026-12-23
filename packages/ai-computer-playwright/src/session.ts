@@ -68,10 +68,11 @@ export function browserControls(
     async observe(signal) {
       const token = ++revision
       latest = undefined
-      // A page load or a remount replaces the elements. Pin the current ones.
-      release()
       const current = await snapshot(signal)
       if (token !== revision) return undefined
+      // A page load or a remount replaced an element. This read fails, so a
+      // running plan stops. The next read pins the current elements.
+      if (!current) release()
       latest = current
       return latest
     },
