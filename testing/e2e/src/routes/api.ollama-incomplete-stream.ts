@@ -72,6 +72,7 @@ async function runChat(baseURL: string): Promise<RunResult> {
   try {
     for await (const event of chat({
       threadId: 'ollama-incomplete-stream',
+      runId: 'ollama-incomplete-stream-run',
       adapter: createOllamaChat('mistral', { baseURL }),
       messages: [{ role: 'user', content: 'Reply' }],
       middleware: [

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EventType } from '@tanstack/ai'
+import { EventType, chat } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import {
   OllamaTextAdapter,
@@ -11,6 +11,7 @@ import type {
   AdapterYieldChunk,
   ContentPartDataSource,
   ContentPartUrlSource,
+  StreamChunk,
   Tool,
 } from '@tanstack/ai'
 
@@ -376,6 +377,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     const chunks = await collectStream(
       createOllamaChat('llama3.2').chatStream({
         threadId: 'thread-1',
+        runId: 'run-1',
         logger: testLogger,
         model: 'llama3.2',
         messages: [{ role: 'user', content: 'hi' }],
@@ -383,12 +385,15 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     const types = chunks.map((c) => c.type)
-    expect(types).not.toContain('RUN_FINISHED')
-    expect(types.slice(-2)).toEqual(['TEXT_MESSAGE_END', 'RUN_ERROR'])
+    expect(types).not.toContain(EventType.RUN_FINISHED)
+    expect(types.slice(-2)).toEqual([
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_ERROR,
+    ])
     expect(chunks.at(-1)).toMatchObject({
       code: 'incomplete-stream',
       message: 'Ollama stream ended before a done chunk',
-      runId: (chunks[0] as { runId?: string }).runId,
+      runId: 'run-1',
       threadId: 'thread-1',
     })
   })
@@ -417,8 +422,8 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     expect(chunks.map((c) => c.type).slice(-2)).toEqual([
-      'TEXT_MESSAGE_END',
-      'RUN_ERROR',
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_ERROR,
     ])
     expect(chunks.at(-1)).toMatchObject({ code: 'incomplete-stream' })
   })
@@ -446,11 +451,79 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     expect(chunks.at(-1)).toMatchObject({
-      type: 'RUN_ERROR',
+      type: EventType.RUN_ERROR,
       message: 'model crashed',
     })
     expect(chunks.at(-1)).not.toMatchObject({ code: 'incomplete-stream' })
   })
+
+  const failBeforeFirstChunk = () =>
+    chatMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
+  const cutAfterFirstChunk = () =>
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Once upon' },
+          done: false,
+        },
+      ]),
+    )
+
+  const cutSecondLoopCall = () => {
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: {
+            role: 'assistant',
+            content: '',
+            tool_calls: [
+              { function: { name: 'search', arguments: { q: 'cats' } } },
+            ],
+          },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+    cutAfterFirstChunk()
+  }
+
+  it.each([
+    ['on the second call of a tool loop', undefined, cutSecondLoopCall],
+    ['on the second call of a tool loop', 'run-1', cutSecondLoopCall],
+    ['before the first chunk', undefined, failBeforeFirstChunk],
+    ['before the first chunk', 'run-1', failBeforeFirstChunk],
+    ['after the first chunk', undefined, cutAfterFirstChunk],
+    ['after the first chunk', 'run-1', cutAfterFirstChunk],
+  ])(
+    'keeps the RUN_ERROR of a stream that fails %s on the run chat() started (run id %s)',
+    async (_, runId, fail) => {
+      fail()
+
+      const chunks: Array<StreamChunk> = []
+      for await (const chunk of chat({
+        adapter: createOllamaChat('llama3.2'),
+        threadId: 'thread-1',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [{ ...searchTool, execute: () => Promise.resolve('found') }],
+        debug: false,
+        ...(runId && { runId }),
+      })) {
+        chunks.push(chunk)
+      }
+
+      const started = chunks.find((c) => c.type === EventType.RUN_STARTED)
+      const failed = chunks.find((c) => c.type === EventType.RUN_ERROR)
+      expect(failed).toBeDefined()
+      // The public RUN_ERROR keeps its run id under metadata.tanstack. Without
+      // one, the client ends the current run.
+      const failedRunId = failed?.metadata?.tanstack?.runId
+      expect([undefined, started?.runId]).toContain(failedRunId)
+      if (runId) expect(failedRunId).toBe(runId)
+    },
+  )
 
   it('closes open reasoning before RUN_ERROR when the stream ends without done', async () => {
     chatMock.mockResolvedValueOnce(
@@ -473,9 +546,9 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     expect(chunks.map((c) => c.type).slice(-3)).toEqual([
-      'REASONING_MESSAGE_END',
-      'REASONING_END',
-      'RUN_ERROR',
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.RUN_ERROR,
     ])
     expect(chunks.at(-1)).toMatchObject({ code: 'incomplete-stream' })
   })
@@ -503,7 +576,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
       }),
     )
 
-    expect(chunks.map((c) => c.type)).not.toContain('RUN_ERROR')
+    expect(chunks.map((c) => c.type)).not.toContain(EventType.RUN_ERROR)
   })
 })
 
