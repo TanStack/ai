@@ -90,13 +90,13 @@ export function openLiveSocket(
       new Error('No WebSocket available. Pass a WebSocket constructor.'),
     )
   }
+  const abortReason = () =>
+    abortSignal?.reason instanceof Error
+      ? abortSignal.reason
+      : new Error('The session was aborted before it connected.')
   if (abortSignal?.aborted) {
     options.socket?.close(1000)
-    return Promise.reject(
-      abortSignal.reason instanceof Error
-        ? abortSignal.reason
-        : new Error('The session was aborted before it connected.'),
-    )
+    return Promise.reject(abortReason())
   }
   const ws = options.socket ?? new Ctor(options.url ?? '', options.protocols)
   ws.binaryType = 'arraybuffer'
@@ -167,7 +167,11 @@ export function openLiveSocket(
     },
   }
 
-  const onAbort = () => live.close()
+  const onAbort = () => {
+    // Reject with the abort reason first, so a hang-up is not reported as a failed connect.
+    if (!ready) rejectConnect(abortReason())
+    live.close()
+  }
   abortSignal?.addEventListener('abort', onAbort, { once: true })
 
   return new Promise((resolve, reject) => {

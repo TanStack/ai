@@ -65,6 +65,22 @@ describe('openLiveSocket', () => {
     expect(socket.readyState).toBe(3)
   })
 
+  it('rejects with the abort reason when aborted while connecting', async () => {
+    const abort = new AbortController()
+    const { ws, opening } = connect({
+      connect: {
+        emit: () => {},
+        end: () => {},
+        abortSignal: abort.signal,
+        closeHandshakeMs: 1000,
+      },
+      readyWhen: () => false,
+    })
+    ws.sockets[0]!.open()
+    abort.abort(new Error('caller hung up'))
+    await expect(opening).rejects.toThrow('caller hung up')
+  })
+
   it('rejects connect when the provider fails before it is ready', async () => {
     const { ws, events, opening } = connect({
       readyWhen: (m) => (m as { type?: string }).type === 'ready',
