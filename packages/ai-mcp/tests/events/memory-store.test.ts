@@ -47,6 +47,22 @@ describe('inMemoryMCPEventStore', () => {
     expect(got?.id).toBe('sub-9')
   })
 
+  it('clearing id removes the old byId entry', async () => {
+    const store = inMemoryMCPEventStore()
+    await store.set(record({ id: 'sub-9' }))
+    await store.update('key-1', { id: undefined })
+    expect(await store.getById('sub-9')).toBeUndefined()
+  })
+
+  it('update isolates nested caller-owned patch values', async () => {
+    const store = inMemoryMCPEventStore()
+    await store.set(record())
+    const patchArgs = { path: '/b' }
+    await store.update('key-1', { arguments: patchArgs })
+    patchArgs.path = '/MUTATED_BY_CALLER'
+    expect((await store.get('key-1'))?.arguments).toEqual({ path: '/b' })
+  })
+
   it('update merges only the given fields', async () => {
     const store = inMemoryMCPEventStore()
     const saved = record()

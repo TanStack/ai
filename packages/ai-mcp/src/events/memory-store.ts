@@ -48,14 +48,15 @@ export function inMemoryMCPEventStore(): MCPEventStore {
     async update(key, patch) {
       const stored = byKey.get(key)
       if (stored === undefined) return
+      const clonedPatch = structuredClone(patch)
       if (
-        patch.id !== undefined &&
+        Object.prototype.hasOwnProperty.call(clonedPatch, 'id') &&
         stored.id !== undefined &&
-        patch.id !== stored.id
+        clonedPatch.id !== stored.id
       ) {
         byId.delete(stored.id)
       }
-      Object.assign(stored, patch)
+      Object.assign(stored, clonedPatch)
       index(stored)
     },
     async delete(key) {
