@@ -784,8 +784,10 @@ const CLAUDE_OPUS_5_6 = {
   max_output_tokens: 128_000,
   supports: {
     input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
     tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
     AnthropicContainerOptions &
@@ -804,8 +806,10 @@ const CLAUDE_SONNET_5_6 = {
   max_output_tokens: 128_000,
   supports: {
     input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
     tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
   },
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
     AnthropicContainerOptions &
@@ -1334,6 +1338,8 @@ export const ANTHROPIC_NO_FORCED_TOOL_MODELS: ReadonlySet<string> = new Set(
     CLAUDE_OPUS_5_5,
     CLAUDE_SONNET_5_5,
     CLAUDE_HAIKU_5_5,
+    CLAUDE_OPUS_5_6,
+    CLAUDE_SONNET_5_6,
   ]
     .filter((model) => 'forced_tool_choice' in model.supports)
     .map((model) => model.id),
@@ -1391,6 +1397,8 @@ const ANTHROPIC_REASONING = {
   [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.reasoning,
   [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.reasoning,
   [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.reasoning,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.reasoning,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.reasoning,
 }
 
 /**

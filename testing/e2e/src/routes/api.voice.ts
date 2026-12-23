@@ -26,9 +26,10 @@ function createVoiceAdapter(
   provider: Provider,
   aimockPort?: number,
   testId?: string,
+  model: 'eleven_ttv_v3' | 'eleven_ttv_v4' = 'eleven_ttv_v3',
 ) {
   if (provider !== 'elevenlabs') return undefined
-  return createElevenLabsVoiceDesign('eleven_ttv_v3', DUMMY_KEY, {
+  return createElevenLabsVoiceDesign(model, DUMMY_KEY, {
     baseUrl: llmockBase(aimockPort),
     headers: testHeaders(testId),
   })
@@ -41,16 +42,31 @@ export const Route = createFileRoute('/api/voice')({
         await import('@/lib/llmock-server').then((m) => m.ensureLLMock())
         const body = await request.json()
         const data = body.forwardedProps ?? body
-        const { prompt, name, provider, testId, aimockPort } = data as {
+        const {
+          prompt,
+          name,
+          provider,
+          testId,
+          aimockPort,
+          model,
+          referenceAudio,
+        } = data as {
           prompt: string
           name?: string
           provider: Provider
           testId?: string
           aimockPort?: number
+          model?: 'eleven_ttv_v3' | 'eleven_ttv_v4'
+          referenceAudio?: string
         }
 
         try {
-          const adapter = createVoiceAdapter(provider, aimockPort, testId)
+          const adapter = createVoiceAdapter(
+            provider,
+            aimockPort,
+            testId,
+            model,
+          )
           if (!adapter) {
             return new Response(
               JSON.stringify({
@@ -66,6 +82,7 @@ export const Route = createFileRoute('/api/voice')({
             adapter,
             prompt,
             ...(name ? { name } : {}),
+            ...(referenceAudio ? { referenceAudio } : {}),
           })
           return new Response(
             JSON.stringify({
