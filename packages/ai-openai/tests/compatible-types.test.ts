@@ -1,6 +1,6 @@
 import { expectTypeOf, test } from 'vitest'
-import OpenAI from 'openai'
 import { chat, createModel } from '@tanstack/ai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import {
   OpenAICompatibleChatAdapter,
   OpenAICompatibleResponsesAdapter,
@@ -63,7 +63,7 @@ const REASONING = {
 } as const
 
 test('chat({ reasoning }) takes the levels of the TReasoning generic', () => {
-  const client = new OpenAI({ apiKey: 'k' })
+  const client = createOpenAIClient({ apiKey: 'k' })
   const messages = [{ role: 'user' as const, content: 'Hi' }]
   const adapter = new OpenAICompatibleChatAdapter<
     'deepseek-reasoner',
@@ -87,7 +87,7 @@ test('chat({ reasoning }) takes the levels of the TReasoning generic', () => {
 })
 
 test('the reasoning option must match the TReasoning generic', () => {
-  const client = new OpenAI({ apiKey: 'k' })
+  const client = createOpenAIClient({ apiKey: 'k' })
   type Levels = ModelReasoningCapability<typeof REASONING>
   const ChatWithLevels = OpenAICompatibleChatAdapter<
     'm',
@@ -125,7 +125,7 @@ test('the reasoning option must match the TReasoning generic', () => {
 })
 
 test('chat({ reasoning }) stays a type error without the generic', () => {
-  const client = new OpenAI({ apiKey: 'k' })
+  const client = createOpenAIClient({ apiKey: 'k' })
   const adapter = new OpenAICompatibleChatAdapter(client, 'plain', 'p')
   chat({
     adapter,

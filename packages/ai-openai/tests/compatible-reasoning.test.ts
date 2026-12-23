@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import OpenAI from 'openai'
 import { createOpenAIClient } from '@tanstack/openai-base'
 import { EventType, createModel } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
@@ -168,7 +167,7 @@ describe('OpenAI-compatible adapters send chat({ reasoning })', () => {
     reasoning: ReasoningRequest | undefined,
     withLevels = true,
   ) {
-    const client = new OpenAI({ apiKey: 'test-api-key' })
+    const client = createOpenAIClient({ apiKey: 'test-api-key' })
     const create = vi.fn().mockResolvedValue(createAsyncIterable([]))
     if (api === 'chat') {
       client.chat.completions.create =
@@ -307,7 +306,7 @@ describe('the OpenAI-compatible factories send the levels of the model', () => {
 /** Issue #2202: the thinking of an assistant message goes back on request. */
 describe('OpenAICompatibleChatAdapter replayReasoningAs', () => {
   async function sentAssistant(replayReasoningAs?: string) {
-    const client = new OpenAI({ apiKey: 'test-api-key' })
+    const client = createOpenAIClient({ apiKey: 'test-api-key' })
     const create = vi.fn().mockResolvedValue(createAsyncIterable([]))
     client.chat.completions.create =
       create as typeof client.chat.completions.create

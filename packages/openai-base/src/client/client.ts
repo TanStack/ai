@@ -94,7 +94,7 @@ export function enableResponsesStreamDrain(stream: AsyncIterable<unknown>) {
 }
 
 /** One abort that follows the caller and can also stop the HTTP body. */
-function linkCallerAbort(caller: AbortSignal | undefined) {
+function linkCallerAbort(caller: AbortSignal | null | undefined) {
   const stop = new AbortController()
   const forwardAbort = () => stop.abort(caller?.reason)
   const dispose = () => caller?.removeEventListener('abort', forwardAbort)

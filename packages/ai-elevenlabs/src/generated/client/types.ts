@@ -4699,6 +4699,9 @@ export type ElevenlabsPostV1TextToVoiceDesignStatus200 = {
 export const elevenlabsPostV1TextToVoiceDesignRequestModelIdEnum = {
   eleven_multilingual_ttv_v2: 'eleven_multilingual_ttv_v2',
   eleven_ttv_v3: 'eleven_ttv_v3',
+  // The published schema lags the SDK. `eleven_ttv_v4` is a voice-design model
+  // (@elevenlabs/elevenlabs-js 2.85, #2613) and the adapter sends it.
+  eleven_ttv_v4: 'eleven_ttv_v4',
 } as const
 
 export type ElevenlabsPostV1TextToVoiceDesignRequestModelIdEnumKey =
@@ -4714,7 +4717,7 @@ export type ElevenlabsPostV1TextToVoiceDesignBody = {
    */
   voice_description: string
   /**
-   * @description Model to use for the voice generation. Possible values: eleven_multilingual_ttv_v2, eleven_ttv_v3.
+   * @description Model to use for the voice generation. Possible values: eleven_multilingual_ttv_v2, eleven_ttv_v3, eleven_ttv_v4.
    * @default 'eleven_multilingual_ttv_v2'
    * @example eleven_multilingual_ttv_v2
    * @type string | undefined

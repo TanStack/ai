@@ -83,7 +83,7 @@ export interface OpenAIClientLike {
   readonly baseURL: string
   readonly chat: {
     readonly completions: {
-      readonly create: {
+      create: {
         (
           body: NonStreaming<ChatBody>,
           options?: RequestOptions,
@@ -100,7 +100,7 @@ export interface OpenAIClientLike {
     }
   }
   readonly responses: {
-    readonly create: {
+    create: {
       (
         body: NonStreaming<ResponsesBody>,
         options?: RequestOptions,

@@ -22950,7 +22950,7 @@ export type OpenaiPostChatCompletionsBody = CreateModelResponseProperties & {
    * @maximum 9223372036854776000
    * @type integer | undefined
    */
-  seed?: bigint | null
+  seed?: number | null
   stream_options?: ChatCompletionStreamOptions
   /**
    * @description A list of tools the model may call. You can provide either
@@ -23417,7 +23417,7 @@ export type OpenaiPostCompletionsBody = {
    * Format: `int64`
    * @type integer | undefined
    */
-  seed?: bigint | null
+  seed?: number | null
   /**
    * @description Not supported with latest reasoning models `o3` and `o4-mini`.
    *
@@ -25373,7 +25373,7 @@ export type OpenaiPostRealtimeClientSecretsBody = {
      * @default 600
      * @type integer | undefined
      */
-    seconds?: bigint
+    seconds?: number
   }
   /**
    * @description Session configuration to use for the client secret. Choose either a realtime
@@ -26127,7 +26127,7 @@ export type OpenaiPostRealtimeTranslationsClientSecretsBody = {
      * @default 600
      * @type integer | undefined
      */
-    seconds?: bigint
+    seconds?: number
   }
   /**
    * @description Realtime translation session configuration. Translation sessions stream source
