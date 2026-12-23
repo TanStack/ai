@@ -634,6 +634,7 @@ describe('OllamaTextAdapter.structuredOutput', () => {
 
 describe('OllamaTextAdapter.chatStream (image sources)', () => {
   const PNG_BASE64 = 'iVBORw0KGgo='
+  const PNG_BYTES = Uint8Array.from(atob(PNG_BASE64), (c) => c.charCodeAt(0))
 
   function streamWithImage(
     source: ContentPartDataSource | ContentPartUrlSource,
@@ -667,32 +668,63 @@ describe('OllamaTextAdapter.chatStream (image sources)', () => {
 
   function sentImages() {
     const call = chatMock.mock.calls[0]![0] as {
-      messages: Array<{ images?: Array<string> }>
+      messages: Array<{ images?: Array<Uint8Array> }>
     }
     return call.messages[0]!.images
   }
 
-  it('sends a data source as is', async () => {
+  it('sends a data source as bytes', async () => {
     await streamWithImage({
       type: 'data',
       value: PNG_BASE64,
       mimeType: 'image/png',
     })
-    expect(sentImages()).toEqual([PNG_BASE64])
+    expect(sentImages()).toEqual([PNG_BYTES])
   })
 
-  it('sends the base64 of a data: URL source', async () => {
+  it('sends the bytes of a data: URL source', async () => {
     await streamWithImage({
       type: 'url',
       value: `data:image/png;base64,${PNG_BASE64}`,
     })
-    expect(sentImages()).toEqual([PNG_BASE64])
+    expect(sentImages()).toEqual([PNG_BYTES])
+  })
+
+  it('percent-decodes a data: URL payload', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: `data:image/png;base64,${PNG_BASE64.replace('=', '%3D')}`,
+    })
+    expect(sentImages()).toEqual([PNG_BYTES])
+  })
+
+  // ollama-js reads an image string from disk when it names an existing file.
+  it('never hands the SDK a string that could be a file path', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: 'data:image/png;base64,/etc//passwd',
+    })
+    expect(sentImages()![0]).toBeInstanceOf(Uint8Array)
+  })
+
+  it('rejects an image payload that is not base64', async () => {
+    await expect(
+      streamWithImage({
+        type: 'url',
+        value: 'data:image/png;base64,/tmp/probe.txt',
+      }),
+    ).rejects.toThrow(/not valid base64/)
+    expect(chatMock).not.toHaveBeenCalled()
   })
 
   it('rejects a remote URL source before calling Ollama', async () => {
-    await expect(
-      streamWithImage({ type: 'url', value: 'https://example.com/cat.png' }),
-    ).rejects.toThrow(/ollama does not fetch image URLs/)
+    const error = await streamWithImage({
+      type: 'url',
+      value: 'https://example.com/cat.png?token=secret',
+    }).catch((e: Error) => e)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toMatch(/ollama does not fetch image URLs/)
+    expect((error as Error).message).not.toContain('secret')
     expect(chatMock).not.toHaveBeenCalled()
   })
 })
