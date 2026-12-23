@@ -1946,7 +1946,11 @@ function elevenlabsVoiceMount(): Mountable {
             'Missing voice_description — the design endpoint requires a prompt.',
           )
         }
-        if (body.model_id !== 'eleven_ttv_v3') {
+        // The v4 test sends reference audio, so v4 must arrive with it.
+        const isV4WithReference =
+          body.model_id === 'eleven_ttv_v4' &&
+          body.reference_audio_base64 === 'QUJD'
+        if (body.model_id !== 'eleven_ttv_v3' && !isV4WithReference) {
           return rejectElevenLabsRequest(
             res,
             `Unexpected model_id: ${String(body.model_id)}.`,

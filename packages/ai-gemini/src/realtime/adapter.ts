@@ -23,7 +23,9 @@ export function toRealtimeUsage(usage: UsageMetadata) {
   return {
     completionTokens:
       (usage.responseTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
-    promptTokens: usage.promptTokenCount ?? 0,
+    // Tool-use prompt tokens are input and counted in totalTokenCount.
+    promptTokens:
+      (usage.promptTokenCount ?? 0) + (usage.toolUsePromptTokenCount ?? 0),
     totalTokens: usage.totalTokenCount ?? 0,
   }
 }

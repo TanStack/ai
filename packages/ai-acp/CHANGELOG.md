@@ -1,5 +1,13 @@
 # @tanstack/ai-acp
 
+## 1.2.3
+
+### Patch Changes
+
+- Updated dependencies [[`995830b`](https://github.com/TanStack/ai/commit/995830b8636bb926f98823c7c8fc71a5aad76ee3), [`829b0ef`](https://github.com/TanStack/ai/commit/829b0ef5d7c2c6bc9607cfbbbcef9a9ef5c6caf3), [`cb1c380`](https://github.com/TanStack/ai/commit/cb1c380a87f09853e616e90ad5d2557e2b37684a), [`9103f28`](https://github.com/TanStack/ai/commit/9103f287f6c9a03789d0d9b8dc85c149b7db96d8), [`eba87f6`](https://github.com/TanStack/ai/commit/eba87f62043e2625893d99846e4d59b6ca277068)]:
+  - @tanstack/ai-harness@0.10.0
+  - @tanstack/ai-sandbox@1.7.4
+
 ## 1.2.2
 
 ### Patch Changes

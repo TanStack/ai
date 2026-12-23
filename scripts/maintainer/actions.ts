@@ -1,11 +1,10 @@
 /**
  * Mutation planning + execution for the sweep. The sweep builds a plan of
  * `Mutation` objects first (printable in dry-run mode), then executes them
- * through the TanStack Source REST API.
+ * through the REST API.
  */
 
-import { ACK_MARKER } from './comments.ts'
-import type { SourceClient } from './source.ts'
+import type { GitHubClient } from './github.ts'
 
 export const MANAGED_LABELS: Array<{
   name: string
@@ -94,45 +93,34 @@ export function planLabelChanges(
   return mutations
 }
 
-/**
- * Create the managed labels that the repository does not have yet.
- * Throws when the label list cannot be read or a create fails.
- */
-export async function ensureManagedLabels(client: SourceClient, repo: string) {
-  // Read the list first, as `src label create` does: the forge does not say
-  // which status a POST gets for a name that exists, so never send one.
-  // ponytail: one GET with no cursor; read every page if the list ever pages.
-  const payload = await client.rest('GET', `/repos/${repo}/labels`)
-  if (!Array.isArray(payload)) {
-    throw new Error(
-      `Source REST GET /repos/${repo}/labels -> expected a list, got: ${JSON.stringify(payload).slice(0, 200)}`,
-    )
-  }
-  const labels: Array<unknown> = payload
-  const existing = new Set(
-    labels.flatMap((label) =>
-      typeof label === 'object' &&
-      label !== null &&
-      'name' in label &&
-      typeof label.name === 'string'
-        ? [label.name.toLowerCase()]
-        : [],
-    ),
-  )
-  const missing = MANAGED_LABELS.filter(
-    (label) => !existing.has(label.name.toLowerCase()),
-  )
-  for (const label of missing) {
-    await client.rest('POST', `/repos/${repo}/labels`, label)
+export async function ensureManagedLabels(
+  client: GitHubClient,
+  repo: string,
+): Promise<void> {
+  for (const label of MANAGED_LABELS) {
+    try {
+      await client.rest('POST', `/repos/${repo}/labels`, label)
+    } catch (error) {
+      // 422 = already exists; anything else should surface.
+      if (!(error instanceof Error) || !error.message.includes('422')) {
+        throw error
+      }
+    }
   }
 }
 
-async function executeOne(client: SourceClient, repo: string, m: Mutation) {
+async function executeOne(
+  client: GitHubClient,
+  repo: string,
+  m: Mutation,
+): Promise<void> {
   switch (m.kind) {
     case 'request-review':
-      await client.rest('POST', `/repos/${repo}/pulls/${m.number}/reviewers`, {
-        add: [m.reviewer],
-      })
+      await client.rest(
+        'POST',
+        `/repos/${repo}/pulls/${m.number}/requested_reviewers`,
+        { reviewers: [m.reviewer] },
+      )
       break
     case 'assign':
       await client.rest('POST', `/repos/${repo}/issues/${m.number}/assignees`, {
@@ -158,61 +146,35 @@ async function executeOne(client: SourceClient, repo: string, m: Mutation) {
   }
 }
 
-/** The HTTP status in a `SourceClient` error (`... -> HTTP 403: ...`), or null. */
-function httpStatus(error: unknown) {
-  const match =
-    error instanceof Error ? /-> HTTP (\d{3})/.exec(error.message) : null
-  return match ? Number(match[1]) : null
+function isRateLimitError(error: unknown): boolean {
+  return error instanceof Error && /HTTP (403|429)/.test(error.message)
 }
 
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 export interface ExecuteOptions {
-  /** Pause between mutations, so a long run does not hit the forge's rate limit (429). */
+  /** Pause between mutations — GitHub's secondary rate limit wants ≥1s between content-creating requests. */
   pacingMs?: number
   sleepImpl?: (ms: number) => Promise<void>
 }
 
 export async function executeMutations(
-  client: SourceClient,
+  client: GitHubClient,
   repo: string,
   mutations: Array<Mutation>,
   options: ExecuteOptions = {},
-) {
+): Promise<void> {
   const pacingMs = options.pacingMs ?? 1000
   const sleepImpl = options.sleepImpl ?? sleep
-  const assignDenied = new Set<number>()
   for (const [i, m] of mutations.entries()) {
-    if (
-      m.kind === 'comment' &&
-      m.body.includes(ACK_MARKER) &&
-      assignDenied.has(m.number)
-    ) {
-      // The ack names the assignee. Skip it when that assign was forbidden, or the marker blocks a later ack.
-      console.warn(
-        `  ⚠ [${i + 1}/${mutations.length}] skipped ${describeMutation(m)}: assign was forbidden, so the ack would name someone who is not assigned`,
-      )
-      continue
-    }
     if (i > 0) await sleepImpl(pacingMs)
     try {
       await executeOne(client, repo, m)
     } catch (error) {
-      const status = httpStatus(error)
-      const isPeopleWrite = m.kind === 'assign' || m.kind === 'request-review'
-      if (status === 403 && isPeopleWrite) {
-        // A CI run token cannot assign or request reviews yet. Skip this
-        // write and go on: comments and labels still land.
-        if (m.kind === 'assign') assignDenied.add(m.number)
-        console.warn(
-          `  ⚠ [${i + 1}/${mutations.length}] skipped ${describeMutation(m)}: the token cannot assign or request reviews (HTTP 403)`,
-        )
-        continue
-      }
-      if (status !== 429) throw error
-      // Back off once and retry before giving up (an aborted run converges
-      // on the next sweep anyway).
+      if (!isRateLimitError(error)) throw error
+      // Likely the secondary rate limit; back off once and retry before
+      // giving up (an aborted run converges on the next sweep anyway).
       console.log(`  ⏳ rate limited, backing off 60s (${describeMutation(m)})`)
       await sleepImpl(60_000)
       await executeOne(client, repo, m)
