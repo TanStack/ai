@@ -738,6 +738,8 @@ if let mode = CommandLine.arguments.dropFirst().first, mode == "capture" || mode
 } else if CommandLine.arguments.count == 1 {
   try reply(locate())
 } else {
+  // Node warns once for this code. Each other failure exits with 1.
+  guard AXIsProcessTrusted() else { exit(2) }
   guard let line = readLine(),
     let scope = try? JSONDecoder().decode(Scope.self, from: Data(line.utf8)),
     let session = Session(scope.pid, scope.readText, scope.document)

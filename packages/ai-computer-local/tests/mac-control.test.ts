@@ -41,6 +41,7 @@ const { childProcess, harness } = vi.hoisted(() => {
     children: [] as Array<{
       kill: () => void
       emitError: () => void
+      emitExit: (code: number) => void
     }>,
   }
 
@@ -152,6 +153,7 @@ const { childProcess, harness } = vi.hoisted(() => {
         child.emit('error', new Error('spawn failed'))
         stdin.emit('error', new Error('stdin failed'))
       },
+      emitExit: (code) => child.emit('exit', code),
     })
     return child
   }
@@ -290,6 +292,19 @@ describe('macOS helper', () => {
     )
   })
 
+  it('rejects an application list with a wrong shape', async () => {
+    setPlatform('darwin')
+    const apps = harness.apps
+    harness.apps = [{ ...apps[0]!, pid: '42' as never }]
+    try {
+      await expect(listMacApplications()).rejects.toThrow(
+        'invalid application list',
+      )
+    } finally {
+      harness.apps = apps
+    }
+  })
+
   it('cancels listing after the helper starts', async () => {
     setPlatform('darwin')
     const controller = new AbortController()
@@ -410,6 +425,37 @@ describe('macOS helper', () => {
     const session = macControls({ pid: 9 })
     expect(await session.observe()).toBeUndefined()
     session.close()
+  })
+
+  it('returns nothing when a control has a wrong shape', async () => {
+    setPlatform('darwin')
+    const { focused: _, ...row } = harness.observe[0]!
+    harness.observe = [row as never]
+    const session = macControls({ pid: 9 })
+    expect(await session.observe()).toBeUndefined()
+    session.close()
+  })
+
+  it('warns once when macOS has not given the Accessibility permission', async () => {
+    setPlatform('darwin')
+    vi.resetModules()
+    // A copy of the module with no warning yet.
+    const fresh = await import('../src/mac-control')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const session = fresh.macControls({ pid: 9 })
+      await session.observe()
+      harness.children.at(-1)?.emitExit(1)
+      expect(warn).not.toHaveBeenCalled()
+      harness.children.at(-1)?.emitExit(2)
+      harness.children.at(-1)?.emitExit(2)
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Give the Accessibility permission'),
+      )
+      session.close()
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('closes a session that is cancelled during a request', async () => {

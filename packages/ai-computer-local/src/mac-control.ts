@@ -17,6 +17,17 @@ import type {
 const run = promisify(execFile)
 let helper: Promise<string> | undefined
 let warned = false
+/** The helper exits with this code when macOS has not given the Accessibility permission. */
+const NO_PERMISSION = 2
+
+/** Tell once why the driver has no Mac controls. */
+function warnUnavailable(reason: string) {
+  if (warned) return
+  warned = true
+  console.warn(
+    `@tanstack/ai-computer-local: the macOS control helper is not available, so the driver reads no controls. ${reason}`,
+  )
+}
 
 // Only the first opt-in lookup on a Mac needs the Swift compiler. Keep the
 // executable private to this process and out of the package install.
@@ -41,12 +52,9 @@ async function getHelper(signal?: AbortSignal) {
   signal?.throwIfAborted()
   helper ??= compile().catch((error: unknown) => {
     helper = undefined
-    if (!warned) {
-      warned = true
-      console.warn(
-        `@tanstack/ai-computer-local: the macOS control helper is not available, so the driver reads no controls. It did not compile: ${error instanceof Error ? error.message.slice(0, 300) : String(error)}`,
-      )
-    }
+    warnUnavailable(
+      `It did not compile: ${error instanceof Error ? error.message.slice(0, 300) : String(error)}`,
+    )
     throw error
   })
   if (!signal) return helper
@@ -85,6 +93,39 @@ export interface MacApplication {
   frontmost: boolean
 }
 
+function isApplication(row: unknown): row is MacApplication {
+  return (
+    !!row &&
+    typeof row === 'object' &&
+    'pid' in row &&
+    typeof row.pid === 'number' &&
+    'bundleId' in row &&
+    typeof row.bundleId === 'string' &&
+    'name' in row &&
+    typeof row.name === 'string' &&
+    'frontmost' in row &&
+    typeof row.frontmost === 'boolean'
+  )
+}
+
+// ponytail: checks the fields this package reads, not each action name.
+function isControl(row: unknown): row is ComputerControl {
+  return (
+    !!row &&
+    typeof row === 'object' &&
+    'id' in row &&
+    typeof row.id === 'number' &&
+    'role' in row &&
+    typeof row.role === 'string' &&
+    'name' in row &&
+    typeof row.name === 'string' &&
+    'focused' in row &&
+    typeof row.focused === 'boolean' &&
+    'actions' in row &&
+    Array.isArray(row.actions)
+  )
+}
+
 /** List running Mac apps for the host to choose from. Never activates an app. */
 export async function listMacApplications(
   signal?: AbortSignal,
@@ -97,7 +138,12 @@ export async function listMacApplications(
     signal,
     timeout: 2000,
   })
-  return JSON.parse(stdout)
+  const reply: unknown = JSON.parse(stdout)
+  if (!Array.isArray(reply) || !reply.every(isApplication))
+    throw new Error(
+      'The macOS control helper sent an invalid application list.',
+    )
+  return reply
 }
 
 /** Whether the element that gets keys is on the main display, which the driver captures. `undefined` when macOS cannot tell. */
@@ -193,6 +239,12 @@ export function macControls({
       stdio: ['pipe', 'pipe', 'ignore'],
     })
     child.on('error', close)
+    child.on('exit', (code) => {
+      if (code === NO_PERMISSION)
+        warnUnavailable(
+          'Give the Accessibility permission to the app that runs Node.',
+        )
+    })
     child.stdin.on('error', close)
     child.stdin.write(JSON.stringify({ pid, readText, document }) + '\n')
     const output = createInterface({ input: child.stdout })
@@ -255,9 +307,10 @@ export function macControls({
     async observe(signal) {
       latest = undefined
       const response = await request({ type: 'observe' }, signal)
-      latest = Array.isArray(response)
-        ? (response as Array<ComputerControl>)
-        : undefined
+      latest =
+        Array.isArray(response) && response.every(isControl)
+          ? response
+          : undefined
       return latest
     },
     async switchTo(target, signal, observation) {
