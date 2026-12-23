@@ -8,21 +8,21 @@ import {
 import { InterruptManager } from '../src/interrupt-manager'
 
 describe('InterruptManager stale async validation', () => {
+  type ValidationResult =
+    | { value: unknown }
+    | { issues: ReadonlyArray<{ message: string }> }
+
   function setup() {
-    let resolveValidation: (result: {
-      issues: ReadonlyArray<{ message: string }>
-    }) => void = () => {}
+    let resolveValidation: (result: ValidationResult) => void = () => {}
 
     const asyncSchema = {
       '~standard': {
         version: 1 as const,
         vendor: 'test',
         validate: () =>
-          new Promise<{ issues: ReadonlyArray<{ message: string }> }>(
-            (resolve) => {
-              resolveValidation = resolve
-            },
-          ),
+          new Promise<ValidationResult>((resolve) => {
+            resolveValidation = resolve
+          }),
       },
     }
 
@@ -36,7 +36,7 @@ describe('InterruptManager stale async validation', () => {
           outputSchema: asyncSchema,
         } as any,
       ],
-      onSubmit: vi.fn(),
+      submit: vi.fn(async () => undefined),
       onChange,
     })
 
@@ -78,14 +78,18 @@ describe('InterruptManager stale async validation', () => {
       manager,
       onChange,
       hydrateBatch,
-      resolveValidation: () => resolveValidation({ issues: [{ message: 'bad' }] }),
+      resolveValidation: (
+        result: ValidationResult = { issues: [{ message: 'bad' }] },
+      ) => resolveValidation(result),
     }
   }
 
   it('ignores stale async validation settlement after reset()', async () => {
     const { manager, onChange, hydrateBatch, resolveValidation } = setup()
     hydrateBatch('run-1')
-    expect(manager.resolveClientToolOutput('tc_run-1', { answer: 'x' })).toBe(true)
+    expect(manager.resolveClientToolOutput('tc_run-1', { answer: 'x' })).toBe(
+      true,
+    )
 
     manager.reset()
     onChange.mockClear()
@@ -97,10 +101,28 @@ describe('InterruptManager stale async validation', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('ignores a stale valid result after reset()', async () => {
+    const { manager, onChange, hydrateBatch, resolveValidation } = setup()
+    hydrateBatch('run-1')
+    expect(manager.resolveClientToolOutput('tc_run-1', { answer: 'x' })).toBe(
+      true,
+    )
+
+    manager.reset()
+    onChange.mockClear()
+
+    resolveValidation({ value: { answer: 'x' } })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('ignores stale async validation settlement after hydrate() replaces the batch', async () => {
     const { manager, onChange, hydrateBatch, resolveValidation } = setup()
     hydrateBatch('run-1')
-    expect(manager.resolveClientToolOutput('tc_run-1', { answer: 'x' })).toBe(true)
+    expect(manager.resolveClientToolOutput('tc_run-1', { answer: 'x' })).toBe(
+      true,
+    )
 
     hydrateBatch('run-2')
     onChange.mockClear()
