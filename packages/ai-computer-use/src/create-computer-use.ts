@@ -1,7 +1,7 @@
 import { brandProviderTool, toolDefinition } from '@tanstack/ai'
 import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
 import { z } from 'zod'
-import { runComputerAction, sleep, withSignal } from './actions'
+import { isWebUrl, runComputerAction, sleep, withSignal } from './actions'
 import { toProviderCall } from './resolve-action'
 import { computerSafetyCheck, safetyCheckSchema } from './safety-check'
 import type {
@@ -140,16 +140,6 @@ function parseArguments(text: string) {
     return JSON.parse(text)
   } catch {
     return undefined
-  }
-}
-
-/** True for an `http:` or an `https:` URL. */
-function isWebUrl(url: string) {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'https:' || protocol === 'http:'
-  } catch {
-    return false
   }
 }
 
@@ -492,6 +482,9 @@ export function createComputerUse({
     }),
   )
 
+  // Gemini offers native navigation. Distinguish this helper from app tools.
+  navigate.metadata = { __kind: 'computer_navigate' }
+
   // ponytail: the resolver counters live in the thread state of this
   // process, like the approvals. Another server starts them at zero.
   async function resolveTurn(
@@ -541,7 +534,7 @@ export function createComputerUse({
       thread.resolvedTurns = 0
       return undefined
     }
-    const call = toProviderCall(ctx.provider, action)
+    const call = toProviderCall(ctx.provider, action, driver.display)
     thread.resolvedTurns += 1
     thread.review = action.type !== 'screenshot' && action.type !== 'wait'
     return { toolCalls: [{ name: TOOL_NAME, ...call }] }
