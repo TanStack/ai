@@ -3759,6 +3759,112 @@ describe('OpenRouter refusals', () => {
     })
   })
 
+  const refusalUsage = {
+    promptTokens: 10,
+    completionTokens: 5,
+    totalTokens: 15,
+  }
+  const partialRefusal = {
+    id: 'chatcmpl-refusal',
+    model: 'openai/gpt-4o-mini',
+    choices: [{ delta: { refusal: 'No.' }, finishReason: null }],
+    usage: refusalUsage,
+  }
+  const partialAnswer = {
+    ...partialRefusal,
+    choices: [{ delta: { content: 'Hi' }, finishReason: null }],
+  }
+
+  const streams = [
+    {
+      path: 'chatStream',
+      refusalMessage: 'No.',
+      run: () => createAdapter().chatStream(chatOptions),
+    },
+    {
+      path: 'structuredOutputStream',
+      refusalMessage: 'Model refused: No.',
+      run: () =>
+        createAdapter().structuredOutputStream({ chatOptions, outputSchema }),
+    },
+  ]
+
+  /** Sends `chunk`, then ends the stream or throws `error`. */
+  async function terminalAfter(
+    chunk: typeof partialRefusal | typeof partialAnswer,
+    run: () => AsyncIterable<AdapterYieldChunk>,
+    error?: Error,
+  ) {
+    mockSend = vi.fn().mockResolvedValue({
+      async *[Symbol.asyncIterator]() {
+        yield chunk
+        if (error) throw error
+      },
+    })
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const event of run()) chunks.push(event)
+    const terminals = chunks.filter(
+      ({ type }) => type === 'RUN_ERROR' || type === 'RUN_FINISHED',
+    )
+    expect(terminals).toHaveLength(1)
+    return terminals[0]
+  }
+
+  describe.each(streams)('$path cut off', ({ run, refusalMessage }) => {
+    it.each([
+      ['the stream fails', new Error('socket hang up')],
+      ['the stream ends without a finish reason', undefined],
+    ])('keeps the refusal when %s', async (_case, error) => {
+      const terminal = await terminalAfter(partialRefusal, run, error)
+      expect(terminal).toMatchObject({
+        type: 'RUN_ERROR',
+        message: refusalMessage,
+        code: 'refusal',
+        usage: refusalUsage,
+        error: { message: refusalMessage, code: 'refusal' },
+      })
+    })
+
+    it.each(['AbortError', 'RequestAbortedError'])(
+      'reports a caller abort (%s) after a refusal as aborted',
+      async (name) => {
+        const abort = Object.assign(new Error('stopped'), { name })
+        const terminal = await terminalAfter(partialRefusal, run, abort)
+        expect(terminal).toMatchObject({ type: 'RUN_ERROR', code: 'aborted' })
+      },
+    )
+
+    it('keeps the stream error when the model did not refuse', async () => {
+      const failure = Object.assign(new Error('socket hang up'), {
+        code: 'ECONNRESET',
+      })
+      const terminal = await terminalAfter(partialAnswer, run, failure)
+      expect(terminal).toMatchObject({
+        type: 'RUN_ERROR',
+        message: 'socket hang up',
+        code: 'ECONNRESET',
+        usage: refusalUsage,
+      })
+    })
+  })
+
+  it('keeps the refusal when the provider sends an error chunk', async () => {
+    setupMockSdkClient([
+      partialRefusal,
+      { ...partialRefusal, choices: [], error: { code: 502, message: 'Bad' } },
+    ])
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createAdapter().chatStream(chatOptions)) {
+      chunks.push(chunk)
+    }
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: 'No.',
+      code: 'refusal',
+    })
+    expect(chunks.at(-1)).not.toHaveProperty('retryAfterMs')
+  })
+
   it('rejects a non-streaming structured output refusal', async () => {
     setupMockSdkClient([], {
       choices: [

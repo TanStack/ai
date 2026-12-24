@@ -6,8 +6,11 @@ import { z } from 'zod'
 
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 
-/** A Chat Completions stream where the model refuses in two deltas. */
-function refusalStream(model: string): Response {
+/**
+ * A Chat Completions stream where the model refuses in two deltas. With
+ * `cutOff`, the connection fails after them, before the `[DONE]` event.
+ */
+function refusalStream(model: string, cutOff: boolean): Response {
   const chunk = (delta: unknown, finishReason: string | null) => ({
     id: 'chatcmpl-refusal',
     object: 'chat.completion.chunk',
@@ -19,8 +22,18 @@ function refusalStream(model: string): Response {
     chunk({ role: 'assistant', content: null, refusal: "I can't " }, null),
     chunk({ refusal: 'help with that.' }, 'stop'),
   ]
-  const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`)
-  return new Response(`${body.join('')}data: [DONE]\n\n`, {
+  const text = events
+    .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+    .join('')
+  let sent = false
+  const cutOffBody = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent) return controller.error(new Error('socket hang up'))
+      sent = true
+      controller.enqueue(new TextEncoder().encode(text))
+    },
+  })
+  return new Response(cutOff ? cutOffBody : `${text}data: [DONE]\n\n`, {
     headers: { 'Content-Type': 'text/event-stream' },
   })
 }
@@ -29,17 +42,20 @@ function refusalStream(model: string): Response {
  * OpenRouter Chat Completions answers with `delta.refusal` and no content.
  * `mode=chat` streams a plain chat. `mode=output` asks for structured output
  * on its own call, and `mode=combined` uses a model that sends the schema with
- * the chat call. The capturing `fetch` needs no fixture.
+ * the chat call. `cutOff=true` makes the stream fail after the refusal. The
+ * capturing `fetch` needs no fixture.
  */
 export const Route = createFileRoute('/api/openrouter-chat-refusal-wire')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const mode = new URL(request.url).searchParams.get('mode')
+        const { searchParams } = new URL(request.url)
+        const mode = searchParams.get('mode')
+        const cutOff = searchParams.get('cutOff') === 'true'
         const model =
           mode === 'combined' ? 'openai/gpt-5.2' : 'anthropic/claude-opus-4.1'
         const httpClient = new HTTPClient({
-          fetcher: async () => refusalStream(model),
+          fetcher: async () => refusalStream(model, cutOff),
         })
         const adapter = createOpenRouterText(model, DUMMY_KEY, {
           serverURL: 'http://openrouter.test/api/v1',
