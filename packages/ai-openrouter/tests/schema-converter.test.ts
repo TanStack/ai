@@ -340,6 +340,129 @@ describe('discriminated unions', () => {
     expect(result.properties.box.properties.shape.anyOf).toHaveLength(2)
   })
 
+  it('converts a union whose tag allows several literals', () => {
+    const payment: JSONSchema = {
+      oneOf: [
+        {
+          type: 'object',
+          properties: {
+            brand: { type: 'string', enum: ['visa', 'amex'] },
+            note: { type: 'string' },
+          },
+          required: ['brand'],
+        },
+        {
+          type: 'object',
+          properties: { brand: { type: 'string', const: 'cash' } },
+          required: ['brand'],
+        },
+      ],
+    }
+    const input: JSONSchema = {
+      type: 'object',
+      properties: { payments: { type: ['array', 'null'], items: payment } },
+      required: ['payments'],
+    }
+    const wire: any = makeStructuredOutputCompatible(input)
+    expect(wire.properties.payments.items.anyOf).toHaveLength(2)
+    expect(
+      undoWireNullWidening(
+        {
+          payments: [
+            { brand: 'visa', note: null },
+            { brand: 'amex', note: null },
+            { brand: 'cash' },
+          ],
+        },
+        input,
+        makeStructuredOutputCompatible,
+      ),
+    ).toEqual({
+      payments: [{ brand: 'visa' }, { brand: 'amex' }, { brand: 'cash' }],
+    })
+  })
+
+  // `@tanstack/ai` makes an optional list or object nullable before it gets
+  // here. A union in it that can't be converted always went out as it is.
+  it.each<[string, JSONSchema]>([
+    [
+      'with $ref variants',
+      { oneOf: [{ $ref: '#/$defs/Card' }, { $ref: '#/$defs/Bank' }] },
+    ],
+    [
+      'without a discriminator',
+      { oneOf: [{ type: 'string' }, { type: 'number' }] },
+    ],
+  ])('keeps a oneOf %s inside a nullable list or object', (_, union) => {
+    const result: any = makeStructuredOutputCompatible({
+      type: 'object',
+      properties: {
+        list: { type: ['array', 'null'], items: union },
+        box: {
+          type: ['object', 'null'],
+          properties: { union },
+          required: ['union'],
+        },
+      },
+      required: ['list', 'box'],
+    })
+
+    expect(result.properties.list.items).toEqual(union)
+    expect(result.properties.box.properties.union).toEqual(union)
+  })
+
+  describe('an optional enum inside a union', () => {
+    const reading: JSONSchema = {
+      type: 'object',
+      properties: {
+        value: { type: 'number' },
+        unit: { type: 'string', enum: ['C', 'F'] },
+      },
+      required: ['value'],
+    }
+    const inputWith = (field: JSONSchema): JSONSchema => ({
+      type: 'object',
+      properties: { field },
+      required: ['field'],
+      $defs: { Reading: reading },
+    })
+
+    it('can be null next to scalars, and the null is dropped', () => {
+      const input = inputWith({ anyOf: [{ type: 'string' }, reading] })
+      const wire: any = makeStructuredOutputCompatible(input)
+      expect(wire.properties.field.anyOf[1].properties.unit.enum).toEqual([
+        'C',
+        'F',
+        null,
+      ])
+      expect(
+        undoWireNullWidening(
+          { field: { value: 1, unit: null } },
+          input,
+          makeStructuredOutputCompatible,
+        ),
+      ).toEqual({ field: { value: 1 } })
+    })
+
+    // The undo can't tell which object the model meant, so a null would stay.
+    it('gets no null when another object is in the union', () => {
+      const other: JSONSchema = {
+        type: 'object',
+        properties: { text: { type: 'string' } },
+        required: ['text'],
+      }
+      const wire: any = makeStructuredOutputCompatible(
+        inputWith({ anyOf: [other, reading] }),
+      )
+      expect(wire.properties.field.anyOf[1].properties.unit).toEqual(
+        reading.properties?.['unit'],
+      )
+      expect(wire.$defs.Reading.properties.unit).toEqual(
+        reading.properties?.['unit'],
+      )
+    })
+  })
+
   it('still rejects a oneOf without a discriminator', () => {
     expect(() =>
       makeStructuredOutputCompatible({
@@ -394,5 +517,116 @@ describe('discriminated unions', () => {
         makeStructuredOutputCompatible,
       ),
     ).toEqual({ shape: { kind: 'circle', label: null } })
+  })
+
+  it('lets an optional union be null, inline or behind a $ref', () => {
+    const withOptional: JSONSchema = {
+      type: 'object',
+      properties: {
+        inline: shape,
+        named: { $ref: '#/$defs/Shape' },
+        // A union can come with its own null branch.
+        widened: { oneOf: [...(shape.oneOf ?? []), { type: 'null' }] },
+      },
+      required: ['widened'],
+      $defs: { Shape: shape },
+    }
+    const wire: any = makeStructuredOutputCompatible(withOptional, ['widened'])
+    expect(wire.properties.inline.anyOf).toHaveLength(3)
+    expect(wire.properties.inline.anyOf[2]).toEqual({ type: 'null' })
+    expect(wire.properties.named).toEqual({
+      anyOf: [{ $ref: '#/$defs/Shape' }, { type: 'null' }],
+    })
+    expect(wire.properties.widened.anyOf).toHaveLength(3)
+
+    const normalize = createToolInputNormalizer([
+      { name: 'draw', description: 'Draw', inputSchema: withOptional },
+    ])
+    const circle = { kind: 'circle', radius: null, label: null }
+    expect(
+      normalize('draw', { inline: null, named: null, widened: null }),
+    ).toEqual({ widened: null })
+    expect(
+      normalize('draw', { inline: circle, named: circle, widened: circle }),
+    ).toEqual({
+      inline: { kind: 'circle', label: null },
+      named: { kind: 'circle', label: null },
+      widened: { kind: 'circle', label: null },
+    })
+  })
+
+  it('strips the nulls of a union that a definition uses before it is listed', () => {
+    const nested: JSONSchema = {
+      type: 'object',
+      properties: { box: { $ref: '#/$defs/Box' } },
+      required: ['box'],
+      $defs: {
+        Box: {
+          type: 'object',
+          properties: {
+            shape: { anyOf: [{ $ref: '#/$defs/Shape' }, { type: 'null' }] },
+          },
+          required: ['shape'],
+        },
+        Shape: shape,
+      },
+    }
+    expect(
+      undoWireNullWidening(
+        { box: { shape: { kind: 'circle', radius: null, label: null } } },
+        nested,
+        makeStructuredOutputCompatible,
+      ),
+    ).toEqual({ box: { shape: { kind: 'circle', label: null } } })
+  })
+
+  it('strips the nulls of a union at the root', () => {
+    expect(
+      undoWireNullWidening(
+        { kind: 'circle', radius: null, label: null },
+        { anyOf: shape.oneOf },
+        makeStructuredOutputCompatible,
+      ),
+    ).toEqual({ kind: 'circle', label: null })
+  })
+
+  it('still rejects a oneOf without a discriminator next to a list type', () => {
+    expect(() =>
+      makeStructuredOutputCompatible({
+        type: 'object',
+        properties: {
+          list: {
+            type: ['array', 'null'],
+            items: { type: 'string' },
+            oneOf: [{ minItems: 1 }, { maxItems: 3 }],
+          },
+        },
+        required: ['list'],
+      }),
+    ).toThrow('oneOf is not supported')
+  })
+
+  it('adds null to an optional enum and keeps a null a $ref already allows', () => {
+    const input: JSONSchema = {
+      type: 'object',
+      properties: {
+        size: { type: 'string', enum: ['s', 'm'] },
+        choice: { anyOf: [{ $ref: '#/$defs/Choice' }, { type: 'number' }] },
+      },
+      $defs: { Choice: { type: ['string', 'null'] } },
+    }
+    const wire: any = makeStructuredOutputCompatible(input)
+    expect(wire.properties.size).toEqual({
+      type: ['string', 'null'],
+      enum: ['s', 'm', null],
+    })
+    expect(wire.properties.choice).toEqual(input.properties?.['choice'])
+
+    const normalize = createToolInputNormalizer([
+      { name: 'order', description: 'Order', inputSchema: input },
+    ])
+    expect(normalize('order', { size: null, choice: null })).toEqual({
+      choice: null,
+    })
   })
 })

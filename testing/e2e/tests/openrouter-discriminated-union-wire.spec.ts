@@ -59,7 +59,11 @@ test.describe('openrouter — discriminated union wire shape', () => {
   test('responses sends a union tool input as anyOf', async ({ request }) => {
     const result = await run(request, 'api=responses&mode=tool')
     expect(result.requestBodies[0]!.tools[0]).toMatchObject({ strict: true })
-    expectStrictUnion(result.requestBodies[0]!.tools[0].parameters)
+    const parameters = result.requestBodies[0]!.tools[0].parameters
+    expectStrictUnion(parameters)
+    // An optional union can be left out: the model sends null for it.
+    expect(parameters.properties.backdrop.anyOf).toHaveLength(3)
+    expect(parameters.properties.backdrop.anyOf[2]).toEqual({ type: 'null' })
     expect(result.executedInput).toEqual({ shape: { kind: 'circle' } })
     expect(result.text).toBe('Drawn.')
   })

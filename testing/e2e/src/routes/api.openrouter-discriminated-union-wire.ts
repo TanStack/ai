@@ -21,6 +21,14 @@ const shapeSchema = z.object({
 // The strict wire made `radius` required + nullable, so the model sends null.
 const ANSWER = JSON.stringify({ shape: { kind: 'circle', radius: null } })
 
+const drawSchema = shapeSchema.extend({
+  backdrop: shapeSchema.shape.shape.optional(),
+})
+const DRAW_ARGS = JSON.stringify({
+  shape: { kind: 'circle', radius: null },
+  backdrop: null,
+})
+
 function sse(events: Array<unknown>): Response {
   const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`)
   return new Response(`${body.join('')}data: [DONE]\n\n`, {
@@ -135,7 +143,7 @@ export const Route = createFileRoute(
             requestBodies.push(JSON.parse(await req.text()))
             if (mode === 'tool') {
               return requestBodies.length === 1
-                ? responsesToolCall(ANSWER)
+                ? responsesToolCall(DRAW_ARGS)
                 : responsesText('Drawn.')
             }
             return responses ? responsesText(ANSWER) : chatTextStream(ANSWER)
@@ -152,7 +160,7 @@ export const Route = createFileRoute(
         const drawShape = toolDefinition({
           name: 'draw_shape',
           description: 'Draw a shape',
-          inputSchema: shapeSchema,
+          inputSchema: drawSchema,
         }).server((toolInput) => {
           executedInput = toolInput
           return { drawn: true }
