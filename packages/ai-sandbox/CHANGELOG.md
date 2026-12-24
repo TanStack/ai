@@ -1,5 +1,17 @@
 # @tanstack/ai-sandbox
 
+## 1.7.4
+
+### Patch Changes
+
+- [#2611](https://github.com/TanStack/ai/pull/2611) [`9103f28`](https://github.com/TanStack/ai/commit/9103f287f6c9a03789d0d9b8dc85c149b7db96d8) - Restoring a sandbox workspace now works on macOS with `localProcessSandbox()`. Before, each restore failed with `chmod: --: No such file or directory`, so a thread with a checkpoint did not start in a new sandbox.
+
+- [#2603](https://github.com/TanStack/ai/pull/2603) [`eba87f6`](https://github.com/TanStack/ai/commit/eba87f62043e2625893d99846e4d59b6ca277068) - The sandbox tool bridge now sends the `metadata.annotations` of a tool to the agent as its MCP annotations. For example, Claude Code can now run the calls of a tool with `readOnlyHint: true` in parallel. The tools of a co-located bridge (`toolDescriptors`, `remoteToolStubs`) keep them too.
+
+- Updated dependencies [[`995830b`](https://github.com/TanStack/ai/commit/995830b8636bb926f98823c7c8fc71a5aad76ee3), [`829b0ef`](https://github.com/TanStack/ai/commit/829b0ef5d7c2c6bc9607cfbbbcef9a9ef5c6caf3), [`cb1c380`](https://github.com/TanStack/ai/commit/cb1c380a87f09853e616e90ad5d2557e2b37684a)]:
+  - @tanstack/ai-harness@0.10.0
+  - @tanstack/ai-skills@1.0.9
+
 ## 1.7.3
 
 ### Patch Changes

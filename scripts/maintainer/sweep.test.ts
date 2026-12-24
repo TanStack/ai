@@ -1,18 +1,9 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { describe, expect, it, vi } from 'vitest'
-import {
-  MANAGED_LABELS,
-  ensureManagedLabels,
-  executeMutations,
-  planLabelChanges,
-} from './actions.ts'
+import { describe, expect, it } from 'vitest'
+import { executeMutations, planLabelChanges } from './actions.ts'
 import { ACK_MARKER, REPRO_MARKER, buildAckComment } from './comments.ts'
-import { classifyAll, classifyPR } from './classify.ts'
-import { collectSnapshot } from './collect.ts'
-import { buildScorecardEmbeds } from './discord.ts'
-import { computeScorecard } from './metrics.ts'
-import { createSourceClient } from './source.ts'
+import { classifyPR } from './classify.ts'
 import { planSweep } from './sweep.ts'
 import {
   NOW,
@@ -108,26 +99,6 @@ describe('planSweep', () => {
         makePR({ number: 1, isDraft: true }),
         makePR({ number: 2, author: 'renovate[bot]', authorIsBot: true }),
       ],
-    })
-    expect(planSweep(snapshot, config).mutations).toHaveLength(0)
-  })
-
-  it('still assigns, acks, labels and requests review when line counts are null', () => {
-    const snapshot = makeSnapshot({
-      prs: [makePR({ additions: null, deletions: null })],
-    })
-    const plan = planSweep(snapshot, config)
-    expect(plan.skippedAsSpam).toEqual([])
-    const kinds = plan.mutations.map((m) => m.kind)
-    expect(kinds).toContain('assign')
-    expect(kinds).toContain('request-review')
-    expect(kinds).toContain('comment')
-    expect(kinds).toContain('add-labels')
-  })
-
-  it('plans no mutations when line counts are null and files are empty', () => {
-    const snapshot = makeSnapshot({
-      prs: [makePR({ additions: null, deletions: null, files: [] })],
     })
     expect(planSweep(snapshot, config).mutations).toHaveLength(0)
   })
@@ -353,47 +324,6 @@ describe('routing and review requests', () => {
     }
   })
 
-  it('requests tanstack-core people on a core-owned PR and skips the author', () => {
-    const roster = {
-      ...config,
-      maintainers: config.maintainers.map((m) =>
-        m.github === 'alem' ? { ...m, github: 'AlemTuzlak' } : m,
-      ),
-    }
-    const snapshot = makeSnapshot({
-      codeowners: 'scripts/ @TanStack/tanstack-core',
-      coreReviewers: ['KevinVandy', 'tannerlinsley'],
-      prs: [
-        makePR({
-          files: ['scripts/a.ts'],
-          author: 'KevinVandy',
-          assignees: ['jack'],
-        }),
-      ],
-    })
-    expect(
-      planSweep(snapshot, roster).mutations.filter(
-        (m) => m.kind === 'request-review',
-      ),
-    ).toEqual([
-      { kind: 'request-review', number: 100, reviewer: 'jack' },
-      { kind: 'request-review', number: 100, reviewer: 'tannerlinsley' },
-    ])
-  })
-
-  it('does not request tanstack-core people when the PR is not core-owned', () => {
-    const snapshot = makeSnapshot({
-      codeowners: 'scripts/ @TanStack/tanstack-core',
-      coreReviewers: ['tannerlinsley'],
-      prs: [makePR({ files: ['README.md'], assignees: ['jack'] })],
-    })
-    expect(
-      planSweep(snapshot, config).mutations.filter(
-        (m) => m.kind === 'request-review',
-      ),
-    ).toEqual([{ kind: 'request-review', number: 100, reviewer: 'jack' }])
-  })
-
   it('repairs missing requests, preserves existing assignments, and does not re-request completed reviews or self-reviews', () => {
     const snapshot = makeSnapshot({
       prs: [
@@ -419,7 +349,15 @@ describe('routing and review requests', () => {
   })
 
   it('sends assignment and reviewer requests to their separate REST endpoints', async () => {
-    const { client, calls } = sourceClientAnswering(() => 201)
+    const calls: Array<unknown> = []
+    const client = {
+      graphql: async <T>() => {
+        throw new Error('unexpected GraphQL')
+      },
+      rest: async (...args: Array<unknown>) => {
+        calls.push(args)
+      },
+    }
     await executeMutations(
       client,
       'TanStack/ai',
@@ -427,166 +365,25 @@ describe('routing and review requests', () => {
         { kind: 'assign', number: 1, assignee: 'tom' },
         { kind: 'request-review', number: 1, reviewer: 'tom' },
       ],
-      noWait,
+      { pacingMs: 0, sleepImpl: async () => {} },
     )
     expect(calls).toEqual([
       ['POST', '/repos/TanStack/ai/issues/1/assignees', { assignees: ['tom'] }],
-      ['POST', '/repos/TanStack/ai/pulls/1/reviewers', { add: ['tom'] }],
-    ])
-  })
-
-  it('skips assign and review requests on a 403 and still sends the next comment', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { client, calls } = sourceClientAnswering((_method, path) =>
-      path.endsWith('/comments') ? 201 : 403,
-    )
-    await executeMutations(
-      client,
-      'TanStack/ai',
-      [
-        { kind: 'assign', number: 1, assignee: 'tom' },
-        { kind: 'request-review', number: 2, reviewer: 'ana' },
-        { kind: 'comment', number: 3, body: 'hi', note: 'ack' },
-      ],
-      noWait,
-    )
-    expect(calls.at(-1)).toEqual([
-      'POST',
-      '/repos/TanStack/ai/issues/3/comments',
-      { body: 'hi' },
-    ])
-    expect(warn.mock.calls.map(([line]) => String(line))).toEqual([
-      expect.stringMatching(/#1 .*cannot assign or request reviews/),
-      expect.stringMatching(/#2 .*cannot assign or request reviews/),
-    ])
-    warn.mockRestore()
-  })
-
-  it('does not post the ack when assign is forbidden, and still posts a repro and labels', async () => {
-    const { client, calls } = sourceClientAnswering((_method, path) =>
-      path.endsWith('/assignees') ? 403 : 201,
-    )
-    await executeMutations(
-      client,
-      'TanStack/ai',
-      [
-        { kind: 'assign', number: 1, assignee: 'tom' },
-        {
-          kind: 'comment',
-          number: 1,
-          body: `Thanks!\n${ACK_MARKER}`,
-          note: 'ack',
-        },
-        {
-          kind: 'comment',
-          number: 1,
-          body: `Repro?\n${REPRO_MARKER}`,
-          note: 'repro',
-        },
-        { kind: 'add-labels', number: 1, labels: ['needs-repro'] },
-      ],
-      noWait,
-    )
-    expect(calls.map(([, path]) => path)).toEqual([
-      '/repos/TanStack/ai/issues/1/assignees',
-      '/repos/TanStack/ai/issues/1/comments',
-      '/repos/TanStack/ai/issues/1/labels',
-    ])
-    expect(calls[1]?.[2]).toEqual({ body: `Repro?\n${REPRO_MARKER}` })
-  })
-
-  it('throws on a 403 for a comment', async () => {
-    const { client } = sourceClientAnswering(() => 403)
-    await expect(
-      executeMutations(
-        client,
-        'TanStack/ai',
-        [{ kind: 'comment', number: 3, body: 'hi', note: 'ack' }],
-        noWait,
-      ),
-    ).rejects.toThrow('HTTP 403')
-  })
-
-  it('backs off 60s after a 429 and retries once', async () => {
-    const statuses = [429, 201]
-    const { client, calls } = sourceClientAnswering(
-      () => statuses.shift() ?? 500,
-    )
-    const sleeps: Array<number> = []
-    await executeMutations(
-      client,
-      'TanStack/ai',
-      [{ kind: 'add-labels', number: 5, labels: ['has-pr'] }],
-      { pacingMs: 0, sleepImpl: async (ms) => void sleeps.push(ms) },
-    )
-    expect(sleeps).toEqual([60_000])
-    expect(calls).toEqual([
-      ['POST', '/repos/TanStack/ai/issues/5/labels', { labels: ['has-pr'] }],
-      ['POST', '/repos/TanStack/ai/issues/5/labels', { labels: ['has-pr'] }],
-    ])
-  })
-})
-
-describe('ensureManagedLabels', () => {
-  const allButNeedsRepro = MANAGED_LABELS.filter(
-    (label) => label.name !== 'needs-repro',
-  ).map((label) => ({ ...label, name: label.name.toUpperCase() }))
-
-  it('creates only the managed labels the repository does not have', async () => {
-    const { client, calls } = sourceClientAnswering(() => 201, allButNeedsRepro)
-    await ensureManagedLabels(client, 'TanStack/ai')
-    expect(calls).toEqual([
-      ['GET', '/repos/TanStack/ai/labels', undefined],
       [
         'POST',
-        '/repos/TanStack/ai/labels',
-        {
-          name: 'needs-repro',
-          color: 'e99695',
-          description:
-            'Needs a minimal reproduction before it can be worked on',
-        },
+        '/repos/TanStack/ai/pulls/1/requested_reviewers',
+        { reviewers: ['tom'] },
       ],
     ])
   })
-
-  it('throws when creating a missing label fails', async () => {
-    const { client } = sourceClientAnswering(() => 422, allButNeedsRepro)
-    await expect(ensureManagedLabels(client, 'TanStack/ai')).rejects.toThrow(
-      'HTTP 422',
-    )
-  })
 })
 
-const noWait = { pacingMs: 0, sleepImpl: async () => {} }
-
-/**
- * A real Source client over a fake network. Writes answer with the status
- * from `writeStatus`; `GET .../labels` answers `labels`.
- */
-function sourceClientAnswering(
-  writeStatus: (method: string, path: string) => number,
-  labels: Array<unknown> = [],
-) {
-  const baseUrl = 'https://source.test/api/v1'
-  const calls: Array<[string, string, unknown]> = []
-  const client = createSourceClient({
-    token: 'test-only',
-    baseUrl,
-    fetchImpl: async (input, init) => {
-      const method = init?.method ?? 'GET'
-      const path = String(input).slice(baseUrl.length)
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined
-      calls.push([method, path, body])
-      if (method === 'GET') return Response.json(labels)
-      const status = writeStatus(method, path)
-      return new Response(status < 300 ? '{}' : 'refused', { status })
-    },
-  })
-  return { client, calls }
-}
-
-it('runs collection → routing → REST mutations → scorecard with paged Source data', async () => {
+it('runs collection → routing → REST mutations → scorecard with paginated GitHub data', async () => {
+  const { collectSnapshot } = await import('./collect-github.ts')
+  const { createGitHubClient } = await import('./github.ts')
+  const { classifyAll } = await import('./classify.ts')
+  const { computeScorecard } = await import('./metrics.ts')
+  const { buildScorecardEmbeds } = await import('./discord.ts')
   const roster = {
     ...config,
     maintainers: config.maintainers.map((m) => ({
@@ -594,159 +391,142 @@ it('runs collection → routing → REST mutations → scorecard with paged Sour
       github: m.github === 'alem' ? 'AlemTuzlak' : m.github,
     })),
   }
-  const repo = '/repos/TanStack/ai'
-  /** Epoch ms `hours` before NOW, as Source sends times. */
-  const ago = (hours: number) => NOW.getTime() - hours * 3_600_000
-  const page = (items: Array<unknown>, next: string | null = null) => ({
-    items,
-    next,
+  const connection = (nodes: Array<unknown>, cursor: string | null = null) => ({
+    nodes,
+    pageInfo: { hasNextPage: cursor !== null, endCursor: cursor },
   })
-  const pull = (number: number, draft: boolean) => ({
-    number,
-    title: `PR ${number}`,
-    state: 'open',
-    author: 'contributor',
-    agent: null,
-    labels: [],
-    assignees: [],
-    createdAt: ago(48),
-    updatedAt: ago(24),
-    closedAt: null,
-    headSha: `sha${number}`,
-    draft,
-    buckets: { conflicts: false },
-  })
-  const item = (
-    number: number,
-    timeline: Array<unknown>,
-    next: string | null = null,
-  ) => ({
-    htmlUrl: `https://source.test/@TanStack/ai/pull/${number}`,
-    body: '',
-    fixes: [],
-    timeline,
-    next,
-  })
-  // A full first timeline page: the review is only on the second page.
-  const firstTimelinePage = Array.from({ length: 100 }, (_, i) => ({
-    comment: `note ${i}`,
-    author: 'contributor',
-    agent: null,
-    at: ago(47),
-    review: null,
-  }))
-  const routes: Record<string, unknown> = {
-    [`${repo}/assignees`]: [{ username: 'tom' }],
-    [`${repo}/codeowners`]: {
-      path: '.github/CODEOWNERS',
-      rules: [
-        { pattern: 'scripts/', owners: [{ name: '@TanStack/tanstack-core' }] },
-      ],
-    },
-    [`${repo}/labels`]: MANAGED_LABELS.filter((l) => l.name !== 'has-pr'),
-    [`${repo}/pulls?state=open`]: page([pull(1402, false)], 'open-2'),
-    [`${repo}/pulls?state=open&cursor=open-2`]: page([pull(1403, true)]),
-    [`${repo}/issues?state=open`]: page([]),
-    [`${repo}/discussions?category=request&state=open`]: page([]),
-    [`${repo}/discussions?category=question`]: page([]),
-    [`${repo}/pulls?state=closed`]: page([]),
-    [`${repo}/issues?state=closed`]: page([]),
-    [`${repo}/pulls?state=closed&author=contributor`]: page([
-      { ...pull(1300, false), state: 'merged' },
-    ]),
-    [`${repo}/issues/1402`]: item(1402, firstTimelinePage, 'timeline-2'),
-    [`${repo}/issues/1402?cursor=timeline-2`]: item(1402, [
-      {
-        event: 'assigned',
-        actor: 'github-actions[bot]',
-        agent: null,
-        at: ago(48),
-        assignees: ['tom'],
-      },
-      {
-        event: 'review_requested',
-        actor: 'contributor',
-        agent: null,
-        at: ago(46),
-        reviewer: 'tom',
-      },
-      {
-        comment: 'Looks good',
-        author: 'tom',
-        agent: null,
-        at: ago(24),
-        review: 'approved',
-      },
-    ]),
-    [`${repo}/pulls/1402`]: { reviewRequests: ['tom'], mergeable: true },
-    [`${repo}/pulls/1402/files`]: {
-      files: [
-        { path: 'scripts/maintainer/sweep.ts', additions: 40, deletions: 2 },
-      ],
-    },
-    [`${repo}/check-runs?sha=sha1402`]: [
-      { status: 'completed', conclusion: 'success' },
-    ],
-    [`${repo}/issues/1403`]: item(1403, []),
-    [`${repo}/pulls/1403`]: { reviewRequests: [], mergeable: true },
-    [`${repo}/pulls/1403/files`]: {
-      files: [{ path: 'docs/guide.md', additions: 3, deletions: 1 }],
-    },
-    [`${repo}/check-runs?sha=sha1403`]: [],
-  }
-  const baseUrl = 'https://source.test/api/v1'
-  const reads: Array<string> = []
-  const writes: Array<[string, string, unknown]> = []
-  const client = createSourceClient({
+  const writes: Array<unknown> = []
+  const pages: Array<string> = []
+  const client = createGitHubClient({
     token: 'test-only',
-    baseUrl,
     fetchImpl: async (input, init) => {
-      const method = init?.method ?? 'GET'
-      const path = String(input).slice(baseUrl.length)
-      if (method !== 'GET') {
-        writes.push([method, path, JSON.parse(String(init?.body))])
-        return Response.json({})
+      const body = JSON.parse(String(init?.body))
+      if (String(input).endsWith('/graphql')) {
+        const query: string = body.query
+        let data: unknown
+        if (query.includes('object(expression:')) {
+          expect(query).toContain('HEAD:.github/CODEOWNERS')
+          data = {
+            repository: {
+              object: { text: 'scripts/ @TanStack/tanstack-core' },
+            },
+          }
+        } else if (query.includes('pullRequests(states:')) {
+          data = {
+            repository: {
+              pullRequests: connection([
+                {
+                  ...makePR({ number: 1402 }),
+                  author: { login: 'contributor', createdAt: daysAgo(400) },
+                  files: connection(
+                    Array.from({ length: 100 }, (_, i) => ({
+                      path: `docs/${i}.md`,
+                    })),
+                    'files-page-1',
+                  ),
+                  reviewRequests: connection(
+                    [{ requestedReviewer: null }],
+                    'requests-page-1',
+                  ),
+                  timelineItems: connection(
+                    [
+                      {
+                        __typename: 'IssueComment',
+                        author: { login: 'contributor' },
+                        createdAt: daysAgo(2),
+                        body: 'hello',
+                      },
+                    ],
+                    'timeline-page-1',
+                  ),
+                },
+              ]),
+            },
+          }
+        } else if (query.includes('pullRequest(number:')) {
+          pages.push(body.variables.cursor)
+          if (query.includes('files(first:')) {
+            data = {
+              repository: {
+                pullRequest: {
+                  files: connection([{ path: 'scripts/maintainer/sweep.ts' }]),
+                },
+              },
+            }
+          } else if (query.includes('reviewRequests(first:')) {
+            data = {
+              repository: {
+                pullRequest: {
+                  reviewRequests: connection([
+                    { requestedReviewer: { login: 'tom' } },
+                  ]),
+                },
+              },
+            }
+          } else {
+            data = {
+              repository: {
+                pullRequest: {
+                  timelineItems: connection([
+                    {
+                      __typename: 'AssignedEvent',
+                      actor: {
+                        login: 'github-actions[bot]',
+                        __typename: 'Bot',
+                      },
+                      assignee: { login: 'tom' },
+                      createdAt: hoursAgo(48),
+                    },
+                    {
+                      __typename: 'ReviewRequestedEvent',
+                      actor: { login: 'contributor' },
+                      requestedReviewer: { login: 'tom' },
+                      createdAt: hoursAgo(46),
+                    },
+                    {
+                      __typename: 'PullRequestReview',
+                      author: { login: 'tom' },
+                      submittedAt: hoursAgo(24),
+                      state: 'APPROVED',
+                    },
+                  ]),
+                },
+              },
+            }
+          }
+        } else if (query.includes('issues(states:'))
+          data = { repository: { issues: connection([]) } }
+        else if (query.includes('discussions(first:'))
+          data = { repository: { discussions: connection([]) } }
+        else if (query.includes('search(query:'))
+          data = { search: connection([]) }
+        else throw new Error(`Unexpected query: ${query}`)
+        return new Response(JSON.stringify({ data }), { status: 200 })
       }
-      reads.push(path)
-      if (!(path in routes)) return new Response('no route', { status: 404 })
-      return Response.json(routes[path])
+      writes.push({ url: String(input), method: init?.method, body })
+      return new Response('{}', { status: 200 })
     },
   })
-
   const snapshot = await collectSnapshot(client, roster, NOW)
-  expect(snapshot.prs.map((pr) => pr.number)).toEqual([1402, 1403])
-  expect(reads).toContain(`${repo}/pulls?state=open&cursor=open-2`)
-  expect(reads).toContain(`${repo}/issues/1402?cursor=timeline-2`)
-  expect(snapshot.prs[0]!.timeline).toHaveLength(103)
+  expect(snapshot.prs[0]!.files).toHaveLength(101)
   expect(snapshot.prs[0]!.requestedReviewers).toEqual(['tom'])
+  expect(pages).toEqual(['files-page-1', 'requests-page-1', 'timeline-page-1'])
   const plan = planSweep(snapshot, roster)
   expect(writes).toEqual([]) // collection and planning are read-only
-
-  await ensureManagedLabels(client, roster.repo)
-  await executeMutations(client, roster.repo, plan.mutations, noWait)
-  expect(writes).toContainEqual([
-    'POST',
-    `${repo}/labels`,
-    expect.objectContaining({ name: 'has-pr' }),
-  ])
-  expect(writes).toContainEqual([
-    'POST',
-    `${repo}/issues/1402/assignees`,
-    { assignees: ['AlemTuzlak'] },
-  ])
-  expect(writes).toContainEqual([
-    'POST',
-    `${repo}/pulls/1402/reviewers`,
-    { add: ['AlemTuzlak'] },
-  ])
-  expect(writes).toContainEqual([
-    'POST',
-    `${repo}/issues/1402/comments`,
-    { body: expect.stringContaining(ACK_MARKER) },
-  ])
-  // The draft PR gets no writes.
-  expect(writes.filter(([, path]) => path.includes('/1403'))).toEqual([])
-
+  await executeMutations(client, roster.repo, plan.mutations, {
+    pacingMs: 0,
+    sleepImpl: async () => {},
+  })
+  expect(writes).toContainEqual({
+    url: 'https://api.github.com/repos/TanStack/ai/issues/1402/assignees',
+    method: 'POST',
+    body: { assignees: ['AlemTuzlak'] },
+  })
+  expect(writes).toContainEqual({
+    url: 'https://api.github.com/repos/TanStack/ai/pulls/1402/requested_reviewers',
+    method: 'POST',
+    body: { reviewers: ['AlemTuzlak'] },
+  })
   const card = computeScorecard(
     snapshot,
     classifyAll(snapshot, roster, NOW),

@@ -17,6 +17,7 @@ Build a chat UI adapter on `@tanstack/ai-client/ui`. That subpath exports the ty
 Import from `@tanstack/ai-client/ui`, not from the main client entry:
 
 - `selectChatUI`: matches tool results to tool calls, and splits list interrupts from inline interrupts.
+- `selectChatInterrupts`: returns list interrupts after it hides tool approvals that render inline.
 - `partTypeToKey`: turns a part type such as `tool-call` into a map key such as `toolCall`.
 - Option types for tools, generic interrupts, and `outputSchema`.
 

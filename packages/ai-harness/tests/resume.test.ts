@@ -85,6 +85,37 @@ const isTakeable = (persistence: ReturnType<typeof memoryPersistence>) =>
   canOtherHostTake(persistence.stores.log, logIdOf({ logId: 't1' }))
 
 describe('checkpoints and ownership', () => {
+  it('stores a tool-calling turn once', async () => {
+    const lookup = toolDefinition({
+      name: 'lookup',
+      description: 'Looks a word up.',
+      inputSchema: z.object({}),
+    }).server(() => 'found')
+    const persistence = memoryPersistence()
+    const { adapter } = mockAdapter([
+      () => toolCall('lookup', {}),
+      () => text('Done.'),
+    ])
+    const host = createHarnessHost({ persistence })
+    const session = await host.open(
+      defineHarness({ name: 'test/resume', adapter, tools: [lookup] }),
+      { threadId: 't1' },
+    )
+
+    await session.send('Look it up.', { inputId: 'look' })
+    await host.close()
+
+    const saves = (await recordsIn(persistence)).filter(
+      (record) => record.type === 'harness.transcript',
+    )
+    expect(saves).toMatchObject([
+      { keep: 0, add: [{ role: 'user' }] },
+      { keep: 1, add: [{ role: 'assistant' }] },
+      { keep: 2, add: [{ role: 'tool' }] },
+      { keep: 3, add: [{ role: 'assistant' }] },
+    ])
+  })
+
   it('owns the log and records the running tool with its replay mode', async () => {
     const persistence = memoryPersistence()
     const host = createHarnessHost({ persistence })

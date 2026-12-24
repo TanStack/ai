@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EventType } from '@tanstack/ai'
+import { CONTEXT_OVERFLOW_CODE, EventType } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import { BedrockConverseTextAdapter } from '../../src/adapters/converse-text'
 import type * as BedrockRuntime from '@aws-sdk/client-bedrock-runtime'
@@ -502,6 +502,82 @@ describe('BedrockConverseTextAdapter', () => {
     }
     const runError = events.find((e) => e.type === EventType.RUN_ERROR)
     expect((runError as { code?: string } | undefined)?.code).toBe('max_tokens')
+  })
+
+  it('reports model_context_window_exceeded as context_overflow in structuredOutput', async () => {
+    const a = new StubAdapter({ apiKey: 'k' }, 'us.amazon.nova-pro-v1:0')
+    a.nonStreamOutput = {
+      output: {
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              toolUse: { toolUseId: 's', name: 'structured_output', input: {} },
+            },
+          ],
+        },
+      },
+      stopReason: 'model_context_window_exceeded',
+      usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 },
+    } as unknown as ConverseCommandOutput
+    await expect(
+      a.structuredOutput({
+        chatOptions: textOptions({
+          messages: [{ role: 'user', content: 'go' }],
+        }),
+        outputSchema: { type: 'object', properties: { n: { type: 'number' } } },
+      }),
+    ).rejects.toMatchObject({
+      code: CONTEXT_OVERFLOW_CODE,
+      usage: { promptTokens: 100, completionTokens: 20, totalTokens: 120 },
+    })
+  })
+
+  it('reports model_context_window_exceeded as context_overflow RUN_ERROR in structuredOutputStream', async () => {
+    const a = new StubAdapter({ apiKey: 'k' }, 'us.amazon.nova-pro-v1:0')
+    a.streamEvents = [
+      { messageStart: { role: 'assistant' } },
+      {
+        contentBlockStart: {
+          start: { toolUse: { toolUseId: 's', name: 'structured_output' } },
+          contentBlockIndex: 0,
+        },
+      },
+      {
+        contentBlockDelta: {
+          delta: { toolUse: { input: '{"n":1}' } },
+          contentBlockIndex: 0,
+        },
+      },
+      { contentBlockStop: { contentBlockIndex: 0 } },
+      { messageStop: { stopReason: 'model_context_window_exceeded' } },
+      {
+        metadata: {
+          usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 },
+        },
+      },
+    ] as unknown as Array<ConverseStreamOutput>
+    const events: Array<AdapterYieldChunk> = []
+    for await (const c of a.structuredOutputStream({
+      chatOptions: textOptions({ messages: [{ role: 'user', content: 'go' }] }),
+      outputSchema: { type: 'object', properties: { n: { type: 'number' } } },
+    })) {
+      events.push(c)
+    }
+    const runError = events.find((e) => e.type === EventType.RUN_ERROR)
+    expect(runError).toMatchObject({
+      type: EventType.RUN_ERROR,
+      code: CONTEXT_OVERFLOW_CODE,
+      usage: { promptTokens: 100, completionTokens: 20, totalTokens: 120 },
+    })
+    expect(events.some((e) => e.type === EventType.RUN_FINISHED)).toBe(false)
+    expect(
+      events.some(
+        (e) =>
+          e.type === EventType.CUSTOM &&
+          e.name === 'structured-output.complete',
+      ),
+    ).toBe(false)
   })
 
   it('folds trailing metadata usage into the structuredOutputStream RUN_FINISHED (#1278)', async () => {

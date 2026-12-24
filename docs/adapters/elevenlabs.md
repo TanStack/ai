@@ -248,7 +248,7 @@ For reference audio and the other options, see [Voice Creation](../media/voice-c
 | Music | `elevenlabsAudio` | `music_v2_5`, `music_v2` |
 | Sound effects | `elevenlabsAudio` | `eleven_text_to_sound_v2` |
 | Transcription | `elevenlabsTranscription` | `scribe_v2`, `scribe_v2_medical` |
-| Voice design | `elevenlabsVoiceDesign` | `eleven_ttv_v3`, `eleven_multilingual_ttv_v2` |
+| Voice design | `elevenlabsVoiceDesign` | `eleven_ttv_v4`, `eleven_ttv_v3`, `eleven_multilingual_ttv_v2` |
 
 The adapter also accepts the deprecated ids `eleven_turbo_v2`, `eleven_turbo_v2_5`, `eleven_monolingual_v1`, `scribe_v1`, and `music_v1`. Use the newest model in the same row.
 

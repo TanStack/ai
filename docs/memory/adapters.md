@@ -203,8 +203,11 @@ These adapters are published outside TanStack AI. They have the same `recall` an
 | Adapter | Package | Backend | Recall |
 | --- | --- | --- | --- |
 | [`upstashMemory()`](../community-adapters/upstash#memory) | `@upstash/agentkit-tanstack-ai/memory` | Upstash Redis (HTTP client) | BM25 full-text query in Redis Search |
+| [`claudeMem()`](../community-adapters/claude-mem) | `@ajsai47/tanstack-ai-claude-mem` | Claude-Mem (local worker, stdio MCP, or OAuth 2.1 Streamable-HTTP MCP) | Hybrid / SQLite FTS5 + decision-chain recall |
 
 `upstashMemory()` passes `runMemoryAdapterContract` from `@tanstack/ai-memory/testkit`. It ranks inside Redis, so it does not load records into your process. It honors `namespace` as well as `tenantId`, `userId`, and `threadId`.
+
+`claudeMem()` passes `runMemoryAdapterContract` from `@tanstack/ai-memory/testkit`. It encodes `tenantId`, `userId`, `threadId`, and `namespace` injectively into the Claude-Mem `project` scope and supports opt-in local worker HTTP, local stdio MCP (`claude-mem@17.18.1`), or hosted OAuth 2.1 Streamable-HTTP MCP (`https://cmem.ai/api/mcp`).
 
 ## Advanced
 
