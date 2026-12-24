@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseSSE } from '../src/http/sse'
+import type { ServerSentEvent } from '../src/http/sse'
 
 const encoder = new TextEncoder()
 
@@ -72,6 +73,24 @@ describe('parseSSE', () => {
     ])
   })
 
+  it('resets CRLF lookahead after a standalone LF chunk', async () => {
+    expect(await collect(['data: a\r', '\n', '\ndata: b\n\n'])).toEqual([
+      { data: 'a' },
+      { data: 'b' },
+    ])
+    expect(await collect(byteChunks('data: a\r\n\ndata: b\n\n'))).toEqual([
+      { data: 'a' },
+      { data: 'b' },
+    ])
+    expect(
+      await collect(['data: a\r', new Uint8Array(0), '\n', '\ndata: b\n\n']),
+    ).toEqual([{ data: 'a' }, { data: 'b' }])
+    expect(await collect(['data: a\r', '\r', '\n', 'data: b\n\n'])).toEqual([
+      { data: 'a' },
+      { data: 'b' },
+    ])
+  })
+
   it('keeps a multi-byte character that is split across chunks', async () => {
     expect(await collect(byteChunks('data: héllo 🌍\n\n'))).toEqual([
       { data: 'héllo 🌍' },
@@ -103,6 +122,45 @@ describe('parseSSE', () => {
     }
     expect(events).toEqual([{ data: 'first' }])
     expect(state.cancelled).toBe(true)
+  })
+
+  it('does not flush partial buffered events when aborted during a pending read', async () => {
+    for (const partial of ['data: {"delta":"hel', 'data: partial\n']) {
+      let onSecondPull!: () => void
+      const waitingForSecondRead = new Promise<void>((resolve) => {
+        onSecondPull = resolve
+      })
+      let pulls = 0
+      const state = { cancelled: false }
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (pulls++ === 0) {
+            controller.enqueue(encoder.encode(partial))
+          } else {
+            onSecondPull()
+          }
+        },
+        cancel() {
+          state.cancelled = true
+        },
+      })
+      const controller = new AbortController()
+      const events: Array<ServerSentEvent> = []
+      const reading = (async () => {
+        for await (const event of parseSSE(
+          new Response(body),
+          controller.signal,
+        )) {
+          events.push(event)
+        }
+      })()
+      await waitingForSecondRead
+      controller.abort()
+      await reading
+      expect(events).toEqual([])
+      expect(state.cancelled).toBe(true)
+      expect(body.locked).toBe(false)
+    }
   })
 
   it('cancels the body when the signal is already aborted', async () => {
