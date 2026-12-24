@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventType } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import {
   OllamaTextAdapter,
@@ -197,12 +198,12 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
       .map((c) => (c as { delta: string }).delta)
       .join('')
     expect(text).toBe('Sure, {not a call}')
-    const types = chunks.map((c) => c.type)
-    expect(types.lastIndexOf('TEXT_MESSAGE_CONTENT')).toBeLessThan(
-      types.indexOf('TEXT_MESSAGE_END'),
+    const types: Array<string> = chunks.map((c) => c.type)
+    expect(types.lastIndexOf(EventType.TEXT_MESSAGE_CONTENT)).toBeLessThan(
+      types.indexOf(EventType.TEXT_MESSAGE_END),
     )
-    expect(types.indexOf('TEXT_MESSAGE_END')).toBeLessThan(
-      types.indexOf('RUN_FINISHED'),
+    expect(types.indexOf(EventType.TEXT_MESSAGE_END)).toBeLessThan(
+      types.indexOf(EventType.RUN_FINISHED),
     )
   })
 
@@ -268,9 +269,9 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
       .map((c) => (c as { delta: string }).delta)
       .join('')
     expect(reasoning).toBe('let me think')
-    const types = chunks.map((c) => c.type)
-    expect(types.indexOf('REASONING_END')).toBeLessThan(
-      types.indexOf('RUN_FINISHED'),
+    const types: Array<string> = chunks.map((c) => c.type)
+    expect(types.indexOf(EventType.REASONING_END)).toBeLessThan(
+      types.indexOf(EventType.RUN_FINISHED),
     )
   })
 })

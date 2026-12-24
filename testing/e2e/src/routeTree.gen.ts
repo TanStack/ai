@@ -90,6 +90,7 @@ import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-opena
 import { Route as ApiBedrockConverseCacheRouteImport } from './routes/api.bedrock-converse-cache'
 import { Route as ApiBedrockConverseErrorRouteImport } from './routes/api.bedrock-converse-error'
 import { Route as ApiBedrockConverseIncompleteStreamRouteImport } from './routes/api.bedrock-converse-incomplete-stream'
+import { Route as ApiBedrockConverseStructuredOverflowRouteImport } from './routes/api.bedrock-converse-structured-overflow'
 import { Route as ApiBedrockConverseTruncatedToolCallRouteImport } from './routes/api.bedrock-converse-truncated-tool-call'
 import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-rerank'
 import { Route as ApiByokChatRouteImport } from './routes/api.byok-chat'
@@ -137,6 +138,7 @@ import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
+import { Route as ApiGeminiRequestErrorRouteImport } from './routes/api.gemini-request-error'
 import { Route as ApiGeminiServerToolsWireRouteImport } from './routes/api.gemini-server-tools-wire'
 import { Route as ApiGenUiTestRouteImport } from './routes/api.gen-ui-test'
 import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api.generation-persistence-resume'
@@ -196,6 +198,7 @@ import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
 import { Route as ApiMistralIncompleteStreamRouteImport } from './routes/api.mistral-incomplete-stream'
+import { Route as ApiMistralReasoningStructuredOutputRouteImport } from './routes/api.mistral-reasoning-structured-output'
 import { Route as ApiMistralRequestErrorRouteImport } from './routes/api.mistral-request-error'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
 import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
@@ -259,6 +262,7 @@ import { Route as ApiSandboxLocalProcessExecRouteImport } from './routes/api.san
 import { Route as ApiSandboxToolHistoryRouteImport } from './routes/api.sandbox-tool-history'
 import { Route as ApiSandboxedChatToolRouteImport } from './routes/api.sandboxed-chat-tool'
 import { Route as ApiServerToolStoreWireRouteImport } from './routes/api.server-tool-store-wire'
+import { Route as ApiStrayToolCallRowWireRouteImport } from './routes/api.stray-tool-call-row-wire'
 import { Route as ApiStructuredOutputLengthWireRouteImport } from './routes/api.structured-output-length-wire'
 import { Route as ApiSubagentsTestRouteImport } from './routes/api.subagents-test'
 import { Route as ApiSummarizeRouteImport } from './routes/api.summarize'
@@ -719,6 +723,12 @@ const ApiBedrockConverseIncompleteStreamRoute =
     path: '/api/bedrock-converse-incomplete-stream',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiBedrockConverseStructuredOverflowRoute =
+  ApiBedrockConverseStructuredOverflowRouteImport.update({
+    id: '/api/bedrock-converse-structured-overflow',
+    path: '/api/bedrock-converse-structured-overflow',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiBedrockConverseTruncatedToolCallRoute =
   ApiBedrockConverseTruncatedToolCallRouteImport.update({
     id: '/api/bedrock-converse-truncated-tool-call',
@@ -970,6 +980,11 @@ const ApiGeminiNativeImageWireRoute =
     path: '/api/gemini-native-image-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGeminiRequestErrorRoute = ApiGeminiRequestErrorRouteImport.update({
+  id: '/api/gemini-request-error',
+  path: '/api/gemini-request-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGeminiServerToolsWireRoute =
   ApiGeminiServerToolsWireRouteImport.update({
     id: '/api/gemini-server-tools-wire',
@@ -1272,6 +1287,12 @@ const ApiMistralIncompleteStreamRoute =
   ApiMistralIncompleteStreamRouteImport.update({
     id: '/api/mistral-incomplete-stream',
     path: '/api/mistral-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiMistralReasoningStructuredOutputRoute =
+  ApiMistralReasoningStructuredOutputRouteImport.update({
+    id: '/api/mistral-reasoning-structured-output',
+    path: '/api/mistral-reasoning-structured-output',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiMistralRequestErrorRoute = ApiMistralRequestErrorRouteImport.update({
@@ -1623,6 +1644,11 @@ const ApiServerToolStoreWireRoute = ApiServerToolStoreWireRouteImport.update({
   path: '/api/server-tool-store-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStrayToolCallRowWireRoute = ApiStrayToolCallRowWireRouteImport.update({
+  id: '/api/stray-tool-call-row-wire',
+  path: '/api/stray-tool-call-row-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStructuredOutputLengthWireRoute =
   ApiStructuredOutputLengthWireRouteImport.update({
     id: '/api/structured-output-length-wire',
@@ -1895,6 +1921,7 @@ export interface FileRoutesByFullPath {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -1942,6 +1969,7 @@ export interface FileRoutesByFullPath {
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
+  '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -2001,6 +2029,7 @@ export interface FileRoutesByFullPath {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2064,6 +2093,7 @@ export interface FileRoutesByFullPath {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
   '/api/summarize': typeof ApiSummarizeRoute
@@ -2183,6 +2213,7 @@ export interface FileRoutesByTo {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2230,6 +2261,7 @@ export interface FileRoutesByTo {
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
+  '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -2289,6 +2321,7 @@ export interface FileRoutesByTo {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2352,6 +2385,7 @@ export interface FileRoutesByTo {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
   '/api/summarize': typeof ApiSummarizeRoute
@@ -2472,6 +2506,7 @@ export interface FileRoutesById {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2519,6 +2554,7 @@ export interface FileRoutesById {
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
+  '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -2578,6 +2614,7 @@ export interface FileRoutesById {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2641,6 +2678,7 @@ export interface FileRoutesById {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
   '/api/summarize': typeof ApiSummarizeRoute
@@ -2762,6 +2800,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -2809,6 +2848,7 @@ export interface FileRouteTypes {
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
+    | '/api/gemini-request-error'
     | '/api/gemini-server-tools-wire'
     | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
@@ -2868,6 +2908,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -2931,6 +2972,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
     | '/api/summarize'
@@ -3050,6 +3092,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3097,6 +3140,7 @@ export interface FileRouteTypes {
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
+    | '/api/gemini-request-error'
     | '/api/gemini-server-tools-wire'
     | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
@@ -3156,6 +3200,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3219,6 +3264,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
     | '/api/summarize'
@@ -3338,6 +3384,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3385,6 +3432,7 @@ export interface FileRouteTypes {
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
+    | '/api/gemini-request-error'
     | '/api/gemini-server-tools-wire'
     | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
@@ -3444,6 +3492,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3507,6 +3556,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
     | '/api/summarize'
@@ -3627,6 +3677,7 @@ export interface RootRouteChildren {
   ApiBedrockConverseCacheRoute: typeof ApiBedrockConverseCacheRoute
   ApiBedrockConverseErrorRoute: typeof ApiBedrockConverseErrorRoute
   ApiBedrockConverseIncompleteStreamRoute: typeof ApiBedrockConverseIncompleteStreamRoute
+  ApiBedrockConverseStructuredOverflowRoute: typeof ApiBedrockConverseStructuredOverflowRoute
   ApiBedrockConverseTruncatedToolCallRoute: typeof ApiBedrockConverseTruncatedToolCallRoute
   ApiBedrockRerankRoute: typeof ApiBedrockRerankRoute
   ApiByokChatRoute: typeof ApiByokChatRoute
@@ -3674,6 +3725,7 @@ export interface RootRouteChildren {
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
+  ApiGeminiRequestErrorRoute: typeof ApiGeminiRequestErrorRoute
   ApiGeminiServerToolsWireRoute: typeof ApiGeminiServerToolsWireRoute
   ApiGenUiTestRoute: typeof ApiGenUiTestRoute
   ApiGenerationPersistenceResumeRoute: typeof ApiGenerationPersistenceResumeRoute
@@ -3733,6 +3785,7 @@ export interface RootRouteChildren {
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
   ApiMistralIncompleteStreamRoute: typeof ApiMistralIncompleteStreamRoute
+  ApiMistralReasoningStructuredOutputRoute: typeof ApiMistralReasoningStructuredOutputRoute
   ApiMistralRequestErrorRoute: typeof ApiMistralRequestErrorRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
   ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
@@ -3796,6 +3849,7 @@ export interface RootRouteChildren {
   ApiSandboxToolHistoryRoute: typeof ApiSandboxToolHistoryRoute
   ApiSandboxedChatToolRoute: typeof ApiSandboxedChatToolRoute
   ApiServerToolStoreWireRoute: typeof ApiServerToolStoreWireRoute
+  ApiStrayToolCallRowWireRoute: typeof ApiStrayToolCallRowWireRoute
   ApiStructuredOutputLengthWireRoute: typeof ApiStructuredOutputLengthWireRoute
   ApiSubagentsTestRoute: typeof ApiSubagentsTestRoute
   ApiSummarizeRoute: typeof ApiSummarizeRoute
@@ -4399,6 +4453,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBedrockConverseIncompleteStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/bedrock-converse-structured-overflow': {
+      id: '/api/bedrock-converse-structured-overflow'
+      path: '/api/bedrock-converse-structured-overflow'
+      fullPath: '/api/bedrock-converse-structured-overflow'
+      preLoaderRoute: typeof ApiBedrockConverseStructuredOverflowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/bedrock-converse-truncated-tool-call': {
       id: '/api/bedrock-converse-truncated-tool-call'
       path: '/api/bedrock-converse-truncated-tool-call'
@@ -4726,6 +4787,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-native-image-wire'
       fullPath: '/api/gemini-native-image-wire'
       preLoaderRoute: typeof ApiGeminiNativeImageWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-request-error': {
+      id: '/api/gemini-request-error'
+      path: '/api/gemini-request-error'
+      fullPath: '/api/gemini-request-error'
+      preLoaderRoute: typeof ApiGeminiRequestErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gemini-server-tools-wire': {
@@ -5139,6 +5207,13 @@ declare module '@tanstack/react-router' {
       path: '/api/mistral-incomplete-stream'
       fullPath: '/api/mistral-incomplete-stream'
       preLoaderRoute: typeof ApiMistralIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mistral-reasoning-structured-output': {
+      id: '/api/mistral-reasoning-structured-output'
+      path: '/api/mistral-reasoning-structured-output'
+      fullPath: '/api/mistral-reasoning-structured-output'
+      preLoaderRoute: typeof ApiMistralReasoningStructuredOutputRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mistral-request-error': {
@@ -5582,6 +5657,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiServerToolStoreWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/stray-tool-call-row-wire': {
+      id: '/api/stray-tool-call-row-wire'
+      path: '/api/stray-tool-call-row-wire'
+      fullPath: '/api/stray-tool-call-row-wire'
+      preLoaderRoute: typeof ApiStrayToolCallRowWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/structured-output-length-wire': {
       id: '/api/structured-output-length-wire'
       path: '/api/structured-output-length-wire'
@@ -5981,6 +6063,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBedrockConverseErrorRoute: ApiBedrockConverseErrorRoute,
   ApiBedrockConverseIncompleteStreamRoute:
     ApiBedrockConverseIncompleteStreamRoute,
+  ApiBedrockConverseStructuredOverflowRoute:
+    ApiBedrockConverseStructuredOverflowRoute,
   ApiBedrockConverseTruncatedToolCallRoute:
     ApiBedrockConverseTruncatedToolCallRoute,
   ApiBedrockRerankRoute: ApiBedrockRerankRoute,
@@ -6032,6 +6116,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiGeminiInteractionsSystemPromptsWireRoute,
   ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
+  ApiGeminiRequestErrorRoute: ApiGeminiRequestErrorRoute,
   ApiGeminiServerToolsWireRoute: ApiGeminiServerToolsWireRoute,
   ApiGenUiTestRoute: ApiGenUiTestRoute,
   ApiGenerationPersistenceResumeRoute: ApiGenerationPersistenceResumeRoute,
@@ -6091,6 +6176,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
   ApiMistralIncompleteStreamRoute: ApiMistralIncompleteStreamRoute,
+  ApiMistralReasoningStructuredOutputRoute:
+    ApiMistralReasoningStructuredOutputRoute,
   ApiMistralRequestErrorRoute: ApiMistralRequestErrorRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
   ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,
@@ -6160,6 +6247,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSandboxToolHistoryRoute: ApiSandboxToolHistoryRoute,
   ApiSandboxedChatToolRoute: ApiSandboxedChatToolRoute,
   ApiServerToolStoreWireRoute: ApiServerToolStoreWireRoute,
+  ApiStrayToolCallRowWireRoute: ApiStrayToolCallRowWireRoute,
   ApiStructuredOutputLengthWireRoute: ApiStructuredOutputLengthWireRoute,
   ApiSubagentsTestRoute: ApiSubagentsTestRoute,
   ApiSummarizeRoute: ApiSummarizeRoute,

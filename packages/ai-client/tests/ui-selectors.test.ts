@@ -3,6 +3,7 @@ import {
   collectInlineToolNames,
   partTypeToKey,
   resolveInterruptComponent,
+  selectChatInterrupts,
   selectChatUI,
 } from '../src/ui'
 import {
@@ -244,5 +245,57 @@ describe('resolveInterruptComponent', () => {
 
   it('resolves a tool approval from tools[name]', () => {
     expect(resolveInterruptComponent(approvalInterrupt, map)).toBe(Purchase)
+  })
+})
+
+describe('selectChatInterrupts', () => {
+  it('returns empty array when no interrupts exist', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [purchaseApprovalMessage],
+        interrupts: [],
+        inlineToolNames: ['purchaseItem'],
+      }),
+    ).toEqual([])
+  })
+
+  it('returns all interrupts when inlineToolNames is empty', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [purchaseApprovalMessage],
+        interrupts: [purchaseApprovalInterrupt, genericInterrupt],
+        inlineToolNames: [],
+      }),
+    ).toEqual([purchaseApprovalInterrupt, genericInterrupt])
+  })
+
+  it('keeps non-matching tool approvals and generic interrupts', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [],
+        interrupts: [approvalInterrupt, genericInterrupt],
+        inlineToolNames: ['otherTool'],
+      }),
+    ).toEqual([approvalInterrupt, genericInterrupt])
+  })
+
+  it('hides inline tool approval when the matching tool-call exists in messages', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [purchaseApprovalMessage],
+        interrupts: [purchaseApprovalInterrupt, genericInterrupt],
+        inlineToolNames: ['purchaseItem'],
+      }),
+    ).toEqual([genericInterrupt])
+  })
+
+  it('keeps inline tool approval in the list when its tool-call is missing from messages', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [messageWithToolResults],
+        interrupts: [purchaseApprovalInterrupt, genericInterrupt],
+        inlineToolNames: ['purchaseItem'],
+      }),
+    ).toEqual([purchaseApprovalInterrupt, genericInterrupt])
   })
 })
