@@ -43,7 +43,7 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "fast-json-patch": "^3.1.1"
+    "fast-json-patch": "^3.2.0"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
