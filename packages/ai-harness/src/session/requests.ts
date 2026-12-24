@@ -902,6 +902,7 @@ export abstract class SessionRequests<
       await this.refreshTurnInterrupts(target)
       target.fail('cancelled', new Error('Cancelled before it started.'))
       this.publishFinished(target)
+      this.drain()
     } else {
       // A question of this turn gets no answer now.
       for (const [questionId, question] of [...this.questions]) {
@@ -1117,12 +1118,15 @@ export abstract class SessionRequests<
     const { interrupts } = stopped
     if (!interrupts.some((item) => isDue(this.interruptExpiry(item)))) return
     if (!(await this.writer.own()) || this.interrupted !== stopped) return
+    // A resolve during own() queued or started the answer. Leave that batch.
+    if (this.activeTurn || this.resumeQueued()) return
     const resume = interrupts.map((interrupt) => ({
       interruptId: interrupt.id,
       status: 'cancelled' as const,
     }))
     if (interrupts.some((interrupt) => isDue(timeOf(interrupt.expiresAt)))) {
       await this.consumeResume(resume)
+      if (this.activeTurn || this.resumeQueued()) return
       this.interrupted = undefined
       await this.saveInterrupted(undefined)
       // The prompts that waited behind the interrupts run now. With none,
