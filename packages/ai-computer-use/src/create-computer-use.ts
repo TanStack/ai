@@ -1273,13 +1273,13 @@ export function openComputer(
     return { ...api, tools }
   }
   if ('openControls' in driver && driver.openControls) {
-    const open = driver.openControls
+    const open = driver.openControls.bind(driver)
     const accessibility = accessibilityDefinition.server((input, context) =>
       runInThread(context, (thread) =>
         useAccessibility(thread, open, input, context?.abortSignal),
       ),
     )
-    const allowMenu = driver.allowMenu
+    const allowMenu = driver.allowMenu?.bind(driver)
     if (allowMenu && !capabilities.navigate) {
       const menu = menuDefinition.server((input, context) =>
         runInThread(context, async (thread) => {
@@ -1296,18 +1296,20 @@ export function openComputer(
               throw new Error('Menu unavailable.')
             const seen = thread.lastFrame
             const now =
-              guardScreenshots && seen && (await driver.screenshot({ signal }))
-            if (
-              guardScreenshots &&
-              (!seen ||
-                !now ||
-                !(
-                  sameFrame(seen, now) ||
-                  (guardScreenshots === 'target' &&
-                    (await changedAreas(seen, now, driver)))
-                ))
-            )
-              throw new Error('Screen changed before menu selection.')
+              guardScreenshots && seen
+                ? await driver.screenshot({ signal })
+                : undefined
+            if (guardScreenshots && (!seen || !now || !sameFrame(seen, now))) {
+              const avoid =
+                seen && now && (await changedAreas(seen, now, driver))
+              // Same rule as the computer tool, including a clock in
+              // volatileRegions. A menu cannot steer around a changed target.
+              if (!avoid || (guardScreenshots === 'target' && avoid.length > 0))
+                return changedResult(
+                  thread,
+                  now ?? (await driver.screenshot({ signal })),
+                )
+            }
             const before = thread.lastFrame
             thread.lastFrame = undefined
             if (!(await session.selectMenu(path, signal, controls)))

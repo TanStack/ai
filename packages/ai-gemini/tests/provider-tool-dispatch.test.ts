@@ -213,12 +213,31 @@ describe('Gemini computer calls', () => {
     expect(computerReplay(input)).toEqual({ name: 'click', args })
   })
 
+  it('runs allowed and regular decisions without a safety check', () => {
+    for (const decision of ['allowed', 'regular']) {
+      const input = JSON.parse(
+        computerArgs(
+          'click',
+          JSON.stringify({ x: 1, safety_decision: { decision } }),
+        ),
+      )
+      expect(input.pending_safety_checks).toBeUndefined()
+      expect(input.action).toMatchObject({ type: 'gemini', name: 'click' })
+    }
+  })
+
   it('rejects malformed arguments and unknown safety decisions', () => {
+    expect(computerArgs('click', '{"a":')).toBe('{"a":')
     expect(() => computerArgs('click', '[]')).toThrow('Invalid Gemini')
-    for (const safety_decision of [null, {}, { decision: 'block' }]) {
+    for (const safety_decision of [null, {}, { decision: 'nope' }]) {
       expect(() =>
         computerArgs('click', JSON.stringify({ safety_decision })),
       ).toThrow('Unrecognized Gemini safety decision')
+    }
+    for (const decision of ['blocked', 'block']) {
+      expect(() =>
+        computerArgs('click', JSON.stringify({ safety_decision: { decision } })),
+      ).toThrow('Gemini blocked this computer action')
     }
   })
 })

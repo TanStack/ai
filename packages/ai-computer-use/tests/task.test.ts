@@ -2,6 +2,7 @@ import { chat, toolDefinition } from '@tanstack/ai'
 import { fakeText } from '@tanstack/ai/testing'
 import { expect, it, vi } from 'vitest'
 import { createComputerUse } from '../src/index'
+import { executePrediction } from '../src/predictive'
 import { createDriver } from './driver'
 import type { ComputerControl, ControlSession } from '../src/index'
 
@@ -344,6 +345,39 @@ it('keeps the planner permission boundary when the local driver also has a brows
   await computerUse.close()
 })
 
+it('opens predicted controls with the driver as this', async () => {
+  const { driver } = createDriver()
+  const seen = vi.fn(async () => undefined)
+  driver.controls = { observe: seen, perform: async () => true, close() {} }
+  driver.openControls = function () {
+    return this.controls!
+  }
+  await executePrediction(driver, 'Look', {
+    strategy: 'predictive',
+    planner: fakeText(),
+  })
+  expect(seen).toHaveBeenCalledOnce()
+})
+
+it('calls menu approval with the driver as this', async () => {
+  const { driver, session } = desktop()
+  const selectMenu = vi.fn(async () => true)
+  driver.openControls = function () {
+    if (this.environment !== 'mac') throw new Error('lost driver')
+    return { ...session, selectMenu }
+  }
+  driver.allowMenu = function (path) {
+    return this.environment === 'mac' && path.join('/') === 'File/Export'
+  }
+  const computer = createComputerUse({ driver, screenshotDelay: 0 })
+  const tool = computer.tools.find((t) => t.name === 'select_menu')
+  if (tool?.name !== 'select_menu' || !tool.execute)
+    throw Error('Missing menu tool')
+  await tool.execute({ path: ['File', 'Export'] })
+  expect(selectMenu).toHaveBeenCalledOnce()
+  await computer.close()
+})
+
 it('runs a permitted menu path against the observed window and refuses other paths', async () => {
   const { driver, session, controls } = desktop()
   const selectMenu = vi.fn(async () => true)
@@ -627,6 +661,57 @@ it('checks the entire grouped output before the first edit', async () => {
   adapter.setResponses([{ text: 'Screen tools took over.' }])
   const { text } = await computer.run({ task: 'Draft a greeting', adapter })
   expect(text).toBe('Screen tools took over.')
+  expect(session.perform).not.toHaveBeenCalled()
+  await computer.close()
+})
+
+it('reports a window switch when the plan edits nothing', async () => {
+  const { computer, planner, fallback, session, switchTo } = draftDesktop()
+  planner.setResponses([{ text: '["app","Calculator"]\n["done"]' }])
+  const repair = vi.fn(() => ({ text: '["stop"]' }))
+  fallback.setResponses([repair])
+  const { text } = await computer.run({
+    task: 'Open Calculator',
+    adapter: planner,
+  })
+  expect(text).toContain('Switched to another window')
+  expect(text).not.toContain('No actions taken')
+  expect(repair).toHaveBeenCalledOnce()
+  expect(switchTo).toHaveBeenCalledOnce()
+  expect(session.perform).not.toHaveBeenCalled()
+  await computer.close()
+})
+
+it('reports a window switch when the destination does not settle', async () => {
+  const { computer, planner, fallback, session, switchTo } = draftDesktop()
+  let reads = 0
+  session.observe.mockImplementation(async () => {
+    reads += 1
+    if (reads === 1) {
+      return [
+        {
+          id: 1,
+          name: 'Subject',
+          role: 'AXTextField',
+          value: '',
+          actions: ['fill'],
+          focused: true,
+        },
+      ]
+    }
+    return []
+  })
+  planner.setResponses([{ text: '["app","Calculator"]\n["done"]' }])
+  const repair = vi.fn(() => ({ text: '["fill","Subject","Hi"]\n["done"]' }))
+  fallback.setResponses([repair])
+  const { text } = await computer.run({
+    task: 'Open Calculator',
+    adapter: planner,
+  })
+  expect(text).toContain('Switched to another window')
+  expect(text).not.toContain('No actions taken')
+  expect(repair).not.toHaveBeenCalled()
+  expect(switchTo).toHaveBeenCalledOnce()
   expect(session.perform).not.toHaveBeenCalled()
   await computer.close()
 })

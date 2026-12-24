@@ -69,15 +69,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** Gemini refused the action. The stream closes the tool call with this error. */
+export class GeminiComputerBlocked extends Error {
+  constructor() {
+    super('Gemini blocked this computer action. No action was taken.')
+  }
+}
+
+const OPEN_DECISIONS = new Set(['allowed', 'regular'])
+
+export function needsConfirmation(args: Record<string, unknown>) {
+  const decision = args['safety_decision']
+  return isRecord(decision) && decision['decision'] === 'require_confirmation'
+}
+
 /** Keep the original arguments for replay, including the model's safety decision. */
 export function computerArgs(name: string | undefined, raw: string) {
   if (!name) return raw
-  const args: unknown = JSON.parse(raw)
+  let args: unknown
+  try {
+    args = JSON.parse(raw)
+  } catch {
+    return raw
+  }
   if (!isRecord(args)) throw new Error('Invalid Gemini computer arguments.')
   const action = { type: 'gemini', name, args }
   if (!('safety_decision' in args)) return JSON.stringify({ action })
   const decision = args['safety_decision']
-  if (!isRecord(decision) || decision['decision'] !== 'require_confirmation')
+  if (!isRecord(decision) || typeof decision['decision'] !== 'string')
+    throw new Error('Unrecognized Gemini safety decision. No action was taken.')
+  const kind = decision['decision']
+  if (OPEN_DECISIONS.has(kind)) return JSON.stringify({ action })
+  if (kind === 'blocked' || kind === 'block') throw new GeminiComputerBlocked()
+  if (kind !== 'require_confirmation')
     throw new Error('Unrecognized Gemini safety decision. No action was taken.')
   const message =
     typeof decision['explanation'] === 'string'

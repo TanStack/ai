@@ -10,14 +10,17 @@ import {
   hashToolCallId,
   orderedAssistantBlocks,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import {
+  GeminiComputerBlocked,
   portableComputer,
   computerArgs,
   computerReplay,
+  needsConfirmation,
 } from '../tools/portable-computer'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getGeminiProviderToolKind } from '../tools/gemini-provider-tool'
@@ -591,6 +594,7 @@ export class GeminiTextAdapter<
         // toRunErrorRawEvent); omitted otherwise.
         ...(rawEvent !== undefined && { rawEvent }),
         ...(usage && { usage }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -739,6 +743,7 @@ export class GeminiTextAdapter<
             : 'An unknown error occurred during the chat stream.',
         ...(overflow && { code: CONTEXT_OVERFLOW_CODE }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -969,6 +974,7 @@ export class GeminiTextAdapter<
           failed ? undefined : buildGeminiUsage(seen.usageMetadata),
         ),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
       }
     }
   }
@@ -1012,18 +1018,44 @@ export class GeminiTextAdapter<
         started: boolean
         computerAction?: string
         thoughtSignature?: string
+        /** Set once a blocked computer call has emitted its error end. */
+        blocked?: string
       }
     >()
     let nextToolIndex = 0
+
+    function* blockedComputerEnd(
+      toolCallId: string,
+      toolCallData: { name: string; args: string; blocked?: string },
+      message: string,
+    ): Generator<AdapterYieldChunk> {
+      if (toolCallData.blocked) return
+      toolCallData.blocked = message
+      yield {
+        type: EventType.TOOL_CALL_END,
+        toolCallId,
+        toolCallName: toolCallData.name,
+        model,
+        timestamp: Date.now(),
+        args: toolCallData.args,
+        result: JSON.stringify({ error: message }),
+        state: 'output-error',
+      }
+    }
 
     const emitToolCallEnds = function* (): Generator<AdapterYieldChunk> {
       for (const [toolCallId, toolCallData] of toolCallMap.entries()) {
         // Malformed JSON sends no `input`, so core reports the error from
         // the raw `args`.
-        const args = computerArgs(
-          toolCallData.computerAction,
-          toolCallData.args,
-        )
+        if (toolCallData.blocked) continue
+        let args: string
+        try {
+          args = computerArgs(toolCallData.computerAction, toolCallData.args)
+        } catch (error) {
+          if (!(error instanceof GeminiComputerBlocked)) throw error
+          yield* blockedComputerEnd(toolCallId, toolCallData, error.message)
+          continue
+        }
         let parsedInput: unknown
         try {
           const parsed = JSON.parse(args)
@@ -1331,10 +1363,17 @@ export class GeminiTextAdapter<
               }
             }
 
-            const args = computerArgs(
-              toolCallData.computerAction,
-              toolCallData.args,
-            )
+            let args: string
+            try {
+              args = computerArgs(
+                toolCallData.computerAction,
+                toolCallData.args,
+              )
+            } catch (error) {
+              if (!(error instanceof GeminiComputerBlocked)) throw error
+              yield* blockedComputerEnd(toolCallId, toolCallData, error.message)
+              continue
+            }
             yield {
               type: EventType.TOOL_CALL_ARGS,
               toolCallId,
@@ -1574,7 +1613,7 @@ export class GeminiTextAdapter<
               : undefined
           if (native) {
             toolCallIdToName.set(toolCall.id, native.name)
-            if ('safety_decision' in native.args) checked.add(toolCall.id)
+            if (needsConfirmation(native.args)) checked.add(toolCall.id)
           }
           const thoughtSignature = metadata?.thoughtSignature
           // Gemini requires thoughtSignature at the Part level (sibling of

@@ -15,9 +15,9 @@ keywords:
 
 Register `computerSafetyCheck` to ask a person before a flagged action runs. The provider decides when to send a check. An unflagged action can still send data.
 
-OpenAI Responses can send `pending_safety_checks`. [Gemini](../adapters/gemini#computer-use) can send a `safety_decision` of `require_confirmation`. Both use the same approval card. Anthropic does not send these checks.
+OpenAI Responses can send `pending_safety_checks`. [Gemini computer use](../adapters/gemini-advanced#computerusetool) can send a `safety_decision` of `require_confirmation`. Both use the same approval card. Anthropic does not send these checks.
 
-For approval across providers, [restrict the agent to approved tasks](../harness/computer-use#restrict-the-agent-to-approved-tasks).
+A harness agent uses the same card. [Answer a safety check](../harness/computer-use#2-answer-a-safety-check) shows the approval.
 
 ## 1. Add the server route
 
