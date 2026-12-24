@@ -63,8 +63,12 @@ describe('parseSkill', () => {
   })
 
   it('keeps a line that starts with # inside quotes', () => {
-    const r = parseSkill(md('name: a\ndescription: "Use for\n  #42"'))
-    expect(r.metadata.description).toBe('Use for #42')
+    const read = (value: string) =>
+      parseSkill(md(`name: a\ndescription: ${value}`)).metadata.description
+    expect(read('"Use for\n  #42"')).toBe('Use for #42')
+    // An escaped quote at the end of a line does not close the text.
+    expect(read('"Say \\"hi\\"\n  #42"')).toBe('Say "hi" #42')
+    expect(read("'Say ''hi''\n  #42'")).toBe("Say 'hi' #42")
   })
 
   it.each([

@@ -108,7 +108,7 @@ function parseBlock(frontmatter: string): Record<string, unknown> {
 
     // Text on one or more lines. It can also start on the line after the key.
     if (TEXT_FIELDS.has(key)) {
-      let text = value
+      const parts = value === '' ? [] : [value]
       i++
       while (i < lines.length) {
         const next = lines[i]
@@ -116,11 +116,11 @@ function parseBlock(frontmatter: string): Record<string, unknown> {
         const part = next.trim()
         if (part !== '' && indentOf(next) === 0) break
         // A `#` line is a comment, except inside an open quote.
-        const inQuote = /^(["'])(?!.*\1$)/.test(text)
-        if (inQuote || !part.startsWith('#')) text = `${text} ${part}`.trim()
+        if (part !== '' && (!part.startsWith('#') || hasOpenQuote(parts)))
+          parts.push(part)
         i++
       }
-      out[key] = unquote(text)
+      out[key] = unquote(parts.join(' '))
       continue
     }
 
@@ -170,6 +170,15 @@ function parseBlock(frontmatter: string): Record<string, unknown> {
     i++
   }
   return out
+}
+
+/** True when the text starts with a quote that its last line does not close. */
+function hasOpenQuote(parts: Array<string>): boolean {
+  const quote = parts[0]?.[0]
+  if (quote !== '"' && quote !== "'") return false
+  const last = parts.length > 1 ? parts.at(-1) : parts[0]?.slice(1)
+  // An escaped quote does not close the text: `\"` or `''`.
+  return !last?.replace(quote === '"' ? /\\./g : /''/g, '').endsWith(quote)
 }
 
 /** Remove the quotes around a value, and the escapes that they need. */
