@@ -602,14 +602,21 @@ export abstract class SessionInputs<
 
   /**
    * The thread waits for interrupts and nothing queued or running can
-   * resolve them, so a new turn would fail with `pending_interrupts`.
+   * resolve them, so a new turn would fail with `pending_interrupts`. A
+   * prompt queued behind the turn that stopped waits for the answer too
+   * (see `drain`), so it does not count.
    */
   protected waitsForInterrupts(): boolean {
     return (
       this.interrupted !== undefined &&
       this.activeTurn === undefined &&
-      this.queue.length === 0
+      !this.resumeQueued()
     )
+  }
+
+  /** A queued turn answers the interrupts the thread waits for. */
+  protected resumeQueued(): boolean {
+    return this.queue.some((turn) => turn.resume !== undefined)
   }
 
   /**

@@ -33,6 +33,10 @@
       "types": "./dist/esm/compatible/index.d.ts",
       "import": "./dist/esm/compatible/index.js"
     },
+    "./responses-socket": {
+      "types": "./dist/esm/responses-socket.d.ts",
+      "import": "./dist/esm/responses-socket.js"
+    },
     "./siwc": {
       "types": "./dist/esm/siwc.d.ts",
       "import": "./dist/esm/siwc.js"
@@ -78,15 +82,23 @@
   "dependencies": {
     "@tanstack/ai-utils": "workspace:^",
     "@tanstack/openai-base": "workspace:^",
+    "@types/ws": "^8.18.1",
     "openai": "^7.30.0"
   },
   "peerDependencies": {
-    "@tanstack/ai": "workspace:^"
+    "@tanstack/ai": "workspace:^",
+    "ws": "^8.18.3"
+  },
+  "peerDependenciesMeta": {
+    "ws": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
     "vite": "^8.4.0",
+    "ws": "^8.18.3",
     "zod": "^4.2.0"
   }
 }

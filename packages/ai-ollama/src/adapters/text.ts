@@ -7,6 +7,7 @@ import {
 import {
   resolveReasoning,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorPayload,
   toRunErrorRawEvent,
 } from '@tanstack/ai/adapter-internals'
@@ -46,6 +47,18 @@ import type {
 export type OllamaTextModel =
   | (typeof OLLAMA_TEXT_MODELS)[number]
   | (string & {})
+
+/**
+ * The HTTP `status` of a failed request. The `ollama` SDK keeps it in
+ * `status_code`, which `toRunErrorDetails` does not read.
+ */
+function ollamaRunErrorDetails(
+  error: unknown,
+): ReturnType<typeof toRunErrorDetails> {
+  return error instanceof Error && 'status_code' in error
+    ? toRunErrorDetails({ status: error.status_code })
+    : {}
+}
 
 /**
  * Resolve model options for a specific model.
@@ -261,6 +274,9 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         'An unknown error occurred during the chat stream.',
       )
       const rawEvent = toRunErrorRawEvent(error)
+      const details = ollamaRunErrorDetails(error)
+      // The same `code` as a failed structured output call: the HTTP status.
+      const code = errorPayload.code ?? details.status?.toString()
       logger.errors('ollama.chatStream fatal', {
         error,
         source: 'ollama.chatStream',
@@ -271,11 +287,12 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
-        code: errorPayload.code,
+        code,
         ...(rawEvent !== undefined && { rawEvent }),
+        ...details,
         error: {
           message: errorPayload.message,
-          code: errorPayload.code,
+          code,
         },
       }
     }
@@ -344,6 +361,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        ollamaRunErrorDetails(error),
         usage && { usage },
       )
     }
