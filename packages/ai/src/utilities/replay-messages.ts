@@ -74,13 +74,16 @@ export function transformMessagesForReplay(
   target?: MessageSource,
   toolIdRule?: ReplayToolIdRule,
 ): ReplayMessages {
-  const usedIds = new Set<string>()
-  for (const message of original) {
-    if (!isForeign(message, target) && !isFailed(message)) {
-      for (const call of message.toolCalls ?? []) usedIds.add(call.id)
+  const needsRemapping = target !== undefined && toolIdRule !== undefined
+  const usedIds = needsRemapping ? new Set<string>() : undefined
+  if (usedIds) {
+    for (const message of original) {
+      if (!isForeign(message, target) && !isFailed(message)) {
+        for (const call of message.toolCalls ?? []) usedIds.add(call.id)
+      }
     }
   }
-  const idMap = new Map<string, string>()
+  const idMap = needsRemapping ? new Map<string, string>() : undefined
   const failedCallBatch = new Map<string, boolean>()
   const messages: Array<ModelMessage> = []
   let pending: Array<ToolCall> = []
@@ -110,7 +113,7 @@ export function transformMessagesForReplay(
     source: MessageSource | undefined,
   ): ToolCall => {
     let id = call.id
-    if (foreign && toolIdRule) {
+    if (foreign && toolIdRule && usedIds) {
       let attempt = 0
       do {
         if (attempt === 1000)
@@ -121,7 +124,7 @@ export function transformMessagesForReplay(
       } while (usedIds.has(id))
       usedIds.add(id)
     }
-    idMap.set(call.id, id)
+    idMap?.set(call.id, id)
     if (!foreign && id === call.id) return call
     const metadata = call.metadata
     if (
@@ -156,7 +159,7 @@ export function transformMessagesForReplay(
       )
         continue
       const id =
-        message.toolCallId !== undefined
+        idMap && message.toolCallId !== undefined
           ? idMap.get(message.toolCallId)
           : undefined
       const mapped =
@@ -174,20 +177,20 @@ export function transformMessagesForReplay(
     const foreign = isForeign(message, target)
     let mapped = message
     if (foreign) {
-      const defaultBlocks: Array<OrderedAssistantBlock> = [
-        ...(message.thinking ?? []).map((thinking) => ({
-          type: 'thinking' as const,
-          thinking,
-        })),
-        ...(typeof message.content === 'string'
-          ? [{ type: 'text' as const, text: message.content }]
-          : []),
-        ...(message.toolCalls ?? []).map((toolCall) => ({
-          type: 'tool-call' as const,
-          toolCall,
-        })),
-      ]
-      const blocks = orderedAssistantBlocks(message) ?? defaultBlocks
+      const blocks: ReadonlyArray<OrderedAssistantBlock> =
+        orderedAssistantBlocks(message) ?? [
+          ...(message.thinking ?? []).map((thinking) => ({
+            type: 'thinking' as const,
+            thinking,
+          })),
+          ...(typeof message.content === 'string'
+            ? [{ type: 'text' as const, text: message.content }]
+            : []),
+          ...(message.toolCalls ?? []).map((toolCall) => ({
+            type: 'tool-call' as const,
+            toolCall,
+          })),
+        ]
       const entries: Array<BlockOrderEntry> = []
       const calls: Array<ToolCall> = []
       let content = ''
@@ -215,22 +218,20 @@ export function transformMessagesForReplay(
           }
         }
       }
+      const nextBlockOrder = buildBlockOrder(entries)
       const { thinking: _thinking, blockOrder: _order, ...rest } = message
       mapped = {
         ...rest,
-        content:
-          typeof message.content === 'string' || message.content === null
-            ? content || null
-            : content
-              ? [{ type: 'text', content }, ...message.content]
-              : message.content,
+        content: !Array.isArray(message.content)
+          ? content || null
+          : content
+            ? [{ type: 'text', content }, ...message.content]
+            : message.content,
         ...(message.toolCalls ? { toolCalls: calls } : {}),
-        ...(buildBlockOrder(entries)
-          ? { blockOrder: buildBlockOrder(entries) }
-          : {}),
+        ...(nextBlockOrder ? { blockOrder: nextBlockOrder } : {}),
       }
-    } else {
-      for (const call of message.toolCalls ?? []) idMap.set(call.id, call.id)
+    } else if (idMap && message.toolCalls) {
+      for (const call of message.toolCalls) idMap.set(call.id, call.id)
     }
     // The output limit can cut a call in the middle of its input. Such a
     // call did not run, and some providers (Bedrock) reject input that is not
@@ -238,18 +239,29 @@ export function transformMessagesForReplay(
     // loudly on it.
     if (
       tanstackMetadata(message.metadata)?.finishReason === 'length' &&
-      mapped.toolCalls?.some((call) => isCutInput(call.function.arguments))
+      mapped.toolCalls !== undefined &&
+      mapped.toolCalls.length > 0
     ) {
-      mapped = {
-        ...mapped,
-        toolCalls: mapped.toolCalls.map((call) =>
-          isCutInput(call.function.arguments)
-            ? { ...call, function: { ...call.function, arguments: '{}' } }
-            : call,
-        ),
+      let nextCalls: Array<ToolCall> | undefined
+      for (let i = 0; i < mapped.toolCalls.length; i++) {
+        const call = mapped.toolCalls[i]
+        if (call && isCutInput(call.function.arguments)) {
+          nextCalls ??= mapped.toolCalls.slice(0, i)
+          nextCalls.push({
+            ...call,
+            function: { ...call.function, arguments: '{}' },
+          })
+        } else if (nextCalls && call) {
+          nextCalls.push(call)
+        }
+      }
+      if (nextCalls) {
+        mapped = { ...mapped, toolCalls: nextCalls }
       }
     }
-    pending = [...pending, ...(mapped.toolCalls ?? [])]
+    if (mapped.toolCalls && mapped.toolCalls.length > 0) {
+      pending.push(...mapped.toolCalls)
+    }
     turnId ??= message.id
     messages.push(mapped)
   }

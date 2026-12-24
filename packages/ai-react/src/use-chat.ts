@@ -28,6 +28,8 @@ import type {
   UseChatReturn,
 } from './types'
 
+const EMPTY_SUBAGENTS: ReturnType<ChatClient['getSubagents']> = []
+
 export function useChat<
   const TTools extends ReadonlyArray<AnyClientTool> = any,
   TSchema extends SchemaInput | undefined = undefined,
@@ -160,7 +162,9 @@ export function useChat<
         TInterrupts,
         TActivities
       >({
-        devtoolsBridgeFactory: createChatDevtoolsBridge,
+        ...(process.env.NODE_ENV !== 'production' && {
+          devtoolsBridgeFactory: createChatDevtoolsBridge,
+        }),
         ...transport,
         initialMessages: messagesToUse,
         threadId: initialOptions.threadId,
@@ -276,48 +280,59 @@ export function useChat<
   useEffect(() => {
     const sync = () => {
       const next = client.getSnapshot()
-      setHeld((prev) =>
-        prev.client === client && prev.snapshot === next
-          ? prev
-          : { client, snapshot: next },
-      )
+      setHeld((prev) => {
+        const current = prev.client === client ? prev.snapshot : serverSnapshot
+        return current === next ? prev : { client, snapshot: next }
+      })
     }
     sync()
     return client.subscribeSnapshot(sync)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- serverSnapshot is the initial snapshot for `client`
   }, [client])
   const snapshot = held.client === client ? held.snapshot : serverSnapshot
+
+  const mountedClientRef = useRef<typeof client | null>(null)
 
   // Sync each wire-payload slot in its own effect so an unrelated option
   // changing doesn't re-run the others. `updateOptions` declares strict-optional
   // fields and rejects explicit `undefined` under EOPT, so guard the optional
   // slots before passing them.
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     if (options.forwardedProps !== undefined) {
       client.updateOptions({ forwardedProps: options.forwardedProps })
     }
   }, [client, options.forwardedProps])
 
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     if (options.tools !== undefined) {
       client.updateOptions({ tools: options.tools })
     }
   }, [client, options.tools])
 
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     if (options.genUi !== undefined) {
       client.updateOptions({ genUi: options.genUi })
     }
   }, [client, options.genUi])
 
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     client.updateOptions({ context: options.context })
   }, [client, options.context])
 
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     if (options.queue !== undefined) {
       client.updateOptions({ queue: options.queue })
     }
   }, [client, options.queue])
+
+  useEffect(() => {
+    mountedClientRef.current = client
+  }, [client])
 
   useEffect(() => {
     if (options.live) {
@@ -519,8 +534,10 @@ export function useChat<
   // rather than scanning historical assistants — otherwise a `final` from a
   // previous session would leak into the hook value on first render.
   const renderedMessages = snapshot.messages
+  const hasOutputSchema = options.outputSchema !== undefined
 
   const activeStructuredPart = useMemo<StructuredOutputPart | null>(() => {
+    if (!hasOutputSchema) return null
     let lastUserIndex = -1
     for (let i = renderedMessages.length - 1; i >= 0; i--) {
       if (renderedMessages[i]?.role === 'user') {
@@ -538,7 +555,7 @@ export function useChat<
       if (part) return part
     }
     return null
-  }, [renderedMessages])
+  }, [hasOutputSchema, renderedMessages])
 
   const partial = useMemo<Partial>(() => {
     if (!activeStructuredPart) return {} as Partial
@@ -553,52 +570,80 @@ export function useChat<
     return activeStructuredPart.data as Final
   }, [activeStructuredPart])
 
-  const subagents = useMemo(() => client.getSubagents(), [renderedMessages])
+  const subagents = useMemo(() => {
+    const list = client.getSubagents()
+    return list.length === 0 ? EMPTY_SUBAGENTS : list
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- subagents change alongside `renderedMessages`
+  }, [client, renderedMessages])
 
   // The runtime shape unconditionally exposes partial/final; the public
   // return type hides them when no outputSchema was supplied. TS can't
   // structurally narrow across that conditional, so the `as` is the seam.
-  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- hook return shape diverges from generic UseChatReturn<TTools, TSchema> due to conditional type on TSchema; TS can't structurally narrow
-  return {
-    messages: renderedMessages,
-    subagents,
-    sendMessage,
-    append,
-    reload,
-    stop,
-    isLoading: snapshot.isLoading,
-    hasOlderMessages: snapshot.hasOlderMessages,
-    loadOlderMessages,
-    error: snapshot.error,
-    status: snapshot.status,
-    isSubscribed: snapshot.isSubscribed,
-    connectionStatus: snapshot.connectionStatus,
-    sessionGenerating: snapshot.sessionGenerating,
-    isHydrating: snapshot.isHydrating,
-    setMessages: setMessagesManually,
-    clear,
-    addToolResult,
-    respondToSandboxApproval,
-    queue: snapshot.queue,
-    cancelQueued,
-    runId: snapshot.runId,
-    interrupts: snapshot.interruptState.interrupts,
-    interruptErrors: snapshot.interruptState.interruptErrors,
-    hasPendingInterrupts: snapshot.interruptState.hasPendingInterrupts,
-    resuming: snapshot.interruptState.resuming,
-    resolveInterrupts,
-    cancelInterrupts,
-    retryInterrupts,
-    resumeInterruptsUnsafe,
-    partial,
-    final,
-  } as unknown as UseChatReturn<
-    TTools,
-    TSchema,
-    TInterrupts,
-    TSubagents,
-    TActivities
-  >
+  return useMemo(
+    () =>
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- hook return shape diverges from generic UseChatReturn<TTools, TSchema> due to conditional type on TSchema; TS can't structurally narrow
+      ({
+        messages: renderedMessages,
+        subagents,
+        sendMessage,
+        append,
+        reload,
+        stop,
+        isLoading: snapshot.isLoading,
+        hasOlderMessages: snapshot.hasOlderMessages,
+        loadOlderMessages,
+        error: snapshot.error,
+        status: snapshot.status,
+        isSubscribed: snapshot.isSubscribed,
+        connectionStatus: snapshot.connectionStatus,
+        sessionGenerating: snapshot.sessionGenerating,
+        isHydrating: snapshot.isHydrating,
+        setMessages: setMessagesManually,
+        clear,
+        addToolResult,
+        respondToSandboxApproval,
+        queue: snapshot.queue,
+        cancelQueued,
+        runId: snapshot.runId,
+        interrupts: snapshot.interruptState.interrupts,
+        interruptErrors: snapshot.interruptState.interruptErrors,
+        hasPendingInterrupts: snapshot.interruptState.hasPendingInterrupts,
+        resuming: snapshot.interruptState.resuming,
+        resolveInterrupts,
+        cancelInterrupts,
+        retryInterrupts,
+        resumeInterruptsUnsafe,
+        partial,
+        final,
+      }) as unknown as UseChatReturn<
+        TTools,
+        TSchema,
+        TInterrupts,
+        TSubagents,
+        TActivities
+      >,
+    [
+      renderedMessages,
+      subagents,
+      sendMessage,
+      append,
+      reload,
+      stop,
+      snapshot,
+      loadOlderMessages,
+      setMessagesManually,
+      clear,
+      addToolResult,
+      respondToSandboxApproval,
+      cancelQueued,
+      resolveInterrupts,
+      cancelInterrupts,
+      retryInterrupts,
+      resumeInterruptsUnsafe,
+      partial,
+      final,
+    ],
+  )
 }
 
 /**

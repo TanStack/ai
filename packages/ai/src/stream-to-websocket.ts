@@ -123,6 +123,33 @@ export interface WebSocketStreamInit<TOffset extends string = string> {
  * (pending client-tool resubmit, next user message) until the client closes it
  * or the idle timeout fires. An abort control frame aborts only its turn.
  */
+const PING_FRAME = '{"type":"ping"}'
+const WS_HIGH_WATER_MARK_BYTES = 256 * 1024
+const MAX_EARLY_ABORTS = 1024
+
+async function waitForSocketBackpressure(
+  socket: WebSocketLike,
+  signal: AbortSignal,
+): Promise<void> {
+  while (
+    !signal.aborted &&
+    typeof socket.bufferedAmount === 'number' &&
+    socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
+  ) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort)
+        resolve()
+      }, 10)
+      const onAbort = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      signal.addEventListener('abort', onAbort, { once: true })
+    })
+  }
+}
+
 export function toWebSocketStream<TOffset extends string = string>(
   socket: WebSocketLike,
   request: Request,
@@ -141,7 +168,7 @@ export function toWebSocketStream<TOffset extends string = string>(
 
   const heartbeat = setInterval(() => {
     try {
-      socket.send(JSON.stringify({ type: 'ping' }))
+      socket.send(PING_FRAME)
     } catch {
       // Socket is CLOSING/CLOSED between ticks — teardown below clears this
       // interval; swallow so the timer callback doesn't throw uncaught in the
@@ -164,6 +191,7 @@ export function toWebSocketStream<TOffset extends string = string>(
     closed = true
     for (const controller of activeTurns.values()) controller.abort()
     activeTurns.clear()
+    earlyAborts.clear()
     clearInterval(heartbeat)
     clearInterval(idle)
   }
@@ -201,8 +229,15 @@ export function toWebSocketStream<TOffset extends string = string>(
 
     if (frame.kind === 'abort') {
       const turn = activeTurns.get(frame.runId)
-      if (turn) turn.abort()
-      else earlyAborts.add(frame.runId)
+      if (turn) {
+        turn.abort()
+      } else {
+        if (earlyAborts.size >= MAX_EARLY_ABORTS) {
+          const oldest = earlyAborts.values().next().value
+          if (oldest !== undefined) earlyAborts.delete(oldest)
+        }
+        earlyAborts.add(frame.runId)
+      }
       return
     }
 
@@ -268,12 +303,26 @@ export function toWebSocketStream<TOffset extends string = string>(
           },
         )
         for await (const chunk of source) {
+          if (
+            typeof socket.bufferedAmount === 'number' &&
+            socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
+          ) {
+            await waitForSocketBackpressure(socket, turnAbort.signal)
+          }
+          if (turnAbort.signal.aborted || closed) break
           socket.send(encodeWsFrame(chunk, getId(chunk)))
         }
       } else {
         for await (const chunk of init.onRun(ctx)) {
           // Ends the onRun stream (iterator.return()) even if it ignores ctx.signal.
-          if (turnAbort.signal.aborted) break
+          if (turnAbort.signal.aborted || closed) break
+          if (
+            typeof socket.bufferedAmount === 'number' &&
+            socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
+          ) {
+            await waitForSocketBackpressure(socket, turnAbort.signal)
+          }
+          if (turnAbort.signal.aborted || closed) break
           socket.send(encodeWsFrame(chunk, undefined))
         }
       }
@@ -342,7 +391,24 @@ export function resumeWebSocketStream<TOffset extends string = string>(
   )
   void (async () => {
     for await (const chunk of source) {
+      if (
+        typeof socket.bufferedAmount === 'number' &&
+        socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
+      ) {
+        await waitForSocketBackpressure(socket, abortController.signal)
+      }
+      if (abortController.signal.aborted) break
       socket.send(encodeWsFrame(chunk, getId(chunk)))
+    }
+    // An error or close aborted the replay. close(1000) would look like a
+    // finished log, and the client would drop its resume pointer.
+    if (abortController.signal.aborted) {
+      try {
+        socket.close(1011, 'resume failed')
+      } catch {
+        // socket already closing/closed — nothing to do
+      }
+      return
     }
     // Source exhausted = the durability log is complete/terminal; nothing more
     // will arrive on this read-only socket. Close so the client's reconnect

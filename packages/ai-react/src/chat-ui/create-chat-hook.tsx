@@ -71,7 +71,9 @@ export function createChatHook<
     chatComponents as ChatUIFactoryConfig<NoInfer<TOptions>, TInput>,
   )
 
-  function useAppChat(overrides: ChatInstanceOverrides<TOptions>) {
+  function useAppChat(
+    overrides: ChatInstanceOverrides<TOptions>,
+  ): ChatUIHost<TOptions> & { AppChat: ComponentType } {
     const chat = useUnboundChat({
       ...(options as HeadlessOptions<TOptions>),
       ...overrides,
@@ -90,9 +92,17 @@ export function createChatHook<
       return AppChatImpl
     }, [])
 
-    return Object.assign(chat, { AppChat }) as ChatUIHost<TOptions> & {
-      AppChat: ComponentType
-    }
+    return useMemo<
+      ChatUIHost<TOptions> & {
+        AppChat: ComponentType
+      }
+    >(
+      () =>
+        ({ ...chat, AppChat }) as ChatUIHost<TOptions> & {
+          AppChat: ComponentType
+        },
+      [chat, AppChat],
+    )
   }
 
   return {

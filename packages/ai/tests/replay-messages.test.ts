@@ -296,6 +296,21 @@ describe('request-local replay', () => {
     expect(result.messages[0]).toBe(message)
     expect(result.messages[1]?.error).toBe('No result provided')
   })
+  it('folds thinking into content when a foreign tool-call row omits content', () => {
+    const message: ModelMessage = {
+      role: 'assistant',
+      content: undefined as unknown as null,
+      thinking: [{ content: 'Check the weather first.', signature: 'sig' }],
+      toolCalls: [call('c1')],
+      metadata: { tanstack: { source: foreign } },
+    }
+    const result = transformMessagesForReplay([message], target)
+    expect(result.messages[0]).toMatchObject({
+      role: 'assistant',
+      content: 'Check the weather first.',
+      toolCalls: [call('c1')],
+    })
+  })
   it('matches the pi UTF-16 hash', () => {
     expect(hashToolCallId('hello')).toBe('1h6qa0qrowduu')
   })
