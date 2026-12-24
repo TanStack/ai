@@ -18,6 +18,7 @@ try {
   await page.setContent(`
     <style>textarea, #nested > div { display: block; width: 500px; height: 80px }</style>
     <button onclick="this.dataset.pressed = 'yes'"><span>Preview draft</span></button>
+    <a href="#" onclick="event.preventDefault(); this.dataset.pressed = 'yes'"><span>Docs link</span></a>
     <span style="display:inline-grid">
       <button style="grid-area:1/1" onclick="document.title='Wrong button'">Covered draft</button>
       <button style="grid-area:1/1;z-index:1">Overlay</button>
@@ -73,21 +74,32 @@ try {
     await focused(session, 'Draft')
     assert.ok(await find('Preview draft'))
     assert.equal(await find('Covered draft'), undefined)
-    for (const name of ['Preview draft', 'Covered draft']) {
-      const controls = await session.observe()
-      const button = controls?.find(
-        (control) => control.role === 'AXButton' && control.name === name,
-      )
-      assert.ok(button)
-      assert.equal(
-        await session.perform(
-          { type: 'press', id: button.id },
-          undefined,
-          controls,
-        ),
-        name === 'Preview draft',
-      )
+    // A refused press ends its session. Each press has its own.
+    for (const [role, name, pressed] of [
+      ['AXButton', 'Preview draft', true],
+      ['AXLink', 'Docs link', true],
+      ['AXButton', 'Covered draft', false],
+    ] as const) {
+      const press = macControls({ pid })
+      try {
+        const controls = await press.observe()
+        const target = controls?.find(
+          (control) => control.role === role && control.name === name,
+        )
+        assert.ok(target)
+        assert.equal(
+          await press.perform(
+            { type: 'press', id: target.id },
+            undefined,
+            controls,
+          ),
+          pressed,
+        )
+      } finally {
+        press.close()
+      }
     }
+    await page.waitForSelector('a[data-pressed=yes]', { timeout: 2000 })
     await page.waitForSelector('button[data-pressed=yes]', { timeout: 2000 })
     assert.notEqual(await page.title(), 'Wrong button')
     for (const name of ['Draft', 'Break']) {
