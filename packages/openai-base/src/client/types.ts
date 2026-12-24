@@ -71,9 +71,11 @@ export type RequestOptions = NonNullable<
 /**
  * The part of the OpenAI SDK client that TanStack AI adapters call. The
  * method names and results match the SDK. The request bodies are the
- * generated modelschemas types, so a real `new OpenAI()` (or `AzureOpenAI`)
- * does not fit this type: use `createOpenAIClient()`. A stream is an
- * `AsyncIterable` of the SDK event type.
+ * generated modelschemas types. A real `new OpenAI()` (or `AzureOpenAI`)
+ * fits this type only while the installed `openai` types agree with the
+ * generated ones, and the generated ones change more often. Use
+ * `createOpenAIClient()`, which always fits. A stream is an `AsyncIterable`
+ * of the SDK event type.
  *
  * The call signatures copy the SDK overloads, so a call with `stream: true`
  * gives a stream type and a call without it gives the response type.

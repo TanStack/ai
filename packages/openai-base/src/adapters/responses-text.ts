@@ -3346,7 +3346,11 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         changeItems.push({
           type: 'additional_tools',
           role: 'developer',
-          tools: this.convertTools(change.tools),
+          // `additional_tools` takes no clock or video read tool. Neither
+          // is here: this branch has no provider tools.
+          tools: this.convertTools(change.tools).filter(
+            (tool) => tool.type !== 'clock' && tool.type !== 'video_read',
+          ),
         })
       }
       if (channels.systemPrompts && change.systemPrompts.length > 0) {

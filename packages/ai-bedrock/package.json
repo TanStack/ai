@@ -78,6 +78,6 @@
   },
   "dependencies": {
     "@tanstack/openai-base": "workspace:^",
-    "openai": "^7.30.0"
+    "openai": "^7.82.1"
   }
 }
