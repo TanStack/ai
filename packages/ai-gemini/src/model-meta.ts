@@ -60,15 +60,6 @@ interface ModelMeta<TProviderOptions = unknown> {
   max_input_tokens?: number
   max_output_tokens?: number
   knowledge_cutoff?: string
-  pricing?: {
-    input: {
-      normal: number
-      cached?: number
-    }
-    output: {
-      normal: number
-    }
-  }
   /**
    * Type-level description of which provider options this model supports.
    */
@@ -94,14 +85,6 @@ const GEMINI_3_1_PRO = {
     ],
     tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
   },
-  pricing: {
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 15,
-    },
-  },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -111,7 +94,7 @@ const GEMINI_3_1_PRO = {
     GeminiStructuredOutputOptions
 >
 
-// The custom tools endpoint of Gemini 3.1 Pro, at the same price.
+// The custom tools endpoint of Gemini 3.1 Pro.
 // https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-1-pro
 const GEMINI_3_1_PRO_CUSTOMTOOLS = {
   name: 'gemini-3.1-pro-preview-customtools',
@@ -129,14 +112,6 @@ const GEMINI_3_1_PRO_CUSTOMTOOLS = {
       'thinking',
     ],
     tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
-  },
-  pricing: {
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 15,
-    },
   },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
@@ -164,14 +139,6 @@ const GEMINI_3_FLASH = {
     ],
     tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
   },
-  pricing: {
-    input: {
-      normal: 0.5,
-    },
-    output: {
-      normal: 3,
-    },
-  },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -196,14 +163,6 @@ const GEMINI_3_PRO_IMAGE = {
     output: ['text', 'image'],
     capabilities: ['batch_api', 'structured_output', 'thinking'],
     tools: ['google_search'],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-    },
-    output: {
-      normal: 0.134,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -232,14 +191,6 @@ const GEMINI_3_1_FLASH_IMAGE = {
     capabilities: ['batch_api', 'thinking'],
     tools: ['google_search'],
   },
-  pricing: {
-    input: {
-      normal: 0.5,
-    },
-    output: {
-      normal: 3,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -261,14 +212,6 @@ const GEMINI_3_1_FLASH_LITE_IMAGE = {
     output: ['text', 'image'],
     capabilities: ['batch_api', 'structured_output', 'thinking'],
     tools: ['google_search'],
-  },
-  pricing: {
-    input: {
-      normal: 0.25,
-    },
-    output: {
-      normal: 1.5,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -294,14 +237,6 @@ const GEMINI_NANO_BANANA_2_1 = {
     capabilities: ['batch_api', 'thinking'],
     tools: ['google_search'],
   },
-  pricing: {
-    input: {
-      normal: 1.5,
-    },
-    output: {
-      normal: 7.5,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -312,8 +247,7 @@ const GEMINI_NANO_BANANA_2_1 = {
 /**
  * Nano Banana 3 — GA. 1K / 2K / 4K / 8K output, no 512 tier. Adds
  * transparent backgrounds, mask edits, upscaling, layered SVG output, video
- * input, and Google Image Search grounding. Paid tier only. Pricing is per 1M
- * tokens: image output is $30 / 1M ($0.0336 per 1K image, $0.3402 per 8K).
+ * input, and Google Image Search grounding. Paid tier only.
  * @see https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3
  */
 const GEMINI_NANO_BANANA_3 = {
@@ -325,14 +259,6 @@ const GEMINI_NANO_BANANA_3 = {
     output: ['text', 'image'],
     capabilities: ['batch_api', 'thinking'],
     tools: ['google_search'],
-  },
-  pricing: {
-    input: {
-      normal: 1.5,
-    },
-    output: {
-      normal: 7.5,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -357,14 +283,6 @@ const GEMINI_3_1_FLASH_LITE = {
       'thinking',
     ],
     tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
-  },
-  pricing: {
-    input: {
-      normal: 0.25,
-    },
-    output: {
-      normal: 1.5,
-    },
   },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
@@ -391,14 +309,6 @@ const GEMINI_3_1_FLASH_LITE_PREVIEW = {
       'thinking',
     ],
     tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
-  },
-  pricing: {
-    input: {
-      normal: 0.25,
-    },
-    output: {
-      normal: 1.5,
-    },
   },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
@@ -432,14 +342,6 @@ const GEMINI_2_5_PRO = {
       'url_context',
     ],
   },
-  pricing: {
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 15,
-    },
-  },
   reasoning: BUDGET_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -458,14 +360,6 @@ const GEMINI_2_5_PRO_TTS = {
     input: ['text'],
     output: ['audio'],
     capabilities: ['audio_generation'],
-  },
-  pricing: {
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 15,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -497,14 +391,6 @@ const GEMINI_2_5_FLASH = {
       'url_context',
     ],
   },
-  pricing: {
-    input: {
-      normal: 1,
-    },
-    output: {
-      normal: 2.5,
-    },
-  },
   reasoning: BUDGET_OFF_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -532,15 +418,6 @@ const GEMINI_2_5_FLASH_LIVE = {
       'thinking',
     ],
   },
-  pricing: {
-    // todo find this info
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
   GeminiSafetyOptions &
@@ -557,14 +434,6 @@ const GEMINI_2_5_FLASH_TTS = {
     input: ['text'],
     output: ['audio'],
     capabilities: ['audio_generation', 'batch_api'],
-  },
-  pricing: {
-    input: {
-      normal: 1,
-    },
-    output: {
-      normal: 2.5,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -588,14 +457,6 @@ const GEMINI_3_1_FLASH_TTS = {
     output: ['audio'],
     capabilities: ['audio_generation', 'batch_api'],
   },
-  pricing: {
-    input: {
-      normal: 0.5,
-    },
-    output: {
-      normal: 10,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -616,14 +477,6 @@ const GEMINI_3_8_FLASH_TTS = {
     output: ['audio'],
     capabilities: ['audio_generation', 'batch_api'],
   },
-  pricing: {
-    input: {
-      normal: 0.5,
-    },
-    output: {
-      normal: 9,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -643,14 +496,6 @@ const GEMINI_3_8_FLASH_LITE_TTS = {
     input: ['text'],
     output: ['audio'],
     capabilities: ['audio_generation', 'batch_api'],
-  },
-  pricing: {
-    input: {
-      normal: 0.5,
-    },
-    output: {
-      normal: 6,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -673,14 +518,6 @@ const LYRIA_3_PRO = {
     output: ['audio'],
     capabilities: ['audio_generation'],
   },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0,
-    },
-  },
 } as const satisfies ModelMeta
 
 /**
@@ -694,14 +531,6 @@ const LYRIA_3_CLIP = {
     input: ['text', 'image'],
     output: ['audio'],
     capabilities: ['audio_generation'],
-  },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0,
-    },
   },
 } as const satisfies ModelMeta
 
@@ -722,14 +551,6 @@ const GEMINI_2_5_FLASH_LITE = {
     ],
     tools: ['code_execution', 'google_maps', 'google_search', 'url_context'],
   },
-  pricing: {
-    input: {
-      normal: 0.1,
-    },
-    output: {
-      normal: 0.4,
-    },
-  },
   reasoning: BUDGET_OFF_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -740,8 +561,7 @@ const GEMINI_2_5_FLASH_LITE = {
 >
 
 /**
- * Veo video generation models. Pricing is per second of generated video
- * (audio+video rate where the model supports audio).
+ * Veo video generation models.
  */
 const VEO_3_1_PREVIEW = {
   name: 'veo-3.1-generate-preview',
@@ -750,14 +570,6 @@ const VEO_3_1_PREVIEW = {
   supports: {
     input: ['text', 'image'],
     output: ['video', 'audio'],
-  },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.4,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -774,14 +586,6 @@ const VEO_3_1_FAST_PREVIEW = {
     input: ['text', 'image'],
     output: ['video', 'audio'],
   },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.15,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -797,14 +601,6 @@ const VEO_3_1_LITE_PREVIEW = {
     input: ['text', 'image'],
     output: ['video', 'audio'],
   },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.05,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -816,9 +612,8 @@ const VEO_3_1_LITE_PREVIEW = {
  * Gemini Omni 1.1 Flash. Multimodal video generation with conversational
  * editing. Serves only the Interactions API (`generateContent` rejects
  * it), so it routes through the interactions-based path of the video
- * adapter, not Veo's `:predictLongRunning` flow. Pricing is per second of
- * generated video ($0.10/sec). 360p / 720p (default) / 1080p / 4k at
- * 24 FPS, 3–10 second clips (default 10s).
+ * adapter, not Veo's `:predictLongRunning` flow. 360p / 720p (default) /
+ * 1080p / 4k at 24 FPS, 3–10 second clips (default 10s).
  *
  * @deprecated Google keeps this id until 2026-12-03, then routes it to
  * `gemini-omni-1.2-flash` and bills at 1.2 rates. Use
@@ -833,14 +628,6 @@ const GEMINI_OMNI_1_1_FLASH = {
     input: ['text', 'image', 'video'],
     output: ['video', 'audio'],
   },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.1,
-    },
-  },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
     GeminiSafetyOptions &
@@ -850,8 +637,7 @@ const GEMINI_OMNI_1_1_FLASH = {
 
 /**
  * Gemini Omni 1.2 Flash. Same Interactions API path as Omni 1.1.
- * Pricing is per second of generated video ($0.07/sec at 720p, $12 per
- * 1M video output tokens). 3–15 second clips (default 10s).
+ * 3–15 second clips (default 10s).
  * `generation_config.video_config.task: 'extend'` appends 3–10 seconds
  * per turn, up to 30 seconds total.
  * @see https://ai.google.dev/gemini-api/docs/omni
@@ -863,14 +649,6 @@ const GEMINI_OMNI_1_2_FLASH = {
   supports: {
     input: ['text', 'image', 'video'],
     output: ['video', 'audio'],
-  },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.07,
-    },
   },
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -903,15 +681,6 @@ const GEMINI_3_8_FLASH = {
       'url_context',
       'computer_use',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 0.75,
-      cached: 0.075,
-    },
-    output: {
-      normal: 3.75,
-    },
   },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
@@ -947,17 +716,6 @@ const GEMINI_3_7_FLASH = {
       'computer_use',
     ],
   },
-  // Currently 50% off through the end of 2026.
-  // https://ai.google.dev/gemini-api/docs/pricing#gemini-3.7-flash
-  pricing: {
-    input: {
-      normal: 0.75,
-      cached: 0.075,
-    },
-    output: {
-      normal: 3.75,
-    },
-  },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -992,15 +750,6 @@ const GEMINI_3_6_FLASH = {
       'computer_use',
     ],
   },
-  pricing: {
-    input: {
-      normal: 1.5,
-      cached: 0.15,
-    },
-    output: {
-      normal: 7.5,
-    },
-  },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -1032,15 +781,6 @@ const GEMINI_3_5_FLASH = {
       'url_context',
       'computer_use',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 1.5,
-      cached: 0.15,
-    },
-    output: {
-      normal: 9,
-    },
   },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
@@ -1074,15 +814,6 @@ const GEMINI_3_5_FLASH_LITE = {
       'google_maps',
       'url_context',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 0.3,
-      cached: 0.03,
-    },
-    output: {
-      normal: 2.5,
-    },
   },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
@@ -1119,15 +850,6 @@ const GEMINI_4_NEON = {
       'computer_use',
     ],
   },
-  pricing: {
-    input: {
-      normal: 3,
-      cached: 0.15,
-    },
-    output: {
-      normal: 15,
-    },
-  },
   reasoning: EFFORT_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -1162,15 +884,6 @@ const GEMINI_4_HYDROGEN = {
       'url_context',
       'computer_use',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 1.5,
-      cached: 0.075,
-    },
-    output: {
-      normal: 7.5,
-    },
   },
   reasoning: EFFORT_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
@@ -1207,15 +920,6 @@ const GEMINI_4_CARBON = {
       'computer_use',
     ],
   },
-  pricing: {
-    input: {
-      normal: 4,
-      cached: 0.2,
-    },
-    output: {
-      normal: 20,
-    },
-  },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
   GeminiToolConfigOptions &
@@ -1235,15 +939,6 @@ const GEMINI_4_ARGON = {
     output: ['text'],
     capabilities: ['function_calling', 'structured_output', 'thinking'],
     tools: ['code_execution', 'file_search', 'google_search', 'url_context'],
-  },
-  pricing: {
-    input: {
-      normal: 4,
-      cached: 0.2,
-    },
-    output: {
-      normal: 20,
-    },
   },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<

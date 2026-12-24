@@ -69,7 +69,11 @@ import { assertMessagesFileSourceSupport } from '../../utilities/content-source'
 import { sanitizeProviderRequest } from '../../utilities/sanitize-unicode'
 import { planMidConversationChanges } from '../../utilities/mid-conversation'
 import { normalizeSystemPrompts } from '../../system-prompts'
-import { transformMessagesForReplay } from '../../utilities/replay-messages'
+import {
+  isStrayToolCallRow,
+  openedTurnId,
+  transformMessagesForReplay,
+} from '../../utilities/replay-messages'
 import { LazyToolManager } from './tools/lazy-tool-manager'
 import { assertUniqueToolNames } from './tools/unique-tool-names'
 import { middlewareResultMetadata } from './tools/result-metadata'
@@ -138,6 +142,7 @@ import {
   uiResourcePartFromCustomValue,
 } from './messages'
 import { MiddlewareRunner } from './middleware/compose'
+import { modelCallChunks } from './middleware/model-call'
 import { getRunDetached } from './middleware/run-store'
 import { LoadChildCapability } from './middleware/load-child'
 import { publishRunDetachedSignal } from '../../delivery-detach'
@@ -2292,6 +2297,14 @@ class TextEngine<
 
     this.middlewareCtx.phase = 'modelStream'
 
+    // A middleware can answer this call, and then the model is not called.
+    const answered = yield* this.runWhileYielding(
+      this.middlewareRunner.runOnBeforeModelCall(this.middlewareCtx, {
+        messages: this.providerMessages,
+        tools,
+      }),
+    )
+
     const providerName =
       (this.adapter as { provider?: string }).provider ?? this.adapter.name
     this.logger.request(
@@ -2349,7 +2362,7 @@ class TextEngine<
     // on. Every other adapter gets today's request and no new field.
     const channels = this.adapter.midConversationChannels
     const midConversation =
-      channels?.tools || channels?.systemPrompts
+      !answered && (channels?.tools || channels?.systemPrompts)
         ? planMidConversationChanges({
             messages: replayMessages,
             toolNames: tools.map((tool) => tool.name),
@@ -2387,11 +2400,25 @@ class TextEngine<
     const modelScope = this.middlewareRunner.modelExecutionScope(
       this.middlewareCtx,
     )
-    for await (const adapterChunk of this.retryRateLimited(() =>
-      withExecutionScope(modelScope, () =>
-        this.adapter.chatStream(streamOptions),
-      ),
-    )) {
+    // The hook can abort the run. Then no model call starts.
+    if (this.isCancelled()) return
+    const source = answered
+      ? modelCallChunks(answered.turn, {
+          runId: this.runIdOverride ?? this.requestId,
+          threadId: this.threadId,
+          model: this.params.model,
+          answeredBy: answered.middleware,
+          createId: (prefix) => this.createId(prefix),
+          parentMessageId: this.currentMessageId ?? undefined,
+          parentRunId: this.parentRunIdOverride,
+          structuredOutputEvent: this.finalStructuredOutput?.source === 'event',
+        })
+      : this.retryRateLimited(() =>
+          withExecutionScope(modelScope, () =>
+            this.adapter.chatStream(streamOptions),
+          ),
+        )
+    for await (const adapterChunk of source) {
       const raw = this.withCallMetadata(adapterChunk, this.currentCallMetadata)
       // An abandoned retry still sends its start and its rate-limit error.
       if (this.isCancelled() && !this.retryAbandoned) {
@@ -4940,6 +4967,7 @@ class TextEngine<
     // Old orphan calls remain in history for request-local replay cleanup.
     const activeCallIds = new Set<string>()
     let assistantId: string | undefined
+    const strayIds = new Set<string | undefined>()
     for (const message of this.messages) {
       if (message.role === 'tool') continue
       const segmentSuffix =
@@ -4951,9 +4979,18 @@ class TextEngine<
         assistantId !== undefined &&
         message.id?.startsWith(assistantId) &&
         /^-segment-[1-9]\d*$/.test(segmentSuffix ?? '')
+      if (isStrayToolCallRow(message)) {
+        if (message.role === 'assistant' && !sameAssistant)
+          strayIds.add(openedTurnId(message, strayIds))
+        continue
+      }
       if (!sameAssistant) {
         activeCallIds.clear()
-        assistantId = message.role === 'assistant' ? message.id : undefined
+        assistantId =
+          message.role === 'assistant'
+            ? openedTurnId(message, strayIds)
+            : undefined
+        strayIds.clear()
       }
       const stopReason = tanstackMetadata(message)?.stopReason
       if (

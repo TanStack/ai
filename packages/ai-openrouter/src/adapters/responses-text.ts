@@ -38,7 +38,10 @@ import { openRouterEffort } from '../internal/reasoning'
 import { isWebSearchTool } from '../tools/web-search-tool'
 import { isWebFetchTool } from '../tools/web-fetch-tool'
 import { getOpenRouterApiKeyFromEnv } from '../utils'
-import { toOpenRouterRunErrorPayload } from '../utils/run-error'
+import {
+  isOpenRouterAbort,
+  toOpenRouterRunErrorPayload,
+} from '../utils/run-error'
 import { extractUsageCost } from './cost'
 import type { SDKOptions } from '@openrouter/sdk'
 import type { ResponsesFunctionTool } from '../internal/responses-tool-converter'
@@ -134,18 +137,6 @@ function toOpenRouterResponsesToolChoice(
 ): NonNullable<ResponsesRequest['toolChoice']> {
   if (typeof choice === 'string') return choice
   return { type: 'function', name: choice.name }
-}
-
-/**
- * OpenRouter's SDK raises a proprietary `RequestAbortedError` on a caller
- * abort. It and a DOM `AbortError` map to `code: 'aborted'`.
- */
-function isOpenRouterAbort(error: unknown): boolean {
-  const name =
-    error && typeof error === 'object'
-      ? (error as { name?: unknown }).name
-      : undefined
-  return name === 'AbortError' || name === 'RequestAbortedError'
 }
 
 /**

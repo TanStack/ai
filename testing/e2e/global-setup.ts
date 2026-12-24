@@ -195,6 +195,10 @@ export default async function globalSetup() {
     '/bedrock-converse-incomplete-stream',
     bedrockConverseIncompleteStreamMount(),
   )
+  mock.mount(
+    '/bedrock-converse-structured-overflow',
+    bedrockConverseStructuredOverflowMount(),
+  )
   mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
@@ -1942,7 +1946,11 @@ function elevenlabsVoiceMount(): Mountable {
             'Missing voice_description — the design endpoint requires a prompt.',
           )
         }
-        if (body.model_id !== 'eleven_ttv_v3') {
+        // The v4 test sends reference audio, so v4 must arrive with it.
+        const isV4WithReference =
+          body.model_id === 'eleven_ttv_v4' &&
+          body.reference_audio_base64 === 'QUJD'
+        if (body.model_id !== 'eleven_ttv_v3' && !isV4WithReference) {
           return rejectElevenLabsRequest(
             res,
             `Unexpected model_id: ${String(body.model_id)}.`,
@@ -3330,6 +3338,55 @@ function bedrockConverseIncompleteStreamMount(): Mountable {
       }
       res.end()
       return true
+    },
+  }
+}
+
+/**
+ * Answers `POST /model/{modelId}/converse-stream` with a
+ * `model_context_window_exceeded` stopReason on a forced `structured_output`
+ * tool call.
+ */
+function bedrockConverseStructuredOverflowMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST') return false
+      if (/^\/model\/[^/]+\/converse-stream$/.test(pathname)) {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+        res.write(converseFrame('messageStart', { role: 'assistant' }))
+        res.write(
+          converseFrame('contentBlockStart', {
+            contentBlockIndex: 0,
+            start: {
+              toolUse: {
+                toolUseId: 'tooluse_overflow_1',
+                name: 'structured_output',
+              },
+            },
+          }),
+        )
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 0,
+            delta: { toolUse: { input: '{}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+        res.write(
+          converseFrame('messageStop', {
+            stopReason: 'model_context_window_exceeded',
+          }),
+        )
+        res.write(
+          converseFrame('metadata', {
+            usage: { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 },
+          }),
+        )
+        res.end()
+        return true
+      }
+      return false
     },
   }
 }

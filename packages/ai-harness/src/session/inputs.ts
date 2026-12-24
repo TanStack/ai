@@ -602,14 +602,21 @@ export abstract class SessionInputs<
 
   /**
    * The thread waits for interrupts and nothing queued or running can
-   * resolve them, so a new turn would fail with `pending_interrupts`.
+   * resolve them, so a new turn would fail with `pending_interrupts`. A
+   * prompt queued behind the turn that stopped waits for the answer too
+   * (see `drain`), so it does not count.
    */
   protected waitsForInterrupts(): boolean {
     return (
       this.interrupted !== undefined &&
       this.activeTurn === undefined &&
-      this.queue.length === 0
+      !this.resumeQueued()
     )
+  }
+
+  /** A queued turn answers the interrupts the thread waits for. */
+  protected resumeQueued(): boolean {
+    return this.queue.some((turn) => turn.resume !== undefined)
   }
 
   /**
@@ -837,7 +844,8 @@ export abstract class SessionInputs<
    * `duplicate` or `conflict` for an input id that is known, else
    * `undefined`. The log keeps an input without the secrets of the session,
    * so both sides are compared without them: a retry with a secret in it is
-   * a duplicate.
+   * a duplicate. Values that `removeSecrets` dropped still count here, so a
+   * retry matches the logged `[redacted]`. New writes do not use them.
    */
   private knownAdmission(inputId: string, payload: string) {
     const logged = this.writer.state.inputs.get(inputId)
@@ -845,8 +853,10 @@ export abstract class SessionInputs<
       this.admitted.get(inputId) ??
       (logged ? inputKey(logged.input, logged.user) : undefined)
     if (known === undefined) return undefined
-    const { scrub } = this.redactor
-    return scrub(known) === scrub(payload) ? 'duplicate' : 'conflict'
+    const { scrubLogged } = this.redactor
+    return scrubLogged(known) === scrubLogged(payload)
+      ? 'duplicate'
+      : 'conflict'
   }
 
   /**

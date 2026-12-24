@@ -10,10 +10,18 @@ import {
   hashToolCallId,
   orderedAssistantBlocks,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
+import {
+  GeminiComputerBlocked,
+  portableComputer,
+  computerArgs,
+  computerReplay,
+  needsConfirmation,
+} from '../tools/portable-computer'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getGeminiProviderToolKind } from '../tools/gemini-provider-tool'
 import { buildGeminiInteractionsUsage, buildGeminiUsage } from '../usage'
@@ -458,7 +466,11 @@ type ResolveReasoning<TModel extends string> =
 
 type ResolveToolCapabilities<TModel extends string> =
   TModel extends keyof GeminiChatModelToolCapabilitiesByName
-    ? NonNullable<GeminiChatModelToolCapabilitiesByName[TModel]>
+    ? 'computer_use' extends GeminiChatModelToolCapabilitiesByName[TModel][number]
+      ? ReadonlyArray<
+          GeminiChatModelToolCapabilitiesByName[TModel][number] | 'computer'
+        >
+      : GeminiChatModelToolCapabilitiesByName[TModel]
     : readonly []
 
 // ===========================
@@ -582,6 +594,7 @@ export class GeminiTextAdapter<
         // toRunErrorRawEvent); omitted otherwise.
         ...(rawEvent !== undefined && { rawEvent }),
         ...(usage && { usage }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -730,6 +743,7 @@ export class GeminiTextAdapter<
             : 'An unknown error occurred during the chat stream.',
         ...(overflow && { code: CONTEXT_OVERFLOW_CODE }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -811,14 +825,14 @@ export class GeminiTextAdapter<
         source: 'gemini.structuredOutput',
       })
       // The provider already billed the tokens, so the caller still gets them.
-      throw Object.assign(
-        new Error(
-          error instanceof Error
-            ? error.message
-            : 'An unknown error occurred during structured output generation.',
-        ),
-        usage && { usage },
-      )
+      const failure =
+        error instanceof Error
+          ? error
+          : new Error(
+              'An unknown error occurred during structured output generation.',
+              { cause: error },
+            )
+      throw usage ? Object.assign(failure, { usage }) : failure
     }
   }
 
@@ -900,12 +914,15 @@ export class GeminiTextAdapter<
         return
       }
       if (finished.finishReason === 'content_filter') {
-        yield structuredStreamError(
-          chatOptions,
-          'Gemini structured-output stream was stopped by a content filter',
-          'content_filter',
-          finished.usage,
-        )
+        yield {
+          ...structuredStreamError(
+            chatOptions,
+            'Gemini structured-output stream was stopped by a content filter',
+            'content_filter',
+            finished.usage,
+          ),
+          metadata: finished.metadata,
+        }
         return
       }
       if (!rawText) {
@@ -957,6 +974,7 @@ export class GeminiTextAdapter<
           failed ? undefined : buildGeminiUsage(seen.usageMetadata),
         ),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
       }
     }
   }
@@ -990,6 +1008,7 @@ export class GeminiTextAdapter<
     let sawFinishReason = false
     let reportedModel: string | undefined
     let accumulatedContent = ''
+    const computer = portableComputer(options.tools)
     const toolCallMap = new Map<
       string,
       {
@@ -997,18 +1016,49 @@ export class GeminiTextAdapter<
         args: string
         index: number
         started: boolean
+        computerAction?: string
         thoughtSignature?: string
+        /** Set once a blocked computer call has emitted its error end. */
+        blocked?: string
       }
     >()
     let nextToolIndex = 0
+
+    function* blockedComputerEnd(
+      toolCallId: string,
+      toolCallData: { name: string; args: string; blocked?: string },
+      message: string,
+    ): Generator<AdapterYieldChunk> {
+      if (toolCallData.blocked) return
+      toolCallData.blocked = message
+      yield {
+        type: EventType.TOOL_CALL_END,
+        toolCallId,
+        toolCallName: toolCallData.name,
+        model,
+        timestamp: Date.now(),
+        args: toolCallData.args,
+        result: JSON.stringify({ error: message }),
+        state: 'output-error',
+      }
+    }
 
     const emitToolCallEnds = function* (): Generator<AdapterYieldChunk> {
       for (const [toolCallId, toolCallData] of toolCallMap.entries()) {
         // Malformed JSON sends no `input`, so core reports the error from
         // the raw `args`.
+        if (toolCallData.blocked) continue
+        let args: string
+        try {
+          args = computerArgs(toolCallData.computerAction, toolCallData.args)
+        } catch (error) {
+          if (!(error instanceof GeminiComputerBlocked)) throw error
+          yield* blockedComputerEnd(toolCallId, toolCallData, error.message)
+          continue
+        }
         let parsedInput: unknown
         try {
-          const parsed = JSON.parse(toolCallData.args)
+          const parsed = JSON.parse(args)
           parsedInput = parsed && typeof parsed === 'object' ? parsed : {}
         } catch {
           // Keep `parsedInput` undefined for the tool error.
@@ -1020,7 +1070,7 @@ export class GeminiTextAdapter<
           toolCallName: toolCallData.name,
           model,
           timestamp: Date.now(),
-          args: toolCallData.args,
+          args,
           ...(parsedInput !== undefined && { input: parsedInput }),
         }
       }
@@ -1254,8 +1304,13 @@ export class GeminiTextAdapter<
 
             let toolCallData = toolCallMap.get(toolCallId)
             if (!toolCallData) {
+              const name = functionCall.name || ''
+              if (computer && name === computer.tool.name)
+                throw new Error('Gemini must call a named computer action.')
               toolCallData = {
-                name: functionCall.name || '',
+                ...(computer?.names.has(name)
+                  ? { name: computer.tool.name, computerAction: name }
+                  : { name }),
                 args:
                   typeof functionArgs === 'string'
                     ? functionArgs
@@ -1308,14 +1363,24 @@ export class GeminiTextAdapter<
               }
             }
 
-            // Emit TOOL_CALL_ARGS
+            let args: string
+            try {
+              args = computerArgs(
+                toolCallData.computerAction,
+                toolCallData.args,
+              )
+            } catch (error) {
+              if (!(error instanceof GeminiComputerBlocked)) throw error
+              yield* blockedComputerEnd(toolCallId, toolCallData, error.message)
+              continue
+            }
             yield {
               type: EventType.TOOL_CALL_ARGS,
               toolCallId,
               model,
               timestamp: Date.now(),
-              delta: toolCallData.args,
-              args: toolCallData.args,
+              delta: args,
+              args,
             }
           }
         }
@@ -1359,6 +1424,7 @@ export class GeminiTextAdapter<
             timestamp: Date.now(),
             message: errorMessage,
             code: errorCode,
+            metadata: { providerStopReason: finishReason },
             error: { message: errorMessage, code: errorCode },
             ...(usage && { usage }),
           }
@@ -1371,6 +1437,7 @@ export class GeminiTextAdapter<
         yield {
           type: EventType.RUN_FINISHED,
           metadata: {
+            providerStopReason: finishReason,
             tanstack: {
               ...(responseId && { responseId }),
               ...(reportedModel && { model: reportedModel }),
@@ -1497,6 +1564,7 @@ export class GeminiTextAdapter<
     // Build a lookup from toolCallId → function name so functionResponse uses the
     // correct name instead of the raw call ID.
     const toolCallIdToName = new Map<string, string>()
+    const checked = new Set<string>()
     for (const msg of messages) {
       if (msg.role === 'assistant' && msg.toolCalls) {
         for (const tc of msg.toolCalls) {
@@ -1539,6 +1607,14 @@ export class GeminiTextAdapter<
             parsedArgs = {}
           }
 
+          const native =
+            toolCall.function.name === 'computer'
+              ? (computerReplay(parsedArgs) ?? metadata?.gemini?.computerAction)
+              : undefined
+          if (native) {
+            toolCallIdToName.set(toolCall.id, native.name)
+            if (needsConfirmation(native.args)) checked.add(toolCall.id)
+          }
           const thoughtSignature = metadata?.thoughtSignature
           // Gemini requires thoughtSignature at the Part level (sibling of
           // functionCall), not nested inside functionCall. Nesting it causes
@@ -1547,8 +1623,8 @@ export class GeminiTextAdapter<
           const part: Part = {
             functionCall: {
               id: toolCall.id,
-              name: toolCall.function.name,
-              args: parsedArgs,
+              name: native?.name ?? toolCall.function.name,
+              args: native?.args ?? parsedArgs,
             },
           }
           if (thoughtSignature) {
@@ -1597,7 +1673,12 @@ export class GeminiTextAdapter<
             functionResponse: {
               id: msg.toolCallId,
               name: functionName,
-              response: { content: textChunks.join('\n') },
+              response: {
+                content: textChunks.join('\n'),
+                ...(checked.has(msg.toolCallId) &&
+                  !msg.error &&
+                  mediaParts.length > 0 && { safety_acknowledgement: true }),
+              },
               ...(mediaParts.length > 0 && { parts: mediaParts }),
             },
           })
@@ -1719,17 +1800,22 @@ export class GeminiTextAdapter<
       }
     })
 
-    // Post-process: Gemini requires strictly alternating user/model roles.
-    // Tool results are mapped to role:'user', which can create consecutive
-    // user messages when followed by a new user message. Merge them.
+    // Merge consecutive same-role turns (tool results map to role:'user');
+    // see mergeConsecutiveSameRoleMessages for the Vertex AI exception.
     return this.mergeConsecutiveSameRoleMessages(formatted)
   }
 
   /**
    * Merge consecutive messages of the same role into a single message.
-   * Gemini's API requires strictly alternating user/model roles.
-   * Tool results are mapped to role:'user', which can collide with actual
-   * user messages in multi-turn conversations.
+   * On the Gemini Developer API, consecutive same-role messages are always
+   * merged so user/model roles strictly alternate.
+   *
+   * On Vertex AI, a user turn never mixes `functionResponse` parts with other
+   * parts, in either order. Vertex reads a turn holding a `functionResponse` as
+   * the model turn going on, and rejects a mixed turn with `400
+   * INVALID_ARGUMENT: Requests ending with a model turn are not supported`.
+   * Consecutive `functionResponse` turns still merge, so parallel results stay
+   * grouped.
    *
    * Also filters out empty model messages (e.g., from a previous failed request)
    * and deduplicates functionResponse parts with the same id (tool call ID).
@@ -1738,6 +1824,8 @@ export class GeminiTextAdapter<
     messages: Array<Content>,
   ): Array<Content> {
     const merged: Array<Content> = []
+    const hasFunctionResponse = (contentParts: Array<Part>) =>
+      contentParts.some((part) => Boolean(part.functionResponse))
 
     for (const msg of messages) {
       const parts = msg.parts || []
@@ -1753,7 +1841,12 @@ export class GeminiTextAdapter<
       }
 
       const prev = merged[merged.length - 1]
-      if (prev && prev.role === msg.role) {
+      const canMerge =
+        prev !== undefined &&
+        prev.role === msg.role &&
+        (!this.client.vertexai ||
+          hasFunctionResponse(prev.parts || []) === hasFunctionResponse(parts))
+      if (canMerge) {
         // Merge parts arrays
         prev.parts = [...(prev.parts || []), ...parts]
       } else {

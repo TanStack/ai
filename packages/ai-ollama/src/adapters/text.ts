@@ -7,6 +7,7 @@ import {
 import {
   resolveReasoning,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorPayload,
   toRunErrorRawEvent,
 } from '@tanstack/ai/adapter-internals'
@@ -46,6 +47,18 @@ import type {
 export type OllamaTextModel =
   | (typeof OLLAMA_TEXT_MODELS)[number]
   | (string & {})
+
+/**
+ * The HTTP `status` of a failed request. The `ollama` SDK keeps it in
+ * `status_code`, which `toRunErrorDetails` does not read.
+ */
+function ollamaRunErrorDetails(
+  error: unknown,
+): ReturnType<typeof toRunErrorDetails> {
+  return error instanceof Error && 'status_code' in error
+    ? toRunErrorDetails({ status: error.status_code })
+    : {}
+}
 
 /**
  * Resolve model options for a specific model.
@@ -261,6 +274,9 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         'An unknown error occurred during the chat stream.',
       )
       const rawEvent = toRunErrorRawEvent(error)
+      const details = ollamaRunErrorDetails(error)
+      // The same `code` as a failed structured output call: the HTTP status.
+      const code = errorPayload.code ?? details.status?.toString()
       logger.errors('ollama.chatStream fatal', {
         error,
         source: 'ollama.chatStream',
@@ -271,11 +287,12 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
-        code: errorPayload.code,
+        code,
         ...(rawEvent !== undefined && { rawEvent }),
+        ...details,
         error: {
           message: errorPayload.message,
-          code: errorPayload.code,
+          code,
         },
       }
     }
@@ -344,6 +361,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        ollamaRunErrorDetails(error),
         usage && { usage },
       )
     }
@@ -442,63 +460,6 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         return events
       }
 
-      if (chunk.done) {
-        if (chunk.message.tool_calls && chunk.message.tool_calls.length > 0) {
-          for (const toolCall of chunk.message.tool_calls) {
-            const events = handleToolCall(toolCall)
-            for (const event of events) {
-              yield event
-            }
-          }
-        }
-
-        // Close reasoning events if still open
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
-          yield {
-            type: EventType.REASONING_MESSAGE_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-          yield {
-            type: EventType.REASONING_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
-
-        // Emit TEXT_MESSAGE_END if we had text content
-        if (hasEmittedTextMessageStart) {
-          yield {
-            type: EventType.TEXT_MESSAGE_END,
-            messageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
-
-        const finishUsage = buildOllamaUsage(chunk)
-        yield {
-          type: EventType.RUN_FINISHED,
-          runId,
-          threadId,
-          model: chunk.model,
-          timestamp: Date.now(),
-          finishReason:
-            chunk.done_reason === 'length'
-              ? 'length'
-              : toolCallsEmitted.size > 0
-                ? 'tool_calls'
-                : 'stop',
-          // usage is optional under exactOptionalPropertyTypes; omit the key
-          // entirely when Ollama reported no token counts.
-          ...(finishUsage && { usage: finishUsage }),
-        }
-        continue
-      }
-
       if (chunk.message.content) {
         // Close reasoning before text starts
         if (reasoningMessageId && !hasClosedReasoning) {
@@ -577,6 +538,56 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           delta: chunk.message.thinking,
           model: chunk.model,
           timestamp: Date.now(),
+        }
+      }
+
+      // Ollama sends the text its parsers still buffer (held back while it looked
+      // like a tool call or think tag) on the final `done` chunk, so that chunk
+      // is handled like any other before the run is closed
+      if (chunk.done) {
+        // Close reasoning events if still open
+        if (reasoningMessageId && !hasClosedReasoning) {
+          hasClosedReasoning = true
+          yield {
+            type: EventType.REASONING_MESSAGE_END,
+            messageId: reasoningMessageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+          yield {
+            type: EventType.REASONING_END,
+            messageId: reasoningMessageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+        }
+
+        // Emit TEXT_MESSAGE_END if we had text content
+        if (hasEmittedTextMessageStart) {
+          yield {
+            type: EventType.TEXT_MESSAGE_END,
+            messageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+        }
+
+        const finishUsage = buildOllamaUsage(chunk)
+        yield {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          model: chunk.model,
+          timestamp: Date.now(),
+          finishReason:
+            chunk.done_reason === 'length'
+              ? 'length'
+              : toolCallsEmitted.size > 0
+                ? 'tool_calls'
+                : 'stop',
+          // usage is optional under exactOptionalPropertyTypes; omit the key
+          // entirely when Ollama reported no token counts.
+          ...(finishUsage && { usage: finishUsage }),
         }
       }
     }

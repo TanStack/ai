@@ -2,7 +2,7 @@
 title: "Transcription: Advanced"
 id: transcription-advanced
 order: 4.1
-description: "Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, errors, and API keys for transcription in TanStack AI."
+description: "Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, per-call HTTP changes, errors, and API keys for transcription in TanStack AI."
 keywords:
   - tanstack ai
   - transcription
@@ -417,6 +417,43 @@ interface TranscriptionResult {
 | `whisper-1` | Whisper large-v2 | General transcription, word timestamps |
 
 OpenAI accepts these audio formats: `mp3`, `mp4`, `mpeg`, `mpga`, `m4a`, `wav`, `webm`, `flac`, and `ogg`. The maximum file size is 25 MB.
+
+## Change the HTTP request of a call
+
+Pass `wrapFetch` to `generateTranscription()` to change the HTTP request of that one call. For example, send a new idempotency key for each upload:
+
+```typescript
+import { generateTranscription } from '@tanstack/ai'
+import { openaiTranscription } from '@tanstack/ai-openai'
+import { audioFile } from './audio'
+
+const uploadId = crypto.randomUUID()
+
+const result = await generateTranscription({
+  adapter: openaiTranscription('gpt-transcribe'),
+  audio: audioFile,
+  threadId: 'thread-1',
+  wrapFetch: (next) => (input, init) => {
+    const headers = new Headers(init?.headers)
+    headers.set('Idempotency-Key', uploadId)
+    return next(input, { ...init, headers })
+  },
+})
+```
+
+- A wrapper gets the next `fetch` and gives back a new one. It can change the URL, the headers, the request, or the response.
+- The wrapper applies to this call only. A header that is the same for every call goes in the adapter config, as `defaultHeaders`.
+- `chat()` takes the same option. See [Change the HTTP requests of a call](../advanced/middleware#change-the-http-requests-of-a-call).
+
+These transcription adapters support `wrapFetch`:
+
+- OpenAI, OpenAI-compatible, and Lovable.
+- Groq and Grok (xAI).
+- BytePlus and OpenRouter. With an OpenRouter `httpClient`, each wrapped request still goes through it.
+- Cloudflare, on the REST path. In binding mode, the adapter sends no HTTP request, so it ignores `wrapFetch`.
+- Vercel AI Gateway.
+
+ElevenLabs, Cartesia, and fal.ai ignore `wrapFetch`.
 
 ## Errors
 

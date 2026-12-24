@@ -22,6 +22,28 @@ const SUPPORTED_STRING_FORMATS = new Set([
   'uuid',
 ])
 
+const LITERAL_KEYWORDS = new Set(['const', 'enum', 'default', 'examples'])
+// The keys under these keywords are names (a property named `const`), not
+// keywords, so each value is a schema.
+const SCHEMA_MAP_KEYWORDS = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  // Draft-04/07: a property name maps to a schema (or a list of names).
+  'dependencies',
+  '$defs',
+  'definitions',
+])
+
+/** Clone JSON data without interpreting any of its keys as schema keywords. */
+function cloneDataValue(node: any): any {
+  if (Array.isArray(node)) return node.map(cloneDataValue)
+  if (node === null || typeof node !== 'object') return node
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [key, cloneDataValue(value)]),
+  )
+}
+
 /**
  * Recursively drop JSON-Schema `format` keywords whose value isn't in OpenAI's
  * strict-mode allowlist. Pure — returns a fresh tree and never mutates `node`,
@@ -30,9 +52,18 @@ const SUPPORTED_STRING_FORMATS = new Set([
  * A property *named* `format` always has a schema (object/boolean) value, never
  * a bare string, so it is preserved and recursed into; only the `format`
  * *keyword* (whose value is a string) is subject to removal.
+ *
+ * Data-value keywords (`default`, `examples`, `const`, `enum`) are cloned
+ * verbatim: objects inside them may legitimately have a `format` string field.
  */
 export function stripUnsupportedFormats(node: any): any {
-  if (Array.isArray(node)) return node.map(stripUnsupportedFormats)
+  return stripFormatsInSchemaNode(node, false)
+}
+
+function stripFormatsInSchemaNode(node: any, isSchemaMap: boolean): any {
+  if (Array.isArray(node)) {
+    return node.map((item) => stripFormatsInSchemaNode(item, false))
+  }
   if (node === null || typeof node !== 'object') return node
 
   // `Object.fromEntries` keeps an own key named `__proto__`. An assignment
@@ -45,7 +76,15 @@ export function stripUnsupportedFormats(node: any): any {
           typeof value !== 'string' ||
           SUPPORTED_STRING_FORMATS.has(value),
       )
-      .map(([key, value]) => [key, stripUnsupportedFormats(value)]),
+      .map(([key, value]) => [
+        key,
+        !isSchemaMap && LITERAL_KEYWORDS.has(key)
+          ? cloneDataValue(value)
+          : stripFormatsInSchemaNode(
+              value,
+              !isSchemaMap && SCHEMA_MAP_KEYWORDS.has(key),
+            ),
+      ]),
   )
 }
 
@@ -95,6 +134,10 @@ export type StrictRecordMap = {
   properties?: Record<string, StrictRecordMap>
   items?: StrictRecordMap | Array<StrictRecordMap>
   values?: StrictRecordMap
+  variants?: {
+    discriminator: string
+    maps: Array<[DiscriminatorValue, StrictRecordMap]>
+  }
 }
 
 interface CoercedStrictSchema extends StructuredOutputCompatibility {
@@ -258,8 +301,8 @@ export interface StrictSchemaOptions {
   records?: boolean
   /**
    * Send a discriminated `oneOf` as `anyOf` and record per-variant null
-   * widening, keyed by the discriminator's `const`. Only for tool inputs,
-   * which `createToolInputNormalizer` restores with that map.
+   * widening, keyed by the discriminator's `const`. Only where the caller
+   * restores the response with that map (`restoreStrictValue`).
    */
   discriminatedUnions?: boolean
 }
@@ -271,15 +314,16 @@ export const TOOL_SCHEMA_OPTIONS: StrictSchemaOptions = {
 }
 
 /**
- * Record options for a structured-output request and its response restore.
- * Returns `undefined` when the schema has a rewrite the inverse map cannot
- * track (e.g. a record inside `anyOf`), matching the tool path's fallback.
+ * Options for a structured-output request and its response restore: the
+ * same as tool inputs. Returns `undefined` when the schema has a rewrite the
+ * inverse map cannot track (e.g. a record inside `anyOf`), matching the tool
+ * path's fallback.
  */
-export function structuredOutputRecordOptions(
+export function structuredOutputSchemaOptions(
   schema: Record<string, any>,
 ): StrictSchemaOptions | undefined {
-  return isStrictModeCompatible(schema, { records: true })
-    ? { records: true }
+  return isStrictModeCompatible(schema, TOOL_SCHEMA_OPTIONS)
+    ? TOOL_SCHEMA_OPTIONS
     : undefined
 }
 
@@ -654,17 +698,6 @@ function unionDiscriminator(variants: Array<unknown>): string | undefined {
  * are and keep the tool non-strict. The root keeps its `oneOf`: strict mode
  * needs an object root, so a union root still falls back.
  */
-const LITERAL_KEYWORDS = new Set(['const', 'enum', 'default', 'examples'])
-// The keys under these keywords are names (a property named `const`), not
-// keywords, so each value is a schema.
-const SCHEMA_MAP_KEYWORDS = new Set([
-  'properties',
-  'patternProperties',
-  'dependentSchemas',
-  '$defs',
-  'definitions',
-])
-
 function discriminatedOneOfToAnyOf(
   node: unknown,
   isRoot = true,
@@ -964,24 +997,32 @@ function coerceStrictSchema(
       : undefined
     hasUntrackableAnyOfWidening ||= variants.some(
       (variant) =>
-        variant.recordMap !== undefined ||
         (discriminator === undefined &&
-          variant.nullWideningMap !== undefined) ||
+          (variant.recordMap !== undefined ||
+            variant.nullWideningMap !== undefined)) ||
         variant.hasUntrackableAnyOfWidening,
     )
     if (discriminator !== undefined) {
-      const maps = variants.flatMap(
-        (
-          { nullWideningMap: map },
-          index,
-        ): Array<[DiscriminatorValue, NullWideningMap]> => {
-          const literal = literalValue(
-            original[index].properties[discriminator],
-          )
-          return map && literal ? [[literal.value, map]] : []
-        },
-      )
-      if (maps.length > 0) nullWideningMap.variants = { discriminator, maps }
+      const byVariant = <TMap>(
+        pick: (variant: CoercedStrictSchema) => TMap | undefined,
+      ) =>
+        variants.flatMap(
+          (variant, index): Array<[DiscriminatorValue, TMap]> => {
+            const map = pick(variant)
+            const literal = literalValue(
+              original[index].properties[discriminator],
+            )
+            return map && literal ? [[literal.value, map]] : []
+          },
+        )
+      const nullMaps = byVariant((variant) => variant.nullWideningMap)
+      if (nullMaps.length > 0) {
+        nullWideningMap.variants = { discriminator, maps: nullMaps }
+      }
+      const recordMaps = byVariant((variant) => variant.recordMap)
+      if (recordMaps.length > 0) {
+        recordMap.variants = { discriminator, maps: recordMaps }
+      }
     }
   }
 
