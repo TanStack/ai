@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createAudioConverter,
   pickAudioFormat,
@@ -115,6 +115,31 @@ describe('pickAudioFormat', () => {
 })
 
 describe('transcriptionSession', () => {
+  it('does not log a connect that the caller aborted with its own Error', async () => {
+    const abort = new AbortController()
+    const error = vi.fn()
+    const adapter: LiveTranscriptionAdapter<'fake'> = {
+      ...fakeAdapter([{ encoding: 'mulaw' }]).adapter,
+      connect: () =>
+        new Promise((_, reject) =>
+          abort.signal.addEventListener('abort', () =>
+            reject(abort.signal.reason),
+          ),
+        ),
+    }
+    const opening = transcriptionSession({
+      adapter,
+      audio: { encoding: 'mulaw', sampleRate: 8000 },
+      abortSignal: abort.signal,
+      debug: {
+        logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error },
+      },
+    })
+    abort.abort(new Error('call ended'))
+    await expect(opening).rejects.toThrow('call ended')
+    expect(error).not.toHaveBeenCalled()
+  })
+
   it('converts audio, emits events, and ends after close', async () => {
     const fake = fakeAdapter([{ encoding: 'linear16', sampleRates: [8000] }])
     const session = await transcriptionSession({
