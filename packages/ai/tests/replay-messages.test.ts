@@ -362,6 +362,36 @@ describe('request-local replay', () => {
       error: 'No result provided',
     })
   })
+  it('closes an unanswered batch before a stray root that has its own id', () => {
+    const messages: Array<ModelMessage> = [
+      {
+        id: 'a0',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('orphan-0')],
+      },
+      { id: 's1', role: 'assistant', toolCallId: 'stray-0', content: 'Next.' },
+      {
+        id: 's1-segment-1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('client-0')],
+      },
+    ]
+    const replay = transformMessagesForReplay(messages).messages
+    expect(replay.map((message) => message.toolCallId ?? message.id)).toEqual([
+      'a0',
+      'orphan-0',
+      'stray-0',
+      's1-segment-1',
+      'client-0',
+    ])
+    expect(replay[1]).toMatchObject({
+      role: 'tool',
+      toolCallId: 'orphan-0',
+      error: 'No result provided',
+    })
+  })
   it('keeps the segments of a stray root in one turn after an answered turn', () => {
     const messages: Array<ModelMessage> = [
       { id: 'u1', role: 'user', content: 'Go' },

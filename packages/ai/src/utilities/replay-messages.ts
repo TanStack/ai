@@ -180,6 +180,15 @@ export function transformMessagesForReplay(
         }
         strayIds.clear()
       } else if (message.role === 'assistant') {
+        // An id-less stray is noise in the open batch. A stray with its own
+        // id is the next turn, so the previous call's placeholder stays with
+        // the assistant that issued it.
+        if (
+          message.id !== undefined &&
+          message.id !== turnId &&
+          !message.id.startsWith(`${turnId ?? ''}-segment-`)
+        )
+          closePending()
         strayIds.add(openedTurnId(message, strayIds))
       }
     }
