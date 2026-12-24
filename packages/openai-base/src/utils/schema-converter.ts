@@ -95,6 +95,10 @@ export type StrictRecordMap = {
   properties?: Record<string, StrictRecordMap>
   items?: StrictRecordMap | Array<StrictRecordMap>
   values?: StrictRecordMap
+  variants?: {
+    discriminator: string
+    maps: Array<[DiscriminatorValue, StrictRecordMap]>
+  }
 }
 
 interface CoercedStrictSchema extends StructuredOutputCompatibility {
@@ -258,8 +262,8 @@ export interface StrictSchemaOptions {
   records?: boolean
   /**
    * Send a discriminated `oneOf` as `anyOf` and record per-variant null
-   * widening, keyed by the discriminator's `const`. Only for tool inputs,
-   * which `createToolInputNormalizer` restores with that map.
+   * widening, keyed by the discriminator's `const`. Only where the caller
+   * restores the response with that map (`restoreStrictValue`).
    */
   discriminatedUnions?: boolean
 }
@@ -271,15 +275,16 @@ export const TOOL_SCHEMA_OPTIONS: StrictSchemaOptions = {
 }
 
 /**
- * Record options for a structured-output request and its response restore.
- * Returns `undefined` when the schema has a rewrite the inverse map cannot
- * track (e.g. a record inside `anyOf`), matching the tool path's fallback.
+ * Options for a structured-output request and its response restore: the
+ * same as tool inputs. Returns `undefined` when the schema has a rewrite the
+ * inverse map cannot track (e.g. a record inside `anyOf`), matching the tool
+ * path's fallback.
  */
-export function structuredOutputRecordOptions(
+export function structuredOutputSchemaOptions(
   schema: Record<string, any>,
 ): StrictSchemaOptions | undefined {
-  return isStrictModeCompatible(schema, { records: true })
-    ? { records: true }
+  return isStrictModeCompatible(schema, TOOL_SCHEMA_OPTIONS)
+    ? TOOL_SCHEMA_OPTIONS
     : undefined
 }
 
@@ -964,24 +969,32 @@ function coerceStrictSchema(
       : undefined
     hasUntrackableAnyOfWidening ||= variants.some(
       (variant) =>
-        variant.recordMap !== undefined ||
         (discriminator === undefined &&
-          variant.nullWideningMap !== undefined) ||
+          (variant.recordMap !== undefined ||
+            variant.nullWideningMap !== undefined)) ||
         variant.hasUntrackableAnyOfWidening,
     )
     if (discriminator !== undefined) {
-      const maps = variants.flatMap(
-        (
-          { nullWideningMap: map },
-          index,
-        ): Array<[DiscriminatorValue, NullWideningMap]> => {
-          const literal = literalValue(
-            original[index].properties[discriminator],
-          )
-          return map && literal ? [[literal.value, map]] : []
-        },
-      )
-      if (maps.length > 0) nullWideningMap.variants = { discriminator, maps }
+      const byVariant = <TMap>(
+        pick: (variant: CoercedStrictSchema) => TMap | undefined,
+      ) =>
+        variants.flatMap(
+          (variant, index): Array<[DiscriminatorValue, TMap]> => {
+            const map = pick(variant)
+            const literal = literalValue(
+              original[index].properties[discriminator],
+            )
+            return map && literal ? [[literal.value, map]] : []
+          },
+        )
+      const nullMaps = byVariant((variant) => variant.nullWideningMap)
+      if (nullMaps.length > 0) {
+        nullWideningMap.variants = { discriminator, maps: nullMaps }
+      }
+      const recordMaps = byVariant((variant) => variant.recordMap)
+      if (recordMaps.length > 0) {
+        recordMap.variants = { discriminator, maps: recordMaps }
+      }
     }
   }
 

@@ -4,7 +4,8 @@ import {
   OPENAI_ANSWER,
   anthropicEnd,
   anthropicStream,
-  openaiStream,
+  eventStream,
+  openaiEvents,
   toolsetCall,
 } from '../computer-stream.ts'
 import type { Page } from '@playwright/test'
@@ -27,9 +28,65 @@ export const tasks = [
   // A spinner keeps moving, so no two frames are the same.
   { name: 'animated', prompt: choose, delay: 180 },
 ] as const
-export type Task = (typeof tasks)[number]
+export const controlTasks = [
+  {
+    name: 'button',
+    prompt: 'Click the "Export CSV" button.',
+    delay: 0,
+    label: 'Export CSV',
+    other: 'Export JSON',
+  },
+  {
+    name: 'link',
+    prompt: 'Click the "Release notes" link.',
+    delay: 0,
+    label: 'Release notes',
+    other: 'All versions',
+  },
+  {
+    name: 'checkbox',
+    prompt: 'Click the "Quiet hours" checkbox.',
+    delay: 0,
+    label: 'Quiet hours',
+    other: 'Daily digest',
+  },
+] as const
+export type Task = (typeof tasks)[number] | (typeof controlTasks)[number]
+
+// Only the fixture and scripted baseline know this layout. Live models
+// and resolvers get the prompt and the page, never these coordinates.
+function position(trial: number) {
+  return { x: trial % 2 ? 540 : 185, y: 115 + ((trial * 97) % 270) }
+}
 
 export async function loadTask(page: Page, task: Task, trial: number) {
+  if ('label' in task) {
+    const { x, y } = position(trial)
+    const tag = (label: string, left: number) => {
+      const style = `position:absolute;left:${left - 105}px;top:${y - 26}px;width:210px;height:52px;display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box`
+      if (task.name === 'button')
+        return `<button style="${style}">${label}</button>`
+      if (task.name === 'link')
+        return `<a href="#" style="${style}">${label}</a>`
+      return `<label style="${style}"><input type="checkbox">${label}</label>`
+    }
+    await page.setContent(`
+      <style>body,button {font: 19px system-ui} button {background:${trial % 2 ? '#ffe2ab' : '#c2abff'};border:0;border-radius:14px} input {width:23px;height:23px}</style>
+      <p>${task.prompt}</p><main>${tag(task.label, x)}${tag(task.other, 725 - x)}</main>
+    `)
+    await page.evaluate(() => {
+      const area = document.querySelector('main')!
+      const ready = performance.now()
+      area.querySelectorAll('button,a,input').forEach((control, index) => {
+        control.addEventListener('click', (event) => {
+          event.preventDefault()
+          area.dataset.reaction = String(performance.now() - ready)
+          area.textContent = index === 0 ? 'Done' : 'Wrong answer'
+        })
+      })
+    })
+    return
+  }
   await page.setContent(`
     <style>
       body { margin: 40px; font: 18px system-ui; color: #132345 }
@@ -143,7 +200,7 @@ async function greenButton(page: Page, image: string) {
  * turn, so the next turn sees a new screenshot: a checkpoint. These are
  * scripted predictions. A live model picks its own batches.
  */
-function script(page: Page, task: Task, batch: boolean) {
+function script(page: Page, task: Task, batch: boolean, trial: number) {
   // The form does not change until Save, so its three actions are predictable.
   const form: Array<Action> = [
     click(120),
@@ -158,6 +215,11 @@ function script(page: Page, task: Task, batch: boolean) {
   return async (done: Array<string>, image: string | undefined) => {
     if (!done.length) return shot
     if (image === undefined) throw new Error('Missing screenshot')
+    if ('label' in task) {
+      if (done.includes('click')) return undefined
+      const { x, y } = position(trial)
+      return [{ ...click(x), y }]
+    }
     if (task.name === 'form') {
       const left = form.slice(done.filter((a) => a !== 'screenshot').length)
       const actions = batch ? left : left.slice(0, 1)
@@ -248,16 +310,18 @@ export function scriptedModel(
   task: Task,
   modelMs: number,
   plan: Plan,
+  trial = 0,
 ): typeof fetch {
   let turn = 0
-  const next = script(page, task, plan !== 'single')
+  const next = script(page, task, plan !== 'single', trial)
+  const respond = scriptedTurns(page, task, modelMs, plan, trial)
   return async (input, init) => {
     const request = new Request(input, init)
     const body = await request.json()
-    const id = String(++turn)
-    if (modelMs) await sleep(modelMs, undefined, { signal: request.signal })
-    const done = doneActions(body)
     if (plan === 'calls') {
+      const id = String(++turn)
+      if (modelMs) await sleep(modelMs, undefined, { signal: request.signal })
+      const done = doneActions(body)
       const actions = await next(done, lastAnthropicImage(body.messages))
       const calls = (actions ?? []).flatMap((action, index) =>
         anthropicCall(action, index, `toolu_${id}_${index}`),
@@ -271,7 +335,34 @@ export function scriptedModel(
         headers: { 'Content-Type': 'text/event-stream' },
       })
     }
-    const actions = await next(done, body.input.at(-1)?.output?.image_url)
+    const events = await respond(body.input, request.signal)
+    return new Response(eventStream(events), {
+      headers: { 'Content-Type': 'text/event-stream' },
+    })
+  }
+}
+
+export function scriptedTurns(
+  page: Page,
+  task: Task,
+  modelMs: number,
+  plan: Plan = 'single',
+  trial = 0,
+) {
+  let turn = 0
+  const next = script(page, task, plan !== 'single', trial)
+  return async (
+    input: Array<{
+      type?: string
+      actions?: Array<{ type: string }>
+      output?: { image_url?: string }
+    }>,
+    signal: AbortSignal,
+  ) => {
+    const id = String(++turn)
+    if (modelMs) await sleep(modelMs, undefined, { signal })
+    const done = doneActions({ input })
+    const actions = await next(done, input.at(-1)?.output?.image_url)
     const output = actions
       ? {
           type: 'computer_call',
@@ -282,8 +373,6 @@ export function scriptedModel(
           pending_safety_checks: [],
         }
       : OPENAI_ANSWER
-    return new Response(openaiStream('resp_' + id, [output])(), {
-      headers: { 'Content-Type': 'text/event-stream' },
-    })
+    return openaiEvents('resp_' + id, [output])
   }
 }

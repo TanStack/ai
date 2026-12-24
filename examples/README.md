@@ -20,6 +20,7 @@ Choose an example based on your use case:
 - **Want an agent in the terminal?** → [Harness CLI](#harness-cli)
 - **Want a signed MCP webhook?** → [MCP Events](#mcp-events)
 - **Want the model to use a web page?** → [Computer Use](#computer-use)
+- **Want to control your computer from a prompt?** → [TanDive](#tandive)
 - **Want the model to sign in without seeing the password?** → [Computer Use Login](#computer-use-login)
 - **Want a full-stack TypeScript app?** → [TanStack Chat (ts-react-chat)](#tanstack-chat-ts-react-chat)
 - **Need a live world stream?** → [World generation (ts-react-chat)](#world-generation-ts-react-chat)
@@ -279,6 +280,18 @@ pnpm --filter computer-use dev
 Set `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Send.
 
 📖 [Full Documentation](react/computer-use/README.md)
+
+---
+
+### TanDive
+
+A chat with your own Mac or Windows desktop plugged in. Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Open http://localhost:3100 and send a task.
+
+```bash
+pnpm --filter tandive dev
+```
+
+[Example setup](react/tandive/README.md) and [TanDive tutorial](../docs/tutorials/tandive.md)
 
 ---
 
