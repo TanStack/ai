@@ -2,6 +2,7 @@ import { ChatClient } from '@tanstack/ai-client'
 import { createChatDevtoolsBridge } from '@tanstack/ai-client/devtools'
 import {
   computed,
+  getCurrentInstance,
   onMounted,
   onScopeDispose,
   readonly,
@@ -165,22 +166,24 @@ export function useChat<
     },
   )
 
+  // Not `immediate`: `setup` also runs in a server render, which never mounts
+  // and never runs the cleanup below, so the subscription would stay open. The
+  // mount subscribes instead. Outside a component there is no mount to wait for.
   let subscribed = false
-  watch(
-    () => options.live,
-    (live) => {
-      if (live) {
-        client.subscribe()
-        subscribed = true
-      } else if (subscribed) {
-        client.unsubscribe()
-        subscribed = false
-      }
-    },
-    { immediate: true },
-  )
+  const syncLive = (live: boolean | undefined) => {
+    if (live) {
+      client.subscribe()
+      subscribed = true
+    } else if (subscribed) {
+      client.unsubscribe()
+      subscribed = false
+    }
+  }
+  watch(() => options.live, syncLive)
+  if (!getCurrentInstance()) syncLive(options.live)
 
   onMounted(() => {
+    syncLive(options.live)
     // START TAILING HERE, not in the constructor. A client is idle until a view
     // attaches it, so a client that gets built and thrown away never opens a
     // connection — an unreachable stream would hold one of the browser's ~6

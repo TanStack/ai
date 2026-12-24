@@ -6,6 +6,7 @@ import type { UseChatOptions } from '../src/types'
 // Re-export test utilities from ai-client
 export {
   createMockConnectionAdapter,
+  createPushableSubscribeConnection,
   createTextChunks,
   createToolCallChunks,
 } from '../../ai-client/tests/test-utils'

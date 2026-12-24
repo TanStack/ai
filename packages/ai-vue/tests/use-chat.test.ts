@@ -1,10 +1,11 @@
 import { ChatClient } from '@tanstack/ai-client'
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, effectScope, reactive } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createInterruptResumeSnapshot,
   createMockConnectionAdapter,
+  createPushableSubscribeConnection,
   createTextChunks,
   createToolCallChunks,
   renderUseChat,
@@ -125,6 +126,51 @@ describe('useChat', () => {
       expect(['connecting', 'connected']).toContain(
         result.current.connectionStatus,
       )
+    })
+
+    it('follows live after mount and closes the subscription on unmount', async () => {
+      const { connection } = createPushableSubscribeConnection()
+      const subscribe = vi.spyOn(connection, 'subscribe')
+      const options = reactive({
+        threadId: 'thread-1',
+        connection,
+        live: false,
+      })
+      const { result, unmount } = renderUseChat(options)
+      await flushPromises()
+      expect(subscribe).not.toHaveBeenCalled()
+
+      options.live = true
+      await flushPromises()
+      expect(result.current.isSubscribed).toBe(true)
+      expect(subscribe).toHaveBeenCalledTimes(1)
+
+      options.live = false
+      await flushPromises()
+      expect(result.current.isSubscribed).toBe(false)
+      expect(subscribe.mock.calls[0]?.[0]?.aborted).toBe(true)
+
+      options.live = true
+      await flushPromises()
+      expect(subscribe).toHaveBeenCalledTimes(2)
+
+      unmount()
+      expect(subscribe.mock.calls[1]?.[0]?.aborted).toBe(true)
+    })
+
+    it('subscribes at once when it runs in a scope outside a component', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const scope = effectScope()
+      const chat = scope.run(() =>
+        useChat({
+          threadId: 'thread-1',
+          connection: createMockConnectionAdapter(),
+          live: true,
+        }),
+      )
+
+      expect(chat?.isSubscribed.value).toBe(true)
+      scope.stop()
     })
 
     it('should initialize with provided messages', () => {

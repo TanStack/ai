@@ -77,7 +77,7 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `persistence` | `true` to load the thread from the server, or a storage adapter. See [Chat Persistence](../persistence/chat-persistence). |
 | `outputSchema` | A Standard Schema. Adds typed `partial` and `final` to the return value. See [Streaming structured output](../structured-outputs/streaming). |
 | `context` | Client-only runtime context for client tools. It is not sent to the server. |
-| `live` | Subscribe while `live` is `true`. |
+| `live` | Subscribe on mount, while `live` is `true`. A server render does not subscribe. |
 | `queue` | What `sendMessage` does while a run is busy. Default: queue the message. See [Queueing](../chat/queueing). |
 | `interrupts` | Definitions from `defineInterrupt()`. See [Interrupts](../interrupts/overview). |
 | `activities` | Definitions from `defineActivityType()`, for types only. They type the activity parts in `messages`. See [Activities](../chat/activities). |
