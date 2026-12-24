@@ -196,6 +196,15 @@ async function withKeys(
   if (releaseError !== undefined) throw releaseError
 }
 
+/**
+ * The point check of a guarded driver. It throws for a point that the
+ * pointer must not go to.
+ */
+export const pointChecks = new WeakMap<
+  ComputerDriver,
+  (x: number, y: number) => void
+>()
+
 async function drag(
   driver: ComputerDriver,
   path: Array<Point>,
@@ -203,6 +212,10 @@ async function drag(
 ) {
   const [start, ...rest] = path
   if (start === undefined) throw invalid('path', 'a non-empty array')
+  // Check the whole path first. A refused point after the button goes down
+  // drops the item at the wrong place.
+  const check = pointChecks.get(driver)
+  for (const point of path) check?.(point.x, point.y)
   await driver.move(start.x, start.y)
   signal?.throwIfAborted()
   // After the button goes down, an abort does not stop the drag. Each
@@ -312,9 +325,22 @@ async function runAnthropicAction(
       )
       return undefined
     }
-    case 'left_mouse_down':
+    case 'left_mouse_down': {
+      // A drag checks its path first. This press has no coordinate, so use
+      // the cursor. Without one, the button stays up.
+      const check = pointChecks.get(driver)
+      if (check) {
+        if (!driver.cursorPosition) {
+          throw new Error(
+            'Refused: the screen changed and this driver has no cursorPosition method, so the mouse button stays up.',
+          )
+        }
+        const { x, y } = await driver.cursorPosition()
+        check(x, y)
+      }
       await driver.mouseDown('left')
       return undefined
+    }
     case 'left_mouse_up':
       await driver.mouseUp('left')
       return undefined
