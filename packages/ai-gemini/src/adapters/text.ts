@@ -1800,9 +1800,8 @@ export class GeminiTextAdapter<
       }
     })
 
-    // Post-process consecutive same-role messages (tool results map to
-    // role:'user'). Vertex AI keeps functionResponse turns separate from
-    // following user turns.
+    // Merge consecutive same-role turns (tool results map to role:'user');
+    // see mergeConsecutiveSameRoleMessages for the Vertex AI exception.
     return this.mergeConsecutiveSameRoleMessages(formatted)
   }
 
@@ -1811,11 +1810,12 @@ export class GeminiTextAdapter<
    * On the Gemini Developer API, consecutive same-role messages are always
    * merged so user/model roles strictly alternate.
    *
-   * On Vertex AI, a user turn holding `functionResponse` parts is treated as
-   * continuing the model turn, so merging following user content into it fails
-   * with `400 INVALID_ARGUMENT: Requests ending with a model turn are not
-   * supported`. Keep `functionResponse` turns separate from non-response user
-   * turns on Vertex while still grouping parallel `functionResponse` parts.
+   * On Vertex AI, a user turn never mixes `functionResponse` parts with other
+   * parts, in either order. Vertex reads a turn holding a `functionResponse` as
+   * the model turn going on, and rejects a mixed turn with `400
+   * INVALID_ARGUMENT: Requests ending with a model turn are not supported`.
+   * Consecutive `functionResponse` turns still merge, so parallel results stay
+   * grouped.
    *
    * Also filters out empty model messages (e.g., from a previous failed request)
    * and deduplicates functionResponse parts with the same id (tool call ID).

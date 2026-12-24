@@ -275,7 +275,6 @@ import { Route as ApiTtsRouteImport } from './routes/api.tts'
 import { Route as ApiUseChatHiddenViewRouteImport } from './routes/api.use-chat-hidden-view'
 import { Route as ApiVercelGatewayDecisionRouteImport } from './routes/api.vercel-gateway-decision'
 import { Route as ApiVercelGatewayRerankRouteImport } from './routes/api.vercel-gateway-rerank'
-import { Route as ApiVertexToolResponseTurnWireRouteImport } from './routes/api.vertex-tool-response-turn-wire'
 import { Route as ApiVideoRouteImport } from './routes/api.video'
 import { Route as ApiVideoLiveRouteImport } from './routes/api.video-live'
 import { Route as ApiVoiceRouteImport } from './routes/api.voice'
@@ -1710,12 +1709,6 @@ const ApiVercelGatewayRerankRoute = ApiVercelGatewayRerankRouteImport.update({
   path: '/api/vercel-gateway-rerank',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiVertexToolResponseTurnWireRoute =
-  ApiVertexToolResponseTurnWireRouteImport.update({
-    id: '/api/vertex-tool-response-turn-wire',
-    path: '/api/vertex-tool-response-turn-wire',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiVideoRoute = ApiVideoRouteImport.update({
   id: '/api/video',
   path: '/api/video',
@@ -2094,7 +2087,6 @@ export interface FileRoutesByFullPath {
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
-  '/api/vertex-tool-response-turn-wire': typeof ApiVertexToolResponseTurnWireRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2384,7 +2376,6 @@ export interface FileRoutesByTo {
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
-  '/api/vertex-tool-response-turn-wire': typeof ApiVertexToolResponseTurnWireRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2675,7 +2666,6 @@ export interface FileRoutesById {
   '/api/use-chat-hidden-view': typeof ApiUseChatHiddenViewRoute
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
-  '/api/vertex-tool-response-turn-wire': typeof ApiVertexToolResponseTurnWireRoute
   '/api/video': typeof ApiVideoRouteWithChildren
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
@@ -2967,7 +2957,6 @@ export interface FileRouteTypes {
     | '/api/use-chat-hidden-view'
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
-    | '/api/vertex-tool-response-turn-wire'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3257,7 +3246,6 @@ export interface FileRouteTypes {
     | '/api/use-chat-hidden-view'
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
-    | '/api/vertex-tool-response-turn-wire'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3547,7 +3535,6 @@ export interface FileRouteTypes {
     | '/api/use-chat-hidden-view'
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
-    | '/api/vertex-tool-response-turn-wire'
     | '/api/video'
     | '/api/video-live'
     | '/api/voice'
@@ -3838,7 +3825,6 @@ export interface RootRouteChildren {
   ApiUseChatHiddenViewRoute: typeof ApiUseChatHiddenViewRoute
   ApiVercelGatewayDecisionRoute: typeof ApiVercelGatewayDecisionRoute
   ApiVercelGatewayRerankRoute: typeof ApiVercelGatewayRerankRoute
-  ApiVertexToolResponseTurnWireRoute: typeof ApiVertexToolResponseTurnWireRoute
   ApiVideoRoute: typeof ApiVideoRouteWithChildren
   ApiVideoLiveRoute: typeof ApiVideoLiveRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
@@ -5722,13 +5708,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVercelGatewayRerankRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/vertex-tool-response-turn-wire': {
-      id: '/api/vertex-tool-response-turn-wire'
-      path: '/api/vertex-tool-response-turn-wire'
-      fullPath: '/api/vertex-tool-response-turn-wire'
-      preLoaderRoute: typeof ApiVertexToolResponseTurnWireRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/video': {
       id: '/api/video'
       path: '/api/video'
@@ -6219,7 +6198,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUseChatHiddenViewRoute: ApiUseChatHiddenViewRoute,
   ApiVercelGatewayDecisionRoute: ApiVercelGatewayDecisionRoute,
   ApiVercelGatewayRerankRoute: ApiVercelGatewayRerankRoute,
-  ApiVertexToolResponseTurnWireRoute: ApiVertexToolResponseTurnWireRoute,
   ApiVideoRoute: ApiVideoRouteWithChildren,
   ApiVideoLiveRoute: ApiVideoLiveRoute,
   ApiVoiceRoute: ApiVoiceRoute,

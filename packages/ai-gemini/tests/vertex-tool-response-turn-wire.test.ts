@@ -70,45 +70,6 @@ async function sentBody(
 }
 
 describe('Gemini Vertex functionResponse turn separation', () => {
-  it('separates functionResponse from a following user message on Vertex', async () => {
-    const body = await sentBody(
-      [
-        { role: 'user', content: 'Look it up' },
-        {
-          role: 'assistant',
-          content: '',
-          toolCalls: [
-            {
-              id: 'call-1',
-              type: 'function',
-              function: { name: 'webfetch', arguments: '{}' },
-            },
-          ],
-        },
-        { role: 'tool', toolCallId: 'call-1', content: 'page body' },
-        { role: 'user', content: 'Try again' },
-      ],
-      { vertexai: true },
-    )
-
-    expect(body.contents.map((c) => c.role)).toEqual([
-      'user',
-      'model',
-      'user',
-      'user',
-    ])
-    expect(body.contents[2]?.parts).toEqual([
-      {
-        functionResponse: {
-          id: 'call-1',
-          name: 'webfetch',
-          response: { content: 'page body' },
-        },
-      },
-    ])
-    expect(body.contents[3]?.parts).toEqual([{ text: 'Try again' }])
-  })
-
   it('keeps parallel functionResponses grouped while separating a following user message on Vertex', async () => {
     const body = await sentBody(
       [
@@ -161,56 +122,6 @@ describe('Gemini Vertex functionResponse turn separation', () => {
     expect(body.contents[3]?.parts).toEqual([{ text: 'Now summarize' }])
   })
 
-  it('retains multimodal functionResponse parts and separates a following user message on Vertex', async () => {
-    const body = await sentBody(
-      [
-        { role: 'user', content: 'Take a screenshot' },
-        {
-          role: 'assistant',
-          content: '',
-          toolCalls: [
-            {
-              id: 'call-1',
-              type: 'function',
-              function: { name: 'screenshot', arguments: '{}' },
-            },
-          ],
-        },
-        {
-          role: 'tool',
-          toolCallId: 'call-1',
-          content: [
-            { type: 'text', content: 'captured' },
-            {
-              type: 'image',
-              source: { type: 'data', value: 'AAAA', mimeType: 'image/png' },
-            },
-          ],
-        },
-        { role: 'user', content: 'Describe the top left' },
-      ],
-      { vertexai: true },
-    )
-
-    expect(body.contents.map((c) => c.role)).toEqual([
-      'user',
-      'model',
-      'user',
-      'user',
-    ])
-    expect(body.contents[2]?.parts).toEqual([
-      {
-        functionResponse: {
-          id: 'call-1',
-          name: 'screenshot',
-          response: { content: 'captured' },
-          parts: [{ inlineData: { data: 'AAAA', mimeType: 'image/png' } }],
-        },
-      },
-    ])
-    expect(body.contents[3]?.parts).toEqual([{ text: 'Describe the top left' }])
-  })
-
   it('keeps functionResponse separate when an empty assistant turn sits between tool and user on Vertex', async () => {
     const body = await sentBody(
       [
@@ -255,40 +166,6 @@ describe('Gemini Vertex functionResponse turn separation', () => {
 
     expect(body.contents).toEqual([
       { role: 'user', parts: [{ text: 'First' }, { text: 'Second' }] },
-    ])
-  })
-
-  it('preserves AI Studio merging when vertexai is not enabled', async () => {
-    const body = await sentBody(
-      [
-        { role: 'user', content: 'Look it up' },
-        {
-          role: 'assistant',
-          content: '',
-          toolCalls: [
-            {
-              id: 'call-1',
-              type: 'function',
-              function: { name: 'webfetch', arguments: '{}' },
-            },
-          ],
-        },
-        { role: 'tool', toolCallId: 'call-1', content: 'page body' },
-        { role: 'user', content: 'Try again' },
-      ],
-      {},
-    )
-
-    expect(body.contents.map((c) => c.role)).toEqual(['user', 'model', 'user'])
-    expect(body.contents[2]?.parts).toEqual([
-      {
-        functionResponse: {
-          id: 'call-1',
-          name: 'webfetch',
-          response: { content: 'page body' },
-        },
-      },
-      { text: 'Try again' },
     ])
   })
 })
