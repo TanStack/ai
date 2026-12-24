@@ -1778,6 +1778,8 @@ describe('ChatClient devtools bridge', () => {
     it('shows the servers of every agent of the last run', async () => {
       const files = { prefix: 'files', agent: 'coder', tools: [] }
       const web = { prefix: 'web', agent: 'researcher', tools: [] }
+      // Two nested subagents can have the same name.
+      const git = { prefix: 'git', agent: 'coder', tools: [] }
       const client = createClient({
         connection: createRunTrackingAdapter(
           [
@@ -1785,6 +1787,7 @@ describe('ChatClient devtools bridge', () => {
               runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
               mcpStateChunk(files),
               mcpStateChunk(web),
+              mcpStateChunk(git),
               // The agent loop sends one of these after each tool step.
               runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
               mcpStateChunk({ ...web, error: 'fetch failed' }),
@@ -1810,6 +1813,7 @@ describe('ChatClient devtools bridge', () => {
       await client.sendMessage('first')
       expect(latestServers()).toEqual([
         files,
+        git,
         { ...web, error: 'fetch failed' },
         docs,
       ])

@@ -1040,12 +1040,19 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
 
   /**
    * Record a transported `mcp:state` value. The main agent and each subagent
-   * send their own servers, in any order.
+   * send their own servers, in any order. Two nested subagents can have the
+   * same name, so a new entry replaces only the same server.
    */
   recordMcpState(rawValue: unknown): void {
     const servers = readMcpServers(rawValue)
     this.mcpServers = [
-      ...this.mcpServers.filter(({ agent }) => agent !== servers[0]?.agent),
+      ...this.mcpServers.filter(
+        (old) =>
+          !servers.some(
+            ({ agent, name, prefix }) =>
+              agent === old.agent && name === old.name && prefix === old.prefix,
+          ),
+      ),
       ...servers,
     ]
     this.emitMcpSnapshot()
