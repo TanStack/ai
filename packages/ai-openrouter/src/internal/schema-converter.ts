@@ -193,21 +193,59 @@ function withNullValue(schema: JSONSchema, root: JSONSchema): JSONSchema {
     : { anyOf: [schema, { type: 'null' }] }
 }
 
+/** Keywords whose value maps names to schemas. */
+const SCHEMA_MAPS = ['properties', '$defs', 'definitions']
+
+/** Whether the null-widening map goes into the schemas under a keyword. */
+function mapFollows(keyword: string, value: unknown): boolean {
+  if (SCHEMA_MAPS.includes(keyword)) return true
+  if (!Array.isArray(value)) return keyword === 'items'
+  if (keyword === 'anyOf' && nestedBranches(value).length <= 1) return true
+  return (
+    (keyword === 'anyOf' || keyword === 'oneOf') &&
+    unionDiscriminator(value) !== undefined
+  )
+}
+
+/**
+ * The schemas used at least once where the null-widening map can't follow a
+ * value, such as in a tuple. A definition is converted once for all its uses.
+ */
+function schemasWithoutUndo(root: JSONSchema): ReadonlySet<unknown> {
+  const found = new Set<unknown>()
+  function visit(schema: unknown, followed: boolean): void {
+    if (!isSchemaObject(schema) || found.has(schema)) return
+    if (!followed) found.add(schema)
+    const { $ref, ...keywords } = unwrapSingleRefAllOf(schema)
+    const target = $ref && resolveRef($ref, root)
+    // An unknown `$ref` can point anywhere, so then nothing is safe.
+    if ($ref && !target) visit(root, false)
+    if (!followed) visit(target, false)
+    for (const [keyword, value] of Object.entries(keywords)) {
+      const isList = Array.isArray(value) || SCHEMA_MAPS.includes(keyword)
+      for (const child of isList ? Object.values(value ?? {}) : [value]) {
+        visit(child, followed && mapFollows(keyword, value))
+      }
+    }
+  }
+  visit(root, true)
+  return found
+}
+
 /** What holds for a schema because of where it sits in the root schema. */
 interface SchemaPosition {
   root: JSONSchema
-  /** False where the null-widening map can't follow a value. */
-  canUndoNulls: boolean
+  /** The schemas in which an added null could not be removed again. */
+  withoutUndo: ReadonlySet<unknown>
   /** False inside a nullable list or object, which keeps such a `oneOf`. */
   rejectsOneOf: boolean
 }
 
 function coerceItems(items: unknown, position: SchemaPosition): unknown {
   if (Array.isArray(items)) {
-    const itemPosition = { ...position, canUndoNulls: false }
     return items.map((item) =>
       isSchemaObject(item)
-        ? coerceStrictSchema(item, item.required || [], itemPosition)
+        ? coerceStrictSchema(item, item.required || [], position)
         : item,
     )
   }
@@ -215,37 +253,12 @@ function coerceItems(items: unknown, position: SchemaPosition): unknown {
   return coerceStrictSchema(items, items.required || [], position)
 }
 
-/** The null-widening map follows one nested branch, or a tagged union. */
-function coerceBranches(
-  branches: Array<JSONSchema>,
-  position: SchemaPosition,
-): Array<JSONSchema> {
-  const canFollow =
-    nestedBranches(branches).length <= 1 ||
-    unionDiscriminator(branches) !== undefined
-  const branchPosition = {
-    ...position,
-    canUndoNulls: position.canUndoNulls && canFollow,
-  }
-  return branches.map((branch) =>
-    coerceStrictSchema(branch, branch.required || [], branchPosition),
-  )
-}
-
-/** Whether to let the model send null for a field it leaves out. */
-function needsNull(
-  field: JSONSchema,
-  { root, canUndoNulls }: SchemaPosition,
-): boolean {
-  return !acceptsNull(field, root) && (canUndoNulls || !field.enum)
-}
-
 function coerceStrictSchema(
   schema: Record<string, any>,
   originalRequired: Array<string> | undefined,
   position: SchemaPosition,
 ): Record<string, any> {
-  const { root } = position
+  const { root, withoutUndo } = position
   // The root keeps its `oneOf`: strict mode needs an object root.
   const unwrapped = unwrapSingleRefAllOf(schema)
   const result = {
@@ -272,9 +285,10 @@ function coerceStrictSchema(
         childPosition,
       )
       const wasOptional = !required.includes(propName)
+      const canAddNull = !strictProp.enum || !withoutUndo.has(schema)
       // A field that already accepts null keeps its real null.
       properties[propName] =
-        wasOptional && needsNull(strictProp, position)
+        wasOptional && canAddNull && !acceptsNull(strictProp, root)
           ? withNullValue(strictProp, root)
           : strictProp
     }
@@ -289,7 +303,9 @@ function coerceStrictSchema(
   }
 
   if (Array.isArray(result.anyOf)) {
-    result.anyOf = coerceBranches(result.anyOf, position)
+    result.anyOf = result.anyOf.map((branch) =>
+      coerceStrictSchema(branch, branch.required || [], position),
+    )
   }
 
   if (result.oneOf && position.rejectsOneOf) {
@@ -298,14 +314,13 @@ function coerceStrictSchema(
 
   // Definition pools are reached through `$ref`, so they need the same strict
   // conversion as the inline schemas. The input pool is not mutated.
-  const defPosition = { ...position, canUndoNulls: false }
   for (const defsKey of ['$defs', 'definitions']) {
     const defs = result[defsKey]
     if (!isSchemaObject(defs)) continue
     result[defsKey] = Object.fromEntries(
       Object.entries(defs).map(([name, def]) => {
         if (!isSchemaObject(def)) return [name, def]
-        return [name, coerceStrictSchema(def, def.required || [], defPosition)]
+        return [name, coerceStrictSchema(def, def.required || [], position)]
       }),
     )
   }
@@ -333,7 +348,7 @@ export function makeStructuredOutputCompatible(
 ): Record<string, any> {
   return coerceStrictSchema(schema, originalRequired, {
     root: schema,
-    canUndoNulls: true,
+    withoutUndo: schemasWithoutUndo(schema),
     rejectsOneOf: true,
   })
 }

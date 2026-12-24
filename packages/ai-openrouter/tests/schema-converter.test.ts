@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { makeStructuredOutputCompatible } from '../src/internal/schema-converter'
 import {
   createToolInputNormalizer,
@@ -627,6 +628,122 @@ describe('discriminated unions', () => {
     ])
     expect(normalize('order', { size: null, choice: null })).toEqual({
       choice: null,
+    })
+  })
+
+  it.each<[string, JSONSchema]>([
+    ['an alias', { $ref: '#/$defs/Shape' }],
+    [
+      'a nullable alias',
+      { anyOf: [{ $ref: '#/$defs/Shape' }, { type: 'null' }] },
+    ],
+    ['an alias of an alias', { $ref: '#/$defs/Second' }],
+  ])('strips the nulls of a union behind %s, in any order', (_, alias) => {
+    const second: JSONSchema = { $ref: '#/$defs/Shape' }
+    for (const $defs of [
+      { Alias: alias, Second: second, Shape: shape },
+      { Shape: shape, Second: second, Alias: alias },
+    ]) {
+      const input: JSONSchema = {
+        type: 'object',
+        properties: { shape: { $ref: '#/$defs/Alias' } },
+        required: ['shape'],
+        $defs,
+      }
+      expect(
+        undoWireNullWidening(
+          { shape: { kind: 'circle', radius: null, label: null } },
+          input,
+          makeStructuredOutputCompatible,
+        ),
+      ).toEqual({ shape: { kind: 'circle', label: null } })
+    }
+  })
+
+  describe('an optional enum inside a definition', () => {
+    const pet = z.discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('dog'),
+        size: z.enum(['s', 'm']).optional(),
+      }),
+      z.object({ kind: z.literal('cat') }),
+    ])
+    const inputWith = (field: JSONSchema): JSONSchema => ({
+      type: 'object',
+      properties: { field },
+      required: ['field'],
+      $defs: { Pet: z.toJSONSchema(pet) as JSONSchema },
+    })
+    const petRef: JSONSchema = { $ref: '#/$defs/Pet' }
+    const sizeIn = (wire: any) => wire.$defs.Pet.anyOf[0].properties.size.enum
+
+    it.each<[string, JSONSchema, (value: unknown) => unknown]>([
+      ['a field', petRef, (value) => value],
+      ['a list', { type: 'array', items: petRef }, (value) => [value]],
+      [
+        'a nullable field',
+        { anyOf: [petRef, { type: 'null' }] },
+        (value) => value,
+      ],
+    ])('can be null when used by %s, and it is dropped', (_, field, wrap) => {
+      const input = inputWith(field)
+      expect(sizeIn(makeStructuredOutputCompatible(input))).toEqual([
+        's',
+        'm',
+        null,
+      ])
+      expect(
+        undoWireNullWidening(
+          { field: wrap({ kind: 'dog', size: null }) },
+          input,
+          makeStructuredOutputCompatible,
+        ),
+      ).toEqual({ field: wrap({ kind: 'dog' }) })
+    })
+
+    // One use that the undo can't follow is enough: the definition is shared.
+    it.each<[string, JSONSchema]>([
+      ['a tuple', { type: 'array', items: [petRef] }],
+      [
+        'a union of several $refs',
+        { anyOf: [petRef, { $ref: '#/$defs/Other' }] },
+      ],
+      ['a record', { type: 'object', additionalProperties: petRef }],
+      [
+        'a definition that a tuple uses',
+        { type: 'array', items: [{ $ref: '#/$defs/Owner' }] },
+      ],
+      [
+        'a path the undo does not know',
+        { $ref: '#/$defs/Owner/properties/pet' },
+      ],
+    ])('gets no null when also used by %s', (_, other) => {
+      const input = inputWith(petRef)
+      const wire = makeStructuredOutputCompatible({
+        ...input,
+        properties: { ...input.properties, other },
+        $defs: {
+          ...input.$defs,
+          Owner: {
+            type: 'object',
+            properties: { pet: petRef },
+            required: ['pet'],
+          },
+          Other: { type: 'object', properties: {} },
+        },
+      })
+      expect(sizeIn(wire)).toEqual(['s', 'm'])
+    })
+
+    it('gets no null at a root that a tuple refers back to', () => {
+      const wire: any = makeStructuredOutputCompatible({
+        type: 'object',
+        properties: {
+          size: { type: 'string', enum: ['s', 'm'] },
+          pair: { type: 'array', items: [{ $ref: '#' }] },
+        },
+      })
+      expect(wire.properties.size.enum).toEqual(['s', 'm'])
     })
   })
 })

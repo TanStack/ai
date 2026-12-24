@@ -87,24 +87,6 @@ function pointerToken(name: string): string {
   return name.replace(/~/g, '~0').replace(/\//g, '~1')
 }
 
-/**
- * Copy own keys onto `target`, including a key named `__proto__`.
- * `Object.assign` would set the prototype instead of defining that key.
- */
-function assignOwnProperties(
-  target: Record<string, NullWideningMap>,
-  source: Record<string, NullWideningMap>,
-): void {
-  for (const [key, value] of Object.entries(source)) {
-    Object.defineProperty(target, key, {
-      configurable: true,
-      enumerable: true,
-      writable: true,
-      value,
-    })
-  }
-}
-
 /** The two schemas of one diff, and one shared map per `$ref` target. */
 interface SchemaDiff {
   original: JSONSchema
@@ -121,15 +103,12 @@ function gainedNull(
   return acceptsNull(sent, wire) && !acceptsNull(source, original)
 }
 
-/** Fill a shared map in place, so every link to it sees the result. */
+/**
+ * Fill a shared map in place, so every link to it sees the result. A getter
+ * stays a getter: a definition can link to one that is filled later.
+ */
 function fillMap(target: NullWideningMap, filled: NullWideningMap): void {
-  if (filled.properties) {
-    target.properties ??= {}
-    assignOwnProperties(target.properties, filled.properties)
-  }
-  if (filled.items) target.items = filled.items
-  if (filled.widened) target.widened = true
-  if (filled.variants) target.variants = filled.variants
+  Object.defineProperties(target, Object.getOwnPropertyDescriptors(filled))
 }
 
 /**
