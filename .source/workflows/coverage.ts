@@ -140,7 +140,9 @@ export default defineWorkflow('coverage', {
         },
       },
       {
-        name: 'Coverage for this PR',
+        // The PR test job runs this target and stores its outputs in the shared Nx task cache.
+        // This cache lookup restores the existing head summaries instead of rerunning head tests.
+        name: 'Restore coverage for this PR',
         if: hasProjects,
         do: async (ctx) => {
           await ctx.sh`rm -rf packages/*/coverage`

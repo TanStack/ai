@@ -73,8 +73,14 @@ export default defineWorkflow('pr', {
       setup.node(),
       setup.pnpm(),
       { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
-      // test:pr without the unit tests of ai-harness: the harness job runs them in shards.
+      // `test:lib` is replaced by this task, which leaves head summaries in the shared Nx task cache.
       { name: 'Run Checks', run: 'pnpm run test:pr:sharded' },
+      {
+        // Match coverage.ts and warm exactly so the coverage job can restore this task's outputs.
+        // Keep --coverage.reporter=json-summary and --coverage.include=src/** in sync with both workflows.
+        name: 'Run coverage tests',
+        run: "VITEST_MAX_WORKERS=1 pnpm exec nx affected --targets=test:coverage --exclude='examples/**,testing/**' -- '--coverage.reporter=json-summary' '--coverage.include=src/**'",
+      },
     ],
   })
   // The unit tests of ai-harness take about 8 min on one Vitest worker, and the test job has no free CPU for more.
