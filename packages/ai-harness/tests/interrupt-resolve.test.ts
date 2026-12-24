@@ -472,7 +472,7 @@ describe('resolve', () => {
     const queued = session.send('Thanks.', { inputId: 'queued' })
     await queued.receipt
     held.open()
-    const interruptId = (await turn).interrupts[0]?.id ?? ''
+    const interruptId = (await turn).interrupts?.[0]?.id ?? ''
     // The schedule is not due yet. Jump the clock only while expiry decides,
     // so chat() still accepts the answer.
     const realNow = Date.now
