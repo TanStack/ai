@@ -9,6 +9,7 @@
     "bench:computer": "node tests/computer-bench/run.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:react-demo": "playwright test -c react-demo",
     "record": "LLMOCK_RECORD=true pnpm dev",
     "postinstall": "playwright install chromium"
   },

@@ -3,7 +3,7 @@ import { useGenerateVideo } from '@tanstack/ai-react'
 import type { UseGenerateVideoReturn } from '@tanstack/ai-react'
 import { fetchServerSentEvents } from '@tanstack/ai-client'
 import { resolveMediaPrompt } from '@tanstack/ai'
-import { generateVideoFn, generateVideoStreamFn } from '../lib/server-fns'
+import { generateVideoDirectFn, generateVideoStreamFn } from '../lib/server-fns'
 
 // Persist each variant's lightweight resume snapshot across reloads. For a
 // long video run this keeps the job id around after a reload.
@@ -28,7 +28,7 @@ function DirectVideoGeneration() {
   const hookReturn = useGenerateVideo({
     threadId: 'video:direct',
     fetcher: (input, { threadId }) =>
-      generateVideoFn({
+      generateVideoDirectFn({
         data: {
           ...input,
           prompt: resolveMediaPrompt(input.prompt).text,

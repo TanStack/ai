@@ -4,7 +4,7 @@ Open **Start chatting** at [localhost:3000](http://localhost:3000) after you sta
 
 - In [Chat](http://localhost:3000/chat), choose a model. Switch **Connection** between the HTTP API route and a TanStack Start server function to try both in one conversation.
 - In [Media](http://localhost:3000/media), choose **Image** or **Video**, then pick a provider and model. Set `FAL_KEY` for fal.ai or `OPENAI_API_KEY` for OpenAI in `.env.local`. You can also enter a key in the app.
-- **Compare all** sends a request to each listed model. Each provider can charge for its requests.
+- **Compare all models across providers**, the last option in the model list, sends one request to every model from every provider, not only the provider you selected. You need a key for each provider, and each provider can charge for its requests.
 
 ## Getting Started
 

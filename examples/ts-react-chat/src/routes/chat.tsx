@@ -389,8 +389,9 @@ function ChatPage() {
     threadId: 'guitar-chat',
     connection: fetchServerSentEvents('/api/tanchat', {
       fetchClient: (url, init) => {
-        if (!serverFn.current || typeof init?.body !== 'string')
-          return fetch(url, init)
+        if (!serverFn.current) return fetch(url, init)
+        if (typeof init?.body !== 'string')
+          throw new Error('The server function transport needs a JSON body')
         // Start encodes the request itself. Keep the SDK's BYOK and run headers.
         const headers = new Headers(init.headers)
         headers.delete('content-type')

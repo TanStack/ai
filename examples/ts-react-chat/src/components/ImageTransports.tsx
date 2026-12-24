@@ -5,7 +5,7 @@ import { fetchServerSentEvents } from '@tanstack/ai-client'
 import { resolveMediaPrompt } from '@tanstack/ai'
 import type { StreamChunk } from '@tanstack/ai'
 import {
-  generateImageFn,
+  generateImageDirectFn,
   generateImageStreamFn,
   getImageHydrationFn,
   joinImageRunFn,
@@ -97,7 +97,7 @@ function DirectImageGeneration() {
   const hookReturn = useGenerateImage({
     threadId,
     fetcher: (input, options) =>
-      generateImageFn({
+      generateImageDirectFn({
         data: {
           ...input,
           prompt: resolveMediaPrompt(input.prompt).text,

@@ -305,10 +305,16 @@ export async function handleChat(request: Request, body?: string) {
   const abortController = new AbortController()
 
   let params
+  let selection
   try {
     params = await chatParamsFromRequestBody(
       body === undefined ? await request.json() : JSON.parse(body),
     )
+    // Validate the client-supplied provider + model (see the schema).
+    selection = modelSelectionSchema.parse({
+      provider: params.forwardedProps.provider,
+      model: params.forwardedProps.model,
+    })
   } catch (error) {
     return new Response(
       error instanceof Error ? error.message : 'Bad request',
@@ -316,11 +322,6 @@ export async function handleChat(request: Request, body?: string) {
     )
   }
 
-  // Validate the client-supplied provider + model (see the schema).
-  const selection = modelSelectionSchema.parse({
-    provider: params.forwardedProps.provider,
-    model: params.forwardedProps.model,
-  })
   const runtimeContext: ServerRuntimeContext = {
     userId: readForwardedString(
       params.forwardedProps.runtimeUserId,

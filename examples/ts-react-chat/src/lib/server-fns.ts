@@ -128,7 +128,7 @@ function imagePersistenceMiddleware() {
 // Direct server functions (non-streaming, return the result directly)
 // =============================================================================
 
-export const generateImageFn = createServerFn({ method: 'POST' })
+export const generateImageDirectFn = createServerFn({ method: 'POST' })
   .validator(imageGenerateInputSchema)
   .handler(async ({ data }) => {
     return generateImage({
@@ -251,7 +251,7 @@ export const summarizeFn = createServerFn({ method: 'POST' })
     })
   })
 
-export const generateVideoFn = createServerFn({ method: 'POST' })
+export const generateVideoDirectFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       threadId: z.string().min(1),
@@ -490,6 +490,10 @@ export const generateVideoStreamFn = createServerFn({ method: 'POST' })
     )
   })
 
+// Chat over a server function. chat.tsx swaps this in through `fetchClient`
+// and passes the SSE adapter's JSON body through as a string, so both
+// transports send the same request; handleChat parses and validates it.
+// For the plain `useChat({ fetcher })` form, see docs/transports/server-functions.md.
 export const chatFn = createServerFn({ method: 'POST' })
   .validator(z.string())
   .handler(({ data }) => handleChat(getRequest(), data))
