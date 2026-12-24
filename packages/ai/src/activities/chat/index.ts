@@ -1168,6 +1168,25 @@ function finalizationErrorFromRunError(
   }
 }
 
+function outputSchemaForModel(tool: {
+  outputSchema?: SchemaInput
+  execute?: unknown
+}) {
+  if (!tool.outputSchema) return undefined
+  try {
+    return convertSchemaToJsonSchema(tool.outputSchema)
+  } catch (error) {
+    if (
+      tool.execute !== undefined &&
+      error instanceof Error &&
+      error.message.includes('cannot be represented')
+    ) {
+      return undefined
+    }
+    throw error
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -2326,14 +2345,14 @@ class TextEngine<
 
     // Convert tool schemas to JSON Schema before passing to adapter.
     // Custom adapters read `outputSchema` on tools that also execute.
+    // A server tool whose output schema cannot be represented (z.custom)
+    // still runs: runtime validation uses the original schema.
     const toolsWithJsonSchemas = tools.map((tool) => ({
       ...tool,
       inputSchema: tool.inputSchema
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
-      outputSchema: tool.outputSchema
-        ? convertSchemaToJsonSchema(tool.outputSchema)
-        : undefined,
+      outputSchema: outputSchemaForModel(tool),
     }))
 
     this.middlewareCtx.phase = 'modelStream'
