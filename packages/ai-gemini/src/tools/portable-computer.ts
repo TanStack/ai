@@ -86,7 +86,12 @@ export function needsConfirmation(args: Record<string, unknown>) {
 /** Keep the original arguments for replay, including the model's safety decision. */
 export function computerArgs(name: string | undefined, raw: string) {
   if (!name) return raw
-  const args: unknown = JSON.parse(raw)
+  let args: unknown
+  try {
+    args = JSON.parse(raw)
+  } catch {
+    return raw
+  }
   if (!isRecord(args)) throw new Error('Invalid Gemini computer arguments.')
   const action = { type: 'gemini', name, args }
   if (!('safety_decision' in args)) return JSON.stringify({ action })

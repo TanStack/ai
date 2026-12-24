@@ -227,6 +227,7 @@ describe('Gemini computer calls', () => {
   })
 
   it('rejects malformed arguments and unknown safety decisions', () => {
+    expect(computerArgs('click', '{"a":')).toBe('{"a":')
     expect(() => computerArgs('click', '[]')).toThrow('Invalid Gemini')
     for (const safety_decision of [null, {}, { decision: 'nope' }]) {
       expect(() =>

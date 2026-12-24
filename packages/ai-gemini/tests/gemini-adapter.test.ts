@@ -790,6 +790,47 @@ describe('GeminiAdapter through AI', () => {
     expect(end).not.toHaveProperty('input')
   })
 
+  it('ends a malformed Gemini computer call without aborting the stream', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call_bad',
+                      name: 'click',
+                      args: '{"a":',
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createTextAdapter().chatStream({
+      threadId: 'thread-1',
+      model: 'gemini-2.5-pro',
+      logger: testLogger,
+      messages: [{ role: 'user', content: 'Go' }],
+      tools: [computerTool],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.find((chunk) => chunk.type === 'RUN_ERROR')).toBeUndefined()
+    const end = chunks.find((chunk) => chunk.type === 'TOOL_CALL_END')
+    expect(end).toMatchObject({ toolCallName: 'computer', args: '{"a":' })
+    expect(end).not.toHaveProperty('input')
+  })
+
   it('closes a blocked Gemini computer call with a tool error', async () => {
     mocks.generateContentStreamSpy.mockResolvedValue(
       createStream([

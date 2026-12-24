@@ -164,11 +164,19 @@ export async function openaiResponsesSocket({
             ) {
               timing.computerCallMs ??= elapsed
             }
+            // The text adapter classifies a capped or filtered stop. Throwing
+            // here would drop the text and the usage in this event.
+            if (event.type === 'response.incomplete') {
+              controller.enqueue(
+                Buffer.from(`data: ${raw}\n\ndata: [DONE]\n\n`),
+              )
+              controller.close()
+              return
+            }
             if (
               event.type === 'error' ||
               event.type === 'response.failed' ||
-              event.type === 'response.cancelled' ||
-              event.type === 'response.incomplete'
+              event.type === 'response.cancelled'
             ) {
               const nested = event.error
               const nestedMessage =

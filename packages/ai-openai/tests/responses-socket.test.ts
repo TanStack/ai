@@ -51,6 +51,33 @@ it('reports a nested Responses error message', async () => {
   )
 })
 
+it('forwards an incomplete response instead of throwing', async () => {
+  await withSocket(
+    (peer) => {
+      peer.send(
+        JSON.stringify({
+          type: 'response.incomplete',
+          response: {
+            id: 'r1',
+            incomplete_details: { reason: 'max_output_tokens' },
+            output: [{ type: 'message' }],
+            usage: { input_tokens: 1, output_tokens: 2 },
+          },
+        }),
+      )
+    },
+    async (socket) => {
+      const result = await socket.fetch(
+        'https://api.openai.com/v1/responses',
+        post([{ role: 'user', content: 'Go' }]),
+      )
+      const text = await result.text()
+      expect(text).toContain('max_output_tokens')
+      expect(text).toContain('[DONE]')
+    },
+  )
+})
+
 it('reports a socket failure instead of an abort', async () => {
   await withSocket(
     (peer) => {
