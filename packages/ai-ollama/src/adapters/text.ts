@@ -274,6 +274,9 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         'An unknown error occurred during the chat stream.',
       )
       const rawEvent = toRunErrorRawEvent(error)
+      const details = ollamaRunErrorDetails(error)
+      // The same `code` as a failed structured output call: the HTTP status.
+      const code = errorPayload.code ?? details.status?.toString()
       logger.errors('ollama.chatStream fatal', {
         error,
         source: 'ollama.chatStream',
@@ -284,12 +287,12 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
-        code: errorPayload.code,
+        code,
         ...(rawEvent !== undefined && { rawEvent }),
-        ...ollamaRunErrorDetails(error),
+        ...details,
         error: {
           message: errorPayload.message,
-          code: errorPayload.code,
+          code,
         },
       }
     }
