@@ -955,7 +955,10 @@ export async function* executeServerTool<TContext = unknown>(
     // Validate output against outputSchema if provided. Validates
     // `undefined`/`null` too — the schema decides whether they're valid.
     if (tool.outputSchema && isStandardSchema(tool.outputSchema)) {
-      result = await parseToolOutput(tool.outputSchema, result)
+      result = yield* executeWithEventPolling(
+        parseToolOutput(tool.outputSchema, result),
+        pendingEvents,
+      )
     }
     // A failed check makes the call an error result with no metadata.
     metadataChecked = true
