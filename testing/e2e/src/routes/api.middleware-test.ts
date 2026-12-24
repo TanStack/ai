@@ -12,6 +12,7 @@ import {
 import { contentGuardMiddleware } from '@tanstack/ai/middlewares'
 import { otelMiddleware } from '@tanstack/ai/middlewares/otel'
 import { memoryMiddleware } from '@tanstack/ai-memory'
+import { inMemory } from '@tanstack/ai-memory/in-memory'
 import type { MemoryAdapter } from '@tanstack/ai-memory'
 import { clientContextToolDefinition } from '@/lib/middleware-test-tools'
 import {
@@ -419,6 +420,21 @@ function createFakeMemoryAdapter(captureId: string): MemoryAdapter {
 }
 
 /**
+ * A real `inMemory()` store with one Russian memory. A new record scores 0.19
+ * with no shared words, so only a word match brings it over `minScore`.
+ */
+async function createRussianMemoryAdapter(
+  threadId: string,
+): Promise<MemoryAdapter> {
+  const adapter = inMemory({ minScore: 0.2 })
+  await adapter.save(
+    { threadId },
+    { user: 'Мой паспорт в сейфе', assistant: '' },
+  )
+  return adapter
+}
+
+/**
  * Recorder placed AFTER `memoryMiddleware` so it observes the config the model
  * actually sees — i.e. WITH the recalled system prompt + tools already merged
  * in. Records that into the per-testId memory capture.
@@ -700,7 +716,10 @@ export const Route = createFileRoute('/api/middleware-test')({
               genericScenario,
             )
           }
-          if (middlewareMode === 'memory') {
+          if (
+            middlewareMode === 'memory' ||
+            middlewareMode === 'memory-words'
+          ) {
             if (!testId) {
               return new Response(
                 JSON.stringify({ error: 'memory mode requires testId' }),
@@ -713,7 +732,10 @@ export const Route = createFileRoute('/api/middleware-test')({
             resetMemoryCapture(testId)
             middleware.push(
               memoryMiddleware({
-                adapter: createFakeMemoryAdapter(testId),
+                adapter:
+                  middlewareMode === 'memory-words'
+                    ? await createRussianMemoryAdapter(testId)
+                    : createFakeMemoryAdapter(testId),
                 scope: { threadId: testId },
               }),
               createMemoryConfigRecorder(testId),
