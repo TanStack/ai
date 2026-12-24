@@ -161,20 +161,21 @@ describe('useChat', () => {
 
     it('subscribes at once when it runs in a scope outside a component', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { connection } = createPushableSubscribeConnection()
+      const subscribe = vi.spyOn(connection, 'subscribe')
       const scope = effectScope()
       const chat = scope.run(() =>
-        useChat({
-          threadId: 'thread-1',
-          connection: createMockConnectionAdapter(),
-          live: true,
-        }),
+        useChat({ threadId: 'thread-1', connection, live: true }),
       )
 
       expect(chat?.isSubscribed.value).toBe(true)
+      expect(subscribe).toHaveBeenCalledTimes(1)
       scope.stop()
     })
 
     it('subscribes at once when it is created after the component mounted', async () => {
+      const { connection } = createPushableSubscribeConnection()
+      const subscribe = vi.spyOn(connection, 'subscribe')
       const scope = effectScope()
       let chat: { isSubscribed: Readonly<Ref<boolean>> } | undefined
       const wrapper = mount(
@@ -182,11 +183,7 @@ describe('useChat', () => {
           setup() {
             onMounted(() => {
               chat = scope.run(() =>
-                useChat({
-                  threadId: 'thread-1',
-                  connection: createMockConnectionAdapter(),
-                  live: true,
-                }),
+                useChat({ threadId: 'thread-1', connection, live: true }),
               )
             })
             return () => null
@@ -196,6 +193,7 @@ describe('useChat', () => {
       await flushPromises()
 
       expect(chat?.isSubscribed.value).toBe(true)
+      expect(subscribe).toHaveBeenCalledTimes(1)
       scope.stop()
       wrapper.unmount()
     })

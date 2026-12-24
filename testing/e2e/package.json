@@ -73,6 +73,7 @@
     "@tanstack/ai-vercel-compat": "workspace:*",
     "@tanstack/ai-vercel-gateway": "workspace:*",
     "@tanstack/ai-vertex": "workspace:*",
+    "@tanstack/ai-vue": "workspace:*",
     "@tanstack/ai-worldlabs": "workspace:*",
     "@tanstack/ai-zai": "workspace:*",
     "@tanstack/devtools-event-bus": "^0.4.1",
@@ -92,6 +93,7 @@
     "remark-gfm": "^4.0.1",
     "solid-js": "^1.9.19",
     "tailwindcss": "^4.1.18",
+    "vue": "^3.5.25",
     "ws": "^8.18.3",
     "zod": "^4.2.0"
   },

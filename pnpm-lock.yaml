@@ -4993,6 +4993,9 @@ importers:
       '@tanstack/ai-vertex':
         specifier: workspace:*
         version: link:../../packages/ai-vertex
+      '@tanstack/ai-vue':
+        specifier: workspace:*
+        version: link:../../packages/ai-vue
       '@tanstack/ai-worldlabs':
         specifier: workspace:*
         version: link:../../packages/ai-worldlabs
@@ -5050,6 +5053,9 @@ importers:
       tailwindcss:
         specifier: ^4.1.18
         version: 4.1.18
+      vue:
+        specifier: ^3.5.25
+        version: 3.5.25(typescript@5.9.3)
       ws:
         specifier: ^8.18.3
         version: 8.21.0

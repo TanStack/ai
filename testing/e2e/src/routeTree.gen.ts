@@ -56,6 +56,7 @@ import { Route as ToolFirstTextRouteImport } from './routes/tool-first-text'
 import { Route as ToolResultMetadataRouteImport } from './routes/tool-result-metadata'
 import { Route as ToolsTestRouteImport } from './routes/tools-test'
 import { Route as UseChatHiddenViewRouteImport } from './routes/use-chat-hidden-view'
+import { Route as VueLiveChatRouteImport } from './routes/vue-live-chat'
 import { Route as WebMcpPageToolsRouteImport } from './routes/web-mcp-page-tools'
 import { Route as WebMcpToolsRouteImport } from './routes/web-mcp-tools'
 import { Route as WebsocketAdapterRouteImport } from './routes/websocket-adapter'
@@ -534,6 +535,11 @@ const ToolsTestRoute = ToolsTestRouteImport.update({
 const UseChatHiddenViewRoute = UseChatHiddenViewRouteImport.update({
   id: '/use-chat-hidden-view',
   path: '/use-chat-hidden-view',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VueLiveChatRoute = VueLiveChatRouteImport.update({
+  id: '/vue-live-chat',
+  path: '/vue-live-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WebMcpPageToolsRoute = WebMcpPageToolsRouteImport.update({
@@ -1869,6 +1875,7 @@ export interface FileRoutesByFullPath {
   '/tool-result-metadata': typeof ToolResultMetadataRoute
   '/tools-test': typeof ToolsTestRoute
   '/use-chat-hidden-view': typeof UseChatHiddenViewRoute
+  '/vue-live-chat': typeof VueLiveChatRoute
   '/web-mcp-page-tools': typeof WebMcpPageToolsRoute
   '/web-mcp-tools': typeof WebMcpToolsRoute
   '/websocket-adapter': typeof WebsocketAdapterRoute
@@ -2158,6 +2165,7 @@ export interface FileRoutesByTo {
   '/tool-result-metadata': typeof ToolResultMetadataRoute
   '/tools-test': typeof ToolsTestRoute
   '/use-chat-hidden-view': typeof UseChatHiddenViewRoute
+  '/vue-live-chat': typeof VueLiveChatRoute
   '/web-mcp-page-tools': typeof WebMcpPageToolsRoute
   '/web-mcp-tools': typeof WebMcpToolsRoute
   '/websocket-adapter': typeof WebsocketAdapterRoute
@@ -2448,6 +2456,7 @@ export interface FileRoutesById {
   '/tool-result-metadata': typeof ToolResultMetadataRoute
   '/tools-test': typeof ToolsTestRoute
   '/use-chat-hidden-view': typeof UseChatHiddenViewRoute
+  '/vue-live-chat': typeof VueLiveChatRoute
   '/web-mcp-page-tools': typeof WebMcpPageToolsRoute
   '/web-mcp-tools': typeof WebMcpToolsRoute
   '/websocket-adapter': typeof WebsocketAdapterRoute
@@ -2739,6 +2748,7 @@ export interface FileRouteTypes {
     | '/tool-result-metadata'
     | '/tools-test'
     | '/use-chat-hidden-view'
+    | '/vue-live-chat'
     | '/web-mcp-page-tools'
     | '/web-mcp-tools'
     | '/websocket-adapter'
@@ -3028,6 +3038,7 @@ export interface FileRouteTypes {
     | '/tool-result-metadata'
     | '/tools-test'
     | '/use-chat-hidden-view'
+    | '/vue-live-chat'
     | '/web-mcp-page-tools'
     | '/web-mcp-tools'
     | '/websocket-adapter'
@@ -3317,6 +3328,7 @@ export interface FileRouteTypes {
     | '/tool-result-metadata'
     | '/tools-test'
     | '/use-chat-hidden-view'
+    | '/vue-live-chat'
     | '/web-mcp-page-tools'
     | '/web-mcp-tools'
     | '/websocket-adapter'
@@ -3607,6 +3619,7 @@ export interface RootRouteChildren {
   ToolResultMetadataRoute: typeof ToolResultMetadataRoute
   ToolsTestRoute: typeof ToolsTestRoute
   UseChatHiddenViewRoute: typeof UseChatHiddenViewRoute
+  VueLiveChatRoute: typeof VueLiveChatRoute
   WebMcpPageToolsRoute: typeof WebMcpPageToolsRoute
   WebMcpToolsRoute: typeof WebMcpToolsRoute
   WebsocketAdapterRoute: typeof WebsocketAdapterRoute
@@ -4173,6 +4186,13 @@ declare module '@tanstack/react-router' {
       path: '/use-chat-hidden-view'
       fullPath: '/use-chat-hidden-view'
       preLoaderRoute: typeof UseChatHiddenViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vue-live-chat': {
+      id: '/vue-live-chat'
+      path: '/vue-live-chat'
+      fullPath: '/vue-live-chat'
+      preLoaderRoute: typeof VueLiveChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/web-mcp-page-tools': {
@@ -5964,6 +5984,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolResultMetadataRoute: ToolResultMetadataRoute,
   ToolsTestRoute: ToolsTestRoute,
   UseChatHiddenViewRoute: UseChatHiddenViewRoute,
+  VueLiveChatRoute: VueLiveChatRoute,
   WebMcpPageToolsRoute: WebMcpPageToolsRoute,
   WebMcpToolsRoute: WebMcpToolsRoute,
   WebsocketAdapterRoute: WebsocketAdapterRoute,
