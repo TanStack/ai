@@ -47,6 +47,7 @@ import { Route as MessageHistoryPagingRouteImport } from './routes/message-histo
 import { Route as MiddlewareTestRouteImport } from './routes/middleware-test'
 import { Route as MotionTestRouteImport } from './routes/motion-test'
 import { Route as PersistenceDurabilityRouteImport } from './routes/persistence-durability'
+import { Route as PreloadChatLoaderRouteImport } from './routes/preload-chat-loader'
 import { Route as RealtimeRelayRouteImport } from './routes/realtime-relay'
 import { Route as SolidReactiveChatRouteImport } from './routes/solid-reactive-chat'
 import { Route as SubagentsTestRouteImport } from './routes/subagents-test'
@@ -244,6 +245,7 @@ import { Route as ApiOtelUsageRouteImport } from './routes/api.otel-usage'
 import { Route as ApiOwnKeySchemaWireRouteImport } from './routes/api.own-key-schema-wire'
 import { Route as ApiPersistenceDurabilityRouteImport } from './routes/api.persistence-durability'
 import { Route as ApiPortableSkillsWireRouteImport } from './routes/api.portable-skills-wire'
+import { Route as ApiPreloadChatLoaderRouteImport } from './routes/api.preload-chat-loader'
 import { Route as ApiPromptCacheWireRouteImport } from './routes/api.prompt-cache-wire'
 import { Route as ApiProviderSearchMetadataWireRouteImport } from './routes/api.provider-search-metadata-wire'
 import { Route as ApiProviderToolDispatchWireRouteImport } from './routes/api.provider-tool-dispatch-wire'
@@ -490,6 +492,11 @@ const MotionTestRoute = MotionTestRouteImport.update({
 const PersistenceDurabilityRoute = PersistenceDurabilityRouteImport.update({
   id: '/persistence-durability',
   path: '/persistence-durability',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreloadChatLoaderRoute = PreloadChatLoaderRouteImport.update({
+  id: '/preload-chat-loader',
+  path: '/preload-chat-loader',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RealtimeRelayRoute = RealtimeRelayRouteImport.update({
@@ -1543,6 +1550,11 @@ const ApiPortableSkillsWireRoute = ApiPortableSkillsWireRouteImport.update({
   path: '/api/portable-skills-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPreloadChatLoaderRoute = ApiPreloadChatLoaderRouteImport.update({
+  id: '/api/preload-chat-loader',
+  path: '/api/preload-chat-loader',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPromptCacheWireRoute = ApiPromptCacheWireRouteImport.update({
   id: '/api/prompt-cache-wire',
   path: '/api/prompt-cache-wire',
@@ -1866,6 +1878,7 @@ export interface FileRoutesByFullPath {
   '/middleware-test': typeof MiddlewareTestRoute
   '/motion-test': typeof MotionTestRoute
   '/persistence-durability': typeof PersistenceDurabilityRoute
+  '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
@@ -2062,6 +2075,7 @@ export interface FileRoutesByFullPath {
   '/api/own-key-schema-wire': typeof ApiOwnKeySchemaWireRoute
   '/api/persistence-durability': typeof ApiPersistenceDurabilityRoute
   '/api/portable-skills-wire': typeof ApiPortableSkillsWireRoute
+  '/api/preload-chat-loader': typeof ApiPreloadChatLoaderRoute
   '/api/prompt-cache-wire': typeof ApiPromptCacheWireRoute
   '/api/provider-search-metadata-wire': typeof ApiProviderSearchMetadataWireRoute
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
@@ -2156,6 +2170,7 @@ export interface FileRoutesByTo {
   '/middleware-test': typeof MiddlewareTestRoute
   '/motion-test': typeof MotionTestRoute
   '/persistence-durability': typeof PersistenceDurabilityRoute
+  '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
@@ -2352,6 +2367,7 @@ export interface FileRoutesByTo {
   '/api/own-key-schema-wire': typeof ApiOwnKeySchemaWireRoute
   '/api/persistence-durability': typeof ApiPersistenceDurabilityRoute
   '/api/portable-skills-wire': typeof ApiPortableSkillsWireRoute
+  '/api/preload-chat-loader': typeof ApiPreloadChatLoaderRoute
   '/api/prompt-cache-wire': typeof ApiPromptCacheWireRoute
   '/api/provider-search-metadata-wire': typeof ApiProviderSearchMetadataWireRoute
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
@@ -2447,6 +2463,7 @@ export interface FileRoutesById {
   '/middleware-test': typeof MiddlewareTestRoute
   '/motion-test': typeof MotionTestRoute
   '/persistence-durability': typeof PersistenceDurabilityRoute
+  '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
@@ -2643,6 +2660,7 @@ export interface FileRoutesById {
   '/api/own-key-schema-wire': typeof ApiOwnKeySchemaWireRoute
   '/api/persistence-durability': typeof ApiPersistenceDurabilityRoute
   '/api/portable-skills-wire': typeof ApiPortableSkillsWireRoute
+  '/api/preload-chat-loader': typeof ApiPreloadChatLoaderRoute
   '/api/prompt-cache-wire': typeof ApiPromptCacheWireRoute
   '/api/provider-search-metadata-wire': typeof ApiProviderSearchMetadataWireRoute
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
@@ -2739,6 +2757,7 @@ export interface FileRouteTypes {
     | '/middleware-test'
     | '/motion-test'
     | '/persistence-durability'
+    | '/preload-chat-loader'
     | '/realtime-relay'
     | '/solid-reactive-chat'
     | '/subagents-test'
@@ -2935,6 +2954,7 @@ export interface FileRouteTypes {
     | '/api/own-key-schema-wire'
     | '/api/persistence-durability'
     | '/api/portable-skills-wire'
+    | '/api/preload-chat-loader'
     | '/api/prompt-cache-wire'
     | '/api/provider-search-metadata-wire'
     | '/api/provider-tool-dispatch-wire'
@@ -3029,6 +3049,7 @@ export interface FileRouteTypes {
     | '/middleware-test'
     | '/motion-test'
     | '/persistence-durability'
+    | '/preload-chat-loader'
     | '/realtime-relay'
     | '/solid-reactive-chat'
     | '/subagents-test'
@@ -3225,6 +3246,7 @@ export interface FileRouteTypes {
     | '/api/own-key-schema-wire'
     | '/api/persistence-durability'
     | '/api/portable-skills-wire'
+    | '/api/preload-chat-loader'
     | '/api/prompt-cache-wire'
     | '/api/provider-search-metadata-wire'
     | '/api/provider-tool-dispatch-wire'
@@ -3319,6 +3341,7 @@ export interface FileRouteTypes {
     | '/middleware-test'
     | '/motion-test'
     | '/persistence-durability'
+    | '/preload-chat-loader'
     | '/realtime-relay'
     | '/solid-reactive-chat'
     | '/subagents-test'
@@ -3515,6 +3538,7 @@ export interface FileRouteTypes {
     | '/api/own-key-schema-wire'
     | '/api/persistence-durability'
     | '/api/portable-skills-wire'
+    | '/api/preload-chat-loader'
     | '/api/prompt-cache-wire'
     | '/api/provider-search-metadata-wire'
     | '/api/provider-tool-dispatch-wire'
@@ -3610,6 +3634,7 @@ export interface RootRouteChildren {
   MiddlewareTestRoute: typeof MiddlewareTestRoute
   MotionTestRoute: typeof MotionTestRoute
   PersistenceDurabilityRoute: typeof PersistenceDurabilityRoute
+  PreloadChatLoaderRoute: typeof PreloadChatLoaderRoute
   RealtimeRelayRoute: typeof RealtimeRelayRoute
   SolidReactiveChatRoute: typeof SolidReactiveChatRoute
   SubagentsTestRoute: typeof SubagentsTestRoute
@@ -3806,6 +3831,7 @@ export interface RootRouteChildren {
   ApiOwnKeySchemaWireRoute: typeof ApiOwnKeySchemaWireRoute
   ApiPersistenceDurabilityRoute: typeof ApiPersistenceDurabilityRoute
   ApiPortableSkillsWireRoute: typeof ApiPortableSkillsWireRoute
+  ApiPreloadChatLoaderRoute: typeof ApiPreloadChatLoaderRoute
   ApiPromptCacheWireRoute: typeof ApiPromptCacheWireRoute
   ApiProviderSearchMetadataWireRoute: typeof ApiProviderSearchMetadataWireRoute
   ApiProviderToolDispatchWireRoute: typeof ApiProviderToolDispatchWireRoute
@@ -4123,6 +4149,13 @@ declare module '@tanstack/react-router' {
       path: '/persistence-durability'
       fullPath: '/persistence-durability'
       preLoaderRoute: typeof PersistenceDurabilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/preload-chat-loader': {
+      id: '/preload-chat-loader'
+      path: '/preload-chat-loader'
+      fullPath: '/preload-chat-loader'
+      preLoaderRoute: typeof PreloadChatLoaderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/realtime-relay': {
@@ -5504,6 +5537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPortableSkillsWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/preload-chat-loader': {
+      id: '/api/preload-chat-loader'
+      path: '/api/preload-chat-loader'
+      fullPath: '/api/preload-chat-loader'
+      preLoaderRoute: typeof ApiPreloadChatLoaderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/prompt-cache-wire': {
       id: '/api/prompt-cache-wire'
       path: '/api/prompt-cache-wire'
@@ -5975,6 +6015,7 @@ const rootRouteChildren: RootRouteChildren = {
   MiddlewareTestRoute: MiddlewareTestRoute,
   MotionTestRoute: MotionTestRoute,
   PersistenceDurabilityRoute: PersistenceDurabilityRoute,
+  PreloadChatLoaderRoute: PreloadChatLoaderRoute,
   RealtimeRelayRoute: RealtimeRelayRoute,
   SolidReactiveChatRoute: SolidReactiveChatRoute,
   SubagentsTestRoute: SubagentsTestRoute,
@@ -6186,6 +6227,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOwnKeySchemaWireRoute: ApiOwnKeySchemaWireRoute,
   ApiPersistenceDurabilityRoute: ApiPersistenceDurabilityRoute,
   ApiPortableSkillsWireRoute: ApiPortableSkillsWireRoute,
+  ApiPreloadChatLoaderRoute: ApiPreloadChatLoaderRoute,
   ApiPromptCacheWireRoute: ApiPromptCacheWireRoute,
   ApiProviderSearchMetadataWireRoute: ApiProviderSearchMetadataWireRoute,
   ApiProviderToolDispatchWireRoute: ApiProviderToolDispatchWireRoute,
