@@ -68,6 +68,25 @@ describe('sanitize-unicode', () => {
     expect(result.systemPrompts![1]).toBe(cleanPrompts[1])
   })
 
+  it('leaves object-shaped tool-call arguments untouched', () => {
+    const message: ModelMessage = {
+      role: 'assistant',
+      content: null,
+      toolCalls: [
+        {
+          id: 'call_obj',
+          type: 'function',
+          function: {
+            name: 'lookup_weather',
+            arguments: { location: 'Berlin' } as unknown as string,
+          },
+        },
+      ],
+    }
+    const result = sanitizeProviderRequest([message], undefined)
+    expect(result.messages[0]).toBe(message)
+  })
+
   it('clones only dirty messages/prompts while keeping clean siblings by reference', () => {
     const cleanMsg: ModelMessage = { role: 'user', content: 'Clean' }
     const dirtyMsg: ModelMessage = {

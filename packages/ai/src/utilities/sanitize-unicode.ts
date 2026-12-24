@@ -102,7 +102,10 @@ function sanitizeToolCalls(
   for (let i = 0; i < toolCalls.length; i++) {
     const toolCall = toolCalls[i]
     if (!toolCall) continue
-    const cleanArgs = sanitizeJsonArguments(toolCall.function.arguments)
+    // Adapters accept object arguments and stringify them later.
+    const rawArguments = toolCall.function.arguments
+    if (typeof rawArguments !== 'string') continue
+    const cleanArgs = sanitizeJsonArguments(rawArguments)
     if (cleanArgs !== toolCall.function.arguments) {
       if (!nextToolCalls) nextToolCalls = toolCalls.slice()
       nextToolCalls[i] = {
