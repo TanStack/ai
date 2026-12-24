@@ -168,7 +168,8 @@ export function useChat<
 
   // Not `immediate`: `setup` also runs in a server render, which never mounts
   // and never runs the cleanup below, so the subscription would stay open. The
-  // mount subscribes instead. Outside a component there is no mount to wait for.
+  // mount subscribes instead. Outside a component, or once it has mounted, there
+  // is no mount to wait for.
   let subscribed = false
   const syncLive = (live: boolean | undefined) => {
     if (live) {
@@ -180,9 +181,13 @@ export function useChat<
     }
   }
   watch(() => options.live, syncLive)
-  if (!getCurrentInstance()) syncLive(options.live)
+  const instance = getCurrentInstance()
+  if (!instance || instance.isMounted) syncLive(options.live)
 
+  let disposed = false
   onMounted(() => {
+    // The scope can stop before the component mounts.
+    if (disposed) return
     syncLive(options.live)
     // START TAILING HERE, not in the constructor. A client is idle until a view
     // attaches it, so a client that gets built and thrown away never opens a
@@ -195,6 +200,7 @@ export function useChat<
   // Cleanup on unmount: detach and dispose without calling `stop()` so durable
   // runs and pending interrupts survive navigation.
   onScopeDispose(() => {
+    disposed = true
     client.detach()
     if (subscribed) {
       client.unsubscribe()

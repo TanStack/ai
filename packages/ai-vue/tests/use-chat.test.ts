@@ -1,6 +1,6 @@
 import { ChatClient } from '@tanstack/ai-client'
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, effectScope, reactive } from 'vue'
+import { defineComponent, effectScope, onMounted, reactive } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createInterruptResumeSnapshot,
@@ -11,6 +11,7 @@ import {
   renderUseChat,
 } from './test-utils'
 import { useChat } from '../src/use-chat'
+import type { Ref } from 'vue'
 import type { UIMessage } from '../src/types'
 import type { ModelMessage } from '@tanstack/ai'
 
@@ -171,6 +172,53 @@ describe('useChat', () => {
 
       expect(chat?.isSubscribed.value).toBe(true)
       scope.stop()
+    })
+
+    it('subscribes at once when it is created after the component mounted', async () => {
+      const scope = effectScope()
+      let chat: { isSubscribed: Readonly<Ref<boolean>> } | undefined
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            onMounted(() => {
+              chat = scope.run(() =>
+                useChat({
+                  threadId: 'thread-1',
+                  connection: createMockConnectionAdapter(),
+                  live: true,
+                }),
+              )
+            })
+            return () => null
+          },
+        }),
+      )
+      await flushPromises()
+
+      expect(chat?.isSubscribed.value).toBe(true)
+      scope.stop()
+      wrapper.unmount()
+    })
+
+    it('does not subscribe on mount when its scope already stopped', async () => {
+      const { connection } = createPushableSubscribeConnection()
+      const subscribe = vi.spyOn(connection, 'subscribe')
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            const scope = effectScope()
+            scope.run(() =>
+              useChat({ threadId: 'thread-1', connection, live: true }),
+            )
+            scope.stop()
+            return () => null
+          },
+        }),
+      )
+      await flushPromises()
+
+      expect(subscribe).not.toHaveBeenCalled()
+      wrapper.unmount()
     })
 
     it('should initialize with provided messages', () => {
