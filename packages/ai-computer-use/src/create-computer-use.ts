@@ -1296,7 +1296,9 @@ export function openComputer(
               throw new Error('Menu unavailable.')
             const seen = thread.lastFrame
             const now =
-              guardScreenshots && seen && (await driver.screenshot({ signal }))
+              guardScreenshots && seen
+                ? await driver.screenshot({ signal })
+                : undefined
             if (guardScreenshots && (!seen || !now || !sameFrame(seen, now))) {
               const avoid =
                 seen && now && (await changedAreas(seen, now, driver))
