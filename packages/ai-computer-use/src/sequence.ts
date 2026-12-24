@@ -133,6 +133,13 @@ export function sequencePlan({
         const field = after.find((c) => c.id === step.id)
         if (!field) return false
         fields.set(step.id, { ...field })
+      } else {
+        // A verified press or insert may close the form or rewrite a field.
+        for (const id of [...fields.keys()]) {
+          const current = after.find((c) => c.id === id)
+          if (current) fields.set(id, { ...current })
+          else fields.delete(id)
+        }
       }
       index++
       await onStep?.(next)

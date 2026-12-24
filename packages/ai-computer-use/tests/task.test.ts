@@ -2,6 +2,7 @@ import { chat, toolDefinition } from '@tanstack/ai'
 import { fakeText } from '@tanstack/ai/testing'
 import { expect, it, vi } from 'vitest'
 import { createComputerUse } from '../src/index'
+import { executePrediction } from '../src/predictive'
 import { createDriver } from './driver'
 import type { ComputerControl, ControlSession } from '../src/index'
 
@@ -342,6 +343,39 @@ it('keeps the planner permission boundary when the local driver also has a brows
   expect(permissions).toHaveBeenCalledOnce()
   expect(create).not.toHaveBeenCalled()
   await computerUse.close()
+})
+
+it('opens predicted controls with the driver as this', async () => {
+  const { driver } = createDriver()
+  const seen = vi.fn(async () => undefined)
+  driver.controls = { observe: seen, perform: async () => true, close() {} }
+  driver.openControls = function () {
+    return this.controls!
+  }
+  await executePrediction(driver, 'Look', {
+    strategy: 'predictive',
+    planner: fakeText(),
+  })
+  expect(seen).toHaveBeenCalledOnce()
+})
+
+it('calls menu approval with the driver as this', async () => {
+  const { driver, session } = desktop()
+  const selectMenu = vi.fn(async () => true)
+  driver.openControls = function () {
+    if (this.environment !== 'mac') throw new Error('lost driver')
+    return { ...session, selectMenu }
+  }
+  driver.allowMenu = function (path) {
+    return this.environment === 'mac' && path.join('/') === 'File/Export'
+  }
+  const computer = createComputerUse({ driver, screenshotDelay: 0 })
+  const tool = computer.tools.find((t) => t.name === 'select_menu')
+  if (tool?.name !== 'select_menu' || !tool.execute)
+    throw Error('Missing menu tool')
+  await tool.execute({ path: ['File', 'Export'] })
+  expect(selectMenu).toHaveBeenCalledOnce()
+  await computer.close()
 })
 
 it('runs a permitted menu path against the observed window and refuses other paths', async () => {

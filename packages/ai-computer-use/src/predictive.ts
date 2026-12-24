@@ -150,7 +150,7 @@ export async function executePrediction(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted()
-  const open = driver.openControls
+  const open = driver.openControls?.bind(driver)
   const first = open ? open() : driver.controls
   if (!first) return
   let session = first

@@ -1997,6 +1997,26 @@ describe('runPlan', () => {
     )
   })
 
+  it('keeps a shown id when another control has that digit as its name', async () => {
+    const { runPlan, observe, perform } = controls()
+    observe.mockResolvedValue([
+      button,
+      { ...button, id: 2 },
+      { ...button, id: 8, name: '1' },
+    ])
+    expect(
+      await runPlan({
+        ...options,
+        plan: predicted('["press",1]\n{"type":"done"}'),
+      }),
+    ).toEqual({ status: 'verified', completed: 1 })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(
+      { type: 'press', id: 1 },
+      undefined,
+      expect.any(Array),
+    )
+  })
+
   it('resolves a numeric label locally and checks the effect before the next step', async () => {
     const { runPlan, observe, perform } = controls()
     const digit = { ...button, id: 8, name: '1' }
@@ -2377,13 +2397,58 @@ it('refuses a menu selection when a changed area is on screen', async () => {
   screen = framePng([[50, 50]])
   await expect(
     menu.execute({ path: ['File', 'Export'] }, call),
-  ).rejects.toThrow('Screen changed before menu selection.')
+  ).resolves.toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
   expect(selectMenu).not.toHaveBeenCalled()
   const next = { ...call, toolCallId: 'menu_2', threadId: 'plain' }
   screen = framePng()
   await screenTool.execute({ action: 'screenshot' }, next)
   screen = withByteChange(framePng())
   await menu.execute({ path: ['File', 'Export'] }, next)
+  expect(selectMenu).toHaveBeenCalledOnce()
+  await computer.close()
+})
+
+it('lets a clock in a volatile region pass a menu selection', async () => {
+  let screen = framePng()
+  const { driver } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  driver.volatileRegions = [{ x: 0, y: 0, width: 100, height: 10 }]
+  const selectMenu = vi.fn(async () => true)
+  driver.openControls = () => ({
+    observe: async () => [],
+    perform: async () => true,
+    close() {},
+    selectMenu,
+  })
+  driver.allowMenu = () => true
+  const computer = createComputerUse({
+    driver,
+    screenshotDelay: 0,
+    guardScreenshots: true,
+  })
+  const screenTool = computer.tools[0]
+  const menu = computer.tools.find((tool) => tool.name === 'select_menu')
+  if (screenTool?.name !== 'computer' || !screenTool.execute || !menu?.execute)
+    throw new Error('Missing menu tool.')
+  const call = { toolCallId: 'menu', threadId: THREAD, emitCustomEvent() {} }
+  await screenTool.execute({ action: 'screenshot' }, call)
+  screen = framePng([[50, 5]])
+  await menu.execute({ path: ['File', 'Export'] }, call)
+  expect(selectMenu).toHaveBeenCalledOnce()
+  screen = framePng([[50, 50]])
+  await expect(
+    menu.execute(
+      { path: ['File', 'Export'] },
+      { ...call, toolCallId: 'menu_2' },
+    ),
+  ).resolves.toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
   expect(selectMenu).toHaveBeenCalledOnce()
   await computer.close()
 })

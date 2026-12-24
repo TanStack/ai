@@ -83,6 +83,40 @@ describe('approved steps', () => {
     })
   })
 
+  it('accepts a verified save that closes the form and an insert that rewrites a field', async () => {
+    const { runPlan, perform, controls, title, save, wrap } = form()
+    const verify = vi.fn(() => true)
+    perform.mockImplementation(async (action) => {
+      if (action.type === 'fill') controls[0] = { ...title, value: action.text }
+      if (action.type === 'insert')
+        controls[0] = {
+          ...title,
+          value: (controls[0]?.value ?? '') + action.text,
+        }
+      if (action.type === 'press') controls.splice(0, controls.length)
+      return true
+    })
+    expect(
+      await runPlan({
+        steps: [
+          fill,
+          { type: 'insert', name: 'Title', text: '!', verify: () => true },
+        ],
+        verify,
+      }),
+    ).toEqual({ status: 'verified', completed: 2 })
+    expect(controls[0]?.value).toBe('Draft!')
+    expect(verify).toHaveBeenCalledOnce()
+    verify.mockClear()
+    controls.splice(0, controls.length, { ...title, value: '' }, save, wrap)
+    expect(await runPlan({ steps: [fill, press], verify })).toEqual({
+      status: 'verified',
+      completed: 2,
+    })
+    expect(controls).toEqual([])
+    expect(verify).toHaveBeenCalledOnce()
+  })
+
   it('rechecks the filled value before a later press', async () => {
     const { runPlan, perform, controls, title } = form()
     const result = await runPlan({

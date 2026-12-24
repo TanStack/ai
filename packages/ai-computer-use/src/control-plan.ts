@@ -242,10 +242,11 @@ function parseRow(
       let key: { name: string } | { id: number }
       if (typeof target === 'string') key = { name: target }
       else if (typeof target === 'number') {
+        // A shown id wins. A digit label is only a name when that id is hidden.
         const name = String(target)
-        if (choices.some((c) => c.id === undefined && c.name === name))
+        if (shownId(target)) key = { id: target }
+        else if (choices.some((c) => c.id === undefined && c.name === name))
           key = { name }
-        else if (shownId(target)) key = { id: target }
         else return null
       } else return null
       steps.push(
