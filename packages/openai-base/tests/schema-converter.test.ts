@@ -452,6 +452,11 @@ describe('makeStructuredOutputCompatible', () => {
         default: { type: 'string', format: 'uri' },
       },
       required: ['text', 'default'],
+      // Draft-04 dependencies: the key is a property name, the value a schema.
+      dependencies: {
+        default: { type: 'string', format: 'uri' },
+        other: { type: 'string', format: 'uri' },
+      },
     }
 
     const result = stripUnsupportedFormats(schema)
@@ -465,6 +470,8 @@ describe('makeStructuredOutputCompatible', () => {
       'plain',
     ])
     expect(result.properties.default).toEqual({ type: 'string' })
+    expect(result.dependencies.default).toEqual({ type: 'string' })
+    expect(result.dependencies.other).toEqual({ type: 'string' })
     expect(schema.properties.text.default).toEqual({ format: 'markdown' })
     expect(schema.properties.text.format).toBe('uri')
   })

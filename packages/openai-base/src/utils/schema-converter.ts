@@ -29,6 +29,8 @@ const SCHEMA_MAP_KEYWORDS = new Set([
   'properties',
   'patternProperties',
   'dependentSchemas',
+  // Draft-04/07: a property name maps to a schema (or a list of names).
+  'dependencies',
   '$defs',
   'definitions',
 ])
