@@ -169,6 +169,8 @@ export async function transcriptionSession<
       },
     })
     .catch((error: unknown) => {
+      // The caller's abort reason can be any Error, so check the signal.
+      if (abortSignal?.aborted) throw error
       logger.errors('transcriptionSession connect failed', {
         error,
         provider: adapter.name,
