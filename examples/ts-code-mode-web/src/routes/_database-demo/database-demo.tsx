@@ -1188,8 +1188,7 @@ function DatabaseDemoPage() {
 
           {error && (
             <p role="alert" className="p-3 text-sm text-red-300">
-              Request failed. Check the selected provider and its API key in the
-              server environment.
+              {error.message}
             </p>
           )}
           <ChatInput

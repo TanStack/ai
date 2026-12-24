@@ -41,13 +41,26 @@ function createGlobals(
           signal.throwIfAborted()
           call.signal.throwIfAborted()
           if (remaining-- <= 0) throw new Error('Tool call limit exceeded')
+          let args: unknown
           try {
-            const result = await binding.execute(input)
+            args = JSON.parse(JSON.stringify(input ?? {}))
+          } catch {
+            throw new Error('Tool arguments must be JSON')
+          }
+          try {
+            const result = await binding.execute(args)
             // Host.fn can return callable capabilities. Only expose JSON data.
             return result === undefined
               ? undefined
               : JSON.parse(JSON.stringify(result))
-          } catch {
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              (error.message.startsWith('Input validation failed') ||
+                error.message.startsWith('Output validation failed'))
+            ) {
+              throw error
+            }
             throw new Error('Tool execution failed')
           }
         },

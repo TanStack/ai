@@ -84,7 +84,10 @@ export async function createIsolateDriver(
       }
       const { createPsychoScriptIsolateDriver } =
         await import('@tanstack/ai-isolate-psychoscript')
-      driver = createPsychoScriptIsolateDriver({ allowUnboundedMemory: true })
+      driver = createPsychoScriptIsolateDriver({
+        allowUnboundedMemory: true,
+        timeout: 60_000,
+      })
       resolved = 'psychoscript'
       break
     }

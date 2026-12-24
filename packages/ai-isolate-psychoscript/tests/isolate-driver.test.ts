@@ -60,6 +60,62 @@ it('passes data without granting functions and hides host failures', async () =>
   expect(result.value).toBe('Tool execution failed')
 })
 
+it('sends JSON arguments and keeps validation errors', async () => {
+  const seen: Array<unknown> = []
+  const ctx = await driver.createContext({
+    bindings: bindings(async (input) => {
+      seen.push(input)
+      if (input && typeof input === 'object' && 'invalid' in input) {
+        throw new Error('Input validation failed for tool lookup: missing n')
+      }
+      if (input && typeof input === 'object' && 'badOutput' in input) {
+        throw new Error('Output validation failed for tool lookup: bad')
+      }
+      return input
+    }),
+  })
+  expect(await ctx.execute('return await lookup()')).toMatchObject({
+    value: {},
+  })
+  expect(seen[0]).toEqual({})
+  expect(
+    await ctx.execute('return await lookup(new Map([["a", 1]]))'),
+  ).toMatchObject({ value: {} })
+  expect(seen[1]).toEqual({})
+  expect(seen[1]).not.toBeInstanceOf(Map)
+  expect(
+    await ctx.execute(
+      'try { await lookup({ invalid: true }) } catch (e) { return e.message }',
+    ),
+  ).toMatchObject({
+    value: 'Input validation failed for tool lookup: missing n',
+  })
+  expect(
+    await ctx.execute(
+      'try { await lookup({ badOutput: true }) } catch (e) { return e.message }',
+    ),
+  ).toMatchObject({
+    value: 'Output validation failed for tool lookup: bad',
+  })
+})
+
+it('caps the run at the driver timeout when the caller asks for longer', async () => {
+  const started = Date.now()
+  const ctx = await createPsychoScriptIsolateDriver({
+    allowUnboundedMemory: true,
+    timeout: 100,
+  }).createContext({ bindings: {}, timeout: 60_000 })
+  expect(await ctx.execute('while(true){}')).toMatchObject({
+    success: false,
+    error: { name: 'TimeoutError' },
+  })
+  expect(Date.now() - started).toBeLessThan(5_000)
+  expect(await ctx.execute('return 1')).toMatchObject({
+    success: true,
+    value: 1,
+  })
+})
+
 it('limits concurrent calls before dispatch and resets the budget each run', async () => {
   const execute = vi.fn(async () => 42)
   const ctx = await createPsychoScriptIsolateDriver({
