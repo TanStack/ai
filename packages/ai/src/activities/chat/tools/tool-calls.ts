@@ -14,9 +14,9 @@ import type { AdapterYieldChunk } from '../../../utilities/adapter-yield-chunk'
 import {
   StandardSchemaValidationError,
   isStandardSchema,
-  parseWithStandardSchema,
   validateWithStandardSchema,
 } from './schema-converter'
+import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { ToolApprovalResolution } from '../../../interrupts'
 import type {
   AnyTool,
@@ -65,6 +65,15 @@ async function errorResultMetadata(
   } catch {
     return undefined
   }
+}
+
+/** Check a tool result against its schema. An async validator is awaited. */
+async function parseToolOutput(schema: StandardSchemaV1, output: unknown) {
+  const validation = await schema['~standard'].validate(output)
+  if (validation.issues) {
+    throw new StandardSchemaValidationError(validation.issues)
+  }
+  return validation.value
 }
 
 /** Marks the synthetic tool that runs a subagent. */
@@ -475,7 +484,7 @@ export class ToolCallManager<
           // silently passing — the schema itself decides whether they're valid.
           if (tool.outputSchema && isStandardSchema(tool.outputSchema)) {
             try {
-              result = parseWithStandardSchema(tool.outputSchema, result)
+              result = await parseToolOutput(tool.outputSchema, result)
             } catch (validationError: unknown) {
               const message =
                 validationError instanceof Error
@@ -946,7 +955,7 @@ export async function* executeServerTool<TContext = unknown>(
     // Validate output against outputSchema if provided. Validates
     // `undefined`/`null` too — the schema decides whether they're valid.
     if (tool.outputSchema && isStandardSchema(tool.outputSchema)) {
-      result = parseWithStandardSchema(tool.outputSchema, result)
+      result = await parseToolOutput(tool.outputSchema, result)
     }
     // A failed check makes the call an error result with no metadata.
     metadataChecked = true
