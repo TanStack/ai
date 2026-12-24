@@ -141,10 +141,15 @@ export function cosine(a?: Array<number>, b?: Array<number>): number {
   return dot / (Math.sqrt(aMag) * Math.sqrt(bMag))
 }
 
+/** The words of a text, in any script that puts a separator between words. */
+function words(text: string): Set<string> {
+  return new Set(text.toLowerCase().match(/[\p{L}\p{M}\p{N}_]+/gu))
+}
+
 export function lexicalOverlap(query: string, text: string): number {
-  const queryTokens = new Set(query.toLowerCase().split(/\W+/).filter(Boolean))
+  const queryTokens = words(query)
   if (queryTokens.size === 0) return 0
-  const textTokens = new Set(text.toLowerCase().split(/\W+/).filter(Boolean))
+  const textTokens = words(text)
   let overlap = 0
   for (const token of queryTokens) {
     if (textTokens.has(token)) overlap++
