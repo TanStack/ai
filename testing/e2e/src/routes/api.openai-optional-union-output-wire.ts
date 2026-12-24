@@ -9,6 +9,12 @@ const answerSchema = z.object({
   title: z.string(),
   value: z.union([z.string(), z.number()]).optional(),
   confirmed: z.literal('yes').optional(),
+  shape: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('circle'), radius: z.number().optional() }),
+      z.object({ kind: z.literal('square'), side: z.number() }),
+    ])
+    .optional(),
 })
 
 // Strict decoding answers an omitted optional field with null.
@@ -16,6 +22,7 @@ const ANSWER = JSON.stringify({
   title: 'Ship it',
   value: null,
   confirmed: null,
+  shape: { kind: 'circle', radius: null },
 })
 
 function makeResponse(model: string) {

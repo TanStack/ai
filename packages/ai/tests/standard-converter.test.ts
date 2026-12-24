@@ -1,7 +1,9 @@
-﻿import { type } from 'arktype'
+﻿import { undoNullWidening } from '@tanstack/ai-utils'
+import { type } from 'arktype'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
+  convertSchemaForStructuredOutput,
   convertSchemaToJsonSchema,
   isStandardJSONSchema,
   isStandardSchema,
@@ -249,6 +251,215 @@ describe('convertSchemaToJsonSchema', () => {
       type: ['string', 'null'],
       enum: ['yes', null],
     })
+  })
+
+  describe('an optional union the adapter rebuilds per variant', () => {
+    const circle = z.object({
+      kind: z.literal('circle'),
+      radius: z.number().optional(),
+    })
+    const square = z.object({ kind: z.literal('square'), side: z.number() })
+    const closed = z.union([
+      z.strictObject({ kind: z.literal('circle') }),
+      z.strictObject({ kind: z.literal('square') }),
+    ])
+
+    // A null branch would hide the discriminator from the adapter. It adds the
+    // null itself to a field that is not required.
+    it.each([
+      ['z.discriminatedUnion', z.discriminatedUnion('kind', [circle, square])],
+      ['z.union', z.union([circle, square])],
+    ])('is sent untouched and not required: %s', (_, shape) => {
+      const { jsonSchema, nullWideningMap } = convertSchemaForStructuredOutput(
+        z.object({ id: z.string(), shape: shape.optional() }),
+      )
+
+      expect(jsonSchema?.required).toEqual(['id'])
+      expect(jsonSchema?.properties?.['shape']).toEqual(
+        convertSchemaToJsonSchema(shape),
+      )
+      expect(nullWideningMap).toEqual({
+        properties: { shape: { widened: true } },
+      })
+    })
+
+    it('gets a null branch when its variants are strict already', () => {
+      const result = convertSchemaToJsonSchema(
+        z.object({ shape: closed.optional() }),
+        { forStructuredOutput: true },
+      )
+
+      expect(result?.required).toEqual(['shape'])
+      expect(result?.properties?.['shape']?.anyOf).toHaveLength(3)
+      expect(result?.properties?.['shape']?.anyOf?.[2]).toEqual({
+        type: 'null',
+      })
+    })
+  })
+
+  describe('the nulls inside a definition', () => {
+    const person: JSONSchema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        contact: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+        next: { $ref: '#/$defs/Person' },
+      },
+      required: ['name'],
+    }
+    const convert = (field: JSONSchema) =>
+      convertSchemaForStructuredOutput({
+        type: 'object',
+        properties: { field },
+        required: ['field'],
+        $defs: { Person: person },
+      })
+    const ref: JSONSchema = { $ref: '#/$defs/Person' }
+    const nullable: JSONSchema = { anyOf: [ref, { type: 'null' }] }
+    const sent = {
+      name: 'a',
+      contact: null,
+      next: { name: 'b', contact: null, next: null },
+    }
+    const expected = { name: 'a', next: { name: 'b' } }
+
+    it.each<[string, JSONSchema, unknown, unknown]>([
+      ['a $ref', ref, sent, expected],
+      ['a nullable $ref', nullable, sent, expected],
+      [
+        'an array of nullable $refs',
+        { type: 'array', items: nullable },
+        [sent, null],
+        [expected, null],
+      ],
+    ])('are dropped through %s', (_, field, value, result) => {
+      const { nullWideningMap } = convert(field)
+      expect(undoNullWidening({ field: value }, nullWideningMap)).toEqual({
+        field: result,
+      })
+    })
+
+    it('are dropped at every level of a recursive root', () => {
+      const { nullWideningMap } = convertSchemaForStructuredOutput({
+        ...person,
+        properties: { ...person.properties, next: { $ref: '#' } },
+      })
+      expect(undoNullWidening(sent, nullWideningMap)).toEqual(expected)
+    })
+
+    // The undo can't tell which shape a value took, so a null would stay.
+    it.each<[string, JSONSchema]>([
+      ['a union', { anyOf: [ref, { type: 'object' }] }],
+      ['a record', { type: 'object', additionalProperties: ref }],
+      ['an escaped name', { $ref: '#/$defs/Per~1son' }],
+    ])('are not offered to a union reached through %s', (_, field) => {
+      const { jsonSchema } = convert(field)
+      const converted = jsonSchema?.$defs?.['Person']
+      expect(converted?.properties?.['contact']).toEqual(
+        person.properties?.['contact'],
+      )
+      expect(converted?.required).toEqual(['name', 'contact', 'next'])
+    })
+  })
+
+  it('does not change the schema it converts', () => {
+    const schema: JSONSchema = {
+      type: 'object',
+      properties: {
+        box: { type: 'object', properties: { size: { type: 'number' } } },
+        ref: { $ref: '#/$defs/Box' },
+      },
+      $defs: {
+        Box: { type: 'object', properties: { size: { type: 'number' } } },
+      },
+    }
+    const before = structuredClone(schema)
+    convertSchemaToJsonSchema(schema, { forStructuredOutput: true })
+    expect(schema).toEqual(before)
+  })
+
+  it('checks unions that point to each other in a short time', () => {
+    const names = Array.from({ length: 30 }, (_, index) => `U${index}`)
+    const all = { anyOf: names.map((name) => ({ $ref: `#/$defs/${name}` })) }
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { value: { $ref: '#/$defs/U0' } },
+        $defs: Object.fromEntries(names.map((name) => [name, all])),
+      },
+      { forStructuredOutput: true },
+    )
+    expect(result?.properties?.['value']?.anyOf).toHaveLength(2)
+  })
+
+  it.each<[string, JSONSchema, JSONSchema]>([
+    [
+      'type, enum and anyOf together',
+      { type: 'string', enum: ['a', 'b'], anyOf: [{ enum: ['a'] }] },
+      {
+        type: ['string', 'null'],
+        enum: ['a', 'b', null],
+        anyOf: [{ enum: ['a'] }, { type: 'null' }],
+      },
+    ],
+    [
+      'enum and anyOf without a type',
+      { enum: ['a', 'b'], anyOf: [{ type: 'string' }] },
+      {
+        enum: ['a', 'b', null],
+        anyOf: [{ type: 'string' }, { type: 'null' }],
+      },
+    ],
+    [
+      'const next to a wider enum',
+      { const: 'a', enum: ['a', 'b'] },
+      { enum: ['a', null] },
+    ],
+    [
+      'allOf (a zod intersection)',
+      { allOf: [{ type: 'object' }, { required: ['a'], type: 'object' }] },
+      {
+        anyOf: [
+          { allOf: [{ type: 'object' }, { required: ['a'], type: 'object' }] },
+          { type: 'null' },
+        ],
+      },
+    ],
+    [
+      'not (z.never())',
+      { not: {} },
+      { anyOf: [{ not: {} }, { type: 'null' }] },
+    ],
+    [
+      'a definition that excludes null with not',
+      { $ref: '#/$defs/NotNull' },
+      { anyOf: [{ $ref: '#/$defs/NotNull' }, { type: 'null' }] },
+    ],
+    [
+      'a definition where null matches two oneOf branches',
+      { $ref: '#/$defs/TwoNulls' },
+      { anyOf: [{ $ref: '#/$defs/TwoNulls' }, { type: 'null' }] },
+    ],
+    [
+      'a definition that points back to itself',
+      { $ref: '#/$defs/Loop' },
+      { anyOf: [{ $ref: '#/$defs/Loop' }, { type: 'null' }] },
+    ],
+  ])('lets an optional field be null: %s', (_, field, expected) => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { field },
+        $defs: {
+          NotNull: { not: { type: 'null' } },
+          TwoNulls: { oneOf: [{ enum: ['a', null] }, { enum: ['b', null] }] },
+          Loop: { anyOf: [{ $ref: '#/$defs/Loop' }, { type: 'string' }] },
+        },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['field']).toEqual(expected)
   })
 
   it('should handle descriptions', () => {

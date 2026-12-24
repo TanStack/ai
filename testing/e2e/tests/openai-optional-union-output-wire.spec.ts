@@ -34,7 +34,12 @@ test.describe('openai — optional union output schema wire shape', () => {
     expect(result.requestBodies).toHaveLength(1)
     const format = result.requestBodies[0]!.text?.format
     expect(format?.strict).toBe(true)
-    expect(format?.schema?.required).toEqual(['title', 'value', 'confirmed'])
+    expect(format?.schema?.required).toEqual([
+      'title',
+      'value',
+      'confirmed',
+      'shape',
+    ])
     expect(format?.schema?.properties['value']).toEqual({
       anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }],
     })
@@ -42,7 +47,13 @@ test.describe('openai — optional union output schema wire shape', () => {
       type: ['string', 'null'],
       enum: ['yes', null],
     })
+    const shape = format?.schema?.properties['shape']
+    expect(shape?.['anyOf']).toHaveLength(3)
+    expect(shape?.['anyOf']).toContainEqual({ type: 'null' })
 
-    expect(result.result).toEqual({ title: 'Ship it' })
+    expect(result.result).toEqual({
+      title: 'Ship it',
+      shape: { kind: 'circle' },
+    })
   })
 })

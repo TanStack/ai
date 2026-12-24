@@ -99,11 +99,18 @@ function pruneMap(map: NullWideningMap): NullWideningMap | undefined {
   return Object.keys(map).length > 0 ? map : undefined
 }
 
-/** `$defs`/`definitions` entries, keyed by `$ref`: shared map + nullability. */
+/** `$defs`/`definitions` entries, keyed by `$ref`: shared map + source. */
 type DefinitionMaps = Record<
   string,
-  { map: NullWideningMap; nullable: boolean }
+  { map: NullWideningMap; source: JSONSchema }
 >
+
+interface ConversionScope {
+  /** Maps of the root's definitions, shared by every `$ref` to them. */
+  defs: DefinitionMaps
+  /** False where `undoNullWidening` can't reach every use of the schema. */
+  canUndoNulls: boolean
+}
 
 /**
  * zod 4 wraps a recursive reference as `allOf: [{ $ref }]`. Strict mode has
@@ -117,77 +124,165 @@ function unwrapAllOfRef(schema: JSONSchema): JSONSchema {
   return { ...rest, ...allOf[0] }
 }
 
-/** True when every keyword of `schema` that limits values lets null through. */
-function allowsNull(schema: JSONSchema, defs: DefinitionMaps): boolean {
-  const branchAllowsNull = (variant: JSONSchema) => allowsNull(variant, defs)
+/** The `$ref` of `schema`, also when `.nullable()` made it a union branch. */
+function referenceOf(schema: JSONSchema): string | undefined {
+  if (schema.$ref) return schema.$ref
+  const [branch, ...others] =
+    schema.anyOf?.filter(({ type }) => type !== 'null') ?? []
+  return branch && others.length === 0 ? unwrapAllOfRef(branch).$ref : undefined
+}
+
+/** A `$ref` that has a map in {@link DefinitionMaps}. */
+const TRACKED_REF = /^#(\/(\$defs|definitions)\/[^/~%]+)?$/
+
+/**
+ * True when a `$ref` sits where the null-widening map can't follow it, such as
+ * in a union of several shapes or a record. A definition that only points to
+ * another one counts too: its map can be read before it is filled.
+ */
+function hasUntrackedRef(node: JSONSchema): boolean {
+  const schema = unwrapAllOfRef(node)
+  const ref = referenceOf(schema)
+  if (ref) return !TRACKED_REF.test(ref)
+  const { properties, items, $defs, definitions, ...rest } = schema
+  const pooled = [$defs, definitions].flatMap((pool) =>
+    Object.values(pool ?? {}),
+  )
+  const children = [Object.values(properties ?? {}), items ?? [], pooled].flat()
   return (
-    (schema.type === undefined || [schema.type].flat().includes('null')) &&
-    (schema.enum === undefined || schema.enum.includes(null)) &&
-    (!('const' in schema) || schema.const === null) &&
-    (schema.anyOf === undefined || schema.anyOf.some(branchAllowsNull)) &&
-    (schema.oneOf === undefined || schema.oneOf.some(branchAllowsNull)) &&
-    (schema.allOf === undefined || schema.allOf.every(branchAllowsNull)) &&
-    (typeof schema.$ref !== 'string' || !!defs[schema.$ref]?.nullable)
+    JSON.stringify(rest).includes('"$ref":') ||
+    pooled.some((def) => referenceOf(unwrapAllOfRef(def)) !== undefined) ||
+    children.some((child) => child && hasUntrackedRef(child))
   )
 }
 
 /**
- * `schema` that also accepts null, or undefined when it already does or has
- * nothing to add null to. An enum or const lists null too.
+ * True when every keyword of `schema` that limits values lets null through.
+ * An unknown or circular `$ref` counts as not nullable. `knownRefs` holds the
+ * answer for each `$ref` already checked.
  */
-function withNullValue(
+function allowsNull(
   schema: JSONSchema,
   defs: DefinitionMaps,
-): JSONSchema | undefined {
-  if (allowsNull(schema, defs)) return undefined
-  const { const: constValue, ...rest } = schema
-  const values =
-    'const' in schema
-      ? { enum: [constValue, null] }
-      : Array.isArray(schema.enum)
-        ? { enum: [...schema.enum, null] }
-        : {}
-  if (schema.type) {
-    return {
-      ...rest,
-      ...values,
-      type: [...new Set([...[schema.type].flat(), 'null'])],
+  knownRefs: Map<string, boolean> = new Map(),
+): boolean {
+  const branchAllowsNull = (branch: JSONSchema) =>
+    allowsNull(branch, defs, knownRefs)
+  const refAllowsNull = (ref: string) => {
+    const definition = defs[ref]
+    if (definition && !knownRefs.has(ref)) {
+      knownRefs.set(ref, false)
+      knownRefs.set(ref, branchAllowsNull(definition.source))
     }
+    return knownRefs.get(ref) ?? false
   }
-  if (schema.anyOf) {
-    return { ...schema, anyOf: [...schema.anyOf, { type: 'null' }] }
-  }
-  return 'enum' in values ? { ...rest, ...values } : undefined
+  return (
+    (schema.type === undefined || [schema.type].flat().includes('null')) &&
+    (schema.enum === undefined || schema.enum.includes(null)) &&
+    (schema.const === undefined || schema.const === null) &&
+    (schema.anyOf === undefined || schema.anyOf.some(branchAllowsNull)) &&
+    (schema.oneOf === undefined ||
+      schema.oneOf.filter(branchAllowsNull).length === 1) &&
+    (schema.allOf === undefined || schema.allOf.every(branchAllowsNull)) &&
+    (schema.not === undefined || !branchAllowsNull(schema.not)) &&
+    (schema.$ref === undefined || refAllowsNull(schema.$ref))
+  )
 }
 
-/** Sets `nullable` on each definition, also through `$ref`s to later ones. */
-function markNullableDefinitions(
-  entries: Array<{ ref: string; def: JSONSchema }>,
+/** Adds null to each keyword of `schema` that lists what is allowed. */
+function addNullToKeywords(
+  schema: JSONSchema,
   defs: DefinitionMaps,
-): void {
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const { ref, def } of entries) {
-      const entry = defs[ref]
-      if (entry && !entry.nullable && allowsNull(def, defs)) {
-        entry.nullable = true
-        changed = true
-      }
-    }
+): JSONSchema {
+  const { const: constValue, ...result } = schema
+  if (constValue !== undefined) result.enum = [constValue]
+  if (result.enum) result.enum = [...new Set([...result.enum, null])]
+  if (result.type) {
+    result.type = [...new Set([...[result.type].flat(), 'null'])]
   }
+  if (result.anyOf && !allowsNull({ anyOf: result.anyOf }, defs)) {
+    result.anyOf = [...result.anyOf, { type: 'null' }]
+  }
+  return result
+}
+
+/**
+ * `schema` that also accepts null. When null in its own keywords is not
+ * enough (`$ref`, `allOf`, `not`), the whole schema becomes one `anyOf` branch.
+ */
+function withNullValue(schema: JSONSchema, defs: DefinitionMaps): JSONSchema {
+  const nullable = addNullToKeywords(schema, defs)
+  return allowsNull(nullable, defs)
+    ? nullable
+    : { anyOf: [schema, { type: 'null' }] }
+}
+
+/** Whether strict mode takes `node` as it is: closed objects, no `oneOf`. */
+function isStrict(node: unknown): boolean {
+  if (typeof node !== 'object' || node === null) return true
+  const { type, properties, required, additionalProperties, oneOf } =
+    node as JSONSchema
+  const isClosed =
+    ![type].flat().includes('object') ||
+    (additionalProperties === false &&
+      Object.keys(properties ?? {}).every((key) => required?.includes(key)))
+  return isClosed && oneOf === undefined && Object.values(node).every(isStrict)
+}
+
+/**
+ * A union this module does not make strict. The strict adapters rebuild it per
+ * variant, and add null to it when it is not in `required`. A null branch
+ * added here would hide its discriminator from them.
+ */
+function isLeftToAdapter(schema: JSONSchema): boolean {
+  return Boolean(schema.anyOf ?? schema.oneOf) && !isStrict(schema)
+}
+
+/** Whether a wider `type` is not enough to let null through. */
+function needsMoreThanType(schema: JSONSchema): boolean {
+  if (schema.$ref) return false
+  const limits = ['const', 'anyOf', 'oneOf', 'allOf', 'not']
+  return !schema.type || limits.some((keyword) => keyword in schema)
+}
+
+/**
+ * `target` with its own `widened` mark. It reads `target` live, because a
+ * definition's map may still be filling.
+ */
+function widenedMap(target: NullWideningMap | undefined): NullWideningMap {
+  if (!target) return { widened: true }
+  return {
+    widened: true,
+    get properties() {
+      return target.properties
+    },
+    get items() {
+      return target.items
+    },
+  }
+}
+
+/**
+ * The scope at the root. A `$ref` to the root (`#`) or into it makes the root a
+ * definition too, so it follows the same undo rule as `$defs`.
+ */
+function rootScope(schema: JSONSchema): ConversionScope {
+  const isDefinition = /"\$ref":"(?!#\/(\$defs|definitions)\/)/.test(
+    JSON.stringify(schema),
+  )
+  return { defs: {}, canUndoNulls: !isDefinition || !hasUntrackedRef(schema) }
 }
 
 function coerceArrayItems(
   items: JSONSchema | Array<JSONSchema>,
-  defs: DefinitionMaps,
+  scope: ConversionScope,
 ): {
   schema: JSONSchema | Array<JSONSchema>
   itemMap: NullWideningMap | Array<NullWideningMap> | undefined
 } {
   if (Array.isArray(items)) {
     const nested = items.map((item) =>
-      makeStructuredOutputCompatible(item, item.required || [], defs),
+      makeStructuredOutputCompatible(item, item.required || [], scope),
     )
     const itemMaps = nested.map((entry) => entry.nullWidening ?? {})
     return {
@@ -200,7 +295,7 @@ function coerceArrayItems(
   const nested = makeStructuredOutputCompatible(
     items,
     items.required || [],
-    defs,
+    scope,
   )
   return { schema: nested.schema, itemMap: nested.nullWidening }
 }
@@ -208,7 +303,8 @@ function coerceArrayItems(
 /**
  * Transform a JSON schema to be compatible with OpenAI's structured output requirements.
  * OpenAI requires:
- * - All properties must be in the `required` array
+ * - All properties must be in the `required` array (an optional union that the
+ *   adapter has to rewrite stays out of it, so the adapter adds the null)
  * - Optional fields should have null added to their type union
  * - additionalProperties must be false for objects
  *
@@ -218,16 +314,18 @@ function coerceArrayItems(
  *
  * @param schema - JSON schema to transform
  * @param originalRequired - Original required array (to know which fields were optional)
- * @param defs - Maps of the root's definitions, shared by every `$ref` to them
+ * @param scope - What the whole schema shares, see {@link ConversionScope}
  * @returns Transformed schema + the null-widening map for the round trip
  */
 function makeStructuredOutputCompatible(
   schema: JSONSchema,
   originalRequired: Array<string> = [],
-  defs: DefinitionMaps = {},
+  scope: ConversionScope = rootScope(schema),
 ): StructuredOutputConversion {
-  const result: JSONSchema = unwrapAllOfRef(schema)
+  const { defs, canUndoNulls } = scope
+  const result: JSONSchema = { ...unwrapAllOfRef(schema) }
   const map: NullWideningMap = {}
+  defs['#'] ??= { map, source: schema }
 
   // A `$ref` uses its definition's map object. The map can be cyclic for a
   // recursive schema; `undoNullWidening` walks the data, so it still ends.
@@ -240,21 +338,22 @@ function makeStructuredOutputCompatible(
   // ponytail: names that need JSON Pointer escaping (`~0`, `~1`) are not found.
   const entries = (['$defs', 'definitions'] as const).flatMap((pool) =>
     Object.entries(result[pool] ?? {}).map(([name, def]) => {
-      const properties: Record<string, NullWideningMap> = {}
-      const defMap = { properties }
-      const ref = `#/${pool}/${name}`
-      defs[ref] = { map: defMap, nullable: false }
-      return { ref, pool, name, def, defMap, properties }
+      const defMap: NullWideningMap = {}
+      defs[`#/${pool}/${name}`] = { map: defMap, source: def }
+      return { pool, name, def, defMap }
     }),
   )
-  markNullableDefinitions(entries, defs)
-  for (const { pool, name, def, defMap, properties } of entries) {
-    const nested = makeStructuredOutputCompatible(def, def.required || [], defs)
-    // Fill the shared map in place. A widened `$ref` holds a copy of it made
-    // before it was full, but that copy shares `properties`.
-    const { properties: filled, ...rest } = nested.nullWidening ?? {}
-    Object.assign(properties, filled)
-    Object.assign(defMap, rest)
+  const defScope = {
+    defs,
+    canUndoNulls: entries.length === 0 || !hasUntrackedRef(result),
+  }
+  for (const { pool, name, def, defMap } of entries) {
+    const nested = makeStructuredOutputCompatible(
+      def,
+      def.required || [],
+      defScope,
+    )
+    Object.assign(defMap, nested.nullWidening)
     result[pool] = { ...result[pool], [name]: nested.schema }
   }
 
@@ -263,6 +362,7 @@ function makeStructuredOutputCompatible(
     const properties: Record<string, JSONSchema> = { ...result.properties }
     const allPropertyNames = Object.keys(properties)
     const propertyMaps: Record<string, NullWideningMap> = {}
+    const leftOptional: Array<string> = []
 
     // Transform each property
     for (const propName of allPropertyNames) {
@@ -280,7 +380,7 @@ function makeStructuredOutputCompatible(
         const nested = makeStructuredOutputCompatible(
           prop,
           prop.required || [],
-          defs,
+          scope,
         )
         properties[propName] = wasOptional
           ? { ...nested.schema, type: ['object', 'null'] }
@@ -288,7 +388,7 @@ function makeStructuredOutputCompatible(
         widenedHere = wasOptional
         childMap = nested.nullWidening
       } else if (prop.type === 'array' && prop.items) {
-        const nestedItems = coerceArrayItems(prop.items, defs)
+        const nestedItems = coerceArrayItems(prop.items, scope)
         properties[propName] = {
           ...prop,
           items: nestedItems.schema,
@@ -298,26 +398,22 @@ function makeStructuredOutputCompatible(
         childMap = nestedItems.itemMap
           ? { items: nestedItems.itemMap }
           : undefined
-      } else if (typeof prop.$ref === 'string') {
-        // Give an optional `$ref` a null branch, so `next?: Node` can end.
-        // A definition that already allows null keeps its real nulls.
-        widenedHere = wasOptional && !defs[prop.$ref]?.nullable
-        if (widenedHere) {
-          properties[propName] = { anyOf: [prop, { type: 'null' }] }
-        }
-        childMap = defs[prop.$ref]?.map
-      } else if (wasOptional) {
-        // Give an optional field a null value, so the model can leave it out.
-        // A field that already allows null (`.nullish()`) keeps its real null.
-        const nullable = withNullValue(prop, defs)
-        if (nullable) {
-          properties[propName] = nullable
-          widenedHere = true
-        }
+      } else {
+        // Give an optional field a null value, so the model can leave it out
+        // (and `next?: Node` can end). A field that already allows null
+        // (`.nullish()`) keeps its real null.
+        widenedHere =
+          wasOptional &&
+          !allowsNull(prop, defs) &&
+          (canUndoNulls || !needsMoreThanType(prop))
+        if (widenedHere && isLeftToAdapter(prop)) leftOptional.push(propName)
+        else if (widenedHere) properties[propName] = withNullValue(prop, defs)
+        const ref = referenceOf(prop)
+        if (ref) childMap = defs[ref]?.map
       }
 
       if (widenedHere) {
-        propertyMaps[propName] = { ...childMap, widened: true }
+        propertyMaps[propName] = widenedMap(childMap)
       } else if (childMap) {
         // Keep the reference: a definition's map may still be filling.
         propertyMaps[propName] = childMap
@@ -326,7 +422,9 @@ function makeStructuredOutputCompatible(
 
     result.properties = properties
     // ALL properties must be required for OpenAI structured output
-    result.required = allPropertyNames
+    result.required = allPropertyNames.filter(
+      (name) => !leftOptional.includes(name),
+    )
     // additionalProperties must be false
     result.additionalProperties = false
     if (Object.keys(propertyMaps).length > 0) map.properties = propertyMaps
@@ -336,12 +434,16 @@ function makeStructuredOutputCompatible(
   // position. A homogeneous schema stays a single items map so
   // `undoNullWidening` applies it to every element.
   if (result.type === 'array' && result.items) {
-    const nestedItems = coerceArrayItems(result.items, defs)
+    const nestedItems = coerceArrayItems(result.items, scope)
     result.items = nestedItems.schema
     if (nestedItems.itemMap) map.items = nestedItems.itemMap
   }
 
-  return { schema: result, nullWidening: pruneMap(map) }
+  const ref = referenceOf(result)
+  return {
+    schema: result,
+    nullWidening: pruneMap(map) ?? (ref ? defs[ref]?.map : undefined),
+  }
 }
 
 /**
@@ -350,7 +452,8 @@ function makeStructuredOutputCompatible(
 export interface ConvertSchemaOptions {
   /**
    * When true, transforms the schema to be compatible with OpenAI's structured output requirements:
-   * - All properties are added to the `required` array
+   * - All properties are added to the `required` array, except an optional
+   *   union that the adapter has to rewrite per variant
    * - Optional fields get null added to their type union
    * - additionalProperties is set to false for all objects
    *
