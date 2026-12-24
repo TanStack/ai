@@ -419,9 +419,28 @@ export const RunDetachedCapability = createCapability<true>()('run-detached')
  */
 export const [getRunDetached, provideRunDetached] = RunDetachedCapability
 
+export interface InMemoryRunStoreOptions {
+  /** Optional cap on retained terminal runs (oldest terminal runs evicted first). */
+  maxRuns?: number
+}
+
 /** In-memory {@link RunStore}. Single process only. */
 export class InMemoryRunStore implements RunStore {
   private readonly runs = new Map<string, RunRecord>()
+  private readonly maxRuns: number | undefined
+
+  constructor(options: InMemoryRunStoreOptions = {}) {
+    this.maxRuns = options.maxRuns
+  }
+
+  private evictTerminalIfNeeded(): void {
+    if (this.maxRuns === undefined || this.runs.size <= this.maxRuns) return
+    for (const [id, run] of this.runs) {
+      if (this.runs.size <= this.maxRuns) break
+      if (!isTerminalRunStatus(run.status)) continue
+      this.runs.delete(id)
+    }
+  }
 
   createOrResume(
     input: Parameters<RunStore['createOrResume']>[0],
@@ -446,6 +465,7 @@ export class InMemoryRunStore implements RunStore {
       ...(input.principal !== undefined ? { principal: input.principal } : {}),
     }
     this.runs.set(record.runId, record)
+    this.evictTerminalIfNeeded()
     return Promise.resolve(record)
   }
 
@@ -454,7 +474,10 @@ export class InMemoryRunStore implements RunStore {
     patch: Parameters<RunStore['update']>[1],
   ): Promise<void> {
     const existing = this.runs.get(runId)
-    if (existing) this.runs.set(runId, { ...existing, ...patch })
+    if (existing) {
+      this.runs.set(runId, { ...existing, ...patch })
+      this.evictTerminalIfNeeded()
+    }
     return Promise.resolve()
   }
 
