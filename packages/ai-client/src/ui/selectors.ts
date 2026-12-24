@@ -132,9 +132,14 @@ function collectNestedToolParts(
   }
 }
 
+function detachSelected<T extends ChatUISelectedMessage<any>>(selected: T): T {
+  return { ...selected, parts: selected.parts.slice() }
+}
+
 function getMessageCacheEntry(message: UIMessage): MessageCacheEntry {
   const cached = messageCache.get(message)
-  if (cached) return cached
+  // A frozen snapshot cannot change under the cache. A mutable message can.
+  if (cached && Object.isFrozen(message)) return cached
 
   let callIds: Array<string> | undefined
   let results: Array<ToolResultPart> | undefined
@@ -180,7 +185,7 @@ function getMessageCacheEntry(message: UIMessage): MessageCacheEntry {
     simpleSelected,
     toolSelected: undefined,
   }
-  messageCache.set(message, entry)
+  if (Object.isFrozen(message)) messageCache.set(message, entry)
   return entry
 }
 
@@ -266,7 +271,7 @@ export function selectChatUI<
       }
     }
     if (!entry.hasDirectToolParts && entry.simpleSelected) {
-      selectedMessages[i] = entry.simpleSelected
+      selectedMessages[i] = detachSelected(entry.simpleSelected)
     } else {
       hasToolMessages = true
     }
@@ -311,14 +316,14 @@ export function selectChatUI<
       }
 
       if (allSame && prevSelected) {
-        selectedMessages[i] = prevSelected
+        selectedMessages[i] = detachSelected(prevSelected)
       } else {
         const selected: ChatUISelectedMessage<TActivities> = {
           message,
           parts: nextParts,
         }
         entry.toolSelected = selected
-        selectedMessages[i] = selected
+        selectedMessages[i] = detachSelected(selected)
       }
     }
   }

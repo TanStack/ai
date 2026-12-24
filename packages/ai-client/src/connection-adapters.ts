@@ -1460,10 +1460,12 @@ export function normalizeConnectionAdapter(
       activeBuffer = myBuffer
       activeWaiters = myWaiters
       activeWaitersHead = 0
-      flushIdleWaiters()
 
       return (async function* () {
+        // Ownership is this subscriber only once it is current. Flushing
+        // earlier looks idle while transferred chunks are still unread.
         activeSubscriber = myWaiters
+        flushIdleWaiters()
         const onAbort = () => {
           while (myWaiters.length > 0) {
             const waiter = myWaiters.pop()
@@ -3326,10 +3328,10 @@ export function stream(
       // Pass UIMessages with parts. Server-side chat() converts them to
       // ModelMessages. The server owns result metadata, so it is not sent.
       const cleanMessages = withoutAppMessageMetadata(messages)
-      const input =
-        streamFactory.length >= 4 || streamFactory.length === 0
-          ? buildRunAgentInputBody(cleanMessages, data, runContext, {})
-          : (undefined as never)
+      // Always pass the run input. `fn.length` is 0 for a rest parameter and
+      // drops later parameters that have defaults, so a factory that reads
+      // the fourth argument would otherwise see `undefined`.
+      const input = buildRunAgentInputBody(cleanMessages, data, runContext, {})
       const source = streamFactory(cleanMessages, data, abortSignal, input)
       yield* abortSignal ? abortableIterable(source, abortSignal) : source
     },
@@ -3412,6 +3414,10 @@ async function* abortableIterable<T>(
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     while (!signal.aborted) {
       const nextPromise = iterator.next()
+      // `next()` can reject after aborting the signal in the same turn. The
+      // abort exit below never attaches a handler, so observe the rejection
+      // here. The wait below still reports it when the signal is not aborted.
+      void nextPromise.catch(() => {})
       const result = await new Promise<IteratorResult<T>>((resolve, reject) => {
         if (signal.aborted) {
           onAbortResolve = null
@@ -3492,10 +3498,7 @@ export function rpcStream(
       }
       // Same messages as stream(): the server owns result metadata.
       const cleanMessages = withoutAppMessageMetadata(messages)
-      const input =
-        rpcCall.length >= 4 || rpcCall.length === 0
-          ? buildRunAgentInputBody(cleanMessages, data, runContext, {})
-          : (undefined as never)
+      const input = buildRunAgentInputBody(cleanMessages, data, runContext, {})
       const source = rpcCall(cleanMessages, data, abortSignal, input)
       yield* abortSignal ? abortableIterable(source, abortSignal) : source
     },

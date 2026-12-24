@@ -50,6 +50,43 @@ describe('selectChatUI', () => {
     expect(partTypeToKey('subagent')).toBe('subagent')
   })
 
+  it('returns a fresh parts array when the message is not frozen', () => {
+    const first = selectChatUI({
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [{ type: 'text', content: 'hi' }],
+        },
+      ],
+    })
+    first.messages[0]?.parts.pop()
+    const second = selectChatUI({
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [{ type: 'text', content: 'hi' }],
+        },
+      ],
+    })
+    expect(second.messages[0]?.parts).toHaveLength(1)
+  })
+
+  it('keeps a frozen message selection after the caller pops the returned parts', () => {
+    const message = {
+      id: 'm1',
+      role: 'assistant' as const,
+      parts: [{ type: 'text' as const, content: 'hi' }],
+    }
+    Object.freeze(message.parts)
+    Object.freeze(message)
+    const first = selectChatUI({ messages: [message] })
+    first.messages[0]?.parts.pop()
+    const second = selectChatUI({ messages: [message] })
+    expect(second.messages[0]?.parts).toHaveLength(1)
+  })
+
   it('exposes activity parts on activity messages', () => {
     const selected = selectChatUI({
       messages: [

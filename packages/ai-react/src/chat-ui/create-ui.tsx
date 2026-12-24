@@ -953,24 +953,26 @@ export function createChatUI<
     children?: (interrupts: ReadonlyArray<ChatUIInterrupt>) => ReactNode
   } = {}) {
     const currentInterrupts = useContext(InterruptsContext)
+    // Keep one component when inline tools filter the list, including the
+    // empty list. Switching to a fragment remounts the callback subtree.
+    if (inlineToolNames.length !== 0) {
+      return (
+        <InterruptsWithMessages
+          children={children}
+          currentInterrupts={currentInterrupts}
+        />
+      )
+    }
     if (currentInterrupts.length === 0) {
       return children ? <>{children(EMPTY_INTERRUPTS)}</> : null
     }
-    if (inlineToolNames.length === 0) {
-      if (children) return <>{children(currentInterrupts)}</>
-      return (
-        <>
-          {currentInterrupts.map((interrupt) => (
-            <Interrupt key={interrupt.id} interrupt={interrupt} />
-          ))}
-        </>
-      )
-    }
+    if (children) return <>{children(currentInterrupts)}</>
     return (
-      <InterruptsWithMessages
-        children={children}
-        currentInterrupts={currentInterrupts}
-      />
+      <>
+        {currentInterrupts.map((interrupt) => (
+          <Interrupt key={interrupt.id} interrupt={interrupt} />
+        ))}
+      </>
     )
   }
 

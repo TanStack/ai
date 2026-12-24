@@ -149,8 +149,9 @@ export function toolCacheMiddleware(
   } = options
 
   const allowedTools = toolNames ? new Set(toolNames) : undefined
-  const pendingKeys = new Map<string, string>()
-  const MAX_PENDING_KEYS = 1024
+  // Keyed by the tool-call object. Two concurrent runs can reuse a call id
+  // on one shared middleware instance; the object cannot.
+  const pendingKeys = new WeakMap<object, string>()
 
   return {
     name: 'tool-cache-middleware',
@@ -176,24 +177,15 @@ export function toolCacheMiddleware(
         await storage.deleteItem(key)
       }
 
-      if (
-        pendingKeys.size >= MAX_PENDING_KEYS &&
-        !pendingKeys.has(hookCtx.toolCallId)
-      ) {
-        const oldestKey = pendingKeys.keys().next().value
-        if (oldestKey !== undefined) {
-          pendingKeys.delete(oldestKey)
-        }
-      }
-      pendingKeys.set(hookCtx.toolCallId, key)
+      pendingKeys.set(hookCtx.toolCall, key)
 
       return undefined
     },
 
     onAfterToolCall: async (_ctx, info) => {
-      const cachedKey = pendingKeys.get(info.toolCallId)
+      const cachedKey = pendingKeys.get(info.toolCall)
       if (cachedKey !== undefined) {
-        pendingKeys.delete(info.toolCallId)
+        pendingKeys.delete(info.toolCall)
       }
       if (!info.ok) return
       if (allowedTools && !allowedTools.has(info.toolName)) return

@@ -2324,17 +2324,16 @@ class TextEngine<
     const { metadata, modelOptions, reasoning } = this.params
     const tools = this.tools
 
-    // Convert tool input schemas to JSON Schema before passing to adapter.
-    // Text adapters do not consume `tool.outputSchema`, so skip converting it.
+    // Convert tool schemas to JSON Schema before passing to adapter.
+    // Custom adapters read `outputSchema` on tools that also execute.
     const toolsWithJsonSchemas = tools.map((tool) => ({
       ...tool,
       inputSchema: tool.inputSchema
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
-      outputSchema:
-        tool.outputSchema && !tool.execute
-          ? convertSchemaToJsonSchema(tool.outputSchema)
-          : undefined,
+      outputSchema: tool.outputSchema
+        ? convertSchemaToJsonSchema(tool.outputSchema)
+        : undefined,
     }))
 
     this.middlewareCtx.phase = 'modelStream'

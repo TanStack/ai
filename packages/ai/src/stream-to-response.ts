@@ -896,6 +896,10 @@ export function durableStreamSource<TOffset extends string>(
         for (;;) {
           const next = firstPull ?? iterator.next()
           firstPull = null
+          // A flush below can outlive this pull. Attach a handler now so a
+          // rejection during that flush is not unhandled. `await next` still
+          // reports the error.
+          next.catch(() => {})
           if (batch.length > 0 && !(await waitNextOrBatchTimeout(next))) {
             try {
               yield* flush()

@@ -34,6 +34,32 @@ export function findMessageIndex(
 }
 
 /**
+ * Last row with `messageId`, preferring the row that already holds this tool
+ * call. A restored transcript can keep two assistants with the same id.
+ */
+function findToolMessageIndex(
+  messages: ReadonlyArray<UIMessage>,
+  messageId: string,
+  toolCallId: string,
+): number {
+  let fallback = -1
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i]
+    if (msg?.id !== messageId) continue
+    if (fallback === -1) fallback = i
+    for (const part of msg.parts) {
+      if (
+        (part.type === 'tool-call' && part.id === toolCallId) ||
+        (part.type === 'tool-result' && part.toolCallId === toolCallId)
+      ) {
+        return i
+      }
+    }
+  }
+  return fallback
+}
+
+/**
  * Update or add a text part to a message.
  *
  * If the last part is a text part, update it (continuing the same text segment).
@@ -173,7 +199,7 @@ export function updateToolResultPart(
   outcome?: ToolResultOutcome,
   metadata?: Record<string, unknown>,
 ): Array<UIMessage> {
-  const msgIndex = findMessageIndex(messages, messageId)
+  const msgIndex = findToolMessageIndex(messages, messageId, toolCallId)
   if (msgIndex === -1) return messages
   const msg = messages[msgIndex]
   if (!msg) return messages
@@ -254,7 +280,7 @@ export function updateToolCallApproval(
   toolCallId: string,
   approvalId: string,
 ): Array<UIMessage> {
-  const msgIndex = findMessageIndex(messages, messageId)
+  const msgIndex = findToolMessageIndex(messages, messageId, toolCallId)
   if (msgIndex === -1) return messages
   const msg = messages[msgIndex]
   if (!msg) return messages

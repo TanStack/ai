@@ -1839,12 +1839,10 @@ export class StreamProcessor {
   }
 
   private evictCompletedChild(subagentRunId: string): void {
+    // Drop the processor only. Finished and suspended children still accept
+    // a late tool result, and that result is routed through childToolCalls.
+    // childProcessor rebuilds from the card when the next event arrives.
     this.childProcessors.delete(subagentRunId)
-    for (const [toolCallId, ownerRunId] of this.childToolCalls) {
-      if (ownerRunId === subagentRunId) {
-        this.childToolCalls.delete(toolCallId)
-      }
-    }
   }
 
   private handleSubagentFinishedEvent(chunk: StreamChunk): void {
@@ -3581,8 +3579,13 @@ export class StreamProcessor {
   private handleActivitySnapshotEvent(
     chunk: Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
   ): void {
-    this.activityMessageIds.add(chunk.messageId)
-    this.messages = applyActivitySnapshotToUIMessages(this.messages, chunk)
+    const next = applyActivitySnapshotToUIMessages(this.messages, chunk)
+    // A snapshot that names an existing text message is ignored. Do not
+    // record that id, or later text for it is dropped as activity text.
+    if (next !== this.messages) {
+      this.activityMessageIds.add(chunk.messageId)
+    }
+    this.messages = next
     this.emitMessagesChange()
   }
 

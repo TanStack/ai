@@ -3618,7 +3618,6 @@ export class ChatClient<
       // Get UIMessages with parts (preserves approval state and client tool results).
       // Activity is frontend-only — never send it as model input.
       const messages = this.messagesForSend(this.processor.getMessages())
-      const clientTools = new Map(this.clientToolsRef.current)
       const runtimeContext = this.context
 
       // Call onResponse callback (only await when it returns a thenable)
@@ -3658,7 +3657,6 @@ export class ChatClient<
       this.currentStreamId = this.generateUniqueId('stream')
       this.devtoolsBridge.setCurrentStreamId(this.currentStreamId)
       this.currentMessageId = null
-      this.activeClientTools = clientTools
       this.activeContext = runtimeContext
 
       // Reset processor stream state for new response — prevents stale
@@ -3690,6 +3688,11 @@ export class ChatClient<
         byokHeaders = await prepareResolvedByokHeaders(this.byok, provider)
       }
 
+      // Snapshot after onResponse and BYOK. Both can await, and updateOptions
+      // can replace tools during that wait. The wire list and the execution
+      // map have to be the same set.
+      const clientTools = new Map(this.clientToolsRef.current)
+      this.activeClientTools = clientTools
       const runContext = {
         threadId: resumeThreadId ?? this.threadId,
         runId,
@@ -4019,6 +4022,10 @@ export class ChatClient<
     this.clientToolAbortController = new AbortController()
     this.discardPendingSends()
     this.lastResume = null
+    // RUN_STARTED writes a durable run pointer while lastResume is still
+    // null. reset() does not publish when the manager is already empty, so
+    // clear the pointer here or a reload rejoins the stopped run.
+    this.persistResumeSnapshot(null)
     this.rejoinRunId = null
     this.localApprovals = null
     this.pendingLocalApprovals = []

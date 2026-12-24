@@ -125,17 +125,22 @@ export interface WebSocketStreamInit<TOffset extends string = string> {
  */
 const PING_FRAME = '{"type":"ping"}'
 const WS_HIGH_WATER_MARK_BYTES = 256 * 1024
+/** One wait, then a full durable socket stops receiving the live tail. */
+const WS_DURABLE_BACKPRESSURE_WAIT_MS = 250
 const MAX_EARLY_ABORTS = 1024
 
 async function waitForSocketBackpressure(
   socket: WebSocketLike,
   signal: AbortSignal,
+  giveUpMs?: number,
 ): Promise<void> {
+  const deadline = giveUpMs === undefined ? undefined : Date.now() + giveUpMs
   while (
     !signal.aborted &&
     typeof socket.bufferedAmount === 'number' &&
     socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
   ) {
+    if (deadline !== undefined && Date.now() >= deadline) return
     await new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', onAbort)
@@ -302,15 +307,30 @@ export function toWebSocketStream<TOffset extends string = string>(
             logger,
           },
         )
+        // A stalled viewer must not pause the durable log. After one wait,
+        // later frames of this turn are not sent. The client resumes from
+        // the last id it received.
+        let dropLiveSends = false
         for await (const chunk of source) {
           if (
+            !dropLiveSends &&
             typeof socket.bufferedAmount === 'number' &&
             socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
           ) {
-            await waitForSocketBackpressure(socket, turnAbort.signal)
+            await waitForSocketBackpressure(
+              socket,
+              turnAbort.signal,
+              WS_DURABLE_BACKPRESSURE_WAIT_MS,
+            )
+            if (
+              typeof socket.bufferedAmount === 'number' &&
+              socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
+            ) {
+              dropLiveSends = true
+            }
           }
           if (turnAbort.signal.aborted || closed) break
-          socket.send(encodeWsFrame(chunk, getId(chunk)))
+          if (!dropLiveSends) socket.send(encodeWsFrame(chunk, getId(chunk)))
         }
       } else {
         for await (const chunk of init.onRun(ctx)) {
