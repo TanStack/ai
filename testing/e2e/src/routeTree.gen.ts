@@ -198,6 +198,7 @@ import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
 import { Route as ApiMistralIncompleteStreamRouteImport } from './routes/api.mistral-incomplete-stream'
+import { Route as ApiMistralReasoningStructuredOutputRouteImport } from './routes/api.mistral-reasoning-structured-output'
 import { Route as ApiMistralRequestErrorRouteImport } from './routes/api.mistral-request-error'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
 import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
@@ -1287,6 +1288,12 @@ const ApiMistralIncompleteStreamRoute =
     path: '/api/mistral-incomplete-stream',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMistralReasoningStructuredOutputRoute =
+  ApiMistralReasoningStructuredOutputRouteImport.update({
+    id: '/api/mistral-reasoning-structured-output',
+    path: '/api/mistral-reasoning-structured-output',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMistralRequestErrorRoute = ApiMistralRequestErrorRouteImport.update({
   id: '/api/mistral-request-error',
   path: '/api/mistral-request-error',
@@ -2016,6 +2023,7 @@ export interface FileRoutesByFullPath {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2306,6 +2314,7 @@ export interface FileRoutesByTo {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2597,6 +2606,7 @@ export interface FileRoutesById {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2889,6 +2899,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3179,6 +3190,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3469,6 +3481,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3760,6 +3773,7 @@ export interface RootRouteChildren {
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
   ApiMistralIncompleteStreamRoute: typeof ApiMistralIncompleteStreamRoute
+  ApiMistralReasoningStructuredOutputRoute: typeof ApiMistralReasoningStructuredOutputRoute
   ApiMistralRequestErrorRoute: typeof ApiMistralRequestErrorRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
   ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
@@ -5182,6 +5196,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMistralIncompleteStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mistral-reasoning-structured-output': {
+      id: '/api/mistral-reasoning-structured-output'
+      path: '/api/mistral-reasoning-structured-output'
+      fullPath: '/api/mistral-reasoning-structured-output'
+      preLoaderRoute: typeof ApiMistralReasoningStructuredOutputRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mistral-request-error': {
       id: '/api/mistral-request-error'
       path: '/api/mistral-request-error'
@@ -6135,6 +6156,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
   ApiMistralIncompleteStreamRoute: ApiMistralIncompleteStreamRoute,
+  ApiMistralReasoningStructuredOutputRoute:
+    ApiMistralReasoningStructuredOutputRoute,
   ApiMistralRequestErrorRoute: ApiMistralRequestErrorRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
   ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,
