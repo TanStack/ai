@@ -978,7 +978,13 @@ test.describe('Middleware Lifecycle', () => {
       data: {
         threadId: testId,
         runId: `${testId}-memory-words`,
-        messages: [{ id: 'user-1', role: 'user', content: 'Где мой паспорт?' }],
+        messages: [
+          {
+            id: 'user-1',
+            role: 'user',
+            content: '[memory-words] Где мой паспорт?',
+          },
+        ],
         tools: [],
         context: [],
         forwardedProps: { middlewareMode: 'memory-words', testId, aimockPort },
