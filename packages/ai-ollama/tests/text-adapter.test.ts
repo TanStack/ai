@@ -810,6 +810,14 @@ describe('OllamaTextAdapter.chatStream (image sources)', () => {
     expect(sentImages()).toEqual([PNG_BYTES])
   })
 
+  it('ignores a fragment on a data: URL', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: 'data:image/png;base64,YQ==#preview',
+    })
+    expect(sentImages()).toEqual([Uint8Array.from([0x61])])
+  })
+
   // ollama-js reads an image string from disk when it names an existing file.
   it('never hands the SDK a string that could be a file path', async () => {
     await streamWithImage({

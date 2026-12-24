@@ -115,7 +115,10 @@ function ollamaImageBytes(base64: string): Uint8Array {
  * does not fetch URLs, so only a base64 `data:` URL can be sent.
  */
 function ollamaImageFromUrl(url: string): Uint8Array {
-  const payload = /^data:[^,]*;base64,(.*)$/is.exec(url)?.[1]
+  // A URL fragment is not part of the data, so drop it before decoding.
+  const hash = url.indexOf('#')
+  const withoutFragment = hash === -1 ? url : url.slice(0, hash)
+  const payload = /^data:[^,]*;base64,(.*)$/is.exec(withoutFragment)?.[1]
   if (payload === undefined) {
     throw new Error(
       'ollama does not fetch image URLs; pass a data source with the base64 ' +
