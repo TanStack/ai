@@ -60,7 +60,14 @@ function VueLiveChatPage() {
   const app = useRef<App | null>(null)
   const [open, setOpen] = useState(0)
   const [ready, setReady] = useState(false)
-  useEffect(() => setReady(true), [])
+  const unmount = () => {
+    app.current?.unmount()
+    app.current = null
+  }
+  useEffect(() => {
+    setReady(true)
+    return unmount
+  }, [])
 
   return (
     <main>
@@ -69,6 +76,7 @@ function VueLiveChatPage() {
         data-testid="mount"
         disabled={!ready}
         onClick={() => {
+          if (app.current) return
           app.current = createLiveChat((change) =>
             setOpen((current) => current + change),
           )
@@ -81,7 +89,7 @@ function VueLiveChatPage() {
         type="button"
         data-testid="unmount"
         disabled={!ready}
-        onClick={() => app.current?.unmount()}
+        onClick={unmount}
       >
         Unmount
       </button>
