@@ -37,9 +37,7 @@ const post = (input: Array<unknown>) => ({
 it('reports a nested Responses error message', async () => {
   await withSocket(
     (peer) => {
-      peer.send(
-        JSON.stringify({ type: 'error', error: { message: 'nope' } }),
-      )
+      peer.send(JSON.stringify({ type: 'error', error: { message: 'nope' } }))
     },
     async (socket) => {
       const result = await socket.fetch(

@@ -236,7 +236,10 @@ describe('Gemini computer calls', () => {
     }
     for (const decision of ['blocked', 'block']) {
       expect(() =>
-        computerArgs('click', JSON.stringify({ safety_decision: { decision } })),
+        computerArgs(
+          'click',
+          JSON.stringify({ safety_decision: { decision } }),
+        ),
       ).toThrow('Gemini blocked this computer action')
     }
   })
