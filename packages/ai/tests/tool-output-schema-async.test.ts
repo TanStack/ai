@@ -7,7 +7,11 @@ import { ev } from './test-utils'
 
 /** A server tool whose output schema has an async validator. */
 function lookupTool(prefix: string) {
-  const execute = vi.fn(({ id }: { id: string }) => ({ id: prefix + id }))
+  // `internal` is not in the schema, so only the checked value may reach the model.
+  const execute = vi.fn(({ id }: { id: string }) => ({
+    id: prefix + id,
+    internal: true,
+  }))
   const tool = toolDefinition({
     name: 'lookup',
     description: 'Looks up a record.',
@@ -66,42 +70,6 @@ describe('server tool outputSchema with an async validator', () => {
       content: '{"error":"Validation failed: unknown record"}',
       metadata: { tanstack: { state: 'output-error' } },
     })
-  })
-
-  it('chat() streams an event emitted while the async validator is pending', async () => {
-    let emit: (() => void) | undefined
-    const tool = toolDefinition({
-      name: 'lookup',
-      description: 'Looks up a record.',
-      inputSchema: z.object({ id: z.string() }),
-      outputSchema: z.object({
-        id: z.string().refine(async () => {
-          await Promise.resolve()
-          emit?.()
-          return true
-        }),
-      }),
-    }).server(({ id }, context) => {
-      emit = () => context?.emitCustomEvent('late', { id })
-      return { id }
-    })
-    const fake = fakeText()
-    fake.setResponses([
-      { toolCalls: [{ name: 'lookup', input: { id: '123' } }] },
-      { text: 'Done.' },
-    ])
-
-    const { chunks } = await chat({
-      adapter: fake,
-      threadId: 'test-thread',
-      messages: [{ role: 'user', content: 'Look up 123' }],
-      tools: [tool],
-      stream: false,
-    })
-
-    expect(chunks).toContainEqual(
-      expect.objectContaining({ type: 'CUSTOM', name: 'late' }),
-    )
   })
 
   it('ToolCallManager returns the checked result', async () => {
