@@ -347,11 +347,88 @@ describe('convertSchemaToJsonSchema', () => {
       expect(undoNullWidening(sent, nullWideningMap)).toEqual(expected)
     })
 
+    // zod lists such a definition before the one it points to.
+    describe('are dropped through a definition that points to another', () => {
+      const owner = z
+        .object({
+          name: z.string(),
+          nick: z.string().optional(),
+          contact: z.union([z.string(), z.number()]).optional(),
+        })
+        .meta({ id: 'AliasOwner' })
+
+      it.each([
+        ['a renamed schema', owner.meta({ id: 'AliasRenamed' })],
+        ['a nullable schema', owner.nullable().meta({ id: 'AliasNullable' })],
+        ['a lazy schema', z.lazy(() => owner).meta({ id: 'AliasLazy' })],
+        [
+          'two names in a row',
+          owner
+            .meta({ id: 'AliasInner' })
+            .nullable()
+            .meta({ id: 'AliasOuter' }),
+        ],
+      ])('%s', (_, alias) => {
+        const schema = z.object({
+          one: alias,
+          maybe: alias.optional(),
+          list: z.array(alias),
+        })
+        const { jsonSchema, nullWideningMap } =
+          convertSchemaForStructuredOutput(schema)
+        const value = { name: 'a', nick: null, contact: null }
+        const undone = undoNullWidening(
+          { one: value, maybe: value, list: [value] },
+          nullWideningMap,
+        )
+
+        const clean = { name: 'a' }
+        expect(undone).toEqual({
+          one: clean,
+          maybe: clean,
+          list: [clean],
+        })
+        expect(schema.safeParse(undone).success).toBe(true)
+        expect(
+          jsonSchema?.definitions?.['AliasOwner']?.properties?.['contact']
+            ?.anyOf,
+        ).toContainEqual({ type: 'null' })
+      })
+
+      it('in a named tuple', () => {
+        const schema = z.object({
+          pair: z.tuple([owner, z.string(), owner]).meta({ id: 'AliasPair' }),
+        })
+        const { nullWideningMap } = convertSchemaForStructuredOutput(schema)
+        const value = { name: 'a', nick: null, contact: null }
+        const undone = undoNullWidening(
+          { pair: [value, 'x', value] },
+          nullWideningMap,
+        )
+
+        expect(undone).toEqual({ pair: [{ name: 'a' }, 'x', { name: 'a' }] })
+        expect(schema.safeParse(undone).success).toBe(true)
+      })
+
+      it('does not loop when definitions only point to each other', () => {
+        const { jsonSchema } = convertSchemaForStructuredOutput({
+          type: 'object',
+          properties: { a: { $ref: '#/$defs/A' } },
+          $defs: { A: { $ref: '#/$defs/B' }, B: { $ref: '#/$defs/A' } },
+        })
+        expect(jsonSchema?.properties?.['a']?.anyOf).toHaveLength(2)
+      })
+    })
+
     // The undo can't tell which shape a value took, so a null would stay.
     it.each<[string, JSONSchema]>([
       ['a union', { anyOf: [ref, { type: 'object' }] }],
       ['a record', { type: 'object', additionalProperties: ref }],
       ['an escaped name', { $ref: '#/$defs/Per~1son' }],
+      [
+        'properties next to a nullable $ref',
+        { ...nullable, properties: { details: ref } },
+      ],
     ])('are not offered to a union reached through %s', (_, field) => {
       const { jsonSchema } = convert(field)
       const converted = jsonSchema?.$defs?.['Person']
@@ -441,6 +518,25 @@ describe('convertSchemaToJsonSchema', () => {
       { anyOf: [{ $ref: '#/$defs/TwoNulls' }, { type: 'null' }] },
     ],
     [
+      'a definition that excludes null with if/then',
+      { $ref: '#/$defs/IfThen' },
+      { anyOf: [{ $ref: '#/$defs/IfThen' }, { type: 'null' }] },
+    ],
+    [
+      'a definition that excludes null with if/else',
+      { $ref: '#/$defs/IfElse' },
+      { anyOf: [{ $ref: '#/$defs/IfElse' }, { type: 'null' }] },
+    ],
+    [
+      'a condition that null passes',
+      { type: 'string', if: { minLength: 3 }, then: { pattern: '^x' } },
+      {
+        type: ['string', 'null'],
+        if: { minLength: 3 },
+        then: { pattern: '^x' },
+      },
+    ],
+    [
       'a definition that points back to itself',
       { $ref: '#/$defs/Loop' },
       { anyOf: [{ $ref: '#/$defs/Loop' }, { type: 'null' }] },
@@ -453,6 +549,8 @@ describe('convertSchemaToJsonSchema', () => {
         $defs: {
           NotNull: { not: { type: 'null' } },
           TwoNulls: { oneOf: [{ enum: ['a', null] }, { enum: ['b', null] }] },
+          IfThen: { if: { type: 'null' }, then: { not: {} } },
+          IfElse: { if: { type: 'string' }, else: { type: 'number' } },
           Loop: { anyOf: [{ $ref: '#/$defs/Loop' }, { type: 'string' }] },
         },
       },

@@ -124,12 +124,33 @@ function unwrapAllOfRef(schema: JSONSchema): JSONSchema {
   return { ...rest, ...allOf[0] }
 }
 
-/** The `$ref` of `schema`, also when `.nullable()` made it a union branch. */
+/**
+ * The `$ref` of `schema`, also when `.nullable()` made it a union branch. Such
+ * a union with its own `properties` or `items` is more than a reference.
+ */
 function referenceOf(schema: JSONSchema): string | undefined {
   if (schema.$ref) return schema.$ref
+  if (schema.properties || schema.items) return undefined
   const [branch, ...others] =
     schema.anyOf?.filter(({ type }) => type !== 'null') ?? []
   return branch && others.length === 0 ? unwrapAllOfRef(branch).$ref : undefined
+}
+
+/**
+ * The map of the definition behind `ref`. A definition that only points to
+ * another one uses the map of its target, which zod lists after it.
+ */
+function mapOf(ref: string, defs: DefinitionMaps): NullWideningMap | undefined {
+  const seen = new Set<string>()
+  let map: NullWideningMap | undefined
+  let next: string | undefined = ref
+  while (next && !seen.has(next)) {
+    seen.add(next)
+    const definition: DefinitionMaps[string] | undefined = defs[next]
+    map = definition?.map ?? map
+    next = definition && referenceOf(unwrapAllOfRef(definition.source))
+  }
+  return map
 }
 
 /** A `$ref` that has a map in {@link DefinitionMaps}. */
@@ -137,8 +158,7 @@ const TRACKED_REF = /^#(\/(\$defs|definitions)\/[^/~%]+)?$/
 
 /**
  * True when a `$ref` sits where the null-widening map can't follow it, such as
- * in a union of several shapes or a record. A definition that only points to
- * another one counts too: its map can be read before it is filled.
+ * in a union of several shapes or a record.
  */
 function hasUntrackedRef(node: JSONSchema): boolean {
   const schema = unwrapAllOfRef(node)
@@ -151,7 +171,6 @@ function hasUntrackedRef(node: JSONSchema): boolean {
   const children = [Object.values(properties ?? {}), items ?? [], pooled].flat()
   return (
     JSON.stringify(rest).includes('"$ref":') ||
-    pooled.some((def) => referenceOf(unwrapAllOfRef(def)) !== undefined) ||
     children.some((child) => child && hasUntrackedRef(child))
   )
 }
@@ -185,6 +204,10 @@ function allowsNull(
       schema.oneOf.filter(branchAllowsNull).length === 1) &&
     (schema.allOf === undefined || schema.allOf.every(branchAllowsNull)) &&
     (schema.not === undefined || !branchAllowsNull(schema.not)) &&
+    (schema.if === undefined ||
+      branchAllowsNull(
+        (branchAllowsNull(schema.if) ? schema.then : schema.else) ?? {},
+      )) &&
     (schema.$ref === undefined || refAllowsNull(schema.$ref))
   )
 }
@@ -284,11 +307,12 @@ function coerceArrayItems(
     const nested = items.map((item) =>
       makeStructuredOutputCompatible(item, item.required || [], scope),
     )
-    const itemMaps = nested.map((entry) => entry.nullWidening ?? {})
+    // The map of a definition can still be empty here: it is filled later.
+    const hasItemMap = nested.some((entry) => entry.nullWidening)
     return {
       schema: nested.map((entry) => entry.schema),
-      itemMap: itemMaps.some((entry) => Object.keys(entry).length > 0)
-        ? itemMaps
+      itemMap: hasItemMap
+        ? nested.map((entry) => entry.nullWidening ?? {})
         : undefined,
     }
   }
@@ -330,7 +354,7 @@ function makeStructuredOutputCompatible(
   // A `$ref` uses its definition's map object. The map can be cyclic for a
   // recursive schema; `undoNullWidening` walks the data, so it still ends.
   if (typeof result.$ref === 'string') {
-    return { schema: result, nullWidening: defs[result.$ref]?.map }
+    return { schema: result, nullWidening: mapOf(result.$ref, defs) }
   }
 
   // Convert the definition pools. Every map exists before any definition is
@@ -409,7 +433,7 @@ function makeStructuredOutputCompatible(
         if (widenedHere && isLeftToAdapter(prop)) leftOptional.push(propName)
         else if (widenedHere) properties[propName] = withNullValue(prop, defs)
         const ref = referenceOf(prop)
-        if (ref) childMap = defs[ref]?.map
+        if (ref) childMap = mapOf(ref, defs)
       }
 
       if (widenedHere) {
@@ -442,7 +466,7 @@ function makeStructuredOutputCompatible(
   const ref = referenceOf(result)
   return {
     schema: result,
-    nullWidening: pruneMap(map) ?? (ref ? defs[ref]?.map : undefined),
+    nullWidening: pruneMap(map) ?? (ref ? mapOf(ref, defs) : undefined),
   }
 }
 
