@@ -48,6 +48,25 @@ describe('parseSkill', () => {
     expect(r.metadata.description).toBe('Use for: reports')
   })
 
+  it.each(['alpha', '"alpha"'])(
+    'ignores an indented comment after the value %s',
+    (value) => {
+      const r = parseSkill(md(`name: ${value}\n  # note\ndescription: d`))
+      expect(r.metadata.name).toBe('alpha')
+    },
+  )
+
+  it('does not use a comment as the description', () => {
+    expect(() => parseSkill(md('name: a\ndescription:\n  # todo'))).toThrow(
+      SkillParseError,
+    )
+  })
+
+  it('keeps a line that starts with # inside quotes', () => {
+    const r = parseSkill(md('name: a\ndescription: "Use for\n  #42"'))
+    expect(r.metadata.description).toBe('Use for #42')
+  })
+
   it.each([
     [String.raw`"Say \"hi\""`, 'Say "hi"'],
     ["'Don''t use it'", "Don't use it"],

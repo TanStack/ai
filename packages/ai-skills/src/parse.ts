@@ -108,16 +108,19 @@ function parseBlock(frontmatter: string): Record<string, unknown> {
 
     // Text on one or more lines. It can also start on the line after the key.
     if (TEXT_FIELDS.has(key)) {
-      const parts = [value]
+      let text = value
       i++
       while (i < lines.length) {
         const next = lines[i]
         if (next === undefined) break
-        if (next.trim() !== '' && indentOf(next) === 0) break
-        parts.push(next.trim())
+        const part = next.trim()
+        if (part !== '' && indentOf(next) === 0) break
+        // A `#` line is a comment, except inside an open quote.
+        const inQuote = /^(["'])(?!.*\1$)/.test(text)
+        if (inQuote || !part.startsWith('#')) text = `${text} ${part}`.trim()
         i++
       }
-      out[key] = unquote(parts.filter((part) => part !== '').join(' '))
+      out[key] = unquote(text)
       continue
     }
 
