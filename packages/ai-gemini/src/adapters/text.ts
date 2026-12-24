@@ -1800,17 +1800,22 @@ export class GeminiTextAdapter<
       }
     })
 
-    // Post-process: Gemini requires strictly alternating user/model roles.
-    // Tool results are mapped to role:'user', which can create consecutive
-    // user messages when followed by a new user message. Merge them.
+    // Merge consecutive same-role turns (tool results map to role:'user');
+    // see mergeConsecutiveSameRoleMessages for the Vertex AI exception.
     return this.mergeConsecutiveSameRoleMessages(formatted)
   }
 
   /**
    * Merge consecutive messages of the same role into a single message.
-   * Gemini's API requires strictly alternating user/model roles.
-   * Tool results are mapped to role:'user', which can collide with actual
-   * user messages in multi-turn conversations.
+   * On the Gemini Developer API, consecutive same-role messages are always
+   * merged so user/model roles strictly alternate.
+   *
+   * On Vertex AI, a user turn never mixes `functionResponse` parts with other
+   * parts, in either order. Vertex reads a turn holding a `functionResponse` as
+   * the model turn going on, and rejects a mixed turn with `400
+   * INVALID_ARGUMENT: Requests ending with a model turn are not supported`.
+   * Consecutive `functionResponse` turns still merge, so parallel results stay
+   * grouped.
    *
    * Also filters out empty model messages (e.g., from a previous failed request)
    * and deduplicates functionResponse parts with the same id (tool call ID).
@@ -1819,6 +1824,8 @@ export class GeminiTextAdapter<
     messages: Array<Content>,
   ): Array<Content> {
     const merged: Array<Content> = []
+    const hasFunctionResponse = (contentParts: Array<Part>) =>
+      contentParts.some((part) => Boolean(part.functionResponse))
 
     for (const msg of messages) {
       const parts = msg.parts || []
@@ -1834,7 +1841,12 @@ export class GeminiTextAdapter<
       }
 
       const prev = merged[merged.length - 1]
-      if (prev && prev.role === msg.role) {
+      const canMerge =
+        prev !== undefined &&
+        prev.role === msg.role &&
+        (!this.client.vertexai ||
+          hasFunctionResponse(prev.parts || []) === hasFunctionResponse(parts))
+      if (canMerge) {
         // Merge parts arrays
         prev.parts = [...(prev.parts || []), ...parts]
       } else {

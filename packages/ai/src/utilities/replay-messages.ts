@@ -68,6 +68,31 @@ function isFailed(message: ModelMessage): boolean {
   )
 }
 
+/**
+ * A non-`tool` row that carries a `toolCallId` but declares no calls. It is
+ * neither a result nor a new turn, so it does not close the open call batch.
+ * A row that declares its own calls is a turn, whatever else it carries.
+ */
+export function isStrayToolCallRow(message: ModelMessage): boolean {
+  return (
+    message.role !== 'tool' &&
+    message.toolCallId !== undefined &&
+    !message.toolCalls?.length
+  )
+}
+
+/**
+ * The id that names the turn a row opens. The first row of a split turn can be
+ * a stray row: its `-segment-N` rows then belong to that row's turn.
+ */
+export function openedTurnId(
+  message: ModelMessage,
+  strayIds: ReadonlySet<string | undefined>,
+): string | undefined {
+  const rootId = message.id?.replace(/-segment-[1-9]\d*$/, '')
+  return strayIds.has(rootId) ? rootId : message.id
+}
+
 /** Build a provider request without changing stored history. An absent target only cleans history. */
 export function transformMessagesForReplay(
   original: ReadonlyArray<ModelMessage>,
@@ -91,6 +116,8 @@ export function transformMessagesForReplay(
   // The id of the assistant turn whose calls are pending. A turn split into
   // segments (`id`, then the same `id` or `${id}-segment-N`) shares its calls.
   let turnId: string | undefined
+  // Stray assistant rows since that turn. Any of them can be a split turn's root.
+  const strayIds = new Set<string | undefined>()
   const closePending = () => {
     for (const call of pending) {
       if (!answered.has(call.id) && !isProviderExecutedToolCall(call)) {
@@ -146,7 +173,28 @@ export function transformMessagesForReplay(
       turnId !== undefined &&
       message.id !== undefined &&
       (message.id === turnId || message.id.startsWith(`${turnId}-segment-`))
-    if (message.role !== 'tool' && !nextSegment) closePending()
+    if (message.role !== 'tool' && !nextSegment) {
+      if (!isStrayToolCallRow(message)) {
+        closePending()
+        if (message.role === 'assistant') {
+          const openedId = openedTurnId(message, strayIds)
+          // A failed row opens no turn, unless it continues a stray root's turn.
+          if (!isFailed(message) || strayIds.has(openedId)) turnId = openedId
+        }
+        strayIds.clear()
+      } else if (message.role === 'assistant') {
+        // An id-less stray is noise in the open batch. A stray with its own
+        // id is the next turn, so the previous call's placeholder stays with
+        // the assistant that issued it.
+        if (
+          message.id !== undefined &&
+          message.id !== turnId &&
+          !message.id.startsWith(`${turnId ?? ''}-segment-`)
+        )
+          closePending()
+        strayIds.add(openedTurnId(message, strayIds))
+      }
+    }
     if (message.role === 'assistant') {
       for (const call of message.toolCalls ?? [])
         failedCallBatch.set(call.id, isFailed(message))
@@ -262,7 +310,6 @@ export function transformMessagesForReplay(
     if (mapped.toolCalls && mapped.toolCalls.length > 0) {
       pending.push(...mapped.toolCalls)
     }
-    turnId ??= message.id
     messages.push(mapped)
   }
   closePending()

@@ -314,4 +314,198 @@ describe('request-local replay', () => {
   it('matches the pi UTF-16 hash', () => {
     expect(hashToolCallId('hello')).toBe('1h6qa0qrowduu')
   })
+  it.each(['assistant', 'user'] as const)(
+    'does not close pending tool calls on a stray %s row carrying a toolCallId',
+    (role) => {
+      const messages: Array<ModelMessage> = [
+        { id: 'u1', role: 'user', content: 'Go' },
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: null,
+          toolCalls: [call('gate-0'), call('client-0')],
+        },
+        {
+          role,
+          toolCallId: 'gate-0',
+          content: 'A stray row.',
+        },
+        {
+          id: 'stored-gate-0',
+          role: 'tool',
+          toolCallId: 'gate-0',
+          content: 'ran',
+        },
+        {
+          id: 'stored-client-0',
+          role: 'tool',
+          toolCallId: 'client-0',
+          content: 'ok',
+        },
+      ]
+      expect(transformMessagesForReplay(messages).messages).toEqual(messages)
+    },
+  )
+  it('closes pending tool calls before an assistant row that declares its own calls', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 'u1', role: 'user', content: 'Go' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('orphan-0')],
+      },
+      {
+        id: 'a2',
+        role: 'assistant',
+        toolCallId: 'stray-0',
+        content: null,
+        toolCalls: [call('next-0')],
+      },
+      { id: 't2', role: 'tool', toolCallId: 'next-0', content: 'ok' },
+    ]
+    const replay = transformMessagesForReplay(messages).messages
+    expect(replay.map((message) => message.toolCallId ?? message.id)).toEqual([
+      'u1',
+      'a1',
+      'orphan-0',
+      'stray-0',
+      'next-0',
+    ])
+    expect(replay[2]).toMatchObject({
+      role: 'tool',
+      error: 'No result provided',
+    })
+  })
+  it('closes an unanswered batch before a stray root that has its own id', () => {
+    const messages: Array<ModelMessage> = [
+      {
+        id: 'a0',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('orphan-0')],
+      },
+      { id: 's1', role: 'assistant', toolCallId: 'stray-0', content: 'Next.' },
+      {
+        id: 's1-segment-1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('client-0')],
+      },
+    ]
+    const replay = transformMessagesForReplay(messages).messages
+    expect(replay.map((message) => message.toolCallId ?? message.id)).toEqual([
+      'a0',
+      'orphan-0',
+      'stray-0',
+      's1-segment-1',
+      'client-0',
+    ])
+    expect(replay[1]).toMatchObject({
+      role: 'tool',
+      toolCallId: 'orphan-0',
+      error: 'No result provided',
+    })
+  })
+  it('keeps the segments of a stray root in one turn after an answered turn', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 'u1', role: 'user', content: 'Go' },
+      {
+        id: 'a0',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('answered-0')],
+      },
+      { id: 't0', role: 'tool', toolCallId: 'answered-0', content: 'ok' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        toolCallId: 'stray-0',
+        content: 'Let me ask.',
+      },
+      {
+        id: 'a1-segment-1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('client-0')],
+      },
+      { id: 'a1-segment-2', role: 'assistant', content: 'Waiting for you.' },
+      { id: 't1', role: 'tool', toolCallId: 'client-0', content: 'ok' },
+    ]
+    expect(transformMessagesForReplay(messages).messages).toEqual(messages)
+  })
+  it.each(['s1', 's2'])(
+    'keeps the segments of %s in one turn after two stray roots',
+    (root) => {
+      const messages: Array<ModelMessage> = [
+        { id: 'u1', role: 'user', content: 'Go' },
+        {
+          id: 'a0',
+          role: 'assistant',
+          content: null,
+          toolCalls: [call('answered-0')],
+        },
+        { id: 't0', role: 'tool', toolCallId: 'answered-0', content: 'ok' },
+        { id: 's1', role: 'assistant', toolCallId: 'x', content: 'Stray.' },
+        { id: 's2', role: 'assistant', toolCallId: 'y', content: 'Stray.' },
+        {
+          id: `${root}-segment-1`,
+          role: 'assistant',
+          content: null,
+          toolCalls: [call('client-0')],
+        },
+        { id: `${root}-segment-2`, role: 'assistant', content: 'Waiting.' },
+        { id: 't1', role: 'tool', toolCallId: 'client-0', content: 'ok' },
+      ]
+      expect(transformMessagesForReplay(messages).messages).toEqual(messages)
+    },
+  )
+  it('keeps the segments of a stray root in one turn after a failed segment', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 'u1', role: 'user', content: 'Go' },
+      { id: 's1', role: 'assistant', toolCallId: 'x', content: 'Stray.' },
+      {
+        id: 's1-segment-1',
+        role: 'assistant',
+        content: 'Broken.',
+        metadata: { tanstack: { stopReason: 'error' } },
+      },
+      {
+        id: 's1-segment-2',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('client-0')],
+      },
+      { id: 's1-segment-3', role: 'assistant', content: 'Waiting.' },
+      { id: 't1', role: 'tool', toolCallId: 'client-0', content: 'ok' },
+    ]
+    expect(transformMessagesForReplay(messages).messages).toEqual(
+      messages.filter((message) => message.id !== 's1-segment-1'),
+    )
+  })
+  it('does not carry a stray root past a failed turn', () => {
+    const messages: Array<ModelMessage> = [
+      { id: 's1', role: 'assistant', toolCallId: 'x', content: 'Stray.' },
+      {
+        id: 'f1',
+        role: 'assistant',
+        content: 'Broken.',
+        metadata: { tanstack: { stopReason: 'error' } },
+      },
+      {
+        id: 's1-segment-1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('orphan-0')],
+      },
+      { id: 's1-segment-2', role: 'assistant', content: 'Moving on.' },
+    ]
+    const replay = transformMessagesForReplay(messages).messages
+    expect(replay.map((message) => message.toolCallId ?? message.id)).toEqual([
+      'x',
+      's1-segment-1',
+      'orphan-0',
+      's1-segment-2',
+    ])
+  })
 })
