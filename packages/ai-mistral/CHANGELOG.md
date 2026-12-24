@@ -1,5 +1,11 @@
 # @tanstack/ai-mistral
 
+## 1.2.4
+
+### Patch Changes
+
+- [#2610](https://github.com/TanStack/ai/pull/2610) [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160) - Update model metadata from modelschemas
+
 ## 1.2.3
 
 ### Patch Changes

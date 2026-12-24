@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventType } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import {
   OllamaTextAdapter,
@@ -160,6 +161,118 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
     expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
       finishReason: 'stop',
     })
+  })
+
+  // With tools in the request, Ollama's server holds back text that could be
+  // the start of a tool call and flushes it on the final `done: true` chunk
+  // (server/routes.go: `res.Message.Content = toolParser.Content()`)
+  it('keeps the text a done chunk carries and closes it before RUN_FINISHED', async () => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Sure, ' },
+          done: false,
+        },
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: '{not a call}' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [searchTool],
+      }),
+    )
+
+    const text = chunks
+      .filter((c) => c.type === 'TEXT_MESSAGE_CONTENT')
+      .map((c) => (c as { delta: string }).delta)
+      .join('')
+    expect(text).toBe('Sure, {not a call}')
+    const types = chunks.map((c) => c.type)
+    expect(types.lastIndexOf(EventType.TEXT_MESSAGE_CONTENT)).toBeLessThan(
+      types.indexOf(EventType.TEXT_MESSAGE_END),
+    )
+    expect(types.indexOf(EventType.TEXT_MESSAGE_END)).toBeLessThan(
+      types.indexOf(EventType.RUN_FINISHED),
+    )
+  })
+
+  it('starts the text message when the only text arrives on the done chunk', async () => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: '[1, 2]' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [searchTool],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      'RUN_STARTED',
+      'TEXT_MESSAGE_START',
+      'TEXT_MESSAGE_CONTENT',
+      'TEXT_MESSAGE_END',
+      'RUN_FINISHED',
+    ])
+  })
+
+  it('keeps the reasoning a done chunk carries and closes it', async () => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', thinking: 'let me ' },
+          done: false,
+        },
+        {
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', thinking: 'think' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      createOllamaChat('qwen3').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'qwen3',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    const reasoning = chunks
+      .filter((c) => c.type === 'REASONING_MESSAGE_CONTENT')
+      .map((c) => (c as { delta: string }).delta)
+      .join('')
+    expect(reasoning).toBe('let me think')
+    const types = chunks.map((c) => c.type)
+    expect(types.indexOf(EventType.REASONING_END)).toBeLessThan(
+      types.indexOf(EventType.RUN_FINISHED),
+    )
   })
 })
 

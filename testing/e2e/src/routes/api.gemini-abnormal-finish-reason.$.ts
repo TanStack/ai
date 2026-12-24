@@ -54,6 +54,7 @@ export const Route = createFileRoute('/api/gemini-abnormal-finish-reason/$')({
           errorCount: 0,
           toolCallCount: 0,
           errorCode: '',
+          providerStopReason: '',
           usage: {},
         }
         const lookup = toolDefinition({
@@ -85,6 +86,7 @@ export const Route = createFileRoute('/api/gemini-abnormal-finish-reason/$')({
           result.events.push(event.type)
           if (event.type === 'RUN_ERROR') {
             result.errorCode = event.code ?? ''
+            result.providerStopReason = event.metadata?.providerStopReason
             result.usage = event.usage ?? {}
           }
         }

@@ -23,6 +23,7 @@ import {
   makeServerWithLoopingCursor,
   makeServerWithMixedTools,
   makeServerWithPaginatedLaxSchemaTool,
+  makeServerWithPaginatedLists,
   makeServerWithPaginatedTools,
   makeServerWithPendingTaskTool,
   makeServerWithStructuredTool,
@@ -473,6 +474,36 @@ describe('createMCPClient', () => {
     await expect(client.tools()).rejects.toThrow(
       'MCP list pagination exceeded 100 pages',
     )
+  })
+
+  it('resources() follows resources/list pagination across pages', async () => {
+    const { clientTransport } = await makeServerWithPaginatedLists()
+    await using client = await createMCPClientFromTransport(clientTransport)
+    const resources = await client.resources()
+    expect(resources.map((r) => r.uri)).toEqual([
+      'file:///first.txt',
+      'file:///second.txt',
+    ])
+  })
+
+  it('resourceTemplates() follows resources/templates/list pagination across pages', async () => {
+    const { clientTransport } = await makeServerWithPaginatedLists()
+    await using client = await createMCPClientFromTransport(clientTransport)
+    const templates = await client.resourceTemplates()
+    expect(templates.map((t) => t.uriTemplate)).toEqual([
+      'file:///first/{id}',
+      'file:///second/{id}',
+    ])
+  })
+
+  it('prompts() follows prompts/list pagination across pages', async () => {
+    const { clientTransport } = await makeServerWithPaginatedLists()
+    await using client = await createMCPClientFromTransport(clientTransport)
+    const prompts = await client.prompts()
+    expect(prompts.map((p) => p.name)).toEqual([
+      'first_page_prompt',
+      'second_page_prompt',
+    ])
   })
 
   it('callTool does not re-list for a name absent from the cached list', async () => {

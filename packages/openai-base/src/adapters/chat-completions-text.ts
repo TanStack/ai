@@ -22,12 +22,12 @@ import { clientFor, extractRequestOptions } from '../utils/request-options'
 import type { Fetch } from '../utils/request-options'
 import {
   makeStructuredOutputCompatibleWithMap,
-  structuredOutputRecordOptions,
+  structuredOutputSchemaOptions,
   warnStrictFallback,
 } from '../utils/schema-converter'
 import {
   createToolInputNormalizer,
-  restoreRecords,
+  restoreStrictValue,
 } from '../utils/tool-input-normalizer'
 import type {
   OpenAIBaseTextAdapterOptions,
@@ -379,7 +379,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     const responseFormat = this.chatCompletionsResponseFormat(
       jsonMode,
       outputSchema,
-      structuredOutputRecordOptions(outputSchema),
+      structuredOutputSchemaOptions(outputSchema),
     )
 
     try {
@@ -508,7 +508,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     const responseFormat = this.chatCompletionsResponseFormat(
       jsonMode,
       outputSchema,
-      structuredOutputRecordOptions(outputSchema),
+      structuredOutputSchemaOptions(outputSchema),
     )
 
     const aguiState = {
@@ -942,7 +942,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   }
 
   /**
-   * Restore records that the strict response format sent as key/value lists.
+   * Undo the strict response format's rewrites: synthesized nulls and records
+   * sent as key/value lists.
    * Uses the same conversion options as the request, so a schema that stayed
    * non-strict on the wire is left alone.
    */
@@ -950,17 +951,18 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     value: unknown,
     schema: Record<string, any>,
   ): unknown {
-    const options = structuredOutputRecordOptions(schema)
+    const options = structuredOutputSchemaOptions(schema)
     if (!options) return value
-    const { nullWideningMap, recordMap } =
+    return restoreStrictValue(
+      value,
       this.makeStructuredOutputCompatibleWithMap(
         schema,
         Array.isArray(schema.required)
           ? (schema.required as Array<string>)
           : undefined,
         options,
-      )
-    return restoreRecords(value, recordMap, nullWideningMap)
+      ),
+    )
   }
 
   /**
@@ -1726,7 +1728,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
           response_format: this.chatCompletionsResponseFormat(
             false,
             combinedSchema,
-            structuredOutputRecordOptions(combinedSchema),
+            structuredOutputSchemaOptions(combinedSchema),
           ),
         }
       : undefined

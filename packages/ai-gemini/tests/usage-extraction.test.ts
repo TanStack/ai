@@ -384,6 +384,45 @@ describe('Gemini usage extraction', () => {
     })
   })
 
+  it('counts tool-use prompt tokens in promptTokens', async () => {
+    const mockStream = createMockStream([
+      {
+        candidates: [
+          {
+            content: {
+              parts: [{ text: 'Hello world' }],
+            },
+            finishReason: 'STOP',
+          },
+        ],
+        usageMetadata: {
+          promptTokenCount: 100,
+          candidatesTokenCount: 50,
+          toolUsePromptTokenCount: 20,
+          totalTokenCount: 170,
+        },
+      },
+    ])
+
+    mocks.generateContentStreamSpy.mockResolvedValueOnce(mockStream)
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of chat({
+      threadId: 'thread-1',
+      adapter: createAdapter(),
+      messages: [{ role: 'user', content: 'Hello' }],
+    })) {
+      chunks.push(chunk)
+    }
+
+    const doneChunk = chunks.find((c) => c.type === 'RUN_FINISHED')
+    expect(doneChunk?.usage).toMatchObject({
+      promptTokens: 120,
+      completionTokens: 50,
+      totalTokens: 170,
+    })
+  })
+
   it('handles response with no usage metadata', async () => {
     const mockStream = createMockStream([
       {

@@ -31,12 +31,13 @@ import {
   clearSkillsRegistry,
   createSkillsRegistryState,
 } from './skills-registry'
-import type { ContentPartSource, TokenUsage } from '@tanstack/ai'
 import type {
   ContentPart,
+  ContentPartSource,
   DevtoolsToolFixtureApplyEvent,
   MCPServerSnapshot,
   RunLifecycleEvent,
+  TokenUsage,
 } from '@tanstack/ai-event-client'
 import type { HookRegistryState, ToolFixtureRecord } from './hook-registry'
 import type { MemoryRegistryState } from './memory-registry'
@@ -93,7 +94,7 @@ export interface ToolCall {
   duration?: number
 }
 
-// Re-export TokenUsage from @tanstack/ai for external consumers
+// Re-export TokenUsage from @tanstack/ai-event-client for external consumers
 export type { TokenUsage }
 
 export interface Message {
