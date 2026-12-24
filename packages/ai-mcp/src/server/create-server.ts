@@ -136,11 +136,14 @@ export type MCPServerOptions = {
    */
   onerror?: (error: Error) => void
   /**
-   * Set to `true` to record a span for every MCP request and response
-   * through the global OpenTelemetry API. It is passed to each SDK
+   * Set to `true` to record one span for each MCP request and each
+   * notification, except `notifications/message`, through the global
+   * OpenTelemetry API. The SDK also records
+   * `mcp.server.operation.duration`. It is passed to each SDK
    * `McpServer` this server builds. Nothing is recorded until the app
-   * registers an OpenTelemetry SDK. Needs `@modelcontextprotocol/server`
-   * 2.5 or later. Older versions ignore it.
+   * registers an OpenTelemetry SDK. If the app registers a propagator,
+   * outgoing messages include trace context in `params._meta`. Needs
+   * `@modelcontextprotocol/server` 2.5 or later. Older versions ignore it.
    */
   openTelemetry?: boolean
   sample?: (request: SampleRequest) => Promise<unknown>

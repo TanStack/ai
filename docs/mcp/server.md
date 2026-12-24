@@ -228,7 +228,14 @@ const server = createMCPServer({
 
 ### Trace requests with OpenTelemetry
 
-Pass `openTelemetry: true` to record a span for every MCP request and response, such as `tools/call echo` or `resources/read`. The MCP SDK records them through the global OpenTelemetry API, so nothing is recorded until your app registers an OpenTelemetry SDK. It needs `@modelcontextprotocol/server` 2.5 or later. Older versions ignore the option.
+Pass `openTelemetry: true`. The SDK then records:
+
+- One span for each MCP request and each notification, except `notifications/message`.
+- The `mcp.server.operation.duration` metric.
+
+The SDK uses the global OpenTelemetry API. It records nothing until your app registers an OpenTelemetry SDK. If your app registers a propagator, outgoing messages include trace context in `params._meta`.
+
+The option needs `@modelcontextprotocol/server` 2.5 or later. Older versions ignore the option.
 
 ```ts
 import { createMCPServer } from '@tanstack/ai-mcp/server'
