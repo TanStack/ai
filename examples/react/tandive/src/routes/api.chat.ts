@@ -22,8 +22,13 @@ const computerUse = createComputerUse({
 })
 
 export async function POST({ request }: { request: Request }) {
-  // This route moves your mouse. Refuse requests from other websites.
-  if (request.headers.get('origin') !== new URL(request.url).origin) {
+  // This route moves your mouse. Accept requests only from this page on
+  // your own machine. A website can point its own domain name at localhost.
+  const url = new URL(request.url)
+  if (
+    !['localhost', '127.0.0.1'].includes(url.hostname) ||
+    request.headers.get('origin') !== url.origin
+  ) {
     return new Response('Forbidden', { status: 403 })
   }
 

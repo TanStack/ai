@@ -59,7 +59,7 @@ function warnUnavailable(reason: string) {
   if (warned) return
   warned = true
   console.warn(
-    `@tanstack/ai-computer-local: the Windows control helper is not available, so the driver reads no controls. ${reason}`,
+    `@tanstack/ai-computer-local: the Windows control helper is not available, so the driver reads no controls. A screenshot of a display scaled over 100% shows only its top-left part. ${reason}`,
   )
 }
 

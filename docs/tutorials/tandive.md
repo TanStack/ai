@@ -84,8 +84,13 @@ const computerUse = createComputerUse({
 })
 
 export async function POST({ request }: { request: Request }) {
-  // This route moves your mouse. Refuse requests from other websites.
-  if (request.headers.get('origin') !== new URL(request.url).origin) {
+  // This route moves your mouse. Accept requests only from this page on
+  // your own machine. A website can point its own domain name at localhost.
+  const url = new URL(request.url)
+  if (
+    !['localhost', '127.0.0.1'].includes(url.hostname) ||
+    request.headers.get('origin') !== url.origin
+  ) {
     return new Response('Forbidden', { status: 403 })
   }
 
@@ -118,7 +123,7 @@ export const Route = createFileRoute('/api/chat')({
 - `execution` sends your message and the controls to `gpt-6-luna`. It plans the steps in one request. The driver checks each edit on your machine. If the plan is incomplete, `gpt-6.3-astra` can repair it once.
 - If the controls are not enough, `chat()` uses the screen tools. `gpt-6.3-astra` reads screenshots, then clicks and types.
 - `middleware` and `interrupts` pause an action when OpenAI sends a [safety check](../computer-use/safety-checks).
-- The `origin` check stops other websites in your browser from sending tasks to this route.
+- The `origin` check stops other websites in your browser from sending tasks to this route. The host name check refuses a website that points its own domain name at your computer.
 
 ## 3. Chat with it
 
