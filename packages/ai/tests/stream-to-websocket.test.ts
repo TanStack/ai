@@ -681,6 +681,7 @@ describe('websocket backpressure', () => {
     socket.emitMessage(inputFrame('run-stuck-durable'))
     await new Promise((resolve) => setTimeout(resolve, 800))
     expect(emitted).toBe(2)
+    expect(socket.closeCode).toBe(1011)
     socket.emitClose()
   })
 })

@@ -170,6 +170,9 @@ export function toWebSocketStream<TOffset extends string = string>(
   const idleTimeoutMs = init.idleTimeoutMs ?? 300_000
   let lastActivity = Date.now()
   let closed = false
+  // A full durable socket is closed so the client resumes. The turn keeps
+  // writing the log, so this close must not abort in-flight turns.
+  let viewerDetached = false
 
   const heartbeat = setInterval(() => {
     try {
@@ -192,16 +195,20 @@ export function toWebSocketStream<TOffset extends string = string>(
     Math.min(idleTimeoutMs, 30_000),
   )
 
-  function teardown(): void {
+  function teardown(keepTurns = false): void {
     closed = true
-    for (const controller of activeTurns.values()) controller.abort()
-    activeTurns.clear()
+    if (!keepTurns) {
+      for (const controller of activeTurns.values()) controller.abort()
+      activeTurns.clear()
+    }
     earlyAborts.clear()
     clearInterval(heartbeat)
     clearInterval(idle)
   }
 
-  socket.addEventListener('close', teardown)
+  socket.addEventListener('close', () => {
+    teardown(viewerDetached)
+  })
   // Without this, an errored socket whose `close` never follows would leak
   // both intervals and never abort its turns — and on `ws` (an EventEmitter)
   // an `error` event with no listener is thrown as an uncaught exception.
@@ -308,8 +315,7 @@ export function toWebSocketStream<TOffset extends string = string>(
           },
         )
         // A stalled viewer must not pause the durable log. After one wait,
-        // later frames of this turn are not sent. The client resumes from
-        // the last id it received.
+        // close the socket so the client resumes, and keep pulling.
         let dropLiveSends = false
         for await (const chunk of source) {
           if (
@@ -327,10 +333,21 @@ export function toWebSocketStream<TOffset extends string = string>(
               socket.bufferedAmount >= WS_HIGH_WATER_MARK_BYTES
             ) {
               dropLiveSends = true
+              if (!viewerDetached) {
+                viewerDetached = true
+                try {
+                  socket.close(1011, 'durable backpressure')
+                } catch {
+                  // Already closing.
+                }
+              }
             }
           }
-          if (turnAbort.signal.aborted || closed) break
-          if (!dropLiveSends) socket.send(encodeWsFrame(chunk, getId(chunk)))
+          if (turnAbort.signal.aborted) break
+          if (closed && !viewerDetached) break
+          if (!dropLiveSends && !viewerDetached) {
+            socket.send(encodeWsFrame(chunk, getId(chunk)))
+          }
         }
       } else {
         for await (const chunk of init.onRun(ctx)) {

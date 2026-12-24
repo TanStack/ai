@@ -170,7 +170,10 @@ function createDeltaStrategy(
 }
 
 interface BufferedGuardState {
+  /** Original text still in this message. Replacements are not written back. */
   pendingRaw: string
+  /** How much of the filtered text has already been sent. */
+  emitted: number
   lastMessageId: string
   blocked: boolean
 }
@@ -186,7 +189,7 @@ function createBufferedStrategy(
   function getState(ctx: ChatMiddlewareContext): BufferedGuardState {
     let state = states.get(ctx)
     if (!state) {
-      state = { pendingRaw: '', lastMessageId: '', blocked: false }
+      state = { pendingRaw: '', emitted: 0, lastMessageId: '', blocked: false }
       states.set(ctx, state)
     }
     return state
@@ -194,6 +197,7 @@ function createBufferedStrategy(
 
   function resetState(state: BufferedGuardState) {
     state.pendingRaw = ''
+    state.emitted = 0
     state.lastMessageId = ''
     state.blocked = false
   }
@@ -220,7 +224,8 @@ function createBufferedStrategy(
       return null
     }
 
-    if (filtered.length > 0) {
+    const remaining = filtered.slice(state.emitted)
+    if (remaining.length > 0) {
       if (filtered !== state.pendingRaw && onFiltered) {
         onFiltered({
           messageId: state.lastMessageId,
@@ -233,7 +238,7 @@ function createBufferedStrategy(
       const flushed = {
         type: 'TEXT_MESSAGE_CONTENT',
         messageId: state.lastMessageId,
-        delta: filtered,
+        delta: remaining,
         timestamp: Date.now(),
       } as StreamChunk
 
@@ -278,7 +283,7 @@ function createBufferedStrategy(
       state.pendingRaw += chunk.delta
       state.lastMessageId = chunk.messageId
 
-      // Scan only the unsettled sliding window (retained tail + current delta)
+      // Rules see the original text. `emitted` is the filtered prefix already sent.
       const filtered = applyRules(state.pendingRaw, rules)
 
       if (blockOnMatch && filtered !== state.pendingRaw) {
@@ -292,15 +297,16 @@ function createBufferedStrategy(
         }
         state.blocked = true
         state.pendingRaw = ''
+        state.emitted = 0
         return pending.length > 0 ? pending : null
       }
 
       const safeEnd = Math.max(0, filtered.length - bufferSize)
-      if (safeEnd === 0) {
+      if (safeEnd <= state.emitted) {
         return pending.length > 0 ? pending : null
       }
 
-      const newDelta = filtered.slice(0, safeEnd)
+      const newDelta = filtered.slice(state.emitted, safeEnd)
       if (filtered !== state.pendingRaw && onFiltered) {
         onFiltered({
           messageId: chunk.messageId,
@@ -310,7 +316,7 @@ function createBufferedStrategy(
         })
       }
 
-      state.pendingRaw = filtered.slice(safeEnd)
+      state.emitted = safeEnd
 
       const { content: _strippedContent, ...rest } = chunk as Extract<
         AdapterYieldChunk,
