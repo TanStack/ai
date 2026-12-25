@@ -8,6 +8,7 @@ Choose an example based on your use case:
 
 - **Want the smallest React + Start chat?** → [Basic Chat](#basic-chat)
 - **Want a chat server written with Effect?** → [Effect Chat](#effect-chat)
+- **Want a listing that waits for approval?** → [Workflow listing](#workflow-listing)
 - **Want an image from a prompt?** → [Generate Image](#generate-image)
 - **Want animation clips for a game ability?** → [Generate Motion](react/generate-motion/README.md)
 - **Want a game-ready 3D model from text?** → [Game Asset Pipeline](#game-asset-pipeline)
@@ -63,6 +64,24 @@ pnpm --filter effect-chat dev
 Put `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Send `What is the weather in Oslo?`.
 
 📖 [Full Documentation](react/effect-chat/README.md)
+
+---
+
+### Workflow listing
+
+A product listing that stays stored. A person approves it, then the catalog event resumes the same run. The model does not run again.
+
+**Path:** `examples/react/workflow-listing`
+
+**Getting Started:**
+
+```bash
+pnpm --filter workflow-listing dev
+```
+
+Put `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Draft, then Approve, then Catalog published.
+
+📖 [Full Documentation](react/workflow-listing/README.md)
 
 ---
 

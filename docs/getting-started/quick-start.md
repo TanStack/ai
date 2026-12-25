@@ -35,6 +35,8 @@ Not on the web?
 - **React Native or Expo:** go to [Quick Start: React Native](./quick-start-react-native).
 - **No UI, only a backend:** go to [Quick Start: Server Only](./quick-start-server).
 
+For a draft that waits for approval and a catalog event, open [Workflow listing](../tutorials/workflow-listing).
+
 ## 1. Install
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->

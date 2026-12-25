@@ -74,3 +74,5 @@ A workflow approval appears as a `workflow.approval.requested` custom event. Sub
 One `agentStep` checkpoints the final agent result. A worker that stops before the checkpoint can execute the whole agent again. Keep results JSON-serializable and use idempotent side effects.
 
 Use [durable Harness sessions](../harness/durable-sessions) when a long-running agent needs to recover within its model and tool loop.
+
+The same steps are a React app in [Workflow listing](../tutorials/workflow-listing).
