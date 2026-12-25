@@ -1,5 +1,22 @@
 # @tanstack/ai-computer-playwright
 
+## 1.2.0
+
+### Minor Changes
+
+- [#2540](https://github.com/TanStack/ai/pull/2540) [`f0f28cf`](https://github.com/TanStack/ai/commit/f0f28cf2df5e4f2c8805e8122d8ddfc40507fa0d) - Use `findWindowsControl`, `findMacControl` or `findBrowserControl` to find one enabled control by role and accessible name. The helpers check the click point and return driver coordinates. If they cannot identify the target, they return `undefined`.
+
+  Use `playwrightAdapter()` as the `browser` option on `localComputer` to run web tasks in a separate Playwright context.
+
+  Give `playwrightComputer` or `createPlaywrightComputerDriver` a `controls` map of accessible names to HTML roles. Use `runPlan` to fill fields, press buttons and select options. The driver checks the original elements again before it acts.
+
+  Use `watchBrowserFrames` to receive PNG frames from a Chromium page. Abort the stream to release its session.
+
+### Patch Changes
+
+- Updated dependencies [[`181bbd8`](https://github.com/TanStack/ai/commit/181bbd8e7e65318eb404b154ea671b4fb4fa7960), [`181bbd8`](https://github.com/TanStack/ai/commit/181bbd8e7e65318eb404b154ea671b4fb4fa7960), [`181bbd8`](https://github.com/TanStack/ai/commit/181bbd8e7e65318eb404b154ea671b4fb4fa7960), [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23), [`f0f28cf`](https://github.com/TanStack/ai/commit/f0f28cf2df5e4f2c8805e8122d8ddfc40507fa0d)]:
+  - @tanstack/ai-computer-use@1.4.0
+
 ## 1.1.1
 
 ### Patch Changes

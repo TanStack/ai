@@ -1,5 +1,14 @@
 # @tanstack/ai-openrouter
 
+## 1.4.2
+
+### Patch Changes
+
+- [#2630](https://github.com/TanStack/ai/pull/2630) [`d341269`](https://github.com/TanStack/ai/commit/d34126985d8863f1bf326e136df1a4e001b4f345) - `openRouterText` now reports a Chat Completions refusal (`delta.refusal`) as a `RUN_ERROR` with code `refusal` and the refusal text, like `openaiCompatibleText`. Before, the run ended with no text and `finishReason: 'stop'`, and structured output failed with a missing or empty result. A stream that fails after the refusal still reports the refusal.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.4.1
 
 ### Patch Changes

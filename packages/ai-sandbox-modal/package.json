@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-sandbox-modal",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Modal sandbox provider for TanStack AI.",
   "license": "MIT",
   "repository": {

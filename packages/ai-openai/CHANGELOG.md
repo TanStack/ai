@@ -1,5 +1,19 @@
 # @tanstack/ai-openai
 
+## 1.6.0
+
+### Minor Changes
+
+- [#2637](https://github.com/TanStack/ai/pull/2637) [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23) - Send screenshots to the Decisions API with `modelOptions.images` in `decide()`. On Node.js, use `openaiResponsesSocket` from `@tanstack/ai-openai/responses-socket` with the optional `ws` peer to reuse one connection across computer tasks. The connection accepts computer calls and function calls such as navigation and accessibility.
+
+  Keep computer call IDs valid when switching models in the same Responses conversation.
+
+### Patch Changes
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`ef271c9`](https://github.com/TanStack/ai/commit/ef271c9ed4a8deea5f8654b71b50dcba0c005c8c), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`a939c32`](https://github.com/TanStack/ai/commit/a939c32bd4b587d67fabba7722038c40240c026e), [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23), [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23), [`d812491`](https://github.com/TanStack/ai/commit/d81249191bdc808da2d54b7d087dd530816fc50a), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+  - @tanstack/openai-base@1.5.1
+
 ## 1.5.0
 
 ### Minor Changes

@@ -1,5 +1,20 @@
 # @tanstack/ai-ollama
 
+## 1.2.2
+
+### Patch Changes
+
+- [#2549](https://github.com/TanStack/ai/pull/2549) [`5fcbc72`](https://github.com/TanStack/ai/commit/5fcbc728901f1ed59860d5ff257dc5cb42758a0f) - Keep the text and reasoning that arrive on the final `done: true` chunk of an Ollama chat stream. Ollama flushes what its tool-call and think-tag parsers still hold back on that chunk, and the adapter dropped it, so a reply could lose its tail (or all of it, when it looked like the start of a tool call). The chunk now goes through the same handling as the others before the run finishes.
+
+- [#2612](https://github.com/TanStack/ai/pull/2612) [`ed1efff`](https://github.com/TanStack/ai/commit/ed1effffb066b88de9dddc24140bd6e4b102d8aa) - When an Ollama chat or structured output request gets a non-2xx HTTP response, the error now carries the HTTP `status`, and its `code` is that status as a string. Before, a missing model (404) and a bad key (401) differed only in the message text.
+
+- [#2626](https://github.com/TanStack/ai/pull/2626) [`6518001`](https://github.com/TanStack/ai/commit/6518001f9ea7d326b627e1b582c2efff7d04ef6a) - Fix `ollamaSummarize(model, { host })` and `createOllamaSummarize(model, undefined, { host })` ignoring the `host` option and calling `OLLAMA_HOST` or localhost instead. A host passed as the second argument of `createOllamaSummarize` still comes first.
+
+- [#2572](https://github.com/TanStack/ai/pull/2572) [`4a9cec1`](https://github.com/TanStack/ai/commit/4a9cec1b910203aa16f481aafa38e2cfd40fc8ef) - Send a `url` image source with a base64 `data:` URL as its base64 bytes. Ollama does not fetch URLs and rejected both kinds with `illegal base64 data`. A remote URL now throws a clear error before the request. Image sources are now decoded and passed to the Ollama SDK as bytes, so an image value that happens to name a local file is no longer read from disk by the Node SDK.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.2.1
 
 ### Patch Changes

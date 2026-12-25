@@ -1,5 +1,16 @@
 # @tanstack/ai-anthropic
 
+## 1.4.3
+
+### Patch Changes
+
+- [#2664](https://github.com/TanStack/ai/pull/2664) [`245303c`](https://github.com/TanStack/ai/commit/245303c870a6fc49b6cfa138ec3cd5384b7931cd) - Harden the automatic prompt cache markers for a tool list that starts with the deferred placeholder. No tool gets a marker, and the marker goes to a system block instead. `chat()` does not build such a list today, so requests do not change.
+
+- [#2559](https://github.com/TanStack/ai/pull/2559) [`dd3d00d`](https://github.com/TanStack/ai/commit/dd3d00de9adc3f032874c48d94f5a91e9eb622dc) - Report `model_context_window_exceeded` in Bedrock Converse `structuredOutput` / `structuredOutputStream` and Anthropic `structuredOutput` as a `context_overflow` error instead of returning truncated output or reporting a clean `RUN_FINISHED`.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.4.2
 
 ### Patch Changes

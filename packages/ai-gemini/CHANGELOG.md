@@ -1,5 +1,24 @@
 # @tanstack/ai-gemini
 
+## 1.9.0
+
+### Minor Changes
+
+- [#2637](https://github.com/TanStack/ai/pull/2637) [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23) - Use `geminiText` with `createComputerUse` to control a browser or desktop. Register the same tools, middleware and interrupt in `chat()`. Gemini can request approval before an action and receives a screenshot after it runs.
+
+  The `actionResolver` option on `createComputerUse` now supports Gemini alongside OpenAI and Anthropic.
+
+### Patch Changes
+
+- [#2560](https://github.com/TanStack/ai/pull/2560) [`d54effc`](https://github.com/TanStack/ai/commit/d54effcf7b8f48a972421efccee1d2b3379478d0) - When a Gemini request fails and the client error carries a status, the `RUN_ERROR` now carries it as `status`, like the other adapters. This covers chat, structured output, agentic video and the experimental Interactions adapter. Before, the status survived only inside the error message.
+
+- [#2554](https://github.com/TanStack/ai/pull/2554) [`3b754b6`](https://github.com/TanStack/ai/commit/3b754b6096dbc08c77e4c38a3a3f9d0601dae9e9) - Fix Gemini `generateContent` usage so `promptTokens` includes `toolUsePromptTokenCount`. With built-in tools such as URL context or Google Search, the tool results are billed as input and counted in `totalTokenCount`, but `promptTokens` left them out, so it no longer added up with `completionTokens` to `totalTokens`. The same applies to the Gemini Live (realtime) usage. Usage from the Interactions API is not changed.
+
+- [#2575](https://github.com/TanStack/ai/pull/2575) [`267c1ed`](https://github.com/TanStack/ai/commit/267c1eda1c68fdc53fe7584478540d2f710b692a) - Fix Vertex AI request formatting when a user message directly follows a tool result. On Vertex AI, `GeminiTextAdapter` now keeps `functionResponse` turns separate from adjacent plain user turns while preserving parallel `functionResponse` grouping, multimodal tool result parts, and existing Gemini Developer API merging.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.8.0
 
 ### Minor Changes
