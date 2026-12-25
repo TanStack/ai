@@ -3,12 +3,39 @@ import { chat, createChatOptions, toolDefinition } from '@tanstack/ai'
 import { BedrockConverseTextAdapter } from '@tanstack/ai-bedrock'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { z } from 'zod'
+import type { ModelMessage } from '@tanstack/ai'
 import type { ResolvedBedrockAuth } from '@tanstack/ai-bedrock'
 
 const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 // Haiku 4.5 supports prompt caching on system prompts, messages, and tools.
 const MODEL = 'us.anthropic.claude-haiku-4-5-20251001-v1:0'
+
+/** An image with no caption, then a tool call with no text before it. */
+const EMPTY_TEXT_HISTORY: Array<ModelMessage> = [
+  {
+    role: 'user',
+    content: [
+      { type: 'text', content: '' },
+      {
+        type: 'image',
+        source: { type: 'data', value: 'aGk=', mimeType: 'image/png' },
+      },
+    ],
+  },
+  {
+    role: 'assistant',
+    content: [{ type: 'text', content: '' }],
+    toolCalls: [
+      {
+        id: 'lookup-1',
+        type: 'function',
+        function: { name: 'lookup', arguments: '{"query":"image"}' },
+      },
+    ],
+  },
+  { role: 'tool', toolCallId: 'lookup-1', content: 'found' },
+]
 
 /**
  * `@aws-sdk/client-bedrock-runtime` defaults to HTTP/2 for streaming calls and
@@ -74,6 +101,9 @@ export const Route = createFileRoute('/api/bedrock-converse-cache')({
             ],
             tools: [lookup],
             messages: [
+              ...(new URL(request.url).searchParams.has('empty-text')
+                ? EMPTY_TEXT_HISTORY
+                : []),
               {
                 role: 'user',
                 content: [
