@@ -464,6 +464,25 @@ describe('discriminated unions', () => {
     })
   })
 
+  it('still rejects a oneOf that no null matches because two branches do', () => {
+    const withNulls = (count: number) =>
+      makeStructuredOutputCompatible({
+        type: 'object',
+        properties: {
+          v: {
+            oneOf: [
+              ...(shape.oneOf ?? []),
+              ...Array.from({ length: count }, () => ({ type: 'null' })),
+            ],
+          },
+        },
+        required: ['v'],
+      })
+
+    expect(withNulls(1).properties.v.anyOf).toContainEqual({ type: 'null' })
+    expect(() => withNulls(2)).toThrow('oneOf is not supported')
+  })
+
   it('still rejects a oneOf without a discriminator', () => {
     expect(() =>
       makeStructuredOutputCompatible({

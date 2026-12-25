@@ -86,6 +86,7 @@ function discriminatedOneOfToAnyOf(schema: JSONSchema): JSONSchema {
   if (
     !Array.isArray(schema.oneOf) ||
     'anyOf' in schema ||
+    schema.oneOf.filter(isNullBranch).length > 1 ||
     unionDiscriminator(schema.oneOf) === undefined
   ) {
     return schema
