@@ -825,7 +825,7 @@ To download an HTTP(S) URL, the server must keep the full file in memory. This c
 ## Try Auto in the React media example
 
 1. Follow the [workspace setup steps](https://github.com/TanStack/ai/blob/main/CONTRIBUTING.md#initial-setup).
-2. From the repository root, run `pnpm --filter ts-react-media dev`. Open the URL that Vite prints.
+2. From the repository root, run `pnpm --filter ts-react-chat dev:vite`. Open `/media` on the URL that Vite prints.
 3. Open **API keys**. Paste a [sandbox key](https://pixelrouter.ai/dashboard?mode=sandbox&tab=keys) under **Pixel Router** and select **Save**.
 4. Choose **Text-to-Video**. In the video picker, select **Auto (text to video)** under **Pixel Router**.
 5. Enter a text prompt and select **Generate**.

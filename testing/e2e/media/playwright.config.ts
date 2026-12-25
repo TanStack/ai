@@ -7,7 +7,7 @@ export default defineConfig({
   use: { baseURL },
   webServer: {
     command:
-      'pnpm --filter ts-react-media exec vite dev --host 127.0.0.1 --port 38818 --strictPort',
+      'pnpm --filter ts-react-chat exec vite dev --host 127.0.0.1 --port 38818 --strictPort',
     url: baseURL,
     timeout: 120000,
     reuseExistingServer: !process.env.CI,

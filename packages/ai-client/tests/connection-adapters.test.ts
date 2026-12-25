@@ -1246,6 +1246,36 @@ describe('connection-adapters', () => {
       })
       expect(params.messages).toHaveLength(1)
     })
+
+    it('passes run input when the factory declares fewer than four parameters', async () => {
+      let input: RunAgentInput | undefined
+      function factory(
+        _messages: unknown,
+        _data: unknown,
+        _signal: AbortSignal | undefined = undefined,
+        runInput?: RunAgentInput,
+      ) {
+        input = runInput
+        return (async function* () {})()
+      }
+
+      const adapter = stream(factory)
+      for await (const _ of adapter.connect(
+        [{ role: 'user', content: 'Hello' }],
+        undefined,
+        undefined,
+        RUN_CONTEXT,
+      )) {
+        // Consume
+      }
+
+      expect(factory.length).toBe(2)
+      expect(input).toMatchObject({
+        threadId: 'thread-1',
+        runId: 'run-1',
+      })
+    })
+
     it('should delegate to stream factory', async () => {
       const streamFactory = vi.fn().mockImplementation(function* () {
         yield {

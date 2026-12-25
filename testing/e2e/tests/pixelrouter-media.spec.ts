@@ -3,8 +3,8 @@ import { generateImage, generateVideo } from '@tanstack/ai'
 import {
   PixelRouterImage,
   PixelRouterVideo,
-} from '../../../examples/ts-react-media/src/lib/pixelrouter'
-import { createPixelRouterRequest } from '../../../examples/ts-react-media/src/lib/pixelrouter-request'
+} from '../../../examples/ts-react-chat/src/lib/pixelrouter'
+import { createPixelRouterRequest } from '../../../examples/ts-react-chat/src/lib/pixelrouter-request'
 
 const requestId = crypto.randomUUID()
 const key = 'pr_test_' + '0'.repeat(48)

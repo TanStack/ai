@@ -14,7 +14,7 @@ for (const kind of ['Image', 'Video']) {
           value: undefined,
         })
       })
-      await page.goto('/')
+      await page.goto('/media')
       const field = page.getByPlaceholder('Paste Pixel Router key…')
       // The key button is rendered before hydration.
       await expect(async () => {
@@ -25,11 +25,15 @@ for (const kind of ['Image', 'Video']) {
       await field.locator('..').getByRole('button', { name: 'Save' }).click()
       await expect(page.getByText('Your key', { exact: true })).toBeVisible()
       await page.getByRole('button', { name: 'Close', exact: true }).click()
-      await page.getByRole('button', { name: kind, exact: true }).click()
-      const picker = page
-        .locator('select')
-        .filter({ has: page.locator('option[value="' + model + '"]') })
-      await picker.selectOption(model)
+      await page
+        .getByRole('navigation', { name: 'Media' })
+        .getByRole('link', { name: kind, exact: true })
+        .click()
+      const picker = page.getByRole('combobox', { name: 'Model', exact: true })
+      await page
+        .getByRole('button', { name: 'Pixel Router', exact: true })
+        .click()
+      await expect(picker).toHaveValue(model)
       await page.locator('textarea').first().fill('A quiet lake')
       // Interrupt all submissions before any server function can reach a provider.
       await page.route('**/*', async (route) => {
@@ -48,17 +52,27 @@ for (const kind of ['Image', 'Video']) {
               {
                 type: 'CUSTOM',
                 name: 'generation:result',
-                value: kind === 'Video'
-                  ? { jobId: 'clip', url: '/fixture.mp4' }
-                  : { images: [{ url: '/fixture.png' }] },
+                value:
+                  kind === 'Video'
+                    ? { jobId: 'clip', url: '/fixture.mp4' }
+                    : { images: [{ url: '/fixture.png' }] },
               },
             ]
             if (submissions.length >= 3) {
-              chunks.push({ type: 'RUN_FINISHED', runId: 'run', threadId: 'media-video' })
+              chunks.push({
+                type: 'RUN_FINISHED',
+                runId: 'run',
+                threadId: 'media-video',
+              })
             }
             return route.fulfill({
-              headers: { 'x-tss-raw': 'true', 'content-type': 'text/event-stream' },
-              body: chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\n\n').join(''),
+              headers: {
+                'x-tss-raw': 'true',
+                'content-type': 'text/event-stream',
+              },
+              body: chunks
+                .map((chunk) => 'data: ' + JSON.stringify(chunk) + '\n\n')
+                .join(''),
             })
           }
         }
@@ -76,7 +90,9 @@ for (const kind of ['Image', 'Video']) {
             'base64',
           ),
         })
-        const remove = page.getByRole('button', { name: 'Remove reference.png' })
+        const remove = page.getByRole('button', {
+          name: 'Remove reference.png',
+        })
         await expect(remove).toBeVisible()
         await expect(submit).toBeDisabled()
         await remove.click()
@@ -89,14 +105,26 @@ for (const kind of ['Image', 'Video']) {
       ).toBeVisible()
       await expect(submit).toBeEnabled()
       expect(submissions).toHaveLength(1)
-      await picker.selectOption(model)
+      await page
+        .getByRole('button', { name: 'Pixel Router', exact: true })
+        .click()
+      await expect(picker).toHaveValue(model)
       await submit.click()
       await expect.poll(() => submissions.length).toBe(2)
       await expect(submit).toBeEnabled()
       const other = kind === 'Image' ? 'Video' : 'Image'
-      await page.getByRole('button', { name: other, exact: true }).click()
-      await page.getByRole('button', { name: kind, exact: true }).click()
-      await picker.selectOption(model)
+      await page
+        .getByRole('navigation', { name: 'Media' })
+        .getByRole('link', { name: other, exact: true })
+        .click()
+      await page
+        .getByRole('navigation', { name: 'Media' })
+        .getByRole('link', { name: kind, exact: true })
+        .click()
+      await page
+        .getByRole('button', { name: 'Pixel Router', exact: true })
+        .click()
+      await expect(picker).toHaveValue(model)
       await page.locator('textarea').first().fill('A quiet lake')
       await submit.click()
       await expect.poll(() => submissions.length).toBe(3)
@@ -106,7 +134,10 @@ for (const kind of ['Image', 'Video']) {
       )
       expect(ids[0]).toBeTruthy()
       expect(ids).toEqual([ids[0], ids[0], ids[0]])
-      const selector = kind === 'Video' ? 'video[src="/fixture.mp4"]' : 'img[src="/fixture.png"]'
+      const selector =
+        kind === 'Video'
+          ? 'video[src="/fixture.mp4"]'
+          : 'img[src="/fixture.png"]'
       await expect(page.locator(selector)).toBeVisible()
       await submit.click()
       await expect.poll(() => submissions.length).toBe(4)

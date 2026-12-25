@@ -6,7 +6,12 @@ import { getGuitars } from '@/lib/tools'
 const DUMMY_KEY = 'sk-ant-e2e-test-dummy-key'
 
 /** Models the spec drives through this route. */
-const WIRE_MODELS = ['claude-sonnet-4-5', 'claude-opus-5-5'] as const
+const WIRE_MODELS = [
+  'claude-sonnet-4-5',
+  'claude-opus-5-5',
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
+] as const
 type WireModel = (typeof WIRE_MODELS)[number]
 
 /** Reads `model` from the request body. Defaults to `claude-sonnet-4-5`. */

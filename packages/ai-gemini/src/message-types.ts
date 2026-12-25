@@ -183,6 +183,8 @@ export interface GeminiMessageMetadataByModality {
 export interface GeminiToolCallMetadata extends ProviderExecutedToolMetadata {
   thoughtSignature?: string
   gemini?: {
+    /** Native replay of a computer action selected by the host. */
+    computerAction?: { name: string; args: Record<string, unknown> }
     groundingMetadata?: GroundingMetadata
     /**
      * The step's built-in tool parts (`toolCall`, `toolResponse`,
