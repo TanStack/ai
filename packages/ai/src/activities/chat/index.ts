@@ -101,6 +101,7 @@ import type {
   SubagentsBag,
 } from './agents/spawn'
 import { SUBAGENT_PLAN_KEY, readSubagentTurn } from './agents/turn'
+import { PARENT_TIMEOUT_SIGNAL } from './agents/bound'
 import {
   MiddlewareAbortError,
   ToolCallManager,
@@ -126,6 +127,13 @@ import {
   untilFinishReason,
 } from './agent-loop-strategies'
 import { isCancelRequestedReason } from './cancel'
+import {
+  combineAbortSignals,
+  createActivityAbortControls,
+  raceAsyncIterableWithAbort,
+  raceWithAbort,
+  toAbortError,
+} from '../../utilities/activity-abort'
 import { sandboxApprovalActivity } from '../../activity-types'
 import {
   applyActivityDeltaToRecords,
@@ -724,6 +732,14 @@ export interface TextActivityOptions<
   /** AbortController for cancellation */
   abortController?: TextOptions['abortController']
   /**
+   * Maximum total duration of this `chat()` invocation in milliseconds.
+   * No default — omit for unlimited wait.
+   * Composed with {@link abortController}; the first abort wins and keeps its
+   * reason. A timeout rejects with a `TimeoutError` and routes to middleware
+   * `onAbort` rather than `onError`.
+   */
+  timeout?: TextOptions['timeout']
+  /**
    * Strategy for controlling the agent loop. Default:
    * `combineStrategies([maxIterations(5), untilFinishReason(['length'])])`.
    * A strategy that goes on after a `length` answer makes the model send the
@@ -1023,6 +1039,10 @@ interface TextEngineConfig<
   adapter: TAdapter
   systemPrompts?: Array<SystemPrompt>
   params: TParams
+  /** Composed effective abort signal from caller `abortController` and/or `timeout`. */
+  abortSignal?: AbortSignal
+  /** Timeout-only abort signal, present only when `timeout` was opted into. */
+  timeoutSignal?: AbortSignal
   middleware?: Array<AnyChatMiddleware>
   context?: TContext
   /**
@@ -1074,28 +1094,6 @@ interface TextEngineConfig<
 
 type ToolPhaseResult = 'continue' | 'stop' | 'wait'
 type CyclePhase = 'processText' | 'executeToolCalls'
-
-/**
- * Combine two optional AbortSignals into one that aborts when either does.
- * Returns the other signal directly when one is absent or already aborted.
- * (Manual implementation — `AbortSignal.any` requires Node >= 20.3.)
- */
-function combineAbortSignals(
-  a: AbortSignal | undefined,
-  b: AbortSignal | undefined,
-): AbortSignal | undefined {
-  if (!a) return b
-  if (!b) return a
-  if (a.aborted) return a
-  if (b.aborted) return b
-  const controller = new AbortController()
-  const onAbort = (source: AbortSignal) => () => {
-    controller.abort(source.reason)
-  }
-  a.addEventListener('abort', onAbort(a), { once: true })
-  b.addEventListener('abort', onAbort(b), { once: true })
-  return controller.signal
-}
 
 /** Wait `ms`, or less when the signal aborts. It never rejects. */
 function waitOrAbort(ms: number, signal: AbortSignal | undefined) {
@@ -1225,6 +1223,7 @@ class TextEngine<
   private readonly streamId: string
   private readonly effectiveRequest?: Request | RequestInit
   private readonly effectiveSignal?: AbortSignal
+  private readonly timeoutSignal?: AbortSignal
   /** The caller signal plus ctx.abort(), only when there is a caller signal. */
   private readonly linkedSignal?: AbortSignal
 
@@ -1345,10 +1344,12 @@ class TextEngine<
   private readonly deferredPromises: Array<Promise<unknown>> = []
   private abortReason?: string
   private readonly middlewareAbortController?: AbortController
-  // Combines the caller's signal with middleware abort() so running tools
-  // observe both cancellation sources via ctx.abortSignal.
+  // Combines the effective signal (caller + timeout) with middleware abort() so
+  // running tools observe all cancellation sources via ctx.abortSignal.
   private readonly toolAbortSignal?: AbortSignal
+  private readonly disposeToolAbortSignal: () => void
   private terminalHookCalled = false
+  private committedNonAbort = false
   /** The consumer stopped iterating (`break` or `return()`), so nothing may yield. */
   private consumerStopped = false
   /**
@@ -1458,7 +1459,9 @@ class TextEngine<
     >(this.tools)
     this.requestId = this.createId('chat')
     this.streamId = this.createId('stream')
-    this.effectiveSignal = config.params.abortController?.signal
+    this.effectiveSignal =
+      config.abortSignal ?? config.params.abortController?.signal
+    this.timeoutSignal = config.timeoutSignal
     this.threadId = config.params.threadId
     this.runIdOverride = config.params.runId
     this.parentRunIdOverride = config.params.parentRunId
@@ -1472,13 +1475,15 @@ class TextEngine<
     > = [devtoolsMiddleware(), ...(config.middleware || [])]
     this.middlewareRunner = new MiddlewareRunner(allMiddleware, logger)
     this.middlewareAbortController = new AbortController()
-    this.toolAbortSignal = combineAbortSignals(
+    const combinedToolAbort = combineAbortSignals(
       this.effectiveSignal,
       this.middlewareAbortController.signal,
     )
-    // With a caller signal, the provider request and ctx.signal follow
-    // ctx.abort() too. Without one they get no signal, as before: some SDKs
-    // drop their own timeout when a request has a signal.
+    this.toolAbortSignal = combinedToolAbort.signal
+    this.disposeToolAbortSignal = combinedToolAbort.dispose
+    // With a caller signal or timeout, the provider request and ctx.signal
+    // follow ctx.abort() too. Without either they get no signal, as before:
+    // some SDKs drop their own timeout when a request has a signal.
     this.linkedSignal = this.effectiveSignal ? this.toolAbortSignal : undefined
     this.effectiveRequest = this.linkedSignal
       ? { signal: this.linkedSignal }
@@ -1679,6 +1684,7 @@ class TextEngine<
     this.terminalHookCalled = true
 
     if (this.finalizationError) {
+      this.committedNonAbort = true
       const errForHook = errorFromRunDetails(this.finalizationError)
       if (this.middlewareRunner.hasOnError) {
         yield* this.runWhileYielding(
@@ -1691,6 +1697,7 @@ class TextEngine<
       return
     }
 
+    this.committedNonAbort = true
     this.addTerminalAssistantMessages()
     if (this.middlewareRunner.hasOnFinish) {
       yield* this.runWhileYielding(
@@ -1857,6 +1864,7 @@ class TextEngine<
         yield* this.emitSuccessfulEarlyTermination()
         if (!this.terminalHookCalled) {
           this.terminalHookCalled = true
+          this.committedNonAbort = true
           yield* this.runWhileYielding(
             this.middlewareRunner.runOnFinish(this.middlewareCtx, {
               finishReason: this.lastFinishReason,
@@ -1874,6 +1882,7 @@ class TextEngine<
 
       // A run stopped before it started runs no pending tools and raises no
       // interrupt. The `finally` below reports it through `onAbort`.
+      this.throwIfTimedOut()
       if (this.isCancelled()) return
 
       const pendingToolCalls = this.getPendingToolCallsFromMessages()
@@ -1881,6 +1890,7 @@ class TextEngine<
       const pendingPhase =
         yield* this.checkForPendingToolCalls(pendingToolCalls)
       if (pendingPhase === 'stop' || pendingPhase === 'wait') {
+        this.throwIfTimedOut()
         yield* this.runTerminalHook()
         return
       }
@@ -1922,6 +1932,7 @@ class TextEngine<
       if (!skipAgentLoop && !isStoppedAfterResume) {
         do {
           if (this.earlyTermination) break
+          this.throwIfTimedOut()
           if (this.isCancelled()) return
 
           this.logger.agentLoop(`iteration=${this.middlewareCtx.iteration}`, {
@@ -2063,6 +2074,7 @@ class TextEngine<
       // Structured-output finalization stays paused until the caller submits
       // the result in a new invocation, but middleware must still observe one
       // terminal hook for the current invocation.
+      this.throwIfTimedOut()
       yield* this.runTerminalHook()
     } catch (error: unknown) {
       if (
@@ -2113,8 +2125,32 @@ class TextEngine<
               cancelRequested: isCancelRequestedReason(error.message),
             }),
           )
+        } else if (
+          this.isTimedOut() ||
+          (this.timeoutSignal !== undefined && this.isAborted())
+        ) {
+          // Opted-in timeout (or caller abort winning a timeout-raced call) —
+          // call onAbort, not onError. Live-signal provider TimeoutError /
+          // AbortError falls through to onError and propagates.
+          const reason = this.resolveAbortReason()
+          const onAbort = this.middlewareRunner.runOnAbort(this.middlewareCtx, {
+            reason,
+            duration: Date.now() - this.streamStartTime,
+            cancelRequested: isCancelRequestedReason(reason),
+            ...(this.isTimedOut() ? { timedOut: true } : {}),
+          })
+          if (this.consumerStopped) {
+            const hook = this.runWhileYielding(onAbort)
+            while (!(await hook.next()).done) {
+              // the consumer is gone
+            }
+          } else {
+            yield* this.runWhileYielding(onAbort)
+          }
         } else {
-          // Genuine error — call onError
+          // Genuine error — commit before awaiting onError so a later abort or
+          // deadline inside onError cannot mask or swallow this error.
+          this.committedNonAbort = true
           this.logger.errors('chat run failed', {
             error,
             threadId: this.middlewareCtx.threadId,
@@ -2127,8 +2163,20 @@ class TextEngine<
           )
         }
       }
-      // Don't rethrow middleware abort errors — the run just stops gracefully
-      if (!(error instanceof MiddlewareAbortError)) {
+      // Once terminal handling has committed to `onFinish` or `onError`,
+      // propagate the error as-is even if a timeout or caller abort landed
+      // during the hook. Otherwise: don't rethrow middleware abort errors;
+      // timeouts reject with TimeoutError; caller aborts on a timeout-raced
+      // stream stop cleanly to preserve durable detach and existing callers.
+      if (this.committedNonAbort) {
+        throw error
+      } else if (error instanceof MiddlewareAbortError) {
+        // stop gracefully
+      } else if (this.isTimedOut()) {
+        throw toAbortError(this.timeoutSignal?.reason)
+      } else if (this.timeoutSignal !== undefined && this.isAborted()) {
+        // Caller abort won over opted-in timeout; stop stream cleanly.
+      } else {
         throw error
       }
     } finally {
@@ -2140,6 +2188,7 @@ class TextEngine<
           reason,
           duration: Date.now() - this.streamStartTime,
           cancelRequested: isCancelRequestedReason(reason),
+          ...(this.isTimedOut() ? { timedOut: true } : {}),
         })
         if (this.consumerStopped) {
           // This `finally` runs inside `return()`. A yield here would leave
@@ -2152,6 +2201,10 @@ class TextEngine<
         } else {
           yield* this.runWhileYielding(onAbort)
         }
+      }
+
+      if (this.timeoutSignal) {
+        this.disposeToolAbortSignal()
       }
 
       // Await deferred promises (non-blocking side effects)
@@ -2469,9 +2522,12 @@ class TextEngine<
     // The hook can abort the run. Then no model call starts.
     if (this.isCancelled()) return
     const invokeModelStream = () =>
-      withExecutionScope(modelScope, () =>
-        this.adapter.chatStream(streamOptions),
-      )
+      withExecutionScope(modelScope, () => {
+        const rawStream = this.adapter.chatStream(streamOptions)
+        return this.timeoutSignal
+          ? raceAsyncIterableWithAbort(rawStream, this.linkedSignal)
+          : rawStream
+      })
     const source = answered
       ? modelCallChunks(answered.turn, {
           runId: this.runIdOverride ?? this.requestId,
@@ -5390,6 +5446,20 @@ class TextEngine<
     return this.isAborted() || this.isMiddlewareAborted()
   }
 
+  private isTimedOut(): boolean {
+    return (
+      this.timeoutSignal !== undefined &&
+      this.timeoutSignal.aborted &&
+      this.effectiveSignal?.reason === this.timeoutSignal.reason
+    )
+  }
+
+  private throwIfTimedOut(): void {
+    if (this.isTimedOut()) {
+      throw toAbortError(this.timeoutSignal?.reason)
+    }
+  }
+
   /**
    * The reason to report on `AbortInfo` for a cancelled run.
    *
@@ -5397,14 +5467,19 @@ class TextEngine<
    * (`ctx.abort(reason)` / `MiddlewareAbortError`). A caller that aborts its own
    * controller — `abortController.abort(RUN_CANCEL_REASON)`, the in-process
    * cancel channel — never touches that field, so the reason has to be read back
-   * off the caller's signal, which is the signal `isCancelled()` consults via
+   * off the effective signal, which is the signal `isCancelled()` consults via
    * `isAborted()`. A signal aborted with no reason carries a DOMException rather
-   * than a string, so non-string reasons are reported as absent.
+   * than a string, so non-string reasons are reported as absent except for
+   * `TimeoutError` from `timeout`.
    */
   private resolveAbortReason(): string | undefined {
     if (this.abortReason !== undefined) return this.abortReason
     const signalReason: unknown = this.effectiveSignal?.reason
-    return typeof signalReason === 'string' ? signalReason : undefined
+    if (typeof signalReason === 'string') return signalReason
+    if (this.isTimedOut() && signalReason instanceof Error) {
+      return signalReason.message
+    }
+    return undefined
   }
 
   /**
@@ -5422,6 +5497,11 @@ class TextEngine<
    */
   wasDetached(): boolean {
     return getRunDetached(this.middlewareCtx, { optional: true }) === true
+  }
+
+  /** Whether this run committed to `onFinish` or `onError` (not `onAbort`). */
+  hasCommittedNonAbort(): boolean {
+    return this.committedNonAbort
   }
 
   /**
@@ -5607,17 +5687,24 @@ class TextEngine<
     const modelScope = this.middlewareRunner.modelExecutionScope(
       this.middlewareCtx,
     )
-    const providerStream = withExecutionScope(modelScope, () =>
-      this.adapter.structuredOutputStream
-        ? this.adapter.structuredOutputStream(structuredCallOptions)
-        : fallbackStructuredOutputStream(
-            this.adapter,
-            structuredCallOptions,
-            (err) => {
-              fallbackAdapterError = err
-            },
-          ),
-    )
+    const providerStream = withExecutionScope(modelScope, () => {
+      if (this.adapter.structuredOutputStream) {
+        const rawStream = this.adapter.structuredOutputStream(
+          structuredCallOptions,
+        )
+        return this.timeoutSignal
+          ? raceAsyncIterableWithAbort(rawStream, this.linkedSignal)
+          : rawStream
+      }
+      return fallbackStructuredOutputStream(
+        this.adapter,
+        structuredCallOptions,
+        (err) => {
+          fallbackAdapterError = err
+        },
+        this.timeoutSignal ? this.linkedSignal : undefined,
+      )
+    })
 
     // ============================================================
     // structured-output.start synthesis
@@ -7171,6 +7258,14 @@ export function chat<
       'chat() needs a threadId. Pass a non-empty string, for example the id of the conversation.',
     )
   }
+  if (
+    options.timeout !== undefined &&
+    (!Number.isFinite(options.timeout) || options.timeout < 0)
+  ) {
+    throw new Error(
+      `Invalid activity timeout: expected a non-negative finite number, got ${String(options.timeout)}`,
+    )
+  }
   validateInterruptDefinitions(options.interrupts)
   validateCapabilities(
     readRuntimeMiddleware(options.middleware) ?? [],
@@ -7337,6 +7432,7 @@ function validateInterruptDefinitions(
 interface DeliveryEngineRef {
   current?: {
     wasDetached: () => boolean
+    hasCommittedNonAbort: () => boolean
     notifyDisconnected: () => void
   }
 }
@@ -7435,15 +7531,48 @@ function createDirectEngineStream(
 
 function runStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
+  engineRef: DeliveryEngineRef = {},
 ): AsyncIterable<StreamChunk> {
-  const engineRef: DeliveryEngineRef = {}
   const stream =
+    options.timeout === undefined &&
+    readParentTimeoutSignal(options) === undefined &&
     !(options.subagents?.agents && options.subagents.agents.length > 0) &&
     !hasMcpConfig(options.mcp)
       ? createDirectEngineStream(options, engineRef)
       : streamTextChunks(options, engineRef)
   publishDeliverySeams(stream, engineRef)
   return stream
+}
+
+/**
+ * Dispose MCP clients while ensuring a hung `close()` cannot strand an
+ * opted-in `timeout` run or overwrite committed success / genuine errors.
+ * When `signal` is already aborted, starts disposal synchronously and observes
+ * any rejection without awaiting. When `signal` is still live, bounds disposal
+ * by `signal` and suppresses only the abort-race rejection.
+ */
+async function disposeMcp(
+  mcpManager: MCPManager,
+  signal: AbortSignal | undefined,
+  timeoutSignal: AbortSignal | undefined,
+): Promise<void> {
+  if (!timeoutSignal || !signal) {
+    await mcpManager.dispose()
+    return
+  }
+  if (signal.aborted) {
+    void mcpManager.dispose().then(
+      () => undefined,
+      () => undefined,
+    )
+    return
+  }
+  try {
+    await raceWithAbort(mcpManager.dispose(), signal)
+  } catch (error) {
+    if (signal.aborted) return
+    throw error
+  }
 }
 
 /**
@@ -7459,10 +7588,13 @@ async function applyMcpToTextOptions(
     messages?: ReadonlyArray<any>
   },
   signal: AbortSignal | undefined,
+  raceAbort = false,
 ): Promise<void> {
+  const race = <T>(p: Promise<T>) => (raceAbort ? raceWithAbort(p, signal) : p)
+  const stopOption = raceAbort && signal ? { stopOnAbort: signal } : undefined
   let mcpTools
   try {
-    mcpTools = await mcpManager.discover(signal)
+    mcpTools = await race(mcpManager.discover(signal, stopOption))
   } catch (error) {
     if (signal?.aborted) return
     throw error
@@ -7475,7 +7607,7 @@ async function applyMcpToTextOptions(
   }
 
   try {
-    const context = await mcpManager.resolveContext(signal)
+    const context = await race(mcpManager.resolveContext(signal, stopOption))
     if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
       ;(textOptions as { messages?: Array<any> }).messages =
         mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
@@ -7483,8 +7615,10 @@ async function applyMcpToTextOptions(
   } catch (error) {
     if (signal?.aborted) return
     // discover() already disposed on its own failures; resolveContext does not.
-    // Never let dispose mask the resolveContext failure.
-    await mcpManager.dispose().catch(() => {})
+    // Never let dispose mask the resolveContext failure or strand a timeout.
+    await disposeMcp(mcpManager, signal, raceAbort ? signal : undefined).catch(
+      () => {},
+    )
     throw error
   }
 }
@@ -7492,6 +7626,8 @@ async function applyMcpToTextOptions(
 async function* runChatEngine(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
+  abortSignal?: AbortSignal,
+  timeoutSignal?: AbortSignal,
 ): AsyncIterable<StreamChunk> {
   const {
     adapter,
@@ -7504,19 +7640,15 @@ async function* runChatEngine(
   } = options
   const model = adapter.model
   const logger = resolveDebugOption(debug)
+  const effectiveSignal = abortSignal ?? options.abortController?.signal
 
-  const mcpManager =
-    mcp &&
-    ((mcp.clients?.length ?? 0) > 0 ||
-      mcp.prompts !== undefined ||
-      mcp.attachResources !== undefined)
-      ? MCPManager.from(mcp)
-      : null
+  const mcpManager = hasMcpConfig(mcp) ? MCPManager.from(mcp) : null
   if (mcpManager) {
     await applyMcpToTextOptions(
       mcpManager,
       textOptions,
-      options.abortController?.signal,
+      effectiveSignal,
+      timeoutSignal !== undefined,
     )
   }
 
@@ -7528,6 +7660,8 @@ async function* runChatEngine(
         Record<string, any>,
         any
       >,
+      abortSignal: effectiveSignal,
+      timeoutSignal,
       middleware,
       context,
     },
@@ -7539,14 +7673,70 @@ async function* runChatEngine(
     yield* engine.run()
   } finally {
     if (mcpManager) {
-      await mcpManager.dispose()
+      await disposeMcp(mcpManager, effectiveSignal, timeoutSignal)
     }
+  }
+}
+
+function readParentTimeoutSignal(options: object): AbortSignal | undefined {
+  return (options as { [PARENT_TIMEOUT_SIGNAL]?: AbortSignal })[
+    PARENT_TIMEOUT_SIGNAL
+  ]
+}
+
+/**
+ * Compose caller `abortController`, own `timeout`, and any inherited parent
+ * subagent timeout signal (without starting a new timer for children).
+ */
+function createChatAbortControls(options: {
+  abortController?: AbortController
+  timeout?: number
+}) {
+  const own = createActivityAbortControls({
+    abortSignal: options.abortController?.signal,
+    timeout: options.timeout,
+  })
+  const parentTimeoutSignal = readParentTimeoutSignal(options)
+  if (!parentTimeoutSignal) return own
+
+  const combinedTimeout = combineAbortSignals(
+    own.timeoutSignal,
+    parentTimeoutSignal,
+  )
+  const combinedSignal = combineAbortSignals(own.signal, parentTimeoutSignal)
+  return {
+    signal: combinedSignal.signal,
+    timeoutSignal: combinedTimeout.signal,
+    clear: () => {
+      combinedTimeout.dispose()
+      combinedSignal.dispose()
+      own.clear()
+    },
   }
 }
 
 async function* streamTextChunks(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
+): AsyncIterable<StreamChunk> {
+  const abortControls = createChatAbortControls(options)
+  try {
+    yield* streamTextChunksWithSignal(
+      options,
+      engineRef,
+      abortControls.signal,
+      abortControls.timeoutSignal,
+    )
+  } finally {
+    abortControls.clear()
+  }
+}
+
+async function* streamTextChunksWithSignal(
+  options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
+  engineRef: DeliveryEngineRef,
+  effectiveSignal: AbortSignal | undefined,
+  timeoutSignal: AbortSignal | undefined,
 ): AsyncIterable<StreamChunk> {
   // Children inherit the retention of this call. Their key is their own
   // threadId. The keys of this call win over the keys of a parent agent,
@@ -7565,11 +7755,17 @@ async function* streamTextChunks(
         : {}),
       promptCache:
         options.subagents.binding?.promptCache ?? options.promptCache.retention,
+      ...(timeoutSignal ? { [PARENT_TIMEOUT_SIGNAL]: timeoutSignal } : {}),
     },
   }
   const agents = bag?.agents ?? []
   if (bag && agents.length > 0 && bag.router) {
-    yield* runRoutedSubagents({ ...options, subagents: bag }, engineRef)
+    yield* runRoutedSubagents(
+      { ...options, subagents: bag },
+      engineRef,
+      effectiveSignal,
+      timeoutSignal,
+    )
     return
   }
   if (bag && agents.length > 0) {
@@ -7607,8 +7803,8 @@ async function* streamTextChunks(
       ...(options.subagentRunId !== undefined && {
         parentSubagentRunId: options.subagentRunId,
       }),
-      ...(options.abortController && {
-        abortSignal: options.abortController.signal,
+      ...(effectiveSignal && {
+        abortSignal: effectiveSignal,
       }),
       ...(turn && { turn }),
       sink,
@@ -7633,12 +7829,14 @@ async function* streamTextChunks(
           middleware: [...(options.middleware ?? []), calls.middleware],
         },
         engineRef,
+        effectiveSignal,
+        timeoutSignal,
       ),
       sink,
     )
     return
   }
-  yield* runChatEngine(options, engineRef)
+  yield* runChatEngine(options, engineRef, effectiveSignal, timeoutSignal)
 }
 
 /**
@@ -7675,10 +7873,12 @@ async function* streamWithChildUsage(
 async function* runRoutedSubagents(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
+  effectiveSignal?: AbortSignal,
+  timeoutSignal?: AbortSignal,
 ): AsyncIterable<StreamChunk> {
   const bag = options.subagents
   if (!bag?.router) {
-    yield* runChatEngine(options, engineRef)
+    yield* runChatEngine(options, engineRef, effectiveSignal, timeoutSignal)
     return
   }
   const threadId = options.threadId
@@ -7700,10 +7900,16 @@ async function* runRoutedSubagents(
     yield* runChatEngine(
       { ...options, threadId, runId, subagents: undefined },
       engineRef,
+      effectiveSignal,
+      timeoutSignal,
     )
     return
   }
-  const abortSignal = options.abortController?.signal
+  const abortSignal = effectiveSignal ?? options.abortController?.signal
+  const isTimedOut = () =>
+    timeoutSignal !== undefined &&
+    timeoutSignal.aborted &&
+    abortSignal?.reason === timeoutSignal.reason
   const turnMessages = turn?.before ?? messages
   const childResumeIds = turn?.children.flatMap((child) =>
     child.resume.map((entry) => entry.interruptId),
@@ -7726,11 +7932,22 @@ async function* runRoutedSubagents(
           interruptIds: options.resume?.map((entry) => entry.interruptId) ?? [],
         })) ??
       normalizeRouterPick(
-        await bag.router({
-          messages: turnMessages,
-          agents: bag.agents,
-          ...(abortSignal && { abortSignal }),
-        }),
+        await (timeoutSignal
+          ? raceWithAbort(
+              Promise.resolve(
+                bag.router({
+                  messages: turnMessages,
+                  agents: bag.agents,
+                  ...(abortSignal && { abortSignal }),
+                }),
+              ),
+              abortSignal,
+            )
+          : bag.router({
+              messages: turnMessages,
+              agents: bag.agents,
+              ...(abortSignal && { abortSignal }),
+            })),
         bag.agents,
       )
     // The run was stopped while the router decided. Start nothing. No
@@ -7767,6 +7984,8 @@ async function* runRoutedSubagents(
           ...(turn && { resume: turn.rest }),
         },
         engineRef,
+        abortSignal,
+        timeoutSignal,
       )
       return
     }
@@ -7814,7 +8033,7 @@ async function* runRoutedSubagents(
       }
       const stepChunks: Array<StreamChunk> = []
       if (entries.length > 0) {
-        for await (const chunk of spawnNamedAgents(
+        const spawned = spawnNamedAgents(
           entries,
           { ...bag, order: step.order ?? bag.order },
           {
@@ -7830,7 +8049,10 @@ async function* runRoutedSubagents(
             }),
           },
           sink,
-        )) {
+        )
+        for await (const chunk of timeoutSignal
+          ? raceAsyncIterableWithAbort(spawned, abortSignal)
+          : spawned) {
           const tagged = withPlan(chunk, plan)
           stepChunks.push(tagged)
           await subagentPersistence?.chunk({ threadId, runId, chunk: tagged })
@@ -7860,14 +8082,18 @@ async function* runRoutedSubagents(
     }
 
     if (abortSignal?.aborted) {
-      const error = new Error('Aborted')
-      error.name = 'AbortError'
+      const error = isTimedOut()
+        ? toAbortError(timeoutSignal?.reason)
+        : Object.assign(new Error('Aborted'), { name: 'AbortError' })
       await subagentPersistence?.abort({
         threadId,
         runId,
         error,
         usage: sink.total,
       })
+      if (isTimedOut()) {
+        throw error
+      }
       yield withChildUsage(
         {
           type: EventType.RUN_FINISHED,
@@ -7960,6 +8186,8 @@ async function* runRoutedSubagents(
             ],
           },
           engineRef,
+          abortSignal,
+          timeoutSignal,
         ),
         sink,
       )
@@ -7978,6 +8206,14 @@ async function* runRoutedSubagents(
     )
   } catch (error) {
     await subagentPersistence?.abort({ threadId, runId, error })
+    if (
+      engineRef.current?.hasCommittedNonAbort() !== true &&
+      timeoutSignal !== undefined &&
+      abortSignal?.aborted &&
+      !isTimedOut()
+    ) {
+      return
+    }
     throw error
   }
 }
@@ -8123,15 +8359,28 @@ function readRoutedSubagentPersistence(
  * Runs the full agentic loop (if tools are provided) but returns the joined
  * text plus every chunk the run produced.
  */
-function runNonStreamingText(
+async function runNonStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, false>,
 ) {
-  const stream = runStreamingText({
-    ...options,
-    stream: true,
-  })
+  const engineRef: DeliveryEngineRef = {}
+  const stream = runStreamingText(
+    {
+      ...options,
+      stream: true,
+    },
+    engineRef,
+  )
 
-  return streamToText(stream)
+  const result = await streamToText(stream)
+  if (
+    (options.timeout !== undefined ||
+      readParentTimeoutSignal(options) !== undefined) &&
+    engineRef.current?.hasCommittedNonAbort() !== true &&
+    options.abortController?.signal.aborted
+  ) {
+    throw toAbortError(options.abortController.signal.reason)
+  }
+  return result
 }
 
 /**
@@ -8225,71 +8474,85 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
   const source =
     adapter.combinedStructuredOutputSource?.(options.modelOptions) ?? 'text'
 
-  const mcpManager =
-    mcp &&
-    ((mcp.clients?.length ?? 0) > 0 ||
-      mcp.prompts !== undefined ||
-      mcp.attachResources !== undefined)
-      ? MCPManager.from(mcp)
-      : null
-  if (mcpManager) {
-    await applyMcpToTextOptions(
-      mcpManager,
-      textOptions,
-      options.abortController?.signal,
-    )
-  }
-
-  const engine = new TextEngine(
-    {
-      adapter,
-      params: { ...textOptions, model, logger } as TextOptions<
-        Record<string, unknown>,
-        Record<string, unknown>,
-        any
-      >,
-      middleware,
-      context,
-      finalStructuredOutput: {
-        jsonSchema,
-        yieldChunks: false,
-        normalize,
-        ...(validate ? { validate } : {}),
-        ...(nativeCombined ? { nativeCombined: true } : {}),
-        source,
-      },
-    },
-    logger,
-  )
-
+  const abortControls = createChatAbortControls(options)
+  const mcpManager = hasMcpConfig(mcp) ? MCPManager.from(mcp) : null
   try {
+    if (mcpManager) {
+      await applyMcpToTextOptions(
+        mcpManager,
+        textOptions,
+        abortControls.signal,
+        abortControls.timeoutSignal !== undefined,
+      )
+    }
+
+    const engine = new TextEngine(
+      {
+        adapter,
+        params: { ...textOptions, model, logger } as TextOptions<
+          Record<string, unknown>,
+          Record<string, unknown>,
+          any
+        >,
+        abortSignal: abortControls.signal,
+        timeoutSignal: abortControls.timeoutSignal,
+        middleware,
+        context,
+        finalStructuredOutput: {
+          jsonSchema,
+          yieldChunks: false,
+          normalize,
+          ...(validate ? { validate } : {}),
+          ...(nativeCombined ? { nativeCombined: true } : {}),
+          source,
+        },
+      },
+      logger,
+    )
+
     // Consume the stream — chunks pipe through middleware but are not yielded externally
     for await (const _chunk of engine.run()) {
       // intentionally empty
     }
+
+    if (
+      abortControls.timeoutSignal &&
+      !engine.hasCommittedNonAbort() &&
+      abortControls.signal?.aborted
+    ) {
+      throw toAbortError(abortControls.signal.reason)
+    }
+
+    const finalizationError = engine.getFinalizationError()
+    if (finalizationError) {
+      throw errorFromRunDetails(finalizationError)
+    }
+
+    // If a validator ran, return the validated value (typed by InferSchemaType
+    // via the callback closure). Otherwise return the raw data.
+    const validated = engine.getValidatedStructuredOutput()
+    if (validated) {
+      return validated.value as InferSchemaType<TSchema>
+    }
+
+    const result = engine.getStructuredOutputResult()
+    if (!result) {
+      throw new Error('structured output finalization produced no result')
+    }
+    return result.data as InferSchemaType<TSchema>
   } finally {
-    if (mcpManager) {
-      await mcpManager.dispose()
+    try {
+      if (mcpManager) {
+        await disposeMcp(
+          mcpManager,
+          abortControls.signal,
+          abortControls.timeoutSignal,
+        )
+      }
+    } finally {
+      abortControls.clear()
     }
   }
-
-  const finalizationError = engine.getFinalizationError()
-  if (finalizationError) {
-    throw errorFromRunDetails(finalizationError)
-  }
-
-  // If a validator ran, return the validated value (typed by InferSchemaType
-  // via the callback closure). Otherwise return the raw data.
-  const validated = engine.getValidatedStructuredOutput()
-  if (validated) {
-    return validated.value as InferSchemaType<TSchema>
-  }
-
-  const result = engine.getStructuredOutputResult()
-  if (!result) {
-    throw new Error('structured output finalization produced no result')
-  }
-  return result.data as InferSchemaType<TSchema>
 }
 
 /**
@@ -8340,6 +8603,7 @@ async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
   options: StructuredOutputOptions<Record<string, unknown>>,
   onAdapterError?: (err: unknown) => void,
+  raceSignal?: AbortSignal,
 ): AsyncIterable<AdapterYieldChunk> {
   const { chatOptions } = options
   // Synthesize run/message IDs. The run id only when the caller didn't supply one.
@@ -8362,8 +8626,13 @@ async function* fallbackStructuredOutputStream(
 
   let result: StructuredOutputResult<unknown>
   try {
-    result = await adapter.structuredOutput(options)
+    result = await (raceSignal
+      ? raceWithAbort(adapter.structuredOutput(options), raceSignal)
+      : adapter.structuredOutput(options))
   } catch (error) {
+    if (raceSignal?.aborted) {
+      throw error
+    }
     onAdapterError?.(error)
     const message = error instanceof Error ? error.message : String(error)
     // An answer that is not JSON gets the same code as on the engine's own
@@ -8593,51 +8862,57 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     ? (data: unknown): unknown => parseWithStandardSchema(outputSchema, data)
     : undefined
 
-  const mcpManager =
-    mcp &&
-    ((mcp.clients?.length ?? 0) > 0 ||
-      mcp.prompts !== undefined ||
-      mcp.attachResources !== undefined)
-      ? MCPManager.from(mcp)
-      : null
-  if (mcpManager) {
-    await applyMcpToTextOptions(
-      mcpManager,
-      textOptions,
-      options.abortController?.signal,
-    )
-  }
-
-  // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
-  // callers). TextEngine handles the conversion uniformly.
-  const engine = new TextEngine(
-    {
-      adapter,
-      params: { ...textOptions, model, logger } as TextOptions<
-        Record<string, unknown>,
-        Record<string, unknown>,
-        any
-      >,
-      middleware,
-      context,
-      finalStructuredOutput: {
-        jsonSchema,
-        yieldChunks: true,
-        normalize,
-        ...(validate ? { validate } : {}),
-        ...(nativeCombined ? { nativeCombined: true } : {}),
-        source,
-      },
-    },
-    logger,
-  )
-  engineRef.current = engine
-
+  const abortControls = createChatAbortControls(options)
+  const mcpManager = hasMcpConfig(mcp) ? MCPManager.from(mcp) : null
   try {
+    if (mcpManager) {
+      await applyMcpToTextOptions(
+        mcpManager,
+        textOptions,
+        abortControls.signal,
+        abortControls.timeoutSignal !== undefined,
+      )
+    }
+
+    // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
+    // callers). TextEngine handles the conversion uniformly.
+    const engine = new TextEngine(
+      {
+        adapter,
+        params: { ...textOptions, model, logger } as TextOptions<
+          Record<string, unknown>,
+          Record<string, unknown>,
+          any
+        >,
+        abortSignal: abortControls.signal,
+        timeoutSignal: abortControls.timeoutSignal,
+        middleware,
+        context,
+        finalStructuredOutput: {
+          jsonSchema,
+          yieldChunks: true,
+          normalize,
+          ...(validate ? { validate } : {}),
+          ...(nativeCombined ? { nativeCombined: true } : {}),
+          source,
+        },
+      },
+      logger,
+    )
+    engineRef.current = engine
+
     yield* engine.run()
   } finally {
-    if (mcpManager) {
-      await mcpManager.dispose()
+    try {
+      if (mcpManager) {
+        await disposeMcp(
+          mcpManager,
+          abortControls.signal,
+          abortControls.timeoutSignal,
+        )
+      }
+    } finally {
+      abortControls.clear()
     }
   }
 }

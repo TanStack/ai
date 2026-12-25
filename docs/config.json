@@ -254,7 +254,7 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Stream Events",

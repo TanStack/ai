@@ -15,6 +15,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   DetachableRunCapability,
+  EventType,
   InMemoryRunStore,
   RunDetachedCapability,
   memoryStream,
@@ -953,5 +954,90 @@ describe('withSandbox detach — the persistence-side effect', () => {
     expect(destroys).toBe(0)
     // And the verdict core reads to decide whether to close the delivery log.
     expect(ctx.getOptional(RunDetachedCapability)).toBe(true)
+  })
+
+  it('destroys instead of detaching when onAbort reports timedOut: true (cancelRequested: false)', async () => {
+    const runs = await seededRuns('timeout-destroy')
+    const h = await harness(
+      { adapter: adapterFor('timeout-destroy') },
+      { runs, runId: 'timeout-destroy' },
+    )
+
+    await h.abort({
+      reason: 'Activity timed out after 50ms',
+      cancelRequested: false,
+      timedOut: true,
+    })
+
+    expect(h.destroys()).toBe(1)
+    expect(h.ctx.getOptional(RunDetachedCapability)).toBeUndefined()
+    const record = await runs.get('timeout-destroy')
+    expect(record?.detachedSince).toBeUndefined()
+  })
+
+  it('preserves an already-interrupted sandbox on timeout, while explicit cancel still destroys it', async () => {
+    // 1. Timeout on an already-interrupted run preserves the workspace
+    const runs1 = await seededRuns('interrupted-timeout')
+    const h1 = await harness(
+      { adapter: adapterFor('interrupted-timeout') },
+      { runs: runs1, runId: 'interrupted-timeout' },
+    )
+    const sandbox1 = defineSandbox({
+      id: 's-int-1',
+      provider: {
+        name: 'fake',
+        capabilities: () => FULL_CAPS,
+        create: () =>
+          Promise.resolve(makeFakeHandle('sbx-1', 'fake', FULL_CAPS)),
+        resume: () =>
+          Promise.resolve(makeFakeHandle('sbx-1', 'fake', FULL_CAPS)),
+        destroy: () => {
+          destroys1 += 1
+          return Promise.resolve()
+        },
+      },
+      lifecycle: { snapshot: 'none' },
+    })
+    let destroys1 = 0
+    const mw1 = withSandbox(sandbox1, {
+      instances: new InMemorySandboxInstanceStore(),
+      locks: new InMemoryLockStore(),
+      runs: runs1,
+      durability: { adapter: adapterFor('interrupted-timeout') },
+    })
+    const ctx1 = makeMiddlewareCtx({
+      threadId: 't1',
+      runId: 'interrupted-timeout',
+    })
+    provideSandboxRuntime(ctx1, {
+      logger: captureLogger().logger,
+      emit: () => undefined,
+      emitFileDiff: () => undefined,
+    })
+    await mw1.setup!(ctx1)
+    await mw1.onChunk!(ctx1, {
+      type: EventType.RUN_FINISHED,
+      threadId: 't1',
+      runId: 'interrupted-timeout',
+      timestamp: 1,
+      outcome: { type: 'interrupt', interrupts: [] },
+    })
+    await mw1.onAbort!(ctx1, {
+      reason: 'Activity timed out after 50ms',
+      duration: 50,
+      cancelRequested: false,
+      timedOut: true,
+    })
+    expect(destroys1).toBe(0)
+    expect(h1.destroys()).toBe(0)
+
+    // 2. Explicit cancel on an already-interrupted run still destroys it
+    await mw1.onAbort!(ctx1, {
+      reason: 'tanstack-ai:cancel-requested',
+      duration: 60,
+      cancelRequested: true,
+      timedOut: false,
+    })
+    expect(destroys1).toBe(1)
   })
 })
