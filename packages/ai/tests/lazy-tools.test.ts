@@ -70,6 +70,45 @@ describe('searchLazyTools', () => {
     { name: 'send_email', description: 'Send an email.' },
   ]
 
+  it('ranks a rare word above words that most tools have', () => {
+    const reports = Array.from({ length: 11 }, (_, index) => ({
+      name: `report_${index}`,
+      description: 'Get the current report.',
+    }))
+    const names = searchLazyTools(
+      [...reports, { name: 'weather', description: 'Show the forecast.' }],
+      'get the current forecast',
+    ).map((tool) => tool.name)
+    expect(names[0]).toBe('weather')
+  })
+  it('ranks a word in the name above the same word in the description', () => {
+    expect(
+      searchLazyTools(
+        [
+          { name: 'archive', description: 'Move an invoice away.' },
+          { name: 'create_invoice', description: 'Bill a customer.' },
+        ],
+        'invoice',
+      ).map((tool) => tool.name),
+    ).toEqual(['create_invoice', 'archive'])
+  })
+  it('matches singular and plural words', () => {
+    const catalog = [
+      { name: 'get_repository', description: 'Read one.' },
+      { name: 'list_movies', description: 'Show all films.' },
+      { name: 'list_branches', description: 'Show where work goes on.' },
+      { name: 'order_status', description: 'Show where it is.' },
+      { name: 'latest_news', description: 'Show the headlines.' },
+      { name: 'create_file', description: 'Make a new file.' },
+    ]
+    const find = (query: string) =>
+      searchLazyTools(catalog, query).map((tool) => tool.name)
+    expect(find('repositories')).toEqual(['get_repository'])
+    expect(find('movie')).toEqual(['list_movies'])
+    expect(find('branch')).toEqual(['list_branches'])
+    expect(find('statuses')).toEqual(['order_status'])
+    expect(find('news')).toEqual(['latest_news'])
+  })
   it('ranks tools by how many query words they match', () => {
     expect(
       searchLazyTools(tools, 'check guitar stock').map((t) => t.name),

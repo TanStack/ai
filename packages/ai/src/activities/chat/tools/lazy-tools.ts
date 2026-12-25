@@ -54,40 +54,65 @@ const STOP_WORDS = new Set([
   'functions',
 ])
 
-/** Lowercase words of a text, split at non-alphanumerics and camelCase. */
+/**
+ * Lowercase words of a text, split at non-alphanumerics and camelCase. Most
+ * singular and plural words become one form: "query" and "queries", "branch"
+ * and "branches", but not "index" and "indices". "news" stays, because it is
+ * not the plural of "new".
+ */
 function words(text: string): Set<string> {
   return new Set(
     text
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
-      .filter((word) => word.length > 0 && !STOP_WORDS.has(word)),
+      .filter((word) => word.length > 0 && !STOP_WORDS.has(word))
+      .map((word) =>
+        word
+          .replace(/(?<=..(?:ch|sh|s|x|z))es?$/, '')
+          .replace(/(?<=..)(?<!s|^new)s$/, '')
+          .replace(/(?<=..)(ie|y)$/, 'i'),
+      ),
   )
 }
 
 /**
- * Lazy tools that match a search query, best match first. A tool scores one
- * point for each query word in its name or description. Common words such
- * as "a", "to", and "tool" do not score. At most `limit` tools (default 10).
+ * Lazy tools that match a search query, best match first (BM25). A query word
+ * scores more when fewer tools have it, when it is in the name of the tool,
+ * and when the tool has a short text. Common words such as "a", "to", and
+ * "tool" do not score. At most `limit` tools (default 10).
  */
-// ponytail: keyword overlap, no stemming or synonyms. Swap in BM25 or
-// embeddings here if recall on large catalogs is not good enough.
+// ponytail: BM25 on whole words, no synonyms. Swap in embeddings here if
+// recall on large catalogs is not good enough.
 export function searchLazyTools<
   TTool extends { name: string; description: string },
 >(tools: Iterable<TTool>, query: string, limit = 10): Array<TTool> {
   const asked = words(query)
   if (asked.size === 0) return []
-  return Array.from(tools)
-    .map((tool) => {
-      const own = words(`${tool.name} ${tool.description}`)
-      let score = 0
-      for (const word of asked) if (own.has(word)) score++
-      return { tool, score }
-    })
-    .filter((match) => match.score > 0)
+  const entries = Array.from(tools, (tool) => ({
+    tool,
+    name: words(tool.name),
+    all: words(`${tool.name} ${tool.description}`),
+    score: 0,
+  }))
+  const averageSize =
+    entries.reduce((sum, { all }) => sum + all.size, 0) / entries.length
+  for (const word of asked) {
+    const matches = entries.filter(({ all }) => all.has(word))
+    const rarity = Math.log(
+      1 + (entries.length - matches.length + 0.5) / (matches.length + 0.5),
+    )
+    for (const match of matches) {
+      const weight = match.name.has(word) ? 3 : 1
+      const length = 0.25 + (0.75 * match.all.size) / averageSize
+      match.score += (rarity * weight) / (weight + 1.2 * length)
+    }
+  }
+  return entries
+    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map((match) => match.tool)
+    .map((entry) => entry.tool)
 }
 
 /**
