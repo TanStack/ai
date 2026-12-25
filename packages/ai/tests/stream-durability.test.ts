@@ -582,4 +582,44 @@ describe('memoryStream snapshot', () => {
     )
     expect(await readLabels(durability.read('-1'))).toEqual(['a', 'b'])
   })
+
+  it('binary-searches contiguous and gapped offsets across large logs', async () => {
+    const durability = memoryStream({ runId: 'run-binary-search' })
+    const total = 250
+    const chunks = Array.from({ length: total }, (_, i) =>
+      ev.textContent(`c-${i}`),
+    )
+    const offsets = await durability.append(chunks)
+    await durability.close()
+
+    expect(await readLabels(durability.read('-1'))).toHaveLength(total)
+    expect(await readLabels(durability.read(offsets[0]!))).toEqual(
+      chunks
+        .slice(1)
+        .map((c) => (c.type === 'TEXT_MESSAGE_CONTENT' ? c.delta : '')),
+    )
+    expect(await readLabels(durability.read(offsets[199]!))).toEqual(
+      chunks
+        .slice(200)
+        .map((c) => (c.type === 'TEXT_MESSAGE_CONTENT' ? c.delta : '')),
+    )
+    expect(await readLabels(durability.read(offsets[total - 1]!))).toEqual([])
+
+    // Exercise upsert overwriting/inserting across existing and gapped positions
+    const targetOffset = offsets[120]!
+    await durability.upsert([
+      { offset: targetOffset, chunk: ev.textContent('c-120-updated') },
+    ])
+    const fromMid = await readLabels(durability.read(offsets[119]!))
+    expect(fromMid[0]).toBe('c-120-updated')
+    expect(fromMid).toHaveLength(total - 120)
+
+    const gapSeqOffset = offsets[0]!.replace(/:\d+$/, `:${total + 50}`)
+    await durability.upsert([
+      { offset: gapSeqOffset, chunk: ev.textContent('after-gap') },
+    ])
+    expect(await readLabels(durability.read(offsets[total - 1]!))).toEqual([
+      'after-gap',
+    ])
+  })
 })

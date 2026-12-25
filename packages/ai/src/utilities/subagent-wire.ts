@@ -120,6 +120,17 @@ export function splitSubagentWire<T>(messages: ReadonlyArray<T>): {
   top: Array<T>
   groups: Array<SubagentWireGroup<T>>
 } {
+  let hasSubagent = false
+  for (let i = 0; i < messages.length; i++) {
+    if (wireSubagentRunId(messages[i]) !== undefined) {
+      hasSubagent = true
+      break
+    }
+  }
+  if (!hasSubagent) {
+    return { top: messages as Array<T>, groups: [] }
+  }
+
   const parentOf = new Map<string, string | undefined>()
   for (const message of messages) {
     const id = wireSubagentRunId(message)
