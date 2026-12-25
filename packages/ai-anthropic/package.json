@@ -81,7 +81,7 @@
     }
   },
   "devDependencies": {
-    "@anthropic-ai/vertex-sdk": "^0.19.0",
+    "@anthropic-ai/vertex-sdk": "^0.19.11",
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
     "zod": "^4.6.7"

@@ -32,7 +32,7 @@
     "src"
   ],
   "engines": {
-    "bun": ">=1.5.0"
+    "bun": ">=1.4.0"
   },
   "scripts": {
     "build": "vite build",
@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "@tanstack/ai-isolate-quickjs": "workspace:*",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "@vitest/coverage-v8": "4.1.12"
   }
 }
