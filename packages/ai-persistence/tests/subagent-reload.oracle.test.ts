@@ -1628,10 +1628,7 @@ oracleProperty<RewrittenRun, ReturnType<typeof recordCard>>({
   model: ({ run }) => recordCard(run),
   driver: ({ rewrite, run }, observe) =>
     driver(run, observe, { childList: true, rewrite }),
-  reached: ({ rewrite, run }) => [
-    rewriteStates[rewrite],
-    ...reached(run),
-  ],
+  reached: ({ rewrite, run }) => [rewriteStates[rewrite], ...reached(run)],
   check: ({ run }, observations, expected) => {
     const failed = setupFailure(run, observations, RECORD_CARD)
     if (failed) return failed
