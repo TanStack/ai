@@ -2124,8 +2124,8 @@ importers:
         specifier: ^1.5.5
         version: 1.5.5(@tanstack/db@1.0.0-rc.1.10(typescript@5.9.3))(@tanstack/query-core@5.108.9)(typescript@5.9.3)
       '@tanstack/react-db':
-        specifier: ^0.5.12
-        version: 0.5.12(react@19.2.3)(typescript@5.9.3)
+        specifier: ^1.0.0-rc.1.10
+        version: 1.0.0-rc.1.10(react@19.2.3)(typescript@5.9.3)
       '@tanstack/react-devtools':
         specifier: ^0.9.10
         version: 0.9.10(@types/react-dom@19.2.3(@types/react@19.2.7))(@types/react@19.2.7)(csstype@3.2.3)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(solid-js@1.9.21)
@@ -12476,11 +12476,6 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tanstack/db-ivm@0.2.0':
-    resolution: {integrity: sha512-AuMuGzVdWR5qzJPRYajmrUp95vMo0duvMZ0zBjMOvaI9rkh2GHZWCsJ/p7s81UN4Lep6HHJjahnYUF+XVL0+AQ==}
-    peerDependencies:
-      typescript: '>=4.7'
-
   '@tanstack/db-ivm@1.0.0-rc.1.7':
     resolution: {integrity: sha512-zkCAJirgTy+EU/VFtrtxEDb3u0D9iHDiGpIKq1jr3PPRafUlqESzJpTBTvbXuey6gGDUSSxlm4vhrOqfXhbosQ==}
     peerDependencies:
@@ -12488,11 +12483,6 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
-
-  '@tanstack/db@0.15.2':
-    resolution: {integrity: sha512-s7CR8kOgkF1oPEGyKWItWHsg7U3hhQQu+k9CPjjAWwS6wzWVvjCbHbu/xnJvO1aPe7v3SBwo1tf6CMyKjNPNxg==}
-    peerDependencies:
-      typescript: '>=4.7'
 
   '@tanstack/db@1.0.0-rc.1.10':
     resolution: {integrity: sha512-rUBQ0PhbZo5DeLLmxq4D3ObDpdaZLBLYXNQw2TYQtMhqZ3vENYZlhvDgRCbSuIoHKtANR06wprUN167LOcRzsQ==}
@@ -12607,10 +12597,6 @@ packages:
     peerDependencies:
       vite: '>=7.0.0'
 
-  '@tanstack/pacer-lite@0.2.1':
-    resolution: {integrity: sha512-3PouiFjR4B6x1c969/Pl4ZIJleof1M0n6fNX8NRiC9Sqv1g06CVDlEaXUR4212ycGFyfq4q+t8Gi37Xy+z34iQ==}
-    engines: {node: '>=18'}
-
   '@tanstack/pacer-lite@0.3.0':
     resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
     engines: {node: '>=20'}
@@ -12628,8 +12614,8 @@ packages:
       typescript:
         optional: true
 
-  '@tanstack/react-db@0.5.12':
-    resolution: {integrity: sha512-Sq5qtW/vJRzV3+vSFnr5dEk3GHOc/x7aG3lte6Y1wnC3GwsbnrBm1xy7XccPIvkeV8AU88Bo9QJwQXoElYqKLg==}
+  '@tanstack/react-db@1.0.0-rc.1.10':
+    resolution: {integrity: sha512-gEa3ug161kc84OZwHYXTLd3NqwunsqKlOhy+QXZiTb2UFbIsbh3HOx2TZrK1mdhdOJepjWD0cA4/7DCNx8BqqQ==}
     peerDependencies:
       react: '>=18.0.0'
 
@@ -15867,10 +15853,6 @@ packages:
 
   fraction.js@5.3.4:
     resolution: {integrity: sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ==}
-
-  fractional-indexing@3.2.0:
-    resolution: {integrity: sha512-PcOxmqwYCW7O2ovKRU8OoQQj2yqTfEB/yeTYk4gPid6dN5ODRfU1hXd9tTVZzax/0NkO7AxpHykvZnT1aYp/BQ==}
-    engines: {node: ^14.13.1 || >=16.0.0}
 
   framer-motion@11.18.2:
     resolution: {integrity: sha512-5F5Och7wrvtLVElIpclDT0CBzMVg3dL22B64aZwHtsIY8RB4mXICLrkajK4G9R+ieSAGcgrLeae2SeUTg2pr6w==}
@@ -29017,20 +28999,8 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.4.6(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0)
 
-  '@tanstack/db-ivm@0.2.0(typescript@5.9.3)':
-    dependencies:
-      fractional-indexing: 3.2.0
-      typescript: 5.9.3
-
   '@tanstack/db-ivm@1.0.0-rc.1.7(typescript@5.9.3)':
     optionalDependencies:
-      typescript: 5.9.3
-
-  '@tanstack/db@0.15.2(typescript@5.9.3)':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      '@tanstack/db-ivm': 0.2.0(typescript@5.9.3)
-      '@tanstack/pacer-lite': 0.2.1
       typescript: 5.9.3
 
   '@tanstack/db@1.0.0-rc.1.10(typescript@5.9.3)':
@@ -29284,8 +29254,6 @@ snapshots:
       - webpack
       - xml2js
 
-  '@tanstack/pacer-lite@0.2.1': {}
-
   '@tanstack/pacer-lite@0.3.0': {}
 
   '@tanstack/query-core@5.108.9': {}
@@ -29298,9 +29266,9 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  '@tanstack/react-db@0.5.12(react@19.2.3)(typescript@5.9.3)':
+  '@tanstack/react-db@1.0.0-rc.1.10(react@19.2.3)(typescript@5.9.3)':
     dependencies:
-      '@tanstack/db': 0.15.2(typescript@5.9.3)
+      '@tanstack/db': 1.0.0-rc.1.10(typescript@5.9.3)
       react: 19.2.3
     transitivePeerDependencies:
       - typescript
@@ -33838,8 +33806,6 @@ snapshots:
   forwarded@0.2.0: {}
 
   fraction.js@5.3.4: {}
-
-  fractional-indexing@3.2.0: {}
 
   framer-motion@11.18.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
     dependencies:

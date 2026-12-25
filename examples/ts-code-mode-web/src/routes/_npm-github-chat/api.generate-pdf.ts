@@ -140,7 +140,7 @@ blockquote { border-left: 4px solid #0ea5e9; margin: 1em 0; padding-left: 1em; c
           const browser = await puppeteer.launch({ headless: true })
           try {
             const page = await browser.newPage()
-            await page.setContent(html, { waitUntil: 'networkidle0' })
+            await page.setContent(html, { waitUntil: 'load' })
             const pdfBuffer = await page.pdf({
               format: 'A4',
               margin: {
