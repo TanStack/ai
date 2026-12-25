@@ -142,14 +142,24 @@ blockquote { border-left: 4px solid #0ea5e9; margin: 1em 0; padding-left: 1em; c
             const page = await browser.newPage()
             // Message text is untrusted. Chrome must not run it or call out.
             await page.setJavaScriptEnabled(false)
+            const blocked: Array<Promise<void>> = []
+            let abortError: unknown
             page.on('request', (outbound) => {
               const url = outbound.url()
-              const allowed = url === 'about:blank' || url.startsWith('data:')
-              const settled = allowed ? outbound.continue() : outbound.abort()
-              void settled.catch(() => {})
+              if (url === 'about:blank' || url.startsWith('data:')) {
+                void outbound.continue().catch(() => {})
+                return
+              }
+              blocked.push(
+                outbound.abort().catch((error: unknown) => {
+                  abortError = error
+                }),
+              )
             })
             await page.setRequestInterception(true)
             await page.setContent(html, { waitUntil: 'load' })
+            await Promise.all(blocked)
+            if (abortError) throw abortError
             const pdfBuffer = await page.pdf({
               format: 'A4',
               margin: {
