@@ -691,15 +691,35 @@ function isScalarSchema(schema: unknown): boolean {
     : [schema.type].flat().every((type) => SCALAR_TYPES.has(type))
 }
 
-/** Whether a union node itself says something about its objects or arrays. */
+/** The JSON Schema keywords that limit an object or an array. */
+const CONTAINER_KEYWORDS = [
+  'type',
+  'properties',
+  'patternProperties',
+  'additionalProperties',
+  'unevaluatedProperties',
+  'propertyNames',
+  'required',
+  'dependencies',
+  'dependentRequired',
+  'dependentSchemas',
+  'minProperties',
+  'maxProperties',
+  'items',
+  'prefixItems',
+  'additionalItems',
+  'unevaluatedItems',
+  'contains',
+  'minContains',
+  'maxContains',
+  'minItems',
+  'maxItems',
+  'uniqueItems',
+]
+
+/** Whether a union node itself limits its objects or arrays. */
 function hasContainerKeyword(union: Record<string, any>): boolean {
-  return [
-    'type',
-    'properties',
-    'required',
-    'items',
-    'additionalProperties',
-  ].some((keyword) => keyword in union)
+  return CONTAINER_KEYWORDS.some((keyword) => keyword in union)
 }
 
 /**

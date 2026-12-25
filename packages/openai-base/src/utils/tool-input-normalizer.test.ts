@@ -459,6 +459,8 @@ describe('discriminated unions', () => {
   it.each([
     ['required', { required: ['x'] }],
     ['type', { type: ['object', 'null'], additionalProperties: false }],
+    ['minProperties', { minProperties: 1 }],
+    ['maxProperties', { maxProperties: 5 }],
   ])(
     'keeps a nullable object or tagged union with its own %s non-strict',
     (_, siblings) => {
@@ -483,7 +485,9 @@ describe('discriminated unions', () => {
             },
           },
         }
-        expect(convertFunctionToolToResponsesFormat(tool).strict).toBe(false)
+        const sent = convertFunctionToolToResponsesFormat(tool)
+        expect(sent.strict).toBe(false)
+        expect(sent.parameters).toEqual(tool.inputSchema)
         const input = { value: { kind: 'a', x: null } }
         expect(createToolInputNormalizer([tool])('draw', input)).toEqual(input)
       }
