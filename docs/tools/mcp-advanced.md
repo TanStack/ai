@@ -68,61 +68,93 @@ For a provider with stored tokens and a working refresh, this form is all you ne
 
 ### OAuth redirect helper
 
-For a browser redirect (authorization code), use `createMCPClientWithOAuthRedirect` and `finishMCPOAuthRedirect`:
+For a browser redirect (authorization code), call `createMCPClientWithOAuthRedirect` in the start route and `finishMCPOAuthRedirect` in the callback route. Build the same token store in both routes:
 
 ```ts
 import {
   createMCPClientWithOAuthRedirect,
-  finishMCPOAuthRedirect,
   createUserMcpTokenStore,
+  finishMCPOAuthRedirect,
 } from '@tanstack/ai-mcp'
+import { db } from './db'
+import { getSession } from './session'
 
-declare const sessionBackend: Parameters<typeof createUserMcpTokenStore>[0]['backend']
-declare const searchParams: URLSearchParams
+const url = 'https://mcp.notion.com/mcp'
+const callbackUrl = 'https://app.example.com/oauth/mcp/callback'
 
-const tokenStore = createUserMcpTokenStore({
-  userId: 'user-1',
-  serverId: 'notion',
-  backend: sessionBackend,
-})
+function createTokenStore(session: { id: string; userId: string }) {
+  return createUserMcpTokenStore({
+    userId: session.userId,
+    serverId: 'notion',
+    backend: {
+      // Tokens: one record for each user and server.
+      get: (userId, serverId) => db.getTokens({ userId, serverId }),
+      set: (userId, serverId, tokens) =>
+        db.saveTokens({ userId, serverId, tokens }),
+      delete: (userId, serverId) => db.deleteTokens({ userId, serverId }),
 
-// Start / reconnect
-const result = await createMCPClientWithOAuthRedirect({
-  url: 'https://mcp.notion.com/mcp',
-  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
-  tokenStore,
-})
+      // Pending redirect: one record for each session, user, and server.
+      getPending: (userId, serverId) =>
+        db.getPending({ sessionId: session.id, userId, serverId }),
+      setPending: (userId, serverId, pending) =>
+        db.savePending({ sessionId: session.id, userId, serverId, pending }),
+      consumePending: async (userId, serverId, state) => {
+        const result = await db.query(
+          `DELETE FROM mcp_pending
+           WHERE session_id = $1 AND user_id = $2 AND server_id = $3 AND state = $4`,
+          [session.id, userId, serverId, state],
+        )
+        return result.rowCount === 1
+      },
+    },
+  })
+}
 
-if (result.status === 'redirect') {
-  // Send the user to result.authorizationUrl
-} else {
+// Start route
+export async function startNotion(request: Request) {
+  const session = await getSession(request)
+  const result = await createMCPClientWithOAuthRedirect({
+    url,
+    callbackUrl,
+    tokenStore: createTokenStore(session),
+  })
+  if (result.status === 'redirect') {
+    return Response.redirect(result.authorizationUrl)
+  }
   // result.client is ready for chat({ mcp: { clients: [result.client] } })
+  await result.client.close()
+  return new Response('Connected')
 }
 
 // Callback route
-const client = await finishMCPOAuthRedirect({
-  url: 'https://mcp.notion.com/mcp',
-  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
-  tokenStore,
-  callbackParams: searchParams,
-})
+export async function finishNotion(request: Request) {
+  const session = await getSession(request)
+  const client = await finishMCPOAuthRedirect({
+    url,
+    callbackUrl,
+    tokenStore: createTokenStore(session),
+    callbackParams: new URL(request.url).searchParams,
+  })
+  await client.close()
+  return new Response('Connected')
+}
 ```
 
-Build the backend from the authenticated browser session in both routes. Scope its pending records to that session, user, and MCP server.
+The pending record protects the callback:
 
-Implement these pending-record methods on the backend:
+- Save and return every field of the pending record. The callback rejects a record without `state` or `expiresAt`.
+- In `consumePending`, compare the state and delete the record in one atomic operation. Return `true` only if the call deleted the record.
+- If your KV store has no atomic compare-and-delete, keep pending records in a database. With a separate read and delete, two callbacks can use the same record.
 
-- `getPending` reads the OAuth transaction.
-- `setPending` saves the OAuth transaction.
-- `consumePending` deletes the record only if its state matches. Compare and delete in one database or KV operation and return whether it deleted a record.
+A pending record expires after 10 minutes. If the callback fails, start a new authorization. If the user denies consent, `finishMCPOAuthRedirect` throws an `OAuthError` with the code `access_denied`.
 
-The helper checks callback state before exchange. State expires after 10 minutes. If the callback fails, start a new authorization. If you pass individual callback fields, pass `code`, `state`, and any `iss` from the callback.
+If you pass individual callback fields, pass `code`, `state`, and any `iss` from the callback.
 
 Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
 
 For a harness session with OAuth built in, prefer [`mcpConnector`](../harness/mcp).
 
-To build the transport yourself (advanced), see [Custom transport](#custom-transport): call `transport.finishAuth(code)`, then pass the transport to `createMCPClient`.
+To build the transport yourself (advanced), see [Custom transport](#custom-transport): call `transport.finishAuth(code)`, then pass the transport to `createMCPClient`. This path does not check `state`. Compare it with your saved value before you call `finishAuth`.
 
 ## Tool budget
 

@@ -16,6 +16,9 @@ describe('createUserMcpTokenStore', () => {
         delete: async (userId, serverId) => {
           map.delete(`${userId}:${serverId}`)
         },
+        getPending: async () => undefined,
+        setPending: async () => {},
+        consumePending: async () => false,
       },
     })
 

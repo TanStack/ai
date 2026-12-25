@@ -420,11 +420,13 @@ const client = await createMCPClient({
 })
 ```
 
-Caveat: interactive authorization-code flows need `transport.finishAuth(code)`,
-and `createMCPClient` does not expose its internal transport. For redirect
-flows, construct the `StreamableHTTPClientTransport` yourself with the
-`authProvider`, keep a reference, call `finishAuth(code)` in the OAuth
-callback route, then pass the transport via the escape hatch above. For
+For interactive authorization-code flows, use `createMCPClientWithOAuthRedirect`
+in the start route and `finishMCPOAuthRedirect` (with `callbackParams`) in the
+callback route. Both take the same `tokenStore`. Scope its pending records to the
+browser session. `consumePending(state)` must compare and delete in one atomic
+operation. To build the `StreamableHTTPClientTransport` yourself, check the
+callback `state`, call `finishAuth`, then pass the transport to
+`createMCPClient`. For
 server-side providers backed by pre-provisioned/refreshable tokens, the
 config form is sufficient.
 Import `StreamableHTTPClientTransport` from `@modelcontextprotocol/client`.

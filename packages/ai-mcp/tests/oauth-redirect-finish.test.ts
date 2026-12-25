@@ -19,6 +19,7 @@ type AuthProvider = {
 const createMCPClient = vi.fn()
 let lastProvider: AuthProvider | undefined
 let lastFinishAuthArgs: Array<unknown> | undefined
+let finishAuthCalls = 0
 
 vi.mock('@modelcontextprotocol/client', () => {
   class StreamableHTTPClientTransport {
@@ -31,6 +32,7 @@ vi.mock('@modelcontextprotocol/client', () => {
 
     async finishAuth(...args: Array<unknown>) {
       lastFinishAuthArgs = args
+      finishAuthCalls++
       this.authProvider.saveClientInformation({ client_id: 'client-1' })
       await this.authProvider.saveTokens({
         access_token: 'issued-token',
@@ -65,6 +67,9 @@ function callbackStore() {
       stored = undefined
     },
     loadPending: async () => pending,
+    savePending: async (value: McpOAuthPending) => {
+      pending = value
+    },
     consumePending: async (expectedState: string) => {
       if (!pending || pending.state !== expectedState) return false
       pending = undefined
@@ -76,6 +81,7 @@ function callbackStore() {
 describe('finishMCPOAuthRedirect', () => {
   beforeEach(() => {
     createMCPClient.mockReset()
+    finishAuthCalls = 0
     lastProvider = undefined
     lastFinishAuthArgs = undefined
   })
@@ -168,6 +174,7 @@ describe('finishMCPOAuthRedirect', () => {
       'fulfilled',
       'rejected',
     ])
+    expect(finishAuthCalls).toBe(1)
     expect(createMCPClient).toHaveBeenCalledTimes(1)
     expect(await tokenStore.loadPending()).toBeUndefined()
   })
@@ -189,6 +196,27 @@ describe('finishMCPOAuthRedirect', () => {
       }),
     ).rejects.toThrow(/invalid or expired/)
     expect(lastProvider).toBeUndefined()
+  })
+
+  it.each([
+    ['state', { expiresAt: Date.now() + 60_000 }],
+    ['expiresAt', { state }],
+  ])('rejects a stored record without %s', async (_field, fields) => {
+    const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
+    // Records saved before the upgrade, or by a store that drops fields.
+    const record: McpOAuthPending = JSON.parse(
+      JSON.stringify({ codeVerifier: 'verifier', ...fields }),
+    )
+    await expect(
+      finishMCPOAuthRedirect({
+        url: 'https://mcp.example/mcp',
+        callbackUrl: 'https://app.example/callback',
+        tokenStore: { ...callbackStore(), loadPending: async () => record },
+        code: 'auth-code',
+        state,
+      }),
+    ).rejects.toThrow(/invalid or expired/)
+    expect(finishAuthCalls).toBe(0)
   })
 
   it('preserves the pending transaction when state does not match', async () => {
@@ -222,7 +250,7 @@ describe('finishMCPOAuthRedirect', () => {
       },
       loadPending: async () => undefined,
       savePending: async () => {},
-      clearPending: async () => {},
+      consumePending: async () => false,
     }
 
     createMCPClient.mockImplementation(
@@ -262,7 +290,7 @@ describe('finishMCPOAuthRedirect', () => {
       },
       loadPending: async () => undefined,
       savePending: async () => {},
-      clearPending: async () => {},
+      consumePending: async () => false,
     }
 
     createMCPClient.mockImplementation(
