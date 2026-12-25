@@ -83,7 +83,7 @@
     "@tanstack/ai-utils": "workspace:^",
     "@tanstack/openai-base": "workspace:^",
     "@types/ws": "^8.18.2",
-    "openai": "^7.82.1"
+    "openai": "^7.30.0"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",

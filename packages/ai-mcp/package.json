@@ -83,8 +83,8 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "^2.6.0",
-    "@modelcontextprotocol/server": "^2.6.0",
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
     "@tanstack/ai": "workspace:^",
     "jiti": "^2.7.0",
     "jose": "^6.3.1"

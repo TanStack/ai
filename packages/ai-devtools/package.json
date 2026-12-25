@@ -92,8 +92,8 @@
   ],
   "dependencies": {
     "@tanstack/ai-event-client": "workspace:^",
-    "@tanstack/devtools-ui": "^0.9.0",
-    "@tanstack/devtools-utils": "^0.9.0",
+    "@tanstack/devtools-ui": "^0.5.1",
+    "@tanstack/devtools-utils": "^0.7.0",
     "goober": "^2.2.0",
     "solid-js": "^1.9.21"
   },
