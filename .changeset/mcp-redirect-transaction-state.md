@@ -1,5 +1,5 @@
 ---
-'@tanstack/ai-mcp': major
+'@tanstack/ai-mcp': minor
 ---
 
 Check short-lived, single-use OAuth state in the MCP redirect helper.
