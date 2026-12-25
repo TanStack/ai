@@ -76,6 +76,14 @@ export function isBridgeCustomChunk(chunk: StreamChunk): boolean {
   return chunk.type === EventType.CUSTOM
 }
 
+/** A `STEP_STARTED` that `chat()` added. A child run's step stays with that child. */
+function isChatStepChunk(chunk: StreamChunk): boolean {
+  return (
+    chunk.type === EventType.STEP_STARTED &&
+    !('subagentRunId' in chunk && typeof chunk.subagentRunId === 'string')
+  )
+}
+
 /**
  * The replay produced a different chunk than the log already holds at that
  * index. Means translation stopped being deterministic — a `genId` that is not
@@ -290,6 +298,11 @@ export async function* alignToStoredLog<TOffset extends string = string>(
       cursor += 1
       if (countsTowardCap) consecutiveSkips += 1
       skipped += 1
+      // A STEP_STARTED saved with no later stored chunk has nothing to mark it.
+      // Hand it to chat() as stored, or the next live chunk opens it again.
+      if (options.yieldStored && isChatStepChunk(entry.chunk)) {
+        yield asStoredReplay(entry.chunk)
+      }
     }
   }
 
