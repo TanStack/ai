@@ -758,6 +758,8 @@ export interface TanStackMessageMetadata {
   reasoningItem?: boolean
   /** Parent chat run that produced this assistant message. */
   runId?: string
+  /** Whether the model call has finished. */
+  modelCallCompleted?: boolean
   /**
    * The chat run that produced this assistant message. `withPersistence` sets
    * `id`. `reconstructChat` with `includeRuns: true` adds the finished run's

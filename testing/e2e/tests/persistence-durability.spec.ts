@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { ChatClient, fetchServerSentEvents } from '@tanstack/ai-client'
 import { collectHydrationErrors, sendMessage, waitForResponse } from './helpers'
 import type { Page } from '@playwright/test'
 
@@ -28,6 +29,46 @@ async function interruptCount(page: Page): Promise<number> {
     .getAttribute('data-count')
   return raw ? Number(raw) : 0
 }
+
+test('keeps a stop before attach when the server returns more partial text', async () => {
+  const runId = 'seeded-run'
+  const threadId = 'seeded-thread'
+  const reply = {
+    id: 'partial',
+    role: 'assistant' as const,
+    metadata: { tanstack: { runId } },
+    parts: [{ type: 'text' as const, content: 'First' }],
+  }
+  const client = new ChatClient({
+    threadId,
+    persistence: true,
+    initialMessages: [reply],
+    initialResumeSnapshot: { resumeState: { threadId, runId } },
+    connection: fetchServerSentEvents('/api/chat', {
+      fetchClient: async () =>
+        Response.json({
+          activeRun: { runId },
+          messages: [
+            { ...reply, parts: [{ type: 'text', content: 'First words' }] },
+          ],
+        }),
+    }),
+  })
+  try {
+    client.stop()
+    client.attach()
+    await expect
+      .poll(() => client.getMessages())
+      .toMatchObject([
+        {
+          parts: [{ content: 'First words' }],
+          metadata: { tanstack: { runId, stopReason: 'aborted' } },
+        },
+      ])
+  } finally {
+    client.dispose()
+  }
+})
 
 test.describe('persistence durability (browser refresh)', () => {
   test('restores the conversation from the combined localStorage record after reload', async ({

@@ -1311,7 +1311,7 @@ export class StreamProcessor {
   }
 
   /** Latest unsealed assistant message written by `runId`. */
-  private openMessageOfRun(runId: string): string | null {
+  openMessageOfRun(runId: string): string | null {
     const ids = this.callMessageIds.get(runId)
     if (!ids || ids.size === 0) return null
     if (ids.size === 1) {
@@ -3279,6 +3279,7 @@ export class StreamProcessor {
       this.mergeMessageMetadata(
         messageId,
         withTanstackMetadata(chunk, {
+          modelCallCompleted: true,
           ...(model !== undefined ? { model } : {}),
           ...(responseId !== undefined ? { responseId } : {}),
         }).metadata,

@@ -546,7 +546,11 @@ describe('StreamProcessor', () => {
       const msg = processor.getMessages()[0]!
       expect(msg.metadata).toEqual({
         author: { id: 'run' },
-        tanstack: { model: 'gpt-5.5', finishReason: 'stop' },
+        tanstack: {
+          model: 'gpt-5.5',
+          finishReason: 'stop',
+          modelCallCompleted: true,
+        },
       })
     })
 
@@ -6181,10 +6185,10 @@ describe('StreamProcessor', () => {
           ev.runFinished(),
         ),
       )
-      // RUN_FINISHED adds its finish reason to the message metadata.
+      // RUN_FINISHED records completion and the finish reason.
       expect(chunked[0]?.metadata).toEqual({
         note: 'last chunk',
-        tanstack: { finishReason: 'stop' },
+        tanstack: { finishReason: 'stop', modelCallCompleted: true },
       })
     })
 
@@ -6251,10 +6255,10 @@ describe('StreamProcessor', () => {
         }),
         ev.runFinished(),
       )
-      // RUN_FINISHED adds its finish reason to the message metadata.
+      // RUN_FINISHED records completion and the finish reason.
       expect(reasoning[0]?.metadata).toEqual({
         note: 'r',
-        tanstack: { finishReason: 'stop' },
+        tanstack: { finishReason: 'stop', modelCallCompleted: true },
       })
     })
 
