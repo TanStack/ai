@@ -195,7 +195,9 @@ export function useGenerateVideo<TTransformed = void>(
       ...(opts.joinRun !== undefined && { joinRun: opts.joinRun }),
       ...(opts.byok !== undefined && { byok: opts.byok }),
       byokProvider: () => optionsRef.current.byokProvider?.(),
-      devtoolsBridgeFactory: createVideoDevtoolsBridge,
+      ...(process.env.NODE_ENV !== 'production' && {
+        devtoolsBridgeFactory: createVideoDevtoolsBridge,
+      }),
       devtools: {
         ...opts.devtools,
         framework: 'react',

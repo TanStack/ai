@@ -6,6 +6,7 @@ import {
   isStrictModeCompatible,
   makeStructuredOutputCompatible,
   makeStructuredOutputCompatibleWithMap,
+  stripUnsupportedFormats,
 } from '../src/utils/schema-converter'
 
 describe('makeStructuredOutputCompatible', () => {
@@ -433,6 +434,55 @@ describe('makeStructuredOutputCompatible', () => {
 
     // Original definition is untouched — the strip pass returns a fresh tree.
     expect(schema.properties.data.format).toBe('uri')
+  })
+
+  it('should keep format keys inside data-value keywords while stripping schema formats', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        text: {
+          type: 'string',
+          format: 'uri',
+          default: { format: 'markdown' },
+          examples: [{ format: 'markdown' }],
+          const: { format: 'markdown' },
+          enum: [{ format: 'markdown' }, 'plain'],
+        },
+        // A property *named* like a data keyword is still a schema.
+        default: { type: 'string', format: 'uri' },
+      },
+      required: ['text', 'default'],
+      // Draft-04 dependencies: the key is a property name, the value a schema.
+      dependencies: {
+        default: {
+          type: 'string',
+          format: 'uri',
+          properties: { url: { type: 'string', format: 'uri' } },
+          default: { format: 'markdown' },
+        },
+        other: { type: 'string', format: 'uri' },
+      },
+    }
+
+    const result = stripUnsupportedFormats(schema)
+
+    expect(result.properties.text.format).toBeUndefined()
+    expect(result.properties.text.default).toEqual({ format: 'markdown' })
+    expect(result.properties.text.examples).toEqual([{ format: 'markdown' }])
+    expect(result.properties.text.const).toEqual({ format: 'markdown' })
+    expect(result.properties.text.enum).toEqual([
+      { format: 'markdown' },
+      'plain',
+    ])
+    expect(result.properties.default).toEqual({ type: 'string' })
+    expect(result.dependencies.default).toEqual({
+      type: 'string',
+      properties: { url: { type: 'string' } },
+      default: { format: 'markdown' },
+    })
+    expect(result.dependencies.other).toEqual({ type: 'string' })
+    expect(schema.properties.text.default).toEqual({ format: 'markdown' })
+    expect(schema.properties.text.format).toBe('uri')
   })
 })
 

@@ -22,7 +22,7 @@ TanStack AI is a type-safe, provider-agnostic AI SDK for building AI-powered app
 
 ## Package Manager & Tooling
 
-- **Package Manager**: pnpm@11.9.0 (required, see `packageManager` in
+- **Package Manager**: pnpm@11.29.1 (required, see `packageManager` in
   `package.json`)
 - **Node**: the Node 24 version in `.nvmrc`. On Node 22, Nx fails to load the
   workspace plugin with `tsModule.readConfigFile is not a function`.
@@ -134,8 +134,7 @@ testing/
 └── panel/               # Vendor integration panel
 
 examples/                # Example applications
-├── ts-react-chat/       # React chat example
-├── ts-react-media/      # Image, video, live, and world generation
+├── ts-react-chat/       # React chat and media example
 ├── ts-solid-chat/       # Solid chat example
 ├── ts-vue-chat/         # Vue chat example
 ├── ts-svelte-chat/      # Svelte chat example

@@ -226,6 +226,27 @@ const server = createMCPServer({
 })
 ```
 
+### Trace requests with OpenTelemetry
+
+Pass `openTelemetry: true`. The SDK then records:
+
+- One span for each MCP request and each notification, except `notifications/message`.
+- The `mcp.server.operation.duration` metric.
+
+The SDK uses the global OpenTelemetry API. It records nothing until your app registers an OpenTelemetry SDK. If your app registers a propagator, outgoing messages include trace context in `params._meta`.
+
+The option needs `@modelcontextprotocol/server` 2.5 or later. Older versions ignore the option.
+
+```ts
+import { createMCPServer } from '@tanstack/ai-mcp/server'
+
+const server = createMCPServer({
+  name: 'weather',
+  version: '1.0.0',
+  openTelemetry: true,
+})
+```
+
 ### Serve an MCP extension
 
 An [MCP extension](https://modelcontextprotocol.io/extensions/overview) adds methods that the core spec does not have. For example, the [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) adds `skills/list` and `skills/get`. A client uses an extension only when the server lists it in `capabilities.extensions`.

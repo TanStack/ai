@@ -362,7 +362,7 @@ What to read:
 
 fal file URLs can expire. To keep a model, download the file and store it yourself.
 
-A full app is in [`examples/ts-react-media`](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+A full app is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select **3D**.
 
 ## Advanced
 

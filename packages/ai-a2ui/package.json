@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-a2ui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "First-class A2UI adapter for TanStack AI genUI() and useGenUi()",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -55,8 +55,8 @@
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-client": "workspace:*",
     "premove": "^4.0.0",
-    "publint": "^0.3.15",
-    "vite": "^8.4.0",
+    "publint": "^0.3.25",
+    "vite": "^8.4.6",
     "vitest": "^4.1.12"
   }
 }

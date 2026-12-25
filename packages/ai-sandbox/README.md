@@ -65,20 +65,21 @@ npm install @tanstack/ai @tanstack/ai-sandbox @tanstack/ai-grok-build
 
 Pick a **provider** package for where the sandbox runs:
 
-| Package                              | Use when                               |
-| ------------------------------------ | -------------------------------------- |
-| `@tanstack/ai-sandbox-local-process` | Dev loop on your host (no isolation)   |
-| `@tanstack/ai-sandbox-docker`        | Isolated containers, snapshots, resume |
-| `@tanstack/ai-sandbox-cloudflare`    | Cloudflare Workers + Containers        |
-| `@tanstack/ai-sandbox-vercel`        | Vercel Sandbox                         |
-| `@tanstack/ai-sandbox-daytona`       | Daytona cloud sandboxes, snapshots     |
-| `@tanstack/ai-sandbox-upstash-box`   | Upstash Box cloud sandboxes, snapshots |
-| `@tanstack/ai-sandbox-sprites`       | Sprites stateful sandboxes             |
-| `@tanstack/ai-sandbox-blaxel`        | Blaxel cloud sandboxes and previews    |
-| `@tanstack/ai-sandbox-boxd`          | boxd microVMs, live fork, snapshots    |
-| `@tanstack/ai-sandbox-e2b`           | E2B microVMs, snapshots and fork       |
-| `@tanstack/ai-sandbox-railway`       | Railway sandboxes, private networking  |
-| `@tanstack/ai-sandbox-render`        | Render sandboxes, snapshots, egress    |
+| Package                              | Use when                                |
+| ------------------------------------ | --------------------------------------- |
+| `@tanstack/ai-sandbox-local-process` | Dev loop on your host (no isolation)    |
+| `@tanstack/ai-sandbox-docker`        | Isolated containers, snapshots, resume  |
+| `@tanstack/ai-sandbox-cloudflare`    | Cloudflare Workers + Containers         |
+| `@tanstack/ai-sandbox-vercel`        | Vercel Sandbox                          |
+| `@tanstack/ai-sandbox-daytona`       | Daytona cloud sandboxes, snapshots      |
+| `@tanstack/ai-sandbox-upstash-box`   | Upstash Box cloud sandboxes, snapshots  |
+| `@tanstack/ai-sandbox-sprites`       | Sprites stateful sandboxes              |
+| `@tanstack/ai-sandbox-blaxel`        | Blaxel cloud sandboxes and previews     |
+| `@tanstack/ai-sandbox-boxd`          | boxd microVMs, live fork, snapshots     |
+| `@tanstack/ai-sandbox-e2b`           | E2B microVMs, snapshots and fork        |
+| `@tanstack/ai-sandbox-railway`       | Railway sandboxes, private networking   |
+| `@tanstack/ai-sandbox-modal`         | Modal sandboxes, encrypted port tunnels |
+| `@tanstack/ai-sandbox-render`        | Render sandboxes, snapshots, egress     |
 
 Install the provider you select separately. For Blaxel:
 
