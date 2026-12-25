@@ -9,9 +9,14 @@ import type {
   SubagentPart,
   UIMessage,
 } from '@tanstack/ai'
-import { memoryPersistence, reconstructChat, withPersistence } from '../src'
+import {
+  defineMessageStore,
+  memoryPersistence,
+  reconstructChat,
+  withPersistence,
+} from '../src'
 import { createSubagentRunRecorder } from '../src/subagent-runs'
-import type { SessionIndexStore } from '../src'
+import type { MessageStore, SessionIndexStore } from '../src'
 
 const t = 1
 
@@ -377,7 +382,12 @@ describe('persisted subagent cards', () => {
       expect.objectContaining({ type: 'thinking', content: 'Delete a first' }),
     )
     expect(parts).toContainEqual(
-      expect.objectContaining({ type: 'tool-call', id: 'call_c' }),
+      expect.objectContaining({
+        type: 'tool-call',
+        id: 'call_c',
+        state: 'approval-requested',
+        approval: { id: 'approval_call_c', needsApproval: true },
+      }),
     )
     expect(suspended.interrupts?.pending).toEqual([
       expect.objectContaining({ id: 'approval_call_c' }),
@@ -567,6 +577,297 @@ describe('persisted subagent cards', () => {
       .flatMap((part) => (part.type === 'text' ? [part.content] : []))
     expect(texts.filter((text) => text.includes('All clean.'))).toHaveLength(1)
   })
+
+  it("shows a handoff as one message, the cards on main's answer, as live", async () => {
+    const persistence = memoryPersistence()
+    const { agent } = noteTaker()
+    const main = scriptedAdapter([
+      [
+        {
+          type: EventType.RUN_STARTED,
+          runId: 'm',
+          threadId: 'desk',
+          timestamp: t,
+        },
+        ...textMessage('m1', 'All noted.'),
+        {
+          type: EventType.RUN_FINISHED,
+          runId: 'm',
+          threadId: 'desk',
+          finishReason: 'stop',
+          timestamp: t,
+        },
+      ],
+    ])
+    await collect(
+      chat({
+        adapter: main,
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: {
+          agents: [agent],
+          router: () => 'writer',
+          strategy: 'handoff',
+        },
+      }),
+    )
+
+    const desk = await loadDesk(persistence)
+    expect(
+      desk.messages
+        .filter((message) => message.role === 'assistant')
+        .map((message) => ({
+          id: message.id,
+          parts: message.parts.map((part) => part.type),
+        })),
+    ).toEqual([{ id: 'm1', parts: ['subagent', 'text'] }])
+  })
+
+  it("pages a handoff as the full load shows it: a page never splits the host row from main's answer", async () => {
+    const persistence = memoryPersistence()
+    const { agent } = noteTaker()
+    const main = scriptedAdapter([
+      [
+        {
+          type: EventType.RUN_STARTED,
+          runId: 'm',
+          threadId: 'desk',
+          timestamp: t,
+        },
+        ...textMessage('m1', 'All noted.'),
+        {
+          type: EventType.RUN_FINISHED,
+          runId: 'm',
+          threadId: 'desk',
+          finishReason: 'stop',
+          timestamp: t,
+        },
+      ],
+    ])
+    await collect(
+      chat({
+        adapter: main,
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: {
+          agents: [agent],
+          router: () => 'writer',
+          strategy: 'handoff',
+        },
+      }),
+    )
+
+    const load = async (query: string) => {
+      const response = await reconstructChat(
+        persistence,
+        new Request(`http://local/api/chat?threadId=desk${query}`),
+      )
+      const body: Desk & { page?: { cursor?: string } } = await response.json()
+      return body
+    }
+    const shape = (messages: Array<UIMessage>) =>
+      messages.map((message) => ({
+        id: message.id,
+        parts: message.parts.map((part) => part.type),
+      }))
+    // The newest page holds one message: main's answer, whose host row is
+    // the stored row just before it.
+    const newest = await load('&limit=1')
+    const cursor = newest.page?.cursor ?? ''
+    const older = await load(`&limit=5&before=${encodeURIComponent(cursor)}`)
+    const full = await load('')
+
+    expect(shape([...older.messages, ...newest.messages])).toEqual(
+      shape(full.messages),
+    )
+    expect(shape(full.messages)).toEqual([
+      { id: 'u1', parts: ['text'] },
+      { id: 'm1', parts: ['subagent', 'text'] },
+    ])
+
+    // A paging store returns the host row and main's answer, with older rows
+    // left: the page keeps the store's cursor, also though the window takes
+    // the host row with the answer.
+    const store = persistence.stores.messages
+    const rows = await store.loadThread('desk')
+    persistence.stores.messages = defineMessageStore({
+      loadThread(threadId, options) {
+        if (options?.limit === undefined) return store.loadThread(threadId)
+        return Promise.resolve({
+          messages: rows.slice(-2),
+          truncated: true as const,
+          cursor: 'store-cursor',
+        })
+      },
+      saveThread(threadId, messages) {
+        return store.saveThread(threadId, messages)
+      },
+    } as MessageStore)
+    const paged = await load('&limit=1')
+    expect(shape(paged.messages)).toEqual([
+      { id: 'm1', parts: ['subagent', 'text'] },
+    ])
+    expect(paged.page).toEqual({ truncated: true, cursor: 'store-cursor' })
+  })
+
+  it("shows a routed run's host message as live: the cards, without the folded text or its mark", async () => {
+    const persistence = memoryPersistence()
+    const { agent } = noteTaker()
+    await collect(
+      chat({
+        adapter: scriptedAdapter([]),
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: { agents: [agent], router: () => 'writer' },
+      }),
+    )
+
+    const desk = await loadDesk(persistence)
+    const host = desk.messages.find(
+      (message) => message.id === 'assistant:run-1',
+    )
+    expect(host?.parts.map((part) => part.type)).toEqual(['subagent'])
+    // The mark (metadata.tanstack.subagentText) is for the model, as the
+    // text it marks. The live chat has neither.
+    expect(host?.metadata?.tanstack).not.toHaveProperty('subagentText')
+  })
+
+  it('restores the description and the parent child of a nested card, without stored card data on its messages', async () => {
+    const persistence = memoryPersistence()
+    const inner = defineAgent({
+      name: 'inner',
+      description: 'Writes inner notes',
+      run: async function* () {
+        yield* textMessage('g1', 'Inner note')
+      },
+    })
+    const outer = defineAgent({
+      name: 'outer',
+      description: 'Routes notes',
+      run: (ctx) =>
+        chat({
+          adapter: scriptedAdapter([]),
+          messages: ctx.messages,
+          threadId: ctx.threadId,
+          runId: ctx.runId,
+          parentRunId: ctx.parentRunId,
+          subagentRunId: ctx.subagentRunId,
+          resume: ctx.resume,
+          subagents: { agents: [inner], router: () => 'inner' },
+        }),
+    })
+    await collect(
+      chat({
+        adapter: scriptedAdapter([]),
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: { agents: [outer], router: () => 'outer' },
+      }),
+    )
+
+    const card = cardOf((await loadDesk(persistence)).messages)
+    expect(card.subagent).toMatchObject({
+      name: 'outer',
+      description: 'Routes notes',
+    })
+    const nested = cardOf(card.subagent.messages)
+    expect(nested.subagent).toMatchObject({
+      name: 'inner',
+      description: 'Writes inner notes',
+      parentSubagentRunId: card.subagent.id,
+    })
+    for (const message of [
+      ...card.subagent.messages,
+      ...nested.subagent.messages,
+    ]) {
+      expect(message.metadata?.['tanstack:subagentChild']).toBeUndefined()
+      expect(message.metadata?.tanstack?.subagent).toBeUndefined()
+    }
+  })
+})
+
+describe('persisted cards of agent tool calls', () => {
+  it('puts the cards before the tool results, in start order', async () => {
+    const persistence = memoryPersistence()
+    const writer = (name: string) =>
+      defineAgent({
+        name,
+        description: `Writes as ${name}`,
+        run: async function* () {
+          yield* textMessage(`${name}-note`, `Note of ${name}`)
+        },
+      })
+    const call = (toolCallId: string, name: string) =>
+      [
+        {
+          type: EventType.TOOL_CALL_START,
+          toolCallId,
+          toolCallName: name,
+          parentMessageId: 'calls',
+          timestamp: t,
+        },
+        {
+          type: EventType.TOOL_CALL_ARGS,
+          toolCallId,
+          delta: '{"prompt":"Go"}',
+          timestamp: t,
+        },
+        { type: EventType.TOOL_CALL_END, toolCallId, timestamp: t },
+      ] satisfies Array<StreamChunk>
+    const finish = (finishReason: 'tool_calls' | 'stop') =>
+      ({
+        type: EventType.RUN_FINISHED,
+        runId: 'model',
+        threadId: 'desk',
+        finishReason,
+        timestamp: t,
+      }) satisfies StreamChunk
+    const chunks = await collect(
+      chat({
+        adapter: scriptedAdapter([
+          [
+            ...call('call_a', 'first'),
+            ...call('call_b', 'second'),
+            finish('tool_calls'),
+          ],
+          [finish('stop')],
+        ]),
+        threadId: 'desk',
+        runId: 'run-1',
+        messages: [{ id: 'u1', role: 'user', content: 'Notes' }],
+        middleware: [withPersistence(persistence)],
+        subagents: { agents: [writer('first'), writer('second')] },
+      }),
+    )
+    const startOrder = chunks.flatMap((chunk) =>
+      chunk.type === EventType.SUBAGENT_STARTED ? [chunk.name] : [],
+    )
+
+    const calls = (await loadDesk(persistence)).messages.find(
+      (message) => message.id === 'calls',
+    )
+    expect(calls?.parts.map((part) => part.type)).toEqual([
+      'tool-call',
+      'tool-call',
+      'subagent',
+      'subagent',
+      'tool-result',
+      'tool-result',
+    ])
+    expect(
+      calls?.parts.flatMap((part) =>
+        part.type === 'subagent' ? [part.subagent.name] : [],
+      ),
+    ).toEqual(startOrder)
+  })
 })
 
 describe('subagent run recorder', () => {
@@ -623,10 +924,14 @@ describe('subagent run recorder', () => {
     expect(second).not.toContain('first thread notes')
   })
 
-  /** Start one child, end it with this error, then end the parent run. */
+  /**
+   * Start one child, end it with this error, end the parent run (`abort`
+   * with `runError`), and reload the chat.
+   */
   async function settleChild(
     error: { message: string; code?: string },
     end: 'finish' | 'abort',
+    runError?: Error,
   ) {
     const persistence = memoryPersistence()
     const { messages, runs } = persistence.stores
@@ -659,21 +964,50 @@ describe('subagent run recorder', () => {
         timestamp: t,
       },
     })
-    await recorder[end](base)
-    return cardOf((await loadDesk(persistence)).messages).subagent
+    await (end === 'finish'
+      ? recorder.finish(base)
+      : recorder.abort({ ...base, error: runError }))
+    return (await loadDesk(persistence)).messages
   }
 
+  /** The tanstack metadata of the parent run's host row after a reload. */
+  const hostTanstack = (messages: ReadonlyArray<UIMessage>) =>
+    messages.find((message) => message.id === 'assistant:parent-run')?.metadata
+      ?.tanstack
+
   it('keeps the error of a stopped child after a reload', async () => {
-    const child = await settleChild({ message: 'Stopped' }, 'abort')
+    const child = cardOf(
+      await settleChild({ message: 'Stopped' }, 'abort'),
+    ).subagent
     expect(child.status).toBe('error')
     expect(child.error).toEqual({ message: 'Stopped' })
   })
 
-  it('keeps the error code of a failed child after a reload', async () => {
-    const child = await settleChild(
-      { message: 'Provider failed', code: 'provider_error' },
-      'finish',
+  it('marks the host row of a run that a failed child ends', async () => {
+    const messages = await settleChild(
+      { message: 'Provider failed' },
+      'abort',
+      new Error('Provider failed'),
     )
+    expect(hostTanstack(messages)).toEqual({
+      runId: 'parent-run',
+      stopReason: 'error',
+    })
+  })
+
+  it('leaves the host row of a stopped run unmarked', async () => {
+    const stopped = Object.assign(new Error('Aborted'), { name: 'AbortError' })
+    const messages = await settleChild({ message: 'Stopped' }, 'abort', stopped)
+    expect(hostTanstack(messages)).toEqual({ runId: 'parent-run' })
+  })
+
+  it('keeps the error code of a failed child after a reload', async () => {
+    const child = cardOf(
+      await settleChild(
+        { message: 'Provider failed', code: 'provider_error' },
+        'finish',
+      ),
+    ).subagent
     expect(child.status).toBe('error')
     expect(child.error).toEqual({
       message: 'Provider failed',

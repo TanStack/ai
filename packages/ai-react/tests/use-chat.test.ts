@@ -3042,11 +3042,16 @@ describe('useChat', () => {
           timestamp: Date.now(),
         },
       ]
+      // Emit the run only after send(), as a server would. Yielding it at
+      // subscribe time races sendMessage's wait and can hang under load.
+      let sent!: () => void
+      const sendCalled = new Promise<void>((resolve) => (sent = resolve))
       const adapter: SubscribeConnectionAdapter = {
         subscribe: async function* (_signal?: AbortSignal) {
+          await sendCalled
           for (const chunk of chunks) yield chunk
         },
-        send: vi.fn(async () => {}),
+        send: vi.fn(async () => sent()),
       }
 
       const { result } = renderUseChat({
@@ -3081,11 +3086,14 @@ describe('useChat', () => {
           timestamp: Date.now(),
         },
       ]
+      let sent!: () => void
+      const sendCalled = new Promise<void>((resolve) => (sent = resolve))
       const adapter: SubscribeConnectionAdapter = {
         subscribe: async function* () {
+          await sendCalled
           for (const chunk of chunks) yield chunk
         },
-        send: vi.fn(async () => {}),
+        send: vi.fn(async () => sent()),
       }
 
       const { result } = renderUseChat({

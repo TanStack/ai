@@ -193,9 +193,11 @@ describe('chat() tool result metadata', () => {
       tools: [{ ...weatherTool, needsApproval: true }],
     })
 
+    // The app keys, and the approval the user gave the call.
     expect(resultChunk?.metadata).toEqual({
       source: 'cache',
       secret: 's3cr3t',
+      tanstack: { approval: { id: 'approval_call_1', approved: true } },
     })
     expect(toolMessage(calls[0]!.messages)).toMatchObject({
       content: '{"temp":20}',

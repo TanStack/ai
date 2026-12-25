@@ -5,7 +5,11 @@ import {
 } from '@tanstack/ai'
 import type { ModelMessage, TerminalRunStatus, UIMessage } from '@tanstack/ai'
 import { isChatOwnedPendingInterrupt } from './interrupt-ownership'
-import { attachSubagentCards } from './subagent-runs'
+import {
+  attachSubagentCards,
+  messageRunId,
+  withPendingApprovals,
+} from './subagent-runs'
 import { validateReconstructChatStores } from './types'
 import type {
   AIPersistence,
@@ -227,12 +231,17 @@ export async function reconstructChat(
             before,
           })
         : windowFromMessagePage(stored, pageSize)
-  const messages = await attachSubagentCards(
-    transcript.messages,
-    persistence.stores.runs,
-    messageStore,
-    threadId,
-    activePending,
+  // A call that waits for the user's approval shows it, as live, also before
+  // a client marks it from `interrupts`.
+  const messages = withPendingApprovals(
+    await attachSubagentCards(
+      transcript.messages,
+      persistence.stores.runs,
+      messageStore,
+      threadId,
+      activePending,
+    ),
+    activePending.map((record) => record.interruptId),
   )
   const runStore = persistence.stores.runs
   const runs =
@@ -340,16 +349,32 @@ function pageFromCursor(cursor: string | undefined) {
   return truncatedPage(cursor)
 }
 
+/**
+ * The newest `pageSize` UI messages. A window that starts at main's answer
+ * to a handoff also takes that run's host row just before it: the reload
+ * puts the run's cards on the answer and drops the host row, so the two
+ * must be on one page.
+ */
 function newestUiWindow(messages: Array<UIMessage>, pageSize: number) {
-  const truncated = messages.length > pageSize
-  if (!truncated) {
+  let start = messages.length - pageSize
+  if (start > 0 && hostsAnswer(messages[start - 1], messages[start])) start--
+  if (start <= 0) {
     return { messages, page: completePage() }
   }
-  const uiWindow = messages.slice(messages.length - pageSize)
+  const uiWindow = messages.slice(start)
   return {
     messages: uiWindow,
     page: pageFromCursor(uiWindow[0]?.id),
   }
+}
+
+/** The host row of the run whose answer `answer` is. */
+function hostsAnswer(
+  host: UIMessage | undefined,
+  answer: UIMessage | undefined,
+) {
+  const runId = host && messageRunId(host)
+  return runId !== undefined && answer?.metadata?.tanstack?.run?.id === runId
 }
 
 function uiBeforeCursor(messages: Array<UIMessage>, cursor: string) {
@@ -360,18 +385,15 @@ function uiBeforeCursor(messages: Array<UIMessage>, cursor: string) {
 
 function windowFromMessagePage(page: MessagePage, pageSize: number) {
   const ui = modelMessagesToUIMessages(page.messages)
-  if (ui.length > pageSize) {
-    // Extra slice uses a library-minted cursor. Keeping the adapter cursor
-    // after dropping the oldest row would skip that row on the next GET.
-    return newestUiWindow(ui, pageSize)
+  // A window that drops rows mints a library cursor: the adapter cursor
+  // would skip the dropped rows on the next GET. A window that keeps every
+  // row (a handoff's host row joins the answer) keeps the adapter's page.
+  const window = ui.length > pageSize ? newestUiWindow(ui, pageSize) : null
+  if (window && window.messages.length < ui.length) return window
+  return {
+    messages: ui,
+    page: page.truncated ? pageFromCursor(page.cursor) : completePage(),
   }
-  if (page.truncated) {
-    return {
-      messages: ui,
-      page: pageFromCursor(page.cursor),
-    }
-  }
-  return { messages: ui, page: completePage() }
 }
 
 async function windowFromArray(input: {

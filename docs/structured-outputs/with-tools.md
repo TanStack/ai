@@ -79,6 +79,8 @@ With `stream: true`, the client sees the events in this order:
 5. `structured-output.complete` with the full object
 6. `RUN_FINISHED`
 
+Each model call sits between `STEP_STARTED` and `STEP_FINISHED`, and the structured-output call does too. A tool result comes after the `STEP_FINISHED` of the call that asked for it. See [Model call steps](../chat/stream-events#model-call-steps).
+
 In `useChat`, `partial` stays `{}` and `final` stays `null` during step 2. `partial` starts to fill at step 3, and `final` is set at step 5. Tool-call parts land on the assistant message, the same as in a normal chat.
 
 ## Gate a tool behind an approval

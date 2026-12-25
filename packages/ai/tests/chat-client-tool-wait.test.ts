@@ -430,9 +430,18 @@ describe('client-tool wait with structured output', () => {
               interrupt.reason === 'tanstack:client_tool_execution' &&
               interrupt.toolCallId === 'client-0',
           ) &&
-          chunk.outcome.interrupts.some(
-            (interrupt) => interrupt.toolCallId === 'gate-0',
+          chunk.outcome.interrupts.every(
+            (interrupt) => interrupt.toolCallId !== 'gate-0',
           ),
+      ),
+    ).toBe(true)
+    // The stored approval reply is the approval: the approved tool runs.
+    expect(
+      chunks.some(
+        (chunk) =>
+          chunk.type === EventType.TOOL_CALL_RESULT &&
+          chunk.toolCallId === 'gate-0' &&
+          chunk.content === 'ran',
       ),
     ).toBe(true)
   })
