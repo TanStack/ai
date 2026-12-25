@@ -1212,6 +1212,9 @@ const takesOver = (plan: NamedRun) =>
 /** Whether the request makes its model calls: it has tools, so it does. */
 const modelCalls = (plan: NamedRun) => plan.ending !== 'structured-fails'
 
+/** The usage each model call reports on its RUN_FINISHED, in TanStack form. */
+const CALL_USAGE = { promptTokens: 3, completionTokens: 2, totalTokens: 5 }
+
 /** The chunks of the first call that a takeover replays as stored: RUN_STARTED and the tool call. */
 const STORED_CHUNKS = 4
 
@@ -1302,6 +1305,7 @@ function namedAdapter(
         runId,
         threadId,
         finishReason,
+        usage: CALL_USAGE,
       })
       const body: Array<StreamChunk> = !last
         ? [...toolCall('call-1', 'lookup'), finish('tool_calls')]
@@ -1384,6 +1388,8 @@ async function namedDriver(
 ) {
   const runs: Array<{ type: string; runId: string | undefined }> = []
   const named: Array<string> = []
+  const usages: Array<unknown> = []
+  const inputs: Array<unknown> = []
   // The event log: the stored RUN_STARTED of a takeover, then the live stream.
   const logged = (chunk: StreamChunk) => {
     if (chunk.type === EventType.RUN_STARTED)
@@ -1415,6 +1421,9 @@ async function namedDriver(
         : {}),
     })
     for await (const chunk of stream) {
+      if (chunk.type === EventType.RUN_FINISHED && chunk.usage !== undefined)
+        usages.push(chunk.usage)
+      if (chunk.type === EventType.TOOL_CALL_END) inputs.push(chunk.input)
       if (
         chunk.type === EventType.RUN_STARTED ||
         chunk.type === EventType.RUN_FINISHED
@@ -1449,6 +1458,7 @@ async function namedDriver(
     runs.map((event) => ({ ...event, runId: label(event.runId) })),
   )
   observe('named runs', [...new Set(named.map(label))])
+  observe('in-process shapes', { usages, inputs })
 }
 
 /**
@@ -1485,6 +1495,111 @@ const namedModel = (plan: NamedRun): NamedExpected => ({
         : null,
 })
 
+/** The histories that enter each state of a named run. */
+const NAMED_CONSTRUCTED = [
+  {
+    name: 'the adapter names its own run on each call',
+    enters: [NAMED_STATES[1], NAMED_STATES[2]],
+    build: (): NamedRun => ({
+      calls: 2,
+      starts: 'chat',
+      names: 'own',
+      caller: 'runId',
+      ending: 'answer',
+      takeover: false,
+    }),
+  },
+  {
+    name: 'the adapter names the request run',
+    enters: [NAMED_STATES[0]],
+    build: (): NamedRun => ({
+      calls: 1,
+      starts: 'chat',
+      names: 'request',
+      caller: 'runId',
+      ending: 'answer',
+      takeover: false,
+    }),
+  },
+  {
+    name: 'an adapter that starts its runs ends with a structured finalization',
+    enters: [NAMED_STATES[1], NAMED_STATES[3], NAMED_STATES[4]],
+    build: (): NamedRun => ({
+      calls: 1,
+      starts: 'adapter',
+      names: 'request',
+      caller: 'none',
+      ending: 'structured',
+      takeover: false,
+    }),
+  },
+  {
+    name: 'an adapter that starts its runs names a run of its own after a tool call',
+    enters: [NAMED_STATES[1], NAMED_STATES[2], NAMED_STATES[3]],
+    build: (): NamedRun => ({
+      calls: 2,
+      starts: 'adapter',
+      names: 'own',
+      caller: 'runId',
+      ending: 'answer',
+      takeover: false,
+    }),
+  },
+  {
+    name: 'an approval ends a run that the adapter names',
+    enters: [NAMED_STATES[1], NAMED_STATES[5]],
+    build: (): NamedRun => ({
+      calls: 1,
+      starts: 'chat',
+      names: 'own',
+      caller: 'runId',
+      ending: 'approval',
+      takeover: false,
+    }),
+  },
+  {
+    name: 'the first call fails with a run of its own',
+    enters: [NAMED_STATES[1], NAMED_STATES[6]],
+    build: (): NamedRun => ({
+      calls: 1,
+      starts: 'chat',
+      names: 'own',
+      caller: 'runId',
+      ending: 'error',
+      takeover: false,
+    }),
+  },
+  {
+    name: "the adapter's structured stream fails before any output",
+    enters: [NAMED_STATES[1], NAMED_STATES[8]],
+    build: (): NamedRun => ({
+      calls: 1,
+      starts: 'chat',
+      names: 'own',
+      caller: 'runId',
+      ending: 'structured-fails',
+      takeover: false,
+    }),
+  },
+  {
+    name: 'a takeover replays the start of a run that the adapter names',
+    enters: [
+      NAMED_STATES[1],
+      NAMED_STATES[2],
+      NAMED_STATES[3],
+      NAMED_STATES[7],
+    ],
+    build: (): NamedRun => ({
+      calls: 2,
+      starts: 'adapter',
+      names: 'own',
+      caller: 'runId',
+      ending: 'answer',
+      takeover: true,
+    }),
+  },
+]
+
 oracleProperty<NamedRun, NamedExpected>({
   id: 'chat-reload/run-finished-names-the-run',
   law: {
@@ -1504,109 +1619,7 @@ oracleProperty<NamedRun, NamedExpected>({
     states: [...NAMED_STATES],
     runs: 20,
     fixedSeeds: [20261221],
-    constructed: [
-      {
-        name: 'the adapter names its own run on each call',
-        enters: [NAMED_STATES[1], NAMED_STATES[2]],
-        build: (): NamedRun => ({
-          calls: 2,
-          starts: 'chat',
-          names: 'own',
-          caller: 'runId',
-          ending: 'answer',
-          takeover: false,
-        }),
-      },
-      {
-        name: 'the adapter names the request run',
-        enters: [NAMED_STATES[0]],
-        build: (): NamedRun => ({
-          calls: 1,
-          starts: 'chat',
-          names: 'request',
-          caller: 'runId',
-          ending: 'answer',
-          takeover: false,
-        }),
-      },
-      {
-        name: 'an adapter that starts its runs ends with a structured finalization',
-        enters: [NAMED_STATES[1], NAMED_STATES[3], NAMED_STATES[4]],
-        build: (): NamedRun => ({
-          calls: 1,
-          starts: 'adapter',
-          names: 'request',
-          caller: 'none',
-          ending: 'structured',
-          takeover: false,
-        }),
-      },
-      {
-        name: 'an adapter that starts its runs names a run of its own after a tool call',
-        enters: [NAMED_STATES[1], NAMED_STATES[2], NAMED_STATES[3]],
-        build: (): NamedRun => ({
-          calls: 2,
-          starts: 'adapter',
-          names: 'own',
-          caller: 'runId',
-          ending: 'answer',
-          takeover: false,
-        }),
-      },
-      {
-        name: 'an approval ends a run that the adapter names',
-        enters: [NAMED_STATES[1], NAMED_STATES[5]],
-        build: (): NamedRun => ({
-          calls: 1,
-          starts: 'chat',
-          names: 'own',
-          caller: 'runId',
-          ending: 'approval',
-          takeover: false,
-        }),
-      },
-      {
-        name: 'the first call fails with a run of its own',
-        enters: [NAMED_STATES[1], NAMED_STATES[6]],
-        build: (): NamedRun => ({
-          calls: 1,
-          starts: 'chat',
-          names: 'own',
-          caller: 'runId',
-          ending: 'error',
-          takeover: false,
-        }),
-      },
-      {
-        name: "the adapter's structured stream fails before any output",
-        enters: [NAMED_STATES[1], NAMED_STATES[8]],
-        build: (): NamedRun => ({
-          calls: 1,
-          starts: 'chat',
-          names: 'own',
-          caller: 'runId',
-          ending: 'structured-fails',
-          takeover: false,
-        }),
-      },
-      {
-        name: 'a takeover replays the start of a run that the adapter names',
-        enters: [
-          NAMED_STATES[1],
-          NAMED_STATES[2],
-          NAMED_STATES[3],
-          NAMED_STATES[7],
-        ],
-        build: (): NamedRun => ({
-          calls: 2,
-          starts: 'adapter',
-          names: 'own',
-          caller: 'runId',
-          ending: 'answer',
-          takeover: true,
-        }),
-      },
-    ],
+    constructed: NAMED_CONSTRUCTED,
   },
   model: namedModel,
   driver: namedDriver,
@@ -1726,6 +1739,126 @@ oracleProperty<NamedRun, NamedExpected>({
                       ? { ...event, runId: 'adapter-run-1' }
                       : event,
                 ),
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+const IN_PROCESS = 'in-process shapes'
+
+oracleProperty<NamedRun, NamedExpected>({
+  id: 'chat-reload/in-process-shapes',
+  law: {
+    statement:
+      'For every chat() run, in process, each RUN_FINISHED that reports usage has it in TanStack form (promptTokens, completionTokens, totalTokens), as the adapter reported it, and each TOOL_CALL_END has `input`, parsed from the argument string. This holds for tool turns, an approval, a structured-output finalization and a takeover.',
+    authority:
+      'docs/chat/stream-events.md, In process and on the wire: in-process chat() has RUN_FINISHED usage as TanStack TokenUsage (promptTokens), and TOOL_CALL_END input parsed from the argument string; the spec usage array and no input are the wire shapes.',
+    limits:
+      'Each model call reports the same usage on its RUN_FINISHED; tool arguments are always {}. A RUN_FINISHED with no usage is not judged: a structured run sends only the finalization RUN_FINISHED, which reports none. On a takeover, the stored tool call does not reach the live stream.',
+  },
+  owns: ['src/activities/chat/index.ts#TextEngine.streamModelResponse'],
+  histories: {
+    arbitrary: namedRun,
+    states: [...NAMED_STATES],
+    runs: 20,
+    fixedSeeds: [20261226],
+    constructed: [
+      ...NAMED_CONSTRUCTED,
+      {
+        name: 'a tool turn, then an approval',
+        enters: [NAMED_STATES[0], NAMED_STATES[2], NAMED_STATES[5]],
+        build: (): NamedRun => ({
+          calls: 2,
+          starts: 'chat',
+          names: 'request',
+          caller: 'runId',
+          ending: 'approval',
+          takeover: false,
+        }),
+      },
+    ],
+  },
+  model: namedModel,
+  driver: namedDriver,
+  reached: (plan: NamedRun) => namedStates(plan),
+  check: (plan, observations) => {
+    const error = seen(observations, 'run error')
+    if (error && plan.ending !== 'error')
+      return violation(
+        'run error',
+        `the run failed: ${String(error.value)}`,
+        IN_PROCESS,
+      )
+    const { usages, inputs } = (seen(observations, IN_PROCESS)?.value ?? {
+      usages: [],
+      inputs: [],
+    }) as { usages: Array<unknown>; inputs: Array<unknown> }
+    // A call that ends with RUN_FINISHED reports usage: every call but a
+    // failing last one, when the request makes model calls. A structured run
+    // sends only the finalization's RUN_FINISHED, which reports none.
+    const finishes =
+      !modelCalls(plan) || plan.ending === 'structured'
+        ? 0
+        : plan.calls - (plan.ending === 'error' ? 1 : 0)
+    if (finishes > 0 && usages.length === 0)
+      return violation(
+        IN_PROCESS,
+        'no RUN_FINISHED reports the usage the adapter sent',
+        IN_PROCESS,
+      )
+    // The approval's tool call is live in every run that ends with one.
+    if (plan.ending === 'approval' && inputs.length === 0)
+      return violation(
+        IN_PROCESS,
+        'no TOOL_CALL_END reached the stream',
+        IN_PROCESS,
+      )
+    return (
+      differs(
+        IN_PROCESS,
+        IN_PROCESS,
+        { usages, inputs },
+        {
+          usages: usages.map(() => CALL_USAGE),
+          inputs: inputs.map(() => ({})),
+        },
+        'a RUN_FINISHED usage or TOOL_CALL_END input is not in its in-process form',
+      ) ?? pass
+    )
+  },
+  calibrations: [
+    {
+      name: 'a RUN_FINISHED has the wire usage array',
+      law: IN_PROCESS,
+      history: { constructed: 'a tool turn, then an approval' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === IN_PROCESS
+            ? {
+                ...o,
+                value: {
+                  ...(o.value as { inputs: Array<unknown> }),
+                  usages: [[{ type: 'input', tokens: 3 }]],
+                },
+              }
+            : o,
+        ),
+    },
+    {
+      name: 'a TOOL_CALL_END has no input',
+      law: IN_PROCESS,
+      history: { constructed: 'a tool turn, then an approval' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === IN_PROCESS
+            ? {
+                ...o,
+                value: {
+                  ...(o.value as { usages: Array<unknown> }),
+                  inputs: [undefined],
+                },
               }
             : o,
         ),
