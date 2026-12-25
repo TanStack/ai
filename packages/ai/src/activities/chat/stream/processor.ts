@@ -94,6 +94,7 @@ import type {
   ThinkingPart,
   ToolCall,
   ToolCallPart,
+  ToolResultOutcome,
   ToolResultPart,
   SubagentPart,
   UIMessage,
@@ -572,9 +573,15 @@ export class StreamProcessor {
   }
 
   /**
-   * Add a tool result (called by client after handling onToolCall)
+   * Add a tool result (called by client after handling onToolCall). `outcome`
+   * tells a denied or cancelled call from a failed one.
    */
-  addToolResult(toolCallId: string, output: any, error?: string): void {
+  addToolResult(
+    toolCallId: string,
+    output: any,
+    error?: string,
+    outcome?: ToolResultOutcome,
+  ): void {
     // Find the message containing this tool call
     const messageWithToolCall = this.messages.find((msg) =>
       msg.parts.some(
@@ -586,7 +593,7 @@ export class StreamProcessor {
       const owner = this.childOwningToolCall((part) => part.id === toolCallId)
       if (owner !== undefined) {
         this.updateChild(owner, (child) =>
-          child.addToolResult(toolCallId, output, error),
+          child.addToolResult(toolCallId, output, error, outcome),
         )
         return
       }
@@ -617,7 +624,7 @@ export class StreamProcessor {
       content,
       toolResultState,
       error,
-      undefined,
+      outcome,
       textMark && { tanstack: textMark },
     )
 

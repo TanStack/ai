@@ -53,6 +53,7 @@ import type {
   RunAgentResumeItem,
   SchemaInput,
   StreamChunk,
+  ToolResultOutcome,
 } from '@tanstack/ai/client'
 import type { ByokClient } from './byok'
 import type {
@@ -3185,6 +3186,7 @@ export class ChatClient<
         output: read('payload') ?? { error: 'User declined tool execution' },
         state: 'output-error',
         errorText: 'User declined tool execution',
+        outcome: 'denied',
       },
       call.tool,
       this.continuationGeneration,
@@ -4277,7 +4279,7 @@ export class ChatClient<
   }
 
   private async addToolResultForClientTool(
-    result: ClientToolResult,
+    result: ClientToolResult & { outcome?: ToolResultOutcome },
     clientTool: AnyClientTool | undefined,
     continuationGeneration: number,
     context?: ChatClientRunEventContext,
@@ -4329,6 +4331,7 @@ export class ChatClient<
       result.state === 'output-error'
         ? result.errorText || 'Tool execution failed'
         : undefined,
+      result.outcome,
     )
     this.toolResultRevision++
     this.devtoolsBridge.emitSnapshot()
