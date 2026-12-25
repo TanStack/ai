@@ -144,7 +144,7 @@ describe('{ op: "tool" }', () => {
   })
 
   it('follows permissions(): an ask rule asks before the call runs', async () => {
-    const { harness, host } = setup([
+    const { harness, host, calls } = setup([
       permissions({ rules: [{ tool: 'fetch_stats', decision: 'ask' }] }),
     ])
     const session = await host.open(harness, { threadId: 't-ask' })
@@ -173,6 +173,7 @@ describe('{ op: "tool" }', () => {
     const transcript = await session.transcript()
     const result = transcript.find((message) => message.role === 'tool')
     expect(JSON.stringify(result?.content)).toContain('T-2')
+    expect(calls).toHaveLength(0)
 
     await host.close()
   })
@@ -288,6 +289,205 @@ describe('{ op: "tool" }', () => {
     const steer = await session.settled({ inputId: receipt.inputId })
     expect(steer.outcome).toBe('completed')
     expect(steer.operationId).not.toBe(operation.id)
+    expect(calls).toHaveLength(1)
+    expect(messageTexts(calls[0]).at(-1)).toBe('are you there?')
+
+    await host.close()
+  })
+
+  it('a resolved runTool approval runs no model', async () => {
+    const execute = vi.fn(async () => ({ ok: true }))
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval.',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(execute)
+    const { adapter, calls } = mockAdapter([() => text('the model answered')])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/run-tool-approval',
+        adapter,
+        tools: [guarded],
+        expose: { tools: ['guarded'] },
+      }),
+      { threadId: 't-approve' },
+    )
+
+    const operation = session.runTool({ name: 'guarded', args: {} })
+    await vi.waitFor(
+      () => expect(session.snapshot().pendingWaits).toHaveLength(1),
+      { timeout: 5_000 },
+    )
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    const receipt = await session.resolve({
+      resume: [
+        { interruptId: wait.waitId, status: 'resolved', payload: true },
+      ],
+    })
+    const result = await session.operation(receipt.operationId ?? '')
+    expect(result?.text).toBe('')
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(calls).toHaveLength(0)
+    expect((await session.transcript()).map((message) => message.role)).toEqual(
+      ['assistant', 'tool'],
+    )
+    expect((await operation).text).toBe('')
+
+    await host.close()
+  })
+
+  it('a rejected runTool approval runs no model and does not run the tool', async () => {
+    const execute = vi.fn(async () => ({ ok: true }))
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval.',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(execute)
+    const { adapter, calls } = mockAdapter([() => text('the model answered')])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/run-tool-reject',
+        adapter,
+        tools: [guarded],
+        expose: { tools: ['guarded'] },
+      }),
+      { threadId: 't-reject' },
+    )
+
+    session.runTool({ name: 'guarded', args: {} }).then(
+      () => {},
+      () => {},
+    )
+    await vi.waitFor(
+      () => expect(session.snapshot().pendingWaits).toHaveLength(1),
+      { timeout: 5_000 },
+    )
+    const [wait] = session.snapshot().pendingWaits
+    if (!wait) throw new Error('No approval.')
+    const receipt = await session.resolve({
+      resume: [{ interruptId: wait.waitId, status: 'cancelled' }],
+    })
+    const result = await session.operation(receipt.operationId ?? '')
+    expect(result?.text).toBe('')
+    expect(execute).not.toHaveBeenCalled()
+    expect(calls).toHaveLength(0)
+    expect(JSON.stringify(await session.transcript())).not.toContain(
+      'the model answered',
+    )
+
+    await host.close()
+  })
+
+  it('a resolved runTool approval on a new host runs no model', async () => {
+    const execute = vi.fn(async () => ({ ok: true }))
+    const guarded = toolDefinition({
+      name: 'guarded',
+      description: 'Needs approval.',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(execute)
+    const persistence = memoryPersistence()
+    const firstModel = mockAdapter([() => text('the model answered')])
+    const first = createHarnessHost({ persistence })
+    const waiting = await first.open(
+      defineHarness({
+        name: 'test/run-tool-restart',
+        adapter: firstModel.adapter,
+        tools: [guarded],
+        expose: { tools: ['guarded'] },
+      }),
+      { threadId: 't-restart' },
+    )
+    waiting.runTool({ name: 'guarded', args: {} }).then(
+      () => {},
+      () => {},
+    )
+    await vi.waitFor(
+      () => expect(waiting.snapshot().pendingWaits).toHaveLength(1),
+      { timeout: 5_000 },
+    )
+    const waitId = waiting.snapshot().pendingWaits[0]?.waitId
+    if (!waitId) throw new Error('No approval.')
+    await first.close()
+
+    const nextModel = mockAdapter([() => text('the model answered')])
+    const next = createHarnessHost({ persistence })
+    const session = await next.open(
+      defineHarness({
+        name: 'test/run-tool-restart',
+        adapter: nextModel.adapter,
+        tools: [guarded],
+        expose: { tools: ['guarded'] },
+      }),
+      { threadId: 't-restart' },
+    )
+    const receipt = await session.resolve({
+      resume: [{ interruptId: waitId, status: 'resolved', payload: true }],
+    })
+    const result = await session.operation(receipt.operationId ?? '')
+    expect(result?.text).toBe('')
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(nextModel.calls).toHaveLength(0)
+    expect(firstModel.calls).toHaveLength(0)
+
+    await next.close()
+  })
+
+  it('runs a steer sent while an approved tool runs as its own turn', async () => {
+    const started = gate()
+    const release = gate()
+    const slow = toolDefinition({
+      name: 'slow_guarded',
+      description: 'Needs approval, then waits',
+      inputSchema: z.object({}),
+      needsApproval: true,
+    }).server(async () => {
+      started.open()
+      await release.opened
+      return { ok: true }
+    })
+    const { adapter, calls } = mockAdapter([() => text('answered')])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/run-tool-steer',
+        adapter,
+        tools: [slow],
+        expose: { tools: ['slow_guarded'] },
+      }),
+      { threadId: 't-approved-steer' },
+    )
+
+    const operation = session.runTool({ name: 'slow_guarded', args: {} })
+    await vi.waitFor(
+      () => expect(session.snapshot().pendingWaits).toHaveLength(1),
+      { timeout: 5_000 },
+    )
+    const waitId = session.snapshot().pendingWaits[0]?.waitId
+    if (!waitId) throw new Error('No approval.')
+    const resolved = await session.resolve({
+      resume: [{ interruptId: waitId, status: 'resolved', payload: true }],
+    })
+    await started.opened
+    const steer = await session.send('are you there?', { mode: 'steer' })
+      .receipt
+    release.open()
+    const resumed = await session.operation(resolved.operationId ?? '')
+    expect(resumed?.text).toBe('')
+
+    const toolTurn = await session.settled({
+      inputId: resolved.inputId ?? '',
+    })
+    expect(toolTurn.outcome).toBe('completed')
+    const steerTurn = await session.settled({ inputId: steer.inputId })
+    expect(steerTurn.outcome).toBe('completed')
+    expect(steerTurn.operationId).not.toBe(resolved.operationId)
+    expect(steerTurn.operationId).not.toBe(operation.id)
     expect(calls).toHaveLength(1)
     expect(messageTexts(calls[0]).at(-1)).toBe('are you there?')
 
