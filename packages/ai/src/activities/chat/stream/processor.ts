@@ -1741,7 +1741,7 @@ export class StreamProcessor {
       return
     }
     const msgIndex = findMessageIndex(this.messages, messageId)
-    if (msgIndex === -1) return
+    // A missing id is -1, and messages[-1] is undefined.
     const message = this.messages[msgIndex]
     if (!message) return
 
