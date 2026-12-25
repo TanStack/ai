@@ -1,3 +1,4 @@
+import { MediaModelPicker } from './MediaModelPicker'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ImageIcon, Loader2, Plus, Shuffle, X } from 'lucide-react'
 import { useGenerateImage } from '@tanstack/ai-react'
@@ -24,16 +25,13 @@ function getImageSrc(image: { url?: string; b64Json?: string }): string {
   return ''
 }
 
-const falModels = IMAGE_MODELS.filter((m) => m.provider === 'fal')
-const geminiModels = IMAGE_MODELS.filter((m) => m.provider === 'gemini')
-const xaiModels = IMAGE_MODELS.filter((m) => m.provider === 'xai')
-const byteplusModels = IMAGE_MODELS.filter((m) => m.provider === 'byteplus')
-
 export default function ImageGenerator({
   onImageGenerated,
 }: ImageGeneratorProps) {
   const [prompt, setPrompt] = useState('')
-  const [selectedModel, setSelectedModel] = useState<string>('all')
+  const [selectedModel, setSelectedModel] = useState<string>(
+    IMAGE_MODELS[0]!.id,
+  )
   const [images, setImages] = useState<Array<AttachedMedia>>([])
   /** Whether anything has been generated for the current model selection. */
   const [submitted, setSubmitted] = useState(false)
@@ -103,50 +101,16 @@ export default function ImageGenerator({
     <div className="space-y-6">
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
-            Model
-          </label>
-          <select
+          <MediaModelPicker
+            models={IMAGE_MODELS}
             value={selectedModel}
-            onChange={(e) => {
-              setSelectedModel(e.target.value)
-              // The results below belong to the models that produced them.
+            disabled={isLoading}
+            onChange={(id) => {
+              setSelectedModel(id)
               setSubmitted(false)
               setRunning({})
             }}
-            disabled={isLoading}
-            className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent disabled:opacity-50"
-          >
-            <option value="all">All Models</option>
-            <optgroup label="fal.ai">
-              {falModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Gemini">
-              {geminiModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="xAI (direct)">
-              {xaiModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="BytePlus (direct)">
-              {byteplusModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
+          />
           {currentModel && selectedModel !== 'all' && (
             <p className="mt-1 text-xs text-gray-500">
               {currentModel.description}
@@ -177,16 +141,10 @@ export default function ImageGenerator({
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-sm font-medium text-gray-300">
-              Reference Images
-            </label>
-            <span className="text-xs text-gray-500">
-              Sent as image prompt parts with role &quot;reference&quot; —
-              accepted by the Gemini multimodal models (uploaded once via the
-              Gemini Files API), xAI Imagine and Seedream
-            </span>
-          </div>
+          <p className="text-sm font-medium text-gray-300">Reference images</p>
+          <p className="text-xs text-gray-400 mt-1 mb-3">
+            Add an image to guide a model that supports image input.
+          </p>
           <div className="flex flex-wrap gap-2">
             {images.map((image) => (
               <div

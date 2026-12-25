@@ -210,6 +210,7 @@ import { Route as ApiNeonWireRouteImport } from './routes/api.neon-wire'
 import { Route as ApiNonStreamingRunErrorRouteImport } from './routes/api.non-streaming-run-error'
 import { Route as ApiOllamaDoneChunkContentRouteImport } from './routes/api.ollama-done-chunk-content'
 import { Route as ApiOllamaEarlyStopRouteImport } from './routes/api.ollama-early-stop'
+import { Route as ApiOllamaImageUrlRouteImport } from './routes/api.ollama-image-url'
 import { Route as ApiOllamaLengthTruncationRouteImport } from './routes/api.ollama-length-truncation'
 import { Route as ApiOllamaSummarizeHostRouteImport } from './routes/api.ollama-summarize-host'
 import { Route as ApiOpenaiApplyPatchWireRouteImport } from './routes/api.openai-apply-patch-wire'
@@ -1357,6 +1358,11 @@ const ApiOllamaEarlyStopRoute = ApiOllamaEarlyStopRouteImport.update({
   path: '/api/ollama-early-stop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOllamaImageUrlRoute = ApiOllamaImageUrlRouteImport.update({
+  id: '/api/ollama-image-url',
+  path: '/api/ollama-image-url',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOllamaLengthTruncationRoute =
   ApiOllamaLengthTruncationRouteImport.update({
     id: '/api/ollama-length-truncation',
@@ -2055,6 +2061,7 @@ export interface FileRoutesByFullPath {
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
   '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
@@ -2349,6 +2356,7 @@ export interface FileRoutesByTo {
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
   '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
@@ -2644,6 +2652,7 @@ export interface FileRoutesById {
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
   '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
@@ -2940,6 +2949,7 @@ export interface FileRouteTypes {
     | '/api/non-streaming-run-error'
     | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
+    | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
     | '/api/openai-apply-patch-wire'
@@ -3234,6 +3244,7 @@ export interface FileRouteTypes {
     | '/api/non-streaming-run-error'
     | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
+    | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
     | '/api/openai-apply-patch-wire'
@@ -3528,6 +3539,7 @@ export interface FileRouteTypes {
     | '/api/non-streaming-run-error'
     | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
+    | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
     | '/api/openai-apply-patch-wire'
@@ -3823,6 +3835,7 @@ export interface RootRouteChildren {
   ApiNonStreamingRunErrorRoute: typeof ApiNonStreamingRunErrorRoute
   ApiOllamaDoneChunkContentRoute: typeof ApiOllamaDoneChunkContentRoute
   ApiOllamaEarlyStopRoute: typeof ApiOllamaEarlyStopRoute
+  ApiOllamaImageUrlRoute: typeof ApiOllamaImageUrlRoute
   ApiOllamaLengthTruncationRoute: typeof ApiOllamaLengthTruncationRoute
   ApiOllamaSummarizeHostRoute: typeof ApiOllamaSummarizeHostRoute
   ApiOpenaiApplyPatchWireRoute: typeof ApiOpenaiApplyPatchWireRoute
@@ -5321,6 +5334,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOllamaEarlyStopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ollama-image-url': {
+      id: '/api/ollama-image-url'
+      path: '/api/ollama-image-url'
+      fullPath: '/api/ollama-image-url'
+      preLoaderRoute: typeof ApiOllamaImageUrlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ollama-length-truncation': {
       id: '/api/ollama-length-truncation'
       path: '/api/ollama-length-truncation'
@@ -6231,6 +6251,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNonStreamingRunErrorRoute: ApiNonStreamingRunErrorRoute,
   ApiOllamaDoneChunkContentRoute: ApiOllamaDoneChunkContentRoute,
   ApiOllamaEarlyStopRoute: ApiOllamaEarlyStopRoute,
+  ApiOllamaImageUrlRoute: ApiOllamaImageUrlRoute,
   ApiOllamaLengthTruncationRoute: ApiOllamaLengthTruncationRoute,
   ApiOllamaSummarizeHostRoute: ApiOllamaSummarizeHostRoute,
   ApiOpenaiApplyPatchWireRoute: ApiOpenaiApplyPatchWireRoute,

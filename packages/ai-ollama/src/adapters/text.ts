@@ -109,6 +109,44 @@ function ollamaThink(
   return {}
 }
 
+/**
+ * Decodes an image source to bytes. ollama-js reads any image string that
+ * names an existing local file from disk, so strings never reach it.
+ */
+function ollamaImageBytes(base64: string): Uint8Array {
+  let binary: string
+  try {
+    binary = atob(base64)
+  } catch {
+    throw new Error('ollama image source is not valid base64.')
+  }
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0))
+}
+
+/**
+ * The bytes Ollama's `images` field takes, for a `url` image source. Ollama
+ * does not fetch URLs, so only a base64 `data:` URL can be sent.
+ */
+function ollamaImageFromUrl(url: string): Uint8Array {
+  // A URL fragment is not part of the data, so drop it before decoding.
+  const hash = url.indexOf('#')
+  const withoutFragment = hash === -1 ? url : url.slice(0, hash)
+  const payload = /^data:[^,]*;base64,(.*)$/is.exec(withoutFragment)?.[1]
+  if (payload === undefined) {
+    throw new Error(
+      'ollama does not fetch image URLs; pass a data source with the base64 ' +
+        'bytes, or a base64 data: URL.',
+    )
+  }
+  let base64: string
+  try {
+    base64 = decodeURIComponent(payload)
+  } catch {
+    throw new Error('ollama image data: URL has malformed percent-encoding.')
+  }
+  return ollamaImageBytes(base64)
+}
+
 /** Configuration for the Ollama text adapter. */
 export interface OllamaTextConfig<
   TModel extends string = string,
@@ -602,7 +640,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private formatMessages(messages: TextOptions['messages']): Array<Message> {
     return messages.map((msg) => {
       let textContent = ''
-      const images: Array<string> = []
+      const images: Array<Uint8Array> = []
 
       if (Array.isArray(msg.content)) {
         for (const part of msg.content) {
@@ -612,7 +650,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
             if (isFileSource(part.source)) {
               throw unsupportedFileSourceError(this.name)
             }
-            images.push(part.source.value)
+            images.push(
+              part.source.type === 'url'
+                ? ollamaImageFromUrl(part.source.value)
+                : ollamaImageBytes(part.source.value),
+            )
           }
         }
       } else {
