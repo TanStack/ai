@@ -13,13 +13,13 @@
           "label": "Overview",
           "to": "getting-started/overview",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start",
           "to": "getting-started/quick-start",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start: React Native",
@@ -108,13 +108,19 @@
           "label": "Computer Use",
           "to": "tutorials/computer-use",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-16"
+        },
+        {
+          "label": "TanDive - SkyDive with TanStack AI",
+          "to": "tutorials/tandive",
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Sign In Without the Model",
           "to": "tutorials/computer-use-login",
           "addedAt": "2026-11-03",
-          "updatedAt": "2026-11-06"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subscribe to MCP Events",
@@ -191,6 +197,11 @@
           "label": "Computer Use",
           "to": "framework/react/examples/computer-use",
           "addedAt": "2026-10-21"
+        },
+        {
+          "label": "TanDive",
+          "to": "framework/react/examples/tandive",
+          "addedAt": "2026-12-16"
         },
         {
           "label": "Computer Use Login",
@@ -433,7 +444,7 @@
           "label": "Client Tools",
           "to": "tools/client-tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "WebMCP Tools",
@@ -590,7 +601,7 @@
           "label": "Custom Adapters",
           "to": "ui/custom-adapters",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Highlight markdown",
@@ -796,7 +807,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Serve Resources and Prompts",
@@ -887,7 +898,7 @@
           "label": "Advanced",
           "to": "resumable-streams/advanced",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "WebSockets",
@@ -929,7 +940,7 @@
           "label": "Client Persistence",
           "to": "persistence/client-persistence",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "Generation Persistence",
@@ -1050,7 +1061,7 @@
           "label": "Voice Creation",
           "to": "media/voice-creation",
           "addedAt": "2026-09-16",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Audio Recording",
@@ -1175,7 +1186,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-06"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Showing Code Mode in the UI",
@@ -1193,7 +1204,7 @@
           "label": "Code Mode Isolate Drivers",
           "to": "code-mode/code-mode-isolates",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-07"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "Code Mode Process Isolation",
@@ -1217,30 +1228,31 @@
           "label": "Computer Use",
           "to": "computer-use/computer-use",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Drivers",
           "to": "computer-use/drivers",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Safety Checks",
           "to": "computer-use/safety-checks",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Custom Driver",
           "to": "computer-use/custom-driver",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Action Resolver",
           "to": "computer-use/action-resolver",
-          "addedAt": "2026-12-16"
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-17"
         }
       ],
       "tab": "guides"
@@ -1277,13 +1289,13 @@
           "label": "Write a client in any language",
           "to": "harness/protocol",
           "addedAt": "2026-10-17",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Access and tenants",
           "to": "harness/access",
           "addedAt": "2026-10-17",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Run in the terminal",
@@ -1360,7 +1372,7 @@
           "label": "Store settings per thread",
           "to": "harness/thread-settings",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Compact a long session",
@@ -1402,7 +1414,7 @@
           "label": "Give your agent coding tools",
           "to": "harness/coding-tools",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Sandbox and extend the coding tools",
@@ -1508,7 +1520,8 @@
         {
           "label": "Give your agent a computer",
           "to": "harness/computer-use",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Use from any MCP client",
@@ -1568,7 +1581,7 @@
           "label": "Tools",
           "to": "sandbox/tools",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Policy",
@@ -1670,7 +1683,7 @@
           "label": "Providers (Advanced)",
           "to": "sandbox/providers-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "The Run Journal",
@@ -1756,7 +1769,7 @@
           "label": "Adapters",
           "to": "memory/adapters",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Custom Adapter",
@@ -1906,7 +1919,7 @@
           "label": "OpenAI",
           "to": "adapters/openai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "OpenAI: Advanced",
@@ -1930,13 +1943,13 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-11"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-11"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Google Vertex AI",
@@ -1990,7 +2003,7 @@
           "label": "ElevenLabs",
           "to": "adapters/elevenlabs",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Cartesia",
@@ -2205,6 +2218,12 @@
           "to": "community-adapters/upstash",
           "addedAt": "2026-09-29",
           "updatedAt": "2026-12-08"
+        },
+        {
+          "label": "Claude-Mem",
+          "to": "community-adapters/claude-mem",
+          "addedAt": "2026-12-22",
+          "updatedAt": "2026-12-22"
         }
       ]
     },

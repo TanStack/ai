@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  A2uiSurfaceStore,
   getByPointer,
   isBinding,
   parseA2uiOperations,
@@ -64,6 +65,53 @@ describe('A2UI operation parsing — shape discipline (addendum §A2.2)', () => 
     ])
     expect(operations).toHaveLength(0)
     expect(diagnostics.filter((d) => d.code === 'op-malformed')).toHaveLength(2)
+  })
+})
+
+describe('createSurface inline components', () => {
+  const good = {
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'good',
+      components: [{ id: 'root', component: 'Text', text: 'hello' }],
+    },
+  }
+
+  it('drops each malformed component list with a diagnostic', () => {
+    for (const components of [{}, null, [null], [{ no: 'id' }]]) {
+      const { operations, diagnostics } = parseA2uiOperations({
+        version: '1.0',
+        createSurface: { surfaceId: 'bad', components },
+      })
+      expect(operations).toHaveLength(0)
+      expect(diagnostics).toMatchObject([{ code: 'op-malformed' }])
+    }
+  })
+
+  it('accepts omitted and valid inline components', () => {
+    const empty = { version: '1.0', createSurface: { surfaceId: 'empty' } }
+    expect(parseA2uiOperations([empty, good])).toEqual({
+      operations: [empty, good],
+      diagnostics: [],
+    })
+  })
+
+  it('builds the next surface after malformed createSurface operations', () => {
+    const store = new A2uiSurfaceStore()
+    const diagnostics = store.applyContainer([
+      { version: '1.0', createSurface: { surfaceId: 'a', components: {} } },
+      { version: '1.0', createSurface: { surfaceId: 'b', components: [null] } },
+      good,
+    ])
+    expect(diagnostics).toMatchObject([
+      { code: 'op-malformed' },
+      { code: 'op-malformed' },
+    ])
+    expect(store.listSurfaces()).toEqual(['good'])
+    expect(store.getGraph('good')?.root).toMatchObject({
+      type: 'Text',
+      props: { content: 'hello' },
+    })
   })
 })
 
