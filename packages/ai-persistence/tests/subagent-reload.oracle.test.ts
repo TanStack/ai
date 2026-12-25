@@ -47,7 +47,8 @@
  * when no answer shows; a routed run's host message has the id chat() sends,
  * live and stored; a card started by a tool call sits on the call's message,
  * before the tool results, in start order (decisions, 2026-12-16). Agent tool calls run
- * together, so a fast child starts before the child of an earlier call. A
+ * together; each child starts when its call starts, so the start order is the
+ * call order. A
  * call that waits for the user's approval shows as live shows it,
  * `approval-requested` with its approval, in a child's card and in main,
  * without ChatClient's extra step; a routed child that fails the run leaves
@@ -224,7 +225,6 @@ const STATES = [
   'child waits for the client',
   'child streams its own chunks',
   'user message with app metadata',
-  'children start out of call order',
   'main calls a server tool after its agents',
   'main waits for an approval',
   'a routed child fails the run',
@@ -255,21 +255,21 @@ function reachedStates(plan: History): Array<string> {
   if (some((c) => c.kind === 'raw')) states.push(STATES[12])
   if (plan.userMetadata) states.push(STATES[13])
   if (plan.looksUp && children.length > 0 && !stops(plan))
-    states.push(STATES[15])
-  if (mainWaits) states.push(STATES[16])
-  if (failsRun(plan)) states.push(STATES[17])
-  if (plan.split && children.length === 2) states.push(STATES[18])
+    states.push(STATES[14])
+  if (mainWaits) states.push(STATES[15])
+  if (failsRun(plan)) states.push(STATES[16])
+  if (plan.split && children.length === 2) states.push(STATES[17])
   const waitsBesideResult =
     plan.strategy === 'tool' &&
     !plan.split &&
     some(waits) &&
     some((c) => !waits(c))
-  if (waitsBesideResult) states.push(STATES[19])
-  if (failsRun(plan) && some(waits)) states.push(STATES[20])
+  if (waitsBesideResult) states.push(STATES[18])
+  if (failsRun(plan) && some(waits)) states.push(STATES[19])
   if (mainWaits && plan.strategy === 'handoff' && children.length > 0)
-    states.push(STATES[21])
+    states.push(STATES[20])
   if (mainWaits && plan.strategy === 'tool' && children.length > 0)
-    states.push(STATES[22])
+    states.push(STATES[21])
   return states
 }
 
@@ -390,8 +390,8 @@ const constructed = [
   {
     // The child that streams its own chunks settles first, so it starts
     // before the child of the earlier call.
-    name: 'a fast child starts before the child of an earlier call',
-    enters: [STATES[6], STATES[2], STATES[5], STATES[12], STATES[14]],
+    name: 'two agent tool calls: one child calls a tool, one streams its own chunks',
+    enters: [STATES[6], STATES[2], STATES[5], STATES[12]],
     build: (g: History): History => ({
       ...answered(g),
       strategy: 'tool',
@@ -403,7 +403,7 @@ const constructed = [
   },
   {
     name: 'main calls a server tool after its agents',
-    enters: [STATES[6], STATES[2], STATES[8], STATES[12], STATES[15]],
+    enters: [STATES[6], STATES[2], STATES[8], STATES[12], STATES[14]],
     build: (g: History): History => ({
       ...answered(g),
       looksUp: true,
@@ -426,7 +426,7 @@ const constructed = [
   },
   {
     name: 'a routed child fails the run after some text; the other answers',
-    enters: [STATES[0], STATES[2], STATES[4], STATES[9], STATES[17]],
+    enters: [STATES[0], STATES[2], STATES[4], STATES[9], STATES[16]],
     build: (g: History): History => ({
       ...answered(g),
       strategy: 'handoff',
@@ -440,8 +440,8 @@ const constructed = [
       STATES[2],
       STATES[8],
       STATES[10],
-      STATES[17],
-      STATES[20],
+      STATES[16],
+      STATES[19],
     ],
     build: (g: History): History => ({
       ...answered(g),
@@ -454,7 +454,7 @@ const constructed = [
   },
   {
     name: 'an agent tool call child waits beside one that answers',
-    enters: [STATES[6], STATES[2], STATES[10], STATES[19]],
+    enters: [STATES[6], STATES[2], STATES[10], STATES[18]],
     build: (g: History): History => ({
       ...answered(g),
       strategy: 'tool',
@@ -463,7 +463,7 @@ const constructed = [
   },
   {
     name: 'the model calls each agent tool in a model call of its own',
-    enters: [STATES[6], STATES[2], STATES[8], STATES[12], STATES[18]],
+    enters: [STATES[6], STATES[2], STATES[8], STATES[12], STATES[17]],
     build: (g: History): History => ({
       ...answered(g),
       split: true,
@@ -476,7 +476,7 @@ const constructed = [
   },
   {
     name: 'main waits for an approval after a handoff',
-    enters: [STATES[0], STATES[16], STATES[21]],
+    enters: [STATES[0], STATES[15], STATES[20]],
     build: (g: History): History => ({
       ...answered(g),
       mainWaits: true,
@@ -486,7 +486,7 @@ const constructed = [
   },
   {
     name: 'main waits for an approval after its agents',
-    enters: [STATES[6], STATES[16], STATES[22]],
+    enters: [STATES[6], STATES[15], STATES[21]],
     build: (g: History): History => ({
       ...answered(g),
       mainWaits: true,
@@ -496,7 +496,7 @@ const constructed = [
   },
   {
     name: 'main waits for an approval; the router picks main',
-    enters: [STATES[1], STATES[7], STATES[16]],
+    enters: [STATES[1], STATES[7], STATES[15]],
     build: (g: History): History => ({
       ...answered(g),
       mainWaits: true,
@@ -1241,16 +1241,6 @@ function shapeOf(messages: Chat) {
  * in another order than the calls when a child of a later call started
  * first.
  */
-function startsOutOfCallOrder(trace: ReadonlyArray<Observation>) {
-  const live = seen(trace, 'live chat')?.value as Chat | undefined
-  const parts = live?.find((m) => m.id === 'main-calls')?.parts ?? []
-  const names = (type: string) =>
-    parts.flatMap((p) =>
-      p.type !== type ? [] : [String(p.subagent?.name ?? p.name)],
-    )
-  return names('subagent').join() !== names('tool-call').join()
-}
-
 /** The top-level cards of a chat. */
 const cardsOf = (messages: Chat) =>
   messages.flatMap((m) =>
@@ -1281,10 +1271,7 @@ const ONE_HOST = 'one host message with the cards'
 const RECORD_CARD = 'a card from its run record'
 const SAVED_TEXT = 'saved text without listByParentRun'
 
-const reached = (plan: History, trace: ReadonlyArray<Observation>) => [
-  ...reachedStates(plan),
-  ...(startsOutOfCallOrder(trace) ? [STATES[14]] : []),
-]
+const reached = (plan: History) => reachedStates(plan)
 
 const shared = {
   histories: {
@@ -1461,15 +1448,15 @@ oracleProperty<History, Expected>({
       name: 'the reload puts the cards in the order of the calls',
       law: RELOAD_EQUALS_LIVE,
       history: {
-        constructed: 'a fast child starts before the child of an earlier call',
+        constructed:
+          'two agent tool calls: one child calls a tool, one streams its own chunks',
       },
       corrupt: (trace) =>
         restoredAs(trace, (messages) =>
           messages.map((m) => {
-            const cards = m.parts.filter((p) => p.type === 'subagent')
-            const sorted = [...cards].sort((a, b) =>
-              String(a.subagent?.name).localeCompare(String(b.subagent?.name)),
-            )
+            const sorted = m.parts
+              .filter((p) => p.type === 'subagent')
+              .reverse()
             return {
               ...m,
               parts: m.parts.map((p) =>
@@ -1641,9 +1628,9 @@ oracleProperty<RewrittenRun, ReturnType<typeof recordCard>>({
   model: ({ run }) => recordCard(run),
   driver: ({ rewrite, run }, observe) =>
     driver(run, observe, { childList: true, rewrite }),
-  reached: ({ rewrite, run }, trace) => [
+  reached: ({ rewrite, run }) => [
     rewriteStates[rewrite],
-    ...reached(run, trace),
+    ...reached(run),
   ],
   check: ({ run }, observations, expected) => {
     const failed = setupFailure(run, observations, RECORD_CARD)
@@ -1700,7 +1687,7 @@ oracleProperty<RewrittenRun, ReturnType<typeof recordCard>>({
   ],
 })
 
-const SAVED_STATES = [STATES[0], STATES[6], STATES[12], STATES[17]] as const
+const SAVED_STATES = [STATES[0], STATES[6], STATES[12], STATES[16]] as const
 
 oracleProperty<History, ReturnType<typeof savedTexts>>({
   id: 'subagent-reload/saved-text-without-list-by-parent-run',
@@ -1741,7 +1728,7 @@ oracleProperty<History, ReturnType<typeof savedTexts>>({
         // The host row first holds the child that answers, then the text
         // the other child wrote before it failed.
         name: 'a routed child fails after a lookup and some text, beside one that answers first',
-        enters: [STATES[17]],
+        enters: [STATES[16]],
         build: (g: History): History => ({
           ...answered(g),
           strategy: 'exclusive',
