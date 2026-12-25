@@ -1708,11 +1708,7 @@ export class StreamProcessor {
    * keys (`content`, `args`) never stamp onto the message. A message keeps
    * its own `createdAt`: chat() sends no time on stream events.
    */
-  private mergeMessageMetadata(
-    messageId: string,
-    incoming: unknown,
-    emit = true,
-  ): boolean {
+  private mergeMessageMetadata(messageId: string, incoming: unknown): void {
     const incomingObj =
       incoming !== null &&
       typeof incoming === 'object' &&
@@ -1742,12 +1738,12 @@ export class StreamProcessor {
       this.unassignedCallMessageIds.add(messageId)
     }
     if (!incomingObj) {
-      return false
+      return
     }
     const msgIndex = findMessageIndex(this.messages, messageId)
-    if (msgIndex === -1) return false
+    if (msgIndex === -1) return
     const message = this.messages[msgIndex]
-    if (!message) return false
+    if (!message) return
 
     const toMerge =
       incomingTanstack != null &&
@@ -1763,16 +1759,14 @@ export class StreamProcessor {
         : incomingObj
     const metadata = mergeMetadata(message.metadata, toMerge)
     // Metadata is plain JSON data.
-    if (JSON.stringify(metadata) === JSON.stringify(message.metadata))
-      return false
+    if (JSON.stringify(metadata) === JSON.stringify(message.metadata)) return
     const nextMessages = this.messages.slice()
     nextMessages[msgIndex] = {
       ...message,
       ...(metadata !== undefined ? { metadata } : {}),
     }
     this.messages = nextMessages
-    if (emit) this.emitMessagesChange()
-    return true
+    this.emitMessagesChange()
   }
 
   private findSubagentPart(subagentRunId: string) {
@@ -2367,14 +2361,8 @@ export class StreamProcessor {
     chunk: Extract<StreamChunk, { type: 'TEXT_MESSAGE_END' }>,
   ): void {
     const { messageId } = chunk
-    const metaChanged = this.mergeMessageMetadata(
-      messageId,
-      chunk.metadata,
-      false,
-    )
+    this.mergeMessageMetadata(messageId, chunk.metadata)
     if (this.flushPendingStructuredDeltas(messageId)) {
-      this.emitMessagesChange()
-    } else if (metaChanged) {
       this.emitMessagesChange()
     }
     const state = this.getMessageState(messageId)
@@ -3173,7 +3161,6 @@ export class StreamProcessor {
     this.mergeMessageMetadata(
       messageId,
       tanstack === undefined ? undefined : { tanstack },
-      existingToolCall !== undefined,
     )
 
     // Mark that we've seen tool calls since the last text segment
@@ -3892,7 +3879,7 @@ export class StreamProcessor {
       chunk.messageId,
       false,
     )
-    this.mergeMessageMetadata(messageId, chunk.metadata, false)
+    this.mergeMessageMetadata(messageId, chunk.metadata)
 
     const delta = chunk.delta || ''
 
