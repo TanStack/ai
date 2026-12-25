@@ -26,6 +26,17 @@ const DEFAULT_IMAGE = 'node:24-slim'
 const DEFAULT_WORKDIR = '/workspace'
 const DEFAULT_TIMEOUT_MS = 30 * 60_000
 
+// An unknown sandbox ID fails on first use with a gRPC NOT_FOUND `ClientError`
+// from nice-grpc, which `modal` does not re-export.
+const GRPC_NOT_FOUND = 5
+
+function isNotFound(error: unknown): boolean {
+  return (
+    error instanceof NotFoundError ||
+    (error instanceof Error && 'code' in error && error.code === GRPC_NOT_FOUND)
+  )
+}
+
 class ModalProvider implements SandboxProvider {
   readonly name = 'modal'
   private readonly client: ModalClient
@@ -116,12 +127,8 @@ class ModalProvider implements SandboxProvider {
   }
 
   private async findSandbox(id: string): Promise<Sandbox | null> {
-    try {
-      return await this.client.sandboxes.fromId(id)
-    } catch (error) {
-      if (!(error instanceof NotFoundError)) throw error
-    }
-
+    // `fromId` makes no server call, so it cannot tell a name from an ID.
+    if (id.startsWith('sb-')) return await this.client.sandboxes.fromId(id)
     try {
       return await this.client.sandboxes.fromName(this.config.appName, id, {
         ...(this.config.environment
@@ -129,25 +136,34 @@ class ModalProvider implements SandboxProvider {
           : {}),
       })
     } catch (error) {
-      if (error instanceof NotFoundError) return null
+      if (isNotFound(error)) return null
       throw error
     }
   }
 
   async resume(input: SandboxResumeInput): Promise<SandboxHandle | null> {
     input.signal?.throwIfAborted()
-    const sandbox = await this.findSandbox(input.id)
-    input.signal?.throwIfAborted()
-    // `fromId` also finds an exited sandbox. Only a running one resumes.
-    if (!sandbox || (await sandbox.poll()) !== null) return null
-    return this.makeHandle(sandbox)
+    try {
+      const sandbox = await this.findSandbox(input.id)
+      input.signal?.throwIfAborted()
+      // An exited sandbox still polls. Only a running one resumes.
+      if (!sandbox || (await sandbox.poll()) !== null) return null
+      return this.makeHandle(sandbox)
+    } catch (error) {
+      if (isNotFound(error)) return null
+      throw error
+    }
   }
 
   async destroy(input: SandboxDestroyInput): Promise<void> {
     input.signal?.throwIfAborted()
-    const sandbox = await this.findSandbox(input.id)
-    input.signal?.throwIfAborted()
-    await sandbox?.terminate()
+    try {
+      const sandbox = await this.findSandbox(input.id)
+      input.signal?.throwIfAborted()
+      await sandbox?.terminate()
+    } catch (error) {
+      if (!isNotFound(error)) throw error
+    }
   }
 }
 

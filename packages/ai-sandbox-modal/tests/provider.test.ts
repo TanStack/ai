@@ -190,15 +190,13 @@ describe('modalSandbox', () => {
 
   it('resumes and destroys by the create-time name in its App and environment', async () => {
     const sandbox = sandboxStub('sb-live')
-    mocks.fromId.mockRejectedValue(
-      new (await import('modal')).NotFoundError('missing'),
-    )
     mocks.sandboxFromName.mockResolvedValue(sandbox)
     const provider = modalSandbox({ appName: 'agents', environment: 'staging' })
 
     expect((await provider.resume({ id: 'run-name' }))?.id).toBe('sb-live')
     await provider.destroy({ id: 'run-name' })
 
+    expect(mocks.fromId).not.toHaveBeenCalled()
     expect(mocks.sandboxFromName).toHaveBeenNthCalledWith(
       1,
       'agents',
@@ -215,18 +213,27 @@ describe('modalSandbox', () => {
     expect(sandbox.terminate).toHaveBeenCalledOnce()
   })
 
-  it('returns null only when both ID and name lookups are missing', async () => {
+  it('treats an unknown name as missing', async () => {
     const { NotFoundError } = await import('modal')
-    mocks.fromId.mockRejectedValue(new NotFoundError('missing ID'))
     mocks.sandboxFromName.mockRejectedValue(new NotFoundError('missing name'))
-    await expect(
-      modalSandbox({ appName: 'agents' }).resume({ id: 'gone' }),
-    ).resolves.toBeNull()
+    const provider = modalSandbox({ appName: 'agents' })
+    await expect(provider.resume({ id: 'gone' })).resolves.toBeNull()
+    await expect(provider.destroy({ id: 'gone' })).resolves.toBeUndefined()
+  })
+
+  it('treats an unknown ID as missing', async () => {
+    // `fromId` is lazy: the first call on the sandbox reports gRPC NOT_FOUND.
+    const notFound = Object.assign(new Error('NOT_FOUND'), { code: 5 })
+    const sandbox = sandboxStub('sb-gone')
+    sandbox.poll.mockRejectedValue(notFound)
+    sandbox.terminate.mockRejectedValue(notFound)
+    mocks.fromId.mockResolvedValue(sandbox)
+    const provider = modalSandbox({ appName: 'agents' })
+    await expect(provider.resume({ id: 'sb-gone' })).resolves.toBeNull()
+    await expect(provider.destroy({ id: 'sb-gone' })).resolves.toBeUndefined()
   })
 
   it('does not hide name lookup authentication or network failures', async () => {
-    const { NotFoundError } = await import('modal')
-    mocks.fromId.mockRejectedValue(new NotFoundError('missing ID'))
     const failure = new Error('unauthorized')
     mocks.sandboxFromName.mockRejectedValue(failure)
     await expect(
@@ -236,7 +243,9 @@ describe('modalSandbox', () => {
 
   it('does not hide ID lookup authentication or network failures', async () => {
     const failure = new Error('network unavailable')
-    mocks.fromId.mockRejectedValue(failure)
+    const sandbox = sandboxStub('sb-live')
+    sandbox.poll.mockRejectedValue(failure)
+    mocks.fromId.mockResolvedValue(sandbox)
     await expect(
       modalSandbox({ appName: 'agents' }).resume({ id: 'sb-live' }),
     ).rejects.toBe(failure)
