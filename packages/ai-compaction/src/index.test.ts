@@ -3458,6 +3458,99 @@ describe('withCompaction native', () => {
       usage: { promptTokens: 3, completionTokens: 1, totalTokens: 4 },
     })
   })
+
+  it('scopes after-turn native inputs to each run on overlapping same-thread calls', async () => {
+    const compact = vi.fn((_options: TextCompactOptions) =>
+      Promise.resolve([text('user', 'kept')]),
+    )
+    const appended: Array<unknown> = []
+    const mw = withCompaction({
+      maxTokens: 1000,
+      contextWindow: 100,
+      countTokens: 'usage',
+      durable: true,
+      native: { compact },
+    })
+    const toolA = {
+      name: 'tool_a',
+      description: 'Run A tool',
+      inputSchema: { type: 'object' as const, properties: {} },
+    }
+    const toolB = {
+      name: 'tool_b',
+      description: 'Run B tool',
+      inputSchema: { type: 'object' as const, properties: {} },
+    }
+    const wrapA = (next: typeof fetch) => next
+    const wrapB = (next: typeof fetch) => next
+    const turn = [
+      withId(big('user'), 'm1'),
+      withId(big('assistant'), 'm2'),
+      withId(big('user'), 'm3'),
+    ]
+    const reply = withId(big('assistant'), 'm4')
+
+    const runA = durableContext(appended).ctx
+    const runB = durableContext(appended).ctx
+    runA.model = 'gpt-5.5'
+    runB.model = 'gpt-5.5'
+
+    runA.messages = turn
+    await mw.onConfig?.(runA, {
+      messages: turn,
+      systemPrompts: ['Prompt A'],
+      tools: [toolA],
+      modelOptions: { max_tokens: 100 },
+      reasoning: { level: 'low', summary: false },
+      wrapFetch: wrapA,
+    })
+    await mw.onUsage?.(runA, tokenUsage(110, 10))
+
+    // A second run on the same threadId configures different native inputs
+    // before run A reaches onFinish.
+    runB.messages = turn
+    await mw.onConfig?.(runB, {
+      messages: turn,
+      systemPrompts: ['Prompt B'],
+      tools: [toolB],
+      modelOptions: { max_tokens: 200 },
+      reasoning: { level: 'high', summary: true },
+      wrapFetch: wrapB,
+    })
+
+    runA.messages = [...turn, reply]
+    await mw.onFinish?.(runA, {
+      finishReason: 'stop',
+      duration: 0,
+      content: '',
+    })
+
+    expect(compact).toHaveBeenCalledTimes(1)
+    expect(compact.mock.calls[0]?.[0]).toMatchObject({
+      systemPrompts: ['Prompt A'],
+      tools: [toolA],
+      modelOptions: { max_tokens: 100 },
+      reasoning: { level: 'low', summary: false },
+      wrapFetch: wrapA,
+    })
+
+    await mw.onUsage?.(runB, tokenUsage(110, 10))
+    runB.messages = [...turn, reply]
+    await mw.onFinish?.(runB, {
+      finishReason: 'stop',
+      duration: 0,
+      content: '',
+    })
+
+    expect(compact).toHaveBeenCalledTimes(2)
+    expect(compact.mock.calls[1]?.[0]).toMatchObject({
+      systemPrompts: ['Prompt B'],
+      tools: [toolB],
+      modelOptions: { max_tokens: 200 },
+      reasoning: { level: 'high', summary: true },
+      wrapFetch: wrapB,
+    })
+  })
 })
 
 describe('limits as functions of the model', () => {
