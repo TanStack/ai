@@ -97,11 +97,7 @@
     "goober": "^2.2.0",
     "solid-js": "^1.9.21"
   },
-  "peerDependencies": {
-    "@tanstack/ai": "workspace:^"
-  },
   "devDependencies": {
-    "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^27.4.0",
     "tsup": "^8.5.1",
