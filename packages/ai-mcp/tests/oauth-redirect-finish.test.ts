@@ -201,22 +201,50 @@ describe('finishMCPOAuthRedirect', () => {
   it.each([
     ['state', { expiresAt: Date.now() + 60_000 }],
     ['expiresAt', { state }],
-  ])('rejects a stored record without %s', async (_field, fields) => {
+    // node-postgres returns a BIGINT column as a string.
+    ['expiresAt', { state, expiresAt: String(Date.now() + 60_000) }],
+    [
+      'codeVerifier',
+      { state, expiresAt: Date.now() + 60_000, codeVerifier: '' },
+    ],
+  ])(
+    'names a missing or invalid %s in a stored record',
+    async (field, fields) => {
+      const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
+      // Records saved before the upgrade, or by a store that drops fields.
+      const record: McpOAuthPending = JSON.parse(
+        JSON.stringify({ codeVerifier: 'verifier', ...fields }),
+      )
+      await expect(
+        finishMCPOAuthRedirect({
+          url: 'https://mcp.example/mcp',
+          callbackUrl: 'https://app.example/callback',
+          tokenStore: { ...callbackStore(), loadPending: async () => record },
+          code: 'auth-code',
+          state,
+        }),
+      ).rejects.toThrow(`missing or invalid \`${field}\``)
+      expect(finishAuthCalls).toBe(0)
+    },
+  )
+
+  it('rejects a callback with more than one state', async () => {
     const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
-    // Records saved before the upgrade, or by a store that drops fields.
-    const record: McpOAuthPending = JSON.parse(
-      JSON.stringify({ codeVerifier: 'verifier', ...fields }),
-    )
+    const tokenStore = callbackStore()
     await expect(
       finishMCPOAuthRedirect({
         url: 'https://mcp.example/mcp',
         callbackUrl: 'https://app.example/callback',
-        tokenStore: { ...callbackStore(), loadPending: async () => record },
-        code: 'auth-code',
-        state,
+        tokenStore,
+        callbackParams: new URLSearchParams([
+          ['code', 'auth-code'],
+          ['state', state],
+          ['state', 'b'.repeat(64)],
+        ]),
       }),
-    ).rejects.toThrow(/invalid or expired/)
+    ).rejects.toThrow(/valid state/)
     expect(finishAuthCalls).toBe(0)
+    expect((await tokenStore.loadPending())?.state).toBe(state)
   })
 
   it('preserves the pending transaction when state does not match', async () => {

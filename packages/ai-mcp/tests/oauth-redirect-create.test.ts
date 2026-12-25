@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpOAuthPending, McpTokenSet } from '../src/oauth-redirect'
 
 type RedirectAuthProvider = {
@@ -48,6 +48,10 @@ function memoryStore() {
 describe('createMCPClientWithOAuthRedirect redirect', () => {
   beforeEach(() => {
     createMCPClient.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('returns status redirect and persists PKCE pending state', async () => {
@@ -80,9 +84,9 @@ describe('createMCPClientWithOAuthRedirect redirect', () => {
       codeVerifier: 'pkce-verifier',
       client: { clientId: 'client-1' },
       state,
-      expiresAt: expect.any(Number),
+      // 10 minutes
+      expiresAt: 1_000_000 + 600_000,
     })
-    expect(tokenStore.pending?.expiresAt).toBeGreaterThan(Date.now())
   })
 
   it('rethrows the connect error when no authorization URL was captured', async () => {

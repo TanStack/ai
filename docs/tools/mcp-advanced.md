@@ -71,6 +71,7 @@ For a provider with stored tokens and a working refresh, this form is all you ne
 For a browser redirect (authorization code), call `createMCPClientWithOAuthRedirect` in the start route and `finishMCPOAuthRedirect` in the callback route. Build the same token store in both routes:
 
 ```ts
+import { OAuthError } from '@modelcontextprotocol/client'
 import {
   createMCPClientWithOAuthRedirect,
   createUserMcpTokenStore,
@@ -129,24 +130,33 @@ export async function startNotion(request: Request) {
 // Callback route
 export async function finishNotion(request: Request) {
   const session = await getSession(request)
-  const client = await finishMCPOAuthRedirect({
-    url,
-    callbackUrl,
-    tokenStore: createTokenStore(session),
-    callbackParams: new URL(request.url).searchParams,
-  })
-  await client.close()
-  return new Response('Connected')
+  try {
+    const client = await finishMCPOAuthRedirect({
+      url,
+      callbackUrl,
+      tokenStore: createTokenStore(session),
+      callbackParams: new URL(request.url).searchParams,
+    })
+    await client.close()
+    return new Response('Connected')
+  } catch (error) {
+    if (error instanceof OAuthError && error.code === 'access_denied') {
+      return new Response('You denied access.', { status: 403 })
+    }
+    console.error(error)
+    return new Response('Connection failed. Start again.', { status: 400 })
+  }
 }
 ```
 
 The pending record protects the callback:
 
 - Save and return every field of the pending record. The callback rejects a record without `state` or `expiresAt`.
+- Return `expiresAt` as a number. Some SQL drivers return a `BIGINT` column as a string.
 - In `consumePending`, compare the state and delete the record in one atomic operation. Return `true` only if the call deleted the record.
 - If your KV store has no atomic compare-and-delete, keep pending records in a database. With a separate read and delete, two callbacks can use the same record.
 
-A pending record expires after 10 minutes. If the callback fails, start a new authorization. If the user denies consent, `finishMCPOAuthRedirect` throws an `OAuthError` with the code `access_denied`.
+A pending record expires after 10 minutes. If the callback fails, start a new authorization. If the user denies consent, `finishMCPOAuthRedirect` with `callbackParams` throws an `OAuthError` with the code `access_denied`.
 
 If you pass individual callback fields, pass `code`, `state`, and any `iss` from the callback.
 

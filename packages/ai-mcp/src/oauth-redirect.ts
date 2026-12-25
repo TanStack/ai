@@ -137,7 +137,13 @@ async function tokenStoreProvider(
   // Reconnect with saved tokens must ignore leftover PKCE pending data so a
   // later refresh does not mix the old access token with a different client_id.
   if (!options.useSavedTokens) {
-    const pending = options.pending ?? (await options.tokenStore.loadPending())
+    let pending = options.pending
+    if (!pending) {
+      // Ignore an expired record: its client or discovery data can be stale,
+      // and a new start would save them again.
+      const stored = await options.tokenStore.loadPending()
+      if (stored && stored.expiresAt > Date.now()) pending = stored
+    }
     if (pending?.codeVerifier) verifier = pending.codeVerifier
     if (pending?.discovery) discovery = pending.discovery
     if (pending?.client) {
@@ -161,13 +167,6 @@ async function tokenStoreProvider(
     },
     clientInformation: async () => {
       if (client) return client
-      if (!options.useSavedTokens && !options.pending) {
-        const pendingNow = await options.tokenStore.loadPending()
-        if (pendingNow?.client) {
-          client = storedClientFromPending(pendingNow.client)
-          return client
-        }
-      }
       const saved = await options.tokenStore.load()
       if (!saved?.client) return undefined
       client = {
@@ -239,9 +238,11 @@ async function tokenStoreProvider(
       allowStoredTokens = true
     },
     invalidateCredentials: async () => {
+      // A rejected code exchange says nothing about the saved tokens, which
+      // another session can own. The SDK then retries: keep the callback client
+      // so the retry reports the server's error, not a missing client.
+      if (options.pending && !allowStoredTokens) return
       await options.tokenStore.clear()
-      // The SDK retries a rejected code exchange. Keep the callback client so
-      // the retry reports the server's error, not a missing client.
       if (!options.pending) client = undefined
     },
     redirectToAuthorization: (url) => {
@@ -261,6 +262,18 @@ async function tokenStoreProvider(
     },
     discoveryState: () => discovery,
   }
+}
+
+/** Report a store that drops or changes a field, which is not an expired state. */
+function assertCompletePending(pending: McpOAuthPending): void {
+  let field: keyof McpOAuthPending
+  if (!pending.codeVerifier) field = 'codeVerifier'
+  else if (!STATE_PATTERN.test(pending.state)) field = 'state'
+  else if (!Number.isFinite(pending.expiresAt)) field = 'expiresAt'
+  else return
+  throw new Error(
+    `The pending MCP OAuth record has a missing or invalid \`${field}\`. The token store must return every field as it was saved. Then start a new authorization.`,
+  )
 }
 
 async function persistPending(
@@ -384,10 +397,9 @@ export async function finishMCPOAuthRedirect(
 
   const serverUrl = new URL(options.url)
   const pending = await tokenStore.loadPending()
+  if (pending) assertCompletePending(pending)
   if (
-    !pending?.codeVerifier ||
-    !STATE_PATTERN.test(pending.state) ||
-    !Number.isFinite(pending.expiresAt) ||
+    !pending ||
     !(await matchesOAuthState(pending.state, state)) ||
     pending.expiresAt <= Date.now() ||
     !(await tokenStore.consumePending(pending.state))

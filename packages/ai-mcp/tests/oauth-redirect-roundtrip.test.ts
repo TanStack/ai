@@ -110,4 +110,35 @@ describe('OAuth redirect round trip', () => {
       code: 'invalid_grant',
     })
   })
+
+  it('keeps saved tokens when a code exchange fails', async () => {
+    const state = await startRedirect()
+    // Another session of the same user connects first.
+    const tokens = { accessToken: 'access-1' }
+    await tokenStore.save(tokens)
+    await expect(finish({ code: 'bad-code', state })).rejects.toMatchObject({
+      code: 'invalid_grant',
+    })
+    expect(await tokenStore.load()).toEqual(tokens)
+  })
+
+  it('uses a different state for each redirect', async () => {
+    expect(await startRedirect()).not.toBe(await startRedirect())
+  })
+
+  it('registers a new client when the pending record is expired', async () => {
+    await startRedirect()
+    const pending = await tokenStore.loadPending()
+    if (!pending) throw new Error('Expected a pending record')
+    await tokenStore.savePending({
+      ...pending,
+      expiresAt: Date.now() - 1,
+      client: { clientId: 'deleted-client' },
+    })
+
+    await startRedirect()
+
+    expect(server.seen.registrations).toHaveLength(2)
+    expect((await tokenStore.loadPending())?.client?.clientId).toBe('client-1')
+  })
 })

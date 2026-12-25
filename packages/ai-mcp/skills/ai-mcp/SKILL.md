@@ -423,7 +423,8 @@ const client = await createMCPClient({
 For interactive authorization-code flows, use `createMCPClientWithOAuthRedirect`
 in the start route and `finishMCPOAuthRedirect` (with `callbackParams`) in the
 callback route. Both take the same `tokenStore`. Scope its pending records to the
-browser session. `consumePending(state)` must compare and delete in one atomic
+browser session, and save and return every field unchanged (`expiresAt` is a
+number). `consumePending(state)` must compare and delete in one atomic
 operation. To build the `StreamableHTTPClientTransport` yourself, check the
 callback `state`, call `finishAuth`, then pass the transport to
 `createMCPClient`. For
