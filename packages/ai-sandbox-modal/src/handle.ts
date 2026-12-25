@@ -1,9 +1,5 @@
-import {
-  UnsupportedCapabilityError,
-  createExecBackedGit,
-} from '@tanstack/ai-sandbox'
+import { createExecBackedGit } from '@tanstack/ai-sandbox'
 import { SandboxFilesystemNotFoundError } from 'modal'
-import { withCleanupFailure } from './errors'
 import type { Sandbox } from 'modal'
 import type {
   ExecResult,
@@ -35,14 +31,16 @@ function q(value: string): string {
 function toStat(
   info: Awaited<ReturnType<Sandbox['filesystem']['stat']>>,
 ): SandboxFsStat {
-  const type = String(info.type).toLowerCase()
-  if (type.includes('directory') || type === 'dir')
-    return { type: 'dir', mode: info.mode }
-  if (type.includes('symlink') || type === 'link')
-    return { type: 'symlink', mode: info.mode }
-  if (type.includes('file'))
-    return { type: 'file', mode: info.mode, size: info.size }
-  return { type: 'other', mode: info.mode }
+  switch (info.type) {
+    case 'directory':
+      return { type: 'dir', mode: info.mode }
+    case 'symlink':
+      return { type: 'symlink', mode: info.mode }
+    case 'file':
+      return { type: 'file', mode: info.mode, size: info.size }
+    default:
+      throw new Error(`modal: unknown file type ${String(info.type)}`)
+  }
 }
 
 export interface ModalHandleDeps {
@@ -123,9 +121,10 @@ export class ModalHandle implements SandboxHandle {
           (entry) => ({
             name: entry.name,
             path: entry.path,
-            type: String(entry.type).toLowerCase().includes('dir')
-              ? ('dir' as const)
-              : ('file' as const),
+            type:
+              toStat(entry).type === 'dir'
+                ? ('dir' as const)
+                : ('file' as const),
           }),
         )
       },
@@ -170,8 +169,14 @@ export class ModalHandle implements SandboxHandle {
     }
   }
 
+  /** Map the `/workspace` virtual root onto the workdir. */
   private abs(path: string): string {
-    return path.startsWith('/') ? path : `${this.workdir}/${path}`
+    if (!path.startsWith('/')) return `${this.workdir}/${path}`
+    if (this.workdir === '/workspace') return path
+    if (path === '/workspace') return this.workdir
+    if (path.startsWith('/workspace/'))
+      return `${this.workdir}/${path.slice('/workspace/'.length)}`
+    return path
   }
 
   private commandEnv(extra?: Record<string, string>): Record<string, string> {
@@ -179,32 +184,13 @@ export class ModalHandle implements SandboxHandle {
   }
 
   private async startProcess(command: string, options?: ProcessOptions) {
-    let proc: Awaited<ReturnType<Sandbox['exec']>>
-    try {
-      proc = await this.sandbox.exec(['sh', '-c', command], {
-        stdout: 'pipe',
-        stderr: 'pipe',
-        workdir: options?.cwd ? this.abs(options.cwd) : this.workdir,
-        env: this.commandEnv(options?.env),
-      })
-    } catch (error) {
-      if (!options?.signal?.aborted) throw error
-      try {
-        await this.sandbox.terminate()
-      } catch (cleanupError) {
-        throw withCleanupFailure(options.signal.reason, cleanupError)
-      }
-      options.signal.throwIfAborted()
-      throw error
-    }
-    if (options?.signal?.aborted) {
-      try {
-        await this.sandbox.terminate()
-      } catch (cleanupError) {
-        throw withCleanupFailure(options.signal.reason, cleanupError)
-      }
-      options.signal.throwIfAborted()
-    }
+    const proc = await this.sandbox.exec(['sh', '-c', command], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+      workdir: options?.cwd ? this.abs(options.cwd) : this.workdir,
+      env: this.commandEnv(options?.env),
+    })
+    options?.signal?.throwIfAborted()
     return proc
   }
 
@@ -232,33 +218,9 @@ export class ModalHandle implements SandboxHandle {
   ): Promise<SpawnHandle> {
     options?.signal?.throwIfAborted()
     const proc = await this.startProcess(command, options)
-    let resolveAbort!: (error: unknown) => void
-    const aborted = options?.signal
-      ? new Promise<unknown>((resolve) => {
-          resolveAbort = resolve
-        })
-      : undefined
-    let abortTask: Promise<void> | undefined
-    const abort = (): void => {
-      if (abortTask) return
-      const reason = options?.signal?.reason ?? new Error('aborted')
-      abortTask = this.sandbox.terminate().then(
-        () => resolveAbort(reason),
-        (cleanupError: unknown) =>
-          resolveAbort(withCleanupFailure(reason, cleanupError)),
-      )
-    }
-    options?.signal?.addEventListener('abort', abort, { once: true })
-    if (options?.signal?.aborted) {
-      abort()
-      options.signal.removeEventListener('abort', abort)
-      await abortTask
-      options.signal.throwIfAborted()
-    }
-    const waiting = proc.wait()
-    const cleanup = (): void =>
-      options?.signal?.removeEventListener('abort', abort)
-    void waiting.then(cleanup, cleanup)
+    const waiting = this.withAbort(proc.wait(), options?.signal)
+    // A caller that only reads the streams never observes this rejection.
+    waiting.catch(() => undefined)
     const stdin = proc.stdin.getWriter()
     const reader = (stream: ReadableStream<string>): AsyncIterable<string> => ({
       async *[Symbol.asyncIterator]() {
@@ -285,42 +247,26 @@ export class ModalHandle implements SandboxHandle {
           stdin.releaseLock()
         },
       },
-      wait: () =>
-        aborted
-          ? Promise.race([
-              waiting,
-              aborted.then((error) => Promise.reject(error)),
-            ])
-          : waiting,
-      kill: async () => {
-        throw new UnsupportedCapabilityError('modal', 'killableProcesses')
-      },
+      wait: () => waiting,
+      // Modal has no kill for one process. The command runs until it exits or
+      // the sandbox ends.
+      kill: () => Promise.resolve(),
     }
   }
 
+  /**
+   * Reject with the abort reason when the signal fires. The command continues
+   * to run in the sandbox: Modal has no kill for one process, and the sandbox
+   * can hold other work (a journaled agent, for example).
+   */
   private async withAbort<T>(
     running: Promise<T>,
     signal?: AbortSignal,
   ): Promise<T> {
     if (!signal) return running
-    if (signal.aborted) {
-      try {
-        await this.sandbox.terminate()
-      } catch (cleanupError) {
-        throw withCleanupFailure(signal.reason, cleanupError)
-      }
-      signal.throwIfAborted()
-    }
     let onAbort: (() => void) | undefined
     const aborted = new Promise<never>((_, reject) => {
-      onAbort = () => {
-        const reason = signal.reason ?? new Error('aborted')
-        void this.sandbox.terminate().then(
-          () => reject(reason),
-          (cleanupError: unknown) =>
-            reject(withCleanupFailure(reason, cleanupError)),
-        )
-      }
+      onAbort = () => reject(signal.reason ?? new Error('aborted'))
       signal.addEventListener('abort', onAbort, { once: true })
       if (signal.aborted) onAbort()
     })

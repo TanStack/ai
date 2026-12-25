@@ -17,7 +17,13 @@ function handleFixture() {
       writeText: vi.fn(async () => undefined),
       writeBytes: vi.fn(async () => undefined),
       listFiles: vi.fn(async () => [
-        { name: 'a.txt', path: '/workspace/a.txt', type: 'file' },
+        {
+          name: 'a.txt',
+          path: '/workspace/a.txt',
+          type: 'file',
+          mode: 0o100644,
+          size: 4,
+        },
       ]),
       makeDirectory: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),
@@ -141,14 +147,10 @@ describe('ModalHandle', () => {
     expect(close).toHaveBeenCalledOnce()
   })
 
-  it('terminates the sandbox when an in-flight command is aborted', async () => {
+  it('rejects an aborted command and leaves the sandbox running', async () => {
     const { handle, sandbox } = handleFixture()
-    let finish!: (value: string) => void
-    const text = new Promise<string>((resolve) => {
-      finish = resolve
-    })
     sandbox.exec.mockResolvedValue({
-      stdout: { readText: () => text },
+      stdout: { readText: () => new Promise<string>(() => {}) },
       stderr: { readText: async () => '' },
       wait: async () => 0,
     })
@@ -159,69 +161,11 @@ describe('ModalHandle', () => {
     await Promise.resolve()
     controller.abort(new Error('cancelled'))
     await expect(running).rejects.toThrow('cancelled')
-    expect(sandbox.terminate).toHaveBeenCalledOnce()
-    finish('')
+    expect(sandbox.terminate).not.toHaveBeenCalled()
   })
 
-  it('exposes sandbox cleanup failure when an in-flight command is aborted', async () => {
+  it('rejects an aborted spawned wait, and kill resolves', async () => {
     const { handle, sandbox } = handleFixture()
-    const abortError = new Error('cancelled')
-    const cleanupError = new Error('terminate failed')
-    sandbox.terminate.mockRejectedValue(cleanupError)
-    let finish!: (value: string) => void
-    const text = new Promise<string>((resolve) => {
-      finish = resolve
-    })
-    sandbox.exec.mockResolvedValue({
-      stdout: { readText: () => text },
-      stderr: { readText: async () => '' },
-      wait: async () => 0,
-    })
-    const controller = new AbortController()
-    const running = handle.process.exec('sleep 60', {
-      signal: controller.signal,
-    })
-    await Promise.resolve()
-    controller.abort(abortError)
-    const error = await running.catch((value: unknown) => value)
-    expect(error).toBeInstanceOf(AggregateError)
-    expect((error as AggregateError).errors).toEqual([abortError, cleanupError])
-    expect((error as AggregateError).cause).toBe(abortError)
-    finish('')
-  })
-
-  it('cleans up when cancellation races a pending command start', async () => {
-    const { handle, sandbox } = handleFixture()
-    const abortError = new Error('cancelled')
-    const cleanupError = new Error('terminate failed')
-    sandbox.terminate.mockRejectedValue(cleanupError)
-    let rejectStart!: (error: Error) => void
-    sandbox.exec.mockReturnValue(
-      new Promise((_, reject) => {
-        rejectStart = reject
-      }),
-    )
-    const controller = new AbortController()
-    const running = handle.process.exec('sleep 60', {
-      signal: controller.signal,
-    })
-
-    await Promise.resolve()
-    controller.abort(abortError)
-    rejectStart(new Error('SDK start failed'))
-    const error = await running.catch((value: unknown) => value)
-
-    expect(error).toBeInstanceOf(AggregateError)
-    expect((error as AggregateError).errors).toEqual([abortError, cleanupError])
-    expect((error as AggregateError).cause).toBe(abortError)
-    expect(sandbox.terminate).toHaveBeenCalledOnce()
-  })
-
-  it('exposes sandbox cleanup failure from an aborted spawned process wait', async () => {
-    const { handle, sandbox } = handleFixture()
-    const abortError = new Error('cancelled')
-    const cleanupError = new Error('terminate failed')
-    sandbox.terminate.mockRejectedValue(cleanupError)
     sandbox.exec.mockResolvedValue({
       stdout: new ReadableStream<string>(),
       stderr: new ReadableStream<string>(),
@@ -233,11 +177,46 @@ describe('ModalHandle', () => {
       signal: controller.signal,
     })
 
-    controller.abort(abortError)
-    const error = await process.wait().catch((value: unknown) => value)
-    expect(error).toBeInstanceOf(AggregateError)
-    expect((error as AggregateError).errors).toEqual([abortError, cleanupError])
-    expect((error as AggregateError).cause).toBe(abortError)
+    await expect(process.kill()).resolves.toBeUndefined()
+    controller.abort(new Error('cancelled'))
+    await expect(process.wait()).rejects.toThrow('cancelled')
+    expect(sandbox.terminate).not.toHaveBeenCalled()
+  })
+
+  it('maps the /workspace root to a custom workdir', async () => {
+    const { sandbox } = handleFixture()
+    const handle = new ModalHandle({
+      sandbox: sandbox as never,
+      workdir: '/app',
+      ports: [],
+    })
+    await handle.fs.read('/workspace/a.txt')
+    await handle.fs.read('b.txt')
+    await handle.fs.read('/etc/hosts')
+    expect(sandbox.filesystem.readText.mock.calls).toEqual([
+      ['/app/a.txt'],
+      ['/app/b.txt'],
+      ['/etc/hosts'],
+    ])
+  })
+
+  it('reports file types from the SDK and rejects an unknown one', async () => {
+    const { handle, sandbox } = handleFixture()
+    sandbox.filesystem.stat.mockResolvedValue({
+      type: 'symlink',
+      mode: 0o120777,
+      size: 0,
+    })
+    expect(await handle.fs.lstat?.('link')).toEqual({
+      type: 'symlink',
+      mode: 0o120777,
+    })
+    sandbox.filesystem.stat.mockResolvedValue({
+      type: 'socket',
+      mode: 0,
+      size: 0,
+    })
+    await expect(handle.fs.lstat?.('sock')).rejects.toThrow(/unknown file type/)
   })
 
   it('keeps process killing disabled and rejects unconfigured ports', async () => {

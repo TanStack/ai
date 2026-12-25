@@ -92,6 +92,12 @@ trustPolicyExclude:
   - 'semver@5.7.2' # existing Babel/jscodeshift transitive; latest v5, released years ago
   - 'semver@6.3.1' # existing Babel transitive; latest v6, released years ago
   - 'undici-types@6.21.0' # existing @types/node transitive via happy-dom/vitest, types-only
+  # Modal JS SDK, exact pin of @tanstack/ai-sandbox-modal. npm marks it as a
+  # trusted-publisher build from GitHub Actions, but Modal publishes no
+  # provenance attestation since 0.7.3-dev.0 (2026-03-02), and earlier versions
+  # had one. Every current release fails `no-downgrade` for that reason. Remove
+  # this entry and use a caret range when Modal publishes attestations again.
+  - 'modal@0.11.2'
 
 # pnpm v11 dropped support for these fields in package.json — they must live
 # here. See https://github.com/pnpm/pnpm/releases/tag/v11.0.0.
@@ -199,6 +205,9 @@ allowBuilds:
   # JS fallback, so their native builds are not required.
   cpu-features: false
   ssh2: false
+  # modal (@tanstack/ai-sandbox-modal) pulls this through cbor-x as an optional
+  # native decoder. cbor-x has a working JS fallback.
+  cbor-extract: false
   # Prisma and better-sqlite3 are peer-resolution artifacts only — no workspace
   # package depends on them, so nothing imports the generated client or the
   # native addon and their build scripts have nothing to produce for us.

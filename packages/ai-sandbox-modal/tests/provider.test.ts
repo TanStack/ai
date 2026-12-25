@@ -33,6 +33,7 @@ function sandboxStub(id = 'sb-1') {
     sandboxId: id,
     filesystem: { makeDirectory: vi.fn(async () => undefined) },
     terminate: vi.fn(async () => undefined),
+    poll: vi.fn(async (): Promise<number | null> => null),
   }
 }
 
@@ -45,6 +46,48 @@ beforeEach(() => {
 })
 
 describe('modalSandbox', () => {
+  it('creates a sandbox and blocks network only when the policy denies it', async () => {
+    mocks.create.mockResolvedValue(sandboxStub('sb-new'))
+    const provider = modalSandbox({
+      appName: 'agents',
+      workdir: '/app',
+      ports: [3000],
+    })
+
+    const handle = await provider.create({ env: { A: '1' } })
+    await provider.create({ policy: { capabilities: { network: 'deny' } } })
+
+    expect(handle.id).toBe('sb-new')
+    expect(handle.workspaceRoot).toBe('/app')
+    const [open, denied] = mocks.create.mock.calls.map((call) => call[2])
+    expect(open).toEqual({
+      command: ['sleep', 'infinity'],
+      workdir: '/app',
+      timeoutMs: 30 * 60_000,
+      env: { A: '1' },
+      encryptedPorts: [3000],
+    })
+    expect(denied).toMatchObject({ blockNetwork: true })
+  })
+
+  it('rejects half a credential pair and empty credentials', () => {
+    expect(() => modalSandbox({ appName: 'agents', tokenId: 'ak-1' })).toThrow(
+      /both tokenId and tokenSecret/,
+    )
+    expect(() =>
+      modalSandbox({ appName: 'agents', tokenId: '', tokenSecret: '' }),
+    ).toThrow(/both tokenId and tokenSecret/)
+  })
+
+  it('resumes as null when the sandbox already exited', async () => {
+    const sandbox = sandboxStub('sb-dead')
+    sandbox.poll.mockResolvedValue(137)
+    mocks.fromId.mockResolvedValue(sandbox)
+    await expect(
+      modalSandbox({ appName: 'agents' }).resume({ id: 'sb-dead' }),
+    ).resolves.toBeNull()
+  })
+
   it('cleans up after preparation fails', async () => {
     const sandbox = sandboxStub()
     sandbox.filesystem.makeDirectory.mockRejectedValue(

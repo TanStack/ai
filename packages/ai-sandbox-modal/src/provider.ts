@@ -31,6 +31,14 @@ class ModalProvider implements SandboxProvider {
   private readonly client: ModalClient
 
   constructor(private readonly config: ModalSandboxConfig) {
+    const { tokenId, tokenSecret } = config
+    if (
+      tokenId === '' ||
+      tokenSecret === '' ||
+      (tokenId === undefined) !== (tokenSecret === undefined)
+    ) {
+      throw new Error('modal: set both tokenId and tokenSecret, or neither')
+    }
     this.client = new ModalClient({
       ...(config.tokenId ? { tokenId: config.tokenId } : {}),
       ...(config.tokenSecret ? { tokenSecret: config.tokenSecret } : {}),
@@ -130,7 +138,9 @@ class ModalProvider implements SandboxProvider {
     input.signal?.throwIfAborted()
     const sandbox = await this.findSandbox(input.id)
     input.signal?.throwIfAborted()
-    return sandbox ? this.makeHandle(sandbox) : null
+    // `fromId` also finds an exited sandbox. Only a running one resumes.
+    if (!sandbox || (await sandbox.poll()) !== null) return null
+    return this.makeHandle(sandbox)
   }
 
   async destroy(input: SandboxDestroyInput): Promise<void> {

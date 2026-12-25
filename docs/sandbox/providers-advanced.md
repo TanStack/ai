@@ -205,14 +205,14 @@ const modal = modalSandbox({ appName: 'tanstack-ai-agent' })
 
 - **Auth and image:** the SDK reads `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`. Set `appName` for the Modal App and optionally set `environment` to select a Modal environment. The default image is `node:24-slim`.
 - **Lifetime and paths:** the sandbox lifetime defaults to 30 minutes. `/workspace` is the default work directory. Set `timeoutMs` or `workdir` to change these values.
-- **Resume and destroy:** resume accepts the Modal sandbox ID returned by the handle or the `input.id` name used at creation. Name lookup uses the configured App and environment. `destroy()` accepts either ID format and terminates the sandbox. This adapter does not keep files after termination.
+- **Resume and destroy:** resume accepts the Modal sandbox ID returned by the handle or the `input.id` name used at creation. Name lookup uses the configured App and environment. A sandbox that already exited resumes as `null`. `destroy()` accepts either ID format and terminates the sandbox. This adapter does not keep files after termination.
 - **Ports:** set `ports` when you create the provider. Modal configures encrypted tunnels at sandbox creation. `ports.connect()` rejects ports outside this list.
 - **Network:** `policy.capabilities.network: 'deny'` maps to Modal's `blockNetwork`. The provider does not expose other network policies.
 
 ### Process and filesystem limits
 
 - **Processes:** stdout and stderr stream separately. `spawn()` has writable stdin but reports `pid: -1`.
-- **Cancellation:** `killableProcesses` is `false` because the SDK has no verified per-process kill. An aborted command terminates its sandbox and stops other work in that sandbox.
+- **Cancellation:** `killableProcesses` is `false`, because the SDK has no kill for one process. An aborted command rejects on the host and continues to run in the sandbox. `kill()` does nothing. Destroy the sandbox to stop its commands.
 - **Filesystem:** Modal provides read, write, list, create, stat, and remove calls. Rename uses `mv` through the sandbox shell.
 - **Snapshots and fork:** the provider does not expose native snapshots or fork. Use [Portable Snapshots](./portable-snapshots) to keep files outside the sandbox.
 - **Bridge:** a remote sandbox, so bridged tools need the tunnel in local dev. See [Tools](./tools).
@@ -474,7 +474,7 @@ If a provider cannot be measured yet, it stays `false`. A `false` value only mak
 | Cloudflare | `false` | `kill()` does nothing. The `AbortSignal` of the caller reaches neither `exec` nor `spawn`, because Workers RPC cannot serialize one. |
 | boxd | `true` | **Measured.** The spawn wrapper runs under `setsid`, so the recorded pid leads its own process group. `kill()` runs a shell inside the machine that signals that group, then sends `KILL`, then checks with `kill -0`. Closing the stream alone is not a kill: the process survived it. Verified against production: a spawned `sleep 5 && touch <marker>` was killed, and the marker never appeared. Needs `BOXD_API_KEY`. |
 | Railway | `true` | **Measured.** `kill()` and an aborted `exec` send `TERM` to the process group, then `KILL` after 2 s. An aborted `spawn` sends `KILL` at once. Each one finishes only when the remote exit is confirmed. Verified against production: the shared journal conformance kill case passes. Spawned `sleep 5 && touch <marker>` commands (one with a background child) were killed before the marker appeared, for `kill()`, an aborted `exec`, and an aborted `spawn`. Needs a project token in `RAILWAY_TOKEN`, or `RAILWAY_API_TOKEN` and `RAILWAY_ENVIRONMENT_ID`. |
-| Modal | `false` | The documented SDK has no per-process kill or pid. Aborting a command terminates its whole sandbox, which stops other work in that sandbox too. Needs Modal credentials. |
+| Modal | `false` | The SDK has no kill for one process and no pid. `kill()` does nothing. An aborted command rejects on the host and continues to run in the sandbox. The live test needs `TANSTACK_MODAL_LIVE_TESTS=1`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, and `MODAL_APP_NAME`. |
 | Render | `true` | **Measured.** Each command records its process group. `kill()` sends the requested signal (`TERM` by default) to the group from a second command, then `KILL` after 2 s. A closed exec stream does not stop the process (measured), so every abort sends the kill. The shared journal conformance kill case passes against a real sandbox. Needs `RENDER_API_KEY` and `RENDER_WORKSPACE_ID`. |
 
 Each remote provider registers the shared journal conformance suite, so you can test each claim:
