@@ -529,6 +529,21 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     let finishReason: string | null = null
     let lastUsage: TokenUsage | undefined
 
+    const refusalError = (): AdapterYieldChunk => {
+      const message = `Model refused: ${refusal}`
+      return {
+        type: EventType.RUN_ERROR,
+        metadata: this.sourceMetadata(chatOptions.model),
+        runId: aguiState.runId,
+        model: lastModel || chatOptions.model,
+        timestamp: Date.now(),
+        message,
+        code: 'refusal',
+        error: { message, code: 'refusal' },
+        ...(lastUsage && { usage: lastUsage }),
+      }
+    }
+
     const closeReasoningLifecycle = function* (this: {
       name: string
     }): Generator<AdapterYieldChunk> {
@@ -694,18 +709,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       }
 
       if (refusal) {
-        const message = `Model refused: ${refusal}`
-        yield {
-          type: EventType.RUN_ERROR,
-          metadata: this.sourceMetadata(chatOptions.model),
-          runId: aguiState.runId,
-          model: lastModel || chatOptions.model,
-          timestamp: Date.now(),
-          message,
-          code: 'refusal',
-          error: { message, code: 'refusal' },
-          ...(lastUsage && { usage: lastUsage }),
-        }
+        yield refusalError()
         return
       }
 
@@ -809,6 +813,20 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         error,
         `${this.name}.structuredOutputStream failed`,
       )
+
+      // The model refused before the stream failed: report the refusal.
+      // A caller abort stays an abort.
+      if (refusal && !isAbort) {
+        chatOptions.logger.errors(
+          `${this.name}.structuredOutputStream failed after a refusal`,
+          {
+            error: errorPayload,
+            source: `${this.name}.structuredOutputStream`,
+          },
+        )
+        yield refusalError()
+        return
+      }
 
       // Conditional `code` spread keeps the wire shape spec-compliant under
       // `exactOptionalPropertyTypes`: AG-UI's `RunErrorEvent.code` is `string?`
@@ -1085,6 +1103,17 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     // therefore defer RUN_FINISHED until the iterator is exhausted so we can
     // pick up usage from the trailing chunk regardless of arrival order.
     let lastUsage: TokenUsage | undefined
+    const refusalError = (): AdapterYieldChunk => ({
+      type: EventType.RUN_ERROR,
+      metadata: this.sourceMetadata(options.model),
+      runId: aguiState.runId,
+      model: lastModel || options.model,
+      timestamp: Date.now(),
+      message: refusal,
+      code: 'refusal',
+      error: { message: refusal, code: 'refusal' },
+      ...(lastUsage && { usage: lastUsage }),
+    })
     let endsWithUsageOnlyChunk = false
     let pendingFinishReason:
       | ChatCompletionChunk['choices'][number]['finish_reason']
@@ -1500,17 +1529,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         }
 
         if (refusal) {
-          yield {
-            type: EventType.RUN_ERROR,
-            metadata: this.sourceMetadata(options.model),
-            runId: aguiState.runId,
-            model: lastModel || options.model,
-            timestamp: Date.now(),
-            message: refusal,
-            code: 'refusal',
-            error: { message: refusal, code: 'refusal' },
-            ...(lastUsage && { usage: lastUsage }),
-          }
+          yield refusalError()
           return
         }
 
@@ -1596,6 +1615,23 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         }
       }
     } catch (error: unknown) {
+      // A refusal wins over a later stream error. A caller abort stays an
+      // abort.
+      if (refusal && !this.isAbortError(error)) {
+        options.logger.errors(
+          `${this.name}.processStreamChunks failed after a refusal`,
+          {
+            error: this.runErrorPayload(
+              error,
+              `${this.name}.processStreamChunks failed`,
+            ),
+            source: `${this.name}.processStreamChunks`,
+          },
+        )
+        yield refusalError()
+        return
+      }
+
       yield* this.handleChatStreamError(
         error,
         options,
