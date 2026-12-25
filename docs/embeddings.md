@@ -131,7 +131,7 @@ const result = await embed({
 });
 ```
 
-Fixed-size models (for example `mistral-embed` or Ollama models) throw a runtime error when you set `dimensions`.
+When you set `dimensions` on a fixed-size model (for example `mistral-embed`), `embed()` throws a runtime error.
 
 ## Embed documents and queries differently
 

@@ -3,9 +3,8 @@ import type { Options } from 'ollama'
 /**
  * Provider options for Ollama embedding models.
  *
- * `dimensions` is deliberately absent: Ollama does not support requesting
- * embedding dimensions, so the adapter rejects the top-level `dimensions`
- * option at runtime.
+ * `dimensions` is set via the top-level `EmbeddingOptions.dimensions` option,
+ * not in `modelOptions`.
  */
 export interface OllamaEmbeddingProviderOptions {
   /**

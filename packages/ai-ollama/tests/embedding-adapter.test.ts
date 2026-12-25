@@ -151,23 +151,31 @@ describe('OllamaEmbeddingAdapter.createEmbeddings', () => {
     })
 
     const request = embedMock.mock.calls[0]?.[0] as Record<string, unknown>
+    expect(request).not.toHaveProperty('dimensions')
     expect(request).not.toHaveProperty('truncate')
     expect(request).not.toHaveProperty('keep_alive')
     expect(request).not.toHaveProperty('options')
   })
 
-  it('throws a clear error when dimensions is requested', async () => {
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+  it('forwards dimensions to the SDK request when supplied', async () => {
+    embedMock.mockResolvedValueOnce(mockResponse([[0.1, 0.2, 0.3, 0.4]], 3))
 
-    await expect(
-      adapter.createEmbeddings({
-        model: 'nomic-embed-text',
-        input: ['hello'],
-        dimensions: 256,
-        logger: testLogger,
-      }),
-    ).rejects.toThrow('Ollama does not support requesting embedding dimensions')
-    expect(embedMock).not.toHaveBeenCalled()
+    const adapter = createOllamaEmbedding('nomic-embed-text')
+    const result = await adapter.createEmbeddings({
+      model: 'nomic-embed-text',
+      input: ['hello'],
+      dimensions: 4,
+      logger: testLogger,
+    })
+
+    expect(embedMock).toHaveBeenCalledWith({
+      model: 'nomic-embed-text',
+      input: ['hello'],
+      dimensions: 4,
+    })
+    expect(result.embeddings).toEqual([
+      { vector: [0.1, 0.2, 0.3, 0.4], index: 0 },
+    ])
   })
 
   it('includes usage when prompt_eval_count is present', async () => {
