@@ -207,16 +207,17 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/foreign-ui-resource',
   law: {
     statement:
-      'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning. Each assistant message of the stream carries the model and response id that its call RUN_FINISHED names, and a step that chat() did not make (one per graph node, as AG-UI allows) neither ends a message nor drops that metadata: each TEXT_MESSAGE_START is one message with its whole text.',
+      'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning. Each assistant message of the stream carries the model and response id that its call RUN_FINISHED names, and a step that chat() did not make (one per graph node, as AG-UI allows) neither ends a message nor drops that metadata: each TEXT_MESSAGE_START is one message with its whole text. A TEXT_MESSAGE_END of a message the chat does not hold changes nothing and never throws: it warns once when the stream never started that message, and is silent when the app removed it.',
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part. 2026-12-16: the foreign-stream law checks the per-call message metadata (model, responseId) merged from RUN_FINISHED. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-25: StreamProcessor seals a message only at the STEP_FINISHED of a chat() model call; AG-UI says a step can be any node of a framework, so another step changes no message.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part. 2026-12-16: the foreign-stream law checks the per-call message metadata (model, responseId) merged from RUN_FINISHED. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-25: StreamProcessor seals a message only at the STEP_FINISHED of a chat() model call; AG-UI says a step can be any node of a framework, so another step changes no message. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-26: an end of a message the chat does not hold is ignored, with a warning only when the stream never started it, because an app that clears the chat during a run is not an error.',
     limits: [
-      'Foreign streams have one run (one call) with plain text messages and tool-call starts; every event has tool name "w". The warning is counted, not read.',
+      'Foreign streams have one run (one call) with plain text messages and tool-call starts; every event has tool name "w". The warning is counted, not read. The only event of a message the chat does not hold is a TEXT_MESSAGE_END with metadata; the app removes a message only between its start and its end.',
       CROWDED_CHAT_LIMIT,
     ].join(' '),
   },
   owns: [
     'src/activities/chat/stream/processor.ts#StreamProcessor.handleUiResourceEvent',
+    'src/activities/chat/stream/processor.ts#StreamProcessor.mergeMessageMetadata',
   ],
   ...reading('foreign error', 'foreign chat', 'foreign warnings'),
   check: (_plan, observations, expected) => {
@@ -246,7 +247,7 @@ oracleProperty<History, Expected>({
         FOREIGN,
         seen(observations, 'foreign warnings')?.value,
         expected.foreign.dropped,
-        'each dropped event warns once, and no other event warns',
+        'each dropped event, and each end of a message the stream never started, warns once, and no other event warns',
       ) ??
       differs(
         'foreign chat',

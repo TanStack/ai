@@ -420,6 +420,11 @@ export class StreamProcessor {
   // file its reasoning or tools onto them. A `stop` finish does not seal,
   // so a trailing reasoning delta still joins that answer.
   private readonly sealedMessageIds = new Set<string>()
+  // Every message the stream started, kept after the app removes it, so a
+  // late TEXT_MESSAGE_END of a removed message stays silent.
+  // ponytail: grows by one id per streamed message; prune with the chat if a
+  // processor ever lives for an unbounded number of messages.
+  private readonly startedMessageIds = new Set<string>()
   /** The `messages` array onMessagesChange last got. */
   private emittedMessages: Array<UIMessage> | undefined
   /** The messages of the last model call that STEP_FINISHED ended. */
@@ -1412,6 +1417,7 @@ export class StreamProcessor {
     messageId: string,
     role: 'user' | 'assistant' | 'system',
   ): MessageStreamState {
+    this.startedMessageIds.add(messageId)
     const state: MessageStreamState = {
       id: messageId,
       role,
@@ -1457,6 +1463,8 @@ export class StreamProcessor {
     const ids = Array.from(this.activeMessageIds).reverse()
     for (const id of ids) {
       if (this.sealedMessageIds.has(id)) continue
+      // A message the app removed (setMessages) takes no more events.
+      if (findMessageIndex(this.messages, id) === -1) continue
       const state = this.messageStates.get(id)
       if (state && state.role === 'assistant' && belongsToCurrentCall(id)) {
         return id
@@ -1469,6 +1477,7 @@ export class StreamProcessor {
     // so the next model call opens its own message.
     for (const [id, state] of [...this.messageStates].reverse()) {
       if (this.sealedMessageIds.has(id)) continue
+      if (findMessageIndex(this.messages, id) === -1) continue
       if (state.role === 'assistant' && belongsToCurrentCall(id)) {
         return id
       }
@@ -1740,10 +1749,10 @@ export class StreamProcessor {
     if (!incomingObj) {
       return
     }
-    // Every caller names a message that exists: callers make it first, and
-    // the id sets drop a message's id when the message goes.
     const msgIndex = findMessageIndex(this.messages, messageId)
-    const message = this.messages[msgIndex] as UIMessage
+    // A missing id is -1, and messages[-1] is undefined.
+    const message = this.messages[msgIndex]
+    if (!message) return
 
     const toMerge =
       incomingTanstack != null &&
@@ -2035,7 +2044,7 @@ export class StreamProcessor {
     // A card can move to another message (a takeover): find it there.
     if (!holds(this.messages[msgIndex]))
       msgIndex = this.messages.findLastIndex(holds)
-    const message = this.messages[msgIndex] as UIMessage
+    const message = this.messages[msgIndex]
     if (!message) return
     const index = message.parts.findIndex(
       (part) => part.type === 'subagent' && part.subagent.id === subagentRunId,
@@ -2361,6 +2370,16 @@ export class StreamProcessor {
     chunk: Extract<StreamChunk, { type: 'TEXT_MESSAGE_END' }>,
   ): void {
     const { messageId } = chunk
+    // An end of a message the chat does not hold changes nothing. The app may
+    // have removed it (silent); a stream that never started it is broken.
+    if (
+      findMessageIndex(this.messages, messageId) === -1 &&
+      !this.startedMessageIds.has(messageId)
+    ) {
+      console.warn(
+        `[StreamProcessor] Ignored TEXT_MESSAGE_END of "${messageId}": the stream never started that message`,
+      )
+    }
     this.mergeMessageMetadata(messageId, chunk.metadata)
     if (this.flushPendingStructuredDeltas(messageId)) {
       this.emitMessagesChange()

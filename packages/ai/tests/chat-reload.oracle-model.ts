@@ -415,12 +415,16 @@ function approvals(asides: ReadonlyArray<Aside>) {
  * message 0 or 1 owns them; `f1` and `f2` are never mapped. A node step is
  * an AG-UI step of the server's own (one graph node, as LangGraph sends
  * them), which `chat()` did not make: inside the last message, before its
- * end, or between messages.
+ * end, or between messages. A stray end is a TEXT_MESSAGE_END, with metadata,
+ * of a message the chat does not hold: one that no TEXT_MESSAGE_START named,
+ * or one that the stream started and the app removed (`setMessages`) before
+ * its end.
  */
 type ForeignStep =
   | { kind: 'message'; call: boolean; late: boolean }
   | { kind: 'ui'; toolCallId: string; uri: string; broken: Broken | null }
   | { kind: 'node'; inside: boolean }
+  | { kind: 'stray'; removed: boolean }
 
 const hasNegativeZero = (value: unknown): boolean =>
   Object.is(value, -0) ||
@@ -701,6 +705,7 @@ const foreignStep: fc.Arbitrary<ForeignStep> = fc.oneof(
     ),
   }),
   fc.record({ kind: fc.constant('node' as const), inside: fc.boolean() }),
+  fc.record({ kind: fc.constant('stray' as const), removed: fc.boolean() }),
 )
 
 const historyFields = {
@@ -1266,6 +1271,7 @@ const STATES = [
   'the chat reopens from initialMessages, then the model answers blank',
   'the chat reopens through setMessages, then the model answers blank',
   'the chat reopens as an older page, then the model answers blank',
+  'a foreign stream ends a message that it never started',
 ] as const
 
 /** The client fails its call beside the gate, with or without an output. */
@@ -1363,6 +1369,8 @@ function reachedStates(planned: History): Array<string> {
     else if (owner === undefined) states.push(STATES[24])
     else if (owner !== active) states.push(STATES[26])
   }
+  if (plan.foreign.some((step) => step.kind === 'stray'))
+    states.push(STATES[85])
   if (
     served.some(
       (c) => !c.fails && isObject(c.value) && c.value.pendingExecution === true,
@@ -2562,18 +2570,18 @@ const constructedHistories = [
   },
   {
     name: 'a foreign stream sends ui-resources for unmapped tool calls',
-    enters: [STATES[24], STATES[25], STATES[26]],
+    enters: [STATES[24], STATES[25], STATES[26], STATES[85]],
     build: (g: History): History => ({
       ...g,
       foreign: [
         foreignUi('f1', 'ui://a'),
         { kind: 'message', call: true, late: true },
-        foreignUi('f1', 'ui://a'),
+        { kind: 'stray', removed: false },
+        { kind: 'stray', removed: true },
         foreignUi('f1', 'ui://a'),
         { kind: 'message', call: false, late: false },
         foreignUi('c0', 'ui://b'),
         foreignUi('f2', 'ui://b'),
-        foreignUi('f1', 'ui://b', 'no mimeType'),
       ],
     }),
   },
@@ -3054,6 +3062,9 @@ function foreignTargets(steps: Array<ForeignStep>) {
 // A resource attaches to its target once per key (tool call id, tool name,
 // uri); an event with no target is dropped with a warning.
 const FOREIGN_RESPONSE = 'foreign-response'
+/** The id of a message that the foreign stream ends but never started. */
+const STRAY = 'stray'
+const REMOVE_STRAY = 'remove the stray message'
 
 function foreignModel(steps: Array<ForeignStep>): Expected['foreign'] {
   const parts: { [id: string]: Array<unknown> } = {}
@@ -3078,6 +3089,15 @@ function foreignModel(steps: Array<ForeignStep>): Expected['foreign'] {
         broken: null,
       }),
     })
+  }
+  // A stray end of a message the stream never started warns once; the end
+  // of a message the app removed is silent. Neither changes the chat.
+  // Both kinds use one id, so an end after a removed stray is silent too.
+  let strayStarted = false
+  for (const step of steps) {
+    if (step.kind !== 'stray') continue
+    if (step.removed) strayStarted = true
+    else if (!strayStarted) dropped++
   }
   // RUN_FINISHED puts the call's model and response id on each message the
   // call made. A step that chat() did not make (a graph node) neither ends a
@@ -4560,18 +4580,24 @@ function runForeign(
 ) {
   const at = { model: 'foreign', timestamp: 0 }
   let messages = 0
-  const events: Array<StreamChunk> = []
+  // REMOVE_STRAY: the app removes the stray message here (setMessages).
+  const events: Array<StreamChunk | typeof REMOVE_STRAY> = []
   const node = (): Array<StreamChunk> => [
     { ...at, type: EventType.STEP_STARTED, stepName: 'node' },
     { ...at, type: EventType.STEP_FINISHED, stepName: 'node' },
   ]
   for (const step of steps) events.push(...eventsOf(step))
-  function eventsOf(step: ForeignStep): Array<StreamChunk> {
+  function eventsOf(
+    step: ForeignStep,
+  ): Array<StreamChunk | typeof REMOVE_STRAY> {
     if (step.kind === 'node') {
       // Inside the last message: the node's step, then more of its text,
       // before its TEXT_MESSAGE_END.
       const end = events.findLastIndex(
-        (e) => e.type === EventType.TEXT_MESSAGE_END,
+        (e) =>
+          e !== REMOVE_STRAY &&
+          e.type === EventType.TEXT_MESSAGE_END &&
+          e.messageId !== STRAY,
       )
       if (!step.inside || end === -1) return node()
       const messageId = `a${messages - 1}`
@@ -4582,6 +4608,22 @@ function runForeign(
         delta: 'hi',
       })
       return []
+    }
+    if (step.kind === 'stray') {
+      const end: StreamChunk = {
+        ...at,
+        type: EventType.TEXT_MESSAGE_END,
+        messageId: STRAY,
+        metadata: { stray: true },
+      }
+      if (!step.removed) return [end]
+      const start: StreamChunk = {
+        ...at,
+        type: EventType.TEXT_MESSAGE_START,
+        messageId: STRAY,
+        role: 'assistant',
+      }
+      return [start, REMOVE_STRAY, end]
     }
     if (step.kind === 'ui')
       return [
@@ -4625,11 +4667,18 @@ function runForeign(
     processor.addUserMessage('q', 'foreign-user')
     const run = { threadId: 'foreign', runId: 'foreign-run' }
     processor.processChunk({ ...at, ...run, type: EventType.RUN_STARTED })
-    for (const event of events) processor.processChunk(event)
+    for (const event of events) {
+      if (event === REMOVE_STRAY)
+        processor.setMessages(
+          processor.getMessages().filter((m) => m.id !== STRAY),
+        )
+      else processor.processChunk(event)
+    }
     // The call's model is on every event; its response id comes at the end.
     // A call that ends on tool calls says so, with no TanStack metadata.
     const callsTools = events.some(
-      (event) => event.type === EventType.TOOL_CALL_START,
+      (event) =>
+        event !== REMOVE_STRAY && event.type === EventType.TOOL_CALL_START,
     )
     processor.processChunk({
       ...at,
