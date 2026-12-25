@@ -15,7 +15,7 @@ import type {
 import type { OperationImpl } from '../operation'
 import type { ObservabilityOptions } from '../observability'
 import type { HeldPlugins } from './helpers'
-import type { RefreshFlights } from '../auth'
+import type { Redactor, RefreshFlights, SecretValues } from '../auth'
 import type { ToolTurn } from '../tool-turn'
 import type {
   AIPersistence,
@@ -446,6 +446,11 @@ export interface SessionDependencies {
   storeLogId: string
   /** The `promptCache` of `host.open()`. It overrides the harness value. */
   promptCache?: PromptCacheOptions
+  /**
+   * Secret values to scrub from the first moment, besides credentials.
+   * See `secrets` of `host.open`.
+   */
+  secrets?: SecretValues
   /** Gets each event the session publishes, after the feed has it. */
   onEvent: (event: StreamChunk) => void
   onClose: () => void
@@ -485,6 +490,12 @@ export interface ChildSessionLink {
   rootThreadId: string
   /** The thread of the session that started the child. Its index entry names it. */
   parentThreadId: string
+  /**
+   * The redactor of the parent. The child scrubs with it too, so a value
+   * that is added to or removed from the tree, before or after the child
+   * opens, applies to the records of the child.
+   */
+  redactor: Redactor
   /**
    * Count one model call of the child in the run that started it, and check
    * the budget of that run. The child keeps no usage of its own.

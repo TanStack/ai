@@ -1,9 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createOllamaEmbedding,
   ollamaEmbedding,
 } from '../src/adapters/embedding'
-import { ollamaSummarize } from '../src/adapters/summarize'
+import {
+  createOllamaSummarize,
+  ollamaSummarize,
+} from '../src/adapters/summarize'
 import { createOllamaChat, ollamaText } from '../src/adapters/text'
 
 const mocks = vi.hoisted(() => {
@@ -82,5 +85,40 @@ describe('Ollama env-reading factories take defaultModelOptions', () => {
     })
 
     expect(adapter.defaultModelOptions).toEqual({ keep_alive: '5m' })
+  })
+})
+
+describe('Ollama summarize host', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubEnv('OLLAMA_HOST', 'http://from-env:11434')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('ollamaSummarize uses the host option over OLLAMA_HOST', () => {
+    ollamaSummarize('llama3.2', { host: 'http://remote:11434' })
+    expect(sdkClientOptions()).toMatchObject({ host: 'http://remote:11434' })
+  })
+
+  it('ollamaSummarize falls back to OLLAMA_HOST', () => {
+    ollamaSummarize('llama3.2')
+    expect(sdkClientOptions()).toMatchObject({ host: 'http://from-env:11434' })
+  })
+
+  it('createOllamaSummarize uses the host option when no host is passed', () => {
+    createOllamaSummarize('llama3.2', undefined, {
+      host: 'http://remote:11434',
+    })
+    expect(sdkClientOptions()).toMatchObject({ host: 'http://remote:11434' })
+  })
+
+  it('createOllamaSummarize prefers the host argument', () => {
+    createOllamaSummarize('llama3.2', 'http://arg:11434', {
+      host: 'http://remote:11434',
+    })
+    expect(sdkClientOptions()).toMatchObject({ host: 'http://arg:11434' })
   })
 })

@@ -41,6 +41,7 @@ export function openaiRealtime(
   options: OpenAIRealtimeOptions = {},
 ): RealtimeAdapter {
   const connectionMode = options.connectionMode ?? 'webrtc'
+  const muteMicWhileSpeaking = options.muteMicWhileSpeaking ?? false
   const logger = resolveDebugOption(options.debug)
 
   return {
@@ -58,7 +59,12 @@ export function openaiRealtime(
       })
 
       if (connectionMode === 'webrtc') {
-        return createWebRTCConnection(token, logger, connectOptions)
+        return createWebRTCConnection(
+          token,
+          logger,
+          connectOptions,
+          muteMicWhileSpeaking,
+        )
       }
       const error = new Error('WebSocket connection mode not yet implemented')
       logger.errors('openai.realtime fatal', {
@@ -114,6 +120,7 @@ async function createWebRTCConnection(
   token: RealtimeToken,
   logger: InternalLogger,
   connectOptions?: RealtimeConnectOptions,
+  muteMicWhileSpeaking = false,
 ): Promise<RealtimeConnection> {
   const eventHandlers = new Map<RealtimeEvent, Set<RealtimeEventHandler<any>>>()
 
@@ -152,6 +159,16 @@ async function createWebRTCConnection(
   // Handle server events
   function handleServerEvent(event: Record<string, unknown>) {
     const type = event.type as string
+    if (muteMicWhileSpeaking) {
+      if (type === 'output_audio_buffer.started') {
+        transport.setMuted(true)
+      } else if (
+        type === 'output_audio_buffer.stopped' ||
+        type === 'output_audio_buffer.cleared'
+      ) {
+        transport.setMuted(false)
+      }
+    }
 
     switch (type) {
       case 'session.created':

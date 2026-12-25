@@ -148,11 +148,16 @@ export function toolCacheMiddleware(
     storage = createDefaultStorage(maxSize),
   } = options
 
+  const allowedTools = toolNames ? new Set(toolNames) : undefined
+  // Keyed by the tool-call object. Two concurrent runs can reuse a call id
+  // on one shared middleware instance; the object cannot.
+  const pendingKeys = new WeakMap<object, string>()
+
   return {
     name: 'tool-cache-middleware',
 
     onBeforeToolCall: async (_ctx, hookCtx) => {
-      if (toolNames && !toolNames.includes(hookCtx.toolName)) {
+      if (allowedTools && !allowedTools.has(hookCtx.toolName)) {
         return undefined
       }
 
@@ -172,22 +177,32 @@ export function toolCacheMiddleware(
         await storage.deleteItem(key)
       }
 
+      pendingKeys.set(hookCtx.toolCall, key)
+
       return undefined
     },
 
     onAfterToolCall: async (_ctx, info) => {
-      if (!info.ok) return
-      if (toolNames && !toolNames.includes(info.toolName)) return
-
-      // Re-derive the key from the raw arguments to match what onBeforeToolCall produces
-      let parsedArgs: unknown
-      try {
-        parsedArgs = JSON.parse(info.toolCall.function.arguments.trim() || '{}')
-      } catch {
-        return
+      const cachedKey = pendingKeys.get(info.toolCall)
+      if (cachedKey !== undefined) {
+        pendingKeys.delete(info.toolCall)
       }
+      if (!info.ok) return
+      if (allowedTools && !allowedTools.has(info.toolName)) return
 
-      const key = keyFn(info.toolName, parsedArgs)
+      let key = cachedKey
+      if (key === undefined) {
+        // Fallback when onAfterToolCall is invoked without a preceding onBeforeToolCall
+        let parsedArgs: unknown
+        try {
+          parsedArgs = JSON.parse(
+            info.toolCall.function.arguments.trim() || '{}',
+          )
+        } catch {
+          return
+        }
+        key = keyFn(info.toolName, parsedArgs)
+      }
 
       await storage.setItem(key, {
         result: info.result,

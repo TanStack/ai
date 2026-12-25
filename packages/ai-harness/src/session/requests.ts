@@ -902,6 +902,7 @@ export abstract class SessionRequests<
       await this.refreshTurnInterrupts(target)
       target.fail('cancelled', new Error('Cancelled before it started.'))
       this.publishFinished(target)
+      this.drain()
     } else {
       // A question of this turn gets no answer now.
       for (const [questionId, question] of [...this.questions]) {
@@ -1109,21 +1110,28 @@ export abstract class SessionRequests<
   // in its transcript. chat() repairs them at the next turn.
   protected async expireInterrupted(): Promise<void> {
     const stopped = this.interrupted
-    if (!stopped || this.activeTurn || this.queue.length > 0) return
+    // A prompt queued behind the turn that stopped waits for the answer, so
+    // only a running turn or a queued resume holds the expiry back.
+    if (!stopped || this.activeTurn || this.resumeQueued()) return
     const now = Date.now()
     const isDue = (at: number | undefined) => at !== undefined && at <= now
     const { interrupts } = stopped
     if (!interrupts.some((item) => isDue(this.interruptExpiry(item)))) return
     if (!(await this.writer.own()) || this.interrupted !== stopped) return
+    // A resolve during own() queued or started the answer. Leave that batch.
+    if (this.activeTurn || this.resumeQueued()) return
     const resume = interrupts.map((interrupt) => ({
       interruptId: interrupt.id,
       status: 'cancelled' as const,
     }))
     if (interrupts.some((interrupt) => isDue(timeOf(interrupt.expiresAt)))) {
       await this.consumeResume(resume)
+      if (this.activeTurn || this.resumeQueued()) return
       this.interrupted = undefined
       await this.saveInterrupted(undefined)
-      this.checkIdle()
+      // The prompts that waited behind the interrupts run now. With none,
+      // drain() tells the idle listeners.
+      this.drain()
       return
     }
     const user = stopped.user
@@ -1226,6 +1234,8 @@ export abstract class SessionRequests<
         this.setPluginSetting({ ...change, user: owner() }),
       threadSettings: () => this.threadSettings(),
       putMedia: (upload) => this.putMedia(upload),
+      addSecrets: (values) => this.addSecrets(values),
+      removeSecrets: (values) => this.removeSecrets(values),
     }
   }
 

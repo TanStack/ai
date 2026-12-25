@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppStudioRouteImport } from './routes/app-studio'
 import { Route as CapabilityDemoRouteImport } from './routes/capability-demo'
+import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CompactionRouteImport } from './routes/compaction'
 import { Route as DurablePersistenceRouteImport } from './routes/durable-persistence'
 import { Route as GenerationHooksRouteImport } from './routes/generation-hooks'
@@ -22,6 +23,7 @@ import { Route as InterruptsRouteImport } from './routes/interrupts'
 import { Route as Issue176ToolResultRouteImport } from './routes/issue-176-tool-result'
 import { Route as McpAppsRouteImport } from './routes/mcp-apps'
 import { Route as McpDemoRouteImport } from './routes/mcp-demo'
+import { Route as MediaRouteImport } from './routes/media'
 import { Route as PersistentChatRouteImport } from './routes/persistent-chat'
 import { Route as QueueingRouteImport } from './routes/queueing'
 import { Route as RealtimeRouteImport } from './routes/realtime'
@@ -29,7 +31,6 @@ import { Route as RepoReportRouteImport } from './routes/repo-report'
 import { Route as ResumableRouteImport } from './routes/resumable'
 import { Route as SandboxesRouteImport } from './routes/sandboxes'
 import { Route as SandboxesDurableRouteImport } from './routes/sandboxes-durable'
-import { Route as ServerFnChatRouteImport } from './routes/server-fn-chat'
 import { Route as SubagentBriefRouteImport } from './routes/subagent-brief'
 import { Route as ThreadsRouteImport } from './routes/threads'
 import { Route as TypesafeToolsRouteImport } from './routes/typesafe-tools'
@@ -44,6 +45,7 @@ import { Route as ApiGenericInterruptsRouteImport } from './routes/api.generic-i
 import { Route as ApiImageGenRouteImport } from './routes/api.image-gen'
 import { Route as ApiImageToolReproRouteImport } from './routes/api.image-tool-repro'
 import { Route as ApiInterruptsRouteImport } from './routes/api.interrupts'
+import { Route as ApiMarbleSplatRouteImport } from './routes/api.marble-splat'
 import { Route as ApiMcpAppsCallRouteImport } from './routes/api.mcp-apps-call'
 import { Route as ApiMcpAppsChatRouteImport } from './routes/api.mcp-apps-chat'
 import { Route as ApiMcpAppsShopServerRouteImport } from './routes/api.mcp-apps-shop-server'
@@ -78,6 +80,7 @@ import { Route as GenerationsStructuredOutputRouteImport } from './routes/genera
 import { Route as GenerationsSummarizeRouteImport } from './routes/generations.summarize'
 import { Route as GenerationsTranscriptionRouteImport } from './routes/generations.transcription'
 import { Route as GenerationsVideoRouteImport } from './routes/generations.video'
+import { Route as ApiFalProxyRouteImport } from './routes/api.fal.proxy'
 import { Route as ApiGenerateAudioRouteImport } from './routes/api.generate.audio'
 import { Route as ApiGenerateImageRouteImport } from './routes/api.generate.image'
 import { Route as ApiGenerateSpeechRouteImport } from './routes/api.generate.speech'
@@ -99,6 +102,11 @@ const AppStudioRoute = AppStudioRouteImport.update({
 const CapabilityDemoRoute = CapabilityDemoRouteImport.update({
   id: '/capability-demo',
   path: '/capability-demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompactionRoute = CompactionRouteImport.update({
@@ -151,6 +159,11 @@ const McpDemoRoute = McpDemoRouteImport.update({
   path: '/mcp-demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MediaRoute = MediaRouteImport.update({
+  id: '/media',
+  path: '/media',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PersistentChatRoute = PersistentChatRouteImport.update({
   id: '/persistent-chat',
   path: '/persistent-chat',
@@ -184,11 +197,6 @@ const SandboxesRoute = SandboxesRouteImport.update({
 const SandboxesDurableRoute = SandboxesDurableRouteImport.update({
   id: '/sandboxes-durable',
   path: '/sandboxes-durable',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ServerFnChatRoute = ServerFnChatRouteImport.update({
-  id: '/server-fn-chat',
-  path: '/server-fn-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SubagentBriefRoute = SubagentBriefRouteImport.update({
@@ -259,6 +267,11 @@ const ApiImageToolReproRoute = ApiImageToolReproRouteImport.update({
 const ApiInterruptsRoute = ApiInterruptsRouteImport.update({
   id: '/api/interrupts',
   path: '/api/interrupts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMarbleSplatRoute = ApiMarbleSplatRouteImport.update({
+  id: '/api/marble-splat',
+  path: '/api/marble-splat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpAppsCallRoute = ApiMcpAppsCallRouteImport.update({
@@ -436,6 +449,11 @@ const GenerationsVideoRoute = GenerationsVideoRouteImport.update({
   path: '/generations/video',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFalProxyRoute = ApiFalProxyRouteImport.update({
+  id: '/api/fal/proxy',
+  path: '/api/fal/proxy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGenerateAudioRoute = ApiGenerateAudioRouteImport.update({
   id: '/api/generate/audio',
   path: '/api/generate/audio',
@@ -477,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app-studio': typeof AppStudioRoute
   '/capability-demo': typeof CapabilityDemoRoute
+  '/chat': typeof ChatRoute
   '/compaction': typeof CompactionRoute
   '/durable-persistence': typeof DurablePersistenceRoute
   '/generation-hooks': typeof GenerationHooksRoute
@@ -487,6 +506,7 @@ export interface FileRoutesByFullPath {
   '/issue-176-tool-result': typeof Issue176ToolResultRoute
   '/mcp-apps': typeof McpAppsRoute
   '/mcp-demo': typeof McpDemoRoute
+  '/media': typeof MediaRoute
   '/persistent-chat': typeof PersistentChatRoute
   '/queueing': typeof QueueingRoute
   '/realtime': typeof RealtimeRoute
@@ -494,7 +514,6 @@ export interface FileRoutesByFullPath {
   '/resumable': typeof ResumableRoute
   '/sandboxes': typeof SandboxesRoute
   '/sandboxes-durable': typeof SandboxesDurableRoute
-  '/server-fn-chat': typeof ServerFnChatRoute
   '/subagent-brief': typeof SubagentBriefRoute
   '/threads': typeof ThreadsRoute
   '/typesafe-tools': typeof TypesafeToolsRoute
@@ -509,6 +528,7 @@ export interface FileRoutesByFullPath {
   '/api/image-gen': typeof ApiImageGenRoute
   '/api/image-tool-repro': typeof ApiImageToolReproRoute
   '/api/interrupts': typeof ApiInterruptsRoute
+  '/api/marble-splat': typeof ApiMarbleSplatRoute
   '/api/mcp-apps-call': typeof ApiMcpAppsCallRoute
   '/api/mcp-apps-chat': typeof ApiMcpAppsChatRoute
   '/api/mcp-apps-shop-server': typeof ApiMcpAppsShopServerRoute
@@ -543,6 +563,7 @@ export interface FileRoutesByFullPath {
   '/generations/summarize': typeof GenerationsSummarizeRoute
   '/generations/transcription': typeof GenerationsTranscriptionRoute
   '/generations/video': typeof GenerationsVideoRoute
+  '/api/fal/proxy': typeof ApiFalProxyRoute
   '/api/generate/audio': typeof ApiGenerateAudioRoute
   '/api/generate/image': typeof ApiGenerateImageRouteWithChildren
   '/api/generate/speech': typeof ApiGenerateSpeechRoute
@@ -555,6 +576,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app-studio': typeof AppStudioRoute
   '/capability-demo': typeof CapabilityDemoRoute
+  '/chat': typeof ChatRoute
   '/compaction': typeof CompactionRoute
   '/durable-persistence': typeof DurablePersistenceRoute
   '/generation-hooks': typeof GenerationHooksRoute
@@ -565,6 +587,7 @@ export interface FileRoutesByTo {
   '/issue-176-tool-result': typeof Issue176ToolResultRoute
   '/mcp-apps': typeof McpAppsRoute
   '/mcp-demo': typeof McpDemoRoute
+  '/media': typeof MediaRoute
   '/persistent-chat': typeof PersistentChatRoute
   '/queueing': typeof QueueingRoute
   '/realtime': typeof RealtimeRoute
@@ -572,7 +595,6 @@ export interface FileRoutesByTo {
   '/resumable': typeof ResumableRoute
   '/sandboxes': typeof SandboxesRoute
   '/sandboxes-durable': typeof SandboxesDurableRoute
-  '/server-fn-chat': typeof ServerFnChatRoute
   '/subagent-brief': typeof SubagentBriefRoute
   '/threads': typeof ThreadsRoute
   '/typesafe-tools': typeof TypesafeToolsRoute
@@ -587,6 +609,7 @@ export interface FileRoutesByTo {
   '/api/image-gen': typeof ApiImageGenRoute
   '/api/image-tool-repro': typeof ApiImageToolReproRoute
   '/api/interrupts': typeof ApiInterruptsRoute
+  '/api/marble-splat': typeof ApiMarbleSplatRoute
   '/api/mcp-apps-call': typeof ApiMcpAppsCallRoute
   '/api/mcp-apps-chat': typeof ApiMcpAppsChatRoute
   '/api/mcp-apps-shop-server': typeof ApiMcpAppsShopServerRoute
@@ -621,6 +644,7 @@ export interface FileRoutesByTo {
   '/generations/summarize': typeof GenerationsSummarizeRoute
   '/generations/transcription': typeof GenerationsTranscriptionRoute
   '/generations/video': typeof GenerationsVideoRoute
+  '/api/fal/proxy': typeof ApiFalProxyRoute
   '/api/generate/audio': typeof ApiGenerateAudioRoute
   '/api/generate/image': typeof ApiGenerateImageRouteWithChildren
   '/api/generate/speech': typeof ApiGenerateSpeechRoute
@@ -634,6 +658,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app-studio': typeof AppStudioRoute
   '/capability-demo': typeof CapabilityDemoRoute
+  '/chat': typeof ChatRoute
   '/compaction': typeof CompactionRoute
   '/durable-persistence': typeof DurablePersistenceRoute
   '/generation-hooks': typeof GenerationHooksRoute
@@ -644,6 +669,7 @@ export interface FileRoutesById {
   '/issue-176-tool-result': typeof Issue176ToolResultRoute
   '/mcp-apps': typeof McpAppsRoute
   '/mcp-demo': typeof McpDemoRoute
+  '/media': typeof MediaRoute
   '/persistent-chat': typeof PersistentChatRoute
   '/queueing': typeof QueueingRoute
   '/realtime': typeof RealtimeRoute
@@ -651,7 +677,6 @@ export interface FileRoutesById {
   '/resumable': typeof ResumableRoute
   '/sandboxes': typeof SandboxesRoute
   '/sandboxes-durable': typeof SandboxesDurableRoute
-  '/server-fn-chat': typeof ServerFnChatRoute
   '/subagent-brief': typeof SubagentBriefRoute
   '/threads': typeof ThreadsRoute
   '/typesafe-tools': typeof TypesafeToolsRoute
@@ -666,6 +691,7 @@ export interface FileRoutesById {
   '/api/image-gen': typeof ApiImageGenRoute
   '/api/image-tool-repro': typeof ApiImageToolReproRoute
   '/api/interrupts': typeof ApiInterruptsRoute
+  '/api/marble-splat': typeof ApiMarbleSplatRoute
   '/api/mcp-apps-call': typeof ApiMcpAppsCallRoute
   '/api/mcp-apps-chat': typeof ApiMcpAppsChatRoute
   '/api/mcp-apps-shop-server': typeof ApiMcpAppsShopServerRoute
@@ -700,6 +726,7 @@ export interface FileRoutesById {
   '/generations/summarize': typeof GenerationsSummarizeRoute
   '/generations/transcription': typeof GenerationsTranscriptionRoute
   '/generations/video': typeof GenerationsVideoRoute
+  '/api/fal/proxy': typeof ApiFalProxyRoute
   '/api/generate/audio': typeof ApiGenerateAudioRoute
   '/api/generate/image': typeof ApiGenerateImageRouteWithChildren
   '/api/generate/speech': typeof ApiGenerateSpeechRoute
@@ -714,6 +741,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app-studio'
     | '/capability-demo'
+    | '/chat'
     | '/compaction'
     | '/durable-persistence'
     | '/generation-hooks'
@@ -724,6 +752,7 @@ export interface FileRouteTypes {
     | '/issue-176-tool-result'
     | '/mcp-apps'
     | '/mcp-demo'
+    | '/media'
     | '/persistent-chat'
     | '/queueing'
     | '/realtime'
@@ -731,7 +760,6 @@ export interface FileRouteTypes {
     | '/resumable'
     | '/sandboxes'
     | '/sandboxes-durable'
-    | '/server-fn-chat'
     | '/subagent-brief'
     | '/threads'
     | '/typesafe-tools'
@@ -746,6 +774,7 @@ export interface FileRouteTypes {
     | '/api/image-gen'
     | '/api/image-tool-repro'
     | '/api/interrupts'
+    | '/api/marble-splat'
     | '/api/mcp-apps-call'
     | '/api/mcp-apps-chat'
     | '/api/mcp-apps-shop-server'
@@ -780,6 +809,7 @@ export interface FileRouteTypes {
     | '/generations/summarize'
     | '/generations/transcription'
     | '/generations/video'
+    | '/api/fal/proxy'
     | '/api/generate/audio'
     | '/api/generate/image'
     | '/api/generate/speech'
@@ -792,6 +822,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app-studio'
     | '/capability-demo'
+    | '/chat'
     | '/compaction'
     | '/durable-persistence'
     | '/generation-hooks'
@@ -802,6 +833,7 @@ export interface FileRouteTypes {
     | '/issue-176-tool-result'
     | '/mcp-apps'
     | '/mcp-demo'
+    | '/media'
     | '/persistent-chat'
     | '/queueing'
     | '/realtime'
@@ -809,7 +841,6 @@ export interface FileRouteTypes {
     | '/resumable'
     | '/sandboxes'
     | '/sandboxes-durable'
-    | '/server-fn-chat'
     | '/subagent-brief'
     | '/threads'
     | '/typesafe-tools'
@@ -824,6 +855,7 @@ export interface FileRouteTypes {
     | '/api/image-gen'
     | '/api/image-tool-repro'
     | '/api/interrupts'
+    | '/api/marble-splat'
     | '/api/mcp-apps-call'
     | '/api/mcp-apps-chat'
     | '/api/mcp-apps-shop-server'
@@ -858,6 +890,7 @@ export interface FileRouteTypes {
     | '/generations/summarize'
     | '/generations/transcription'
     | '/generations/video'
+    | '/api/fal/proxy'
     | '/api/generate/audio'
     | '/api/generate/image'
     | '/api/generate/speech'
@@ -870,6 +903,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app-studio'
     | '/capability-demo'
+    | '/chat'
     | '/compaction'
     | '/durable-persistence'
     | '/generation-hooks'
@@ -880,6 +914,7 @@ export interface FileRouteTypes {
     | '/issue-176-tool-result'
     | '/mcp-apps'
     | '/mcp-demo'
+    | '/media'
     | '/persistent-chat'
     | '/queueing'
     | '/realtime'
@@ -887,7 +922,6 @@ export interface FileRouteTypes {
     | '/resumable'
     | '/sandboxes'
     | '/sandboxes-durable'
-    | '/server-fn-chat'
     | '/subagent-brief'
     | '/threads'
     | '/typesafe-tools'
@@ -902,6 +936,7 @@ export interface FileRouteTypes {
     | '/api/image-gen'
     | '/api/image-tool-repro'
     | '/api/interrupts'
+    | '/api/marble-splat'
     | '/api/mcp-apps-call'
     | '/api/mcp-apps-chat'
     | '/api/mcp-apps-shop-server'
@@ -936,6 +971,7 @@ export interface FileRouteTypes {
     | '/generations/summarize'
     | '/generations/transcription'
     | '/generations/video'
+    | '/api/fal/proxy'
     | '/api/generate/audio'
     | '/api/generate/image'
     | '/api/generate/speech'
@@ -949,6 +985,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppStudioRoute: typeof AppStudioRoute
   CapabilityDemoRoute: typeof CapabilityDemoRoute
+  ChatRoute: typeof ChatRoute
   CompactionRoute: typeof CompactionRoute
   DurablePersistenceRoute: typeof DurablePersistenceRoute
   GenerationHooksRoute: typeof GenerationHooksRoute
@@ -959,6 +996,7 @@ export interface RootRouteChildren {
   Issue176ToolResultRoute: typeof Issue176ToolResultRoute
   McpAppsRoute: typeof McpAppsRoute
   McpDemoRoute: typeof McpDemoRoute
+  MediaRoute: typeof MediaRoute
   PersistentChatRoute: typeof PersistentChatRoute
   QueueingRoute: typeof QueueingRoute
   RealtimeRoute: typeof RealtimeRoute
@@ -966,7 +1004,6 @@ export interface RootRouteChildren {
   ResumableRoute: typeof ResumableRoute
   SandboxesRoute: typeof SandboxesRoute
   SandboxesDurableRoute: typeof SandboxesDurableRoute
-  ServerFnChatRoute: typeof ServerFnChatRoute
   SubagentBriefRoute: typeof SubagentBriefRoute
   ThreadsRoute: typeof ThreadsRoute
   TypesafeToolsRoute: typeof TypesafeToolsRoute
@@ -981,6 +1018,7 @@ export interface RootRouteChildren {
   ApiImageGenRoute: typeof ApiImageGenRoute
   ApiImageToolReproRoute: typeof ApiImageToolReproRoute
   ApiInterruptsRoute: typeof ApiInterruptsRoute
+  ApiMarbleSplatRoute: typeof ApiMarbleSplatRoute
   ApiMcpAppsCallRoute: typeof ApiMcpAppsCallRoute
   ApiMcpAppsChatRoute: typeof ApiMcpAppsChatRoute
   ApiMcpAppsShopServerRoute: typeof ApiMcpAppsShopServerRoute
@@ -1015,6 +1053,7 @@ export interface RootRouteChildren {
   GenerationsSummarizeRoute: typeof GenerationsSummarizeRoute
   GenerationsTranscriptionRoute: typeof GenerationsTranscriptionRoute
   GenerationsVideoRoute: typeof GenerationsVideoRoute
+  ApiFalProxyRoute: typeof ApiFalProxyRoute
   ApiGenerateAudioRoute: typeof ApiGenerateAudioRoute
   ApiGenerateImageRoute: typeof ApiGenerateImageRouteWithChildren
   ApiGenerateSpeechRoute: typeof ApiGenerateSpeechRoute
@@ -1044,6 +1083,13 @@ declare module '@tanstack/react-router' {
       path: '/capability-demo'
       fullPath: '/capability-demo'
       preLoaderRoute: typeof CapabilityDemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/compaction': {
@@ -1116,6 +1162,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof McpDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/media': {
+      id: '/media'
+      path: '/media'
+      fullPath: '/media'
+      preLoaderRoute: typeof MediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/persistent-chat': {
       id: '/persistent-chat'
       path: '/persistent-chat'
@@ -1163,13 +1216,6 @@ declare module '@tanstack/react-router' {
       path: '/sandboxes-durable'
       fullPath: '/sandboxes-durable'
       preLoaderRoute: typeof SandboxesDurableRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/server-fn-chat': {
-      id: '/server-fn-chat'
-      path: '/server-fn-chat'
-      fullPath: '/server-fn-chat'
-      preLoaderRoute: typeof ServerFnChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/subagent-brief': {
@@ -1268,6 +1314,13 @@ declare module '@tanstack/react-router' {
       path: '/api/interrupts'
       fullPath: '/api/interrupts'
       preLoaderRoute: typeof ApiInterruptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/marble-splat': {
+      id: '/api/marble-splat'
+      path: '/api/marble-splat'
+      fullPath: '/api/marble-splat'
+      preLoaderRoute: typeof ApiMarbleSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp-apps-call': {
@@ -1508,6 +1561,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GenerationsVideoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fal/proxy': {
+      id: '/api/fal/proxy'
+      path: '/api/fal/proxy'
+      fullPath: '/api/fal/proxy'
+      preLoaderRoute: typeof ApiFalProxyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/generate/audio': {
       id: '/api/generate/audio'
       path: '/api/generate/audio'
@@ -1575,6 +1635,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppStudioRoute: AppStudioRoute,
   CapabilityDemoRoute: CapabilityDemoRoute,
+  ChatRoute: ChatRoute,
   CompactionRoute: CompactionRoute,
   DurablePersistenceRoute: DurablePersistenceRoute,
   GenerationHooksRoute: GenerationHooksRoute,
@@ -1585,6 +1646,7 @@ const rootRouteChildren: RootRouteChildren = {
   Issue176ToolResultRoute: Issue176ToolResultRoute,
   McpAppsRoute: McpAppsRoute,
   McpDemoRoute: McpDemoRoute,
+  MediaRoute: MediaRoute,
   PersistentChatRoute: PersistentChatRoute,
   QueueingRoute: QueueingRoute,
   RealtimeRoute: RealtimeRoute,
@@ -1592,7 +1654,6 @@ const rootRouteChildren: RootRouteChildren = {
   ResumableRoute: ResumableRoute,
   SandboxesRoute: SandboxesRoute,
   SandboxesDurableRoute: SandboxesDurableRoute,
-  ServerFnChatRoute: ServerFnChatRoute,
   SubagentBriefRoute: SubagentBriefRoute,
   ThreadsRoute: ThreadsRoute,
   TypesafeToolsRoute: TypesafeToolsRoute,
@@ -1607,6 +1668,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiImageGenRoute: ApiImageGenRoute,
   ApiImageToolReproRoute: ApiImageToolReproRoute,
   ApiInterruptsRoute: ApiInterruptsRoute,
+  ApiMarbleSplatRoute: ApiMarbleSplatRoute,
   ApiMcpAppsCallRoute: ApiMcpAppsCallRoute,
   ApiMcpAppsChatRoute: ApiMcpAppsChatRoute,
   ApiMcpAppsShopServerRoute: ApiMcpAppsShopServerRoute,
@@ -1641,6 +1703,7 @@ const rootRouteChildren: RootRouteChildren = {
   GenerationsSummarizeRoute: GenerationsSummarizeRoute,
   GenerationsTranscriptionRoute: GenerationsTranscriptionRoute,
   GenerationsVideoRoute: GenerationsVideoRoute,
+  ApiFalProxyRoute: ApiFalProxyRoute,
   ApiGenerateAudioRoute: ApiGenerateAudioRoute,
   ApiGenerateImageRoute: ApiGenerateImageRouteWithChildren,
   ApiGenerateSpeechRoute: ApiGenerateSpeechRoute,

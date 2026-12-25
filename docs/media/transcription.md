@@ -229,7 +229,8 @@ For a server with an OpenAI-compatible `/audio/transcriptions` endpoint, use [`o
 | `responseFormat` | `'json' \| 'text' \| 'srt' \| 'verbose_json' \| 'vtt'` | The output format. `verbose_json` adds timestamps and segments. Cartesia accepts only `json` and `verbose_json`. For Cartesia, `verbose_json` returns word timestamps and does not return segments. |
 | `modelOptions` | `object` | Provider options. They are typed for the model you pass. |
 | `debug` | `DebugOption` | Log the request and every raw provider chunk. See [Debug Logging](../advanced/debug-logging). |
+| `wrapFetch` | `FetchWrapper` | Wraps the fetch of the request, for example to add a header to this one call. See [Change the HTTP request of a call](./transcription-advanced#change-the-http-request-of-a-call). |
 
 ## Advanced
 
-Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, errors, and explicit API keys are in [Transcription: Advanced](./transcription-advanced).
+Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, per-call HTTP changes, errors, and explicit API keys are in [Transcription: Advanced](./transcription-advanced).

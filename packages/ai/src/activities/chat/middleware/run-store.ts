@@ -422,6 +422,33 @@ export const [getRunDetached, provideRunDetached] = RunDetachedCapability
 /** In-memory {@link RunStore}. Single process only. */
 export class InMemoryRunStore implements RunStore {
   private readonly runs = new Map<string, RunRecord>()
+  private readonly byThread = new Map<string, Set<string>>()
+  private readonly byParentRun = new Map<string, Set<string>>()
+  private readonly activeByThread = new Map<string, Set<string>>()
+
+  private addToIndex(
+    index: Map<string, Set<string>>,
+    key: string,
+    runId: string,
+  ): void {
+    let bucket = index.get(key)
+    if (!bucket) {
+      bucket = new Set()
+      index.set(key, bucket)
+    }
+    bucket.add(runId)
+  }
+
+  private removeFromIndex(
+    index: Map<string, Set<string>>,
+    key: string,
+    runId: string,
+  ): void {
+    const bucket = index.get(key)
+    if (!bucket) return
+    bucket.delete(runId)
+    if (bucket.size === 0) index.delete(key)
+  }
 
   createOrResume(
     input: Parameters<RunStore['createOrResume']>[0],
@@ -446,6 +473,13 @@ export class InMemoryRunStore implements RunStore {
       ...(input.principal !== undefined ? { principal: input.principal } : {}),
     }
     this.runs.set(record.runId, record)
+    this.addToIndex(this.byThread, record.threadId, record.runId)
+    if (record.status === 'running') {
+      this.addToIndex(this.activeByThread, record.threadId, record.runId)
+    }
+    if (record.parentRunId !== undefined) {
+      this.addToIndex(this.byParentRun, record.parentRunId, record.runId)
+    }
     return Promise.resolve(record)
   }
 
@@ -454,7 +488,34 @@ export class InMemoryRunStore implements RunStore {
     patch: Parameters<RunStore['update']>[1],
   ): Promise<void> {
     const existing = this.runs.get(runId)
-    if (existing) this.runs.set(runId, { ...existing, ...patch })
+    if (existing) {
+      const next = { ...existing, ...patch }
+      this.runs.set(runId, next)
+      if (existing.threadId !== next.threadId) {
+        this.removeFromIndex(this.byThread, existing.threadId, runId)
+        this.addToIndex(this.byThread, next.threadId, runId)
+        if (existing.status === 'running') {
+          this.removeFromIndex(this.activeByThread, existing.threadId, runId)
+        }
+        if (next.status === 'running') {
+          this.addToIndex(this.activeByThread, next.threadId, runId)
+        }
+      } else if (existing.status !== next.status) {
+        if (next.status === 'running') {
+          this.addToIndex(this.activeByThread, next.threadId, runId)
+        } else {
+          this.removeFromIndex(this.activeByThread, next.threadId, runId)
+        }
+      }
+      if (existing.parentRunId !== next.parentRunId) {
+        if (existing.parentRunId !== undefined) {
+          this.removeFromIndex(this.byParentRun, existing.parentRunId, runId)
+        }
+        if (next.parentRunId !== undefined) {
+          this.addToIndex(this.byParentRun, next.parentRunId, runId)
+        }
+      }
+    }
     return Promise.resolve()
   }
 
@@ -463,16 +524,26 @@ export class InMemoryRunStore implements RunStore {
   }
 
   listByThread(threadId: string): Promise<Array<RunRecord>> {
-    const matching = [...this.runs.values()]
-      .filter((run) => run.threadId === threadId)
-      .sort((a, b) => a.startedAt - b.startedAt)
+    const ids = this.byThread.get(threadId)
+    if (!ids || ids.size === 0) return Promise.resolve([])
+    const matching: Array<RunRecord> = []
+    for (const id of ids) {
+      const run = this.runs.get(id)
+      if (run) matching.push(run)
+    }
+    matching.sort((a, b) => a.startedAt - b.startedAt)
     return Promise.resolve(matching)
   }
 
   listByParentRun(parentRunId: string): Promise<Array<RunRecord>> {
-    const matching = [...this.runs.values()]
-      .filter((run) => run.parentRunId === parentRunId)
-      .sort((a, b) => a.startedAt - b.startedAt)
+    const ids = this.byParentRun.get(parentRunId)
+    if (!ids || ids.size === 0) return Promise.resolve([])
+    const matching: Array<RunRecord> = []
+    for (const id of ids) {
+      const run = this.runs.get(id)
+      if (run) matching.push(run)
+    }
+    matching.sort((a, b) => a.startedAt - b.startedAt)
     return Promise.resolve(matching)
   }
 
@@ -481,19 +552,30 @@ export class InMemoryRunStore implements RunStore {
     ttlMs: number
   }): Promise<Array<RunRecord>> {
     const cutoff = opts.now - opts.ttlMs
-    const matching = [...this.runs.values()].filter(
-      (run) =>
-        run.status === 'running' &&
-        run.detachedSince !== undefined &&
-        run.detachedSince <= cutoff,
-    )
+    const matching: Array<RunRecord> = []
+    for (const ids of this.activeByThread.values()) {
+      for (const id of ids) {
+        const run = this.runs.get(id)
+        if (
+          run &&
+          run.status === 'running' &&
+          run.detachedSince !== undefined &&
+          run.detachedSince <= cutoff
+        ) {
+          matching.push(run)
+        }
+      }
+    }
     return Promise.resolve(matching)
   }
 
   findActiveRun(threadId: string): Promise<RunRecord | null> {
+    const ids = this.activeByThread.get(threadId)
+    if (!ids || ids.size === 0) return Promise.resolve(null)
     let active: RunRecord | null = null
-    for (const run of this.runs.values()) {
-      if (run.threadId !== threadId || run.status !== 'running') continue
+    for (const id of ids) {
+      const run = this.runs.get(id)
+      if (!run || run.status !== 'running') continue
       if (active === null || run.startedAt > active.startedAt) active = run
     }
     return Promise.resolve(active)

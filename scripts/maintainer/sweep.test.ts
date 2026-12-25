@@ -20,6 +20,7 @@ import type { RepoSnapshot } from './types.ts'
 function makeSnapshot(overrides: Partial<RepoSnapshot> = {}): RepoSnapshot {
   return {
     codeowners: '',
+    coreReviewers: [],
     owner: 'TanStack',
     repo: 'ai',
     takenAt: NOW.toISOString(),
@@ -378,7 +379,7 @@ describe('routing and review requests', () => {
 })
 
 it('runs collection → routing → REST mutations → scorecard with paginated GitHub data', async () => {
-  const { collectSnapshot } = await import('./collect.ts')
+  const { collectSnapshot } = await import('./collect-github.ts')
   const { createGitHubClient } = await import('./github.ts')
   const { classifyAll } = await import('./classify.ts')
   const { computeScorecard } = await import('./metrics.ts')

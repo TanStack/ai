@@ -35,3 +35,4 @@ export {
   createOpenAIClient,
   type OpenAIClientLike,
 } from './client/index'
+export { clientFor } from './utils/request-options'

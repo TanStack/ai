@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures'
 
+type JournalEntry = { headers?: Record<string, string>; body: any }
+
 /**
  * Wire-format verification for multimodal tool-result messages (#363).
  *
@@ -29,17 +31,9 @@ import { test, expect } from './fixtures'
  * always returns ok:true as long as serialization does not crash synchronously.
  * This makes ok:true a meaningful proof that the multimodal conversion succeeded.
  */
-// Serial mode: each test clears then re-populates the aimock journal.
-// Parallel workers would otherwise race on the global journal — one test's
-// beforeEach DELETE clears a sibling test's entries before they are read.
-test.describe.configure({ mode: 'serial' })
-
 test.describe('multimodal tool result — wire format', () => {
-  test.beforeEach(async ({ request, aimockPort }) => {
-    // Clear the aimock journal before each serial test so we only assert
-    // against the request triggered by this specific test.
-    await request.delete(`http://127.0.0.1:${aimockPort}/v1/_requests`)
-  })
+  // No journal reset here: parallel tests share the journal, so each test
+  // filters it by `testId`.
 
   // ──────────────────────────────────────────────────────────────────────────
   // OpenAI (Responses API — /v1/responses)
@@ -61,12 +55,11 @@ test.describe('multimodal tool result — wire format', () => {
     const journal = await request.get(
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
-    const entries = (await journal.json()) as Array<{ body: any }>
+    const entries = (await journal.json()) as Array<JournalEntry>
+    const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
     // OpenAI Responses API: aimock normalises function_call_output → role:'tool'
     // and preserves the output array as-is in the content field.
-    const toolMsg = entries[0]?.body?.messages?.find(
-      (m: any) => m.role === 'tool',
-    )
+    const toolMsg = entry?.body?.messages?.find((m: any) => m.role === 'tool')
     expect(Array.isArray(toolMsg?.content)).toBe(true)
     expect(toolMsg.content.some((p: any) => p.type === 'input_image')).toBe(
       true,
@@ -130,10 +123,7 @@ test.describe('multimodal tool result — wire format', () => {
     const journal = await request.get(
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
-    const entries = (await journal.json()) as Array<{
-      body: any
-      headers?: Record<string, string>
-    }>
+    const entries = (await journal.json()) as Array<JournalEntry>
     const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
     expect(entry?.body?.messages?.at(-1)?.role).toBe('tool')
   })
@@ -156,10 +146,9 @@ test.describe('multimodal tool result — wire format', () => {
     const journal = await request.get(
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
-    const entries = (await journal.json()) as Array<{ body: any }>
-    const toolMsg = entries[0]?.body?.messages?.find(
-      (m: any) => m.role === 'tool',
-    )
+    const entries = (await journal.json()) as Array<JournalEntry>
+    const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
+    const toolMsg = entry?.body?.messages?.find((m: any) => m.role === 'tool')
     expect(Array.isArray(toolMsg?.content)).toBe(true)
     expect(toolMsg.content).toContainEqual({ type: 'text', text: 'screenshot' })
     expect(
@@ -191,8 +180,9 @@ test.describe('multimodal tool result — wire format', () => {
       const journal = await request.get(
         `http://127.0.0.1:${aimockPort}/v1/_requests`,
       )
-      const entries = (await journal.json()) as Array<{ body: any }>
-      expect(entries[0]?.body?.messages?.slice(-2)).toMatchObject([
+      const entries = (await journal.json()) as Array<JournalEntry>
+      const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
+      expect(entry?.body?.messages?.slice(-2)).toMatchObject([
         { role: 'tool', content: 'screenshot' },
         {
           role: 'user',
@@ -225,10 +215,9 @@ test.describe('multimodal tool result — wire format', () => {
     const journal = await request.get(
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
-    const entries = (await journal.json()) as Array<{ body: any }>
-    const toolMsg = entries[0]?.body?.messages?.find(
-      (m: any) => m.role === 'tool',
-    )
+    const entries = (await journal.json()) as Array<JournalEntry>
+    const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
+    const toolMsg = entry?.body?.messages?.find((m: any) => m.role === 'tool')
     expect(Array.isArray(toolMsg?.content)).toBe(true)
     expect(toolMsg.content.some((p: any) => p.type === 'input_image')).toBe(
       true,

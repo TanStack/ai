@@ -51,7 +51,6 @@ import {
   ANTHROPIC_MODEL_INPUT_MODALITIES,
   ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS,
   ANTHROPIC_MODEL_REASONING,
-  ANTHROPIC_MODELS_REJECTING_SAMPLING,
   ANTHROPIC_NO_FORCED_TOOL_MODELS,
   getAnthropicDefaultMaxTokens,
 } from '../model-meta'
@@ -1032,6 +1031,14 @@ export class AnthropicTextAdapter<
           'anthropic.structuredOutput: the response was cut off because the maximum token limit was reached (stop_reason=max_tokens); raise modelOptions.max_tokens',
         )
       }
+      if (response.stop_reason === 'model_context_window_exceeded') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the response was cut off because the model reached the end of its context window (stop_reason=model_context_window_exceeded)',
+          ),
+          { code: CONTEXT_OVERFLOW_CODE },
+        )
+      }
 
       // Extract the tool use content from the response
       let parsed: unknown = null
@@ -1072,7 +1079,7 @@ export class AnthropicTextAdapter<
         model: response.model,
       }
     } catch (error: unknown) {
-      const err = error as Error
+      const err = error as Error & { code?: string }
       logger.errors('anthropic.structuredOutput fatal', {
         error,
         source: 'anthropic.structuredOutput',
@@ -1081,6 +1088,7 @@ export class AnthropicTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        err.code && { code: err.code },
         usage && { usage },
       )
     }
@@ -1272,10 +1280,8 @@ export class AnthropicTextAdapter<
 
     const validProviderOptions: Partial<InternalTextProviderOptions> = {}
     if (modelOptions) {
+      // API version 2026-10-21 returns 400 if any sampling field is sent.
       const samplingKeys = ['top_k', 'temperature', 'top_p'] as const
-      const modelAllowsSampling = !ANTHROPIC_MODELS_REJECTING_SAMPLING.has(
-        this.model,
-      )
       const validKeys: Array<keyof AnthropicTextProviderOptions> = [
         'cache_control',
         'container',
@@ -1285,7 +1291,6 @@ export class AnthropicTextAdapter<
         'service_tier',
         'stop_sequences',
         'tool_choice',
-        ...(modelAllowsSampling ? samplingKeys : []),
       ]
       // `max_tokens` is a legitimate public modelOptions field, but it is read
       // via a dedicated path (defaultMaxTokens below) rather than copied into
@@ -1295,8 +1300,7 @@ export class AnthropicTextAdapter<
       const droppedKeyExemptSet = new Set<string>([
         ...validKeys,
         'max_tokens',
-        // Dropped on purpose on these models, not unknown: no error log.
-        ...(modelAllowsSampling ? [] : samplingKeys),
+        ...samplingKeys,
       ])
       const droppedKeys = Object.keys(modelOptions).filter(
         (key) => !droppedKeyExemptSet.has(key),
@@ -1430,8 +1434,8 @@ export class AnthropicTextAdapter<
       }
     }
 
-    // `temperature`/`top_p` arrive via `...validProviderOptions` (sourced from
-    // `modelOptions`). `InternalTextProviderOptions` declares `system` and
+    // Sampling fields are not copied into `validProviderOptions`.
+    // `InternalTextProviderOptions` declares `system` and
     // `tools` as `T?: ...` (no `| undefined`), so spread them conditionally
     // rather than passing explicit `undefined` under exactOptionalPropertyTypes.
     const requestParams: InternalTextProviderOptions = {

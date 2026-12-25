@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
+  CONTEXT_OVERFLOW_CODE,
   chat,
   StreamProcessor,
   type Tool,
@@ -784,14 +785,14 @@ describe('Anthropic adapter option mapping', () => {
     expect(payload).toMatchObject({
       model: 'claude-sonnet-4-5',
       max_tokens: 3000,
-      temperature: 0.4,
       container: providerOptions.container,
       mcp_servers: providerOptions.mcp_servers,
       service_tier: providerOptions.service_tier,
       stop_sequences: providerOptions.stop_sequences,
       thinking: { type: 'enabled', budget_tokens: 1500 },
-      top_k: providerOptions.top_k,
     })
+    expect(payload).not.toHaveProperty('temperature')
+    expect(payload).not.toHaveProperty('top_k')
     expect(payload.stream).toBe(true)
 
     expect(payload.messages).toEqual([
@@ -829,7 +830,7 @@ describe('Anthropic adapter option mapping', () => {
     })
   })
 
-  it('sources temperature and max_tokens from modelOptions', async () => {
+  it('keeps max_tokens and omits temperature from modelOptions', async () => {
     mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
 
     const adapter = createAdapter('claude-sonnet-4-5')
@@ -847,7 +848,7 @@ describe('Anthropic adapter option mapping', () => {
     }
 
     const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
-    expect(payload.temperature).toBe(0.4)
+    expect(payload).not.toHaveProperty('temperature')
     expect(payload.max_tokens).toBe(2048)
   })
 
@@ -992,7 +993,7 @@ describe('Anthropic adapter option mapping', () => {
     expect(payload.max_tokens).toBe(2048)
   })
 
-  it('sources top_p from modelOptions', async () => {
+  it('omits top_p from modelOptions', async () => {
     // top_p is mutually exclusive with temperature, so exercise it alone.
     mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
 
@@ -1010,7 +1011,7 @@ describe('Anthropic adapter option mapping', () => {
     }
 
     const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
-    expect(payload.top_p).toBe(0.7)
+    expect(payload).not.toHaveProperty('top_p')
   })
 
   it("defaults max_tokens to the model's max_output_tokens when not provided via modelOptions (#849)", async () => {
@@ -1197,6 +1198,49 @@ describe('Anthropic adapter option mapping', () => {
         },
       }),
     ).rejects.toThrow(/maximum token limit was reached/)
+  })
+
+  it('reports model_context_window_exceeded as context_overflow in structuredOutput', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce({
+      id: 'msg_structured_overflow',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-sonnet-4-5',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'toolu_structured_output',
+          name: 'structured_output',
+          input: {},
+        },
+      ],
+      stop_reason: 'model_context_window_exceeded',
+      usage: { input_tokens: 1000, output_tokens: 50 },
+    })
+
+    await expect(
+      createAdapter('claude-sonnet-4-5').structuredOutput({
+        chatOptions: {
+          threadId: 'thread-1',
+          model: 'claude-sonnet-4-5',
+          messages: [{ role: 'user', content: 'recommend a guitar as json' }],
+          logger: resolveDebugOption(false),
+        },
+        outputSchema: {
+          type: 'object',
+          properties: { recommendation: { type: 'string' } },
+          required: ['recommendation'],
+        },
+      }),
+    ).rejects.toMatchObject({
+      code: CONTEXT_OVERFLOW_CODE,
+      message: expect.stringMatching(/model_context_window_exceeded/),
+      usage: {
+        promptTokens: 1000,
+        completionTokens: 50,
+        totalTokens: 1050,
+      },
+    })
   })
 
   it('sends no thinking with the forced structuredOutput tool', async () => {
