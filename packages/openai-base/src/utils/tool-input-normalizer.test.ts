@@ -459,28 +459,36 @@ describe('discriminated unions', () => {
   it.each([
     ['required', { required: ['x'] }],
     ['type', { type: ['object', 'null'], additionalProperties: false }],
-  ])('keeps a nullable object next to its own %s non-strict', (_, siblings) => {
-    const record = {
-      type: 'object',
-      additionalProperties: { type: 'string' },
-    }
-    const point = { type: 'object', properties: { x: { type: 'string' } } }
-    for (const container of [record, point]) {
-      const tool: Tool = {
-        name: 'draw',
-        description: 'Draw',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            value: { ...siblings, anyOf: [container, { type: 'null' }] },
-          },
-        },
+  ])(
+    'keeps a nullable object or tagged union with its own %s non-strict',
+    (_, siblings) => {
+      const record = {
+        type: 'object',
+        additionalProperties: { type: 'string' },
       }
-      expect(convertFunctionToolToResponsesFormat(tool).strict).toBe(false)
-      const input = { value: { x: null } }
-      expect(createToolInputNormalizer([tool])('draw', input)).toEqual(input)
-    }
-  })
+      const point = { type: 'object', properties: { x: { type: 'string' } } }
+      const tagged = ['a', 'b'].map((kind) => ({
+        type: 'object',
+        properties: { kind: { const: kind }, x: { type: 'string' } },
+        required: ['kind'],
+      }))
+      for (const containers of [[record], [point], tagged]) {
+        const tool: Tool = {
+          name: 'draw',
+          description: 'Draw',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              value: { ...siblings, anyOf: [...containers, { type: 'null' }] },
+            },
+          },
+        }
+        expect(convertFunctionToolToResponsesFormat(tool).strict).toBe(false)
+        const input = { value: { kind: 'a', x: null } }
+        expect(createToolInputNormalizer([tool])('draw', input)).toEqual(input)
+      }
+    },
+  )
 
   it('keeps a oneOf without a discriminator non-strict', () => {
     const oneOfTool: Tool = {

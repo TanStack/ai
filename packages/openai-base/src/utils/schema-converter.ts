@@ -1032,9 +1032,11 @@ function coerceStrictSchema(
     result.anyOf = variants.map((variant) => variant.schema)
     // Only an object or an array can hold a rewrite. When one variant takes
     // them, as in `T | null`, its maps fit every value they can apply to.
-    const containers = original.filter((variant) => !isScalarSchema(variant))
-    const hasOneContainer =
-      containers.length === 1 && !hasContainerKeyword(result)
+    const isPlainUnion = !hasContainerKeyword(result)
+    const containers = isPlainUnion
+      ? original.filter((variant) => !isScalarSchema(variant))
+      : original
+    const hasOneContainer = isPlainUnion && containers.length === 1
     if (hasOneContainer) {
       const container = variants[original.indexOf(containers[0])]
       Object.assign(nullWideningMap, container?.nullWideningMap)
