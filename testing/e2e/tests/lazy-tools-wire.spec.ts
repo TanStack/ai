@@ -151,7 +151,8 @@ test.describe('lazy tools — discovery catalog wire format', () => {
     expect(description).not.toContain('search_inventory')
     expect(description).not.toContain('check_stock')
 
-    // After the query, the next request offers the tool it found.
+    // After the query, the next request offers the tool it found, although 11
+    // other tools share more words with the query.
     const journalRes = await request.get(
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )

@@ -149,7 +149,7 @@ const { tools, systemPrompt } = createCodeMode({
 
 - The "Discoverable APIs" section of the prompt and the description of `discover_tools` tell the model to search. They list no tools.
 - The model calls `discover_tools` with a `query`, for example `{ query: "weather archive for a date range" }`.
-- The result has the type stubs of at most 10 matching tools. A tool scores one point for each query word in its name or description. Common words such as "a", "to", and "tool" do not score.
+- The result has the type stubs of at most 10 matching tools. A query word scores more when few tools have it, and when it is in the tool name. Most singular and plural words match, such as "query" and "queries". Common words such as "a", "to", and "tool" do not score.
 - The model can still pass `toolNames` when it knows a name.
 
 ## Lazy tools with no Code Mode
