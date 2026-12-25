@@ -4,6 +4,7 @@ import { createAnthropicChat, createAnthropicChatWithClient } from '../src'
 import { AnthropicTextAdapter } from '../src/adapters/text'
 import { ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS } from '../src/model-meta'
 import { applyAnthropicPromptCache } from '../src/prompt-cache'
+import type { InternalTextProviderOptions } from '../src/text/text-provider-options'
 import { webSearchTool } from '../src/tools'
 import { convertToolsToProviderFormat } from '../src/tools/tool-converter'
 import type {
@@ -510,6 +511,46 @@ describe('Anthropic mid-conversation request', () => {
     expect(body.tools).toEqual([
       ...convertToolsToProviderFormat([lookup]),
       { ...lastTool, cache_control: SHORT },
+    ])
+  })
+
+  it.each([
+    [
+      'a deferred tool after it',
+      [
+        PLACEHOLDER,
+        {
+          ...convertToolsToProviderFormat([fetchPage])[0]!,
+          defer_loading: true,
+        },
+      ],
+    ],
+    ['nothing else', [PLACEHOLDER]],
+  ])('adds no tool marker with the placeholder first and %s', (_, tools) => {
+    const system = ['One.', 'Two.', 'Three.'].map((text) => ({
+      type: 'text' as const,
+      text,
+    }))
+    const body = applyAnthropicPromptCache(
+      {
+        model: 'claude-opus-5-5',
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: 'hi' }],
+        system,
+        tools: tools as InternalTextProviderOptions['tools'],
+      },
+      { retention: 'short' },
+    )
+
+    expect(body.tools).toEqual(tools)
+    expect(body.system).toEqual(
+      system.map((block) => ({ ...block, cache_control: SHORT })),
+    )
+    expect(body.messages).toEqual([
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'hi', cache_control: SHORT }],
+      },
     ])
   })
 })

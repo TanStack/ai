@@ -120,7 +120,8 @@ function markLastUserMessage(
  * block, a tool, or the top-level `cache_control`). Otherwise it marks, with
  * at most 4 markers:
  * 1. the last tool. In mid-conversation tool mode (the tools hold the
- *    placeholder), the last start tool, right before the placeholder,
+ *    placeholder), the last start tool, right before the placeholder, or
+ *    no tool when the placeholder is first,
  * 2. the last block of the last message, when it is a user message or a
  *    mid-conversation `system` message and the block type is in
  *    {@link ANTHROPIC_CACHEABLE_BLOCK_TYPES},
@@ -158,14 +159,16 @@ export function applyAnthropicPromptCache(
         'name' in tool &&
         tool.name === ANTHROPIC_DEFERRED_TOOL_PLACEHOLDER_NAME,
     ) ?? -1
-  const tools = request.tools?.map((tool, index, all) =>
-    index === (placeholder > 0 ? placeholder - 1 : all.length - 1)
-      ? withCacheControl(tool, cacheControl)
-      : tool,
+  // -1: no tool takes a marker (no tools, or no start tool before the
+  // placeholder).
+  const markedTool =
+    placeholder === -1 ? (request.tools?.length ?? 0) - 1 : placeholder - 1
+  const tools = request.tools?.map((tool, index) =>
+    index === markedTool ? withCacheControl(tool, cacheControl) : tool,
   )
   const messages = markLastUserMessage(request.messages, cacheControl)
 
-  const usedMarkers = (tools?.length ? 1 : 0) + (messages ? 1 : 0)
+  const usedMarkers = (markedTool >= 0 ? 1 : 0) + (messages ? 1 : 0)
   const systemBlocks: Array<TextBlockParam> =
     typeof request.system !== 'string'
       ? (request.system ?? [])
