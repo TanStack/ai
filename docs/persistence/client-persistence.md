@@ -284,7 +284,7 @@ If a network error prevents delivery of a client tool result, call `retryInterru
 
 After a page reload, the client can run a pending tool again. Client tool executions stay hidden from `interrupts`.
 
-With `persistence: true`, two tabs or devices can restore the same pending call. If both register the `.client()` function and neither has a saved result, each can run the tool and submit a result. The server can reject one submission with a `conflict` error. The rejected client then loads the outcome from the server and can send again. It does not run the tool a second time. This does not undo changes the tool made in either tab.
+With `persistence: true`, two tabs or devices can restore the same pending call. If both register the `.client()` function and neither has a saved result, each can run the tool and submit a result. The server can reject one submission with a `conflict` error. The rejected client waits until the other client's run ends. Then it loads the outcome from the server, clears its error, and can send again. It does not run the tool a second time. This does not undo changes the tool made in either tab.
 
 If the tool writes to a shared database, use `ctx.threadId` and `ctx.toolCallId` together as an idempotency key. For example, a unique constraint on that pair lets the database accept only one comment per tool call.
 

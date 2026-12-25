@@ -985,7 +985,10 @@ export class ChatClient<
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
   private disposed = false
-  /** The error a failed mount hydration set, cleared by the next successful one. */
+  /**
+   * The error a failed mount hydration or a resume conflict set, cleared by the
+   * next successful hydration.
+   */
   private hydrationError: Error | undefined
   /** Whether a view is currently watching. See `attach` / `detach`. */
   private tailing = false
@@ -1739,7 +1742,8 @@ export class ChatClient<
       let result: ChatHydrationResult
       const generation = this.historyGeneration
       this.hydrationInFlight = generation
-      this.syncIsHydrating()
+      // After a conflict the transcript is on screen already, so it is not loading.
+      if (!conflict) this.syncIsHydrating()
       // A send, a clear, or a newer load clears or replaces `hydrationInFlight`
       // (see `supersedeHydration`). Then this result is stale.
       const isCurrent = () =>
@@ -1774,18 +1778,20 @@ export class ChatClient<
       if (this.disposed || !this.tailing) return
       // A send may have started while the fetch was in flight — don't stomp it.
       if (this.abortController) return
-      // Another client's answer is still in flight. Applying this result would
-      // run the client tool again, so keep the current state and ask later.
-      if (
-        conflict &&
-        result.interrupts?.runId === conflict.interruptedRunId &&
-        result.interrupts.pending.length > 0
-      ) {
+      // Another client's answer is still in flight. A pending batch applied now
+      // would run the client tool again, and a transcript applied now would miss
+      // the answer, so keep the current state and ask later.
+      if (conflict) {
         const otherRunActive =
           result.activeRun !== null &&
           result.activeRun.runId !== conflict.interruptedRunId
-        this.retryConflictHydration(conflict, otherRunActive)
-        return
+        const stillPending =
+          result.interrupts?.runId === conflict.interruptedRunId &&
+          result.interrupts.pending.length > 0
+        if (otherRunActive || stillPending) {
+          this.retryConflictHydration(conflict, otherRunActive)
+          return
+        }
       }
       // A retry after a failed load succeeded: drop that failure, but not an
       // error something else set since.
@@ -2454,8 +2460,12 @@ export class ChatClient<
         if (
           !this.cachesMessages &&
           this.tailing &&
-          failure.errors.some((error) => error.code === 'conflict')
+          failure.errors.some(
+            (error) => error.code === 'conflict' && error.retryable,
+          )
         ) {
+          // The hydration that settles the conflict also drops its error.
+          this.hydrationError = this.error
           this.hydrateFromServer({
             interruptedRunId: submission.interruptedRunId,
             attempt: 0,

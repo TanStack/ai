@@ -52,7 +52,7 @@ const answered: ChatHydrationResult = {
 }
 
 /** A client whose resume loses to another client on the same thread. */
-function losingClient() {
+function losingClient(retryable = true) {
   const server = { state: waiting, hydrates: 0, sends: 0 }
   const execute = vi.fn(async () => ({ accountId: 'account-1' }))
   const connection: ResumableConnectConnectionAdapter = {
@@ -91,7 +91,7 @@ function losingClient() {
                 code: 'conflict',
                 message: 'A resume is already in flight.',
                 source: 'server',
-                retryable: true,
+                retryable,
               },
             ],
           },
@@ -104,8 +104,10 @@ function losingClient() {
       return Promise.resolve(server.state)
     },
   }
+  const onHydratingChange = vi.fn()
   const client = new ChatClient({
     threadId: 't1',
+    onHydratingChange,
     connection,
     persistence: true,
     tools: [
@@ -116,7 +118,7 @@ function losingClient() {
       }).client(execute),
     ],
   })
-  return { client, execute, server }
+  return { client, execute, onHydratingChange, server }
 }
 
 describe('resume conflict with another client', () => {
@@ -128,8 +130,11 @@ describe('resume conflict with another client', () => {
   })
 
   it('takes the outcome of the winning client and can send again', async () => {
-    const { client, execute, server } = losingClient()
+    const { client, execute, onHydratingChange, server } = losingClient()
     client.attach()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(client.getError()?.message).toContain('already in flight')
+    onHydratingChange.mockClear()
     // The winner is still in flight, so the server reports the same batch.
     await vi.advanceTimersByTimeAsync(600)
     expect(server.hydrates).toBeGreaterThan(1)
@@ -137,31 +142,52 @@ describe('resume conflict with another client', () => {
       'pending interrupts',
     )
 
+    // The server settles the batch before the winning run generates its answer.
+    server.state = {
+      ...answered,
+      messages: [question],
+      activeRun: { runId: 'run-winner' },
+    }
+    await vi.advanceTimersByTimeAsync(30_000)
+
     server.state = answered
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(8000)
     expect(client.getMessages().map((message) => message.id)).toEqual([
       'u1',
       'a1',
     ])
+    expect(client.getError()).toBeUndefined()
+    expect(client.getStatus()).toBe('ready')
+    expect(onHydratingChange).not.toHaveBeenCalled()
     await client.sendMessage('Continue')
     expect(server.sends).toBe(1)
     expect(execute).toHaveBeenCalledTimes(1)
     client.dispose()
   })
 
-  it('clears the interrupt while the winning run still streams', async () => {
+  it('clears the interrupt on a re-attach while the winning run streams', async () => {
     const { client, execute, server } = losingClient()
     client.attach()
     await vi.advanceTimersByTimeAsync(10)
+    client.detach()
     server.state = {
       ...answered,
       messages: [question],
       activeRun: { runId: 'run-winner' },
     }
-    await vi.advanceTimersByTimeAsync(2000)
+    client.attach()
+    await vi.advanceTimersByTimeAsync(10)
     await client.sendMessage('Continue')
     expect(server.sends).toBe(1)
     expect(execute).toHaveBeenCalledTimes(1)
+    client.dispose()
+  })
+
+  it('does not ask again for a conflict that no other client caused', async () => {
+    const { client, server } = losingClient(false)
+    client.attach()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(server.hydrates).toBe(1)
     client.dispose()
   })
 
