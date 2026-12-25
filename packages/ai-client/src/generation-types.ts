@@ -803,6 +803,23 @@ export interface VideoGenerateInput {
   modelOptions?: Record<string, any>
 }
 
+/**
+ * Input for 3D model generation.
+ *
+ * @experimental 3D model generation is experimental. The shape can change in
+ * a minor release.
+ */
+export interface Model3dGenerateInput {
+  /**
+   * Description of the desired 3D model: plain text, or an ordered array of
+   * content parts (text + image + model3d) for image-to-3D and 3D-to-3D
+   * generation.
+   */
+  prompt: MediaPrompt
+  /** Model-specific options */
+  modelOptions?: Record<string, any>
+}
+
 function createGenerationEventSnapshot(
   chunk: StreamChunk,
 ): GenerationEventSnapshot {
@@ -1055,4 +1072,35 @@ function numberField(value: object, key: string): number | undefined {
 
 function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null
+}
+
+/** @internal */
+export function areGenerationResumeStatesEqual(
+  prev: GenerationResumeState | null | undefined,
+  next: GenerationResumeState | null,
+): boolean {
+  if (prev === next) return true
+  if (!prev || !next) return false
+  if (prev.threadId !== next.threadId || prev.runId !== next.runId) {
+    return false
+  }
+  const prevArts = prev.pendingArtifacts
+  const nextArts = next.pendingArtifacts
+  if (prevArts === nextArts) return true
+  if (!prevArts || !nextArts || prevArts.length !== nextArts.length) {
+    return false
+  }
+  for (let i = 0; i < prevArts.length; i++) {
+    const a = prevArts[i]
+    const b = nextArts[i]
+    if (a === b) continue
+    if (!a || !b) return false
+    for (const key in a) {
+      if (!Object.is(Reflect.get(a, key), Reflect.get(b, key))) return false
+    }
+    for (const key in b) {
+      if (!(key in a) && Reflect.get(b, key) !== undefined) return false
+    }
+  }
+  return true
 }

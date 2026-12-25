@@ -1,0 +1,66 @@
+{
+  "name": "@tanstack/ai-isolate-process",
+  "version": "0.1.0",
+  "description": "Child-process driver for TanStack AI Code Mode: every execution runs in its own single-use Node process, optionally under its own Linux uid.",
+  "author": "",
+  "license": "MIT",
+  "homepage": "https://tanstack.com/ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TanStack/ai.git",
+    "directory": "packages/ai-isolate-process"
+  },
+  "bugs": {
+    "url": "https://github.com/TanStack/ai/issues"
+  },
+  "type": "module",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js"
+    }
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.14"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "clean": "premove ./build ./dist",
+    "lint:fix": "oxlint src --type-aware --fix",
+    "test:build": "publint --strict",
+    "test:oxlint": "oxlint src --type-aware",
+    "test:coverage": "vitest run --passWithNoTests --coverage --coverage.include='src/**' --coverage.reporter=text-summary --coverage.reporter=json-summary",
+    "test:lib": "vitest --passWithNoTests",
+    "test:lib:dev": "pnpm test:lib --watch",
+    "test:linux": "vitest --run tests/linux.live.test.ts",
+    "test:types": "tsc"
+  },
+  "keywords": [
+    "ai",
+    "ai-sdk",
+    "typescript",
+    "tanstack",
+    "code-mode",
+    "isolate",
+    "sandbox",
+    "child-process",
+    "code-execution"
+  ],
+  "dependencies": {
+    "@tanstack/ai-isolate": "workspace:^",
+    "@tanstack/ai-isolate-quickjs": "workspace:^"
+  },
+  "devDependencies": {
+    "@tanstack/ai": "workspace:*",
+    "@tanstack/ai-code-mode": "workspace:*",
+    "@vitest/coverage-v8": "4.1.12",
+    "zod": "^4.2.0"
+  }
+}

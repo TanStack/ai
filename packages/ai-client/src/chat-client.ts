@@ -11,7 +11,9 @@ import {
   mergeMetadata,
   normalizeApprovalSchema,
   normalizeToUIMessage,
+  readInterruptBinding,
   restoreInboundChunk,
+  sandboxApprovalActivity,
   subagentInputOf,
   tanstackMetadata,
   validateWithStandardSchema,
@@ -22,13 +24,16 @@ import {
   ByokMissingError,
   ByokUnresolvedProviderError,
 } from '@tanstack/ai/byok'
-import { byokFallbackProviderId } from './byok/client'
 import {
+  byokFallbackProviderId,
   prepareResolvedByokHeaders,
   resolveByokProviderId,
 } from './byok/resolve'
+import { rejectClientResultMetadata } from './client-tool-utils'
+import { scheduleStreamingSnapshot } from './devtools-internal'
 import { createNoOpChatDevtoolsBridge } from './devtools-noop'
 import {
+  anySignal,
   fetcherToConnectionAdapter,
   getChunkRunId,
   normalizeConnectionAdapter,
@@ -38,6 +43,7 @@ import { ClearedStreamTracker } from './cleared-stream-tracker'
 import { normalizeMessagesDates } from './message-date-normalizer'
 import { InterruptManager } from './interrupt-manager'
 import type {
+  AnyActivityTypeDefinition,
   AnyClientTool,
   ContentPart,
   Interrupt,
@@ -45,11 +51,13 @@ import type {
   InterruptSubmissionError,
   ModelMessage,
   RunAgentResumeItem,
+  SchemaInput,
   StreamChunk,
 } from '@tanstack/ai/client'
 import type { ByokClient } from './byok'
 import type {
   ChatHydrateOptions,
+  ChatRunConfig,
   ChatHydrationResult,
   ConnectionAdapter,
   SubscribeConnectionAdapter,
@@ -92,6 +100,7 @@ import type {
   SendMessageOptions,
   SubagentHandle,
   ToolCallPart,
+  ToolResultPart,
   UIMessage,
   WhenBusy,
 } from './types'
@@ -106,6 +115,19 @@ interface InternalQueuedMessage extends QueuedMessage {
 }
 
 const STREAM_PROCESSING_BUDGET_MS = 8
+
+function subagentCardFields(subagent: SubagentHandle) {
+  const { input: _old, ...card } = subagent
+  const input = subagentInputOf(card.metadata)
+  return input === undefined ? card : { ...card, input }
+}
+
+function messageHasSubagentPart(message: UIMessage): boolean {
+  for (let i = 0; i < message.parts.length; i++) {
+    if (message.parts[i]?.type === 'subagent') return true
+  }
+  return false
+}
 
 type SchedulerWithYield = {
   yield?: () => Promise<void>
@@ -161,6 +183,7 @@ type ChatClientUpdateOptionsWithoutContext<
   byokProvider?: () => string | undefined
   tools?: TTools
   interrupts?: TInterrupts
+  genUi?: ChatClientOptions['genUi']
   queue?: QueueOption
   onResponse?: (response?: Response) => void | Promise<void>
   onChunk?: (chunk: StreamChunk) => void
@@ -450,6 +473,256 @@ function rebuildsAssistantMessage(chunk: StreamChunk): boolean {
   return REJOIN_REBUILD_TRIGGERS.has(chunk.type)
 }
 
+function messageRunIdOf(message: UIMessage): string | undefined {
+  const tanstack = message.metadata?.tanstack
+  if (!tanstack || typeof tanstack !== 'object') return undefined
+  const run = (tanstack as { run?: { id?: unknown }; runId?: unknown }).run
+  if (run && typeof run === 'object' && typeof run.id === 'string' && run.id) {
+    return run.id
+  }
+  const direct = (tanstack as { runId?: unknown }).runId
+  return typeof direct === 'string' && direct ? direct : undefined
+}
+
+/**
+ * True when a trailing hydrated assistant message belongs to a settled earlier
+ * turn (for example an interrupted turn with tool calls) and must NOT be
+ * deleted when joining a continuation run.
+ */
+function shouldPreserveTrailingAssistant(
+  last: UIMessage,
+  joinedRunId: string,
+  chunk: StreamChunk,
+): boolean {
+  const lastRunId = messageRunIdOf(last)
+  if (lastRunId !== undefined && lastRunId !== joinedRunId) {
+    return true
+  }
+  let hasToolOrSubagent = false
+  for (const part of last.parts) {
+    if (part.type === 'tool-call') {
+      hasToolOrSubagent = true
+      if (
+        part.state === 'approval-requested' ||
+        part.state === 'approval-responded'
+      ) {
+        return true
+      }
+    } else if (part.type === 'tool-result' || part.type === 'subagent') {
+      hasToolOrSubagent = true
+    }
+  }
+  if (!hasToolOrSubagent) return false
+  // A reasoning chunk's messageId names the thinking step, not the assistant
+  // message, so it cannot show that the replay builds a different message.
+  if (
+    !chunk.type.startsWith('REASONING_') &&
+    'messageId' in chunk &&
+    typeof chunk.messageId === 'string' &&
+    chunk.messageId !== '' &&
+    chunk.messageId !== last.id
+  ) {
+    return true
+  }
+  if (
+    chunk.type === 'TOOL_CALL_START' &&
+    !last.parts.some(
+      (part) => part.type === 'tool-call' && part.id === chunk.toolCallId,
+    )
+  ) {
+    return true
+  }
+  return false
+}
+
+function findToolCallAndResult(
+  messages: ReadonlyArray<UIMessage>,
+  toolCallId: string,
+): { toolCall?: ToolCallPart; toolResult?: ToolResultPart } {
+  let toolCall: ToolCallPart | undefined
+  let toolResult: ToolResultPart | undefined
+  const visit = (list: ReadonlyArray<UIMessage>) => {
+    for (const message of list) {
+      for (const part of message.parts) {
+        if (part.type === 'tool-call' && part.id === toolCallId) {
+          toolCall = part
+        } else if (
+          part.type === 'tool-result' &&
+          part.toolCallId === toolCallId
+        ) {
+          toolResult = part
+        } else if (part.type === 'subagent') {
+          visit(part.subagent.messages)
+        }
+      }
+    }
+  }
+  visit(messages)
+  return { toolCall, toolResult }
+}
+
+type ApprovalPartSnapshot = {
+  toolCallId: string
+  state: ToolCallPart['state']
+  approval: ToolCallPart['approval']
+}
+
+function collectApprovalSnapshots(
+  messages: ReadonlyArray<UIMessage>,
+  approvalIds: ReadonlySet<string>,
+): Array<ApprovalPartSnapshot> {
+  const snapshots: Array<ApprovalPartSnapshot> = []
+  const visit = (list: ReadonlyArray<UIMessage>) => {
+    for (const message of list) {
+      for (const part of message.parts) {
+        if (part.type === 'tool-call') {
+          const matchesApproval =
+            (part.approval?.id !== undefined &&
+              approvalIds.has(part.approval.id)) ||
+            approvalIds.has(`approval_${part.id}`)
+          if (matchesApproval) {
+            snapshots.push({
+              toolCallId: part.id,
+              state: part.state,
+              approval: part.approval ? { ...part.approval } : undefined,
+            })
+          }
+        } else if (part.type === 'subagent') {
+          visit(part.subagent.messages)
+        }
+      }
+    }
+  }
+  visit(messages)
+  return snapshots
+}
+
+// Take client-tool answers off the tree: the tool-call part goes back to
+// `input-complete` with no output, and its tool-result part goes away.
+function removeToolAnswers(
+  messages: Array<UIMessage>,
+  toolCallIds: ReadonlySet<string>,
+): Array<UIMessage> {
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.flatMap((part): Array<MessagePart> => {
+      if (part.type === 'tool-result' && toolCallIds.has(part.toolCallId)) {
+        return []
+      }
+      if (part.type === 'tool-call' && toolCallIds.has(part.id)) {
+        const { output: _output, ...rest } = part
+        return [{ ...rest, state: 'input-complete' }]
+      }
+      if (part.type === 'subagent') {
+        const children = removeToolAnswers(part.subagent.messages, toolCallIds)
+        return [{ ...part, subagent: { ...part.subagent, messages: children } }]
+      }
+      return [part]
+    }),
+  }))
+}
+
+function revertApprovalParts(
+  messages: Array<UIMessage>,
+  snapshots: ReadonlyArray<ApprovalPartSnapshot>,
+): Array<UIMessage> {
+  if (snapshots.length === 0) return messages
+  const byToolCallId = new Map(snapshots.map((item) => [item.toolCallId, item]))
+  const mapMessages = (list: Array<UIMessage>): Array<UIMessage> =>
+    list.map((message) => {
+      let changed = false
+      const parts = message.parts.map((part) => {
+        if (part.type === 'tool-call') {
+          const snap = byToolCallId.get(part.id)
+          if (!snap) return part
+          changed = true
+          const next: ToolCallPart = { ...part, state: snap.state }
+          if (snap.approval !== undefined) {
+            next.approval = { ...snap.approval }
+          } else {
+            delete next.approval
+          }
+          return next
+        }
+        if (part.type === 'subagent') {
+          const nextChildren = mapMessages(part.subagent.messages)
+          if (nextChildren !== part.subagent.messages) {
+            changed = true
+            return {
+              ...part,
+              subagent: { ...part.subagent, messages: nextChildren },
+            }
+          }
+        }
+        return part
+      })
+      return changed ? { ...message, parts } : message
+    })
+  return mapMessages(messages)
+}
+
+function syncApprovalToolCallParts(
+  messages: Array<UIMessage>,
+  descriptors: ReadonlyArray<Interrupt>,
+): { messages: Array<UIMessage>; changed: boolean } {
+  const approvalsByToolCallId = new Map<string, string>()
+  for (const descriptor of descriptors) {
+    const binding = readInterruptBinding(descriptor)
+    if (binding?.kind === 'tool-approval') {
+      approvalsByToolCallId.set(binding.toolCallId, descriptor.id)
+    }
+  }
+  if (approvalsByToolCallId.size === 0) {
+    return { messages, changed: false }
+  }
+  let anyChanged = false
+  const mapMessages = (list: Array<UIMessage>): Array<UIMessage> =>
+    list.map((message) => {
+      let msgChanged = false
+      const parts = message.parts.map((part) => {
+        if (part.type === 'tool-call') {
+          const approvalId = approvalsByToolCallId.get(part.id)
+          if (!approvalId) return part
+          if (
+            part.state === 'approval-requested' &&
+            part.approval?.id === approvalId &&
+            part.approval.needsApproval === true &&
+            part.approval.approved === undefined
+          ) {
+            return part
+          }
+          if (part.state === 'complete' || part.state === 'error') {
+            return part
+          }
+          msgChanged = true
+          anyChanged = true
+          return {
+            ...part,
+            state: 'approval-requested' as const,
+            approval: {
+              id: approvalId,
+              needsApproval: true,
+            },
+          }
+        }
+        if (part.type === 'subagent') {
+          const nextChildren = mapMessages(part.subagent.messages)
+          if (nextChildren !== part.subagent.messages) {
+            msgChanged = true
+            return {
+              ...part,
+              subagent: { ...part.subagent, messages: nextChildren },
+            }
+          }
+        }
+        return part
+      })
+      return msgChanged ? { ...message, parts } : message
+    })
+  const nextMessages = mapMessages(messages)
+  return { messages: anyChanged ? nextMessages : messages, changed: anyChanged }
+}
+
 type SubagentCard = Extract<UIMessage['parts'][number], { type: 'subagent' }>
 
 /**
@@ -526,12 +799,15 @@ export class ChatClient<
   TContext = unknown,
   TInterrupts extends ReadonlyArray<InterruptDefinition<any, any, any, any>> =
     any,
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> | undefined =
+    readonly [],
 > {
   private readonly processor: StreamProcessor
   private readonly subagentHandles = new Map<string, SubagentHandle>()
   private readonly stoppedSubagentIds = new Set<string>()
   private connection: SubscribeConnectionAdapter
   private readonly threadId: string
+  private readonly outputSchema: SchemaInput | undefined
   // Durable chat persistence (optional): messages + resume snapshot as one
   // combined record, so a full page reload restores the transcript, rehydrates
   // pending interrupts, and rejoins an in-flight run. Clear-during-stream
@@ -539,25 +815,27 @@ export class ChatClient<
   // without a storage adapter.
   private readonly persistor?: ChatPersistor
   private readonly clearedStreamTracker = new ClearedStreamTracker()
-  private readonly snapshotAtom: Atom<ChatClientSnapshot<TTools, TInterrupts>> =
-    createAtom<ChatClientSnapshot<TTools, TInterrupts>>({
-      messages: [],
-      status: 'ready',
-      isLoading: false,
-      error: undefined,
-      isSubscribed: false,
-      connectionStatus: 'disconnected',
-      sessionGenerating: false,
-      queue: [],
-      runId: null,
-      hasOlderMessages: false,
-      isHydrating: false,
-      interruptState: {
-        interrupts: Object.freeze([]),
-        interruptErrors: Object.freeze([]),
-        resuming: false,
-      } as ChatInterruptState<TTools, TInterrupts>,
-    })
+  private readonly snapshotAtom: Atom<
+    ChatClientSnapshot<TTools, TInterrupts, TActivities>
+  > = createAtom<ChatClientSnapshot<TTools, TInterrupts, TActivities>>({
+    messages: [],
+    status: 'ready',
+    isLoading: false,
+    error: undefined,
+    isSubscribed: false,
+    connectionStatus: 'disconnected',
+    sessionGenerating: false,
+    queue: [],
+    runId: null,
+    hasOlderMessages: false,
+    isHydrating: false,
+    interruptState: {
+      interrupts: Object.freeze([]),
+      interruptErrors: Object.freeze([]),
+      hasPendingInterrupts: false,
+      resuming: false,
+    } as ChatInterruptState<TTools, TInterrupts>,
+  })
   // The snapshot atom is the only copy of this state. Setters patch it.
   private get status() {
     return this.snapshotAtom.get().status
@@ -602,6 +880,9 @@ export class ChatClient<
   private interruptSubmissionFailure:
     | { errors: ReadonlyArray<InterruptSubmissionError> }
     | undefined
+  // Interrupt ids that the server says it committed in this submission (the
+  // `interrupts:committed` CUSTOM event). A committed answer is not reverted.
+  private readonly committedInterruptIds = new Set<string>()
   private readonly joinedRunWaiters = new Map<string, () => void>()
   // When set, the next streamResponse() continues this interrupted run instead
   // of starting a fresh run (consumed once).
@@ -635,6 +916,7 @@ export class ChatClient<
    * before starting the next queued item (the interrupting send owns the client).
    */
   private stopMessageQueueDrain = false
+  private resumeQueueDrainAfterInterrupt = false
   /**
    * Sync claim held for the duration of `deliverMessage` so concurrent
    * deliverers cannot both append a user message before only one stream runs.
@@ -652,8 +934,12 @@ export class ChatClient<
   private readonly events: ChatClientEventEmitter
   private currentStreamId: string | null = null
   private currentMessageId: string | null = null
-  private readonly postStreamActions: Array<() => Promise<void>> = []
+  private readonly postStreamActions: Array<{
+    run: () => Promise<void>
+    onSkip?: () => void
+  }> = []
   // Track pending client tool executions to await them before stream finalization
+  private readonly interruptToolControllers = new Map<string, AbortController>()
   private readonly pendingToolExecutions: Map<string, Promise<void>> = new Map()
   private handingOverPendingToolCalls = false
   // Handed-over calls that need approval. After the chunk, they become local
@@ -679,6 +965,8 @@ export class ChatClient<
   private connectionDrainsOnSend = false
   private errorReportedGeneration: number | null = null
   private streamGeneration = 0
+  // Stream generations whose request reached `connection.send`.
+  private readonly streamReachedSend = new Set<number>()
   private continuationGeneration = 0
   // Generation of the run that opened the current stream. Public
   // `addToolResult` must use this, not the live counter: `stop()` increments
@@ -687,6 +975,12 @@ export class ChatClient<
   // Tracks whether a queued checkForContinuation was skipped because
   // continuationPending was true (chained approval scenario)
   private continuationSkipped = false
+  // Number of client tool results applied to the transcript, and the number
+  // the last continuation request carried. One continuation sends the results
+  // of one round, so a second check with the same number would resend the same
+  // messages (#2464).
+  private toolResultRevision = 0
+  private continuedToolResultRevision = -1
   private draining = false
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
@@ -700,18 +994,32 @@ export class ChatClient<
   /** An async storage adapter is still reading the persisted transcript. */
   private storeHydrating = false
   /** Constructor inputs `attach()` needs on every re-attach, not just the first. */
-  private readonly rejoinRunId: string | null | undefined
+  private rejoinRunId: string | null = null
+  /** Run id `stop()` cancelled. Skip rejoin of this id until a new send. */
+  private cancelledRunId: string | null = null
+  private detachGeneration = 0
+  private readonly hydratedClientToolCallIds = new Set<string>()
   private readonly cachesMessages: boolean
   /**
    * Newest-window size from `history.pageSize`. Only set when
    * `persistence === true`.
    */
   private readonly historyPageSize: number | undefined
+  /** Activity types a GenUI adapter asked to send to the server. */
+  private sentActivityTypes: ReadonlySet<string>
   private olderMessagesCursor: string | undefined
   private readonly knownServerMessageIds = new Set<string>()
   private loadOlderMessagesInFlight = false
   private historyGeneration = 0
   private devtoolsMounted = false
+  private cachedWireClientTools: Array<{
+    name: string
+    description: string
+    parameters:
+      | ReturnType<typeof convertSchemaToJsonSchema>
+      | { type: 'object' }
+  }> | null = null
+  private prevToolsOption: ReadonlyArray<AnyClientTool> | undefined = undefined
 
   private readonly callbacksRef: {
     current: {
@@ -745,7 +1053,9 @@ export class ChatClient<
     }
   }
 
-  constructor(options: ChatClientOptions<TTools, TContext, TInterrupts>) {
+  constructor(
+    options: ChatClientOptions<TTools, TContext, TInterrupts, TActivities>,
+  ) {
     assertUniqueInterruptDefinitions(options.interrupts)
     // `threadId` is the wire, DevTools, and persistence identity. Checked at
     // runtime too, because JS callers are not held to the type.
@@ -753,6 +1063,7 @@ export class ChatClient<
       throw new Error('ChatClient: threadId is required (a non-empty string).')
     }
     this.threadId = options.threadId
+    this.outputSchema = options.outputSchema
     // `persistence` is `false`/omitted (ephemeral, in-memory), `true`
     // (server-authoritative: cache nothing client-side, hydrate the thread from
     // the server by `threadId` on mount), or a storage adapter
@@ -777,6 +1088,11 @@ export class ChatClient<
     } else {
       this.historyPageSize = undefined
     }
+    this.sentActivityTypes = new Set(
+      (options.genUi ?? []).flatMap(
+        (adapter) => adapter.client?.sendActivityTypes ?? [],
+      ),
+    )
     this.forwardedPropsOption = options.forwardedProps || {}
     this.byok = options.byok
     this.byokProvider = options.byokProvider
@@ -788,6 +1104,7 @@ export class ChatClient<
 
     // Build client tools map
     this.clientToolsRef = { current: new Map() }
+    this.prevToolsOption = options.tools ? [...options.tools] : undefined
     if (options.tools) {
       for (const tool of options.tools) {
         this.clientToolsRef.current.set(tool.name, tool)
@@ -832,16 +1149,8 @@ export class ChatClient<
       onChange: (source) => this.notifyResumeStateChange(source),
     })
 
-    // In-memory rehydrate of interrupt descriptors (e.g. after a page reload
-    // when the host supplies a snapshot). Durable storage of that snapshot is
-    // a persistence-stack concern — not wired here.
-    if (options.initialResumeSnapshot) {
-      this.applyResumeSnapshot(options.initialResumeSnapshot)
-    }
-
-    // Create StreamProcessor with event handlers.
-    // Use conditional spreads so we don't pass `undefined` into
-    // `StreamProcessorOptions` fields under `exactOptionalPropertyTypes`.
+    // Read sync storage BEFORE applying `initialResumeSnapshot` so a stored
+    // record with no `resume` wins over a stale SSR snapshot.
     const persistedState = this.persistor?.readInitial()
     const syncPersistedState =
       persistedState instanceof Promise ? undefined : persistedState
@@ -853,36 +1162,21 @@ export class ChatClient<
       ? syncPersistedState.messages
       : options.initialMessages && thawMessages(options.initialMessages)
     // A durable snapshot read synchronously from storage wins over the
-    // in-memory `initialResumeSnapshot` fallback applied above. A snapshot with
-    // pending interrupts rehydrates the interrupt UI; a bare in-flight run is
-    // rejoined after the processor is ready (see `rejoinRunId` below).
+    // in-memory `initialResumeSnapshot` fallback. A snapshot with pending
+    // interrupts rehydrates the interrupt UI; a bare in-flight run is rejoined
+    // after the processor is ready (see `rejoinRunId` below).
     let rejoinRunId: string | null = null
-    if (syncPersistedState?.resume) {
-      const snapshot = syncPersistedState.resume
+    const initialSnapshot = syncPersistedState
+      ? syncPersistedState.resume
+      : options.initialResumeSnapshot
+    if (initialSnapshot) {
       const hasPendingInterrupts =
-        Array.isArray(snapshot.pendingInterrupts) &&
-        snapshot.pendingInterrupts.length > 0
+        Array.isArray(initialSnapshot.pendingInterrupts) &&
+        initialSnapshot.pendingInterrupts.length > 0
       if (hasPendingInterrupts) {
-        // Interrupts are run-scoped state, restored from the cached snapshot.
-        this.applyResumeSnapshot(snapshot)
-      } else if (snapshot.resumeState.runId) {
-        // A bare in-flight run pointer drives a client-authoritative rejoin.
-        rejoinRunId = snapshot.resumeState.runId
-      }
-    }
-    // A host-supplied `initialResumeSnapshot` carrying a bare in-flight run is
-    // rejoined too, not just its interrupts (which `applyResumeSnapshot` above
-    // already restored). This is how a server-authoritative app hands a FRESH
-    // client an in-flight run to tail — e.g. opening the thread on a second
-    // device / browser, where hydration reports the active run id but no local
-    // resume pointer exists. A run named by the persisted store wins.
-    if (!rejoinRunId && options.initialResumeSnapshot) {
-      const snapshot = options.initialResumeSnapshot
-      const hasPendingInterrupts =
-        Array.isArray(snapshot.pendingInterrupts) &&
-        snapshot.pendingInterrupts.length > 0
-      if (!hasPendingInterrupts && snapshot.resumeState.runId) {
-        rejoinRunId = snapshot.resumeState.runId
+        this.applyResumeSnapshot(initialSnapshot)
+      } else if (initialSnapshot.resumeState.runId) {
+        rejoinRunId = initialSnapshot.resumeState.runId
       }
     }
 
@@ -895,22 +1189,42 @@ export class ChatClient<
         onMessagesChange: (messages) => {
           // Restored or replaced messages bring their own cards. Give each one
           // its live handle before anyone reads the messages.
-          this.syncSubagentHandles()
+          if (!this.processingNonSubagentDelta) {
+            this.syncSubagentHandles()
+          }
           this.persistor?.notifyMessagesChanged(messages)
-          patchAtom(this.snapshotAtom, {
-            messages: freezeSnapshotMessages(
+          const typedMessages = messages as Array<
+            UIMessage<TTools, unknown, undefined, TActivities>
+          >
+          if (this.snapshotSubscriberCount > 0) {
+            const frozen = freezeSnapshotMessages(
               this.frozenMessages,
-              messages as Array<UIMessage<TTools>>,
-            ),
-          })
+              typedMessages,
+              this.prevRawSnapshotMessages,
+              this.prevFrozenSnapshotMessages,
+            )
+            this.prevRawSnapshotMessages = typedMessages
+            this.prevFrozenSnapshotMessages = frozen
+            this.pendingRawSnapshotMessages = undefined
+            this.snapshotMessagesDirty = false
+            patchAtom(this.snapshotAtom, { messages: frozen })
+          } else {
+            this.pendingRawSnapshotMessages = typedMessages
+            this.snapshotMessagesDirty = true
+          }
           this.callbacksRef.current.onMessagesChange(messages)
           // The bridge only snapshots on status changes, and the panel draws a
           // child card from the snapshot, so without this the card would update
           // only when the parent run ends.
-          this.queueDevtoolsSnapshot()
+          if (this.devtoolsBridge.isEnabled) {
+            scheduleStreamingSnapshot(this.devtoolsBridge)
+          }
         },
         onStreamStart: () => {
           this.setStatus('streaming')
+          if (!this.devtoolsBridge.isEnabled) {
+            return
+          }
           const assistantMessageId =
             this.processor.getCurrentAssistantMessageId()
           if (!assistantMessageId) {
@@ -938,6 +1252,7 @@ export class ChatClient<
           this.reportStreamError(error)
         },
         onTextUpdate: (messageId: string, content: string) => {
+          if (!this.devtoolsBridge.isEnabled) return
           // Emit text update to devtools
           if (this.currentStreamId) {
             this.events.textUpdated(this.currentStreamId, messageId, content)
@@ -948,6 +1263,7 @@ export class ChatClient<
           _stepId: string,
           content: string,
         ) => {
+          if (!this.devtoolsBridge.isEnabled) return
           // Emit thinking update to devtools
           if (this.currentStreamId) {
             this.events.thinkingUpdated(
@@ -959,6 +1275,7 @@ export class ChatClient<
           }
         },
         onStructuredOutputChange: (args) => {
+          if (!this.devtoolsBridge.isEnabled) return
           const streamId = this.devtoolsBridge.resolveStreamId()
           const eventName =
             args.phase === 'start'
@@ -995,6 +1312,7 @@ export class ChatClient<
           state: string,
           args: string,
         ) => {
+          if (!this.devtoolsBridge.isEnabled || !this.currentStreamId) return
           // Get the tool name from the messages
           const messages = this.processor.getMessages()
           const message = messages.find((m: UIMessage) => m.id === messageId)
@@ -1005,16 +1323,14 @@ export class ChatClient<
           const toolName = toolCallPart?.name || 'unknown'
 
           // Emit tool call state change to devtools
-          if (this.currentStreamId) {
-            this.events.toolCallStateChanged(
-              this.currentStreamId,
-              messageId,
-              toolCallId,
-              toolName,
-              state,
-              args,
-            )
-          }
+          this.events.toolCallStateChanged(
+            this.currentStreamId,
+            messageId,
+            toolCallId,
+            toolName,
+            state,
+            args,
+          )
         },
         onToolCall: (args: {
           toolCallId: string
@@ -1042,6 +1358,7 @@ export class ChatClient<
           input: any
           approvalId: string
         }) => {
+          if (!this.devtoolsBridge.isEnabled) return
           const streamId = this.devtoolsBridge.resolveStreamId()
           const messageIdForApproval =
             this.findMessageIdForToolCall(args.toolCallId) ??
@@ -1079,12 +1396,27 @@ export class ChatClient<
           if (eventType === 'skills:state') {
             this.devtoolsBridge.recordSkillsState(data)
           }
+          // `@tanstack/ai-persistence` sends it once the answers of a resume
+          // are committed, before the follow-up model call.
+          if (eventType === 'interrupts:committed') {
+            const ids =
+              typeof data === 'object' && data !== null
+                ? (data as { interruptIds?: unknown }).interruptIds
+                : undefined
+            if (Array.isArray(ids)) {
+              for (const id of ids) {
+                if (typeof id === 'string') this.committedInterruptIds.add(id)
+              }
+            }
+          }
           this.callbacksRef.current.onCustomEvent(eventType, data, context)
         },
       },
     })
-    // `initialMessages` do not fire a change event. Give their cards handles.
+    // `initialMessages` do not fire a change event. Give their cards handles
+    // and sync hydrated tool-approval parts so `approval-requested` renders.
     this.syncSubagentHandles()
+    this.syncHydratedApprovalToolCalls()
 
     const storeHydration = this.persistor?.hydrateAsync(persistedState)
     if (storeHydration) {
@@ -1104,6 +1436,17 @@ export class ChatClient<
         this.storeHydrating || (!cachesMessages && !!this.connection.hydrate),
       ),
     )
+    // A seeded in-flight run counts as loading from the first snapshot. The
+    // first render (SSR included) then shows the run, and `stop()` can cancel
+    // it before `attach()` joins it. `settleSeededRun` ends this state when
+    // the seed is stale. No callbacks fire here: this is the initial state.
+    if (rejoinRunId && this.connection.joinRun) {
+      patchAtom(this.snapshotAtom, {
+        isLoading: true,
+        status: 'streaming',
+        runId: rejoinRunId,
+      })
+    }
     // NO TAILING HERE, deliberately. Constructing a client must not open a
     // connection.
     //
@@ -1146,16 +1489,24 @@ export class ChatClient<
     // re-attach to it off the server's delivery-durability log so the stream
     // finishes here. Async stores rejoin from `applyPersistedResume` once the
     // hydrate resolves. Best-effort and non-blocking.
-    if (this.rejoinRunId) {
+    //
+    // Not in server-authoritative mode: the rejoin would own the client, the
+    // hydrate below would back off, and the stored thread would never load.
+    // There the hydrate result reports the active run and rejoins it.
+    const hydratesFromServer = !this.cachesMessages && !!this.connection.hydrate
+    if (this.rejoinRunId && !hydratesFromServer) {
       this.maybeRejoinInFlight(this.rejoinRunId)
     }
+
+    // Reconcile any hydrated client-tool-execution interrupts once a view attaches.
+    this.reconcileHydratedClientTools()
 
     // Server-authoritative (`persistence: true`): the client caches no transcript
     // and no run pointer — it re-hydrates from the server on mount, keyed by the
     // stable threadId. `hydrate` returns the stored transcript plus a cursor to
     // any in-flight run, which is tailed via the same joinRun path. This is what
     // makes reload AND a fresh device work with zero app glue (no loader/prop).
-    if (!this.cachesMessages && this.connection.hydrate) {
+    if (hydratesFromServer) {
       this.hydrateFromServer()
     }
   }
@@ -1183,13 +1534,99 @@ export class ChatClient<
     // clears the resume pointer. A detach is not that — the run is fine and we
     // intend to come back — so the pointer must survive.
     this.tailing = false
+    this.detachGeneration++
     this.cancelInFlightStream({ setReadyStatus: true })
     this.rejoinedRunId = null
   }
 
+  /**
+   * Mark hydrated tool-call parts matching pending `tool-approval` interrupts
+   * as `approval-requested` so approval UIs match live runs after reload.
+   */
+  private syncHydratedApprovalToolCalls(): void {
+    // Processor may not be created yet during constructor initial snapshot apply.
+    if (!this.processor) return
+    const descriptors = this.interruptManager.getDescriptors()
+    if (descriptors.length === 0) return
+    const { messages, changed } = syncApprovalToolCallParts(
+      this.processor.getMessages(),
+      descriptors,
+    )
+    if (changed) {
+      this.processor.setMessages(messages)
+    }
+  }
+
+  /**
+   * Resume hydrated `client-tool-execution` interrupts after reload or mount.
+   * If a tool result already exists in the transcript, feed it straight into
+   * the interrupt manager; otherwise auto-run configured `execute` tools once.
+   */
+  private reconcileHydratedClientTools(): void {
+    if (this.disposed || !this.tailing || !this.processor) return
+    const descriptors = this.interruptManager.getDescriptors()
+    if (descriptors.length === 0) return
+    const messages = this.processor.getMessages()
+    for (const descriptor of descriptors) {
+      const binding = readInterruptBinding(descriptor)
+      if (binding?.kind !== 'client-tool-execution') continue
+      const toolCallId = binding.toolCallId
+      if (!this.interruptManager.isClientToolPending(toolCallId)) continue
+      if (this.hydratedClientToolCallIds.has(toolCallId)) continue
+      const { toolCall, toolResult } = findToolCallAndResult(
+        messages,
+        toolCallId,
+      )
+      if (toolResult) {
+        this.hydratedClientToolCallIds.add(toolCallId)
+        if (toolResult.state === 'error' || toolResult.error !== undefined) {
+          this.interruptManager.resolveClientToolError(
+            toolCallId,
+            toolResult.error || 'Tool execution failed',
+          )
+        } else {
+          let parsedOutput: unknown = toolResult.content
+          if (typeof toolResult.content === 'string') {
+            try {
+              parsedOutput = JSON.parse(toolResult.content)
+            } catch {
+              parsedOutput = toolResult.content
+            }
+          }
+          this.interruptManager.resolveClientToolOutput(
+            toolCallId,
+            parsedOutput,
+          )
+        }
+        continue
+      }
+      const clientTool = this.clientToolsRef.current.get(binding.toolName)
+      if (!clientTool?.execute) continue
+      this.hydratedClientToolCallIds.add(toolCallId)
+      let input: unknown = toolCall?.input
+      if (input === undefined && toolCall?.arguments) {
+        try {
+          input = JSON.parse(toolCall.arguments)
+        } catch {
+          input = {}
+        }
+      }
+      this.runClientTool(
+        {
+          toolCallId,
+          toolName: binding.toolName,
+          input: input ?? {},
+        },
+        clientTool,
+      )
+    }
+  }
+
   private applyResumeSnapshot(snapshot: ChatResumeSnapshot): void {
+    this.hydratedClientToolCallIds.clear()
     const resumeState = readResumeState(snapshot)
     if (resumeState === undefined) {
+      this.lastResume = null
       this.interruptManager.reset({ source: 'hydrate' })
       return
     }
@@ -1211,16 +1648,28 @@ export class ChatClient<
       },
       'hydrate',
     )
+    this.syncHydratedApprovalToolCalls()
+    if (this.tailing) {
+      this.reconcileHydratedClientTools()
+    }
   }
 
   /**
-   * Apply a resume snapshot read from durable storage. Restores interrupt state,
-   * and for a bare in-flight run (no pending interrupts) also rejoins it. This is
-   * the async-store counterpart to the synchronous rejoin in the constructor:
-   * `applyResumeSnapshot` alone only handles interrupts, so an async store
-   * (`indexedDBPersistence`) would otherwise never rejoin a mid-stream run.
+   * Apply a resume snapshot read from durable storage (or null when storage
+   * loaded messages with no active resume). Restores interrupt state, clears
+   * stale SSR snapshots when null, and rejoins bare in-flight runs.
    */
-  private applyPersistedResume(snapshot: ChatResumeSnapshot): void {
+  private applyPersistedResume(snapshot: ChatResumeSnapshot | null): void {
+    if (!snapshot) {
+      this.lastResume = null
+      this.rejoinRunId = null
+      this.localApprovals = null
+      this.pendingLocalApprovals = []
+      this.hydratedClientToolCallIds.clear()
+      this.interruptManager.reset({ source: 'hydrate' })
+      this.settleSeededRun()
+      return
+    }
     this.applyResumeSnapshot(snapshot)
     const hasInterrupts =
       Array.isArray(snapshot.pendingInterrupts) &&
@@ -1231,7 +1680,11 @@ export class ChatClient<
     // (Server-authoritative reconnect is resolved from the server by threadId in
     // `hydrateFromServer`.)
     if (!hasInterrupts && runId) {
+      this.rejoinRunId = runId
       this.maybeRejoinInFlight(runId)
+    } else {
+      this.rejoinRunId = null
+      this.settleSeededRun()
     }
   }
 
@@ -1240,21 +1693,19 @@ export class ChatClient<
    * while another run is already active. Skipped when the connection is not
    * resumable (`joinRun` absent), so a non-durable transport is a no-op.
    */
-  private maybeRejoinInFlight(runId: string): void {
+  private maybeRejoinInFlight(
+    runId: string,
+    fallbackInterrupts?: NonNullable<ChatHydrationResult['interrupts']>,
+  ): void {
     if (!this.connection.joinRun) return
-    // A client with no view attached must never open a connection. `tailing` is
-    // the load-bearing half: a view switch calls `detach()`, NOT `dispose()`, and
-    // an in-flight hydration resolves a moment later and lands right here — so
-    // guarding only on `disposed` let every switch open a fresh tail that nothing
-    // would ever abort. Measured with CDP: connection ids 1366/1397/1429/1460 were
-    // still held after eight switches, and a later request waited 97 SECONDS for a
-    // slot (`stallMs: 97691`).
     if (this.disposed || !this.tailing) return
     if (this.rejoinedRunId === runId) return
     // A fresh send (or an already-running rejoin) owns the client; don't stomp it.
-    if (this.isLoading || this.abortController) return
+    // `abortController`, not `isLoading`: a seeded run loads before its stream.
+    if (this.abortController) return
+    if (this.cancelledRunId === runId) return
     this.rejoinedRunId = runId
-    this.resumeInFlightRun(runId)
+    this.resumeInFlightRun(runId, fallbackInterrupts)
   }
 
   /**
@@ -1268,7 +1719,7 @@ export class ChatClient<
    */
   private hydrateFromServer(): void {
     const hydrate = this.connection.hydrate
-    if (!hydrate || this.isLoading || this.abortController || this.disposed) {
+    if (!hydrate || this.abortController || this.disposed) {
       this.syncIsHydrating()
       return
     }
@@ -1317,7 +1768,7 @@ export class ChatClient<
       // not `dispose()`, so a `disposed`-only check let the leak straight through.
       if (this.disposed || !this.tailing) return
       // A send may have started while the fetch was in flight — don't stomp it.
-      if (this.isLoading || this.abortController) return
+      if (this.abortController) return
       // A retry after a failed load succeeded: drop that failure, but not an
       // error something else set since.
       if (this.hydrationError && this.error === this.hydrationError) {
@@ -1337,18 +1788,9 @@ export class ChatClient<
         (!result.activeRun?.runId ||
           result.activeRun.runId === result.interrupts.runId)
       ) {
-        // Pending interrupt = the thread is paused awaiting a human decision, so
-        // there is nothing to tail (no chunks stream until it resolves). Restore
-        // the approval/wait from the SERVER — identical to reconstructing it from
-        // a resume snapshot — so the reload re-prompts the decision and the resume
-        // targets the run it paused. This is checked BEFORE `activeRun` on
-        // purpose: a run that just paused can momentarily still read as `running`
-        // on the server, so a racing hydrate reports both an `activeRun` cursor
-        // AND the pending interrupt. Tailing that "active" run would drop the
-        // approval card (and hang on a stream that never comes), so the interrupt
-        // wins over that same run. A DIFFERENT active run is the continuation
-        // that answered this interrupt: the server commits the answer only when
-        // that run finishes, so join it (see the `else` branch below).
+        this.rejoinRunId = null
+        this.localApprovals = null
+        this.pendingLocalApprovals = []
         this.applyResumeSnapshot({
           resumeState: {
             threadId: this.threadId,
@@ -1357,9 +1799,49 @@ export class ChatClient<
           pendingInterrupts: result.interrupts.pending,
         })
       } else if (result.activeRun?.runId) {
-        this.maybeRejoinInFlight(result.activeRun.runId)
+        const fallbackInterrupts =
+          result.interrupts && result.interrupts.pending.length > 0
+            ? result.interrupts
+            : undefined
+        this.localApprovals = null
+        this.pendingLocalApprovals = []
+        this.hydratedClientToolCallIds.clear()
+        this.rejoinRunId = result.activeRun.runId
+        this.maybeRejoinInFlight(result.activeRun.runId, fallbackInterrupts)
+      } else {
+        // Server reported no active run and no pending interrupts: clear any
+        // stale interrupt or resume state left from an earlier mount or SSR.
+        this.lastResume = null
+        this.rejoinRunId = null
+        this.localApprovals = null
+        this.pendingLocalApprovals = []
+        this.hydratedClientToolCallIds.clear()
+        if (
+          this.interruptManager.getDescriptors().length > 0 ||
+          this.interruptManager.getInterrupts().length > 0
+        ) {
+          this.interruptManager.reset({ source: 'hydrate' })
+        }
       }
-    })().finally(() => this.syncIsHydrating())
+    })().finally(() => {
+      this.syncIsHydrating()
+      this.settleSeededRun()
+    })
+  }
+
+  /**
+   * End the loading state of a seeded run (see the constructor) that no stream
+   * took over: the server reported no such run, or the thread failed to load.
+   * Does nothing while a stream owns the client.
+   */
+  private settleSeededRun(): void {
+    if (!this.isLoading || this.abortController) return
+    this.setCurrentRunId(null)
+    this.setIsLoading(false)
+    if (this.status === 'streaming') this.setStatus('ready')
+    // Sends made while the seed looked live were queued behind it.
+    void this.drainPostStreamActions()
+    if (this.status === 'ready') void this.drainQueue()
   }
 
   /**
@@ -1376,7 +1858,7 @@ export class ChatClient<
    */
   private failHydration(cause: unknown): void {
     if (this.disposed || !this.tailing) return
-    if (this.isLoading || this.abortController) return
+    if (this.abortController) return
     const error = cause instanceof Error ? cause : new Error(String(cause))
     // Mirror the send path: a BYOK key that is missing / locked must still
     // trigger the key-request flow on thread load, not just be reported.
@@ -1438,6 +1920,10 @@ export class ChatClient<
           ? chunk.parentRunId
           : undefined
       if (parentRunId) {
+        if (this.runParents.size >= 1024 && !this.runParents.has(chunkRunId)) {
+          const oldest = this.runParents.keys().next().value
+          if (oldest !== undefined) this.runParents.delete(oldest)
+        }
         this.runParents.set(chunkRunId, parentRunId)
         if (this.supersededInterruptRunIds.has(chunkRunId)) {
           this.markLineageAnswered(parentRunId)
@@ -1467,13 +1953,16 @@ export class ChatClient<
       if (
         this.persistor &&
         this.connection.joinRun &&
-        !this.lastResume &&
+        (!this.lastResume || this.activeInterruptSubmission !== undefined) &&
         !isAnsweredReplayStart
       ) {
-        this.persistResumeSnapshot({
-          threadId: this.activeResumeThreadId ?? this.threadId,
-          runId: chunkRunId,
-        })
+        this.persistResumeSnapshot(
+          {
+            threadId: this.activeResumeThreadId ?? this.threadId,
+            runId: chunkRunId,
+          },
+          { includeInterrupts: false },
+        )
       }
       if (
         this.lastResume &&
@@ -1550,6 +2039,10 @@ export class ChatClient<
       ) {
         return
       }
+      this.rejoinRunId = null
+      this.localApprovals = null
+      this.pendingLocalApprovals = []
+      this.hydratedClientToolCallIds.clear()
       this.lastResume = {
         threadId: threadId ?? this.threadId,
         runId: interruptedRunId,
@@ -1610,6 +2103,9 @@ export class ChatClient<
       isLineageDescendantTerminal
     ) {
       this.lastResume = null
+      this.rejoinRunId = null
+      this.localApprovals = null
+      this.hydratedClientToolCallIds.clear()
       // Run settled without an interrupt: drop the durable resume snapshot so a
       // later reload does not try to rejoin a finished run.
       this.persistor?.persistResumeSnapshot(null)
@@ -1625,6 +2121,10 @@ export class ChatClient<
     let hops = 0
     while (current !== undefined && hops < MAX_RUN_LINEAGE_DEPTH) {
       if (this.supersededInterruptRunIds.has(current)) return
+      if (this.supersededInterruptRunIds.size >= 1024) {
+        const oldest = this.supersededInterruptRunIds.values().next().value
+        if (oldest !== undefined) this.supersededInterruptRunIds.delete(oldest)
+      }
       this.supersededInterruptRunIds.add(current)
       current = this.runParents.get(current)
       hops++
@@ -1668,6 +2168,15 @@ export class ChatClient<
     >
   }
 
+  /**
+   * The raw interrupt descriptors the current run waits on. Unlike
+   * `getInterrupts()`, this includes client-tool executions. Pass them as
+   * `pendingInterrupts` in a resume snapshot to hand the run to a new client.
+   */
+  getInterruptDescriptors(): ReadonlyArray<ChatPendingInterrupt> {
+    return this.interruptManager.getDescriptors()
+  }
+
   resolveInterrupts(approved: boolean): void
   resolveInterrupts(
     resolver: (
@@ -1690,7 +2199,12 @@ export class ChatClient<
   }
 
   cancelInterrupts(): void {
+    const running = [...this.interruptToolControllers].filter(([id]) =>
+      this.interruptManager.hasClientToolInterrupt(id),
+    )
     this.interruptManager.cancel()
+    // Release the wait after cancellation is staged, even if a tool ignores abort.
+    for (const [, controller] of running) controller.abort()
   }
 
   retryInterrupts(): void {
@@ -1725,19 +2239,26 @@ export class ChatClient<
     // race the parent cleanup or return a false "could not start" failure.
     if (this.isLoading) {
       return new Promise<boolean>((resolve, reject) => {
-        this.queuePostStreamAction(async () => {
-          try {
-            resolve(
-              await this.resumeInterruptsUnsafeForGeneration(
-                resume,
-                target,
-                continuationGeneration,
-              ),
-            )
-          } catch (error) {
-            reject(error)
-          }
-        })
+        this.queuePostStreamAction(
+          async () => {
+            if (this.lastResume?.runId !== target.runId) {
+              resolve(false)
+              return
+            }
+            try {
+              resolve(
+                await this.resumeInterruptsUnsafeForGeneration(
+                  resume,
+                  target,
+                  continuationGeneration,
+                ),
+              )
+            } catch (error) {
+              reject(error)
+            }
+          },
+          () => resolve(false),
+        )
       })
     }
     this.pendingResumeThreadId = target.threadId
@@ -1761,8 +2282,25 @@ export class ChatClient<
       return
     }
     const continuationGeneration = this.continuationGeneration
+    const detachGeneration = this.detachGeneration
     this.activeInterruptSubmission = submission
     this.interruptSubmissionFailure = undefined
+    // Only this batch's ids: an earlier batch may still read its own.
+    for (const resolution of submission.resolutions) {
+      this.committedInterruptIds.delete(resolution.interruptId)
+    }
+    // Snapshot approval parts before mutating them so a failed continuation
+    // reverts them to `approval-requested` instead of leaking stale approvals.
+    const approvalIdsToUpdate = new Set<string>()
+    for (const resolution of submission.resolutions) {
+      if (readApprovalApproved(resolution.payload) !== undefined) {
+        approvalIdsToUpdate.add(resolution.interruptId)
+      }
+    }
+    const approvalSnapshots = collectApprovalSnapshots(
+      this.processor.getMessages(),
+      approvalIdsToUpdate,
+    )
     // Reflect approval decisions in the local message tree immediately so a
     // follow-up turn does not re-serialize tool-calls still stuck in
     // `approval-requested` (issue #532).
@@ -1771,6 +2309,36 @@ export class ChatClient<
       if (approved === undefined) continue
       const approvalId = resolution.interruptId
       this.processor.addToolApprovalResponse(approvalId, approved)
+    }
+    // Write the client-tool answers of this batch. A failed attempt takes them
+    // off the tree below, so a retry must put them back.
+    const answeredToolCallIds = new Set<string>()
+    for (const descriptor of this.interruptManager.getDescriptors()) {
+      const resolution = submission.resolutions.find(
+        (item) => item.interruptId === descriptor.id,
+      )
+      if (
+        descriptor.reason !== 'tanstack:client_tool_execution' ||
+        !descriptor.toolCallId ||
+        resolution?.status !== 'resolved'
+      ) {
+        continue
+      }
+      const payload = resolution.payload
+      const errorText =
+        tanstackMetadata(resolution)?.state === 'output-error' &&
+        typeof payload === 'object' &&
+        payload !== null &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : undefined
+      answeredToolCallIds.add(descriptor.toolCallId)
+      this.processor.addToolResult(
+        descriptor.toolCallId,
+        errorText === undefined ? payload : null,
+        errorText,
+      )
     }
     const resumed = await this.resumeInterruptsUnsafeForGeneration(
       [...submission.resolutions],
@@ -1786,12 +2354,52 @@ export class ChatClient<
         this.activeInterruptSubmission = undefined
       }
     })
-    if (continuationGeneration !== this.continuationGeneration) return
-    const failure = this.takeInterruptSubmissionFailure()
-    if (failure !== undefined) {
-      throw { errors: failure.errors }
+    if (continuationGeneration !== this.continuationGeneration) {
+      return
     }
-    if (!resumed) {
+    const failure = this.takeInterruptSubmissionFailure()
+    // The server used every answer before the continuation failed (or the view
+    // detached). Reverting would show answered interrupts again, so clean up
+    // as on success instead.
+    const committed =
+      failure === undefined &&
+      submission.resolutions.length > 0 &&
+      submission.resolutions.every((resolution) =>
+        this.committedInterruptIds.has(resolution.interruptId),
+      )
+    for (const resolution of submission.resolutions) {
+      this.committedInterruptIds.delete(resolution.interruptId)
+    }
+    if (
+      !committed &&
+      (failure !== undefined ||
+        !resumed ||
+        detachGeneration !== this.detachGeneration)
+    ) {
+      if (approvalSnapshots.length > 0) {
+        const reverted = revertApprovalParts(
+          this.processor.getMessages(),
+          approvalSnapshots,
+        )
+        this.processor.setMessages(reverted)
+      }
+      if (answeredToolCallIds.size > 0) {
+        this.processor.setMessages(
+          removeToolAnswers(this.processor.getMessages(), answeredToolCallIds),
+        )
+      }
+      if (
+        this.lastResume &&
+        this.interruptManager.getDescriptors().length > 0
+      ) {
+        this.persistResumeSnapshot(this.lastResume)
+      }
+      if (failure !== undefined) {
+        throw { errors: failure.errors }
+      }
+      // The server may have used the answers and lost the signal. With
+      // server persistence, ask the server instead of trusting the revert.
+      if (!this.cachesMessages && this.tailing) this.hydrateFromServer()
       throw new Error('Interrupt continuation could not be started.')
     }
     // Belt-and-suspenders: if the continuation stream finished successfully
@@ -1799,6 +2407,8 @@ export class ChatClient<
     // user turn is not blocked by a stale interrupt prompt.
     if (this.lastResume?.runId === submission.interruptedRunId) {
       this.lastResume = null
+      this.rejoinRunId = null
+      this.persistor?.persistResumeSnapshot(null)
       this.interruptManager.reset()
     }
   }
@@ -1816,22 +2426,12 @@ export class ChatClient<
   ): number {
     let generation: number | undefined
     for (const interrupt of interrupts) {
-      const candidate: unknown =
-        interrupt.metadata?.['tanstack:interruptBinding']
-      if (
-        candidate === null ||
-        typeof candidate !== 'object' ||
-        !('generation' in candidate) ||
-        typeof candidate.generation !== 'number' ||
-        !Number.isInteger(candidate.generation) ||
-        candidate.generation < 0
-      ) {
+      const binding = readInterruptBinding(interrupt)
+      if (!binding) continue
+      if (generation !== undefined && generation !== binding.generation) {
         return 0
       }
-      if (generation !== undefined && generation !== candidate.generation) {
-        return 0
-      }
-      generation = candidate.generation
+      generation = binding.generation
     }
     return generation ?? 0
   }
@@ -1842,6 +2442,36 @@ export class ChatClient<
 
   /** Frozen copies of unchanged messages and parts, keyed by the live object. */
   private readonly frozenMessages = new WeakMap<object, object>()
+  private snapshotSubscriberCount = 0
+  private snapshotMessagesDirty = false
+  private pendingRawSnapshotMessages:
+    | ReadonlyArray<UIMessage<TTools, unknown, undefined, TActivities>>
+    | undefined = undefined
+  private prevRawSnapshotMessages:
+    | ReadonlyArray<UIMessage<TTools, unknown, undefined, TActivities>>
+    | undefined = undefined
+  private prevFrozenSnapshotMessages:
+    | ReadonlyArray<UIMessage<TTools, unknown, undefined, TActivities>>
+    | undefined = undefined
+  private readonly devtoolsMessageCache = new WeakMap<UIMessage, UIMessage>()
+  private processingNonSubagentDelta = false
+
+  private flushSnapshotMessagesIfDirty(): void {
+    if (!this.snapshotMessagesDirty) return
+    this.snapshotMessagesDirty = false
+    const raw = this.pendingRawSnapshotMessages
+    this.pendingRawSnapshotMessages = undefined
+    if (!raw) return
+    const frozen = freezeSnapshotMessages(
+      this.frozenMessages,
+      raw,
+      this.prevRawSnapshotMessages,
+      this.prevFrozenSnapshotMessages,
+    )
+    this.prevRawSnapshotMessages = raw
+    this.prevFrozenSnapshotMessages = frozen
+    patchAtom(this.snapshotAtom, { messages: frozen })
+  }
 
   private freezeSnapshotQueue(
     queue: Array<QueuedMessage>,
@@ -1865,13 +2495,22 @@ export class ChatClient<
   /** The atom with messages, queue, and interrupt state read fresh. */
   private readSnapshot(
     isHydrating: boolean,
-  ): ChatClientSnapshot<TTools, TInterrupts> {
+  ): ChatClientSnapshot<TTools, TInterrupts, TActivities> {
+    const rawMessages = this.processor.getMessages() as Array<
+      UIMessage<TTools, unknown, undefined, TActivities>
+    >
+    const frozenMessages = freezeSnapshotMessages(
+      this.frozenMessages,
+      rawMessages,
+      this.prevRawSnapshotMessages,
+      this.prevFrozenSnapshotMessages,
+    )
+    this.prevRawSnapshotMessages = rawMessages
+    this.prevFrozenSnapshotMessages = frozenMessages
+    this.snapshotMessagesDirty = false
     return Object.freeze({
       ...this.snapshotAtom.get(),
-      messages: freezeSnapshotMessages(
-        this.frozenMessages,
-        this.processor.getMessages() as Array<UIMessage<TTools>>,
-      ),
+      messages: frozenMessages,
       queue: this.freezeSnapshotQueue(this.getQueue()),
       isHydrating,
       interruptState: this.interruptManager.getState(),
@@ -1884,17 +2523,45 @@ export class ChatClient<
    *
    * Named separately from {@link subscribe} (the live connection loop).
    */
-  subscribeSnapshot = (listener: () => void): (() => void) =>
-    subscribeAtom(this.snapshotAtom, listener)
+  subscribeSnapshot = (listener: () => void): (() => void) => {
+    this.flushSnapshotMessagesIfDirty()
+    this.snapshotSubscriberCount++
+    const unsub = subscribeAtom(this.snapshotAtom, listener)
+    let active = true
+    return () => {
+      if (!active) return
+      active = false
+      if (this.snapshotSubscriberCount > 0) this.snapshotSubscriberCount--
+      unsub()
+    }
+  }
 
   /**
    * Current UI snapshot. The snapshot, `messages`, `queue`, and their entries
    * are frozen copies. `interruptState` is the interrupt manager's own state.
    */
-  getSnapshot = (): ChatClientSnapshot<TTools, TInterrupts> =>
-    this.snapshotAtom.get()
+  getSnapshot = (): ChatClientSnapshot<TTools, TInterrupts, TActivities> => {
+    this.flushSnapshotMessagesIfDirty()
+    return this.snapshotAtom.get()
+  }
+
+  private getWireClientTools() {
+    if (this.cachedWireClientTools === null) {
+      this.cachedWireClientTools = Array.from(
+        this.clientToolsRef.current.values(),
+      ).map((t) => ({
+        name: t.name,
+        description: t.description,
+        parameters: t.inputSchema
+          ? convertSchemaToJsonSchema(t.inputSchema)
+          : { type: 'object' },
+      }))
+    }
+    return this.cachedWireClientTools
+  }
 
   private setIsLoading(isLoading: boolean): void {
+    if (this.isLoading === isLoading) return
     patchAtom(this.snapshotAtom, { isLoading })
     this.callbacksRef.current.onLoadingChange(isLoading)
     this.events.loadingChanged(isLoading)
@@ -1913,18 +2580,21 @@ export class ChatClient<
   }
 
   private setStatus(status: ChatClientState): void {
+    if (this.status === status) return
     patchAtom(this.snapshotAtom, { status })
     this.callbacksRef.current.onStatusChange(status)
     this.devtoolsBridge.emitSnapshot()
   }
 
   private setIsSubscribed(isSubscribed: boolean): void {
+    if (this.isSubscribed === isSubscribed) return
     patchAtom(this.snapshotAtom, { isSubscribed })
     this.callbacksRef.current.onSubscriptionChange(isSubscribed)
     this.devtoolsBridge.emitSnapshot()
   }
 
   private setConnectionStatus(status: ConnectionStatus): void {
+    if (this.connectionStatus === status) return
     patchAtom(this.snapshotAtom, { connectionStatus: status })
     this.callbacksRef.current.onConnectionStatusChange(status)
     this.devtoolsBridge.emitSnapshot()
@@ -1952,9 +2622,17 @@ export class ChatClient<
     const interruptState = this.interruptManager.getState()
     patchAtom(this.snapshotAtom, { interruptState })
     // Persist (or clear) the durable resume snapshot so a full page reload can
-    // rehydrate pending interrupts and rejoin the run. Folded into the same
-    // persistence adapter that stores messages (one record per chat).
-    this.persistResumeSnapshot(resumeState)
+    // rehydrate pending interrupts and rejoin the run. Skip overwriting with
+    // the superseded interrupted run while a resumable continuation is actively
+    // submitting so a mid-continuation reload rejoins the new run instead.
+    const skipPersistDuringResumableSubmit = Boolean(
+      this.connection.joinRun &&
+      (this.activeInterruptSubmission !== undefined ||
+        this.interruptManager.isSubmitting()),
+    )
+    if (!skipPersistDuringResumableSubmit) {
+      this.persistResumeSnapshot(resumeState)
+    }
     this.callbacksRef.current.onResumeStateChange(
       resumeState,
       interruptState.interrupts,
@@ -1966,13 +2644,19 @@ export class ChatClient<
    * Build the durable resume snapshot from the current resume state + pending
    * interrupt descriptors and hand it to the persistor (null clears it).
    */
-  private persistResumeSnapshot(resumeState: ChatResumeState | null): void {
+  private persistResumeSnapshot(
+    resumeState: ChatResumeState | null,
+    options?: { includeInterrupts?: boolean },
+  ): void {
     if (!this.persistor) return
     if (!resumeState) {
       this.persistor.persistResumeSnapshot(null)
       return
     }
-    const descriptors = this.interruptManager.getDescriptors()
+    const descriptors =
+      options?.includeInterrupts === false
+        ? []
+        : this.interruptManager.getDescriptors()
     this.persistor.persistResumeSnapshot({
       resumeState,
       ...(descriptors.length > 0
@@ -1992,6 +2676,7 @@ export class ChatClient<
   }
 
   private setError(error: Error | undefined): void {
+    if (this.error === error) return
     patchAtom(this.snapshotAtom, { error })
     this.callbacksRef.current.onErrorChange(error)
     this.events.errorChanged(error?.message || null)
@@ -2024,10 +2709,26 @@ export class ChatClient<
   }
 
   private getDevtoolsSnapshot(): AIDevtoolsChatSnapshot {
+    const raw = this.processor.getMessages()
+    const copiedMessages = new Array<UIMessage>(raw.length)
+    for (let i = 0; i < raw.length; i++) {
+      const msg = raw[i]
+      if (!msg) continue
+      if (this.subagentHandles.size > 0 && messageHasSubagentPart(msg)) {
+        copiedMessages[i] = copyForDevtools(msg)
+      } else {
+        let cached = this.devtoolsMessageCache.get(msg)
+        if (!cached) {
+          cached = copyForDevtools(msg)
+          this.devtoolsMessageCache.set(msg, cached)
+        }
+        copiedMessages[i] = cached
+      }
+    }
     return {
       // The devtools store keeps the objects it gets, and a subagent handle
       // changes in place. A copy lets the panel see each new status and part.
-      messages: copyForDevtools(this.processor.getMessages()),
+      messages: copiedMessages,
       status: this.status,
       isLoading: this.isLoading,
       isSubscribed: this.isSubscribed,
@@ -2138,18 +2839,34 @@ export class ChatClient<
    */
   private async consumeSubscription(signal: AbortSignal): Promise<void> {
     const stream = this.connection.subscribe(signal)
+    const iterator = stream[Symbol.asyncIterator]()
     let chunkProcessingTime = 0
-    for await (const chunk of stream) {
-      if (signal.aborted) break
-      const startedAt = performance.now()
-      this.processIncomingChunk(chunk)
-      chunkProcessingTime += performance.now() - startedAt
-      if (chunkProcessingTime < STREAM_PROCESSING_BUDGET_MS) continue
-      chunkProcessingTime = 0
-      // Skip the yield when the page is hidden. Browsers clamp timers there,
-      // and that wait paces stream pull.
-      if (typeof document !== 'undefined' && document.hidden) continue
-      await yieldToHost()
+    let lastNow = performance.now()
+    this.persistor?.setStreaming(true)
+    try {
+      while (!signal.aborted) {
+        const step = await iterator.next()
+        if (step.done || signal.aborted) break
+        const startedAt = performance.now()
+        // If awaiting the next chunk already yielded to I/O or host tasks,
+        // reset the accumulated sync processing budget.
+        if (startedAt - lastNow >= 1) {
+          chunkProcessingTime = 0
+        }
+        this.processIncomingChunk(step.value)
+        lastNow = performance.now()
+        chunkProcessingTime += lastNow - startedAt
+        if (chunkProcessingTime < STREAM_PROCESSING_BUDGET_MS) continue
+        chunkProcessingTime = 0
+        // Skip the yield when the page is hidden. Browsers clamp timers there,
+        // and that wait paces stream pull.
+        if (typeof document !== 'undefined' && document.hidden) continue
+        await yieldToHost()
+        lastNow = performance.now()
+      }
+    } finally {
+      this.persistor?.setStreaming(false)
+      await iterator.return?.().catch(() => {})
     }
   }
 
@@ -2176,7 +2893,21 @@ export class ChatClient<
    * so the buffered prefix snaps in and only the genuinely-live tail streams at
    * network speed — a reload looks like the run continued, not like it re-typed.
    */
-  private resumeInFlightRun(runId: string): void {
+  /** The chat config that the connection gets for a run. */
+  private runConfig(tools: Map<string, AnyClientTool>): ChatRunConfig {
+    return {
+      threadId: this.threadId,
+      tools: [...tools.values()],
+      ...(this.outputSchema !== undefined && {
+        outputSchema: this.outputSchema,
+      }),
+    }
+  }
+
+  private resumeInFlightRun(
+    runId: string,
+    fallbackInterrupts?: NonNullable<ChatHydrationResult['interrupts']>,
+  ): void {
     const joinRun = this.connection.joinRun
     if (!joinRun) return
     const controller = new AbortController()
@@ -2195,15 +2926,28 @@ export class ChatClient<
     void (async () => {
       let rebuilt = false
       let attached = false
-      // Whether the join FAILED (a thrown non-abort error before any chunk), as
-      // opposed to merely not delivering in time. Only a failure proves the
-      // pointer dead — see the `finally`.
       let refused = false
+      let sawInterrupt = false
+      let sawRunError = false
+      let streamCompletedNaturally = false
       const connectTimer = setTimeout(() => {
         if (!attached) controller.abort()
       }, REJOIN_CONNECT_DEADLINE_MS)
+      // The replay starts the run over. Stream state from an earlier pass
+      // over it would send chunks to rows that hydration or the drop removed.
+      this.processor.prepareAssistantMessage()
+      // Captured before the replay: chunks before the first rebuild trigger
+      // (reasoning start with metadata) can already append the replay's own
+      // assistant message, which must survive the drop.
+      const hydrated = this.processor.getMessages().at(-1)
+      const hydratedAssistantId =
+        hydrated?.role === 'assistant' ? hydrated.id : undefined
       try {
-        for await (const chunk of joinRun(runId, controller.signal)) {
+        for await (const chunk of joinRun(
+          runId,
+          controller.signal,
+          this.runConfig(this.clientToolsRef.current),
+        )) {
           if (controller.signal.aborted) break
           if (!attached) {
             attached = true
@@ -2211,10 +2955,20 @@ export class ChatClient<
           }
           if (!rebuilt && rebuildsAssistantMessage(chunk)) {
             rebuilt = true
-            this.dropTrailingInFlightAssistant()
+            if (hydratedAssistantId !== undefined) {
+              this.dropHydratedAssistant(hydratedAssistantId, runId, chunk)
+            }
+          }
+          if (chunk.type === 'RUN_ERROR') {
+            sawRunError = true
+          } else if (chunk.type === 'RUN_FINISHED') {
+            if (chunk.outcome?.type === 'interrupt') {
+              sawInterrupt = true
+            }
           }
           this.processIncomingChunk(chunk)
         }
+        streamCompletedNaturally = !controller.signal.aborted
         // Same contract as `streamResponse`: client tools may finish (and
         // queue a resume) while `isLoading` is still true. Wait for them
         // before teardown so `drainPostStreamActions` below sees the queue.
@@ -2237,48 +2991,71 @@ export class ChatClient<
         }
       } finally {
         clearTimeout(connectTimer)
-        if (!attached && refused && this.tailing && !this.disposed) {
-          // The server REFUSED the join (unknown / evicted run): the pointer is
-          // dead. Clear it so it does not retry and re-pin the UI on the next
-          // load. The server's persisted transcript is still loaded.
-          //
-          // A connect-deadline abort (or an external abort) deliberately does
-          // NOT clear it: the run may simply not have produced yet — a durable
-          // run whose middleware is still booting a sandbox emits nothing for
-          // a while — and clearing on a timeout would permanently orphan a run
-          // that is still going. The pointer survives for the next load, which
-          // costs that load one more bounded connect attempt.
-          //
-          // `tailing`/`disposed` guard the same pointer from the other side: a
-          // DETACH aborts before the first chunk exactly like an unreachable run
-          // does, and a refusal that lands after the view is gone belongs to
-          // nobody. `refused` already spares the timeout case; these two spare
-          // the "no view is watching any more" case, so the pointer only ever
-          // dies for a client that is still looking at the run.
-          this.lastResume = null
-          this.persistor?.persistResumeSnapshot(null)
+        if (this.tailing && !this.disposed) {
+          const shouldRestoreFallback =
+            fallbackInterrupts !== undefined &&
+            fallbackInterrupts.pending.length > 0 &&
+            (refused || sawRunError)
+          if (shouldRestoreFallback) {
+            this.rejoinRunId = null
+            this.applyResumeSnapshot({
+              resumeState: {
+                threadId: this.threadId,
+                runId: fallbackInterrupts.runId,
+              },
+              pendingInterrupts: fallbackInterrupts.pending,
+            })
+          } else if (!attached && refused) {
+            this.lastResume = null
+            this.rejoinRunId = null
+            this.persistor?.persistResumeSnapshot(null)
+          } else if (streamCompletedNaturally && !sawInterrupt) {
+            if (this.rejoinRunId === runId) {
+              this.rejoinRunId = null
+            }
+            if (this.lastResume?.runId === runId) {
+              this.lastResume = null
+              this.persistor?.persistResumeSnapshot(null)
+            }
+          }
         }
         if (this.abortController === controller) {
           this.abortController = null
+          this.setCurrentRunId(null)
           this.setIsLoading(false)
           if (this.status === 'streaming') this.setStatus('ready')
-          await this.drainPostStreamActions()
         }
+        // stop() nulls abortController, so the identity check above can skip.
+        // Still settle queued approval rollbacks without starting another run.
+        await this.drainPostStreamActions()
+        // Sends made while the seed or rejoin looked live were queued behind it.
+        if (this.status === 'ready') await this.drainQueue()
       }
     })()
   }
 
   /**
-   * Drop a hydrated, still-in-flight assistant turn so a resume replay can
-   * rebuild it cleanly. Only touches a trailing assistant message (the shape a
-   * reload-mid-stream leaves); a thread whose last turn is a user message (run
-   * never produced, or already settled) is left untouched.
+   * Drop the hydrated, still-in-flight assistant turn so a resume replay can
+   * rebuild it cleanly. `id` is the trailing assistant message from before the
+   * replay (the shape a reload-mid-stream leaves); a thread whose last turn was
+   * a user message (run never produced, or already settled) has none to drop.
+   * Preserves a settled earlier turn (such as an interrupted turn with tool
+   * calls when joining a continuation run).
    */
-  private dropTrailingInFlightAssistant(): void {
+  private dropHydratedAssistant(
+    id: string,
+    joinedRunId: string,
+    chunk: StreamChunk,
+  ): void {
     const messages = this.processor.getMessages()
-    const last = messages[messages.length - 1]
-    if (last && last.role === 'assistant') {
-      this.processor.setMessages(messages.slice(0, -1))
+    const hydrated = messages.find((message) => message.id === id)
+    if (
+      hydrated &&
+      !shouldPreserveTrailingAssistant(hydrated, joinedRunId, chunk)
+    ) {
+      this.processor.setMessages(
+        messages.filter((message) => message !== hydrated),
+      )
     }
   }
 
@@ -2323,16 +3100,40 @@ export class ChatClient<
     }
     this.handingOverPendingToolCalls =
       chunk.type === 'RUN_FINISHED' && chunk.outcome?.type !== 'interrupt'
+    const supersededInterruptReplay =
+      chunk.type === 'RUN_FINISHED' &&
+      chunk.outcome?.type === 'interrupt' &&
+      Boolean(
+        (this.currentRunId ?? getChunkRunId(chunk) ?? this.activeResumeRunId) &&
+        this.supersededInterruptRunIds.has(
+          this.currentRunId ??
+            getChunkRunId(chunk) ??
+            this.activeResumeRunId ??
+            '',
+        ),
+      )
+    const processorChunk = supersededInterruptReplay
+      ? { ...chunk, outcome: undefined }
+      : chunk
+    this.processingNonSubagentDelta =
+      this.subagentHandles.size === 0 &&
+      (chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+        chunk.type === 'TEXT_MESSAGE_CHUNK' ||
+        chunk.type === 'REASONING_MESSAGE_CONTENT' ||
+        chunk.type === 'TOOL_CALL_ARGS')
     try {
-      this.processor.processChunk(chunk)
+      this.processor.processChunk(processorChunk)
     } finally {
+      this.processingNonSubagentDelta = false
       this.handingOverPendingToolCalls = false
     }
-    this.syncSubagentHandles()
     this.updateRunLifecycle(chunk)
     this.observeInterruptState(chunk)
     this.raiseLocalApprovals()
     this.resolveJoinedRun(chunk)
+    if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
+      this.persistor?.flush()
+    }
   }
 
   /**
@@ -2398,8 +3199,6 @@ export class ChatClient<
     if (!submission || !Array.isArray(errors) || errors.length === 0) {
       return false
     }
-    const runId = getChunkRunId(chunk)
-    if (runId !== undefined && runId !== this.currentRunId) return false
     if (
       typeof chunk.threadId === 'string' &&
       chunk.threadId !== submission.threadId
@@ -2562,9 +3361,9 @@ export class ChatClient<
     }
   }
 
-  /** True while interrupt descriptors still own continuation. */
+  /** True while client-owned resumable interrupts still own continuation. */
   private hasPendingInterrupts(): boolean {
-    return this.interruptManager.getDescriptors().length > 0
+    return this.interruptManager.hasResumableInterrupts()
   }
 
   /** True while a stream is active, a send is claiming the client, or the queue is draining. */
@@ -2593,6 +3392,7 @@ export class ChatClient<
       return false
     }
     this.deliverClaim = true
+    this.persistor?.setStreaming(true)
     try {
       const normalizedContent = this.normalizeMessageInput(content)
       this.pendingMessageBody = body
@@ -2605,6 +3405,9 @@ export class ChatClient<
       return await this.streamResponse()
     } finally {
       this.deliverClaim = false
+      if (!this.isLoading) {
+        this.persistor?.setStreaming(false)
+      }
     }
   }
 
@@ -2735,9 +3538,11 @@ export class ChatClient<
     if (this.isLoading) {
       return false
     }
+    this.cancelledRunId = null
 
     // Track generation so a superseded stream's cleanup doesn't clobber the new one
     const generation = ++this.streamGeneration
+    this.persistor?.setStreaming(true)
     this.streamContinuationGeneration = this.continuationGeneration
     // Native interrupt continuation is a fresh child run. The interrupted run
     // is carried as parentRunId and the complete resolution batch as resume.
@@ -2748,17 +3553,54 @@ export class ChatClient<
     this.pendingResumeParentRunId = null
     this.pendingResumeItems = null
     const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    this.setCurrentRunId(runId)
     this.activeResumeThreadId = resumeThreadId ?? this.threadId
     this.activeResumeRunId = runId
+    // Persist the continuation run pointer before send() so a reload during
+    // slow tool execution (before RUN_STARTED arrives) rejoins the new run
+    // instead of resurrecting the old pending interrupt.
+    if (this.persistor && this.connection.joinRun && resumeItems?.length) {
+      this.persistResumeSnapshot(
+        { threadId: this.activeResumeThreadId, runId },
+        { includeInterrupts: false },
+      )
+    }
 
-    this.setIsLoading(true)
+    const prevRunId = this.currentRunId
+    const prevIsLoading = this.isLoading
+    const prevStatus = this.status
+    const prevError = this.error
+    const prevIsHydrating = this.isHydrating
+    this.hydrationInFlight = undefined
+    this.storeHydrating = false
     // Hand off from deliverClaim to isLoading so nested drain can call
     // deliverMessage after this stream settles (while the outer deliver
     // is still on the stack).
     this.deliverClaim = false
-    this.setStatus('submitted')
-    this.setError(undefined)
+    patchAtom(this.snapshotAtom, {
+      runId,
+      isLoading: true,
+      status: 'submitted',
+      error: undefined,
+      isHydrating: false,
+    })
+    if (prevRunId !== runId) {
+      this.callbacksRef.current.onRunIdChange(runId)
+    }
+    if (!prevIsLoading) {
+      this.callbacksRef.current.onLoadingChange(true)
+      this.events.loadingChanged(true)
+    }
+    if (prevIsHydrating) {
+      this.callbacksRef.current.onHydratingChange(false)
+    }
+    if (prevStatus !== 'submitted') {
+      this.callbacksRef.current.onStatusChange('submitted')
+      this.devtoolsBridge.emitSnapshot()
+    }
+    if (prevError !== undefined) {
+      this.callbacksRef.current.onErrorChange(undefined)
+      this.events.errorChanged(null)
+    }
     this.errorReportedGeneration = null
     this.abortController = new AbortController()
     // Capture the signal immediately so that a concurrent stop() or
@@ -2767,6 +3609,7 @@ export class ChatClient<
     const signal = this.abortController.signal
     // Reset pending tool executions for the new stream
     this.pendingToolExecutions.clear()
+    this.interruptToolControllers.clear()
     let streamCompletedSuccessfully = false
     let activeDevtoolsRunId: string | null = null
     let runTerminalEventEmitted = false
@@ -2775,11 +3618,16 @@ export class ChatClient<
       // Get UIMessages with parts (preserves approval state and client tool results).
       // Activity is frontend-only — never send it as model input.
       const messages = this.messagesForSend(this.processor.getMessages())
-      const clientTools = new Map(this.clientToolsRef.current)
       const runtimeContext = this.context
 
-      // Call onResponse callback
-      await this.callbacksRef.current.onResponse()
+      // Call onResponse callback (only await when it returns a thenable)
+      const onResponseResult = this.callbacksRef.current.onResponse()
+      if (
+        onResponseResult &&
+        typeof (onResponseResult as PromiseLike<unknown>).then === 'function'
+      ) {
+        await onResponseResult
+      }
 
       // If the stream was cancelled during the onResponse await (e.g. stop()
       // from a callback or unmount, or reload() superseding this stream),
@@ -2809,7 +3657,6 @@ export class ChatClient<
       this.currentStreamId = this.generateUniqueId('stream')
       this.devtoolsBridge.setCurrentStreamId(this.currentStreamId)
       this.currentMessageId = null
-      this.activeClientTools = clientTools
       this.activeContext = runtimeContext
 
       // Reset processor stream state for new response — prevents stale
@@ -2841,22 +3688,22 @@ export class ChatClient<
         byokHeaders = await prepareResolvedByokHeaders(this.byok, provider)
       }
 
+      // Snapshot after onResponse and BYOK. Both can await, and updateOptions
+      // can replace tools during that wait. The wire list and the execution
+      // map have to be the same set.
+      const clientTools = new Map(this.clientToolsRef.current)
+      this.activeClientTools = clientTools
       const runContext = {
         threadId: resumeThreadId ?? this.threadId,
         runId,
         ...(resumeParentRunId !== null
           ? { parentRunId: resumeParentRunId }
           : {}),
-        clientTools: Array.from(clientTools.values()).map((t) => ({
-          name: t.name,
-          description: t.description,
-          parameters: t.inputSchema
-            ? convertSchemaToJsonSchema(t.inputSchema)
-            : { type: 'object' },
-        })),
+        clientTools: this.getWireClientTools(),
         forwardedProps: { ...mergedBody },
         ...(resumeItems ? { resume: resumeItems } : {}),
         ...(byokHeaders ? { headers: byokHeaders } : {}),
+        config: this.runConfig(clientTools),
       }
       this.devtoolsBridge.beginRun(runContext.runId, runContext.threadId)
       activeDevtoolsRunId = runContext.runId
@@ -2873,6 +3720,13 @@ export class ChatClient<
       this.devtoolsBridge.emitSnapshot()
 
       // Send through normalized connection (pushes chunks to subscription queue)
+      if (this.streamReachedSend.size > 16) {
+        const cutoff = generation - 16
+        for (const gen of this.streamReachedSend) {
+          if (gen < cutoff) this.streamReachedSend.delete(gen)
+        }
+      }
+      this.streamReachedSend.add(generation)
       await this.connection.send(messages, mergedBody, signal, runContext)
 
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- mutated asynchronously during await
@@ -2987,6 +3841,7 @@ export class ChatClient<
       // A superseded stream (e.g. reload() started a new one) must not
       // clobber the new stream's abortController or isLoading state.
       if (generation === this.streamGeneration) {
+        this.persistor?.setStreaming(false)
         this.currentStreamId = null
         this.devtoolsBridge.setCurrentStreamId(null)
         this.currentMessageId = null
@@ -3029,6 +3884,11 @@ export class ChatClient<
           // drain loop is already walking the queue (avoids nested re-entry).
           if (!this.messageQueueDraining) {
             await this.drainQueue()
+          } else if (
+            this.stopMessageQueueDrain &&
+            this.messageQueue.length > 0
+          ) {
+            this.resumeQueueDrainAfterInterrupt = true
           }
         } else {
           // Error/abort settle for the active generation: don't strand or
@@ -3095,11 +3955,40 @@ export class ChatClient<
     if (this.isLoading) {
       this.cancelInFlightStream()
     }
+    this.continuationGeneration++
+    this.clientToolAbortController.abort()
+    this.clientToolAbortController = new AbortController()
     // Discard pending follow-ups so "regenerate last answer" does not also
     // auto-send messages that were typed during the previous stream.
     this.discardPendingSends()
+    this.rejoinRunId = null
+    this.localApprovals = null
+    this.pendingLocalApprovals = []
+    this.hydratedClientToolCallIds.clear()
+    this.pendingResumeThreadId = null
+    this.pendingResumeParentRunId = null
+    this.pendingResumeItems = null
+    this.activeInterruptSubmission = undefined
+    if (
+      this.lastResume !== null ||
+      this.interruptManager.getDescriptors().length > 0
+    ) {
+      this.lastResume = null
+      this.persistor?.persistResumeSnapshot(null)
+      this.interruptManager.reset()
+    }
 
     this.events.reloaded(lastUserMessageIndex)
+
+    // Chunks the superseded run already queued must not restore the answer
+    // being removed, the same way `clear()` suppresses late chunks. Suppress by
+    // run id, not by message id: a replacement run may reuse the removed id.
+    // After `stop()`, the stopped run id is only in `cancelledRunId`.
+    this.clearedStreamTracker.snapshotClear({
+      messages: [],
+      activeRunIds: this.activeRunIds,
+      currentRunId: this.currentRunId ?? this.cancelledRunId,
+    })
 
     // Remove all messages after the last user message
     this.processor.removeMessagesAfter(lastUserMessageIndex)
@@ -3117,29 +4006,50 @@ export class ChatClient<
     // This aborts the local request. A durable server run keeps going.
     this.continuationGeneration++
     const hadLocalStream = this.abortController !== null
-    const stoppedRunId = hadLocalStream ? this.currentRunId : null
+    // `isLoading` without a stream is a seeded run that `attach()` has not
+    // joined yet. It is still the run the user stops.
+    const stoppedRunId =
+      hadLocalStream || this.isLoading ? this.currentRunId : null
     if (stoppedRunId) {
+      this.cancelledRunId = stoppedRunId
       // Opt-in server cancel (`cancelUrl`). Best effort: the local stop is done.
       const run = { runId: stoppedRunId, threadId: this.threadId }
       void (async () => this.connection.cancelRun?.(run))().catch(() => {})
     }
+    this.setCurrentRunId(null)
     this.cancelInFlightStream({ setReadyStatus: true })
     this.clientToolAbortController.abort()
     this.clientToolAbortController = new AbortController()
     this.discardPendingSends()
     this.lastResume = null
+    // RUN_STARTED writes a durable run pointer while lastResume is still
+    // null. reset() does not publish when the manager is already empty, so
+    // clear the pointer here or a reload rejoins the stopped run.
+    this.persistResumeSnapshot(null)
+    this.rejoinRunId = null
+    this.localApprovals = null
+    this.pendingLocalApprovals = []
+    this.hydratedClientToolCallIds.clear()
+    this.pendingResumeThreadId = null
+    this.pendingResumeParentRunId = null
+    this.pendingResumeItems = null
     this.activeInterruptSubmission = undefined
     this.interruptManager.reset()
     if (hadLocalStream) {
       this.resetSessionGenerating()
     }
+    // Settle queued approval rollbacks even when a rejoin never drains.
+    void this.drainPostStreamActions()
     this.events.stopped()
+    this.persistor?.setStreaming(false)
   }
 
   /**
    * Clear all messages
    */
   clear(): void {
+    // Invalidate deferred continuations queued before this clear.
+    this.continuationGeneration++
     const hadLocalStream = this.abortController !== null
     this.clearedStreamTracker.snapshotClear({
       messages: this.processor.getMessages(),
@@ -3162,7 +4072,15 @@ export class ChatClient<
     this.discardPendingSends()
     this.persistor?.remove()
     this.stoppedSubagentIds.clear()
+    this.runParents.clear()
+    this.supersededInterruptRunIds.clear()
+    this.streamReachedSend.clear()
     this.lastResume = null
+    this.rejoinRunId = null
+    this.localApprovals = null
+    this.pendingLocalApprovals = []
+    this.hydratedClientToolCallIds.clear()
+    this.activeInterruptSubmission = undefined
     this.interruptManager.reset()
     this.pendingResumeThreadId = null
     this.pendingResumeParentRunId = null
@@ -3176,11 +4094,102 @@ export class ChatClient<
    */
   async addToolResult(result: ClientToolResult): Promise<void> {
     const clientTool = this.clientToolsRef.current.get(result.tool)
-    await this.addToolResultForClientTool(
-      result,
-      clientTool,
-      this.streamContinuationGeneration,
+    const generation = this.interruptManager.hasClientToolInterrupt(
+      result.toolCallId,
     )
+      ? this.continuationGeneration
+      : this.streamContinuationGeneration
+    await this.addToolResultForClientTool(result, clientTool, generation)
+  }
+
+  /**
+   * Answer a sandbox approval. A harness adapter (Claude Code, OpenCode, ACP)
+   * stops an action that needs a decision. It sends a `sandbox.approval`
+   * activity row with the status `pending`.
+   *
+   * This sets the status of the row to `granted` or `denied` and starts a new
+   * run. The request of the new run carries the row, so the adapter does or
+   * skips the action. If a run is in progress, the new run starts after it
+   * ends. If an interrupt waits for an answer, no new run starts. The
+   * decision stays on the row.
+   *
+   * It does nothing if no row has this `approvalId`, or if the row already
+   * has a decision.
+   *
+   * @param approvalId - The `content.approvalId` of the row.
+   * @param granted - `true` allows the action. `false` denies it.
+   *
+   * @example
+   * ```ts
+   * // The user clicks "Allow" on a pending `sandbox.approval` row.
+   * if (part.type === 'activity' && part.activityType === 'sandbox.approval') {
+   *   await client.respondToSandboxApproval(part.content.approvalId, true)
+   * }
+   * ```
+   */
+  async respondToSandboxApproval(approvalId: string, granted: boolean) {
+    const messages = this.processor.getMessages()
+    const row = messages.find((message) =>
+      message.parts.some(
+        (part) =>
+          sandboxApprovalActivity.is(part) &&
+          part.content.approvalId === approvalId &&
+          part.content.status === 'pending',
+      ),
+    )
+    if (!row) return
+    const status = granted ? 'granted' : 'denied'
+    const decided = {
+      ...row,
+      parts: row.parts.map((part) =>
+        sandboxApprovalActivity.is(part)
+          ? { ...part, content: { ...part.content, status } }
+          : part,
+      ),
+    }
+    this.processor.setMessages(
+      messages.map((message) => (message === row ? decided : message)),
+    )
+
+    const restorePending = () => {
+      this.processor.setMessages(
+        this.processor
+          .getMessages()
+          .map((message) => (message.id === row.id ? row : message)),
+      )
+    }
+
+    // The same rules as for a client tool result: a run in progress ends
+    // first, and a pending interrupt owns the next send.
+    // Restore pending when this request never reached connection.send, so
+    // the same call can retry. streamResponse reports most errors and returns
+    // false, so check both paths. After the send, the server may already have
+    // the decision, so the row stays decided.
+    const continueRun = async () => {
+      if (this.hasPendingInterrupts()) return
+      const expectedGeneration = this.streamGeneration + 1
+      const restoreUnsent = () => {
+        if (!this.streamReachedSend.has(expectedGeneration)) restorePending()
+      }
+      try {
+        if (!(await this.streamResponse())) restoreUnsent()
+      } catch (error) {
+        restoreUnsent()
+        throw error
+      }
+    }
+    if (this.isLoading) {
+      this.queuePostStreamAction(async () => {
+        try {
+          await continueRun()
+        } catch {
+          // streamResponse already reported it. A rethrow here would reject
+          // the previous run and stop the other queued actions.
+        }
+      }, restorePending)
+      return
+    }
+    await continueRun()
   }
 
   /** Run a client tool, then add its result and continue the loop. */
@@ -3190,12 +4199,20 @@ export class ChatClient<
   ): void {
     const executeFunc = clientTool.execute
     if (!executeFunc) return
+    // Hydration and the live stream can both ask for the same call. Run it once.
+    if (this.pendingToolExecutions.has(args.toolCallId)) return
     const continuationGeneration = this.continuationGeneration
     // Capture the run context at execution-start so a tool whose
     // result lands AFTER the originating run finishes still reports
     // back against the originating run, not whatever run is
     // current when the result emits.
     const runEventContext = this.devtoolsBridge.getCurrentRunEventContext()
+    const controller = new AbortController()
+    const { signal, dispose } = anySignal(
+      controller.signal,
+      this.clientToolAbortController.signal,
+    )
+    this.interruptToolControllers.set(args.toolCallId, controller)
     // Create and track the execution promise
     const executionPromise = (async () => {
       try {
@@ -3205,9 +4222,11 @@ export class ChatClient<
           toolCallId: args.toolCallId,
           threadId: this.threadId,
           context: context as TContext,
-          abortSignal: this.clientToolAbortController.signal,
+          abortSignal: signal,
           emitCustomEvent: () => {},
+          setResultMetadata: rejectClientResultMetadata,
         })
+        if (controller.signal.aborted) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -3218,8 +4237,14 @@ export class ChatClient<
           clientTool,
           continuationGeneration,
           runEventContext,
+          controller.signal,
         )
       } catch (error: any) {
+        // A sync throw (for example setResultMetadata) runs before
+        // observeInterruptState hydrates a client_tool interrupt. Yield so
+        // the chunk handler can register it first.
+        await Promise.resolve()
+        if (controller.signal.aborted) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -3232,14 +4257,23 @@ export class ChatClient<
           continuationGeneration,
           runEventContext,
         )
-      } finally {
-        // Remove from pending when complete
-        this.pendingToolExecutions.delete(args.toolCallId)
       }
     })()
 
-    // Track the pending execution
-    this.pendingToolExecutions.set(args.toolCallId, executionPromise)
+    // stop() signals the tool, but it can keep running. Track it across
+    // reattachment so hydration cannot start the same call twice.
+    const wait = untilAborted(executionPromise, controller.signal)
+      .catch((error) => {
+        if (!controller.signal.aborted) throw error
+      })
+      .finally(() => {
+        dispose?.()
+        if (this.interruptToolControllers.get(args.toolCallId) === controller) {
+          this.interruptToolControllers.delete(args.toolCallId)
+          this.pendingToolExecutions.delete(args.toolCallId)
+        }
+      })
+    this.pendingToolExecutions.set(args.toolCallId, wait)
   }
 
   private async addToolResultForClientTool(
@@ -3247,6 +4281,7 @@ export class ChatClient<
     clientTool: AnyClientTool | undefined,
     continuationGeneration: number,
     context?: ChatClientRunEventContext,
+    interruptSignal?: AbortSignal,
   ): Promise<void> {
     if (result.state !== 'output-error') {
       try {
@@ -3274,6 +4309,8 @@ export class ChatClient<
       }
     }
 
+    // Cancellation can arrive while the output schema validates.
+    if (interruptSignal?.aborted) return
     this.events.toolResultAdded(
       result.toolCallId,
       result.tool,
@@ -3293,6 +4330,7 @@ export class ChatClient<
         ? result.errorText || 'Tool execution failed'
         : undefined,
     )
+    this.toolResultRevision++
     this.devtoolsBridge.emitSnapshot()
 
     const resolvedViaInterrupt =
@@ -3344,11 +4382,20 @@ export class ChatClient<
   /**
    * Queue an action to be executed after the current stream ends
    */
-  private queuePostStreamAction(action: () => Promise<void>): void {
+  private queuePostStreamAction(
+    action: () => Promise<void>,
+    onSkip?: () => void,
+  ): void {
     const continuationGeneration = this.continuationGeneration
-    this.postStreamActions.push(async () => {
-      if (continuationGeneration !== this.continuationGeneration) return
-      await action()
+    this.postStreamActions.push({
+      run: async () => {
+        if (continuationGeneration !== this.continuationGeneration) {
+          onSkip?.()
+          return
+        }
+        await action()
+      },
+      ...(onSkip ? { onSkip } : {}),
     })
   }
 
@@ -3359,9 +4406,9 @@ export class ChatClient<
     if (this.draining) return
     this.draining = true
     try {
-      let action: (() => Promise<void>) | undefined
-      while ((action = this.postStreamActions.shift()) !== undefined) {
-        await action()
+      let entry: { run: () => Promise<void>; onSkip?: () => void } | undefined
+      while ((entry = this.postStreamActions.shift()) !== undefined) {
+        await entry.run()
       }
     } finally {
       this.draining = false
@@ -3385,6 +4432,13 @@ export class ChatClient<
     }
 
     if (this.shouldAutoSend()) {
+      // One continuation carries the tool results of one round. A run that
+      // ends with a bare `RUN_FINISHED {finishReason: 'stop'}` adds no
+      // assistant message, so the last assistant message stays the completed
+      // tool-call turn and `shouldAutoSend` stays true. Without this guard the
+      // next queued check resends the same messages (#2464).
+      if (this.toolResultRevision === this.continuedToolResultRevision) return
+      const continuedRevision = this.toolResultRevision
       this.continuationPending = true
       this.continuationSkipped = false
       let succeeded = false
@@ -3393,6 +4447,9 @@ export class ChatClient<
       } finally {
         this.continuationPending = false
       }
+      // Only a delivered continuation counts as done, so a failed request can
+      // still be retried by the next queued check.
+      if (succeeded) this.continuedToolResultRevision = continuedRevision
       // If a queued check was skipped while continuationPending was true
       // (e.g. a chained approval responded to during the stream), re-evaluate
       // now that the flag is cleared. Only replay after a successful stream —
@@ -3438,39 +4495,26 @@ export class ChatClient<
   /**
    * Get current messages
    */
-  getMessages(): Array<UIMessage<TTools>> {
-    // StreamProcessor is untyped over client tools / output schema.
-    return this.processor.getMessages() as Array<UIMessage<TTools>>
+  getMessages(): Array<UIMessage<TTools, unknown, undefined, TActivities>> {
+    // StreamProcessor is untyped over client tools, output schema, and
+    // activity types.
+    return this.processor.getMessages() as Array<
+      UIMessage<TTools, unknown, undefined, TActivities>
+    >
   }
 
   getSubagents() {
     return [...this.subagentHandles.values()]
   }
 
-  private devtoolsSnapshotQueued = false
-
-  /** One devtools snapshot per microtask, however many chunks arrive. */
-  private queueDevtoolsSnapshot(): void {
-    if (this.devtoolsSnapshotQueued) return
-    this.devtoolsSnapshotQueued = true
-    queueMicrotask(() => {
-      this.devtoolsSnapshotQueued = false
-      this.devtoolsBridge.emitSnapshot()
-    })
-  }
-
   private syncSubagentHandles(): void {
-    // The card metadata carries the checked input of an agent with
-    // `inputSchema`. The handle shows it as `input`.
-    // A card copied from a handle can hold an old `input`. Read it fresh.
-    const fieldsOf = (subagent: SubagentHandle) => {
-      const { input: _old, ...card } = subagent
-      const input = subagentInputOf(card.metadata)
-      return input === undefined ? card : { ...card, input }
-    }
     // Every card, nested ones included, gets a handle.
     const cards = collectSubagentParts(this.processor.getMessages())
-    const present = new Set(cards.map((part) => part.subagent.id))
+    if (cards.length === 0 && this.subagentHandles.size === 0) {
+      return
+    }
+    const present = new Set<string>()
+    for (const part of cards) present.add(part.subagent.id)
     // A card that left the messages (clear, reload) loses its handle.
     for (const id of this.subagentHandles.keys()) {
       if (!present.has(id)) this.subagentHandles.delete(id)
@@ -3486,12 +4530,12 @@ export class ChatClient<
         for (const key of Object.keys(existing)) {
           Reflect.deleteProperty(existing, key)
         }
-        Object.assign(existing, fieldsOf(part.subagent), { stop })
+        Object.assign(existing, subagentCardFields(part.subagent), { stop })
         part.subagent = existing
         continue
       }
       const handle: SubagentHandle = {
-        ...fieldsOf(part.subagent),
+        ...subagentCardFields(part.subagent),
         stop: () => {
           this.stopSubagent(id)
         },
@@ -3597,14 +4641,33 @@ export class ChatClient<
   }
 
   private messagesForSend(messages: Array<UIMessage>) {
-    const forModel = messages.filter((message) => message.role !== 'activity')
+    // Activity is frontend-only, so it stays local. Two exceptions: a decided
+    // `sandbox.approval` row (the server reads the user's decision from it),
+    // and the activity types a GenUI adapter asked for (`genUi`).
+    const isDecidedApproval = (message: UIMessage) =>
+      message.parts.some(
+        (part) =>
+          sandboxApprovalActivity.is(part) && part.content.status !== 'pending',
+      )
+    const isSentActivity = (message: UIMessage) =>
+      message.parts.some(
+        (part) =>
+          part.type === 'activity' &&
+          this.sentActivityTypes.has(part.activityType),
+      )
+    const forModel = messages.filter(
+      (message) =>
+        message.role !== 'activity' ||
+        isDecidedApproval(message) ||
+        isSentActivity(message),
+    )
     if (this.historyPageSize === undefined) {
       return forModel
     }
     const unknownMessages: Array<UIMessage> = []
     for (const message of forModel) {
       const isKnown = this.knownServerMessageIds.has(message.id)
-      if (isKnown) {
+      if (isKnown && !isDecidedApproval(message)) {
         continue
       }
       unknownMessages.push(message)
@@ -3639,7 +4702,7 @@ export class ChatClient<
   // start a new run with the paused tool calls unanswered. The run that
   // answers them drains the queue when it ends.
   private hasOpenInterrupts(): boolean {
-    return this.interruptManager.getInterrupts().length > 0
+    return this.interruptManager.hasResumableInterrupts()
   }
 
   /**
@@ -3706,8 +4769,20 @@ export class ChatClient<
         }
       }
     } finally {
+      const shouldResume = this.resumeQueueDrainAfterInterrupt
+      this.resumeQueueDrainAfterInterrupt = false
       this.messageQueueDraining = false
       this.stopMessageQueueDrain = false
+      // If an interrupting send already settled before this aborted drain
+      // finished unwinding, resume draining any remaining queued items.
+      if (
+        shouldResume &&
+        !this.isLoading &&
+        !this.hasOpenInterrupts() &&
+        this.messageQueue.length > 0
+      ) {
+        await this.drainQueue()
+      }
     }
   }
 
@@ -3718,6 +4793,10 @@ export class ChatClient<
   private discardPendingSends(): void {
     this.sendInFlight = false
     this.flushQueue()
+    const skipped = this.postStreamActions.splice(0)
+    for (const entry of skipped) {
+      entry.onSkip?.()
+    }
   }
 
   /**
@@ -3754,6 +4833,7 @@ export class ChatClient<
    * removed.
    */
   private flushQueue(): void {
+    this.resumeQueueDrainAfterInterrupt = false
     if (this.messageQueue.length === 0) return
     this.messageQueue = []
     this.emitQueueChange()
@@ -3818,20 +4898,36 @@ export class ChatClient<
    * Manually set messages
    */
   setMessagesManually(messages: ReadonlyArray<UIMessage<TTools>>): void {
+    const hadResume =
+      this.lastResume !== null ||
+      this.rejoinRunId !== null ||
+      this.localApprovals !== null ||
+      this.interruptManager.getDescriptors().length > 0
+    this.rejoinRunId = null
+    this.localApprovals = null
+    this.pendingLocalApprovals = []
+    this.hydratedClientToolCallIds.clear()
     this.processor.setMessages(thawMessages(messages))
+    if (hadResume) {
+      this.lastResume = null
+      this.persistor?.persistResumeSnapshot(null)
+      this.interruptManager.reset()
+    }
     this.devtoolsBridge.emitSnapshot()
   }
 
   /**
    * Update options refs (for use in React hooks to avoid recreating client)
    */
-  updateOptions(options: ChatClientUpdateOptionsWithoutContext<TTools>): void
   updateOptions(
-    options: ChatClientUpdateOptionsWithoutContext<TTools> &
-      Pick<ChatClientOptions<TTools, TContext>, 'context'>,
+    options: ChatClientUpdateOptionsWithoutContext<TTools, TInterrupts>,
   ): void
   updateOptions(
-    options: ChatClientUpdateOptionsWithoutContext<TTools> & {
+    options: ChatClientUpdateOptionsWithoutContext<TTools, TInterrupts> &
+      Pick<ChatClientOptions<TTools, TContext, TInterrupts>, 'context'>,
+  ): void
+  updateOptions(
+    options: ChatClientUpdateOptionsWithoutContext<TTools, TInterrupts> & {
       context?: TContext | undefined
     },
   ): void {
@@ -3876,12 +4972,39 @@ export class ChatClient<
       this.context = options.context
     }
     if (options.tools !== undefined) {
-      this.interruptManager.updateTools(options.tools)
-      this.clientToolsRef.current = new Map()
-      for (const tool of options.tools) {
-        this.clientToolsRef.current.set(tool.name, tool)
+      const prev = this.prevToolsOption
+      let sameTools = prev !== undefined && prev.length === options.tools.length
+      if (sameTools && prev) {
+        for (let i = 0; i < options.tools.length; i++) {
+          if (prev[i] !== options.tools[i]) {
+            sameTools = false
+            break
+          }
+        }
       }
-      this.devtoolsBridge.notifyToolsChanged()
+      if (!sameTools) {
+        this.prevToolsOption = [...options.tools]
+        this.clientToolsRef.current = new Map()
+        for (const tool of options.tools) {
+          this.clientToolsRef.current.set(tool.name, tool)
+        }
+        this.cachedWireClientTools = null
+        this.interruptManager.updateTools(options.tools)
+        if (this.tailing) {
+          this.reconcileHydratedClientTools()
+        }
+        this.devtoolsBridge.notifyToolsChanged()
+      }
+    }
+    if (options.interrupts !== undefined) {
+      this.interruptManager.updateInterrupts(options.interrupts)
+    }
+    if (options.genUi !== undefined) {
+      this.sentActivityTypes = new Set(
+        options.genUi.flatMap(
+          (adapter) => adapter.client?.sendActivityTypes ?? [],
+        ),
+      )
     }
     if (options.queue !== undefined) {
       this.queueConfig = normalizeQueueOption(options.queue)
@@ -3937,12 +5060,21 @@ export class ChatClient<
     // lands mid-teardown must not start new work. In particular a hydration fetch
     // that resolves after this point must not open a tail — see `hydrateFromServer`.
     this.disposed = true
+    // Invalidate late client-tool results and abort running client tools, so
+    // nothing resumes or streams on a disposed client. Unlike `stop()`, keep
+    // the resume state: the pending interrupts must survive a remount.
+    this.continuationGeneration++
+    this.clientToolAbortController.abort()
     // `unsubscribe()` below already aborts the in-flight stream (it calls
     // `cancelInFlightStream({ abortSubscription: true })`), so disposal does drop
     // an open tail. Verified by mutation: removing an extra abort here changes
     // nothing, because unsubscribe covers it.
     this.unsubscribe()
+    this.persistor?.dispose()
     this.devtoolsBridge.dispose()
     this.devtoolsMounted = false
+    this.runParents.clear()
+    this.supersededInterruptRunIds.clear()
+    this.streamReachedSend.clear()
   }
 }

@@ -24,10 +24,16 @@ import { once } from 'node:events'
 import {
   McpServer,
   WebStandardStreamableHTTPServerTransport,
+  isSpecType,
 } from '@modelcontextprotocol/server'
 import { readRawBody, sendWebResponse, toWebRequest } from './node-web'
 import type { AddressInfo } from 'node:net'
-import type { AnyTool, EmitCustomEventOptions } from '@tanstack/ai'
+import type { ToolAnnotations } from '@modelcontextprotocol/server'
+import type {
+  AnyTool,
+  EmitCustomEventOptions,
+  ToolExecutionContext,
+} from '@tanstack/ai'
 
 /**
  * Name of the bridged MCP server. The agent sees tools as
@@ -79,6 +85,15 @@ export interface ToolBridgeCoreOptions {
     options?: EmitCustomEventOptions,
   ) => void
   /**
+   * Forwarded to each tool's `execute()` as `context.emitActivity`, so a
+   * bridged tool can send an activity (for example a progress card) to the
+   * client while it runs. The harness adapter supplies one that puts the
+   * `ACTIVITY_SNAPSHOT` chunk on its live output stream. Without it,
+   * `context.emitActivity` is `undefined`, so
+   * `context?.emitActivity?.(definition, id, content)` does nothing.
+   */
+  emitActivity?: ToolExecutionContext['emitActivity']
+  /**
    * Optional permission-prompt tool (e.g. for Claude Code's
    * `--permission-prompt-tool`). When set, the bridge exposes an extra MCP tool
    * `<name>` whose handler returns the orchestrator's allow/deny decision.
@@ -91,6 +106,8 @@ export interface ToolDescriptor {
   name: string
   description?: string
   inputSchema: { type: 'object'; [key: string]: unknown }
+  /** `metadata.annotations` of the tool, for example `readOnlyHint`. */
+  annotations?: ToolAnnotations
 }
 
 /**
@@ -171,6 +188,10 @@ export function createToolBridgeCore(
           name: tool.name,
           description: tool.description,
           inputSchema: toObjectSchema(tool.inputSchema),
+          // An MCP client rejects the whole list for one bad hint.
+          annotations: isSpecType.ToolAnnotations(tool.metadata?.annotations)
+            ? tool.metadata?.annotations
+            : undefined,
         })),
         ...(permissionDescriptor ? [permissionDescriptor] : []),
       ]
@@ -195,6 +216,9 @@ export function createToolBridgeCore(
           // No-op default so tools that always call it (e.g. code mode) don't
           // crash when the transport didn't wire a sink.
           emitCustomEvent: options.emitCustomEvent ?? (() => {}),
+          // No default: it is optional on the tool context, so tools call it
+          // as `context?.emitActivity?.()`.
+          emitActivity: options.emitActivity,
         })
         const text =
           typeof result === 'string' ? result : JSON.stringify(result)

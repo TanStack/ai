@@ -37,6 +37,12 @@ export interface LovableImageConfig extends LovableClientConfig {
    * HTTP(S) URL image inputs throw.
    */
   allowUrlFetch?: boolean
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: LovableImageProviderOptions
 }
 
 function supportsImageMask(model: string): boolean {
@@ -93,8 +99,8 @@ export class LovableImageAdapter<
   private readonly allowUrlFetch: boolean
 
   constructor(config: LovableImageConfig, model: TModel) {
-    super(model, {})
-    const { allowUrlFetch, ...clientOptions } = config
+    const { allowUrlFetch, defaultModelOptions, ...clientOptions } = config
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(clientOptions))
     this.allowUrlFetch = allowUrlFetch ?? false
   }

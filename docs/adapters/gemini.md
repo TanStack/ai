@@ -118,14 +118,14 @@ You now have a streaming Gemini chat. [Tools](../tools/tools) and [Structured Ou
 
 ## Images
 
-`geminiImage` takes the Gemini native image models (Nano Banana), such as `gemini-nano-banana-2.1`. Set an aspect ratio and a resolution tier in `size`, for example `"16:9_4K"`. You can edit the last image with a short prompt.
+`geminiImage` takes the Gemini native image models (Nano Banana), such as `gemini-nano-banana-3`. Set an aspect ratio and a resolution tier in `size`, for example `"16:9_4K"`. You can edit the last image with a short prompt.
 
 ```typescript
 import { generateImage } from "@tanstack/ai";
 import { geminiImage } from "@tanstack/ai-gemini";
 
 const result = await generateImage({
-  adapter: geminiImage("gemini-nano-banana-2.1"),
+  adapter: geminiImage("gemini-nano-banana-3"),
   prompt: "A futuristic cityscape at sunset",
   threadId: "thread-1",
   numberOfImages: 1,
@@ -135,7 +135,7 @@ const result = await generateImage({
 console.log(result.images);
 ```
 
-The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). Transparent images, upscales, SVGs, and grounding are on [Gemini Image Features](../media/gemini-image-features). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select **Nano Banana 3**.
 
 ## Video understanding
 
@@ -268,6 +268,91 @@ Tools that act:
 
 Each tool, with a full sample, is on [Gemini: Advanced](./gemini-advanced#provider-tools). For which models take which tool, see [Provider Tools](../tools/provider-tools.md).
 
+## Computer use
+
+Pass `geminiText` and the tools from `createComputerUse` to `chat()`. Gemini can [switch between your desktop and a separate Chromium browser](../computer-use/drivers#let-the-model-switch-between-your-desktop-and-a-browser).
+
+**Run this only on a machine you control.** The model can see the screen and act in signed-in apps. For browser access alone, use [`playwrightComputer`](../computer-use/computer-use#2-give-the-model-a-browser).
+
+```ts
+import { chat, maxIterations } from '@tanstack/ai'
+import { localComputer } from '@tanstack/ai-computer-local'
+import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { geminiText } from '@tanstack/ai-gemini'
+
+const computer = createComputerUse({
+  driver: localComputer({ browser: playwrightAdapter() }),
+})
+
+export function run(task: string, threadId: string) {
+  return chat({
+    adapter: geminiText('gemini-4-hydrogen'),
+    messages: [{ role: 'user', content: task }],
+    threadId,
+    tools: computer.tools,
+    middleware: [computer.middleware],
+    interrupts: [computer.interrupt],
+    agentLoopStrategy: maxIterations(15),
+  })
+}
+```
+
+Try "Open tanstack.com in the separate browser and tell me the page title." Call `await computer.close(threadId)` when the conversation ends.
+
+If Gemini asks for confirmation, the run pauses. [Show the approval card and resume the run](../computer-use/safety-checks). The adapter returns a screenshot with the result.
+
+Use `geminiText` for this setup. The experimental Interactions adapter does not support it. Add [`computerUseTool`](./gemini-advanced#computerusetool) only if you handle the actions yourself.
+
+## Evaluate
+
+Sometimes you need an answer your code can branch on, not chat text: a queue name, an urgency level, or a yes or no. Use `geminiDecider` with `decide()` to ask typed questions about one shared `state`. The adapter calls the Gemini Decisions API (`/v1beta/decisions`):
+
+```typescript
+import { decide, choice, score, boolean } from "@tanstack/ai";
+import { geminiDecider } from "@tanstack/ai-gemini";
+
+const ticket = {
+  subject: "Charged twice for the same invoice",
+  body: "Please refund the extra payment.",
+};
+
+const result = await decide({
+  adapter: geminiDecider("gemini-decision-1"),
+  state: ticket,
+  questions: {
+    queue: choice({
+      instructions: "Which team should handle this ticket?",
+      options: {
+        billing: "Payments, invoices, refunds",
+        tech: "Bugs, outages, integrations",
+        sales: "Pricing, upgrades, new accounts",
+      },
+    }),
+    urgency: score({
+      instructions: "How urgent is this ticket?",
+      levels: ["low", "medium", "high"],
+    }),
+    refund: boolean({
+      instructions: "Is the customer asking for a refund?",
+    }),
+  },
+});
+
+console.log(result.queue.value); // "billing"
+console.log(result.urgency.value); // "medium"
+console.log(result.refund.value); // true
+console.log(result.meta.usage);
+```
+
+`geminiDecider` reads `GOOGLE_API_KEY` or `GEMINI_API_KEY`. To pass a key yourself, use `createGeminiDecider("gemini-decision-1", "AIza...")`.
+
+- `gemini-decision-1` is the Decisions model.
+- An object `state` goes to Gemini as the request `input`.
+- `boolean()` questions work. The adapter maps the `true` and `false` criteria to Gemini's `true_description` and `false_description` fields.
+
+See the [Evaluate guide](../evaluate/evaluate) for the question helpers, the result shape, abort, and middleware.
+
 ## Models and options
 
 ### Model options
@@ -313,7 +398,7 @@ const stream = chat({
 
 What goes to Gemini:
 
-- Gemini 3 models: `thinkingConfig.thinkingLevel`.
+- Gemini 3 and Gemini 4 models: `thinkingConfig.thinkingLevel`.
 - Gemini 2.5 models: `thinkingConfig.thinkingBudget`. Set it with `budgetTokens`, or the level picks it. `off` sends a budget of `0`.
 - `summary` sets `thinkingConfig.includeThoughts`, so the thinking text streams.
 - `geminiTextInteractions`: `generation_config.thinking_level` and `thinking_summaries`.
@@ -322,7 +407,8 @@ The levels of each model:
 
 | Model | Levels | `budgetTokens` |
 | --- | --- | --- |
-| `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.1-pro-preview` | `low`, `medium`, `high` | no |
+| `gemini-4-neon`, `gemini-4-hydrogen` | `low`, `medium`, `high`, `xhigh` | no |
+| `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.1-pro-preview`, `gemini-3.1-pro-preview-customtools` | `low`, `medium`, `high` | no |
 | `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.1-flash-lite-preview`, `gemini-3-flash-preview` | `minimal` to `high` | no |
 | `gemini-2.5-pro` | `minimal` to `high` | yes |
 | `gemini-2.5-flash`, `gemini-2.5-flash-lite` | `off`, `high` | yes |
@@ -342,6 +428,10 @@ const stream = chat({
 ```
 
 Image models keep their own `thinkingConfig` in `modelOptions`. See [Image model options](./gemini-advanced#image-model-options).
+
+### Structured output errors
+
+If you call `adapter.structuredOutput()` directly and Gemini rejects the request, catch the original `ApiError`. Read its `status` for the HTTP code, such as `429` for a quota limit. If a custom fetch rejects with a value other than an `Error`, the adapter puts that value in `error.cause`.
 
 ### Filtered responses
 
@@ -364,12 +454,14 @@ for await (const chunk of stream) {
 }
 ```
 
+Read `metadata.providerStopReason` on `RUN_FINISHED` or `RUN_ERROR` for the Gemini candidate's original `finishReason`. For example, `SAFETY` and `RECITATION` both map to `content_filter`. A blocked prompt has no candidate, so it has no `providerStopReason`.
+
 The Gemini finish reasons that set `"content_filter"`:
 
 - Text: `SAFETY`, `RECITATION`, `BLOCKLIST`, `PROHIBITED_CONTENT`, and `SPII`.
 - Image: `IMAGE_SAFETY`, `IMAGE_PROHIBITED_CONTENT`, and `IMAGE_RECITATION`.
 
-A filtered structured output ends with `RUN_ERROR` and code `content_filter` instead. A reply cut at `maxOutputTokens` ends with `RUN_ERROR` and code `max_tokens`.
+A filtered structured output ends with `RUN_ERROR` and code `content_filter` instead. A reply cut at `maxOutputTokens` ends with `RUN_ERROR` and code `max_tokens`. A reply the model could not complete ends with `RUN_ERROR` too: `MALFORMED_FUNCTION_CALL` gives code `malformed_function_call` and `LANGUAGE` gives code `language`.
 
 ### Models
 
@@ -377,12 +469,13 @@ Newest first. The package exports the full lists, for example `GeminiTextModels`
 
 | Activity | Factory | Models |
 | --- | --- | --- |
-| Chat | `geminiText` | `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-3.1-flash-lite-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite` |
-| Images | `geminiImage` | `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image` |
-| Speech | `geminiSpeech` | `gemini-3.1-flash-tts-preview`, `gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts` |
+| Chat | `geminiText` | `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-pro-preview-customtools`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-3.1-flash-lite-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite` |
+| Images | `geminiImage` | `gemini-nano-banana-3`, `gemini-nano-banana-2.1`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image` |
+| Speech | `geminiSpeech` | `gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`, `gemini-3.1-flash-tts-preview`, `gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts` |
 | Music | `geminiAudio` | `lyria-3-pro-preview`, `lyria-3-clip-preview` |
 | Video | `geminiVideo` | `veo-3.1-generate-preview`, `veo-3.1-fast-generate-preview`, `veo-3.1-lite-generate-preview`, `gemini-omni-1.2-flash`, `gemini-omni-1.1-flash` |
 | Embeddings | `geminiEmbedding` | `gemini-embedding-001` |
+| Evaluate | `geminiDecider` | `gemini-decision-1` |
 
 `adapter.inputModalities` lists the input kinds of the selected model. See [Check what a model accepts](../advanced/extend-adapter#check-what-a-model-accepts).
 

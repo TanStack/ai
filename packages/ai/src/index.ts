@@ -11,12 +11,18 @@ export {
   generateAudio,
   generateVideo,
   getVideoJobStatus,
+  generate3dModel,
+  get3dModelJobStatus,
   generateSpeech,
   listVoices,
   generateVoice,
   generateTranscription,
   embed,
   generateWorld,
+  generate3dMotion,
+  get3dMotionJobStatus,
+  cancel3dMotionJob,
+  MOTION3D_EVENTS,
   generateLiveVideo,
   uploadFile,
   getFile,
@@ -31,11 +37,13 @@ export { createRerankOptions } from './activities/rerank/index'
 export { createImageOptions } from './activities/generateImage/index'
 export { createAudioOptions } from './activities/generateAudio/index'
 export { createVideoOptions } from './activities/generateVideo/index'
+export { create3dModelOptions } from './activities/generate3dModel/index'
 export { createSpeechOptions } from './activities/generateSpeech/index'
 export { createVoiceOptions } from './activities/generateVoice/index'
 export { createTranscriptionOptions } from './activities/generateTranscription/index'
 export { createEmbedOptions } from './activities/embed/index'
 export { createWorldOptions } from './activities/generateWorld/index'
+export { create3dMotionOptions } from './activities/generate3dMotion/index'
 export { createLiveVideoOptions } from './activities/generateLiveVideo/index'
 
 // Re-export types
@@ -58,6 +66,15 @@ export type {
   TranscriptionAdapter,
   AnyVideoAdapter,
   VideoAdapter,
+  AnyModel3dAdapter,
+  Model3dAdapter,
+  Model3dAdapterConfig,
+  Model3dActivityOptions,
+  Model3dActivityResult,
+  Model3dProviderOptions,
+  Model3dPromptForAdapter,
+  Model3dJobStatusOptions,
+  Model3dJobStatusResult,
   AnyEmbeddingAdapter,
   EmbeddingAdapter,
   AnyRerankAdapter,
@@ -72,6 +89,14 @@ export type {
   WireAnswer,
   AnyWorldAdapter,
   WorldAdapter,
+  AnyMotion3dAdapter,
+  Motion3dAdapter,
+  Motion3dActivityOptions,
+  Motion3dActivityResult,
+  Motion3dProviderOptions,
+  Motion3dJobStatusOptions,
+  Motion3dJobStatusResult,
+  CancelMotion3dJobOptions,
   AnyLiveVideoAdapter,
   LiveVideoAdapter,
   FilesAdapter,
@@ -79,6 +104,9 @@ export type {
   FileHandle,
   FileUploadInput,
 } from './activities/index'
+
+// 3D model adapter base (experimental)
+export { BaseModel3dAdapter } from './activities/generate3dModel/adapter'
 
 // Rerank adapter base + types
 export { BaseRerankAdapter } from './activities/rerank/adapter'
@@ -154,13 +182,25 @@ export {
   type InferToolName,
   type InferToolInput,
   type InferToolOutput,
+  type InferToolResultMetadata,
   type ApprovalCapabilityOf,
   type ApprovalSchemaConfig,
   type ApprovalSchemaOf,
   type InputSchemaOf,
   type OutputSchemaOf,
   type NoSchema,
+  type TruncateStrategy,
+  type FieldProjection,
+  type ToolContextPolicy,
 } from './activities/chat/tools/tool-definition'
+export {
+  truncateHead,
+  truncateTail,
+  truncateHeadTail,
+  dropWithRef,
+  aboveTokens,
+  type StrategyOptions,
+} from './activities/chat/tools/projection-builders'
 export {
   hashSchemaInput,
   normalizeApprovalSchema,
@@ -193,11 +233,19 @@ export type {
   MCPRequestMeta,
   MCPRequestMetaInput,
   ChatMCPOptions,
+  ChatMCPAttachResources,
+  ChatMCPPrompt,
+  ChatMCPPromptRef,
+  ChatMCPResolvedContext,
   MCPConnectionPolicy,
+  McpResourceReadResult,
 } from './activities/chat/mcp/types'
 
 // MCP error classes (value exports — usable with instanceof)
-export { MCPDuplicateToolNameError } from './activities/chat/mcp/manager'
+export {
+  MCPDuplicateToolNameError,
+  mergeMcpContextIntoMessages,
+} from './activities/chat/mcp/manager'
 export { DuplicateToolNameError } from './activities/chat/tools/unique-tool-names'
 export { SkillLimitError } from './utilities/errors'
 export type { SkillLimitErrorInit } from './utilities/errors'
@@ -299,7 +347,10 @@ export type {
   AfterToolCallDecision,
   AfterToolCallInfo,
   IterationInfo,
+  ModelCallRequest,
+  ModelCallTurn,
   ToolPhaseCompleteInfo,
+  SubagentUsageInfo,
   UsageInfo,
   FinishInfo,
   AbortInfo,
@@ -348,6 +399,27 @@ export type {
   InterruptDefinitionOptions,
   InterruptBindingDescriptor,
 } from './interrupt-definition'
+
+// Typed activities
+export {
+  defineActivityType,
+  sandboxApprovalActivity,
+  sandboxStatusActivity,
+} from './activity-types'
+export type {
+  ActivityContentInput,
+  ActivityContentOf,
+  ActivityContentSchema,
+  ActivityPartOf,
+  ActivityTypeDefinition,
+  AnyActivityTypeDefinition,
+  BuiltInActivityPart,
+  OtherActivityPart,
+  OtherActivityType,
+  SandboxApprovalContent,
+  SandboxStatusContent,
+  TypedActivityPart,
+} from './activity-types'
 
 export {
   INTERRUPT_BINDING_VERSION,
@@ -407,6 +479,21 @@ export type {
   LogRecord,
   LogRecordsWriter,
 } from './activities/chat/middleware/index'
+export {
+  genUI,
+  defineGenUIAdapter,
+  type GenUIAdapter,
+  type GenUIClientAdapter,
+  type GenUIMessageLike,
+  type GenUIOptions,
+  type GenUIServerAdapter,
+  type GenUIServerSession,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
+  type GenUIToolConfig,
+  type InferGenUISurface,
+} from './middlewares/gen-ui'
 // A persistence store gives the agent tools the stored children.
 export {
   LoadChildCapability,
@@ -500,7 +587,9 @@ export type { Scope } from './scope'
 
 export {
   firstSentence,
+  lazySearchInputSchema,
   renderLazyCatalogEntry,
+  searchLazyTools,
 } from './activities/chat/tools/lazy-tools'
 
 // Usage utilities
@@ -526,11 +615,22 @@ export { normalizeSystemPrompts } from './system-prompts'
 export { detectImageMimeType } from './utils'
 
 // Realtime
-export { realtimeToken, createRealtimeEventEmitter } from './realtime/index'
+export {
+  realtimeToken,
+  realtimeSession,
+  createRealtimeEventEmitter,
+} from './realtime/index'
 export type {
   RealtimeToken,
   RealtimeTokenAdapter,
   RealtimeTokenOptions,
+  RealtimeSessionRequest,
+  RealtimeSessionAnswer,
+  RealtimeSessionAdapter,
+  RealtimeSessionOptions,
+  RealtimeRelayCreateSession,
+  RealtimeRelayAdapter,
+  RealtimeConnectOptions,
   RealtimeSessionConfig,
   RealtimeToolConfig,
   VADConfig,
@@ -623,6 +723,7 @@ export {
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
+  parseToolOutput,
 } from './utilities/tool-result'
 export {
   assertMessagesFileSourceSupport,

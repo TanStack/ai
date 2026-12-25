@@ -120,7 +120,7 @@ Call `subscription.unsubscribe()` to stop.
 The conversation:
 
 - `messages`: the lines to show. Each message has a `role`: `user`, `assistant`, or `notice`.
-- `status`: `idle`, `running`, or `requires_action`. Only the host that owns the thread runs turns. On another host, `idle` does not mean that no turn runs.
+- `status`: `idle`, `running`, or `requires_action`. Only the host that owns the thread runs turns. Another host reads the status from the log, so it is `running` there too while a turn runs.
 - `connection`: `open`, `reconnecting`, or `closed`.
 
 What waits for the user. Each item is a [wait](./waits) of the session:
@@ -139,6 +139,7 @@ The session:
 - `agents`: the background agents that run now. Each one has an `id`, a `name`, a `status` (`running`, or `waiting` for an answer), `send`, and `cancel`.
 - `queuedTurns` and `waitingInputs`: how many messages wait for their turn, and which ones, in the order they run.
 - `plugins`: the saved state of each plugin, by plugin name.
+- `activities`: the activity rows of the session, for example the status of a sandbox start. See [Show activities](#show-activities).
 
 Settings and usage, for a settings panel or a status bar:
 
@@ -152,7 +153,7 @@ In a harness with `routing`, an assistant message also has `agent`: the name of 
 An assistant message has `parts`. Each part is one of these:
 
 - `text` or `reasoning`: the text, which grows while it streams.
-- `tool-call`: a tool call with its `name`, `args`, and `status` (`running`, `done`, `failed`, or `needs-approval`).
+- `tool-call`: a tool call with its `name`, `args`, and `status` (`running`, `done`, `failed`, or `needs-approval`). It also has `resultMetadata` when the server tool set [result metadata](../tools/tool-result-metadata), also after a reload.
 - `agent`: a child agent, with its own `parts`, its `status`, and its `result` when it gives one. See [Show subagents](#show-subagents).
 - `media`: a file that an agent made. See [Show media](#show-media).
 
@@ -184,7 +185,7 @@ Stop work:
 
 - `view.cancel()`: cancels the running turn. `view.cancel({ operationId })` cancels one operation, for example a background agent.
 - `view.cancelInput({ inputId })`: drops a message from `waitingInputs` before it runs. `view.changeInputDelivery({ inputId, delivery: 'steer' })` moves it into the running turn instead.
-- `view.dispose()`: stops the view when your screen closes. After that, each action throws an error.
+- `view.dispose()`: stops the view when your screen closes, and aborts active event, snapshot, transcript, and describe reads. After that, each action throws an error.
 
 On a view with a [`HarnessClient`](#a-ui-in-the-browser), two actions need `expose` in the harness:
 
@@ -253,7 +254,7 @@ A session and a `HarnessClient` can do all of this. You can also give `createSes
 A source must have these members:
 
 - Inputs: `send`, `resolve`, `cancel`, `answer`, `runCommand`, and `setPluginSetting`.
-- Reads: `events`, `snapshot`, `transcript`, and `describe`.
+- Reads: `events`, `snapshot`, `transcript`, and `describe`. Each read receives `{ signal }` so it can abort when `view.dispose()` runs.
 
 These members are optional:
 
@@ -303,6 +304,7 @@ A command, a durable tool, or an agent run can ask the user with `step.ask`. An 
 - `schema`: the JSON Schema of the answer, when the question has one. Without a schema, the answer is text.
 - `secret`: the answer is a key or a password. Hide what the user types.
 - `url`: a page that the user must open before they answer, for example a payment page.
+- `toolCallId`: the id of the tool call that asks, for a `step.ask` in a durable tool. Use it to show the question with that call. Other questions have none.
 - `answer(value)`: sends the answer.
 
 When a question has a `url`, show the link. The user opens it, then answers. The session does not open the page. This handler adds the link to the screen:
@@ -476,6 +478,48 @@ view.on('agent', (child) => {
 })
 ```
 
+## Show activities
+
+`state.activities` holds the activity rows of the session, for example the start of a sandbox or an approval prompt of a harness adapter. The rows show while a turn runs and after a reload, because the session log keeps them.
+
+Each item has:
+
+- `id`: the id of the row. A new value for the same `id` replaces the item in place.
+- `activityType` and `content`: the type of the row and its last content.
+- `operationId`: the operation that first sent the row.
+
+Compare `activityType` to a built-in name, and TypeScript types `content`. This component shows the sandbox status and the approval prompts:
+
+```tsx
+import type { ViewActivity } from '@tanstack/ai-harness/view'
+
+export function Activities({ activities }: { activities: Array<ViewActivity> }) {
+  return (
+    <ul>
+      {activities.map((activity) => {
+        if (activity.activityType === 'sandbox.status') {
+          return <li key={activity.id}>Sandbox: {activity.content.status}</li>
+        }
+        if (activity.activityType === 'sandbox.approval') {
+          return (
+            <li key={activity.id}>
+              {activity.content.title} ({activity.content.status})
+            </li>
+          )
+        }
+        return null
+      })}
+    </ul>
+  )
+}
+```
+
+Get the list with `useSelector(view.store, (state) => state.activities)`, and pass it to the component. When a run starts a sandbox, the list shows `Sandbox: starting`. The same item then changes to `Sandbox: ready`.
+
+After a reload, `view.ready` fills the list from the session snapshot. The list keeps the order in which the rows were first sent, and an item is not tied to a message.
+
+For an activity type of your own, read the content with the `is()` of its `defineActivityType` definition.
+
 ## Plugin state and plugin events
 
 Plugins show their work through state and events. `state.plugins` holds the saved state of each plugin, by plugin name.
@@ -524,7 +568,7 @@ Each event has:
 
 When the events come:
 
-- `write_file`, `edit_file`, and `patch` send the event after the [`afterWrite` hooks](./coding-tools-backends#run-code-after-a-read-or-a-write) run. So the patch also has the change of [`formatter()`](./coding-tools-backends#format-each-file-after-a-write).
+- `write_file`, `edit_file`, and `patch` send the event after the [`afterWrite` hooks](./coding-tools-backends#run-code-after-a-read-a-write-or-a-removal) run. So the patch also has the change of [`formatter()`](./coding-tools-backends#format-each-file-after-a-write).
 - A `patch` call sends one event for each file. A move is one `'moved'` event.
 - A write that leaves the text as it was sends no event.
 - `bash` sends none. With [`snapshots()`](./snapshots#see-what-a-step-changed), the session also gets `FileChanged` for the files of `bash`, at the end of each model step.

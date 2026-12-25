@@ -1,5 +1,123 @@
 # @tanstack/ai-anthropic
 
+## 1.4.2
+
+### Patch Changes
+
+- [#2613](https://github.com/TanStack/ai/pull/2613) [`8dd05d3`](https://github.com/TanStack/ai/commit/8dd05d3623f974cbdb33b5b64ab200604ce7d5c6) - Make the newly synced models work. `chat({ reasoning })` now has levels for `claude-opus-5-6` and `claude-sonnet-5-6`, and `toolChoice` no longer sends them a forced tool, which they reject. `eleven_ttv_v4` now type-checks, because `@elevenlabs/elevenlabs-js` is at 2.85, and it accepts reference audio. OpenRouter `:variant` ids with their own catalog row, such as `nvidia/nemotron-3-ultra-550b-a55b:free`, no longer claim the combined tools and `outputSchema` support of their base model.
+
+- [#2610](https://github.com/TanStack/ai/pull/2610) [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160) - Update model metadata from modelschemas
+
+## 1.4.1
+
+### Patch Changes
+
+- [#1308](https://github.com/TanStack/ai/pull/1308) [`95ebe3d`](https://github.com/TanStack/ai/commit/95ebe3d19a4ccc3567c04e40aee34decff0877d0) - Model metadata no longer carries prices. Nothing read them, and prices change faster than a package release. To price a call, read the live rate card from modelschemas: see the Model Prices guide.
+
+- [#2072](https://github.com/TanStack/ai/pull/2072) [`aebd902`](https://github.com/TanStack/ai/commit/aebd9025f7290d1a4d8ee7e911590b668e20fbff) - Update model metadata from modelschemas and the gateway catalogs
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-utils@1.2.0
+
+## 1.4.0
+
+### Minor Changes
+
+- [#2394](https://github.com/TanStack/ai/pull/2394) [`a5b9ac9`](https://github.com/TanStack/ai/commit/a5b9ac95e028738bf761ee9bdac30f6fc6dcecb3) - `chat({ reasoning: 'off' })` on `claude-sonnet-5-5` sends `thinking: { type: 'between_tools' }`, its lowest thinking setting, with no effort and no thinking-binding beta. Claude does not think before it answers, and updates between tool calls can still come back as thinking. Before, `off` was a type error on this model and moved to `low` at run time.
+
+### Patch Changes
+
+- [#2380](https://github.com/TanStack/ai/pull/2380) [`a7485ef`](https://github.com/TanStack/ai/commit/a7485ef9d603bb59da0b07f0dd0927dc6875200f) - An assistant message with tool calls whose `content` is an array of content parts now sends each part, as an assistant message without tool calls already does. Before, it sent one empty text block, which Anthropic rejects with a 400. Empty text parts send no block.
+
+- [#2372](https://github.com/TanStack/ai/pull/2372) [`8c5c55f`](https://github.com/TanStack/ai/commit/8c5c55f4d30c225292320ba5f144b4e631bbca1f) - Send an `outputSchema` with a union of objects in a form Anthropic accepts. A `oneOf` (how Zod writes `z.discriminatedUnion`) now goes out as `anyOf`, and every object gets `additionalProperties: false`, including union branches and `$defs` entries. Before, Anthropic answered such a request with a 400.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
+## 1.3.1
+
+### Patch Changes
+
+- [#2361](https://github.com/TanStack/ai/pull/2361) [`1a6972a`](https://github.com/TanStack/ai/commit/1a6972ac0d6be26cef96107e531f73d3b9890b34) - Fail before the request when the bytes of a text document do not match its charset. Before, the adapter replaced each bad byte with a U+FFFD character and sent the damaged text to Anthropic.
+
+## 1.3.0
+
+### Minor Changes
+
+- [#2254](https://github.com/TanStack/ai/pull/2254) [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc) - Every first-party adapter takes `defaultModelOptions`, of every kind: text, embedding, image, speech, transcription, audio, voice, video, live video, 3D model, 3D motion, world, rerank, summarize, and evaluate. Reactor, and the Gemini and OpenRouter evaluate adapters, have no model options to send, so they do not take it. Each activity (`chat()`, `embed()`, `generateImage()`, `generateSpeech()`, and the others) merges them under the `modelOptions` of each call, one level deep. A key that the call sets replaces the default key in full. A call key set to `undefined` keeps the default. The middleware, the devtools events or logs, and the adapter all get the merged value.
+
+  ```ts
+  const adapter = openaiImage('gpt-image-2.6-flare', {
+    defaultModelOptions: { quality: 'high', output_format: 'webp' },
+  })
+  ```
+
+  `summarize()` with a text-backed summarize adapter applies the `defaultModelOptions` of the wrapped text adapter. A `temperature` in those defaults replaces the built-in summarize temperature. A per-call `maxLength` replaces a token limit that only comes from the defaults.
+
+  The OpenAI, Cloudflare, Ollaya, and TypeSafe evaluate adapters now send `modelOptions` in the request. Before, they did not send them.
+
+  `ollamaText()`, `ollamaEmbedding()`, `tripo3dModel()`, and the summarize factories of every text provider take `defaultModelOptions` too.
+
+  `ai-fal`: an explicit `size` on `generateImage()` or `generateVideo()` now replaces `image_size`, `aspect_ratio`, or `resolution` in `modelOptions`.
+
+  `ai-uthana`: the `defaults` config option is deprecated. Use `defaultModelOptions`.
+
+  `ai-ollama`: for a model name that is not in the model list, `modelOptions` no longer accepts `model`. The adapter sets the model.
+
+  Custom adapters: each `Base*Adapter` class in `@tanstack/ai/adapters` takes `defaultModelOptions` in its constructor config and stores it. Pass it to `super()`. Do not declare the field again in the subclass. `DefaultModelOptionsConfig<TProviderOptions>` is the config type to extend.
+
+### Patch Changes
+
+- [#2329](https://github.com/TanStack/ai/pull/2329) [`848ab21`](https://github.com/TanStack/ai/commit/848ab2166dbca4fd1013847d68bd254f7e767d04) - Anthropic tool `input_schema` keeps top-level JSON Schema keywords such as `additionalProperties`. Chat Completions rewrites a Responses-shaped `modelOptions.tool_choice` (`{ type: 'function', name }`) to `{ type: 'function', function: { name } }`.
+
+- [#2325](https://github.com/TanStack/ai/pull/2325) [`82e6d2d`](https://github.com/TanStack/ai/commit/82e6d2d6d2a9043c9629418819532632e529366b) - Send text data documents (`text/*`, JSON, XML and YAML) to Anthropic as plain text sources, decoded with the charset from the MIME type. Other non-PDF data documents now fail with a clear error before the request.
+
+- [#2242](https://github.com/TanStack/ai/pull/2242) [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4) - Fix model option types that did not match what the provider accepts.
+  - `@tanstack/ai`: an adapter can mark `modelOptions` keys that work only with `reasoning: 'off'` (`offOnlyOptions` on its reasoning capability). `chat()`, `ctx.chat()` and `createChatOptions()` then make those keys a type error when `reasoning` is not `'off'` or not set.
+  - `@tanstack/ai-openai`: on reasoning models (o-series, `gpt-5*`, `gpt-6*`, except `*-chat-latest`), `temperature`, `top_p` and `top_logprobs` type-check only with `reasoning: 'off'`. `o3-deep-research` and `o4-mini-deep-research` have no `'off'` level, so these options are always a type error there. The adapter still drops them at runtime for JS callers. Before, the types accepted them and nothing told you that they were dropped.
+  - `@tanstack/ai-openai`: `gpt-6.1-terra` (`off` to `max`) and `gpt-6.1-terra-pro` (`low` to `max`) now have their reasoning levels. Before, every `reasoning` value was a type error, and the adapter sent no reasoning effort.
+  - `@tanstack/ai-openai`: `service_tier` uses the `ServiceTier` type of the OpenAI SDK. It now accepts `'scale'`, `'fast'` and `'ultrafast'`.
+  - `@tanstack/ai-anthropic`: `claude-opus-5` and `claude-opus-5-5` no longer accept `temperature`, `top_p` or `top_k`. Anthropic returns a 400 for them on these models.
+
+- Updated dependencies [[`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`afed460`](https://github.com/TanStack/ai/commit/afed460573b0e9a2d3672bbe777ed5ec6c28b6fc), [`a88ee8d`](https://github.com/TanStack/ai/commit/a88ee8d963aa3693064282b2d7e19640472b484c), [`7ba3926`](https://github.com/TanStack/ai/commit/7ba3926652519bc0e1ea74e660ef7d0a0d6a37a6), [`7aacd3f`](https://github.com/TanStack/ai/commit/7aacd3fd0b24fb584d52fdf925c92faaef98ab87), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868), [`2d89b06`](https://github.com/TanStack/ai/commit/2d89b062d92a3eef44406c015bf6d0ff2b47e6a4), [`a7501eb`](https://github.com/TanStack/ai/commit/a7501eb0a2223b079076bd106c257803742b0e6c), [`1c55fd5`](https://github.com/TanStack/ai/commit/1c55fd51d2fcafb84f59295736bc42f6d2353868)]:
+  - @tanstack/ai@1.12.0
+
+## 1.2.4
+
+### Patch Changes
+
+- [#2286](https://github.com/TanStack/ai/pull/2286) [`80879e8`](https://github.com/TanStack/ai/commit/80879e8e909a7621d920b18cd9cd13466f9e476d) - Add `claude-fable-5-2` to `anthropicText`: $8 / $40 per million tokens, a 1M-token context window, 128K output tokens, adaptive thinking, and computer use through `computer_toolset` only.
+
+  `anthropicVertexText` accepts `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-1`. Google's Vertex catalog lists these models, so `ANTHROPIC_VERTEX_CHAT_MODELS` now includes them.
+
+- Updated dependencies [[`7d49d2c`](https://github.com/TanStack/ai/commit/7d49d2c8d5a4e821ec9149f650007ab74577b7a8)]:
+  - @tanstack/ai@1.11.0
+
+## 1.2.3
+
+### Patch Changes
+
+- [#1705](https://github.com/TanStack/ai/pull/1705) [`11254c6`](https://github.com/TanStack/ai/commit/11254c68557060185058e063a11bd5826aff1ae4) - The Anthropic text adapter drops `temperature`, `top_p`, and `top_k` from the request on models that reject non-default sampling parameters. `anthropicSummarize()` on those models no longer sends the summarize default `temperature: 0.3`, so the request no longer fails with a 400.
+
+- Updated dependencies [[`7a5d2fe`](https://github.com/TanStack/ai/commit/7a5d2fe0647b60c5502dde06f89f7928859402f9), [`53cbb4c`](https://github.com/TanStack/ai/commit/53cbb4cc4ad9772c94394cf236723795898bb993), [`f6a2e66`](https://github.com/TanStack/ai/commit/f6a2e66ca2695550ef1c10c2e5fae94c686e8b0f), [`27fcd3f`](https://github.com/TanStack/ai/commit/27fcd3f6fa0551e1fd3bbf7ab655a4d4b0b7aee7), [`7cfd902`](https://github.com/TanStack/ai/commit/7cfd90249c6c53909e8addc6e15959936bfaa3b1), [`52c3a23`](https://github.com/TanStack/ai/commit/52c3a23878e8e25fcef53c4079fef6bb5a945e8d), [`de3cf8e`](https://github.com/TanStack/ai/commit/de3cf8e9cfc78280c9390b13e52eb51101f34bbd), [`80377f6`](https://github.com/TanStack/ai/commit/80377f6634f6b86584744fa6459b19dee9a39c82)]:
+  - @tanstack/ai@1.10.0
+
+## 1.2.2
+
+### Patch Changes
+
+- [#2040](https://github.com/TanStack/ai/pull/2040) [`16026d9`](https://github.com/TanStack/ai/commit/16026d91a71d962acc53b05c4ec832aad874a3d8) - Send `thinking.block_binding` set to `drop_block`, and the `thinking-binding-controls-2026-08-01` beta, whenever thinking is on. A compacted history no longer fails with a 400 on a signed thinking block. An `anthropic-beta` request header now adds to the request betas, and does not replace them.
+
+- Updated dependencies [[`92e8799`](https://github.com/TanStack/ai/commit/92e8799d48bb80106234df5d700674f318c56bef), [`e5bb4d5`](https://github.com/TanStack/ai/commit/e5bb4d5e666663664321ea2d3c6cf06176c3d942), [`f25954a`](https://github.com/TanStack/ai/commit/f25954a2867ceacaad11c0a5995ba742e2201934), [`a686f36`](https://github.com/TanStack/ai/commit/a686f360090bec30263ec194742b11333b4d9621), [`c695ada`](https://github.com/TanStack/ai/commit/c695ada5091e7022bf13b235220645ceb65d43b0)]:
+  - @tanstack/ai@1.9.0
+
+## 1.2.1
+
+### Patch Changes
+
+- [#2200](https://github.com/TanStack/ai/pull/2200) [`d0dfd86`](https://github.com/TanStack/ai/commit/d0dfd866288955f5f2208507419775edb3b88ac1) - Give `claude-sonnet-5-5` and `claude-haiku-5-5` their mid-conversation channels. Anthropic supports mid-conversation system messages and tool changes on both models, but they were missing from `ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS`, so a tool or system prompt added during a conversation rewrote the start of the request and missed the prompt cache, even with `midConversationChannels: true`.
+
 ## 1.2.0
 
 ### Minor Changes

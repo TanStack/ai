@@ -10,10 +10,18 @@ import {
   hashToolCallId,
   orderedAssistantBlocks,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
+import {
+  GeminiComputerBlocked,
+  portableComputer,
+  computerArgs,
+  computerReplay,
+  needsConfirmation,
+} from '../tools/portable-computer'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getGeminiProviderToolKind } from '../tools/gemini-provider-tool'
 import { buildGeminiInteractionsUsage, buildGeminiUsage } from '../usage'
@@ -23,7 +31,6 @@ import {
   generateId,
   getGeminiApiKeyFromEnv,
   isGeminiContextOverflow,
-  withHttpTimeout,
 } from '../utils'
 import {
   GEMINI_COMBINED_TOOLS_AND_SCHEMA_MODELS,
@@ -130,6 +137,27 @@ const CONTENT_FILTER_REASONS = new Set<FinishReason>([
   FinishReason.IMAGE_SAFETY,
   FinishReason.IMAGE_PROHIBITED_CONTENT,
   FinishReason.IMAGE_RECITATION,
+])
+
+// Finish reasons where Gemini ended the turn without a usable answer (a
+// function call it could not form, or an unsupported language). Ending these
+// as a normal `stop` would make an agent loop stop silently with no output or
+// tool call, so they end the run with a RUN_ERROR. OTHER stays a normal stop.
+const ABNORMAL_FINISH_REASONS = new Map<FinishReason, [string, string]>([
+  [
+    FinishReason.MALFORMED_FUNCTION_CALL,
+    [
+      'malformed_function_call',
+      'The model produced a malformed function call (finishReason MALFORMED_FUNCTION_CALL).',
+    ],
+  ],
+  [
+    FinishReason.LANGUAGE,
+    [
+      'language',
+      'The model stopped because the response used an unsupported language (finishReason LANGUAGE).',
+    ],
+  ],
 ])
 
 const DEFAULT_MEDIA_MIME_TYPES = {
@@ -388,7 +416,16 @@ function buildInteractionsInput(
 /**
  * Configuration for Gemini text adapter
  */
-export interface GeminiTextConfig extends GeminiClientConfig {}
+export interface GeminiTextConfig<
+  TModel extends string = string,
+> extends GeminiClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
+}
 
 /**
  * Gemini-specific provider options for text/chat
@@ -429,7 +466,11 @@ type ResolveReasoning<TModel extends string> =
 
 type ResolveToolCapabilities<TModel extends string> =
   TModel extends keyof GeminiChatModelToolCapabilitiesByName
-    ? NonNullable<GeminiChatModelToolCapabilitiesByName[TModel]>
+    ? 'computer_use' extends GeminiChatModelToolCapabilitiesByName[TModel][number]
+      ? ReadonlyArray<
+          GeminiChatModelToolCapabilitiesByName[TModel][number] | 'computer'
+        >
+      : GeminiChatModelToolCapabilitiesByName[TModel]
     : readonly []
 
 // ===========================
@@ -468,10 +509,21 @@ export class GeminiTextAdapter<
   override readonly inputModalities = GEMINI_MODEL_INPUT_MODALITIES[this.model]
 
   private readonly client: GeminiClient
-  private readonly timeoutMs: number | undefined
 
-  constructor(config: GeminiTextConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTextConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'
@@ -481,7 +533,6 @@ export class GeminiTextAdapter<
         ? 'google-vertex'
         : 'google-generative-ai'
     this.client = createGeminiClient(config)
-    this.timeoutMs = config.httpOptions?.timeout
   }
 
   async *chatStream(
@@ -543,6 +594,7 @@ export class GeminiTextAdapter<
         // toRunErrorRawEvent); omitted otherwise.
         ...(rawEvent !== undefined && { rawEvent }),
         ...(usage && { usage }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -602,11 +654,29 @@ export class GeminiTextAdapter<
           }),
           input: input as never,
         },
-        { signal: withHttpTimeout(options.request?.signal, this.timeoutMs) },
+        { signal: options.request?.signal },
       )
 
-      const text = interaction.output_text ?? ''
       const usage = buildGeminiInteractionsUsage(interaction.usage)
+
+      // Only `completed` and `incomplete` (truncated) carry a result. Report
+      // every other status as an error, not as a successful `stop`.
+      if (
+        interaction.status !== 'completed' &&
+        interaction.status !== 'incomplete'
+      ) {
+        const message = `Gemini Interactions ${interaction.status}: the interaction ended without a usable response.`
+        logger.errors('gemini.interactionsStream non-success status', {
+          source: 'gemini.interactionsStream',
+          status: interaction.status,
+          interactionId: interaction.id,
+          usage,
+        })
+        yield structuredStreamError(options, message, interaction.status, usage)
+        return
+      }
+
+      const text = interaction.output_text ?? ''
       const responseMetadata = {
         tanstack: {
           ...(interaction.id && { responseId: interaction.id }),
@@ -653,7 +723,7 @@ export class GeminiTextAdapter<
         threadId,
         model,
         timestamp: Date.now(),
-        finishReason: 'stop',
+        finishReason: interaction.status === 'incomplete' ? 'length' : 'stop',
         ...(usage && { usage }),
       }
     } catch (error) {
@@ -673,6 +743,7 @@ export class GeminiTextAdapter<
             : 'An unknown error occurred during the chat stream.',
         ...(overflow && { code: CONTEXT_OVERFLOW_CODE }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
         error: {
           message:
             error instanceof Error
@@ -754,14 +825,14 @@ export class GeminiTextAdapter<
         source: 'gemini.structuredOutput',
       })
       // The provider already billed the tokens, so the caller still gets them.
-      throw Object.assign(
-        new Error(
-          error instanceof Error
-            ? error.message
-            : 'An unknown error occurred during structured output generation.',
-        ),
-        usage && { usage },
-      )
+      const failure =
+        error instanceof Error
+          ? error
+          : new Error(
+              'An unknown error occurred during structured output generation.',
+              { cause: error },
+            )
+      throw usage ? Object.assign(failure, { usage }) : failure
     }
   }
 
@@ -843,12 +914,15 @@ export class GeminiTextAdapter<
         return
       }
       if (finished.finishReason === 'content_filter') {
-        yield structuredStreamError(
-          chatOptions,
-          'Gemini structured-output stream was stopped by a content filter',
-          'content_filter',
-          finished.usage,
-        )
+        yield {
+          ...structuredStreamError(
+            chatOptions,
+            'Gemini structured-output stream was stopped by a content filter',
+            'content_filter',
+            finished.usage,
+          ),
+          metadata: finished.metadata,
+        }
         return
       }
       if (!rawText) {
@@ -900,6 +974,7 @@ export class GeminiTextAdapter<
           failed ? undefined : buildGeminiUsage(seen.usageMetadata),
         ),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
       }
     }
   }
@@ -933,6 +1008,7 @@ export class GeminiTextAdapter<
     let sawFinishReason = false
     let reportedModel: string | undefined
     let accumulatedContent = ''
+    const computer = portableComputer(options.tools)
     const toolCallMap = new Map<
       string,
       {
@@ -940,18 +1016,49 @@ export class GeminiTextAdapter<
         args: string
         index: number
         started: boolean
+        computerAction?: string
         thoughtSignature?: string
+        /** Set once a blocked computer call has emitted its error end. */
+        blocked?: string
       }
     >()
     let nextToolIndex = 0
+
+    function* blockedComputerEnd(
+      toolCallId: string,
+      toolCallData: { name: string; args: string; blocked?: string },
+      message: string,
+    ): Generator<AdapterYieldChunk> {
+      if (toolCallData.blocked) return
+      toolCallData.blocked = message
+      yield {
+        type: EventType.TOOL_CALL_END,
+        toolCallId,
+        toolCallName: toolCallData.name,
+        model,
+        timestamp: Date.now(),
+        args: toolCallData.args,
+        result: JSON.stringify({ error: message }),
+        state: 'output-error',
+      }
+    }
 
     const emitToolCallEnds = function* (): Generator<AdapterYieldChunk> {
       for (const [toolCallId, toolCallData] of toolCallMap.entries()) {
         // Malformed JSON sends no `input`, so core reports the error from
         // the raw `args`.
+        if (toolCallData.blocked) continue
+        let args: string
+        try {
+          args = computerArgs(toolCallData.computerAction, toolCallData.args)
+        } catch (error) {
+          if (!(error instanceof GeminiComputerBlocked)) throw error
+          yield* blockedComputerEnd(toolCallId, toolCallData, error.message)
+          continue
+        }
         let parsedInput: unknown
         try {
-          const parsed = JSON.parse(toolCallData.args)
+          const parsed = JSON.parse(args)
           parsedInput = parsed && typeof parsed === 'object' ? parsed : {}
         } catch {
           // Keep `parsedInput` undefined for the tool error.
@@ -963,7 +1070,7 @@ export class GeminiTextAdapter<
           toolCallName: toolCallData.name,
           model,
           timestamp: Date.now(),
-          args: toolCallData.args,
+          args,
           ...(parsedInput !== undefined && { input: parsedInput }),
         }
       }
@@ -1197,8 +1304,13 @@ export class GeminiTextAdapter<
 
             let toolCallData = toolCallMap.get(toolCallId)
             if (!toolCallData) {
+              const name = functionCall.name || ''
+              if (computer && name === computer.tool.name)
+                throw new Error('Gemini must call a named computer action.')
               toolCallData = {
-                name: functionCall.name || '',
+                ...(computer?.names.has(name)
+                  ? { name: computer.tool.name, computerAction: name }
+                  : { name }),
                 args:
                   typeof functionArgs === 'string'
                     ? functionArgs
@@ -1251,14 +1363,24 @@ export class GeminiTextAdapter<
               }
             }
 
-            // Emit TOOL_CALL_ARGS
+            let args: string
+            try {
+              args = computerArgs(
+                toolCallData.computerAction,
+                toolCallData.args,
+              )
+            } catch (error) {
+              if (!(error instanceof GeminiComputerBlocked)) throw error
+              yield* blockedComputerEnd(toolCallId, toolCallData, error.message)
+              continue
+            }
             yield {
               type: EventType.TOOL_CALL_ARGS,
               toolCallId,
               model,
               timestamp: Date.now(),
-              delta: toolCallData.args,
-              args: toolCallData.args,
+              delta: args,
+              args,
             }
           }
         }
@@ -1282,7 +1404,15 @@ export class GeminiTextAdapter<
         // Close reasoning, and text if we had text content
         yield* closeOpenMessages()
 
-        if (finishReason === FinishReason.MAX_TOKENS) {
+        const abnormal =
+          finishReason === FinishReason.MAX_TOKENS
+            ? ([
+                'max_tokens',
+                'The response was cut off because the maximum token limit was reached.',
+              ] as [string, string])
+            : finishReason && ABNORMAL_FINISH_REASONS.get(finishReason)
+        if (abnormal) {
+          const [errorCode, errorMessage] = abnormal
           // RUN_ERROR ends the run (as in the Anthropic adapter), so it
           // carries the usage and no RUN_FINISHED follows.
           const usage = buildGeminiUsage(seen.usageMetadata)
@@ -1292,14 +1422,10 @@ export class GeminiTextAdapter<
             runId,
             model,
             timestamp: Date.now(),
-            message:
-              'The response was cut off because the maximum token limit was reached.',
-            code: 'max_tokens',
-            error: {
-              message:
-                'The response was cut off because the maximum token limit was reached.',
-              code: 'max_tokens',
-            },
+            message: errorMessage,
+            code: errorCode,
+            metadata: { providerStopReason: finishReason },
+            error: { message: errorMessage, code: errorCode },
             ...(usage && { usage }),
           }
           continue
@@ -1311,6 +1437,7 @@ export class GeminiTextAdapter<
         yield {
           type: EventType.RUN_FINISHED,
           metadata: {
+            providerStopReason: finishReason,
             tanstack: {
               ...(responseId && { responseId }),
               ...(reportedModel && { model: reportedModel }),
@@ -1437,6 +1564,7 @@ export class GeminiTextAdapter<
     // Build a lookup from toolCallId → function name so functionResponse uses the
     // correct name instead of the raw call ID.
     const toolCallIdToName = new Map<string, string>()
+    const checked = new Set<string>()
     for (const msg of messages) {
       if (msg.role === 'assistant' && msg.toolCalls) {
         for (const tc of msg.toolCalls) {
@@ -1479,6 +1607,14 @@ export class GeminiTextAdapter<
             parsedArgs = {}
           }
 
+          const native =
+            toolCall.function.name === 'computer'
+              ? (computerReplay(parsedArgs) ?? metadata?.gemini?.computerAction)
+              : undefined
+          if (native) {
+            toolCallIdToName.set(toolCall.id, native.name)
+            if (needsConfirmation(native.args)) checked.add(toolCall.id)
+          }
           const thoughtSignature = metadata?.thoughtSignature
           // Gemini requires thoughtSignature at the Part level (sibling of
           // functionCall), not nested inside functionCall. Nesting it causes
@@ -1487,8 +1623,8 @@ export class GeminiTextAdapter<
           const part: Part = {
             functionCall: {
               id: toolCall.id,
-              name: toolCall.function.name,
-              args: parsedArgs,
+              name: native?.name ?? toolCall.function.name,
+              args: native?.args ?? parsedArgs,
             },
           }
           if (thoughtSignature) {
@@ -1537,7 +1673,12 @@ export class GeminiTextAdapter<
             functionResponse: {
               id: msg.toolCallId,
               name: functionName,
-              response: { content: textChunks.join('\n') },
+              response: {
+                content: textChunks.join('\n'),
+                ...(checked.has(msg.toolCallId) &&
+                  !msg.error &&
+                  mediaParts.length > 0 && { safety_acknowledgement: true }),
+              },
               ...(mediaParts.length > 0 && { parts: mediaParts }),
             },
           })
@@ -1659,17 +1800,22 @@ export class GeminiTextAdapter<
       }
     })
 
-    // Post-process: Gemini requires strictly alternating user/model roles.
-    // Tool results are mapped to role:'user', which can create consecutive
-    // user messages when followed by a new user message. Merge them.
+    // Merge consecutive same-role turns (tool results map to role:'user');
+    // see mergeConsecutiveSameRoleMessages for the Vertex AI exception.
     return this.mergeConsecutiveSameRoleMessages(formatted)
   }
 
   /**
    * Merge consecutive messages of the same role into a single message.
-   * Gemini's API requires strictly alternating user/model roles.
-   * Tool results are mapped to role:'user', which can collide with actual
-   * user messages in multi-turn conversations.
+   * On the Gemini Developer API, consecutive same-role messages are always
+   * merged so user/model roles strictly alternate.
+   *
+   * On Vertex AI, a user turn never mixes `functionResponse` parts with other
+   * parts, in either order. Vertex reads a turn holding a `functionResponse` as
+   * the model turn going on, and rejects a mixed turn with `400
+   * INVALID_ARGUMENT: Requests ending with a model turn are not supported`.
+   * Consecutive `functionResponse` turns still merge, so parallel results stay
+   * grouped.
    *
    * Also filters out empty model messages (e.g., from a previous failed request)
    * and deduplicates functionResponse parts with the same id (tool call ID).
@@ -1678,6 +1824,8 @@ export class GeminiTextAdapter<
     messages: Array<Content>,
   ): Array<Content> {
     const merged: Array<Content> = []
+    const hasFunctionResponse = (contentParts: Array<Part>) =>
+      contentParts.some((part) => Boolean(part.functionResponse))
 
     for (const msg of messages) {
       const parts = msg.parts || []
@@ -1693,7 +1841,12 @@ export class GeminiTextAdapter<
       }
 
       const prev = merged[merged.length - 1]
-      if (prev && prev.role === msg.role) {
+      const canMerge =
+        prev !== undefined &&
+        prev.role === msg.role &&
+        (!this.client.vertexai ||
+          hasFunctionResponse(prev.parts || []) === hasFunctionResponse(parts))
+      if (canMerge) {
         // Merge parts arrays
         prev.parts = [...(prev.parts || []), ...parts]
       } else {
@@ -1742,7 +1895,7 @@ export class GeminiTextAdapter<
 
     // Native combined mode (issue #605): when the engine threads
     // `outputSchema` through TextOptions, the adapter declared
-    // `supportsCombinedToolsAndSchema` (Gemini 3.x only). The schema is
+    // `supportsCombinedToolsAndSchema` (Gemini 3.x and Gemini 4). The schema is
     // already JSON Schema (pre-converted at the activity boundary). Wire
     // it into `config.responseSchema` + `responseMimeType: 'application/json'`
     // alongside any `tools` — the model emits function calls during the
@@ -1823,7 +1976,7 @@ export class GeminiTextAdapter<
   }
 
   /**
-   * Gemini 3.x natively combines `tools` + `responseSchema` in a single
+   * Gemini 3.x and Gemini 4 natively combine `tools` + `responseSchema` in a single
    * streaming `generateContentStream` call (issue #605). Gemini 2.x is
    * documented as brittle for the combination and keeps the engine's
    * legacy finalization path.
@@ -1874,7 +2027,7 @@ function structuredStreamError(
 export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
   apiKey: string,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -1890,7 +2043,7 @@ export function createGeminiChat<TModel extends (typeof GEMINI_MODELS)[number]>(
  */
 export function geminiText<TModel extends (typeof GEMINI_MODELS)[number]>(
   model: TModel,
-  config?: Omit<GeminiTextConfig, 'apiKey'>,
+  config?: Omit<GeminiTextConfig<TModel>, 'apiKey'>,
 ): GeminiTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,

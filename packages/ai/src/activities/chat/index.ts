@@ -7,9 +7,11 @@
 
 import { devtoolsMiddleware } from '@tanstack/ai-event-client'
 import { undoNullWidening } from '@tanstack/ai-utils'
+import type { NullWideningMap } from '@tanstack/ai-utils'
 import { streamToText } from '../../stream-to-response.js'
 import { normalizeReasoning } from '../../reasoning'
 import { resolveDebugOption } from '../../logger/resolve'
+import { withDefaultModelOptions } from '../default-model-options'
 import { EventType } from '../../types'
 import {
   INTERRUPT_BINDING_METADATA_KEY,
@@ -34,14 +36,25 @@ import {
   digestInterruptJson,
 } from '../../interrupt-serialization'
 import { readErrorUsage, rebuildTokenUsage } from '../../utilities/ag-ui-usage'
+import { errorFromRunDetails } from '../../utilities/errors'
+import {
+  toRetryAfterMs,
+  toRunErrorDetails,
+  toRunErrorPayload,
+  toRunErrorRawEvent,
+} from '../error-payload'
 import { uiMessagesToWire } from '../../utilities/ag-ui-wire'
 import {
+  mergeMetadata,
   tanstackMetadata,
   withTanstackMetadata,
 } from '../../utilities/merge-metadata'
 import { subagentHostMessageId } from '../../utilities/subagent-wire'
 import { withDurabilityBatchHint } from '../../utilities/durability-batch'
-import { normalizeStreamChunk } from '../../utilities/normalize-stream-chunk'
+import {
+  normalizeStreamChunk,
+  normalizeStreamChunkSingle,
+} from '../../utilities/normalize-stream-chunk'
 import { isRedactedThinkingId } from '../../utilities/reasoning-encrypted-value'
 import { restorePublicUsage } from '../../utilities/restore-inbound-chunk'
 import type { AdapterYieldChunk } from '../../utilities/adapter-yield-chunk'
@@ -59,9 +72,14 @@ import { assertMessagesFileSourceSupport } from '../../utilities/content-source'
 import { sanitizeProviderRequest } from '../../utilities/sanitize-unicode'
 import { planMidConversationChanges } from '../../utilities/mid-conversation'
 import { normalizeSystemPrompts } from '../../system-prompts'
-import { transformMessagesForReplay } from '../../utilities/replay-messages'
+import {
+  isStrayToolCallRow,
+  openedTurnId,
+  transformMessagesForReplay,
+} from '../../utilities/replay-messages'
 import { LazyToolManager } from './tools/lazy-tool-manager'
 import { assertUniqueToolNames } from './tools/unique-tool-names'
+import { middlewareResultMetadata } from './tools/result-metadata'
 import type { DefinedAgent } from './agents/define-agent'
 import { providerKeys } from '../../byok/env-keys'
 import {
@@ -88,6 +106,7 @@ import {
   ToolCallManager,
   approvalResolution,
   executeToolCalls,
+  toolCallsBeforeSequentialWait,
 } from './tools/tool-calls'
 import {
   convertSchemaForStructuredOutput,
@@ -99,6 +118,7 @@ import {
 import {
   hashSchemaInput,
   normalizeApprovalSchema,
+  schemaInputToJsonSchema,
 } from './tools/approval-schema'
 import {
   combineStrategies,
@@ -106,30 +126,37 @@ import {
   untilFinishReason,
 } from './agent-loop-strategies'
 import { isCancelRequestedReason } from './cancel'
+import { sandboxApprovalActivity } from '../../activity-types'
 import {
   applyActivityDeltaToRecords,
   applyActivitySnapshotToRecords,
   interleaveActivityRecords,
+  isActivityChunk,
+  mergeActivityRecords,
+  patchActivityDeltaRecord,
   peelInboundActivities,
 } from './activity-records'
 import {
   appendUiResourceToModelMessages,
   convertMessagesToModelMessages,
+  countUIMessagesFromModelMessages,
   generateMessageId,
   modelMessagesToUIMessages,
   safeJsonStringify,
   uiResourcePartFromCustomValue,
 } from './messages'
 import { MiddlewareRunner } from './middleware/compose'
+import { modelCallChunks } from './middleware/model-call'
 import { getRunDetached } from './middleware/run-store'
 import { LoadChildCapability } from './middleware/load-child'
 import { publishRunDetachedSignal } from '../../delivery-detach'
 import { publishRunDisconnectHandler } from '../../delivery-disconnect'
 import { provideSandboxRuntime } from './middleware/sandbox-runtime'
+import { withExecutionScope } from './middleware/execution-scope'
 import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
-import { MCPManager } from './mcp/manager'
+import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -204,6 +231,7 @@ import type {
   InterruptResolutionCollection,
   SandboxFileHookEvent,
   StructuredOutputMiddlewareConfig,
+  SubagentUsageInfo,
 } from './middleware/types'
 import { provideGenericInterruptDefinitionRegistry } from './middleware/generic-interrupts'
 import type { CheckCoverage } from './middleware/builder'
@@ -220,6 +248,7 @@ import type {
 import type { ChatMCPOptions } from './mcp/types'
 import type {
   AdapterReasoning,
+  ModelOptionsForReasoning,
   ReasoningOption,
   ReasoningOptionFor,
 } from '../../reasoning'
@@ -275,6 +304,8 @@ const MAX_MODEL_ERROR_RETRIES = 2
 
 /** Resume entries a subagent tool call owns. The parent run skips them. */
 const CHILD_RESUME_IDS = Symbol('tanstack.ai.childResumeIds')
+/** What the child runs of the last tool phase spent. The engine empties it. */
+const CHILD_USAGE = Symbol('tanstack.ai.childUsage')
 
 /**
  * A durable resume check that `withPersistence` leaves on the init config.
@@ -522,11 +553,19 @@ type TextActivityOptionsWithContext<
   TContext = unknown,
   TMiddleware extends Array<unknown> | undefined = undefined,
   TAgents extends ReadonlyArray<DefinedAgent> = ReadonlyArray<DefinedAgent>,
+  TReasoningOption = any,
 > = Omit<
   TextActivityOptions<TAdapter, TSchema, TStream, any, TAgents>,
-  'tools' | 'middleware' | 'context' | 'interrupts' | 'toolChoice'
+  | 'tools'
+  | 'middleware'
+  | 'context'
+  | 'interrupts'
+  | 'toolChoice'
+  | 'modelOptions'
+  | 'reasoning'
 > &
-  TypedChatFields<TTools, TInterrupts, TContext, TMiddleware>
+  TypedChatFields<TTools, TInterrupts, TContext, TMiddleware> &
+  ReasoningChatFields<TAdapter, TReasoningOption>
 
 /**
  * The `chat()` options of `ctx.chat` on a subagent. `threadId` is optional:
@@ -542,17 +581,45 @@ export type BoundTextActivityOptions<
   TContext = unknown,
   TMiddleware extends Array<unknown> | undefined = undefined,
   TAgents extends ReadonlyArray<DefinedAgent> = ReadonlyArray<DefinedAgent>,
+  TReasoningOption = any,
 > = WithOptionalThreadId<
   Omit<
     TextActivityOptions<TAdapter, TSchema, TStream, any, TAgents>,
-    'tools' | 'middleware' | 'context' | 'interrupts' | 'toolChoice'
+    | 'tools'
+    | 'middleware'
+    | 'context'
+    | 'interrupts'
+    | 'toolChoice'
+    | 'modelOptions'
+    | 'reasoning'
   >
 > &
-  TypedChatFields<TTools, TInterrupts, TContext, TMiddleware>
+  TypedChatFields<TTools, TInterrupts, TContext, TMiddleware> &
+  ReasoningChatFields<TAdapter, TReasoningOption>
 
 /** Activity options with an optional `threadId`. */
 export type WithOptionalThreadId<T> = Omit<T, 'threadId'> & {
   threadId?: string
+}
+
+/**
+ * The `chat()` fields whose types come from the `reasoning` option. The
+ * default `any` takes every `modelOptions` key, for the internal types that
+ * do not infer `reasoning`.
+ */
+type ReasoningChatFields<TAdapter extends AnyTextAdapter, TReasoningOption> = {
+  /**
+   * Model-specific provider options (type comes from adapter). On some
+   * reasoning models, sampling options such as `temperature` need
+   * `reasoning: 'off'`.
+   */
+  modelOptions?: ModelOptionsForReasoning<
+    TAdapter['~types']['providerOptions'],
+    AdapterReasoning<TAdapter>,
+    TReasoningOption
+  >
+  /** {@link TextActivityOptions.reasoning} */
+  reasoning?: TReasoningOption
 }
 
 /** The `chat()` fields whose types come from the tools and middleware. */
@@ -681,8 +748,8 @@ export interface TextActivityOptions<
   retry?: TextOptions['retry']
   /**
    * Optional configuration for lazy-tool discovery (tools marked `lazy: true`).
-   * Tunes how much of each lazy tool's description appears in the discovery
-   * catalog. Optional — defaults to `{ includeDescription: 'none' }`.
+   * `includeDescription` tunes the catalog text. `catalog: 'search'` lists no
+   * names. The default lists every lazy name.
    */
   lazyToolsConfig?: LazyToolsConfig
   /**
@@ -859,6 +926,9 @@ export function createChatOptions<
   > = [],
   TContext = unknown,
   const TMiddleware extends Array<unknown> | undefined = undefined,
+  const TReasoningOption extends
+    | ReasoningOptionFor<AdapterReasoning<TAdapter>>
+    | undefined = undefined,
 >(
   options: BoundTextActivityOptions<
     TAdapter,
@@ -867,7 +937,9 @@ export function createChatOptions<
     TTools,
     TInterrupts,
     TContext,
-    TMiddleware
+    TMiddleware,
+    ReadonlyArray<DefinedAgent>,
+    TReasoningOption
   >,
 ): WithOptionalThreadId<
   Omit<
@@ -877,13 +949,24 @@ export function createChatOptions<
       TStream,
       InferredContext<TTools, TMiddleware>
     >,
-    'tools' | 'middleware' | 'interrupts' | 'context'
+    | 'tools'
+    | 'middleware'
+    | 'interrupts'
+    | 'context'
+    | 'modelOptions'
+    | 'reasoning'
   >
-> & {
-  tools?: TTools
-  interrupts?: TInterrupts
-  middleware?: ExactMiddlewareOption<TTools, TContext, TInterrupts, TMiddleware>
-} & RuntimeContextOption<TTools, TMiddleware, TContext> {
+> &
+  ReasoningChatFields<TAdapter, TReasoningOption> & {
+    tools?: TTools
+    interrupts?: TInterrupts
+    middleware?: ExactMiddlewareOption<
+      TTools,
+      TContext,
+      TInterrupts,
+      TMiddleware
+    >
+  } & RuntimeContextOption<TTools, TMiddleware, TContext> {
   return options
 }
 
@@ -1029,6 +1112,85 @@ function waitOrAbort(ms: number, signal: AbortSignal | undefined) {
   })
 }
 
+/**
+ * Add the decision of each granted or denied `sandbox.approval` row to
+ * `approvals`, for the harness adapter. A decision that `approvals` already
+ * has wins, for example the decision of a tool-call part.
+ */
+function addSandboxDecisions(
+  approvals: Map<string, ToolApprovalResolution>,
+  records: ReadonlyArray<ActivityRecord>,
+) {
+  for (const record of records) {
+    if (!sandboxApprovalActivity.is(record)) continue
+    const { approvalId, status } = record.content
+    if (status === 'pending') continue
+    if (approvals.has(approvalId)) continue
+    approvals.set(approvalId, status === 'granted')
+  }
+}
+
+/** What `await chat({ outputSchema })` throws, plus the middleware `onError`. */
+interface FinalizationError {
+  message: string
+  code?: string
+  cause?: unknown
+  /** Full model text, when a structured-output parse failed (#1485). */
+  rawText?: string
+  rawEvent?: unknown
+  retryAfterMs?: number
+  errorType?: string
+  requestId?: string
+  status?: number
+}
+
+/**
+ * Copy the retry details off a `RUN_ERROR`. The public chunk keeps them on
+ * `metadata.tanstack`; an adapter chunk still has them at the top level.
+ */
+function finalizationErrorFromRunError(
+  chunk: Extract<StreamChunk, { type: 'RUN_ERROR' }>,
+  message: string,
+): FinalizationError {
+  const meta = tanstackMetadata(chunk)
+  const retryAfterMs = chunk.retryAfterMs ?? meta?.retryAfterMs
+  const errorType = chunk.errorType ?? meta?.errorType
+  const requestId = chunk.requestId ?? meta?.requestId
+  const rawText = chunk.rawText ?? meta?.rawText
+  const status = chunk.status ?? meta?.status
+  return {
+    message,
+    ...(chunk.code !== undefined ? { code: chunk.code } : {}),
+    ...(chunk.rawEvent !== undefined ? { rawEvent: chunk.rawEvent } : {}),
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+    ...(errorType !== undefined ? { errorType } : {}),
+    ...(requestId !== undefined ? { requestId } : {}),
+    ...(rawText !== undefined ? { rawText } : {}),
+    ...(typeof status === 'number' && Number.isFinite(status)
+      ? { status }
+      : {}),
+  }
+}
+
+function outputSchemaForModel(tool: {
+  outputSchema?: SchemaInput
+  execute?: unknown
+}) {
+  if (!tool.outputSchema) return undefined
+  try {
+    return convertSchemaToJsonSchema(tool.outputSchema)
+  } catch (error) {
+    if (
+      tool.execute !== undefined &&
+      error instanceof Error &&
+      error.message.includes('cannot be represented')
+    ) {
+      return undefined
+    }
+    throw error
+  }
+}
+
 class TextEngine<
   TAdapter extends AnyTextAdapter,
   TContext = unknown,
@@ -1086,6 +1248,11 @@ class TextEngine<
   private streamIdentityCaptured = false
   private accumulatedContent = ''
   private accumulatedThinking: NonNullable<ModelMessage['thinking']> = []
+  private thinkingStepIds: Array<string | null> = []
+  private readonly deferredEmptyThinkingSteps = new Map<
+    string,
+    Extract<TurnPart, { type: 'thinking' }> | null
+  >()
   /**
    * Arrival order of this iteration's thinking steps, text and tool calls.
    * A ModelMessage keeps `thinking` apart from `content`/`toolCalls`, so a
@@ -1102,11 +1269,17 @@ class TextEngine<
    */
   private pendingMidConversationChange: MidConversationChange | undefined =
     undefined
+  private currentThinkingMessageId: string | null = null
+  private currentThinkingPlaceholder: Extract<
+    TurnPart,
+    { type: 'thinking' }
+  > | null = null
   private currentThinkingContent = ''
   private currentThinkingSignature = ''
   private currentThinkingRedacted = false
   private eventOptions?: Record<string, unknown> | undefined
   private currentCallMetadata: TanStackMessageMetadata = {}
+  private callMetadataStamped = false
   /** An abort ended the wait of `retryRateLimited`. Its last chunks still go to the caller. */
   private retryAbandoned = false
   /** `onModelError` is running, so `ctx.retry()` is allowed. */
@@ -1142,6 +1315,8 @@ class TextEngine<
   private readonly resumeDeniedToolResults = new Map<string, unknown>()
   private readonly resumeCancelledToolCallIds = new Set<string>()
   private readonly resumeInputResponses = new Map<string, ToolInputResponse>()
+  /** Highest resumed MCP input step per toolCallId so a second prompt gets a fresh id. */
+  private readonly resumedMcpInputStep = new Map<string, number>()
   private readonly resumeGenericInterrupts = new Map<
     string,
     ChatResumeGenericResolution
@@ -1174,6 +1349,8 @@ class TextEngine<
   // observe both cancellation sources via ctx.abortSignal.
   private readonly toolAbortSignal?: AbortSignal
   private terminalHookCalled = false
+  /** The consumer stopped iterating (`break` or `return()`), so nothing may yield. */
+  private consumerStopped = false
   /**
    * Latched the first time the delivery socket closes; see `notifyDisconnected`.
    * Also read by `subscribe` so a listener registered AFTER the disconnect (a
@@ -1208,13 +1385,7 @@ class TextEngine<
   // but unvalidated payload from the structured-output.complete chunk).
   private validatedStructuredOutput: unknown = undefined
   private hasValidatedStructuredOutput = false
-  private finalizationError: {
-    message: string
-    code?: string
-    cause?: unknown
-    /** Full model text, when a structured-output parse failed (#1485). */
-    rawText?: string
-  } | null = null
+  private finalizationError: FinalizationError | null = null
   private combinedCompleteEmitted = false
   private readonly finalStructuredOutput?: {
     jsonSchema: JSONSchema
@@ -1269,6 +1440,7 @@ class TextEngine<
     // Convert messages to ModelMessage format (handles both UIMessage and ModelMessage input)
     // This ensures consistent internal format regardless of what the client sends
     this.activities = peelInboundActivities(config.params.messages ?? [])
+    addSandboxDecisions(this.initialApprovals, this.activities)
     this.messages = convertMessagesToModelMessages(config.params.messages)
     this.providerMessages = this.messages
 
@@ -1339,12 +1511,12 @@ class TextEngine<
         this.retryModelCall = true
       },
       emitCustomEvent: (name, value, options) => {
-        this.middlewareCustomQueue.push(
+        this.queueMiddlewareChunk(
           this.createCustomEventChunk(name, value, options),
         )
-        const waiters = this.middlewareCustomWaiters
-        this.middlewareCustomWaiters = []
-        for (const waiter of waiters) waiter()
+      },
+      emitActivity: (definition, id, content) => {
+        this.queueMiddlewareChunk(definition.snapshot(id, content))
       },
       context: config.context as TContext,
       defer: (promise: Promise<unknown>) => {
@@ -1466,12 +1638,7 @@ class TextEngine<
   }
 
   /** Returns the recorded finalization error, if any. */
-  getFinalizationError(): {
-    message: string
-    code?: string
-    cause?: unknown
-    rawText?: string
-  } | null {
+  getFinalizationError(): FinalizationError | null {
     return this.finalizationError
   }
 
@@ -1506,75 +1673,112 @@ class TextEngine<
     }
   }
 
-  private async runTerminalHook(): Promise<void> {
+  private async *runTerminalHook(): AsyncGenerator<StreamChunk> {
     if (this.terminalHookCalled || this.isCancelled()) return
 
     this.terminalHookCalled = true
 
     if (this.finalizationError) {
-      const errForHook = new Error(
-        this.finalizationError.message,
-        this.finalizationError.cause !== undefined
-          ? { cause: this.finalizationError.cause }
-          : undefined,
-      )
-      if (this.finalizationError.code !== undefined) {
-        Object.defineProperty(errForHook, 'code', {
-          value: this.finalizationError.code,
-          enumerable: true,
-        })
+      const errForHook = errorFromRunDetails(this.finalizationError)
+      if (this.middlewareRunner.hasOnError) {
+        yield* this.runWhileYielding(
+          this.middlewareRunner.runOnError(this.middlewareCtx, {
+            error: errForHook,
+            duration: Date.now() - this.streamStartTime,
+          }),
+        )
       }
-      if (this.finalizationError.rawText !== undefined) {
-        Object.defineProperty(errForHook, 'rawText', {
-          value: this.finalizationError.rawText,
-          enumerable: true,
-        })
-      }
-      await this.middlewareRunner.runOnError(this.middlewareCtx, {
-        error: errForHook,
-        duration: Date.now() - this.streamStartTime,
-      })
       return
     }
 
     this.addTerminalAssistantMessages()
-    await this.middlewareRunner.runOnFinish(this.middlewareCtx, {
-      finishReason: this.lastFinishReason,
-      duration: Date.now() - this.streamStartTime,
-      content: this.accumulatedContent,
-      usage: rebuildTokenUsage(
-        this.finishedEvent?.usage,
-        tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
-      ),
-    })
+    if (this.middlewareRunner.hasOnFinish) {
+      yield* this.runWhileYielding(
+        this.middlewareRunner.runOnFinish(this.middlewareCtx, {
+          finishReason: this.lastFinishReason,
+          duration: Date.now() - this.streamStartTime,
+          content: this.accumulatedContent,
+          usage: rebuildTokenUsage(
+            this.finishedEvent?.usage,
+            tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
+          ),
+        }),
+      )
+    }
   }
 
   async *run(): AsyncGenerator<StreamChunk> {
     const steps = this.runSteps()
-    for await (const chunk of steps) {
-      let resumed = false
-      try {
+    // AG-UI allows no event after RUN_FINISHED except a new RUN_STARTED or a
+    // RUN_ERROR. A terminal hook (onFinish, onAbort) runs after RUN_FINISHED
+    // went out, and its emitActivity or emitCustomEvent chunks drain then.
+    // Hold RUN_FINISHED, and send those chunks before it.
+    let heldFinish: StreamChunk | undefined
+    let yieldingChunk: StreamChunk | undefined
+    let resumed = true
+    try {
+      while (true) {
+        const step = await steps.next()
+        if (step.done) break
+        const chunk = step.value
+        if (
+          heldFinish &&
+          (isActivityChunk(chunk) || chunk.type === EventType.CUSTOM)
+        ) {
+          resumed = false
+          yieldingChunk = chunk
+          yield chunk
+          resumed = true
+          continue
+        }
+        if (heldFinish) {
+          const finish = heldFinish
+          heldFinish = undefined
+          resumed = false
+          yieldingChunk = finish
+          yield finish
+          resumed = true
+        }
+        if (chunk.type === EventType.RUN_FINISHED) {
+          heldFinish = chunk
+          continue
+        }
+        resumed = false
+        yieldingChunk = chunk
         yield chunk
         resumed = true
-      } finally {
-        // The consumer stopped iterating (`break` or `return()`).
-        if (!resumed) {
-          if (
-            chunk.type === EventType.RUN_ERROR ||
-            (chunk.type === EventType.RUN_FINISHED &&
-              chunk.outcome?.type === 'interrupt')
-          ) {
-            // A yielded error or a pause ends this invocation. Finish it
-            // unseen so it reports `onError` or `onFinish`, as a drained run
-            // does. A pause keeps its paused state.
-            for await (const _chunk of steps) {
-              // discard
-            }
-          } else {
-            // Abort before the loop closes `runSteps`, so its `finally`
-            // reports `onAbort`.
-            this.middlewareAbortController?.abort()
+      }
+      if (heldFinish) {
+        const finish = heldFinish
+        heldFinish = undefined
+        resumed = false
+        yieldingChunk = finish
+        yield finish
+        resumed = true
+      }
+    } catch (error) {
+      // A terminal hook threw after the model run finished. Send the
+      // RUN_FINISHED it held first, as the run did before the hold.
+      if (heldFinish) yield heldFinish
+      throw error
+    } finally {
+      if (!resumed && yieldingChunk) {
+        if (
+          yieldingChunk.type === EventType.RUN_ERROR ||
+          (yieldingChunk.type === EventType.RUN_FINISHED &&
+            yieldingChunk.outcome?.type === 'interrupt')
+        ) {
+          // A yielded error or a pause ends this invocation. Finish it
+          // unseen so it reports `onError` or `onFinish`, as a drained run
+          // does. A pause keeps its paused state.
+          while (!(await steps.next()).done) {
+            // discard
           }
+        } else {
+          // Abort before closing `runSteps`, so its `finally` reports `onAbort`.
+          this.consumerStopped = true
+          this.middlewareAbortController?.abort()
+          await steps.return?.(undefined)
         }
       }
     }
@@ -1588,48 +1792,82 @@ class TextEngine<
 
     try {
       // Provision capabilities before any consumer (onConfig onward) can read them
-      yield* this.runWhileYielding(
-        this.middlewareRunner.runSetup(this.middlewareCtx),
-      )
+      if (this.middlewareRunner.hasSetup) {
+        yield* this.runWhileYielding(
+          this.middlewareRunner.runSetup(this.middlewareCtx),
+        )
+      }
 
       // Run initial onConfig (phase = init)
       this.middlewareCtx.phase = 'init'
-      const initialConfig = this.buildMiddlewareConfig()
-      const transformedConfig = yield* this.runWhileYielding(
-        this.middlewareRunner.runOnConfig(this.middlewareCtx, initialConfig),
-      )
-      this.applyMiddlewareConfig(transformedConfig)
-      const durableResume = (
-        transformedConfig as {
-          [DURABLE_RESUME]?: (
-            tools: ChatMiddlewareConfig['tools'],
-          ) => Promise<ChatResumeToolState | undefined>
+      if (this.middlewareRunner.hasOnConfig) {
+        const initialConfig = this.buildMiddlewareConfig()
+        const transformedConfig = yield* this.runWhileYielding(
+          this.middlewareRunner.runOnConfig(this.middlewareCtx, initialConfig),
+        )
+        this.applyMiddlewareConfig(transformedConfig)
+        // Init middleware can load history (e.g. persistence): restore the lazy
+        // tools that this history discovered.
+        const restoredTools = this.lazyToolManager.rescan(this.messages)
+        if (restoredTools.length > 0) {
+          const discoveryStillNeeded = this.lazyToolManager
+            .getActiveTools()
+            .some((tool) => tool.name === '__lazy__tool__discovery__')
+          this.tools = [
+            ...(discoveryStillNeeded
+              ? this.tools
+              : this.tools.filter(
+                  (tool) => tool.name !== '__lazy__tool__discovery__',
+                )),
+            ...restoredTools,
+          ]
+          this.toolCallManager = new ToolCallManager<
+            ReadonlyArray<AnyTool>,
+            TContext
+          >(this.tools)
         }
-      )[DURABLE_RESUME]
-      if (durableResume) {
-        this.applyResumeToolState(await durableResume(this.tools))
+        const durableResume = (
+          transformedConfig as {
+            [DURABLE_RESUME]?: (
+              tools: ChatMiddlewareConfig['tools'],
+            ) => Promise<ChatResumeToolState | undefined>
+          }
+        )[DURABLE_RESUME]
+        if (durableResume) {
+          this.applyResumeToolState(await durableResume(this.tools))
+        }
+        await this.applyEphemeralInterruptResume(transformedConfig)
+        await this.applyDurableGenericInterruptResolution()
+      } else {
+        this.callToolChoice = this.params.toolChoice
+        this.callWrapFetch = this.params.wrapFetch
+        if ((this.params.resume?.length ?? 0) > 0) {
+          await this.applyEphemeralInterruptResume(this.buildMiddlewareConfig())
+        }
       }
-      await this.applyEphemeralInterruptResume(transformedConfig)
-      await this.applyDurableGenericInterruptResolution()
 
       // Run onStart (devtools middleware emits text:request:started and initial messages here)
-      yield* this.runWhileYielding(
-        this.middlewareRunner.runOnStart(this.middlewareCtx),
-      )
+      if (this.middlewareRunner.hasOnStart) {
+        yield* this.runWhileYielding(
+          this.middlewareRunner.runOnStart(this.middlewareCtx),
+        )
+      }
 
       if (this.earlyTermination) {
         yield* this.emitSuccessfulEarlyTermination()
         if (!this.terminalHookCalled) {
           this.terminalHookCalled = true
-          await this.middlewareRunner.runOnFinish(this.middlewareCtx, {
-            finishReason: this.lastFinishReason,
-            duration: Date.now() - this.streamStartTime,
-            content: this.accumulatedContent,
-            usage: rebuildTokenUsage(
-              this.finishedEvent?.usage,
-              tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
-            ),
-          })
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnFinish(this.middlewareCtx, {
+              finishReason: this.lastFinishReason,
+              duration: Date.now() - this.streamStartTime,
+              content: this.accumulatedContent,
+              usage: rebuildTokenUsage(
+                this.finishedEvent?.usage,
+                tanstackMetadata(this.finishedEvent ?? undefined)?.usage,
+              ),
+            }),
+          )
         }
         return
       }
@@ -1638,10 +1876,12 @@ class TextEngine<
       // interrupt. The `finally` below reports it through `onAbort`.
       if (this.isCancelled()) return
 
-      const hasResumedTools = this.getPendingToolCallsFromMessages().length > 0
-      const pendingPhase = yield* this.checkForPendingToolCalls()
+      const pendingToolCalls = this.getPendingToolCallsFromMessages()
+      const hasResumedTools = pendingToolCalls.length > 0
+      const pendingPhase =
+        yield* this.checkForPendingToolCalls(pendingToolCalls)
       if (pendingPhase === 'stop' || pendingPhase === 'wait') {
-        await this.runTerminalHook()
+        yield* this.runTerminalHook()
         return
       }
       // The resumed tools are a tool phase too: middleware `onShouldContinue`
@@ -1649,6 +1889,7 @@ class TextEngine<
       // asked here.
       const isStoppedAfterResume =
         hasResumedTools &&
+        this.middlewareRunner.hasOnShouldContinue &&
         !(yield* this.runWhileYielding(
           this.middlewareRunner.runOnShouldContinue(
             this.middlewareCtx,
@@ -1687,7 +1928,13 @@ class TextEngine<
             iteration: this.middlewareCtx.iteration,
           })
 
-          yield* this.runWhileYielding(this.beginCycle())
+          if (this.cyclePhase === 'processText') {
+            if (this.middlewareRunner.hasOnIteration) {
+              yield* this.runWhileYielding(this.beginCycle())
+            } else {
+              this.initIterationState()
+            }
+          }
 
           if (this.cyclePhase === 'processText') {
             this.modelErrorRetries = 0
@@ -1697,22 +1944,30 @@ class TextEngine<
               // Run onConfig before each model call (phase = beforeModel)
               this.middlewareCtx.phase = 'beforeModel'
               this.middlewareCtx.iteration = this.iterationCount
-              const iterConfig = this.buildMiddlewareConfig()
-              const iterTransformedConfig = yield* this.runWhileYielding(
-                this.middlewareRunner.runOnConfig(
-                  this.middlewareCtx,
-                  iterConfig,
-                ),
-              )
-              this.applyMiddlewareConfig(iterTransformedConfig)
+              if (this.middlewareRunner.hasOnConfig) {
+                const iterConfig = this.buildMiddlewareConfig()
+                const iterTransformedConfig = yield* this.runWhileYielding(
+                  this.middlewareRunner.runOnConfig(
+                    this.middlewareCtx,
+                    iterConfig,
+                  ),
+                )
+                this.applyMiddlewareConfig(iterTransformedConfig)
+              } else {
+                this.providerMessages = this.messages
+                this.callToolChoice = this.params.toolChoice
+                this.callWrapFetch = this.params.wrapFetch
+              }
 
               if (
-                yield* this.emitBoundaryInterrupts(
+                this.middlewareRunner.hasOnInterruptBoundary &&
+                (yield* this.emitBoundaryInterrupts(
                   'beforeModel',
                   this.createSyntheticFinishedEvent(),
-                )
+                ))
               ) {
                 this.setToolPhase('wait')
+                yield* this.runTerminalHook()
                 return
               }
 
@@ -1722,12 +1977,14 @@ class TextEngine<
             if (this.earlyTermination) break
 
             if (
-              yield* this.emitBoundaryInterrupts(
+              this.middlewareRunner.hasOnInterruptBoundary &&
+              (yield* this.emitBoundaryInterrupts(
                 'afterModel',
                 this.finishedEvent ?? this.createSyntheticFinishedEvent(),
-              )
+              ))
             ) {
               this.setToolPhase('wait')
+              yield* this.runTerminalHook()
               return
             }
             if (this.shouldExecuteToolPhase()) {
@@ -1743,7 +2000,12 @@ class TextEngine<
           }
 
           this.endCycle()
-        } while (yield* this.runWhileYielding(this.shouldContinue()))
+        } while (
+          this.cyclePhase === 'executeToolCalls' ||
+          (!this.middlewareRunner.hasOnShouldContinue
+            ? this.shouldContinueSync()
+            : yield* this.runWhileYielding(this.shouldContinue()))
+        )
       }
 
       this.logger.agentLoop('run finished', {
@@ -1801,7 +2063,7 @@ class TextEngine<
       // Structured-output finalization stays paused until the caller submits
       // the result in a new invocation, but middleware must still observe one
       // terminal hook for the current invocation.
-      await this.runTerminalHook()
+      yield* this.runTerminalHook()
     } catch (error: unknown) {
       if (
         error instanceof Error &&
@@ -1830,10 +2092,12 @@ class TextEngine<
           error,
           threadId: this.middlewareCtx.threadId,
         })
-        await this.middlewareRunner.runOnError(this.middlewareCtx, {
-          error: interruptFailure.error,
-          duration: Date.now() - this.streamStartTime,
-        })
+        yield* this.runWhileYielding(
+          this.middlewareRunner.runOnError(this.middlewareCtx, {
+            error: interruptFailure.error,
+            duration: Date.now() - this.streamStartTime,
+          }),
+        )
         yield this.buildInterruptRunErrorChunk(error)
         return
       }
@@ -1842,21 +2106,25 @@ class TextEngine<
         if (error instanceof MiddlewareAbortError) {
           // Middleware abort decision — call onAbort, not onError
           this.abortReason = error.message
-          await this.middlewareRunner.runOnAbort(this.middlewareCtx, {
-            reason: error.message,
-            duration: Date.now() - this.streamStartTime,
-            cancelRequested: isCancelRequestedReason(error.message),
-          })
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnAbort(this.middlewareCtx, {
+              reason: error.message,
+              duration: Date.now() - this.streamStartTime,
+              cancelRequested: isCancelRequestedReason(error.message),
+            }),
+          )
         } else {
           // Genuine error — call onError
           this.logger.errors('chat run failed', {
             error,
             threadId: this.middlewareCtx.threadId,
           })
-          await this.middlewareRunner.runOnError(this.middlewareCtx, {
-            error,
-            duration: Date.now() - this.streamStartTime,
-          })
+          yield* this.runWhileYielding(
+            this.middlewareRunner.runOnError(this.middlewareCtx, {
+              error,
+              duration: Date.now() - this.streamStartTime,
+            }),
+          )
         }
       }
       // Don't rethrow middleware abort errors — the run just stops gracefully
@@ -1868,11 +2136,22 @@ class TextEngine<
       if (!this.terminalHookCalled && this.isCancelled()) {
         this.terminalHookCalled = true
         const reason = this.resolveAbortReason()
-        await this.middlewareRunner.runOnAbort(this.middlewareCtx, {
+        const onAbort = this.middlewareRunner.runOnAbort(this.middlewareCtx, {
           reason,
           duration: Date.now() - this.streamStartTime,
           cancelRequested: isCancelRequestedReason(reason),
         })
+        if (this.consumerStopped) {
+          // This `finally` runs inside `return()`. A yield here would leave
+          // the generator suspended, so run the hook's chunks through
+          // middleware (persistence still saves them) and send none.
+          const hook = this.runWhileYielding(onAbort)
+          while (!(await hook.next()).done) {
+            // the consumer is gone
+          }
+        } else {
+          yield* this.runWhileYielding(onAbort)
+        }
       }
 
       // Await deferred promises (non-blocking side effects)
@@ -1914,7 +2193,8 @@ class TextEngine<
     this.iterationCount++
   }
 
-  private async beginIteration(): Promise<void> {
+  private initIterationState(): string {
+    this.callMetadataStamped = false
     this.currentCallMetadata = {
       source: {
         provider: this.adapter.provider ?? this.adapter.name,
@@ -1923,12 +2203,17 @@ class TextEngine<
       },
     }
     this.middlewareCtx.callMetadata = this.currentCallMetadata
-    this.currentMessageId = this.createId('msg')
+    const messageId = this.createId('msg')
+    this.currentMessageId = messageId
     this.currentMessageCreatedAt = new Date()
     this.streamIdentityCaptured = false
     this.accumulatedContent = ''
     this.accumulatedThinking = []
+    this.thinkingStepIds = []
+    this.deferredEmptyThinkingSteps.clear()
     this.turnParts = []
+    this.currentThinkingMessageId = null
+    this.currentThinkingPlaceholder = null
     this.currentThinkingContent = ''
     this.currentThinkingSignature = ''
     this.currentThinkingRedacted = false
@@ -1937,13 +2222,18 @@ class TextEngine<
     this.streamedToolErrorResults.clear()
 
     // Update mutable context fields
-    this.middlewareCtx.currentMessageId = this.currentMessageId
+    this.middlewareCtx.currentMessageId = messageId
     this.middlewareCtx.accumulatedContent = ''
+    return messageId
+  }
+
+  private async beginIteration(): Promise<void> {
+    const messageId = this.initIterationState()
 
     // Notify middleware of new iteration (devtools emits assistant message:created here)
     await this.middlewareRunner.runOnIteration(this.middlewareCtx, {
       iteration: this.iterationCount,
-      messageId: this.currentMessageId,
+      messageId,
     })
   }
 
@@ -2057,18 +2347,29 @@ class TextEngine<
     const { metadata, modelOptions, reasoning } = this.params
     const tools = this.tools
 
-    // Convert tool schemas to JSON Schema before passing to adapter
+    // Convert tool schemas to JSON Schema before passing to adapter.
+    // Custom adapters read `outputSchema` on tools that also execute.
+    // A server tool whose output schema cannot be represented (z.custom)
+    // still runs: runtime validation uses the original schema.
     const toolsWithJsonSchemas = tools.map((tool) => ({
       ...tool,
       inputSchema: tool.inputSchema
         ? convertSchemaToJsonSchema(tool.inputSchema)
         : undefined,
-      outputSchema: tool.outputSchema
-        ? convertSchemaToJsonSchema(tool.outputSchema)
-        : undefined,
+      outputSchema: outputSchemaForModel(tool),
     }))
 
     this.middlewareCtx.phase = 'modelStream'
+
+    // A middleware can answer this call, and then the model is not called.
+    const answered = this.middlewareRunner.hasOnBeforeModelCall
+      ? yield* this.runWhileYielding(
+          this.middlewareRunner.runOnBeforeModelCall(this.middlewareCtx, {
+            messages: this.providerMessages,
+            tools,
+          }),
+        )
+      : undefined
 
     const providerName =
       (this.adapter as { provider?: string }).provider ?? this.adapter.name
@@ -2094,7 +2395,10 @@ class TextEngine<
         ? this.finalStructuredOutput.jsonSchema
         : undefined
 
-    const { approvals } = this.collectClientState()
+    const approvals = this.collectApprovals()
+    // Stored rows count too. With history paging, a later request does not
+    // carry the row that the client decided in an earlier run.
+    addSandboxDecisions(approvals, this.activities)
     const adapterApprovals = new Map<string, boolean>()
     for (const [approvalId, resolution] of approvals) {
       adapterApprovals.set(
@@ -2124,7 +2428,7 @@ class TextEngine<
     // on. Every other adapter gets today's request and no new field.
     const channels = this.adapter.midConversationChannels
     const midConversation =
-      channels?.tools || channels?.systemPrompts
+      !answered && (channels?.tools || channels?.systemPrompts)
         ? planMidConversationChanges({
             messages: replayMessages,
             toolNames: tools.map((tool) => tool.name),
@@ -2159,9 +2463,30 @@ class TextEngine<
       ...(this.callWrapFetch ? { wrapFetch: this.callWrapFetch } : {}),
       ...(combinedSchema ? { outputSchema: combinedSchema } : {}),
     }
-    for await (const adapterChunk of this.retryRateLimited(() =>
-      this.adapter.chatStream(streamOptions),
-    )) {
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
+    // The hook can abort the run. Then no model call starts.
+    if (this.isCancelled()) return
+    const invokeModelStream = () =>
+      withExecutionScope(modelScope, () =>
+        this.adapter.chatStream(streamOptions),
+      )
+    const source = answered
+      ? modelCallChunks(answered.turn, {
+          runId: this.runIdOverride ?? this.requestId,
+          threadId: this.threadId,
+          model: this.params.model,
+          answeredBy: answered.middleware,
+          createId: (prefix) => this.createId(prefix),
+          parentMessageId: this.currentMessageId ?? undefined,
+          parentRunId: this.parentRunIdOverride,
+          structuredOutputEvent: this.finalStructuredOutput?.source === 'event',
+        })
+      : !this.params.retry && !this.middlewareRunner.hasModelErrorHook
+        ? invokeModelStream()
+        : this.retryRateLimited(invokeModelStream)
+    for await (const adapterChunk of source) {
       const raw = this.withCallMetadata(adapterChunk, this.currentCallMetadata)
       // An abandoned retry still sends its start and its rate-limit error.
       if (this.isCancelled() && !this.retryAbandoned) {
@@ -2170,7 +2495,18 @@ class TextEngine<
 
       this.totalChunkCount++
 
-      this.handleStreamChunk(raw)
+      // A harness adapter sends each decision again at the start of each run.
+      // A delta that changes no row is not sent and not saved again.
+      let patchedActivityRecords: Array<ActivityRecord> | undefined
+      if (raw.type === EventType.ACTIVITY_DELTA) {
+        const patched = patchActivityDeltaRecord(this.activities, raw)
+        if (!patched.changed) continue
+        if (patched.records !== this.activities) {
+          patchedActivityRecords = patched.records
+        }
+      }
+
+      this.handleStreamChunk(raw, patchedActivityRecords)
 
       // Native combined mode: synthesize `structured-output.start` BEFORE
       // the first TEXT_MESSAGE_START so the client-side StreamProcessor
@@ -2250,10 +2586,12 @@ class TextEngine<
         yield* this.emitPublicChunks(synthOutputs)
       }
 
-      const outputChunks = await this.middlewareRunner.runOnChunk(
-        this.middlewareCtx,
-        outboundChunk,
-      )
+      const outputChunks = this.middlewareRunner.hasOnChunk
+        ? await this.middlewareRunner.runOnChunk(
+            this.middlewareCtx,
+            outboundChunk,
+          )
+        : null
       // A RUN_ERROR can carry the usage of a call the provider billed. Report
       // it before the yield: a consumer often stops reading at the error.
       if (raw.type === EventType.RUN_ERROR) {
@@ -2267,12 +2605,26 @@ class TextEngine<
       // Native combined mode does NOT issue a second adapter stream — the
       // agent loop's lifecycle IS the outer pair the consumer sees.
       const suppressAgentLifecycle = this.finalizationOwnsLifecycle()
-      for (const outputChunk of outputChunks) {
+      const outputCount = outputChunks === null ? 1 : outputChunks.length
+      for (let oi = 0; oi < outputCount; oi++) {
+        const outputChunk =
+          outputChunks === null ? outboundChunk : outputChunks[oi]
+        if (!outputChunk) continue
         this.recordPublicActivity(outputChunk, raw)
-        for (const spec of normalizeStreamChunk(
+        const normalized = normalizeStreamChunkSingle(
           outputChunk as AdapterYieldChunk,
-        )) {
-          restorePublicUsage(spec)
+        )
+        const specCount = Array.isArray(normalized) ? normalized.length : 1
+        for (let si = 0; si < specCount; si++) {
+          const spec = Array.isArray(normalized) ? normalized[si] : normalized
+          if (!spec) continue
+          if (
+            spec.type === EventType.RUN_FINISHED ||
+            spec.type === EventType.RUN_ERROR ||
+            spec.type === EventType.TOOL_CALL_END
+          ) {
+            restorePublicUsage(spec)
+          }
           if (
             suppressAgentLifecycle &&
             (spec.type === EventType.RUN_STARTED ||
@@ -2299,7 +2651,9 @@ class TextEngine<
               this.createSyntheticFinishedEvent(),
             )
           }
-          this.logger.output(`type=${spec.type}`, { chunk: spec })
+          if (this.logger.isEnabled('output')) {
+            this.logger.output(`type=${spec.type}`, { chunk: spec })
+          }
           yield spec
           this.middlewareCtx.chunkIndex++
         }
@@ -2310,8 +2664,12 @@ class TextEngine<
       }
 
       // Drain any sandbox.file events emitted while processing this chunk.
-      yield* this.drainSandboxFileQueue()
-      yield* this.drainMiddlewareCustomQueue()
+      if (this.sandboxFileQueue.length > 0) {
+        yield* this.drainSandboxFileQueue()
+      }
+      if (this.middlewareCustomQueue.length > 0) {
+        yield* this.drainMiddlewareCustomQueue()
+      }
 
       if (this.earlyTermination) {
         break
@@ -2319,11 +2677,18 @@ class TextEngine<
     }
 
     // Drain any remaining sandbox.file events emitted after the stream ended.
-    yield* this.drainSandboxFileQueue()
-    yield* this.drainMiddlewareCustomQueue()
+    if (this.sandboxFileQueue.length > 0) {
+      yield* this.drainSandboxFileQueue()
+    }
+    if (this.middlewareCustomQueue.length > 0) {
+      yield* this.drainMiddlewareCustomQueue()
+    }
   }
 
-  private handleStreamChunk(chunk: AdapterYieldChunk): void {
+  private handleStreamChunk(
+    chunk: AdapterYieldChunk,
+    precomputedActivityRecords?: Array<ActivityRecord>,
+  ): void {
     // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- AG-UI EventType enum members vs string-literal case labels; default branch handles untraced events.
     switch (chunk.type) {
       // AG-UI Events
@@ -2355,7 +2720,7 @@ class TextEngine<
         break
       case 'REASONING_MESSAGE_START':
         // A new reasoning message starts a new thinking step.
-        this.finalizeCurrentThinkingStep()
+        this.handleReasoningMessageStartEvent(chunk)
         break
 
       case 'REASONING_MESSAGE_CONTENT':
@@ -2373,24 +2738,18 @@ class TextEngine<
         break
 
       case 'ACTIVITY_SNAPSHOT':
-        this.setActivities(
-          applyActivitySnapshotToRecords(
-            this.activities,
-            chunk as Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
-            interleaveActivityRecords(
-              modelMessagesToUIMessages(this.messages),
-              this.activities,
-            ).length,
-          ),
+        this.handleActivitySnapshotEvent(
+          chunk as Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
         )
         break
 
       case 'ACTIVITY_DELTA':
         this.setActivities(
-          applyActivityDeltaToRecords(
-            this.activities,
-            chunk as Extract<StreamChunk, { type: 'ACTIVITY_DELTA' }>,
-          ),
+          precomputedActivityRecords ??
+            applyActivityDeltaToRecords(
+              this.activities,
+              chunk as Extract<StreamChunk, { type: 'ACTIVITY_DELTA' }>,
+            ),
         )
         break
 
@@ -2401,6 +2760,35 @@ class TextEngine<
     }
   }
 
+  /**
+   * Add or replace the activity row of a snapshot. An activity is its own
+   * message, so an id that a transcript message already has is a bug in the
+   * code that sent the snapshot.
+   *
+   * @throws Error when a transcript message already has the id.
+   */
+  private handleActivitySnapshotEvent(
+    chunk: Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
+  ) {
+    const { messageId } = chunk
+    const isTranscriptMessageId =
+      messageId === this.currentMessageId ||
+      this.messages.some((message) => message.id === messageId)
+    if (isTranscriptMessageId) {
+      throw new Error(
+        `ACTIVITY_SNAPSHOT id '${messageId}' (activity type '${chunk.activityType}') is the id of a message. Give the activity an id that no message has.`,
+      )
+    }
+    this.setActivities(
+      applyActivitySnapshotToRecords(
+        this.activities,
+        chunk,
+        countUIMessagesFromModelMessages(this.messages) +
+          this.activities.length,
+      ),
+    )
+  }
+
   private setActivities(activities: Array<ActivityRecord>): void {
     this.activities = activities
     this.middlewareCtx.activities = this.activities
@@ -2408,20 +2796,15 @@ class TextEngine<
 
   /**
    * Apply an activity event that middleware put on the public stream.
-   * `applied` is the adapter chunk `handleStreamChunk` already applied; a
-   * pass-through or field-for-field copy of it is skipped so a delta lands
+   * `applied` is the chunk that the engine already applied before `onChunk`;
+   * a pass-through or field-for-field copy of it is skipped so a delta lands
    * once.
    */
   private recordPublicActivity(
     chunk: StreamChunk,
     applied?: AdapterYieldChunk,
   ): void {
-    if (
-      chunk.type !== EventType.ACTIVITY_SNAPSHOT &&
-      chunk.type !== EventType.ACTIVITY_DELTA
-    ) {
-      return
-    }
+    if (!isActivityChunk(chunk)) return
     if (
       applied &&
       (chunk === applied || JSON.stringify(chunk) === JSON.stringify(applied))
@@ -2444,11 +2827,16 @@ class TextEngine<
       return chunk
     // Activity records keep their own metadata. The call metadata is for the
     // assistant message.
+    if (isActivityChunk(chunk)) return chunk
     if (
-      chunk.type === EventType.ACTIVITY_SNAPSHOT ||
-      chunk.type === EventType.ACTIVITY_DELTA
-    )
+      this.callMetadataStamped &&
+      chunk.metadata === undefined &&
+      (chunk.type === EventType.TEXT_MESSAGE_CONTENT ||
+        chunk.type === EventType.REASONING_MESSAGE_CONTENT ||
+        chunk.type === EventType.TOOL_CALL_ARGS)
+    ) {
       return chunk
+    }
     const incoming = tanstackMetadata(chunk)
     if (incoming?.source !== undefined) metadata.source = incoming.source
     if (incoming?.stopReason !== undefined)
@@ -2468,15 +2856,18 @@ class TextEngine<
     if (chunk.type === EventType.RUN_ERROR) {
       metadata.stopReason ??= 'error'
     }
-    const merged = withTanstackMetadata(chunk, {
-      ...metadata,
-      ...(incoming ?? {}),
-      ...(metadata.source !== undefined ? { source: metadata.source } : {}),
-      ...(metadata.stopReason !== undefined
-        ? { stopReason: metadata.stopReason }
-        : {}),
-    })
-    return { ...chunk, metadata: merged.metadata }
+    this.callMetadataStamped = true
+    const nextTanstack: TanStackMessageMetadata = incoming
+      ? {
+          ...metadata,
+          ...incoming,
+          ...(metadata.source !== undefined ? { source: metadata.source } : {}),
+          ...(metadata.stopReason !== undefined
+            ? { stopReason: metadata.stopReason }
+            : {}),
+        }
+      : { ...metadata }
+    return withTanstackMetadata(chunk, nextTanstack) as AdapterYieldChunk
   }
 
   // ===========================
@@ -2686,12 +3077,19 @@ class TextEngine<
   ): void {
     this.earlyTermination = true
     if (this.finalizationError === null) {
-      const message = chunk.message || 'Run failed'
-      this.finalizationError = {
-        message,
-        ...(chunk.code !== undefined ? { code: chunk.code } : {}),
-      }
+      this.finalizationError = finalizationErrorFromRunError(
+        chunk,
+        chunk.message || 'Run failed',
+      )
     }
+  }
+
+  private handleReasoningMessageStartEvent(
+    chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_START' }>,
+  ): void {
+    this.finalizeCurrentThinkingStep()
+    this.currentThinkingMessageId = chunk.messageId
+    this.noteThinkingStepPosition()
   }
 
   private finalizeCurrentThinkingStep(): void {
@@ -2703,23 +3101,41 @@ class TextEngine<
         }),
         ...(this.currentThinkingRedacted && { redacted: true }),
       })
+      this.thinkingStepIds.push(this.currentThinkingMessageId)
       if (this.turnParts) {
-        const placeholder = [...this.turnParts]
-          .reverse()
-          .find(
-            (part): part is Extract<TurnPart, { type: 'thinking' }> =>
-              part.type === 'thinking' && part.index === -1,
-          )
         const index = this.accumulatedThinking.length - 1
-        if (placeholder) {
-          placeholder.index = index
+        if (this.currentThinkingPlaceholder) {
+          this.currentThinkingPlaceholder.index = index
         } else {
           this.turnParts.push({ type: 'thinking', index })
         }
       }
-      this.currentThinkingContent = ''
-      this.currentThinkingSignature = ''
-      this.currentThinkingRedacted = false
+    } else if (this.currentThinkingMessageId) {
+      // A reasoning step may arrive with no summary text and receive its
+      // signature only at terminal finalization. Keep its position so a late
+      // REASONING_ENCRYPTED_VALUE attaches to this step instead of a later one.
+      this.deferredEmptyThinkingSteps.set(
+        this.currentThinkingMessageId,
+        this.currentThinkingPlaceholder,
+      )
+    } else if (this.currentThinkingPlaceholder && this.turnParts) {
+      const idx = this.turnParts.indexOf(this.currentThinkingPlaceholder)
+      if (idx >= 0) this.turnParts.splice(idx, 1)
+    }
+    this.currentThinkingMessageId = null
+    this.currentThinkingPlaceholder = null
+    this.currentThinkingContent = ''
+    this.currentThinkingSignature = ''
+    this.currentThinkingRedacted = false
+  }
+
+  private finalizeTurnThinking(): void {
+    this.finalizeCurrentThinkingStep()
+    this.deferredEmptyThinkingSteps.clear()
+    if (this.turnParts) {
+      this.turnParts = this.turnParts.filter(
+        (part) => !(part.type === 'thinking' && part.index === -1),
+      )
     }
   }
 
@@ -2727,21 +3143,29 @@ class TextEngine<
    * Record where the current thinking step sits among this turn's parts. A
    * step is finalized only when the next step starts (or the turn ends), by
    * which time later tool calls have already arrived, so the position has to
-   * be noted when the step's first content or signature shows up.
+   * be noted when the step starts or first emits content/signature.
    */
   private noteThinkingStepPosition(): void {
-    if (
-      this.turnParts &&
-      this.currentThinkingContent === '' &&
-      this.currentThinkingSignature === ''
-    ) {
-      this.turnParts.push({ type: 'thinking', index: -1 })
+    if (this.turnParts && !this.currentThinkingPlaceholder) {
+      const placeholder: Extract<TurnPart, { type: 'thinking' }> = {
+        type: 'thinking',
+        index: -1,
+      }
+      this.turnParts.push(placeholder)
+      this.currentThinkingPlaceholder = placeholder
     }
   }
 
   private handleReasoningMessageContentEvent(
     chunk: Extract<StreamChunk, { type: 'REASONING_MESSAGE_CONTENT' }>,
   ): void {
+    // An empty delta (a block whose text the provider omits, then signs) must
+    // not note a position: the signature that follows would note a second one,
+    // and the unfilled placeholder drops the turn's block order.
+    if (chunk.delta === '') return
+    if (this.currentThinkingMessageId === null && chunk.messageId) {
+      this.currentThinkingMessageId = chunk.messageId
+    }
     this.noteThinkingStepPosition()
     this.currentThinkingContent += chunk.delta
   }
@@ -2762,6 +3186,64 @@ class TextEngine<
         }
       }
       return
+    }
+
+    const existingIndex = this.thinkingStepIds.indexOf(chunk.entityId)
+    if (existingIndex !== -1) {
+      const existing = this.accumulatedThinking[existingIndex]
+      if (existing) {
+        this.accumulatedThinking[existingIndex] = {
+          ...existing,
+          signature: chunk.encryptedValue,
+          ...(isRedactedThinkingId(chunk.entityId) && { redacted: true }),
+        }
+      }
+      return
+    }
+
+    if (this.deferredEmptyThinkingSteps.has(chunk.entityId)) {
+      const placeholder =
+        this.deferredEmptyThinkingSteps.get(chunk.entityId) ?? null
+      this.deferredEmptyThinkingSteps.delete(chunk.entityId)
+      const entry = {
+        content: '',
+        signature: chunk.encryptedValue,
+        ...(isRedactedThinkingId(chunk.entityId) && { redacted: true }),
+      }
+      if (placeholder && this.turnParts) {
+        const placeholderPos = this.turnParts.indexOf(placeholder)
+        if (placeholderPos >= 0) {
+          let insertAt = 0
+          for (let i = 0; i < placeholderPos; i++) {
+            const part = this.turnParts[i]
+            if (part?.type === 'thinking' && part.index >= 0) {
+              insertAt++
+            }
+          }
+          this.accumulatedThinking.splice(insertAt, 0, entry)
+          this.thinkingStepIds.splice(insertAt, 0, chunk.entityId)
+          for (const part of this.turnParts) {
+            if (part.type === 'thinking' && part.index >= insertAt) {
+              part.index += 1
+            }
+          }
+          placeholder.index = insertAt
+          return
+        }
+      }
+      this.accumulatedThinking.push(entry)
+      this.thinkingStepIds.push(chunk.entityId)
+      return
+    }
+
+    if (
+      this.currentThinkingMessageId !== null &&
+      this.currentThinkingMessageId !== chunk.entityId
+    ) {
+      this.finalizeCurrentThinkingStep()
+      this.currentThinkingMessageId = chunk.entityId
+    } else if (this.currentThinkingMessageId === null) {
+      this.currentThinkingMessageId = chunk.entityId
     }
     this.noteThinkingStepPosition()
     this.currentThinkingSignature = chunk.encryptedValue
@@ -2785,12 +3267,11 @@ class TextEngine<
     )
   }
 
-  private async *checkForPendingToolCalls(): AsyncGenerator<
-    StreamChunk,
-    ToolPhaseResult,
-    void
-  > {
-    const pendingToolCalls = this.getPendingToolCallsFromMessages()
+  private async *checkForPendingToolCalls(
+    precomputedPending?: Array<ToolCall>,
+  ): AsyncGenerator<StreamChunk, ToolPhaseResult, void> {
+    const pendingToolCalls =
+      precomputedPending ?? this.getPendingToolCallsFromMessages()
     if (pendingToolCalls.length === 0) {
       return 'continue'
     }
@@ -2874,6 +3355,9 @@ class TextEngine<
       this.params.toolExecution,
       this.params.repairToolInput,
       this.toolCapabilities(),
+      this.toolInputNormalizer(
+        this.resolveExecutableTools(executablePendingCalls),
+      ),
     )
 
     // Consume the async generator, yielding custom events and collecting the return value
@@ -2904,7 +3388,8 @@ class TextEngine<
       executionResult.needsClientExecution.length > 0 ||
       executionResult.inputRequired.length > 0 ||
       executionResult.subagentInterrupts.length > 0
-    if (pauseForDecision) {
+    // A cancelled run must not end with an approval or client-tool request.
+    if (pauseForDecision && !this.isCancelled()) {
       this.discardDeferredToolCallRunFinishedChunks()
 
       if (allResults.length > 0) {
@@ -2990,6 +3475,10 @@ class TextEngine<
           toolName: call.function.name,
           result: decision ? decision.result : stored.content,
           state: 'output-error',
+          metadata: middlewareResultMetadata(
+            call.function.name,
+            decision?.metadata,
+          ),
         })
       }
       // This also stores the results, so the loop decision reads them.
@@ -3124,6 +3613,9 @@ class TextEngine<
       this.params.toolExecution,
       this.params.repairToolInput,
       this.toolCapabilities(),
+      this.toolInputNormalizer(
+        this.resolveExecutableTools(executableToolCalls),
+      ),
     )
 
     // Consume the async generator, yielding custom events and collecting the return value
@@ -3184,7 +3676,8 @@ class TextEngine<
       executionResult.needsClientExecution.length > 0 ||
       executionResult.inputRequired.length > 0 ||
       executionResult.subagentInterrupts.length > 0
-    if (pauseForDecision) {
+    // A cancelled run must not end with an approval or client-tool request.
+    if (pauseForDecision && !this.isCancelled()) {
       if (allResults.length > 0) {
         for (const chunk of afterToolBoundaryChunks) {
           yield* this.pipeThroughMiddleware(chunk)
@@ -3238,7 +3731,9 @@ class TextEngine<
 
   private *flushDeferredToolCallRunFinishedChunks(): Generator<StreamChunk> {
     for (const chunk of this.deferredToolCallRunFinishedChunks) {
-      this.logger.output(`type=${chunk.type}`, { chunk })
+      if (this.logger.isEnabled('output')) {
+        this.logger.output(`type=${chunk.type}`, { chunk })
+      }
       yield chunk
       this.middlewareCtx.chunkIndex++
     }
@@ -3247,7 +3742,9 @@ class TextEngine<
 
   private *flushDeferredModelRunFinishedChunks(): Generator<StreamChunk> {
     for (const chunk of this.deferredModelRunFinishedChunks) {
-      this.logger.output(`type=${chunk.type}`, { chunk })
+      if (this.logger.isEnabled('output')) {
+        this.logger.output(`type=${chunk.type}`, { chunk })
+      }
       yield chunk
       this.middlewareCtx.chunkIndex++
     }
@@ -3427,7 +3924,7 @@ class TextEngine<
   }
 
   private addAssistantToolCallMessage(toolCalls: Array<ToolCall>): void {
-    this.finalizeCurrentThinkingStep()
+    this.finalizeTurnThinking()
     const from = this.messages.length
 
     const segments = this.buildOrderedAssistantSegments(
@@ -3487,7 +3984,7 @@ class TextEngine<
   }
 
   private addTerminalAssistantMessages(): void {
-    this.finalizeCurrentThinkingStep()
+    this.finalizeTurnThinking()
 
     const structuredResult = this.structuredOutputResult
     const raw = structuredResult
@@ -3680,16 +4177,21 @@ class TextEngine<
     return { approvals, clientToolResults }
   }
 
+  private collectApprovals(): Map<string, ToolApprovalResolution> {
+    const approvals = new Map(this.initialApprovals)
+    for (const [approvalId, approved] of this.resumeApprovals) {
+      approvals.set(approvalId, approved)
+    }
+    return approvals
+  }
+
   private collectClientState(): {
     approvals: Map<string, ToolApprovalResolution>
     clientToolResults: Map<string, any>
   } {
     // Start with the initial client state extracted from original messages
-    const approvals = new Map(this.initialApprovals)
+    const approvals = this.collectApprovals()
     const clientToolResults = new Map(this.initialClientToolResults)
-    for (const [approvalId, approved] of this.resumeApprovals) {
-      approvals.set(approvalId, approved)
-    }
     for (const [toolCallId, result] of this.resumeClientToolResults) {
       clientToolResults.set(toolCallId, result)
     }
@@ -3748,6 +4250,9 @@ class TextEngine<
         tool?.approvalSchema,
         tool?.inputSchema,
       )
+      // Lets a client without the tool's definition (an MCP tool, for
+      // example) show the arguments. It hashes to `inputSchemaHash`.
+      const inputSchema = schemaInputToJsonSchema(tool?.inputSchema)
       interrupts.push({
         id: approval.approvalId,
         // Display hint only. `reason` is free-form AG-UI text that another
@@ -3761,6 +4266,7 @@ class TextEngine<
           kind: 'approval',
           toolName: approval.toolName,
           input: approval.input,
+          ...(inputSchema !== undefined && { inputSchema }),
           [interruptBindingMetadataKey]: {
             v: INTERRUPT_BINDING_VERSION,
             kind: 'tool-approval',
@@ -3855,7 +4361,11 @@ class TextEngine<
     }
 
     for (const pendingInput of inputRequired) {
-      const id = `mcp_input_${pendingInput.toolCallId}`
+      const previousStep = this.resumedMcpInputStep.get(pendingInput.toolCallId)
+      const id =
+        previousStep === undefined
+          ? `mcp_input_${pendingInput.toolCallId}`
+          : `mcp_input:${previousStep + 1}:${pendingInput.toolCallId}`
       interrupts.push({
         id,
         reason: pendingInput.reason ?? 'mcp_input',
@@ -4139,6 +4649,12 @@ class TextEngine<
     executed?: ExecuteToolCallsResult,
   ): AsyncGenerator<StreamChunk, boolean, void> {
     this.middlewareCtx.phase = phase
+    if (
+      requests === undefined &&
+      !this.middlewareRunner.hasOnInterruptBoundary
+    ) {
+      return false
+    }
     const boundaryRequests =
       requests ??
       (yield* this.runWhileYielding(
@@ -4238,10 +4754,24 @@ class TextEngine<
       this.middlewareCtx.context,
       this.toolAbortSignal,
       this.toolResumeState(),
-      undefined,
+      this.params.toolExecution,
       this.params.repairToolInput,
       this.toolCapabilities(),
+      this.toolInputNormalizer(tools),
     )
+  }
+
+  /**
+   * The adapter's undo for provider-rewritten tool arguments, closed over
+   * the tools of this batch. Absent when the adapter does not rewrite them.
+   */
+  private toolInputNormalizer(
+    tools: ReadonlyArray<AnyTool>,
+  ): ((toolName: string, input: unknown) => unknown) | undefined {
+    const normalize = this.adapter.normalizeToolInput
+    if (!normalize) return undefined
+    const adapter = this.adapter
+    return (toolName, input) => normalize.call(adapter, toolName, input, tools)
   }
 
   /** The run's capability readers, for each server tool's context. */
@@ -4276,6 +4806,21 @@ class TextEngine<
           toolName: toolCall.function.name,
           toolCallId: toolCall.id,
         }),
+      bindToolScope: (toolCall, tool, args, fn) =>
+        this.middlewareRunner.runWithToolScope(
+          this.middlewareCtx,
+          {
+            toolCall,
+            tool,
+            args,
+            toolName: toolCall.function.name,
+            toolCallId: toolCall.id,
+          },
+          fn,
+        ),
+      runDetachedScope: this.middlewareRunner.detachedExecutionScope(
+        this.middlewareCtx,
+      ),
       onAfterToolCall: async (info) => {
         this.logger.tools(`phase=after name=${info.toolName}`, {
           name: info.toolName,
@@ -4345,6 +4890,20 @@ class TextEngine<
     replaceExisting = false,
   ): Array<AdapterYieldChunk> {
     const chunks: Array<AdapterYieldChunk> = []
+    if (results.length === 0) {
+      return chunks
+    }
+
+    let parentMessageId: string | undefined
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const message = this.messages[i]
+      if (message?.role === 'assistant') {
+        parentMessageId = message.id
+        break
+      }
+    }
+
+    let nextMessages = [...this.messages]
 
     for (const result of results) {
       // `content` is the canonical value for the tool `ModelMessage` — it may
@@ -4382,9 +4941,6 @@ class TextEngine<
         })
       }
 
-      const parentMessageId = [...this.messages]
-        .reverse()
-        .find((message) => message.role === 'assistant')?.id
       const resultChunk = {
         type: EventType.TOOL_CALL_RESULT,
         timestamp: Date.now(),
@@ -4392,6 +4948,10 @@ class TextEngine<
         toolCallId: result.toolCallId,
         content: wireContent,
         role: 'tool' as const,
+        // App result metadata. The error state below goes under `tanstack`.
+        ...(result.metadata !== undefined && {
+          metadata: { ...result.metadata },
+        }),
       }
       // An outcome always comes with output-error. A string result says so,
       // or the client would parse '42' into 42.
@@ -4417,27 +4977,30 @@ class TextEngine<
       // both messages — and since the Anthropic adapter dedupes tool_result
       // blocks by tool_use_id keeping the first match, the placeholder wins
       // and the real result is dropped (see issue #532).
-      const placeholderIdx = this.messages.findIndex((m) => {
-        if (m.role !== 'tool' || m.toolCallId !== result.toolCallId) {
-          return false
+      const isDeniedResult = result.outcome === 'denied'
+      const matchExisting = isDeniedResult || replaceExisting
+      let existingToolResultIdx = -1
+      let placeholderIdx = -1
+      for (let i = 0; i < nextMessages.length; i++) {
+        const m = nextMessages[i]
+        if (!m || m.role !== 'tool' || m.toolCallId !== result.toolCallId) {
+          continue
         }
-        if (typeof m.content !== 'string') return false
+        if (matchExisting) {
+          existingToolResultIdx = i
+          break
+        }
+        if (typeof m.content !== 'string') continue
         const parsed = parseToolOutput(m.content, m.metadata)
-        return (
+        if (
           typeof parsed === 'object' &&
           parsed !== null &&
           (parsed as { pendingExecution?: unknown }).pendingExecution === true
-        )
-      })
-      const isDeniedResult = result.outcome === 'denied'
-      const existingToolResultIdx =
-        isDeniedResult || replaceExisting
-          ? this.messages.findIndex(
-              (message) =>
-                message.role === 'tool' &&
-                message.toolCallId === result.toolCallId,
-            )
-          : -1
+        ) {
+          placeholderIdx = i
+          break
+        }
+      }
       const resultMessageIdx =
         existingToolResultIdx >= 0 ? existingToolResultIdx : placeholderIdx
 
@@ -4446,13 +5009,18 @@ class TextEngine<
       // pendingExecution placeholder must not leak into the real result.
       const existingToolMessage =
         existingToolResultIdx >= 0
-          ? this.messages[existingToolResultIdx]
+          ? nextMessages[existingToolResultIdx]
           : undefined
       // Stored error uses the original result, so a text-marked JSON string
       // stays that string live and after reload. Adapter { error } JSON is
       // already an object when recorded, so this still extracts the message.
       const errorField = result.state === 'output-error' && {
         error: toolResultErrorText(result.result),
+      }
+      // The app result metadata goes on the tool message for the app and
+      // persistence. Adapters send only `content` to the model.
+      const metadataField = result.metadata !== undefined && {
+        metadata: mergeMetadata(existingToolMessage?.metadata, result.metadata),
       }
       const replacementMessage: ModelMessage =
         existingToolMessage?.role === 'tool'
@@ -4461,12 +5029,14 @@ class TextEngine<
               content,
               toolCallId: result.toolCallId,
               ...errorField,
+              ...metadataField,
             }
           : {
               role: 'tool',
               content,
               toolCallId: result.toolCallId,
               ...errorField,
+              ...metadataField,
             }
       const messageMetadata = {
         ...(result.outcome !== undefined && {
@@ -4480,26 +5050,24 @@ class TextEngine<
           : replacementMessage
 
       if (resultMessageIdx >= 0) {
-        const replacedMessages = [
-          ...this.messages.slice(0, resultMessageIdx),
-          newToolMessage,
-          ...this.messages.slice(resultMessageIdx + 1),
-        ]
-        this.messages = isDeniedResult
-          ? replacedMessages.filter(
-              (message, index) =>
-                index === resultMessageIdx ||
-                !(
-                  message.role === 'tool' &&
-                  message.toolCallId === result.toolCallId
-                ),
-            )
-          : replacedMessages
+        nextMessages[resultMessageIdx] = newToolMessage
+        if (isDeniedResult) {
+          nextMessages = nextMessages.filter(
+            (message, index) =>
+              index === resultMessageIdx ||
+              !(
+                message.role === 'tool' &&
+                message.toolCallId === result.toolCallId
+              ),
+          )
+        }
       } else {
-        this.messages = [...this.messages, newToolMessage]
+        nextMessages.push(newToolMessage)
       }
-      this.middlewareCtx.messages = this.messages
     }
+
+    this.messages = nextMessages
+    this.middlewareCtx.messages = nextMessages
 
     return chunks
   }
@@ -4511,9 +5079,13 @@ class TextEngine<
 
     for (const message of this.messages) {
       if (message.role === 'tool' && message.toolCallId) {
-        // Check if this is an approval response with pendingExecution marker
+        // Check if this is an approval response with pendingExecution marker.
+        // Fast-path: skip JSON.parse when `"pendingExecution"` is absent.
         let hasPendingExecution = false
-        if (typeof message.content === 'string') {
+        if (
+          typeof message.content === 'string' &&
+          message.content.includes('"pendingExecution"')
+        ) {
           const parsed = parseToolOutput(message.content, message.metadata)
           if (
             typeof parsed === 'object' &&
@@ -4540,6 +5112,7 @@ class TextEngine<
     // Old orphan calls remain in history for request-local replay cleanup.
     const activeCallIds = new Set<string>()
     let assistantId: string | undefined
+    const strayIds = new Set<string | undefined>()
     for (const message of this.messages) {
       if (message.role === 'tool') continue
       const segmentSuffix =
@@ -4551,9 +5124,18 @@ class TextEngine<
         assistantId !== undefined &&
         message.id?.startsWith(assistantId) &&
         /^-segment-[1-9]\d*$/.test(segmentSuffix ?? '')
+      if (isStrayToolCallRow(message)) {
+        if (message.role === 'assistant' && !sameAssistant)
+          strayIds.add(openedTurnId(message, strayIds))
+        continue
+      }
       if (!sameAssistant) {
         activeCallIds.clear()
-        assistantId = message.role === 'assistant' ? message.id : undefined
+        assistantId =
+          message.role === 'assistant'
+            ? openedTurnId(message, strayIds)
+            : undefined
+        strayIds.clear()
       }
       const stopReason = tanstackMetadata(message)?.stopReason
       if (
@@ -4564,7 +5146,7 @@ class TextEngine<
         for (const call of message.toolCalls ?? []) activeCallIds.add(call.id)
       }
     }
-    const { approvals } = this.collectClientState()
+    const approvals = this.collectApprovals()
 
     for (const message of this.messages) {
       if (message.role === 'assistant' && message.toolCalls) {
@@ -4649,7 +5231,31 @@ class TextEngine<
         byId.set(toolCallId, toolCall)
       }
     }
-    return pending
+    const ordered: Array<ToolCall> = []
+    const seen = new Set<string>()
+    for (const message of this.messages) {
+      if (message.role !== 'assistant' || !message.toolCalls) continue
+      for (const toolCall of message.toolCalls) {
+        const found = byId.get(toolCall.id)
+        if (!found || seen.has(toolCall.id)) continue
+        ordered.push(found)
+        seen.add(toolCall.id)
+      }
+    }
+    for (const toolCall of pending) {
+      if (seen.has(toolCall.id)) continue
+      ordered.push(toolCall)
+      seen.add(toolCall.id)
+    }
+    // Sequential mode emitted only the waiting prefix. Reconstruct that set
+    // so later unissued client and approval calls are not in this batch.
+    return toolCallsBeforeSequentialWait(
+      ordered,
+      this.tools,
+      this.params.toolExecution,
+      resume,
+      this.collectClientState().approvals,
+    )
   }
 
   private createSyntheticFinishedEvent(
@@ -4664,6 +5270,21 @@ class TextEngine<
       },
       { finishReason, model: this.params.model },
     ) as RunFinishedEvent
+  }
+
+  private shouldContinueSync(): boolean {
+    if (this.cyclePhase === 'executeToolCalls') {
+      return true
+    }
+
+    const cutAnswerContinues = this.cutAnswerContinues
+    this.cutAnswerContinues = undefined
+
+    const continues =
+      cutAnswerContinues ??
+      this.loopStrategy(this.loopState(this.iterationCount))
+    if (!continues && this.toolPhase === 'continue') this.loopStopped = true
+    return continues && this.toolPhase === 'continue'
   }
 
   private async shouldContinue(): Promise<boolean> {
@@ -4881,43 +5502,64 @@ class TextEngine<
 
     this.middlewareCtx.phase = 'structuredOutput'
 
-    // Build the structured-output config view. `tools` and `toolChoice` are
-    // intentionally excluded from the type because they aren't forwarded to
-    // the structured-output adapter call — including them would be misleading.
-    const baseConfig = this.buildMiddlewareConfig()
-    const {
-      tools: _omitTools,
-      toolChoice: _omitToolChoice,
-      ...baseWithoutTools
-    } = baseConfig
-    let structuredConfig: StructuredOutputMiddlewareConfig = {
-      ...baseWithoutTools,
-      outputSchema: this.finalStructuredOutput.jsonSchema,
+    let finalSystemPrompts = this.systemPrompts
+    let finalMetadata = this.params.metadata
+    let finalModelOptions = this.params.modelOptions
+    let finalReasoning = this.params.reasoning
+    let finalOutputSchema = this.finalStructuredOutput.jsonSchema
+
+    if (
+      this.middlewareRunner.hasOnStructuredOutputConfig ||
+      this.middlewareRunner.hasOnConfig
+    ) {
+      // Build the structured-output config view. `tools` and `toolChoice` are
+      // intentionally excluded from the type because they aren't forwarded to
+      // the structured-output adapter call — including them would be misleading.
+      const baseConfig = this.buildMiddlewareConfig()
+      const {
+        tools: _omitTools,
+        toolChoice: _omitToolChoice,
+        ...baseWithoutTools
+      } = baseConfig
+      let structuredConfig: StructuredOutputMiddlewareConfig = {
+        ...baseWithoutTools,
+        outputSchema: this.finalStructuredOutput.jsonSchema,
+      }
+
+      // 1) onStructuredOutputConfig — middleware can transform messages, options, outputSchema
+      structuredConfig = yield* this.runWhileYielding(
+        this.middlewareRunner.runOnStructuredOutputConfig(
+          this.middlewareCtx,
+          structuredConfig,
+        ),
+      )
+
+      // 2) onConfig — phase-aware general-purpose middleware re-runs at the
+      // boundary. Re-attach the engine's current tools so onConfig observers
+      // see the live tool set (they still won't be forwarded to the structured
+      // call — same constraint applies — but the view is consistent with the
+      // ChatMiddlewareConfig shape).
+      const { outputSchema: pinnedSchema, ...chatConfigSlice } =
+        structuredConfig
+      const postOnConfig = yield* this.runWhileYielding(
+        this.middlewareRunner.runOnConfig(this.middlewareCtx, {
+          ...chatConfigSlice,
+          tools: baseConfig.tools,
+        }),
+      )
+
+      // Apply merged config back to engine state
+      this.applyMiddlewareConfig(postOnConfig)
+      finalSystemPrompts = postOnConfig.systemPrompts
+      finalMetadata = postOnConfig.metadata
+      finalModelOptions = postOnConfig.modelOptions
+      finalReasoning = postOnConfig.reasoning
+      finalOutputSchema = pinnedSchema
+    } else {
+      this.providerMessages = this.messages
+      this.callToolChoice = this.params.toolChoice
+      this.callWrapFetch = this.params.wrapFetch
     }
-
-    // 1) onStructuredOutputConfig — middleware can transform messages, options, outputSchema
-    structuredConfig = yield* this.runWhileYielding(
-      this.middlewareRunner.runOnStructuredOutputConfig(
-        this.middlewareCtx,
-        structuredConfig,
-      ),
-    )
-
-    // 2) onConfig — phase-aware general-purpose middleware re-runs at the
-    // boundary. Re-attach the engine's current tools so onConfig observers
-    // see the live tool set (they still won't be forwarded to the structured
-    // call — same constraint applies — but the view is consistent with the
-    // ChatMiddlewareConfig shape).
-    const { outputSchema: pinnedSchema, ...chatConfigSlice } = structuredConfig
-    const postOnConfig = yield* this.runWhileYielding(
-      this.middlewareRunner.runOnConfig(this.middlewareCtx, {
-        ...chatConfigSlice,
-        tools: baseConfig.tools,
-      }),
-    )
-
-    // Apply merged config back to engine state
-    this.applyMiddlewareConfig(postOnConfig)
 
     // Schema-only structured output with no tools skips the agent loop, so
     // `streamModelResponse` never runs this check. Middleware can also
@@ -4933,13 +5575,11 @@ class TextEngine<
         model: this.params.model,
         ...sanitizeProviderRequest(
           transformMessagesForReplay(this.providerMessages).messages,
-          postOnConfig.systemPrompts,
+          finalSystemPrompts,
         ),
-        metadata: postOnConfig.metadata,
-        modelOptions: postOnConfig.modelOptions,
-        ...(postOnConfig.reasoning
-          ? { reasoning: postOnConfig.reasoning }
-          : {}),
+        metadata: finalMetadata,
+        modelOptions: finalModelOptions,
+        ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         logger: this.logger,
         threadId: this.threadId,
         promptCache: this.params.promptCache,
@@ -4948,7 +5588,7 @@ class TextEngine<
         ...(this.effectiveRequest ? { request: this.effectiveRequest } : {}),
         ...(this.callWrapFetch ? { wrapFetch: this.callWrapFetch } : {}),
       },
-      outputSchema: pinnedSchema,
+      outputSchema: finalOutputSchema,
     }
 
     // Select the provider call: native streaming if available, else synthesized fallback.
@@ -4964,15 +5604,20 @@ class TextEngine<
       },
     }
     this.middlewareCtx.callMetadata = this.structuredCallMetadata
-    const providerStream = this.adapter.structuredOutputStream
-      ? this.adapter.structuredOutputStream(structuredCallOptions)
-      : fallbackStructuredOutputStream(
-          this.adapter,
-          structuredCallOptions,
-          (err) => {
-            fallbackAdapterError = err
-          },
-        )
+    const modelScope = this.middlewareRunner.modelExecutionScope(
+      this.middlewareCtx,
+    )
+    const providerStream = withExecutionScope(modelScope, () =>
+      this.adapter.structuredOutputStream
+        ? this.adapter.structuredOutputStream(structuredCallOptions)
+        : fallbackStructuredOutputStream(
+            this.adapter,
+            structuredCallOptions,
+            (err) => {
+              fallbackAdapterError = err
+            },
+          ),
+    )
 
     // ============================================================
     // structured-output.start synthesis
@@ -5032,6 +5677,7 @@ class TextEngine<
     // call, so the loop reads on to its terminal event for the usage.
     let validationFailed = false
     let validationUsage: TokenUsage | undefined
+    this.callMetadataStamped = false
 
     // After a schema failure the loop only reads on for the billed usage. A
     // stream that fails then keeps the schema error, not its own.
@@ -5195,8 +5841,7 @@ class TextEngine<
           // can carry the provider's error body as `rawEvent` (#1005).
           const cause = fallbackAdapterError ?? chunk.rawEvent
           this.finalizationError = {
-            message: chunk.message,
-            ...(chunk.code ? { code: chunk.code } : {}),
+            ...finalizationErrorFromRunError(chunk, chunk.message),
             ...(cause !== undefined ? { cause } : {}),
             ...(rawText ? { rawText } : {}),
           }
@@ -5513,6 +6158,7 @@ class TextEngine<
     const clientRequests: Array<ClientToolRequest> = []
     // Prefer resume-aware reconstruction so client-tool outputs already written
     // into history for UI still validate against the resume batch.
+    // Sequential mode keeps this list to the interrupts the last pass emitted.
     const pendingToolCalls = this.getToolCallsForEphemeralResume(config.resume)
     const resumeInterruptIds = new Set(
       config.resume?.map((entry) => entry.interruptId),
@@ -5603,22 +6249,26 @@ class TextEngine<
     })
     pending.push(...genericPending)
     // An `mcp_input_*` answer is valid only for a server tool call that is
-    // still pending in history.
+    // still pending in history. Match step 1 (`mcp_input_<id>`) and later steps
+    // (`mcp_input_<id>_<n>` where n >= 2).
     for (const toolCall of pendingToolCalls) {
-      const interruptId = `mcp_input_${toolCall.id}`
-      if (!resumeInterruptIds.has(interruptId)) continue
       if (!toolsByCallId.get(toolCall.id)?.execute) continue
-      pending.push({
-        interruptId,
-        payload: { id: interruptId },
-        binding: {
-          v: INTERRUPT_BINDING_VERSION,
-          kind: 'generic',
+      for (const interruptId of resumeInterruptIds) {
+        if (mcpInputStepForToolCall(interruptId, toolCall.id) === undefined) {
+          continue
+        }
+        pending.push({
           interruptId,
-          interruptedRunId,
-          generation: 0,
-        },
-      })
+          payload: { id: interruptId },
+          binding: {
+            v: INTERRUPT_BINDING_VERSION,
+            kind: 'generic',
+            interruptId,
+            interruptedRunId,
+            generation: 0,
+          },
+        })
+      }
     }
     const validated = await validateInterruptResumeBatch({
       threadId: this.threadId,
@@ -5697,9 +6347,9 @@ class TextEngine<
       if (policy.toolResume === 'stop') {
         this.earlyTermination = true
       } else if (policy.toolResume === 'cancel') {
-        for (const request of pendingToolCalls) {
-          if (this.resumeDeniedToolResults.has(request.id)) continue
-          this.resumeCancelledToolCallIds.add(request.id)
+        for (const toolCall of this.getPendingToolCallsFromMessages()) {
+          if (this.resumeDeniedToolResults.has(toolCall.id)) continue
+          this.resumeCancelledToolCallIds.add(toolCall.id)
         }
       }
     }
@@ -5866,14 +6516,22 @@ class TextEngine<
           )
         )
           continue
-        const resolution = state.genericInterrupts.get(
-          `mcp_input_${toolCall.id}`,
-        )
-        if (!resolution) continue
+        let matchedStep: number | undefined
+        let matchedResolution: ChatResumeGenericResolution | undefined
+        for (const [interruptId, resolution] of state.genericInterrupts) {
+          const step = mcpInputStepForToolCall(interruptId, toolCall.id)
+          if (step === undefined) continue
+          if (matchedStep === undefined || step > matchedStep) {
+            matchedStep = step
+            matchedResolution = resolution
+          }
+        }
+        if (!matchedResolution || matchedStep === undefined) continue
+        this.resumedMcpInputStep.set(toolCall.id, matchedStep)
         this.resumeInputResponses.set(
           toolCall.id,
-          resolution.status === 'resolved'
-            ? { status: 'resolved', payload: resolution.payload }
+          matchedResolution.status === 'resolved'
+            ? { status: 'resolved', payload: matchedResolution.payload }
             : { status: 'cancelled' },
         )
       }
@@ -5932,12 +6590,24 @@ class TextEngine<
     this.applyResumeToolState(config.resumeToolState)
     this.messages = config.messages
     if (config.activities !== undefined) {
-      this.setActivities(config.activities)
+      // Persistence can move a row of `setup` to its stored place, because
+      // `chat()` gave the row its place from the request only. Keep that
+      // place, with the live content.
+      this.setActivities(
+        mergeActivityRecords(config.activities, this.activities),
+      )
     }
     this.providerMessages = config.providerMessages ?? config.messages
     this.systemPrompts = config.systemPrompts
-    assertUniqueToolNames(config.tools)
-    this.tools = config.tools
+    const toolsChanged =
+      config.tools.length !== this.tools.length ||
+      config.tools.some((t, i) => t !== this.tools[i])
+    if (toolsChanged) {
+      assertUniqueToolNames(config.tools)
+      this.tools = config.tools
+      this.middlewareCtx.hasTools = this.tools.length > 0
+      this.middlewareCtx.toolNames = this.tools.map((t) => t.name)
+    }
     this.params = {
       ...this.params,
       metadata: config.metadata,
@@ -5954,8 +6624,6 @@ class TextEngine<
     // Sync context fields that depend on config
     this.middlewareCtx.messages = this.messages
     this.middlewareCtx.systemPrompts = this.systemPrompts
-    this.middlewareCtx.hasTools = this.tools.length > 0
-    this.middlewareCtx.toolNames = this.tools.map((t) => t.name)
     this.middlewareCtx.modelOptions = config.modelOptions
   }
 
@@ -6124,13 +6792,15 @@ class TextEngine<
   /**
    * Spec-normalize middleware output, then yield to the public iterable.
    * Engine state and `onChunk` already saw the raw chunk, except activity
-   * events: no caller applies those first, so they are applied here.
+   * events: they are applied here. A copy of `applied`, the chunk that the
+   * caller applied before `onChunk`, is skipped.
    */
   private *emitPublicChunks(
     outputs: Array<StreamChunk>,
+    applied?: AdapterYieldChunk,
   ): Generator<StreamChunk, void, void> {
     for (const output of outputs) {
-      this.recordPublicActivity(output)
+      this.recordPublicActivity(output, applied)
       for (const spec of normalizeStreamChunk(output as AdapterYieldChunk)) {
         restorePublicUsage(spec)
         if (spec.type === EventType.RUN_STARTED) {
@@ -6150,25 +6820,46 @@ class TextEngine<
 
   /**
    * Pipe a single internal chunk through middleware, then spec-normalize
-   * before the public `for await` stream.
+   * before the public `for await` stream. An activity chunk is recorded
+   * before `onChunk`, so each middleware reads a current `ctx.activities`.
+   * The adapter path does the same in `handleStreamChunk`.
    */
   private async *pipeThroughMiddleware(
     chunk: AdapterYieldChunk,
   ): AsyncGenerator<StreamChunk, void, void> {
+    this.recordPublicActivity(chunk)
     const afterMw = await this.middlewareRunner.runOnChunk(
       this.middlewareCtx,
       chunk,
     )
-    yield* this.emitPublicChunks(afterMw)
-    if (!this.drainingMiddlewareCustom) {
+    // Skip `chunk` after the chain, so a delta lands once. A chunk that a
+    // middleware adds is recorded here, as before.
+    yield* this.emitPublicChunks(afterMw, chunk)
+    if (
+      !this.drainingMiddlewareCustom &&
+      this.middlewareCustomQueue.length > 0
+    ) {
       yield* this.drainMiddlewareCustomQueue()
     }
   }
 
   /**
-   * Drain CUSTOM chunks pushed by `ctx.emitCustomEvent` through middleware
-   * and into the public stream. If the run has not yet sent `RUN_STARTED`,
-   * emit that first so CUSTOM events are not the first wire event.
+   * Queue a chunk from `ctx.emitCustomEvent` or `ctx.emitActivity`, and wake
+   * `runWhileYielding`, so the chunk goes out while the hook still runs.
+   * After the run ended, nothing drains the queue, so the chunk is not sent.
+   */
+  private queueMiddlewareChunk(chunk: StreamChunk) {
+    this.middlewareCustomQueue.push(chunk)
+    const waiters = this.middlewareCustomWaiters
+    this.middlewareCustomWaiters = []
+    for (const waiter of waiters) waiter()
+  }
+
+  /**
+   * Drain the chunks of `ctx.emitCustomEvent` and `ctx.emitActivity` through
+   * middleware and into the public stream. If the run has not yet sent
+   * `RUN_STARTED`, emit that first so these chunks are not the first wire
+   * event.
    */
   private async *drainMiddlewareCustomQueue(): AsyncGenerator<StreamChunk> {
     if (this.drainingMiddlewareCustom) return
@@ -6208,21 +6899,32 @@ class TextEngine<
     let finished = false
     try {
       while (!settled) {
-        yield* this.drainMiddlewareCustomQueue()
+        if (this.middlewareCustomQueue.length > 0) {
+          yield* this.drainMiddlewareCustomQueue()
+        }
         if (settled) break
-        await Promise.race([
-          done,
-          new Promise<void>((resolve) => {
-            if (this.middlewareCustomQueue.length > 0) {
-              resolve()
-              return
-            }
-            this.middlewareCustomWaiters.push(resolve)
-          }),
-        ])
+        let resolveWaiter: (() => void) | undefined
+        const waiterPromise = new Promise<void>((resolve) => {
+          if (this.middlewareCustomQueue.length > 0) {
+            resolve()
+            return
+          }
+          resolveWaiter = resolve
+          this.middlewareCustomWaiters.push(resolve)
+        })
+        try {
+          await Promise.race([done, waiterPromise])
+        } finally {
+          if (resolveWaiter) {
+            const idx = this.middlewareCustomWaiters.indexOf(resolveWaiter)
+            if (idx !== -1) this.middlewareCustomWaiters.splice(idx, 1)
+          }
+        }
       }
 
-      yield* this.drainMiddlewareCustomQueue()
+      if (this.middlewareCustomQueue.length > 0) {
+        yield* this.drainMiddlewareCustomQueue()
+      }
       finished = true
     } finally {
       // A consumer that stops at a custom event closes this generator while
@@ -6281,12 +6983,63 @@ class TextEngine<
     void
   > {
     let pending = generator.next()
-    while (true) {
-      const next = yield* this.runWhileYielding(pending)
-      if (next.done) return next.value
-      yield* this.pipeThroughMiddleware(next.value)
-      pending = generator.next()
+    let toolError: unknown
+    let doneValue: ExecuteToolCallsResult | undefined
+    try {
+      while (true) {
+        const next = yield* this.runWhileYielding(pending)
+        if (next.done) {
+          doneValue = next.value
+          break
+        }
+        yield* this.pipeThroughMiddleware(next.value)
+        pending = generator.next()
+      }
+    } catch (error) {
+      toolError = error
+    } finally {
+      const childUsage = (
+        this.params as { [CHILD_USAGE]?: Array<SubagentUsageInfo> }
+      )[CHILD_USAGE]
+      try {
+        while (childUsage && childUsage.length > 0) {
+          const info = childUsage.shift()
+          if (!info) break
+          if (this.consumerStopped) {
+            await this.middlewareRunner.runOnSubagentUsage(
+              this.middlewareCtx,
+              info,
+            )
+          } else {
+            try {
+              yield* this.runWhileYielding(
+                this.middlewareRunner.runOnSubagentUsage(
+                  this.middlewareCtx,
+                  info,
+                ),
+              )
+            } finally {
+              if (this.consumerStopped) {
+                while (childUsage.length > 0) {
+                  const rest = childUsage.shift()
+                  if (!rest) break
+                  await this.middlewareRunner.runOnSubagentUsage(
+                    this.middlewareCtx,
+                    rest,
+                  )
+                }
+              }
+            }
+          }
+        }
+      } catch (error) {
+        // oxlint-disable-next-line eslint/no-unsafe-finally -- a usage hook error must reach the caller, also when the consumer stopped the stream. Only `finally` can do that. The tool error wins when there are two.
+        if (toolError === undefined) throw error
+      }
     }
+    // No value means the tool call threw, also when it threw `undefined`.
+    if (toolError !== undefined || !doneValue) throw toolError
+    return doneValue
   }
 
   private createCustomEventChunk(
@@ -6395,6 +7148,9 @@ export function chat<
   const TMiddleware extends Array<unknown> | undefined = undefined,
   const TAgents extends ReadonlyArray<DefinedAgent> =
     ReadonlyArray<DefinedAgent>,
+  const TReasoningOption extends
+    | ReasoningOptionFor<AdapterReasoning<TAdapter>>
+    | undefined = undefined,
 >(
   options: TextActivityOptionsWithContext<
     TAdapter,
@@ -6404,7 +7160,8 @@ export function chat<
     TInterrupts,
     TContext,
     TMiddleware,
-    TAgents
+    TAgents,
+    TReasoningOption
   >,
 ): TextActivityResult<TSchema, TStream, TTools> {
   // The type requires it, but JS callers and spreads of optional fields can
@@ -6543,7 +7300,9 @@ function toRuntimeTextActivityOptions<
   >,
   overrides: { outputSchema: TOutputSchema; stream: TOutputStream },
 ): RuntimeTextActivityOptions<TAdapter, TOutputSchema, TOutputStream> {
-  const { middleware, ...rest } = options
+  // Merge the adapter defaults once here, so the engine, middleware and
+  // adapter all read the same value.
+  const { middleware, ...rest } = withDefaultModelOptions(options)
   return {
     ...rest,
     ...overrides,
@@ -6618,28 +7377,114 @@ function publishDeliverySeams(
  * returns, so the identity has to be minted out here and the engine reached back
  * through `engineRef`, which the body fills as soon as its engine exists.
  */
+function hasMcpConfig(
+  mcp: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>['mcp'],
+): boolean {
+  return Boolean(
+    mcp &&
+    ((mcp.clients?.length ?? 0) > 0 ||
+      mcp.prompts !== undefined ||
+      mcp.attachResources !== undefined),
+  )
+}
+
+function createDirectEngineStream(
+  options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
+  engineRef: DeliveryEngineRef,
+): AsyncIterable<StreamChunk> {
+  let inner: AsyncGenerator<StreamChunk> | undefined
+  const getInner = (): AsyncGenerator<StreamChunk> => {
+    if (inner) return inner
+    const {
+      adapter,
+      middleware,
+      context,
+      debug,
+      mcp: _mcp,
+      subagents: _subagents,
+      ...textOptions
+    } = options
+    const logger = resolveDebugOption(debug)
+    const engine = new TextEngine(
+      {
+        adapter,
+        params: { ...textOptions, model: adapter.model, logger } as TextOptions<
+          Record<string, any>,
+          Record<string, any>,
+          any
+        >,
+        middleware,
+        context,
+      },
+      logger,
+    )
+    engineRef.current = engine
+    inner = engine.run()
+    return inner
+  }
+  return {
+    [Symbol.asyncIterator]: getInner,
+    next: (...args) => getInner().next(...args),
+    return: (value) =>
+      inner
+        ? inner.return(value)
+        : Promise.resolve({ value: undefined, done: true }),
+    throw: (err) => getInner().throw(err),
+  } as AsyncGenerator<StreamChunk>
+}
+
 function runStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
 ): AsyncIterable<StreamChunk> {
   const engineRef: DeliveryEngineRef = {}
-  const stream = streamTextChunks(options, engineRef)
+  const stream =
+    !(options.subagents?.agents && options.subagents.agents.length > 0) &&
+    !hasMcpConfig(options.mcp)
+      ? createDirectEngineStream(options, engineRef)
+      : streamTextChunks(options, engineRef)
   publishDeliverySeams(stream, engineRef)
   return stream
 }
 
 /**
- * MCP tools for one run. When the run is stopped during discovery, it returns
- * no tools: the engine then ends the run through its abort path, so middleware
- * gets `onAbort`. Other discovery errors still throw.
+ * MCP tools + optional resources/prompts for one run. When the run is stopped
+ * during discovery, it returns no tools: the engine then ends the run through
+ * its abort path, so middleware gets `onAbort`. Other discovery errors still
+ * throw.
  */
-async function discoverMcpTools(
+async function applyMcpToTextOptions(
   mcpManager: MCPManager,
+  textOptions: {
+    tools?: ReadonlyArray<any>
+    messages?: ReadonlyArray<any>
+  },
   signal: AbortSignal | undefined,
-) {
+): Promise<void> {
+  let mcpTools
   try {
-    return await mcpManager.discover(signal)
+    mcpTools = await mcpManager.discover(signal)
   } catch (error) {
-    if (signal?.aborted) return []
+    if (signal?.aborted) return
+    throw error
+  }
+  if (mcpTools.length > 0) {
+    ;(textOptions as { tools?: Array<any> }).tools = [
+      ...(textOptions.tools ?? []),
+      ...mcpTools,
+    ]
+  }
+
+  try {
+    const context = await mcpManager.resolveContext(signal)
+    if (context.promptMessages.length > 0 || context.contentParts.length > 0) {
+      ;(textOptions as { messages?: Array<any> }).messages =
+        mergeMcpContextIntoMessages(textOptions.messages ?? [], context)
+    }
+  } catch (error) {
+    if (signal?.aborted) return
+    // discover() already disposed on its own failures; resolveContext does not.
+    // Never let dispose mask the resolveContext failure.
+    await mcpManager.dispose().catch(() => {})
     throw error
   }
 }
@@ -6660,13 +7505,19 @@ async function* runChatEngine(
   const model = adapter.model
   const logger = resolveDebugOption(debug)
 
-  const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
-    mcpManager,
-    options.abortController?.signal,
-  )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
+  const mcpManager =
+    mcp &&
+    ((mcp.clients?.length ?? 0) > 0 ||
+      mcp.prompts !== undefined ||
+      mcp.attachResources !== undefined)
+      ? MCPManager.from(mcp)
+      : null
+  if (mcpManager) {
+    await applyMcpToTextOptions(
+      mcpManager,
+      textOptions,
+      options.abortController?.signal,
+    )
   }
 
   const engine = new TextEngine(
@@ -6685,11 +7536,11 @@ async function* runChatEngine(
   engineRef.current = engine
 
   try {
-    for await (const chunk of engine.run()) {
-      yield chunk
-    }
+    yield* engine.run()
   } finally {
-    await mcpManager.dispose()
+    if (mcpManager) {
+      await mcpManager.dispose()
+    }
   }
 }
 
@@ -6727,8 +7578,19 @@ async function* streamTextChunks(
     const messages = options.messages ?? []
     // A resume can answer a child's interrupts. Those entries go to the child
     // tool call. The parent run validates only its own entries.
-    const turn = readSubagentTurn(messages, options.resume)
+    let turn = readSubagentTurn(messages, options.resume)
+    let parentRunId = options.parentRunId
+    if (!turn && messages.length === 0 && (options.resume?.length ?? 0) > 0) {
+      const loaded = await readRoutedSubagentPersistence(
+        options.middleware,
+      )?.loadMessages?.({ threadId })
+      if (loaded) {
+        turn = readSubagentTurn(loaded.messages, options.resume)
+        parentRunId ??= loaded.interruptedRunId
+      }
+    }
     const sink = createSubagentSink()
+    const childUsage: Array<SubagentUsageInfo> = []
     const calls = subagentCallMessages(
       new Set(bag.agents.map((agent: DefinedAgent) => agent.name)),
     )
@@ -6739,8 +7601,8 @@ async function* streamTextChunks(
       canContinue: continuesChildren(options.middleware),
       threadId,
       runId,
-      ...(options.parentRunId !== undefined && {
-        interruptedRunId: options.parentRunId,
+      ...(parentRunId !== undefined && {
+        interruptedRunId: parentRunId,
       }),
       ...(options.subagentRunId !== undefined && {
         parentSubagentRunId: options.subagentRunId,
@@ -6750,6 +7612,7 @@ async function* streamTextChunks(
       }),
       ...(turn && { turn }),
       sink,
+      onUsage: (info) => void childUsage.push(info),
     })
     yield* streamWithChildUsage(
       runChatEngine(
@@ -6757,6 +7620,8 @@ async function* streamTextChunks(
           ...options,
           threadId,
           runId,
+          // A spread, as for CHILD_RESUME_IDS: the key is not a public option.
+          ...{ [CHILD_USAGE]: childUsage },
           ...(turn && {
             [CHILD_RESUME_IDS]: new Set(
               turn.children.flatMap((child) =>
@@ -6774,6 +7639,25 @@ async function* streamTextChunks(
     return
   }
   yield* runChatEngine(options, engineRef)
+}
+
+/**
+ * Step number for an MCP input interrupt id. Step 1 keeps the legacy
+ * `mcp_input_<toolCallId>` id. Later steps use `mcp_input:<n>:<toolCallId>`:
+ * the step sits before the tool call id, so no two (toolCallId, step) pairs
+ * share an id even when a tool call id ends in `_<digits>`.
+ */
+function mcpInputStepForToolCall(
+  interruptId: string,
+  toolCallId: string,
+): number | undefined {
+  if (interruptId === `mcp_input_${toolCallId}`) return 1
+  const match = /^mcp_input:([1-9]\d*):/.exec(interruptId)
+  if (!match || interruptId.slice(match[0].length) !== toolCallId) {
+    return undefined
+  }
+  const step = Number(match[1])
+  return step >= 2 ? step : undefined
 }
 
 /** Add child usage to the next RUN_FINISHED of the parent. */
@@ -6800,7 +7684,16 @@ async function* runRoutedSubagents(
   const threadId = options.threadId
   const runId = options.runId ?? `run-${Date.now()}`
   const messages = options.messages ?? []
-  const turn = readSubagentTurn(messages, options.resume)
+  const subagentPersistence = readRoutedSubagentPersistence(options.middleware)
+  let turn = readSubagentTurn(messages, options.resume)
+  let parentRunId = options.parentRunId
+  if (!turn && messages.length === 0 && (options.resume?.length ?? 0) > 0) {
+    const loaded = await subagentPersistence?.loadMessages?.({ threadId })
+    if (loaded) {
+      turn = readSubagentTurn(loaded.messages, options.resume)
+      parentRunId ??= loaded.interruptedRunId
+    }
+  }
   if (!turn && (options.resume?.length ?? 0) > 0) {
     // No child owns these answers. Main raised them, after a main pick or a
     // handoff. Run main alone.
@@ -6812,7 +7705,9 @@ async function* runRoutedSubagents(
   }
   const abortSignal = options.abortController?.signal
   const turnMessages = turn?.before ?? messages
-  const subagentPersistence = readRoutedSubagentPersistence(options.middleware)
+  const childResumeIds = turn?.children.flatMap((child) =>
+    child.resume.map((entry) => entry.interruptId),
+  )
   await subagentPersistence?.start({
     threadId,
     runId,
@@ -6827,7 +7722,7 @@ async function* runRoutedSubagents(
       (turn &&
         savedPlan(turn.plan, bag.agents, {
           threadId,
-          interruptedRunId: options.parentRunId ?? runId,
+          interruptedRunId: parentRunId ?? runId,
           interruptIds: options.resume?.map((entry) => entry.interruptId) ?? [],
         })) ??
       normalizeRouterPick(
@@ -6853,8 +7748,16 @@ async function* runRoutedSubagents(
     const checked = await checkRoutedInputs(plan, bag.agents)
     const onlyStep = plan.steps.length === 1 ? plan.steps[0] : undefined
     if (onlyStep?.names.length === 1 && onlyStep.names[0] === 'main') {
-      // Earlier children own answers in this resume. Commit them first.
-      if (turn) await subagentPersistence?.finish({ threadId, runId })
+      // Earlier children own answers in this resume. Commit only theirs and
+      // keep the parent run open so main can commit or interrupt the rest.
+      if (turn) {
+        await subagentPersistence?.finish({
+          threadId,
+          runId,
+          ...(childResumeIds ? { interruptIds: childResumeIds } : {}),
+          handoffToMain: true,
+        })
+      }
       yield* runChatEngine(
         {
           ...options,
@@ -6919,8 +7822,8 @@ async function* runRoutedSubagents(
             ...(abortSignal && { abortSignal }),
             threadId,
             parentRunId: runId,
-            ...(options.parentRunId !== undefined && {
-              interruptedRunId: options.parentRunId,
+            ...(parentRunId !== undefined && {
+              interruptedRunId: parentRunId,
             }),
             ...(options.subagentRunId !== undefined && {
               parentSubagentRunId: options.subagentRunId,
@@ -6959,7 +7862,12 @@ async function* runRoutedSubagents(
     if (abortSignal?.aborted) {
       const error = new Error('Aborted')
       error.name = 'AbortError'
-      await subagentPersistence?.abort({ threadId, runId, error })
+      await subagentPersistence?.abort({
+        threadId,
+        runId,
+        error,
+        usage: sink.total,
+      })
       yield withChildUsage(
         {
           type: EventType.RUN_FINISHED,
@@ -6981,6 +7889,7 @@ async function* runRoutedSubagents(
         threadId,
         runId,
         error: new Error(message),
+        usage: sink.total,
       })
       yield withChildUsage(
         {
@@ -6998,7 +7907,13 @@ async function* runRoutedSubagents(
 
     if (sink.interrupts.length > 0) {
       const interrupts = rebindInterrupts(sink.interrupts, runId)
-      await subagentPersistence?.suspend?.({ threadId, runId, interrupts })
+      await subagentPersistence?.suspend?.({
+        threadId,
+        runId,
+        interrupts,
+        ...(childResumeIds ? { interruptIds: childResumeIds } : {}),
+        usage: sink.total,
+      })
       yield withChildUsage(
         {
           type: EventType.RUN_FINISHED,
@@ -7015,9 +7930,15 @@ async function* runRoutedSubagents(
     const strategy = bag.strategy ?? 'exclusive'
     if (strategy === 'handoff') {
       const childText = stepTexts.join('\n\n')
-      // The children are done. Commit their answers and settle their records
-      // before main runs. Main's own persistence takes over from here.
-      await subagentPersistence?.finish({ threadId, runId })
+      // The children are done. Commit only their answers and keep the parent
+      // run open so main can commit or interrupt the rest.
+      await subagentPersistence?.finish({
+        threadId,
+        runId,
+        ...(childResumeIds ? { interruptIds: childResumeIds } : {}),
+        handoffToMain: true,
+        usage: sink.total,
+      })
       yield* streamWithChildUsage(
         runChatEngine(
           {
@@ -7045,7 +7966,7 @@ async function* runRoutedSubagents(
       return
     }
 
-    await subagentPersistence?.finish({ threadId, runId })
+    await subagentPersistence?.finish({ threadId, runId, usage: sink.total })
     yield withChildUsage(
       {
         type: EventType.RUN_FINISHED,
@@ -7214,6 +8135,27 @@ function runNonStreamingText(
 }
 
 /**
+ * Compose the engine's null-widening undo with the adapter's own structured
+ * output normalization. The engine owns the schema's null-widening map; the
+ * adapter owns provider-specific wire rewrites (for example records sent as
+ * key/value lists). Running both here covers the standalone finalization path
+ * and the native combined path, where the engine parses the text.
+ */
+function createStructuredOutputNormalizer(
+  adapter: AnyTextAdapter,
+  jsonSchema: JSONSchema,
+  nullWideningMap: NullWideningMap | undefined,
+): (data: unknown) => unknown {
+  const adapterNormalize = adapter.normalizeStructuredOutput
+  return (data) => {
+    const unwidened = undoNullWidening(data, nullWideningMap)
+    return adapterNormalize
+      ? adapterNormalize.call(adapter, unwidened, jsonSchema)
+      : unwidened
+  }
+}
+
+/**
  * Run agentic structured output:
  * 1. Execute the full agentic loop (with tools)
  * 2. Once complete, call adapter.structuredOutput with the conversation context
@@ -7255,11 +8197,15 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   // Un-widening runs in the engine the moment the structured output is
   // captured (`finalStructuredOutput.normalize`), so it applies uniformly to
-  // every adapter and to both stream modes — the engine is the only layer
-  // holding the schema's `nullWideningMap`. Validation then runs on the
-  // already-normalized data, so `validate` is a plain Standard Schema parse.
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  // every adapter and to both stream modes. The adapter then restores any
+  // provider-specific wire rewrites from its own schema conversion. Validation
+  // runs on the already-normalized data, so `validate` is a plain Standard
+  // Schema parse.
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // Validation runs INSIDE the engine (per spec §7.3) so validation failures
   // route through the engine's terminal-hook chooser as `onError`. We pass a
@@ -7279,13 +8225,19 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
   const source =
     adapter.combinedStructuredOutputSource?.(options.modelOptions) ?? 'text'
 
-  const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
-    mcpManager,
-    options.abortController?.signal,
-  )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
+  const mcpManager =
+    mcp &&
+    ((mcp.clients?.length ?? 0) > 0 ||
+      mcp.prompts !== undefined ||
+      mcp.attachResources !== undefined)
+      ? MCPManager.from(mcp)
+      : null
+  if (mcpManager) {
+    await applyMcpToTextOptions(
+      mcpManager,
+      textOptions,
+      options.abortController?.signal,
+    )
   }
 
   const engine = new TextEngine(
@@ -7316,30 +8268,14 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
       // intentionally empty
     }
   } finally {
-    await mcpManager.dispose()
+    if (mcpManager) {
+      await mcpManager.dispose()
+    }
   }
 
   const finalizationError = engine.getFinalizationError()
   if (finalizationError) {
-    const err = new Error(
-      finalizationError.message,
-      finalizationError.cause !== undefined
-        ? { cause: finalizationError.cause }
-        : undefined,
-    )
-    if (finalizationError.code !== undefined) {
-      Object.defineProperty(err, 'code', {
-        value: finalizationError.code,
-        enumerable: true,
-      })
-    }
-    if (finalizationError.rawText !== undefined) {
-      Object.defineProperty(err, 'rawText', {
-        value: finalizationError.rawText,
-        enumerable: true,
-      })
-    }
-    throw err
+    throw errorFromRunDetails(finalizationError)
   }
 
   // If a validator ran, return the validated value (typed by InferSchemaType
@@ -7396,9 +8332,9 @@ function readStructuredOutputCompleteValue(
  *
  * `onAdapterError`, when provided, is invoked with the raw error from
  * `adapter.structuredOutput` before the synthesized RUN_ERROR is yielded.
- * The engine uses this to preserve the original error (stack, cause, custom
- * properties like provider `status`/`code`) as `finalizationError.cause`,
- * because the RUN_ERROR wire shape only carries `message` and `code`.
+ * The engine uses this to preserve the original error (stack and cause) as
+ * `finalizationError.cause`. The synthesized `RUN_ERROR` also carries the
+ * provider code, raw body, `retryAfterMs`, and HTTP `status`.
  */
 async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
@@ -7436,7 +8372,10 @@ async function* fallbackStructuredOutputStream(
     const parseFailed =
       error instanceof SyntaxError ||
       (error instanceof Error && error.cause instanceof SyntaxError)
-    const code = parseFailed ? 'structured-output-parse-failed' : undefined
+    const payload = toRunErrorPayload(error, message)
+    const code = parseFailed ? 'structured-output-parse-failed' : payload.code
+    const rawEvent = toRunErrorRawEvent(error)
+    const retryAfterMs = toRetryAfterMs(error)
     const usage = readErrorUsage(error)
     yield {
       type: EventType.RUN_ERROR,
@@ -7445,9 +8384,12 @@ async function* fallbackStructuredOutputStream(
       model,
       timestamp: Date.now(),
       message,
-      ...(code ? { code } : {}),
+      ...(code !== undefined ? { code } : {}),
+      ...(rawEvent !== undefined ? { rawEvent } : {}),
+      ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      ...toRunErrorDetails(error),
       ...(usage ? { usage } : {}),
-      error: { message, ...(code ? { code } : {}) },
+      error: { message, ...(code !== undefined ? { code } : {}) },
     }
     return
   }
@@ -7530,7 +8472,7 @@ async function* fallbackStructuredOutputStream(
 function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   options: RuntimeTextActivityOptions<AnyTextAdapter, TSchema, true>,
 ): StructuredOutputStream<InferSchemaType<TSchema>> {
-  const { outputSchema } = options
+  const { adapter, outputSchema } = options
 
   if (!outputSchema) {
     throw new Error('outputSchema is required for streaming structured output')
@@ -7546,8 +8488,11 @@ function runStreamingStructuredOutput<TSchema extends SchemaInput>(
   if (!jsonSchema) {
     throw new Error('Failed to convert output schema to JSON Schema')
   }
-  const normalize = (data: unknown): unknown =>
-    undoNullWidening(data, nullWideningMap)
+  const normalize = createStructuredOutputNormalizer(
+    adapter,
+    jsonSchema,
+    nullWideningMap,
+  )
 
   // The implementation generator yields the broader internal type
   // (`StreamChunk | StructuredOutputCompleteEvent<T>`) so middleware and
@@ -7648,13 +8593,19 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     ? (data: unknown): unknown => parseWithStandardSchema(outputSchema, data)
     : undefined
 
-  const mcpManager = MCPManager.from(mcp)
-  const mcpTools = await discoverMcpTools(
-    mcpManager,
-    options.abortController?.signal,
-  )
-  if (mcpTools.length > 0) {
-    textOptions.tools = [...(textOptions.tools ?? []), ...mcpTools]
+  const mcpManager =
+    mcp &&
+    ((mcp.clients?.length ?? 0) > 0 ||
+      mcp.prompts !== undefined ||
+      mcp.attachResources !== undefined)
+      ? MCPManager.from(mcp)
+      : null
+  if (mcpManager) {
+    await applyMcpToTextOptions(
+      mcpManager,
+      textOptions,
+      options.abortController?.signal,
+    )
   }
 
   // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
@@ -7683,11 +8634,11 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
   engineRef.current = engine
 
   try {
-    for await (const chunk of engine.run()) {
-      yield chunk
-    }
+    yield* engine.run()
   } finally {
-    await mcpManager.dispose()
+    if (mcpManager) {
+      await mcpManager.dispose()
+    }
   }
 }
 

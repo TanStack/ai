@@ -14,6 +14,11 @@ import type { OpenRouterModel } from './openrouter.models'
 import type { OpenRouterVideoApiModel } from './openrouter.video-models'
 import { toModelConstName } from './model-sync/ids'
 import {
+  OPENROUTER_PARAM_NAMES,
+  openRouterBaseOptionKeys,
+} from './model-sync/openrouter-options'
+import {
+  openAIReasoningShape,
   reasoningShapeName,
   reasoningShapeTable,
 } from './model-sync/reasoning-shapes'
@@ -21,11 +26,9 @@ import type { ModelReasoning } from '@tanstack/ai'
 import type { ReasoningShape } from './model-sync/reasoning-shapes'
 
 /**
- * Each model's `chat({ reasoning })` data comes from models.dev, which this
- * script does not read. Keep the entries that the current model-meta.ts has,
- * so a sync does not drop them.
+ * Keep existing reasoning data. The catalog describes efforts, but it does not
+ * describe token budgets or all the provider values in the existing shapes.
  */
-// ponytail: preserved, not generated. The models.dev generator comes with the model catalog.
 const existingReasoning: Readonly<Record<string, ModelReasoning>> =
   (
     (await import('../packages/ai-openrouter/src/model-meta')) as {
@@ -47,21 +50,6 @@ function mapInputModality(modality: string): InputModality | null {
   return mapping[modality.toLowerCase()] || null
 }
 
-function convertPricing(priceStr: string, isImage: boolean = false): number {
-  // OpenRouter pricing is typically per token (in dollars)
-  // Convert to number
-  const price = parseFloat(priceStr)
-  if (isImage) {
-    return isNaN(price) ? 0 : price
-  }
-  return finalPrice(isNaN(price) ? 0 : price)
-}
-function finalPrice(price: number): number {
-  // Ensure price is non-negative and rounded to avoid floating-point errors
-  const result = price * 1_000_000
-  // Round to a reasonable number of decimal places
-  return Math.round(result * 1e10) / 1e10
-}
 const perModelProviderOptions: Record<string, string> = {}
 const perModelInputModalities: Record<string, string> = {}
 
@@ -173,9 +161,8 @@ function generateReasoningMaps(): string {
 //
 // Each model's \`reasoning\` field holds its data for \`chat({ reasoning })\`:
 // the levels it has, with the provider value for each, and whether it takes
-// a thinking token budget. The data comes from models.dev. The generator
-// that writes it comes with the model catalog later. Until then,
-// scripts/convert-openrouter-models.ts keeps the entries of the current file.
+// a thinking token budget. The converter keeps existing shapes and uses the
+// OpenRouter catalog to fill in missing effort-based shapes.
 
 const OPENROUTER_REASONING = {
 ${entries.join('\n')}
@@ -358,34 +345,6 @@ function generateModelMetaString(model: OpenRouterModel): string {
   if (outputModalities.includes('video')) {
     videoModels.add(`${constName}.id`)
   }
-  const inputPrice = convertPricing(model.pricing.prompt)
-  const outputPrice = convertPricing(model.pricing.completion)
-  const imagePrice = convertPricing(model.pricing.image ?? '0', true)
-  const inputCacheReadPrice = convertPricing(
-    model.pricing.input_cache_read ?? '0',
-  )
-  const inputCacheWritePrice = convertPricing(
-    model.pricing.input_cache_write ?? '0',
-  )
-
-  const paramNameMap: Record<string, string> = {
-    max_tokens: 'maxCompletionTokens',
-    frequency_penalty: 'frequencyPenalty',
-    presence_penalty: 'presencePenalty',
-    repetition_penalty: 'repetitionPenalty',
-    logit_bias: 'logitBias',
-    top_logprobs: 'topLogprobs',
-    top_k: 'topK',
-    top_p: 'topP',
-    top_a: 'topA',
-    min_p: 'minP',
-    response_format: 'responseFormat',
-    tool_choice: 'toolChoice',
-    include_reasoning: 'includeReasoning',
-    max_completion_tokens: 'maxCompletionTokens',
-    web_search_options: 'webSearchOptions',
-    parallel_tool_calls: 'parallelToolCalls',
-  }
   // The @openrouter/sdk's ChatRequest$outboundSchema strips any keys it
   // doesn't declare, so these arrive at OpenRouter as empty. We omit them
   // from the public type surface to avoid silently no-op'ing user input.
@@ -419,7 +378,7 @@ function generateModelMetaString(model: OpenRouterModel): string {
     `      supports: [${
       model.supported_parameters
         ?.filter((p) => !excludedParams.has(p))
-        .map((p) => `'${paramNameMap[p] ?? p}'`)
+        .map((p) => `'${OPENROUTER_PARAM_NAMES[p] ?? p}'`)
         .join(', ') || ''
     }],`,
   )
@@ -435,19 +394,9 @@ function generateModelMetaString(model: OpenRouterModel): string {
     )
   }
 
-  lines.push(`    pricing: {`)
-  lines.push(`      text: {`)
-  lines.push(`        input: {`)
-  lines.push(`          normal: ${inputPrice},`)
-  lines.push(`          cached: ${inputCacheReadPrice + inputCacheWritePrice},`)
-  lines.push(`        },`)
-  lines.push(`        output: {`)
-  lines.push(`          normal: ${outputPrice},`)
-  lines.push(`        },`)
-  lines.push(`      },`)
-  lines.push(`      image: ${imagePrice},`)
-  lines.push(`    },`)
-  const reasoning = existingReasoning[model.id]
+  const reasoning =
+    existingReasoning[model.id] ??
+    openAIReasoningShape(model.reasoning?.supported_efforts)
   if (reasoning) {
     lines.push(`    reasoning: ${reasoningShapeName(reasoning)},`)
     reasoningModels.add(constName)
@@ -455,15 +404,9 @@ function generateModelMetaString(model: OpenRouterModel): string {
   }
   lines.push(`  } as const`)
 
-  const supportedParams =
-    model.supported_parameters
-      ?.map((p) => {
-        // `chat({ reasoning })` owns reasoning, so it is not a model option.
-        if (excludedParams.has(p) || p === 'reasoning') return ''
-        const mapped = paramNameMap[p] ?? p
-        return `'${mapped}'`
-      })
-      .filter(Boolean) ?? []
+  const supportedParams = openRouterBaseOptionKeys(
+    model.supported_parameters,
+  ).map((key) => `'${key}'`)
   perModelProviderOptions[`${constName}.id`] =
     supportedParams.length > 0
       ? `OpenRouterCommonOptions & Pick<OpenRouterBaseOptions,${

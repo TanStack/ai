@@ -20,12 +20,24 @@ function getChunkParentMessageId(chunk: StreamChunk): string | undefined {
     : undefined
 }
 
+const MAX_CLEARED_IDS = 4096
+
+function boundedSetAdd(set: Set<string>, value: string): void {
+  if (set.size >= MAX_CLEARED_IDS && !set.has(value)) {
+    const oldest = set.values().next().value
+    if (oldest !== undefined) set.delete(oldest)
+  }
+  set.add(value)
+}
+
 /** Tracks stream chunks that must be ignored after the owning chat is cleared. */
 export class ClearedStreamTracker {
   private readonly clearedMessageIds = new Set<string>()
   private readonly clearedRunIds = new Set<string>()
   private readonly ignoredActiveRunIds = new Set<string>()
   private readonly clearedToolCallIds = new Set<string>()
+  // Runs that started after the last clear. Their chunks always apply.
+  private readonly liveRunIds = new Set<string>()
   private currentRunlessRunId: string | null = null
 
   snapshotClear(context: {
@@ -33,20 +45,31 @@ export class ClearedStreamTracker {
     activeRunIds: Set<string>
     currentRunId: string | null
   }): void {
+    this.liveRunIds.clear()
     for (const message of context.messages) {
-      this.clearedMessageIds.add(message.id)
+      boundedSetAdd(this.clearedMessageIds, message.id)
     }
     for (const runId of context.activeRunIds) {
-      this.clearedRunIds.add(runId)
+      boundedSetAdd(this.clearedRunIds, runId)
       this.ignoredActiveRunIds.add(runId)
     }
     if (context.currentRunId) {
-      this.clearedRunIds.add(context.currentRunId)
+      boundedSetAdd(this.clearedRunIds, context.currentRunId)
       this.ignoredActiveRunIds.add(context.currentRunId)
     }
   }
 
   shouldIgnoreChunk(chunk: StreamChunk): boolean {
+    if (
+      this.clearedRunIds.size === 0 &&
+      this.ignoredActiveRunIds.size === 0 &&
+      this.currentRunlessRunId === null &&
+      this.clearedToolCallIds.size === 0 &&
+      this.clearedMessageIds.size === 0
+    ) {
+      return false
+    }
+
     const runId = getChunkRunId(chunk)
     if (runId && this.clearedRunIds.has(runId)) {
       if (chunk.type === 'RUN_STARTED') {
@@ -67,6 +90,11 @@ export class ClearedStreamTracker {
       return true
     }
 
+    // A live run can reuse a message or tool call id of an ignored run.
+    if (runId && this.liveRunIds.has(runId)) {
+      return false
+    }
+
     const toolCallId = getChunkToolCallId(chunk)
     if (toolCallId && this.clearedToolCallIds.has(toolCallId)) {
       return true
@@ -75,7 +103,7 @@ export class ClearedStreamTracker {
     const parentMessageId = getChunkParentMessageId(chunk)
     if (parentMessageId && this.clearedMessageIds.has(parentMessageId)) {
       if (toolCallId) {
-        this.clearedToolCallIds.add(toolCallId)
+        boundedSetAdd(this.clearedToolCallIds, toolCallId)
       }
       return true
     }
@@ -85,10 +113,12 @@ export class ClearedStreamTracker {
   }
 
   onRunStarted(runId: string): void {
+    this.liveRunIds.add(runId)
     this.currentRunlessRunId = runId
   }
 
   onRunSettled(runId: string): void {
+    this.liveRunIds.delete(runId)
     this.ignoredActiveRunIds.delete(runId)
     this.clearedRunIds.delete(runId)
     if (this.currentRunlessRunId === runId) {
@@ -120,11 +150,11 @@ export class ClearedStreamTracker {
   private markIgnoredChunkIds(chunk: StreamChunk): void {
     const messageId = getChunkMessageId(chunk)
     if (messageId) {
-      this.clearedMessageIds.add(messageId)
+      boundedSetAdd(this.clearedMessageIds, messageId)
     }
     const toolCallId = getChunkToolCallId(chunk)
     if (toolCallId) {
-      this.clearedToolCallIds.add(toolCallId)
+      boundedSetAdd(this.clearedToolCallIds, toolCallId)
     }
   }
 

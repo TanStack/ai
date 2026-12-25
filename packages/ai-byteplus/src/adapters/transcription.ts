@@ -21,7 +21,10 @@ import type {
   TranscriptionWord,
 } from '@tanstack/ai'
 import type { InternalLogger } from '@tanstack/ai/adapter-internals'
-import type { BytePlusVoiceConfig } from '../utils/client'
+import type {
+  BytePlusAdapterConfig,
+  BytePlusVoiceConfig,
+} from '../utils/client'
 import type { BytePlusTranscriptionModel } from '../model-meta'
 import type {
   BytePlusASRAudio,
@@ -96,8 +99,17 @@ export class BytePlusTranscriptionAdapter<
   private readonly defaultHeaders: Record<string, string>
   private readonly fetchImpl: typeof fetch
 
-  constructor(model: TModel, config: BytePlusVoiceConfig) {
-    super(model, config)
+  constructor(
+    model: TModel,
+    {
+      defaultModelOptions,
+      ...config
+    }: BytePlusAdapterConfig<
+      BytePlusVoiceConfig,
+      BytePlusTranscriptionProviderOptions
+    >,
+  ) {
+    super(model, { ...config, defaultModelOptions })
     const resolved = withBytePlusVoiceDefaults(config)
     this.apiKey = resolved.apiKey
     this.baseURL = resolved.baseURL ?? BYTEPLUS_VOICE_BASE_URL
@@ -151,18 +163,18 @@ export class BytePlusTranscriptionAdapter<
         modelOptions,
       })
 
-      const response = await this.fetchImpl(
-        `${this.baseURL}${RECOGNIZE_FLASH_PATH}`,
-        {
-          method: 'POST',
-          headers: bytePlusVoiceHeaders(this.apiKey, {
-            ...this.defaultHeaders,
-            [BYTEPLUS_ASR_RESOURCE_HEADER]: BYTEPLUS_ASR_RESOURCE_ID,
-          }),
-          body: JSON.stringify(body),
-          ...(options.abortSignal && { signal: options.abortSignal }),
-        },
-      )
+      const send = options.wrapFetch
+        ? options.wrapFetch(this.fetchImpl)
+        : this.fetchImpl
+      const response = await send(`${this.baseURL}${RECOGNIZE_FLASH_PATH}`, {
+        method: 'POST',
+        headers: bytePlusVoiceHeaders(this.apiKey, {
+          ...this.defaultHeaders,
+          [BYTEPLUS_ASR_RESOURCE_HEADER]: BYTEPLUS_ASR_RESOURCE_ID,
+        }),
+        body: JSON.stringify(body),
+        ...(options.abortSignal && { signal: options.abortSignal }),
+      })
 
       const payload = await readJsonBody(response)
 
@@ -455,7 +467,13 @@ export function createBytePlusTranscription<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<BytePlusVoiceConfig, 'apiKey'>,
+  config?: Omit<
+    BytePlusAdapterConfig<
+      BytePlusVoiceConfig,
+      BytePlusTranscriptionProviderOptions
+    >,
+    'apiKey'
+  >,
 ): BytePlusTranscriptionAdapter<TModel> {
   return new BytePlusTranscriptionAdapter(model, { ...config, apiKey })
 }
@@ -470,7 +488,13 @@ export function byteplusTranscription<
   TModel extends BytePlusTranscriptionModel = BytePlusTranscriptionModel,
 >(
   model: TModel,
-  config?: Omit<BytePlusVoiceConfig, 'apiKey'>,
+  config?: Omit<
+    BytePlusAdapterConfig<
+      BytePlusVoiceConfig,
+      BytePlusTranscriptionProviderOptions
+    >,
+    'apiKey'
+  >,
 ): BytePlusTranscriptionAdapter<TModel> {
   return createBytePlusTranscription(
     model,

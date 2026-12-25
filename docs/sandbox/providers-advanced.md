@@ -87,6 +87,7 @@ const isolated = dockerSandbox({ image: 'node:22' })
 - **Workspace:** when `workspace.source` is `localSource(dir)`, `create()` copies the folder into `workdir` (`/workspace` by default). The copy has every file that git does not ignore, with its uncommitted changes, and the history of the current branch. The folder must be a git repository root (not a shallow clone), and the host and the image need `git`. Fork, restore, and resume do not copy the folder again. See [Copy your project into the container](../harness/coding-tools-backends#copy-your-project-into-the-container).
 - **Auth and env:** no host login. Pass credentials as workspace secrets. They go into the container env at create and resume.
 - **Tools:** the agent reaches host tools at `host.docker.internal`. See [Tools](./tools).
+- **Ports:** pass `publishPorts: [port]` to `dockerSandbox()`. Docker publishes each port on 127.0.0.1 only, so other computers cannot connect. `ports.connect(port)` returns `http://127.0.0.1:<host port>`.
 - **Snapshot and resume:** full commit-based snapshots, `fork`, and resume by id. Bootstrap takes a snapshot after `setup`, so later runs resume from it and skip setup.
 
 ## Docker Sandboxes (sbx)
@@ -300,14 +301,14 @@ const boxd = boxdSandbox({
 
 - **Isolation:** a managed [boxd](https://boxd.sh) KVM microVM that you do not run. Every machine is created `isolated`: no `boxd` CLI in the VM, no metadata endpoint, no org integrations, and no peers on the org network.
 - **Image:** Ubuntu 24.04 with Node 24, Python 3, git, Docker, and the Claude Code and Codex CLIs.
-- **Auth and env:** needs `BOXD_API_KEY` (or `apiKey`) and the org of that key (`org` or `BOXD_ORG`). Set `baseUrl` or `BOXD_BASE_URL` for another endpoint. Harness credentials are workspace secrets and travel as env for each command. The API key never goes into the machine.
+- **Auth and env:** needs `BOXD_API_KEY` (or `apiKey`) and the org of that key (`org` or `BOXD_ORG`). Set `baseUrl` or `BOXD_BASE_URL` for another endpoint. The SDK reads `BOXD_REGION` to pick the region. Keep it the same for as long as a machine lives. A `BOXD_REGION` that names no region throws. Harness credentials are workspace secrets and travel as env for each command. The API key never goes into the machine.
 - **Size:** set `vcpu` to `1`, `2`, or `4`. boxd sets memory from it: 4, 8, or 16 GiB. The default is the default size of the org. Every machine has a 100 GB disk.
 - **Working directory:** `/workspace` maps to `/home/boxd/workspace`. Set `workdir` to change it.
 - **Cancel:** if you abort create or snapshot restore during startup, the provider tries to delete the new machine after the current SDK call ends.
 - **Processes:** `spawn()` opens a streaming exec with separate stdout and stderr and a writable stdin. `kill()` signals the process group inside the machine and makes sure that it is gone. So `killableProcesses` is measured.
 - **Snapshot and resume:** `snapshot()` saves memory and disk into a boxd snapshot named `<machine>-<label>`. It waits until the snapshot can be restored (about 25 s for an 8 GiB machine). `restoreSnapshot()` boots a new machine from it in about 1 s, and the saved processes are still running. Resume by id connects to the same machine across stop (2 to 3 s to start), suspend (about 140 ms), and hibernate.
 - **Fork:** `fork()` is a live boxd fork of disk, memory, and running processes. It is ready in less than a second.
-- **Ports:** every machine has one public HTTPS URL, `https://<name>.boxd.sh`. `ports.connect(port)` points that URL at `port` and returns it. The URL is public: anyone who has it can reach the port.
+- **Ports:** every machine has one public HTTPS URL, `https://<name>.boxd.sh`. `ports.connect(port)` points that URL at `port` and returns it. If boxd bot protection on the machine is `on`, which checks every request in a browser, `connect()` sets it to `sleep_only`, so your server can call the URL while the machine runs. `off` and `sleep_only` stay as they are. A request that would wake a sleeping machine still needs a browser, so resume the sandbox before you call the URL. The setting stays on the machine, and a snapshot taken after it keeps it. The URL is public: anyone who has it, crawlers too, can reach the port while the machine runs.
 - **Golden image:** pass `fromSnapshot` to boot every new sandbox from a snapshot that you made after `setup`. The snapshot then sets the size.
 - **Bridge:** a remote VM, so bridged tools need the tunnel in local dev. See [Tools](./tools).
 
@@ -343,7 +344,6 @@ const e2b = e2bSandbox({ apiKey: process.env.E2B_API_KEY })
 import { railwaySandbox } from '@tanstack/ai-sandbox-railway'
 
 const railway = railwaySandbox({
-  environmentId: process.env.RAILWAY_ENVIRONMENT_ID,
   region: 'us-west2',
   idleTimeoutMinutes: 30,
   resources: { cpu: 2, memoryGB: 4 },
@@ -354,7 +354,7 @@ const railway = railwaySandbox({
 ```
 
 - **Isolation:** a managed [Railway](https://railway.com) sandbox in a Railway environment, on a VM that you do not run. Boot from the base image, a named `checkpoint`, or a `Sandbox.template()` recipe (`template`).
-- **Auth:** the SDK reads `RAILWAY_TOKEN` (a project token) or `RAILWAY_API_TOKEN` (an account or workspace token). An explicit `token` uses bearer auth by default. Pass `authType: 'project-token'` for a project token. The scope is the environment (`environmentId` or `RAILWAY_ENVIRONMENT_ID`), fixed for each provider.
+- **Auth:** the SDK reads `RAILWAY_TOKEN` (a project token) or `RAILWAY_API_TOKEN` (an account or workspace token). An explicit `token` uses bearer auth by default. Pass `authType: 'project-token'` for a project token. The scope is the environment, fixed for each provider. A project token is scoped to one environment, which the SDK looks up, so `RAILWAY_TOKEN` alone is enough. An account or workspace token needs `environmentId` or `RAILWAY_ENVIRONMENT_ID`.
 - **Secrets:** harness credentials are [workspace secrets](./provisioning). At create and restore they go in as the runtime `env` of the sandbox. Env for each command travels in the exec init frame. No value goes into a command string.
 - **Private networking:** with `networkIsolation: 'PRIVATE'`, the sandbox joins the private network of the environment. The agent can then reach your other Railway services (databases, internal APIs) by their private hostnames. The default, `ISOLATED`, has no private network access.
 - **Lifetime:** Railway destroys a sandbox after `idleTimeoutMinutes` with no activity. If you omit it, the plan default applies. `0` turns off idle destruction where the plan allows it. Resume resets the idle countdown. `SandboxCreateInput` has no lifecycle hint, so set the timeout here.
@@ -402,10 +402,50 @@ export function provider(env: SandboxAgentEnv) {
 
 The agent coordinator, durable runs, live previews through a quick tunnel, callback hosts, and the Durable Object run log are on [Cloudflare](./cloudflare) and [Cloudflare Edge Details](./cloudflare-advanced).
 
+## Render
+
+```ts
+import { renderSandbox } from '@tanstack/ai-sandbox-render'
+
+const render = renderSandbox({
+  plan: '2c-4g',
+  idleTimeoutSeconds: 900,
+  // Optional: when the policy allows network, allow only these hosts.
+  networkPolicy: {
+    type: 'allow-list',
+    rules: [{ domain: 'registry.npmjs.org' }, { domain: 'api.anthropic.com' }],
+  },
+})
+```
+
+- **Isolation:** a managed [Render](https://render.com/docs/sandboxes) sandbox. It boots from the base image (Debian 12, `root` user), a custom image (`image`), or a named snapshot (`snapshotName`).
+- **Auth:** the SDK reads `RENDER_API_KEY` and `RENDER_WORKSPACE_ID`. Pass `token` and `ownerId` to set them in code. Harness credentials are [workspace secrets](./provisioning). At create and snapshot restore they go to Render as the sandbox `env`. The provider also uploads them to a shared file in `/dev/tsai` that only `root` can read. `/dev` is held in memory, so that file never reaches the sandbox disk. Reconnecting with fresh secrets replaces that file and removes older overlays. No value goes into a command string.
+- **Lifetime:** Render suspends an idle sandbox after `idleTimeoutSeconds` (default 900) and keeps its disk, so `durableFilesystem` is `true`. The next command or file call resumes it. After `timeoutSeconds` (default 86400), Render terminates it. A sandbox that boots from a snapshot keeps the timeouts of the source sandbox unless you set them.
+- **Network:** `policy.capabilities.network: 'deny'` sends `deny-all`, and Render enforces it. Otherwise the provider sends `networkPolicy`. With no `networkPolicy`, a new sandbox allows all egress, and a sandbox that boots from a snapshot keeps the network policy of the source sandbox.
+- **Not available:** inbound ports, stdin for a spawned process, and fork. `ports.connect` throws. Harnesses that need a port or stdin, such as OpenCode and ACP harnesses, do not run on Render.
+
+Snapshots and resume on Render:
+
+Take snapshots while commands are stopped. A runtime snapshot also captures memory, so the provider removes the env file for the capture and writes it back after. When multiple orchestrator processes share a sandbox, use your lifecycle lock to serialize runtime snapshots and secret updates.
+
+- `snapshot(label)` captures a `filesystem` snapshot named `tsai-<label>`, and waits until it is available. Set `snapshotKind: 'runtime'` to keep memory and processes too. A runtime snapshot restores only onto the same `plan`.
+- Render restores a snapshot only inside its sandbox group, so keep the same `sandboxGroupId` between capture and restore. `restoreSnapshot()` sends env again. It sends the network policy again when the policy is `deny` or you set `networkPolicy`. Filesystem snapshots leave out `/dev`, so they never contain the env file. Runtime snapshots retain the environment of existing processes.
+- Snapshots outlive their sandbox. The provider implements `deleteSnapshot`, so a snapshot is deleted when its record replaces it or its sandbox is destroyed. Without `sandboxGroupId`, the provider deletes from the default group of the workspace.
+- Resume by id reads the sandbox status. A missing, `errored`, or `terminated` sandbox resumes as `null`. Auth and server errors are thrown again.
+- Render makes its own `sbx-` ids, so `create` ignores `input.id`. Keep the returned id in your instance store.
+
+Processes on Render:
+
+- Each command runs through `bash -c` in `/workspace`. Set `workdir` to change it. stdout and stderr stay separate, and `spawn()` reports `pid: -1`.
+- Each command has its own process group, recorded in `/tmp/tsai`. `kill(signal)` sends the requested signal and abort sends `TERM`, then `KILL` after 2 s if the group is still alive. Signals other than `TERM`, `INT`, `HUP`, `QUIT` and `KILL` become `KILL`. A cancellation marker prevents delayed commands from starting.
+- A supervising shell stops remaining children before it reports exit. A kill finishes on the confirmed remote exit. An aborted `exec` resolves with the exit code of the signal.
+- If the host disconnects, the command keeps running in the sandbox. The [run journal](./journal) owns run identity, so a new host reads the output from the journal.
+- `read`, `readBytes`, and `write` use native file transfer. A read larger than 256 MiB throws the SDK's `SandboxDownloadTooLargeError`. Each other file call is one command, about 0.6 s. Render allows 1,000 commands per minute for each user.
+
 ## `writableStdin` per provider
 
 - `true`: local process, Docker container, Upstash Box, E2B, boxd, Railway, and Modal.
-- `false`: Docker Sandboxes (`sbx`), Daytona, Vercel, Sprites, Blaxel, and Cloudflare. Daytona can write to stdin, but it cannot close stdin, so a process that reads to EOF never starts.
+- `false`: Docker Sandboxes (`sbx`), Daytona, Vercel, Sprites, Blaxel, Cloudflare, and Render. Daytona can write to stdin, but it cannot close stdin, so a process that reads to EOF never starts.
 
 When the value is `false`, a harness that reads its prompt from stdin gets the prompt from a file. The shell redirects that file into the process.
 
@@ -433,8 +473,9 @@ If a provider cannot be measured yet, it stays `false`. A `false` value only mak
 | E2B | `true` | **Measured.** The SDK kill is a SIGKILL to the shell pid, and a background `( ... ) & wait` child survived it. So every command runs as a `setsid` group leader, and `kill()` runs `kill -KILL -- -<pid>` inside the sandbox. The shared journal conformance kill case passes against a real sandbox. Needs `E2B_API_KEY`. |
 | Cloudflare | `false` | `kill()` does nothing. The `AbortSignal` of the caller reaches neither `exec` nor `spawn`, because Workers RPC cannot serialize one. |
 | boxd | `true` | **Measured.** The spawn wrapper runs under `setsid`, so the recorded pid leads its own process group. `kill()` runs a shell inside the machine that signals that group, then sends `KILL`, then checks with `kill -0`. Closing the stream alone is not a kill: the process survived it. Verified against production: a spawned `sleep 5 && touch <marker>` was killed, and the marker never appeared. Needs `BOXD_API_KEY`. |
-| Railway | `true` | **Measured.** `kill()` and an aborted `exec` send `TERM` to the process group, then `KILL` after 2 s. An aborted `spawn` sends `KILL` at once. Each one finishes only when the remote exit is confirmed. Verified against production: the shared journal conformance kill case passes. Spawned `sleep 5 && touch <marker>` commands (one with a background child) were killed before the marker appeared, for `kill()`, an aborted `exec`, and an aborted `spawn`. Needs `RAILWAY_API_TOKEN` or `RAILWAY_TOKEN` and `RAILWAY_ENVIRONMENT_ID`. |
+| Railway | `true` | **Measured.** `kill()` and an aborted `exec` send `TERM` to the process group, then `KILL` after 2 s. An aborted `spawn` sends `KILL` at once. Each one finishes only when the remote exit is confirmed. Verified against production: the shared journal conformance kill case passes. Spawned `sleep 5 && touch <marker>` commands (one with a background child) were killed before the marker appeared, for `kill()`, an aborted `exec`, and an aborted `spawn`. Needs a project token in `RAILWAY_TOKEN`, or `RAILWAY_API_TOKEN` and `RAILWAY_ENVIRONMENT_ID`. |
 | Modal | `false` | The documented SDK has no per-process kill or pid. Aborting a command terminates its whole sandbox, which stops other work in that sandbox too. Needs Modal credentials. |
+| Render | `true` | **Measured.** Each command records its process group. `kill()` sends the requested signal (`TERM` by default) to the group from a second command, then `KILL` after 2 s. A closed exec stream does not stop the process (measured), so every abort sends the kill. The shared journal conformance kill case passes against a real sandbox. Needs `RENDER_API_KEY` and `RENDER_WORKSPACE_ID`. |
 
 Each remote provider registers the shared journal conformance suite, so you can test each claim:
 

@@ -1,4 +1,5 @@
 import { ConsoleLogger, EventType, stableJson } from '@tanstack/ai'
+import { isActivityChunk } from '@tanstack/ai/adapter-internals'
 import {
   LogConflictError,
   LogTruncatedError,
@@ -6,13 +7,15 @@ import {
   NO_OWNER_EPOCH,
 } from '@tanstack/ai-persistence'
 import { gapEvent } from './feed'
-import { LogOwnedElsewhereError } from './ownership'
+import { LogOwnedElsewhereError, OPEN_RETRY_MS } from './ownership'
 import { EventRing } from './ring'
 import {
   THREAD_RECORD_TYPES,
   applyRunNode,
   emptyThreadState,
+  foldActivity,
   foldThreadRecord,
+  pruneSandboxStatus,
   pruneThreadState,
   isHumanTarget,
   isEnded,
@@ -54,6 +57,7 @@ import type {
   WaitState,
   WorkspaceBinding,
 } from './log-records'
+import type { SessionActivity } from './session/types'
 import type {
   Cursor,
   HarnessEventValues,
@@ -73,7 +77,16 @@ export type HarnessRecord =
       operationId: string
       event: StreamChunk
     }
-  | { type: 'harness.transcript'; keep: number; add: Array<ModelMessage> }
+  | {
+      type: 'harness.transcript'
+      keep: number
+      add: Array<ModelMessage>
+      /**
+       * The write is a compaction (`/compact`). The fold keeps only the
+       * newest `sandbox.status` activity of the thread.
+       */
+      compaction?: true
+    }
   | {
       type: 'harness.input'
       inputId: string
@@ -185,7 +198,8 @@ export function revertOf(value: unknown): RevertState | undefined {
 
 /**
  * The messages that the transcript shows: while `revert` stands, the
- * messages after its message are hidden.
+ * messages after its message are hidden. Of messages that share its id, it
+ * is the last one.
  */
 export function visibleMessages(
   messages: ReadonlyArray<ModelMessage>,
@@ -194,7 +208,7 @@ export function visibleMessages(
   const at =
     revert === undefined
       ? -1
-      : messages.findIndex((message) => message.id === revert.messageId)
+      : messages.findLastIndex((message) => message.id === revert.messageId)
   return at < 0 ? [...messages] : messages.slice(0, at + 1)
 }
 
@@ -240,6 +254,18 @@ export class LogVersionError extends Error {
     this.name = 'LogVersionError'
     this.logId = logId
     this.recordType = recordType
+  }
+}
+
+/**
+ * A write with a `harness.input` whose id the log already has: another host
+ * stored it, and this host read it only when the write took the log. Nothing
+ * was written.
+ */
+export class InputStoredError extends Error {
+  constructor(inputId: string) {
+    super(`The log already has the input ${JSON.stringify(inputId)}.`)
+    this.name = 'InputStoredError'
   }
 }
 
@@ -508,12 +534,43 @@ export function commonPrefix(
   return index
 }
 
-/** The transcript record that turns `current` into `next`, or none. */
+/**
+ * `next` without an `id` that only `next` has. A snapshot assigns ids to
+ * messages that had none. That is not a change to the message.
+ */
+function withoutAddedId(message: ModelMessage, next: ModelMessage | undefined) {
+  if (next === undefined || message.id !== undefined || next.id === undefined) {
+    return next
+  }
+  const { id: _id, ...rest } = next
+  return rest
+}
+
+/**
+ * The transcript record that turns `current` into `next`, or none.
+ * Messages before `modelStart` (a compaction summary) that only gained an
+ * `id` stay in the kept prefix. A `keep` of 0 would replace the transcript
+ * with the model context and drop the history the summary stands for.
+ */
 function transcriptRecord(
   current: ReadonlyArray<ModelMessage>,
   next: ReadonlyArray<ModelMessage>,
+  modelStart = 0,
 ): Array<HarnessRecord> {
-  const keep = commonPrefix(current, next)
+  let keep = commonPrefix(current, next)
+  if (
+    keep < modelStart &&
+    next.length >= modelStart &&
+    current
+      .slice(0, modelStart)
+      .every((message, index) =>
+        isSameMessage(message, withoutAddedId(message, next[index])),
+      )
+  ) {
+    keep =
+      modelStart +
+      commonPrefix(current.slice(modelStart), next.slice(modelStart))
+  }
   const isSame = keep === current.length && keep === next.length
   if (isSame) return []
   return [
@@ -613,7 +670,8 @@ function updateInput(
  * Put the model context `next` that a host record made into `state`. When
  * it only adds messages at the end (a signal), readers see them too. Else
  * (a compaction) only the model context changes, and the messages at its
- * end that the transcript has stay shared.
+ * end that the transcript has stay shared. A compaction also keeps only the
+ * newest `sandbox.status` activity of the thread.
  */
 function projectInto(state: LogState, next: Array<ModelMessage>) {
   const current = state.messages
@@ -636,6 +694,7 @@ function projectInto(state: LogState, next: Array<ModelMessage>) {
   }
   state.messages = next
   state.modelStart = next.length - shared
+  pruneSandboxStatus(state.thread)
 }
 
 /**
@@ -805,6 +864,16 @@ export function foldEntry(
   if (!isHarnessRecord(record)) return
   switch (record.type) {
     case 'harness.event':
+      // An activity event changes an activity of the thread. The other
+      // events are only in the feed.
+      if (isActivityChunk(record.event)) {
+        state.thread = foldActivity(
+          state.thread,
+          record.operationId,
+          record.event,
+        )
+      }
+      return
     case 'harness.offer.rejected':
       return
     case 'harness.transcript': {
@@ -816,6 +885,7 @@ export function foldEntry(
           : state.messages.length,
         record.add.map(revive),
       )
+      if (record.compaction) pruneSandboxStatus(state.thread)
       state.transcriptSeq = entry.seq
       for (const message of record.add) {
         if (message.id) state.notes.delete(message.id)
@@ -1039,6 +1109,8 @@ export interface SharedLogState<TState = unknown> {
   reduced: TState | undefined
   /** The position of the snapshot that the fold started from. */
   snapshotSeq?: number
+  /** The JSON length of the records that the load folded after the snapshot. */
+  bytesSinceSnapshot?: number
   /** The first `harness.*` record type of the log that this version does not know. */
   newerRecord?: string
 }
@@ -1176,13 +1248,14 @@ interface SnapshotVersions {
  * The version of the snapshot state shape. A snapshot of another version is
  * not used: the fold starts at the first record.
  */
-export const SNAPSHOT_VERSION = '6'
+export const SNAPSHOT_VERSION = '7'
 
 /**
- * Snapshot versions that still load. A version 5 snapshot has no
+ * Snapshot versions that still load. A version 6 or 5 snapshot has no
+ * `activities`: the thread starts with none. A version 5 snapshot has no
  * `transcript`: its transcript is its model context.
  */
-const LOADED_SNAPSHOT_VERSIONS = new Set([SNAPSHOT_VERSION, '5'])
+const LOADED_SNAPSHOT_VERSIONS = new Set([SNAPSHOT_VERSION, '6', '5'])
 
 /** The thread state of a session as JSON: each map as its entries. */
 function serializeThread(thread: ThreadStateFold) {
@@ -1202,6 +1275,7 @@ function serializeThread(thread: ThreadStateFold) {
     transfers: [...thread.transfers],
     activeAgent: thread.activeAgent,
     workspace: thread.workspace,
+    activities: [...thread.activities],
   }
 }
 
@@ -1250,6 +1324,12 @@ function parseThread(value: unknown) {
     workspace: isRecord(value.workspace)
       ? (value.workspace as WorkspaceBinding)
       : null,
+    // A version 6 or 5 snapshot has no activities.
+    activities: new Map(
+      Array.isArray(value.activities)
+        ? (value.activities as Array<[string, SessionActivity]>)
+        : [],
+    ),
   }
   return thread
 }
@@ -1334,8 +1414,14 @@ function parseSession(value: unknown, seq: number) {
       started as Array<[string, { name: string; replay: 'safe' | 'never' }]>,
     ),
     steps: new Map(steps as Array<[string, unknown]>),
-    usage,
-    runUsage: new Map(runUsage as Array<[string, UsageCounts]>),
+    // The fold adds to these counts in place.
+    usage: normalize(usage),
+    runUsage: new Map(
+      (runUsage as Array<[string, UsageCounts]>).map(([runId, counts]) => [
+        runId,
+        { ...counts },
+      ]),
+    ),
     // A thread with no revert data has null.
     ...(revert ? { revert } : {}),
     // An older snapshot has a job id, or a pair of the id and its backend id.
@@ -1350,7 +1436,8 @@ function parseSession(value: unknown, seq: number) {
       ),
     ),
     notes: new Map(notes as Array<[string, string]>),
-    keptRecords: keptRecords as Array<LogEntry>,
+    // The fold pushes to this list and splices it.
+    keptRecords: [...(keptRecords as Array<LogEntry>)],
     thread,
   }
   return session
@@ -1365,11 +1452,11 @@ function parseSnapshot<TState>(
     return undefined
   }
   const { seq } = snapshot
-  // A copy: the fold changes its state in place (usage totals), and a store
-  // can hand back the object it holds.
-  const value = isRecord(snapshot.state)
-    ? normalize(snapshot.state)
-    : snapshot.state
+  // A store can hand back the object it holds, so the fold never writes to
+  // it. `parseSession` makes new lists and maps, and copies the values that
+  // the fold changes in place. The fold replaces the other values (messages,
+  // inputs, tool results, thread state entries), so they stay shared.
+  const value = snapshot.state
   if (!isRecord(value) || typeof seq !== 'number') return undefined
   if (
     value.version !== versions.version ||
@@ -1396,8 +1483,11 @@ function parseSnapshot<TState>(
     seq,
     snapshotSeq: seq,
     sessions,
-    // The harness wrote this value with `serialize`, from `reduce`.
-    reduced: (value.reduced ?? undefined) as TState | undefined,
+    // The harness wrote this value with `serialize`, from `reduce`. A copy:
+    // the `reduce` of the host can change its state in place.
+    reduced: (value.reduced === null || value.reduced === undefined
+      ? undefined
+      : normalize(value.reduced)) as TState | undefined,
   }
 }
 
@@ -1429,8 +1519,11 @@ export async function loadLogState<TState = unknown>(options: {
   keep?: KeptRecords
   /** Gets the warning of a `project` or `reduce` that throws. Default: the console. */
   logger?: Logger
+  /** Count `bytesSinceSnapshot`, for the owner of the log. Default false. */
+  countBytes?: boolean
 }) {
   const { store, logId, rootThread, project, reduce, keep, logger } = options
+  const { countBytes = false } = options
   // A snapshot that does not load only makes the fold longer.
   const snapshot = await store.getSnapshot({ logId }).catch(() => null)
   const state =
@@ -1443,9 +1536,13 @@ export async function loadLogState<TState = unknown>(options: {
     ...(keep ? { keep } : {}),
     ...(logger ? { logger } : {}),
   }
-  await readAll(store, logId, state, (entry) =>
-    foldLogEntry(state, entry, fold),
-  )
+  let bytesSinceSnapshot = 0
+  await readAll(store, logId, state, (entry) => {
+    foldLogEntry(state, entry, fold)
+    // The owner counts them toward the snapshot limit, like the records it applies.
+    if (countBytes) bytesSinceSnapshot += JSON.stringify(entry.record).length
+  })
+  if (countBytes) state.bytesSinceSnapshot = bytesSinceSnapshot
   return state
 }
 
@@ -1645,12 +1742,16 @@ export interface LogWriter extends EventFeed {
    * `thread`, the transcript is the one of that child thread of the
    * session, and its records carry that thread. With `asTranscript`,
    * `messages` is the transcript that readers see, not the model context.
+   * With `asTranscript` and `compaction`, the transcript records mark the
+   * write as a compaction: the fold keeps only the newest `sandbox.status`
+   * activity.
    */
   commit: (options: {
     messages: ReadonlyArray<ModelMessage>
     records?: ReadonlyArray<LogRecord>
     thread?: string
     asTranscript?: boolean
+    compaction?: boolean
   }) => Promise<void>
   /** Append the pending events now. */
   flush: () => Promise<void>
@@ -1928,6 +2029,7 @@ export class SharedLog<TState = unknown> {
     this.snapshotAfterMs = options.snapshot?.ms ?? SNAPSHOT_AFTER_MS
     this.logRecords = options.logRecords ?? 'all'
     this.snapshotSeq = options.state.snapshotSeq ?? 0
+    this.bytesSinceSnapshot = options.state.bytesSinceSnapshot ?? 0
     this.coalesceMs = options.coalesceMs
     this.eventBytes = options.eventBytes
     this.onIdle = options.onIdle ?? (() => {})
@@ -2190,6 +2292,9 @@ export class SharedLog<TState = unknown> {
     const isBusy = [...this.views.values()].some((view) => view.hooks.isBusy())
     if (epoch === undefined || isBusy || this.pending.length > 0) return
     this.epoch = undefined
+    // No owner, so no snapshot to write: the timer would only wait for a
+    // limit that no snapshot of this host can meet.
+    this.stopSnapshotTimer()
     await this.ownership.release(this.logId, epoch)
   }
 
@@ -2324,6 +2429,7 @@ export class SharedLog<TState = unknown> {
       messages: ReadonlyArray<ModelMessage>
       records?: ReadonlyArray<LogRecord>
       asTranscript?: boolean
+      compaction?: boolean
     },
   ) {
     const { batch: events, consumes } = this.takePending()
@@ -2336,10 +2442,16 @@ export class SharedLog<TState = unknown> {
         [
           ...events,
           ...(options.asTranscript
-            ? transcriptSave(sessionOf(this.state, thread), options.messages)
+            ? transcriptSave(
+                sessionOf(this.state, thread),
+                options.messages,
+              ).map((record) =>
+                options.compaction ? { ...record, compaction: true } : record,
+              )
             : transcriptRecord(
                 sessionOf(this.state, thread).messages,
                 options.messages,
+                sessionOf(this.state, thread).modelStart,
               )
           ).map((record) => this.stamp(record, thread)),
           ...staged,
@@ -2444,8 +2556,11 @@ export class SharedLog<TState = unknown> {
     try {
       await this.catchUp()
     } catch (error) {
-      // Not caught up, so it does not write: the log goes back.
-      await this.ownership.release(this.logId, epoch).catch(() => {})
+      // Not caught up, so it does not write: the log goes back, with a
+      // wake, so a sweep after the wait tries again.
+      await this.ownership
+        .release(this.logId, epoch, OPEN_RETRY_MS)
+        .catch(() => {})
       throw error
     }
     this.epoch = epoch
@@ -2518,6 +2633,21 @@ export class SharedLog<TState = unknown> {
       throw error
     }
     const epoch = await this.own()
+    // `own()` read the records of the last owner. The session checked the id
+    // of its input before them, so it is checked again here, in the same
+    // queued write: no other host writes in between.
+    for (const record of batch) {
+      const isStored =
+        isHarnessRecord(record) &&
+        record.type === 'harness.input' &&
+        sessionOf(this.state, threadOf(record, this.rootThread)).inputs.has(
+          record.inputId,
+        )
+      if (!isStored) continue
+      // This host took the log for a write that it does not do.
+      void this.releaseWhenIdle()
+      throw new InputStoredError(record.inputId)
+    }
     const seq = this.state.seq + 1
     this.writing = true
     this.callsInWrite = 0
@@ -2649,11 +2779,12 @@ export class SharedLog<TState = unknown> {
     for (const view of [...this.views.values()]) view.hooks.onFailure(error)
     // The readers end: their log stopped.
     this.wake()
-    // The host drops this log, so it gives the ownership back.
+    // The host drops this log, so it gives the ownership back, with a wake:
+    // with no wake, no sweep lists the log again.
     const { epoch } = this
     this.epoch = undefined
     if (epoch !== undefined) {
-      this.ownership.release(this.logId, epoch).catch(() => {})
+      this.ownership.release(this.logId, epoch, OPEN_RETRY_MS).catch(() => {})
     }
     this.onIdle()
   }

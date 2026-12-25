@@ -25,6 +25,10 @@ import type { SystemPrompt } from '../../../system-prompts'
 import type { ToolApprovalResolution } from '../../../interrupts'
 import type { ReasoningRequest } from '../../../reasoning'
 import type {
+  ActivityContentInput,
+  AnyActivityTypeDefinition,
+} from '../../../activity-types'
+import type {
   GenericInterruptRequest,
   InterruptDefinition,
 } from '../../../interrupt-definition'
@@ -254,6 +258,24 @@ export interface ChatMiddlewareContext<TContext = unknown> {
     value: Record<string, any>,
     options?: EmitCustomEventOptions,
   ) => void
+  /**
+   * Push an `ACTIVITY_SNAPSHOT` chunk onto the chat stream, the same way as
+   * `emitCustomEvent`. The snapshot replaces the activity message `id`. The
+   * schema of `definition` checks `content` first. When a later `onChunk`
+   * gets the snapshot, `activities` already has the new row.
+   *
+   * @throws TypeError when the content fails the check
+   *
+   * @example
+   * ```ts
+   * ctx.emitActivity(deployProgress, `deploy-${ctx.runId}`, { step: 1, total: 3 })
+   * ```
+   */
+  emitActivity: <TDef extends AnyActivityTypeDefinition>(
+    definition: TDef,
+    id: string,
+    content: ActivityContentInput<TDef>,
+  ) => void
   /** Runtime context provided by chat() options */
   context: TContext
   /**
@@ -471,7 +493,16 @@ export type BeforeToolCallDecision =
   | undefined
   | null
   | { type: 'transformArgs'; args: unknown }
-  | { type: 'skip'; result: unknown }
+  | {
+      type: 'skip'
+      result: unknown
+      /**
+       * Optional result metadata for the app. The model never sees it. The
+       * tool does not run, so the result gets only this metadata. The value
+       * is not checked against the tool schema.
+       */
+      metadata?: Record<string, unknown>
+    }
   | { type: 'abort'; reason?: string }
 
 /**
@@ -485,7 +516,16 @@ export type GuardToolCallDecision =
   | void
   | undefined
   | null
-  | { type: 'skip'; result: unknown }
+  | {
+      type: 'skip'
+      result: unknown
+      /**
+       * Optional result metadata for the app. The model never sees it. The
+       * tool does not run, so the result gets only this metadata. The value
+       * is not checked against the tool schema.
+       */
+      metadata?: Record<string, unknown>
+    }
   | { type: 'abort'; reason?: string }
 
 /**
@@ -507,6 +547,11 @@ export interface AfterToolCallInfo {
   /** The result (if ok) or error (if not ok) */
   result?: unknown
   error?: unknown
+  /**
+   * Result metadata for the app. The model never sees it. A `replaceResult`
+   * with `metadata` from an earlier middleware changes this value.
+   */
+  metadata?: Record<string, unknown>
 }
 
 /**
@@ -515,15 +560,49 @@ export interface AfterToolCallInfo {
  * - { type: 'replaceResult', result }: use this result instead. The model and
  *   the stream see it. The next middleware gets it as `info.result`. An error
  *   result stays an error.
+ * - { type: 'replaceResult', result, metadata }: also replace the result
+ *   metadata. The next middleware gets it as `info.metadata`.
  */
 export type AfterToolCallDecision = void | {
   type: 'replaceResult'
   result: unknown
+  /**
+   * Optional result metadata for the app. The model never sees it.
+   * Missing or `undefined` keeps the current metadata. `{}` removes all
+   * metadata. The value is not checked against the tool schema.
+   */
+  metadata?: Record<string, unknown>
 }
 
 // ===========================
 // Iteration Info
 // ===========================
+
+/** What `onBeforeModelCall` sees of the next model call. */
+export interface ModelCallRequest {
+  /**
+   * The messages that the model call sends, after `onConfig`, read only. The
+   * full history stays in `ctx.messages`.
+   */
+  messages: ReadonlyArray<ModelMessage>
+  /** The tools of the call. */
+  tools: ReadonlyArray<Tool>
+}
+
+/**
+ * A turn that a middleware gives in place of a model call: tool calls, or a
+ * text answer. A tool call's `metadata` goes on its `TOOL_CALL_START` chunk,
+ * the same as the provider metadata of a model's tool call.
+ */
+export type ModelCallTurn =
+  | {
+      toolCalls: Array<{
+        name: string
+        input: unknown
+        metadata?: Record<string, unknown>
+      }>
+    }
+  | { text: string }
 
 /**
  * Information passed to onIteration at the start of each agent loop iteration.
@@ -585,6 +664,17 @@ export interface UsageInfo extends TokenUsage {}
 // ===========================
 // Terminal Hook Info
 // ===========================
+
+/**
+ * Information passed to onSubagentUsage: what one child run spent.
+ */
+export interface SubagentUsageInfo {
+  subagentRunId: string
+  /** The name of the agent that ran. */
+  name: string
+  /** The summed usage of the child's model calls, nested children included. */
+  usage: TokenUsage
+}
 
 /**
  * Information passed to onFinish.
@@ -651,22 +741,42 @@ export interface RoutedSubagentPersistence {
      */
     resume?: ReadonlyArray<RunAgentResumeItem>
   }) => Promise<void>
+  /** Load stored UI messages with subagent cards for a bare server resume. */
+  loadMessages?: (input: { threadId: string }) => Promise<{
+    messages: Array<UIMessage>
+    interruptedRunId?: string
+  }>
   chunk: (input: {
     threadId: string
     runId: string
     chunk: StreamChunk
   }) => Promise<void>
-  finish: (input: { threadId: string; runId: string }) => Promise<void>
+  finish: (input: {
+    threadId: string
+    runId: string
+    /** Commit only these interrupt ids instead of the whole run batch. */
+    interruptIds?: ReadonlyArray<string>
+    /** Keep the parent run open because main chat() takes over from here. */
+    handoffToMain?: boolean
+    /** What the children of this call spent. */
+    usage?: TokenUsage
+  }) => Promise<void>
   /** The run stopped because a child waits for outside input. */
   suspend?: (input: {
     threadId: string
     runId: string
     interrupts: ReadonlyArray<Interrupt>
+    /** Commit only these interrupt ids instead of the whole run batch. */
+    interruptIds?: ReadonlyArray<string>
+    /** What the children of this call spent. */
+    usage?: TokenUsage
   }) => Promise<void>
   abort: (input: {
     threadId: string
     runId: string
     error?: unknown
+    /** What the children of this call spent. */
+    usage?: TokenUsage
   }) => Promise<void>
 }
 
@@ -855,6 +965,25 @@ export interface ChatMiddleware<
   ) => void | Promise<void>
 
   /**
+   * Called right before each model call. Return a {@link ModelCallTurn} to
+   * answer the call yourself, so the model is not called. Return nothing to
+   * call the model.
+   *
+   * The first middleware that returns a turn answers the call. Later
+   * middleware is not called for it. `chat()` sends the turn as the chunks
+   * of a model call, so `onChunk`, the client, and the history see it as one.
+   * The turn counts as an iteration, and it reports no usage. Its
+   * `RUN_FINISHED` has `metadata.tanstack.answeredBy`, the name of the
+   * middleware. Retries and `onModelError` do not apply to it. It runs for
+   * the model calls of the agent loop, not for the separate structured-output
+   * call after the loop.
+   */
+  onBeforeModelCall?: (
+    ctx: ChatMiddlewareContext<TContext>,
+    request: ModelCallRequest,
+  ) => ModelCallTurn | void | Promise<ModelCallTurn | void>
+
+  /**
    * Called for every chunk yielded by chat().
    * Can observe, transform, expand, or drop chunks.
    *
@@ -930,6 +1059,16 @@ export interface ChatMiddleware<
   onUsage?: (
     ctx: ChatMiddlewareContext<TContext>,
     usage: UsageInfo,
+  ) => void | Promise<void>
+
+  /**
+   * Called once for each child run that a subagent tool call started, when the
+   * child ends and reports usage. `onUsage` does not see this usage: it
+   * reports the model calls of this run only.
+   */
+  onSubagentUsage?: (
+    ctx: ChatMiddlewareContext<TContext>,
+    info: SubagentUsageInfo,
   ) => void | Promise<void>
 
   /**

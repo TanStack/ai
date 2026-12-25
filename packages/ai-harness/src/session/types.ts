@@ -1,5 +1,7 @@
 import type { CredentialStore } from '@tanstack/ai/byok'
 import type {
+  ActivityRecord,
+  AnyTool,
   SubagentBudget,
   Interrupt,
   Logger,
@@ -13,7 +15,7 @@ import type {
 import type { OperationImpl } from '../operation'
 import type { ObservabilityOptions } from '../observability'
 import type { HeldPlugins } from './helpers'
-import type { RefreshFlights } from '../auth'
+import type { Redactor, RefreshFlights, SecretValues } from '../auth'
 import type { ToolTurn } from '../tool-turn'
 import type {
   AIPersistence,
@@ -28,7 +30,8 @@ import type { SessionUsage, UsageCall } from '../usage'
 import type { SessionImpl } from './harness-session'
 import type { AgentInputOf, AgentResultOf, AnyAgent } from '../agents'
 import type { PendingWait } from '../waits'
-import type { HandoffRecord } from '../log-records'
+import type { HandoffRecord, NamedTurnOverrides } from '../log-records'
+import type { HandoffOptions } from '../handoff'
 import type { AnyHarness, HarnessAgentsOf } from '../define'
 import type {
   HarnessPersistence,
@@ -301,14 +304,23 @@ export interface JobInfo {
   running: boolean
 }
 
+/**
+ * An activity of a session, for example the status of a sandbox: the last
+ * content that a tool, a middleware, or an adapter sent for the activity
+ * message `id`. The session log keeps it, so it stays after a reload.
+ */
+export interface SessionActivity extends Omit<ActivityRecord, 'index'> {
+  /** The operation that first sent the activity. */
+  operationId: string
+}
+
 /** What a session looks like right now. */
 export interface SessionSnapshot {
   threadId: string
   /**
-   * `running`: a chat turn runs on this host. `requires_action`: the last
-   * turn stopped for outside input. `idle`: no chat turn runs on this host
-   * (agents may still run). Only the host that owns the log runs turns, so
-   * on another host `idle` does not mean that the thread is free.
+   * `running`: a chat turn runs. On a host that does not own the log, the
+   * log says so. `requires_action`: the last turn stopped for outside input.
+   * `idle`: no chat turn runs (agents may still run).
    */
   status: 'idle' | 'running' | 'requires_action'
   activeOperations: Array<{
@@ -335,6 +347,12 @@ export interface SessionSnapshot {
    * `interrupt` takes `resolve`, the others take `answer`.
    */
   pendingWaits: Array<PendingWait>
+  /**
+   * The activities of the thread, in the order they were first sent. A
+   * session always sets it. A snapshot built by hand (a test fixture) can
+   * leave it out.
+   */
+  activities?: Array<SessionActivity>
   /** The state of each plugin that uses `ctx.state`, by plugin name. */
   plugins: Record<string, unknown>
   /** The token usage of the thread, the same as `session.usage()`. */
@@ -428,6 +446,11 @@ export interface SessionDependencies {
   storeLogId: string
   /** The `promptCache` of `host.open()`. It overrides the harness value. */
   promptCache?: PromptCacheOptions
+  /**
+   * Secret values to scrub from the first moment, besides credentials.
+   * See `secrets` of `host.open`.
+   */
+  secrets?: SecretValues
   /** Gets each event the session publishes, after the feed has it. */
   onEvent: (event: StreamChunk) => void
   onClose: () => void
@@ -468,10 +491,33 @@ export interface ChildSessionLink {
   /** The thread of the session that started the child. Its index entry names it. */
   parentThreadId: string
   /**
+   * The redactor of the parent. The child scrubs with it too, so a value
+   * that is added to or removed from the tree, before or after the child
+   * opens, applies to the records of the child.
+   */
+  redactor: Redactor
+  /**
    * Count one model call of the child in the run that started it, and check
    * the budget of that run. The child keeps no usage of its own.
    */
   countUsage: (call: UsageCall) => Promise<void>
+  /**
+   * Set only for the child session of a `harnessAgent` that is a routed
+   * root agent. It lets the child hand off in the outer turn.
+   */
+  handoff?: {
+    /** The name of the agent in the outer turn. */
+    from: string
+    /**
+     * The outer handoff tool, for the main model of the child. None when
+     * `routing.giveModelsHandoffTool` is false.
+     */
+    tool?: AnyTool
+    /** Hand off in the outer turn. */
+    call: (options: HandoffOptions) => Promise<void>
+    /** True after a handoff. Then the child stops its tool loop. */
+    pending: () => boolean
+  }
 }
 
 /** A child session of `harnessAgent` that a run of a session has open. */
@@ -583,6 +629,8 @@ export interface InterruptedTurn {
   user?: { id: string; name?: string; tenantId?: string }
   /** The `context` of the stopped turn's input, so the resume sees it too. */
   context?: unknown
+  /** The JSON overrides of the stopped turn, so a resolve keeps them. */
+  overrides?: NamedTurnOverrides
 }
 
 /** What `resolveForRun` takes: the `resolve` options, plus the run id. */

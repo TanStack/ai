@@ -12,6 +12,7 @@ import {
   orderedAssistantBlocks,
   resolveReasoning,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorPayload,
   toRunErrorRawEvent,
   transformMessagesForReplay,
@@ -37,7 +38,10 @@ import { openRouterEffort } from '../internal/reasoning'
 import { isWebSearchTool } from '../tools/web-search-tool'
 import { isWebFetchTool } from '../tools/web-fetch-tool'
 import { getOpenRouterApiKeyFromEnv } from '../utils'
-import { toOpenRouterRunErrorPayload } from '../utils/run-error'
+import {
+  isOpenRouterAbort,
+  toOpenRouterRunErrorPayload,
+} from '../utils/run-error'
 import { extractUsageCost } from './cost'
 import type { SDKOptions } from '@openrouter/sdk'
 import type { ResponsesFunctionTool } from '../internal/responses-tool-converter'
@@ -98,7 +102,14 @@ interface StreamedFunctionCallMetadata {
   pendingArguments?: string
 }
 
-export interface OpenRouterResponsesConfig extends SDKOptions {}
+export interface OpenRouterResponsesConfig extends SDKOptions {
+  /**
+   * Default `modelOptions` for every call, e.g. provider routing. `chat()`
+   * merges them under the call's `modelOptions`. A key the call sets
+   * replaces the default key in full.
+   */
+  defaultModelOptions?: OpenRouterResponsesTextProviderOptions
+}
 export type OpenRouterResponsesTextModels =
   (typeof OPENROUTER_CHAT_MODELS)[number]
 export type OpenRouterResponsesTextProviderOptions =
@@ -126,18 +137,6 @@ function toOpenRouterResponsesToolChoice(
 ): NonNullable<ResponsesRequest['toolChoice']> {
   if (typeof choice === 'string') return choice
   return { type: 'function', name: choice.name }
-}
-
-/**
- * OpenRouter's SDK raises a proprietary `RequestAbortedError` on a caller
- * abort. It and a DOM `AbortError` map to `code: 'aborted'`.
- */
-function isOpenRouterAbort(error: unknown): boolean {
-  const name =
-    error && typeof error === 'object'
-      ? (error as { name?: unknown }).name
-      : undefined
-  return name === 'AbortError' || name === 'RequestAbortedError'
 }
 
 /**
@@ -182,9 +181,10 @@ export class OpenRouterResponsesTextAdapter<
   private readonly sdkOptions: SDKOptions
 
   constructor(config: OpenRouterResponsesConfig, model: TModel) {
-    super({}, model)
-    this.sdkOptions = config
-    this.orClient = createOpenRouterResponsesClient(config)
+    const { defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
+    this.sdkOptions = sdkOptions
+    this.orClient = createOpenRouterResponsesClient(sdkOptions)
   }
 
   async *chatStream(
@@ -673,6 +673,7 @@ export class OpenRouterResponsesTextAdapter<
             timestamp: Date.now(),
             message,
             ...(code !== undefined && { code }),
+            ...toRunErrorDetails({ type: chunk.response?.errorType }),
             // Forward the provider's structured error body when the failure
             // carried one, so consumers can recover the upstream detail.
             ...(rawError != null && { rawEvent: rawError }),
@@ -1146,11 +1147,72 @@ export class OpenRouterResponsesTextAdapter<
         }
 
         // response.failed and response.incomplete are TERMINAL events.
+        // A response cut off by a known limit is a finished-but-capped
+        // answer, not a failure: end it like response.completed does for
+        // finishReason 'length' / 'content_filter', and recover text that
+        // arrived only on this event. Another reason, and response.failed,
+        // stay RUN_ERROR.
         if (
           chunk.type === 'response.failed' ||
           chunk.type === 'response.incomplete'
         ) {
+          const cappedFinishReason =
+            chunk.type === 'response.incomplete'
+              ? chunk.response?.incompleteDetails?.reason ===
+                'max_output_tokens'
+                ? ('length' as const)
+                : chunk.response?.incompleteDetails?.reason === 'content_filter'
+                  ? ('content_filter' as const)
+                  : undefined
+              : undefined
+
           yield* closeReasoning()
+
+          if (cappedFinishReason) {
+            const responseObj = chunk.response ?? {}
+            const outputItems = Array.isArray(responseObj.output)
+              ? responseObj.output
+              : []
+            const outputItemText = outputItems
+              .flatMap((item) =>
+                item.type === 'message' && Array.isArray(item.content)
+                  ? item.content
+                  : [],
+              )
+              .filter((part) => part.type === 'output_text')
+              .map((part) => part.text)
+              .join('')
+            const terminalText =
+              typeof responseObj.outputText === 'string' &&
+              responseObj.outputText.length > 0
+                ? responseObj.outputText
+                : outputItemText
+
+            if (accumulatedContent.length === 0 && terminalText.length > 0) {
+              if (!hasEmittedTextMessageStart) {
+                hasEmittedTextMessageStart = true
+                yield {
+                  type: EventType.TEXT_MESSAGE_START,
+                  messageId: aguiState.messageId,
+                  model: model || options.model,
+                  timestamp: Date.now(),
+                  role: 'assistant',
+                }
+              }
+
+              accumulatedContent = terminalText
+              hasStreamedContentDeltas = true
+              yield {
+                type: EventType.TEXT_MESSAGE_CONTENT,
+                messageId: aguiState.messageId,
+                model: model || options.model,
+                timestamp: Date.now(),
+                delta: terminalText,
+                content: accumulatedContent,
+              }
+            }
+          }
+
           if (hasEmittedTextMessageStart) {
             yield {
               type: EventType.TEXT_MESSAGE_END,
@@ -1160,6 +1222,29 @@ export class OpenRouterResponsesTextAdapter<
             }
             hasEmittedTextMessageStart = false
           }
+
+          if (cappedFinishReason) {
+            const usage = buildResponsesUsage(chunk.response?.usage)
+            yield {
+              type: EventType.RUN_FINISHED,
+              ...(responseId && { responseId }),
+              metadata: {
+                tanstack: {
+                  ...(responseId && { responseId }),
+                  ...(reportedModel && { model: reportedModel }),
+                },
+              },
+              runId: aguiState.runId,
+              threadId: aguiState.threadId,
+              model: model || options.model,
+              timestamp: Date.now(),
+              ...(usage && { usage }),
+              finishReason: cappedFinishReason,
+            }
+            runFinishedEmitted = true
+            return
+          }
+
           const errorMessage =
             chunk.response?.error?.message ||
             chunk.response?.incompleteDetails?.reason ||
@@ -1179,6 +1264,7 @@ export class OpenRouterResponsesTextAdapter<
             timestamp: Date.now(),
             message: errorMessage,
             ...(errorCode !== undefined && { code: errorCode }),
+            ...toRunErrorDetails({ type: chunk.response?.errorType }),
             ...(rawError != null && { rawEvent: rawError }),
             error: {
               message: errorMessage,
@@ -1415,6 +1501,22 @@ export class OpenRouterResponsesTextAdapter<
                 source: `${this.name}.processStreamChunks`,
                 // No metadata yet, so the `call_id` is unknown here — only the
                 // output item id the delta referenced.
+                itemId,
+                rawDelta: chunk.delta,
+              },
+            )
+            continue
+          }
+          // A delta after this call's END (from args.done or the
+          // output_item.done backstop) would reach consumers as ARGS after
+          // END, and they would append it to arguments that END already
+          // reported as complete. Drop it so the finalized arguments stand.
+          if (metadata.ended) {
+            options.logger.errors(
+              `${this.name}.processStreamChunks late function_call_arguments.delta after TOOL_CALL_END`,
+              {
+                source: `${this.name}.processStreamChunks`,
+                toolCallId: metadata.callId,
                 itemId,
                 rawDelta: chunk.delta,
               },
@@ -2444,6 +2546,7 @@ function camelCaseResponseShape(
   const out: Record<string, unknown> = { ...src }
   if ('incomplete_details' in src)
     out.incompleteDetails = src.incomplete_details
+  if ('error_type' in src) out.errorType = src.error_type
   if ('output_text' in src) out.outputText = src.output_text
   if (
     'input_tokens' in src ||
@@ -2548,7 +2651,7 @@ export function createOpenRouterResponsesText<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<SDKOptions, 'apiKey'>,
+  config?: Omit<OpenRouterResponsesConfig, 'apiKey'>,
 ): OpenRouterResponsesTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   return new OpenRouterResponsesTextAdapter({ apiKey, ...config }, model)
 }
@@ -2557,7 +2660,7 @@ export function openRouterResponsesText<
   TModel extends OpenRouterResponsesTextModels,
 >(
   model: TModel,
-  config?: Omit<SDKOptions, 'apiKey'>,
+  config?: Omit<OpenRouterResponsesConfig, 'apiKey'>,
 ): OpenRouterResponsesTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   const apiKey = getOpenRouterApiKeyFromEnv()
   return createOpenRouterResponsesText(model, apiKey, config)

@@ -132,7 +132,7 @@ const stream = chat({
 });
 ```
 
-- `anthropicVertexText` accepts only the Claude models in the Vertex catalog (`ANTHROPIC_VERTEX_CHAT_MODELS`). It does not accept ids that only Anthropic has, such as `claude-fable-5-1`.
+- `anthropicVertexText` accepts only the Claude models in Google's Vertex catalog (`ANTHROPIC_VERTEX_CHAT_MODELS`), such as `claude-opus-5-5` and `claude-haiku-5-5`.
 - `project` and `location` use the same names as `@tanstack/ai-vertex`, so one auth object works for Gemini and Claude.
 - If you omit `project`, Application Default Credentials can still fill it.
 - `location` is required. Pass it on the factory, or set `GOOGLE_CLOUD_LOCATION`, `GOOGLE_VERTEX_LOCATION`, or `CLOUD_ML_REGION`.
@@ -227,7 +227,7 @@ const stream = chat({
 
 ### Tools and prompts added during a conversation
 
-On `claude-opus-4-8`, `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5`, and `claude-fable-5-1`, a tool or a system prompt that you add between model calls goes into the conversation. The cached start of the request stays the same.
+On `claude-opus-4-8`, `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5`, `claude-fable-5-1`, `claude-sonnet-5-5`, and `claude-haiku-5-5`, a tool or a system prompt that you add between model calls goes into the conversation. The cached start of the request stays the same.
 
 What the adapter sends on these models:
 

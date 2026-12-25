@@ -2,6 +2,7 @@ import { resolveMediaPrompt } from '@tanstack/ai'
 import { BaseVideoAdapter } from '@tanstack/ai/adapters'
 import {
   createAdapterFalClient,
+  falValidationMessage,
   generateId as utilGenerateId,
 } from '../utils/client'
 import { buildFalUsage, takeBillableUnits } from '../utils/billing'
@@ -31,7 +32,7 @@ import type {
   FalVideoPromptModalitiesFor,
   FalVideoProviderOptions,
 } from '../model-meta'
-import type { FalClientConfig } from '../utils/client'
+import type { FalAdapterConfig } from '../utils/client'
 import type { FalClient } from '../client/index'
 
 /**
@@ -142,8 +143,11 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
   // Consumes fal storage URLs uploaded via falFiles().
   override readonly supportsFileSources = true
 
-  constructor(model: TModel, config?: FalClientConfig) {
-    super({}, model)
+  constructor(
+    model: TModel,
+    config?: FalAdapterConfig<FalVideoProviderOptions<TModel>>,
+  ) {
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     this.client = createAdapterFalClient(config)
   }
 
@@ -172,13 +176,14 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
       const audioFields = mapAudioInputsToFalFields(resolved.audios)
 
       const input = {
-        ...sizeParams,
         ...inputImageFields,
         ...videoFields,
         ...audioFields,
         // modelOptions applied after derived media fields so explicit user
         // overrides (video_url, reference_video_urls, audio_url, ...) win.
         ...modelOptions,
+        // A call `size` beats an aspect_ratio / resolution default.
+        ...sizeParams,
         // Media-only prompts omit the prompt field rather than sending an
         // empty string (e.g. pure image-to-video endpoints).
         ...(resolved.text ? { prompt: resolved.text } : {}),
@@ -261,15 +266,11 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
       if (options?.abortSignal?.aborted) throw error
       // fal.ai may report COMPLETED status but throw on result fetch
       // (e.g. 422 validation errors). Extract the detailed error info.
-      const err = error as { body?: { detail?: unknown }; message?: string }
-      const detail = err.body?.detail
-      if (Array.isArray(detail)) {
-        const messages = detail.map(
-          (d: { msg?: string; loc?: Array<string> }) =>
-            d.loc ? `${d.loc.join('.')}: ${d.msg}` : d.msg,
-        )
-        throw new Error(`Video generation failed: ${messages.join('; ')}`)
+      const validation = falValidationMessage(error)
+      if (validation) {
+        throw new Error(`Video generation failed: ${validation}`)
       }
+      const err = error as { message?: string }
       throw new Error(
         `Failed to retrieve video result: ${err.message || String(error)}`,
       )
@@ -302,7 +303,7 @@ export class FalVideoAdapter<TModel extends FalModel> extends BaseVideoAdapter<
  */
 export function createFalVideo<TModel extends FalModel>(
   model: TModel,
-  config?: FalClientConfig,
+  config?: FalAdapterConfig<FalVideoProviderOptions<TModel>>,
 ): FalVideoAdapter<TModel> {
   return new FalVideoAdapter(model, config)
 }
@@ -312,7 +313,7 @@ export function createFalVideo<TModel extends FalModel>(
  */
 export function falVideo<TModel extends FalModel>(
   model: TModel,
-  config?: FalClientConfig,
+  config?: FalAdapterConfig<FalVideoProviderOptions<TModel>>,
 ): FalVideoAdapter<TModel> {
   return createFalVideo(model, config)
 }

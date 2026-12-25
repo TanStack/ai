@@ -12,9 +12,19 @@ import type {
   UseRealtimeChatReturn,
 } from './realtime-types'
 
-// Empty frequency data for when client is not connected
-const emptyFrequencyData = new Uint8Array(128)
-const emptyTimeDomainData = new Uint8Array(128).fill(128)
+// Empty frequency data for when client is not connected (lazy for tree-shaking)
+let emptyFrequencyData: Uint8Array | undefined
+let emptyTimeDomainData: Uint8Array | undefined
+
+function getEmptyFrequencyData(): Uint8Array {
+  emptyFrequencyData ??= new Uint8Array(128)
+  return emptyFrequencyData
+}
+
+function getEmptyTimeDomainData(): Uint8Array {
+  emptyTimeDomainData ??= new Uint8Array(128).fill(128)
+  return emptyTimeDomainData
+}
 
 /**
  * React hook for realtime voice conversations.
@@ -67,6 +77,7 @@ export function useRealtimeChat(
   const optionsRef = useRef(options)
   optionsRef.current = options
   const animationFrameRef = useRef<number | null>(null)
+  const trackLevelsRef = useRef(false)
 
   // Create client instance - use ref to ensure we reuse the same instance
   // This handles React StrictMode double-rendering
@@ -77,8 +88,10 @@ export function useRealtimeChat(
     // `undefined` for absent values.
     const initial = optionsRef.current
     clientRef.current = new RealtimeClient({
-      getToken: initial.getToken,
-      adapter: initial.adapter,
+      // A relay adapter takes `createSession`. A token adapter takes `getToken`.
+      ...(initial.createSession
+        ? { adapter: initial.adapter, createSession: initial.createSession }
+        : { adapter: initial.adapter, getToken: initial.getToken }),
       ...(initial.tools !== undefined && { tools: initial.tools }),
       ...(initial.instructions !== undefined && {
         instructions: initial.instructions,
@@ -137,27 +150,55 @@ export function useRealtimeChat(
     client.getSnapshot,
   )
 
-  // Audio level animation loop
+  // Lazy ~30fps quantized audio level loop: active only when the consumer
+  // reads `inputLevel` or `outputLevel` while connected.
+  const ensureLevelsLoopRef = useRef<() => void>(() => {})
+
   useEffect(() => {
-    function updateLevels() {
-      if (clientRef.current?.audio) {
-        setInputLevel(clientRef.current.audio.inputLevel)
-        setOutputLevel(clientRef.current.audio.outputLevel)
+    let lastTick = 0
+    const startLoop = () => {
+      if (animationFrameRef.current !== null) return
+      const updateLevels = (now: number) => {
+        if (now - lastTick >= 32 && clientRef.current?.audio) {
+          lastTick = now
+          setInputLevel(
+            Math.round(clientRef.current.audio.inputLevel * 100) / 100,
+          )
+          setOutputLevel(
+            Math.round(clientRef.current.audio.outputLevel * 100) / 100,
+          )
+        }
+        animationFrameRef.current = requestAnimationFrame(updateLevels)
       }
       animationFrameRef.current = requestAnimationFrame(updateLevels)
     }
 
+    ensureLevelsLoopRef.current = () => {
+      if (snapshot.status === 'connected' && trackLevelsRef.current) {
+        startLoop()
+      }
+    }
+
     if (snapshot.status === 'connected') {
-      updateLevels()
+      if (trackLevelsRef.current) {
+        startLoop()
+      }
+    } else if (trackLevelsRef.current) {
+      setInputLevel(0)
+      setOutputLevel(0)
     }
 
     return () => {
-      if (animationFrameRef.current) {
+      if (animationFrameRef.current !== null) {
         cancelAnimationFrame(animationFrameRef.current)
         animationFrameRef.current = null
       }
     }
   }, [snapshot.status])
+
+  useEffect(() => {
+    ensureLevelsLoopRef.current()
+  })
 
   // Cleanup on unmount
   useEffect(() => {
@@ -207,25 +248,29 @@ export function useRealtimeChat(
   // Audio visualization
   const getInputFrequencyData = useCallback(() => {
     return (
-      clientRef.current?.audio?.getInputFrequencyData() ?? emptyFrequencyData
+      clientRef.current?.audio?.getInputFrequencyData() ??
+      getEmptyFrequencyData()
     )
   }, [])
 
   const getOutputFrequencyData = useCallback(() => {
     return (
-      clientRef.current?.audio?.getOutputFrequencyData() ?? emptyFrequencyData
+      clientRef.current?.audio?.getOutputFrequencyData() ??
+      getEmptyFrequencyData()
     )
   }, [])
 
   const getInputTimeDomainData = useCallback(() => {
     return (
-      clientRef.current?.audio?.getInputTimeDomainData() ?? emptyTimeDomainData
+      clientRef.current?.audio?.getInputTimeDomainData() ??
+      getEmptyTimeDomainData()
     )
   }, [])
 
   const getOutputTimeDomainData = useCallback(() => {
     return (
-      clientRef.current?.audio?.getOutputTimeDomainData() ?? emptyTimeDomainData
+      clientRef.current?.audio?.getOutputTimeDomainData() ??
+      getEmptyTimeDomainData()
     )
   }, [])
 
@@ -233,7 +278,7 @@ export function useRealtimeChat(
     clientRef.current?.updateSession(config)
   }, [])
 
-  return {
+  const result: UseRealtimeChatReturn = {
     // Connection state
     status: snapshot.status,
     error: snapshot.error,
@@ -258,8 +303,8 @@ export function useRealtimeChat(
     sendImage,
 
     // Audio visualization
-    inputLevel,
-    outputLevel,
+    inputLevel: 0,
+    outputLevel: 0,
     getInputFrequencyData,
     getOutputFrequencyData,
     getInputTimeDomainData,
@@ -268,4 +313,21 @@ export function useRealtimeChat(
     // Session control
     updateSession,
   }
+  Object.defineProperty(result, 'inputLevel', {
+    enumerable: true,
+    configurable: true,
+    get() {
+      trackLevelsRef.current = true
+      return inputLevel
+    },
+  })
+  Object.defineProperty(result, 'outputLevel', {
+    enumerable: true,
+    configurable: true,
+    get() {
+      trackLevelsRef.current = true
+      return outputLevel
+    },
+  })
+  return result
 }

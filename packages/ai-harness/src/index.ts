@@ -1,6 +1,7 @@
 export { defineHarness, isHarnessDefinition } from './define'
 export type {
   AnyHarness,
+  HandoffToolContext,
   HarnessAgentsOf,
   HarnessConfig,
   HarnessDefinition,
@@ -92,7 +93,7 @@ export type {
 } from './commands'
 
 export { AuthRequiredError, scrubSecrets } from './auth'
-export type { CredentialsAccess } from './auth'
+export type { CredentialsAccess, SecretValues } from './auth'
 
 export type {
   AgentActions,
@@ -168,6 +169,7 @@ export type {
   DynamicAgentHandle,
   JobInfo,
   ScheduleOptions,
+  SessionActivity,
   SessionDescription,
   SessionInspection,
   SessionSnapshot,

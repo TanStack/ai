@@ -30,7 +30,11 @@ export default defineConfig({
   globalSetup: './global-setup.ts',
   globalTeardown: './global-teardown.ts',
   webServer: {
-    command: 'pnpm run dev',
+    // Bind to IPv4. Without `--host`, Vite listens on the first address of
+    // `localhost`, which can be `::1` only. In a container with no IPv6
+    // address, Node resolves `localhost` to 127.0.0.1 only, so every Node
+    // `fetch` to http://localhost:3010 (tests and server routes) is refused.
+    command: 'pnpm run dev --host 127.0.0.1',
     // Bedrock reranking signs requests to aimock, never to AWS.
     env: {
       AWS_ACCESS_KEY_ID: 'AKIA_BEDROCK_E2E',

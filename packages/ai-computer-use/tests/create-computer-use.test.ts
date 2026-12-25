@@ -1,7 +1,10 @@
+import { deflateSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CapabilityRegistry } from '@tanstack/ai'
+import { CapabilityRegistry, EventType } from '@tanstack/ai'
+import { streamControlPlan } from '../src/control-plan'
 import { createComputerUse } from '../src/create-computer-use'
 import { computerSafetyCheck } from '../src/safety-check'
+import type { ControlSession } from '../src/control-plan'
 import type {
   ChatMiddlewareContext,
   GenericInterruptResolution,
@@ -9,6 +12,7 @@ import type {
   ModelMessage,
 } from '@tanstack/ai'
 import type { ComputerDriver, ComputerDriverFactory } from '../src/types'
+import type { ActionResolver, ResolvedAction } from '../src/resolve-action'
 
 const PNG_BYTES = new Uint8Array([137, 80, 78, 71])
 const PNG_BASE64 = 'iVBORw=='
@@ -23,6 +27,10 @@ const CHECKED_CLICK = { ...CLICK, pending_safety_checks: [CHECK] }
 const NOT_EXECUTED =
   'Not executed: an earlier computer action in this turn failed.'
 const FULL_URL = 'a full URL that starts with https:// or http://'
+const LEFT_CLICK = { action: 'left_click', coordinate: [10, 20] }
+const TYPE_HI = { action: 'type', text: 'hi' }
+const BATCHED =
+  'Done. A later action of this turn returns the screenshot. If that action fails, take a screenshot.'
 
 function screenshotOf(base64: string) {
   return [
@@ -132,8 +140,13 @@ function createFactory(options: FactoryOptions = {}) {
 }
 
 interface SetupOptions {
-  screenshotDelay?: number
+  screenshotDelay?: number | { quietMs: number; maxMs: number; pollMs: number }
+  guardScreenshots?: boolean | 'target'
   idleTimeout?: number | false
+  actionResolver?: ActionResolver
+  maxResolvedTurns?: number
+  maxResolvedActions?: number
+  batchScreenshots?: boolean
 }
 
 /** `createComputerUse`, plus helpers that call its tools as `chat()` does. */
@@ -144,7 +157,12 @@ function setupWith(
   const computer = createComputerUse({
     driver,
     screenshotDelay: options.screenshotDelay ?? 0,
+    guardScreenshots: options.guardScreenshots,
     idleTimeout: options.idleTimeout,
+    actionResolver: options.actionResolver,
+    maxResolvedTurns: options.maxResolvedTurns,
+    maxResolvedActions: options.maxResolvedActions,
+    batchScreenshots: options.batchScreenshots,
   })
   const [computerTool, navigateTool] = computer.tools
   const execute = (
@@ -152,7 +170,8 @@ function setupWith(
     toolCallId = 'call_1',
     threadId = THREAD,
   ) => {
-    if (!computerTool.execute) throw new Error('The tool has no execute.')
+    if (computerTool.name !== 'computer' || !computerTool.execute)
+      throw new Error('Missing computer tool.')
     return computerTool.execute(input, {
       toolCallId,
       threadId,
@@ -160,7 +179,8 @@ function setupWith(
     })
   }
   const navigate = (url: string, threadId = THREAD) => {
-    if (!navigateTool?.execute) throw new Error('There is no navigate tool.')
+    if (navigateTool?.name !== 'navigate' || !navigateTool.execute)
+      throw new Error('There is no navigate tool.')
     return navigateTool.execute(
       { url },
       { toolCallId: 'call_nav', threadId, emitCustomEvent() {} },
@@ -193,6 +213,7 @@ function createContext(
     abort() {},
     retry() {},
     emitCustomEvent() {},
+    emitActivity() {},
     context: undefined,
     defer() {},
     activity: 'chat',
@@ -238,6 +259,28 @@ function boundary(
     ...createContext('beforeTools', messages, threadId),
     phase: 'beforeTools',
   })
+}
+
+/** Run `onBeforeToolCall` for one call of a turn, as `chat()` does before the tool runs. */
+function beforeToolCall(
+  computer: Computer,
+  toolCalls: Array<ReturnType<typeof toolCall>>,
+  call: ReturnType<typeof toolCall>,
+) {
+  const messages: Array<ModelMessage> = [
+    { role: 'user', content: 'Fill the form.' },
+    { role: 'assistant', content: null, toolCalls },
+  ]
+  return computer.middleware.onBeforeToolCall?.(
+    createContext('beforeTools', messages),
+    {
+      toolCall: call,
+      tool: undefined,
+      args: JSON.parse(call.function.arguments),
+      toolName: call.function.name,
+      toolCallId: call.id,
+    },
+  )
 }
 
 function beforeModel(computer: Computer, threadId = THREAD) {
@@ -370,6 +413,71 @@ describe('createComputerUse tool', () => {
     expect(computer.calls).toEqual([])
   })
 
+  it('waits for a changed frame to settle and bounds an idle wait', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const frame = new Uint8Array([1])
+    const { driver } = createDriver()
+    driver.screenshot = async () => frame.slice()
+    const computer = setupWith(driver, {
+      screenshotDelay: { quietMs: 10, pollMs: 5, maxMs: 50 },
+    })
+    const first = computer.execute({ action: 'screenshot' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await first).toEqual(screenshotOf('AQ=='))
+    const again = computer.execute({ actions: [{ type: 'screenshot' }] })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await again).toEqual(screenshotOf('AQ=='))
+    const second = computer.execute(CLICK)
+    await vi.advanceTimersByTimeAsync(10)
+    frame[0] = 2
+    await vi.advanceTimersByTimeAsync(15)
+    expect(await second).toEqual(screenshotOf('Ag=='))
+    const third = computer.execute(CLICK)
+    await vi.advanceTimersByTimeAsync(50)
+    expect(await third).toEqual(screenshotOf('Ag=='))
+    await computer.close()
+  })
+
+  it('guards a provider call against the last full screenshot of that thread', async () => {
+    const screen = new Uint8Array([1])
+    const computer = setup({
+      guardScreenshots: true,
+      screenshot: screen,
+      zoom: true,
+    })
+    await computer.execute({ action: { type: 'screenshot' } })
+    await computer.execute(CLICK)
+    screen[0] = 2
+    // The action does not run. The model gets the screen now and a reason.
+    const changed = [
+      { type: 'text', content: expect.stringContaining('did not run') },
+      ...screenshotOf('Ag=='),
+    ]
+    expect(await computer.execute({ actions: [CLICK.action] })).toEqual(changed)
+    expect(await computer.execute(TYPE, 'call_2', 'other')).toEqual(changed)
+    expect(computer.calls.filter((c) => c === 'click:start')).toHaveLength(1)
+    expect(computer.calls).not.toContain('type')
+    // The model saw that screen, so the next action runs.
+    await computer.execute(CLICK, 'call_3')
+    expect(computer.calls.filter((c) => c === 'click:start')).toHaveLength(2)
+    await computer.close()
+  })
+
+  it('rejects an incomplete task configuration before exposing raw tools', () => {
+    const { driver } = createDriver()
+    const incomplete = { driver, permissions: () => undefined }
+    // @ts-expect-error A JavaScript caller might omit the planner.
+    expect(() => createComputerUse(incomplete)).toThrow(
+      'both planner and permissions',
+    )
+  })
+
+  it('rejects invalid adaptive delays before starting the driver', () => {
+    expect(() =>
+      setup({ screenshotDelay: { quietMs: 5, pollMs: 0, maxMs: 30 } }),
+    ).toThrow(RangeError)
+  })
+
   it('takes the screenshot only after screenshotDelay', async () => {
     vi.useFakeTimers()
     const computer = setup({ screenshotDelay: 500 })
@@ -381,6 +489,20 @@ describe('createComputerUse tool', () => {
 
     await expect(result).resolves.toEqual(screenshotOf(PNG_BASE64))
     expect(computer.calls).toEqual(['click:start', 'click:end', 'screenshot'])
+  })
+
+  it('takes the screenshot 250 ms after the action by default', async () => {
+    vi.useFakeTimers()
+    const { driver, calls } = createDriver()
+    const [computerTool] = createComputerUse({ driver }).tools
+
+    const result = computerTool.execute!(CLICK)
+    await vi.advanceTimersByTimeAsync(249)
+    expect(calls).toEqual(['click:start', 'click:end'])
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(result).resolves.toEqual(screenshotOf(PNG_BASE64))
+    expect(calls).toEqual(['click:start', 'click:end', 'screenshot'])
   })
 
   it('runs concurrent calls one at a time, in call order', async () => {
@@ -400,6 +522,138 @@ describe('createComputerUse tool', () => {
       'type',
       'screenshot',
     ])
+  })
+})
+
+describe('createComputerUse batched screenshots', () => {
+  /** The tool calls of one model turn, `call_1` to `call_n`. */
+  function turnOf(...inputs: Array<unknown>) {
+    return inputs.map((input, index) => toolCall(`call_${index + 1}`, input))
+  }
+
+  /** Run the before hook, then the tool, for each call of the turn in order. */
+  async function runTurn(
+    computer: ReturnType<typeof setup>,
+    ...inputs: Array<unknown>
+  ) {
+    const calls = turnOf(...inputs)
+    const results = []
+    for (const call of calls) {
+      await beforeToolCall(computer, calls, call)
+      results.push(
+        await computer.execute(JSON.parse(call.function.arguments), call.id),
+      )
+    }
+    return results
+  }
+
+  it('takes one screenshot after the last Anthropic call of a turn', async () => {
+    const computer = setup()
+
+    expect(await runTurn(computer, LEFT_CLICK, TYPE_HI)).toEqual([
+      BATCHED,
+      screenshotOf(PNG_BASE64),
+    ])
+    expect(computer.calls).toEqual([
+      'click:start',
+      'click:end',
+      'type',
+      'screenshot',
+    ])
+  })
+
+  it('skips the screenshot delay of a batched call', async () => {
+    vi.useFakeTimers()
+    const computer = setup({ screenshotDelay: 10_000 })
+    const [click, type] = [
+      toolCall('call_1', LEFT_CLICK),
+      toolCall('call_2', TYPE_HI),
+    ]
+    await beforeToolCall(computer, [click, type], click)
+
+    // No timer runs: the call returns before any delay ends.
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toBe(BATCHED)
+  })
+
+  it('keeps the screenshot when only zoom follows', async () => {
+    const computer = setup({ zoom: true })
+
+    const [click] = await runTurn(computer, LEFT_CLICK, {
+      action: 'zoom',
+      region: [0, 0, 10, 10],
+    })
+
+    expect(click).toEqual(screenshotOf(PNG_BASE64))
+  })
+
+  it('keeps the screenshot when a later call has bad arguments', async () => {
+    const computer = setup()
+    const click = toolCall('call_1', LEFT_CLICK)
+    // No action string: this call takes no screenshot.
+    const broken = toolCall('call_2', { coordinate: [10, 20] })
+    await beforeToolCall(computer, [click, broken], click)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
+  })
+
+  it('tells the model to take a screenshot if a later call fails', async () => {
+    let clicks = 0
+    const computer = setup({ failClick: () => ++clicks > 1 })
+    const calls = turnOf(LEFT_CLICK, LEFT_CLICK)
+    for (const call of calls) await beforeToolCall(computer, calls, call)
+
+    const first = await computer.execute(LEFT_CLICK, 'call_1')
+    await expect(computer.execute(LEFT_CLICK, 'call_2')).rejects.toThrow()
+
+    expect(first).toBe(BATCHED)
+    expect(first).toContain('If that action fails, take a screenshot.')
+  })
+
+  it('lets a later navigate take the screenshot', async () => {
+    const computer = setup({ navigate: true })
+    const click = toolCall('call_1', LEFT_CLICK)
+    const navigate = toolCall(
+      'call_nav',
+      { url: 'https://tanstack.com' },
+      'navigate',
+    )
+    await beforeToolCall(computer, [click, navigate], click)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toBe(BATCHED)
+  })
+
+  it('takes a screenshot for each OpenAI call of a turn', async () => {
+    const computer = setup()
+
+    expect(await runTurn(computer, CLICK, TYPE)).toEqual([
+      screenshotOf(PNG_BASE64),
+      screenshotOf(PNG_BASE64),
+    ])
+  })
+
+  it('takes a screenshot for each call with batchScreenshots false', async () => {
+    const computer = setup({ batchScreenshots: false })
+
+    expect(await runTurn(computer, LEFT_CLICK, TYPE_HI)).toEqual([
+      screenshotOf(PNG_BASE64),
+      screenshotOf(PNG_BASE64),
+    ])
+  })
+
+  it('forgets a batched call at the next model call', async () => {
+    const computer = setup()
+    const [click, type] = [
+      toolCall('call_1', LEFT_CLICK),
+      toolCall('call_2', TYPE_HI),
+    ]
+    await beforeToolCall(computer, [click, type], click)
+    await beforeModel(computer)
+
+    await expect(computer.execute(LEFT_CLICK, 'call_1')).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
   })
 })
 
@@ -533,6 +787,17 @@ describe('createComputerUse safety checks', () => {
     await expect(computer.execute(CHECKED_CLICK, 'call_1')).rejects.toThrow(
       'Refused',
     )
+  })
+
+  it('runs no action of a batch that nobody approved', async () => {
+    const computer = setup()
+    const batch = {
+      actions: [CLICK.action, TYPE.action],
+      pending_safety_checks: [CHECK],
+    }
+
+    await expect(computer.execute(batch, 'call_1')).rejects.toThrow('Refused')
+    expect(computer.calls).toEqual([])
   })
 
   it('does not unlock a call with an approval for another call', async () => {
@@ -988,7 +1253,8 @@ describe('tool call signal', () => {
       screenshotDelay: 0,
     }).tools
     const controller = new AbortController()
-    await navigateTool!.execute!(
+    if (navigateTool?.name !== 'navigate') throw new Error('Missing navigate')
+    await navigateTool.execute!(
       { url: 'https://tanstack.com' },
       {
         toolCallId: 'call_nav',
@@ -1012,7 +1278,8 @@ describe('the abort signal of a computer action', () => {
     signal: AbortSignal,
   ) {
     const [computerTool] = computer.tools
-    if (!computerTool.execute) throw new Error('The tool has no execute.')
+    if (computerTool.name !== 'computer' || !computerTool.execute)
+      throw new Error('Missing computer tool.')
     return computerTool.execute(input, {
       toolCallId,
       threadId: THREAD,
@@ -1079,7 +1346,8 @@ describe('the abort signal of a computer action', () => {
       },
     })
     const [, navigateTool] = setupWith(factory).tools
-    if (!navigateTool?.execute) throw new Error('There is no navigate tool.')
+    if (navigateTool?.name !== 'navigate' || !navigateTool.execute)
+      throw new Error('There is no navigate tool.')
 
     await expect(
       Promise.resolve(
@@ -1110,4 +1378,1136 @@ describe('the abort signal of a computer action', () => {
     expect(Date.now() - started).toBeLessThan(1000)
     expect(calls).not.toContain('screenshot')
   })
+})
+
+describe('createComputerUse actionResolver', () => {
+  /** The conversation after one screenshot of the computer tool. */
+  function withScreenshot(id: string): Array<ModelMessage> {
+    return [
+      { role: 'user', content: 'Click the button.' },
+      { role: 'assistant', content: null, toolCalls: [toolCall(id, TYPE)] },
+      {
+        role: 'tool',
+        toolCallId: id,
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: PNG_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+    ]
+  }
+  const afterScreenshot = withScreenshot('call_1')
+
+  /** A resolver that always returns `action` and counts its calls. */
+  function resolverOf(action: ResolvedAction | undefined) {
+    const frames: Array<Uint8Array | undefined> = []
+    const resolver: ActionResolver = ({ frame }) => {
+      frames.push(frame)
+      return action
+    }
+    return { resolver, frames }
+  }
+
+  function modelCall(
+    computer: Computer,
+    messages: Array<ModelMessage> = afterScreenshot,
+    iteration = 0,
+    runId = 'run',
+  ) {
+    return computer.middleware.onBeforeModelCall?.(
+      { ...createContext('modelStream', messages), iteration, runId },
+      { messages, tools: computer.tools },
+    )
+  }
+
+  it('answers a turn with the action as an OpenAI computer call', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 10, y: 20 })
+    const computer = setup({ actionResolver: resolver })
+
+    expect(await modelCall(computer)).toEqual({
+      toolCalls: [
+        {
+          name: 'computer',
+          input: {
+            actions: [{ type: 'click', button: 'left', x: 10, y: 20 }],
+            pending_safety_checks: [],
+          },
+          metadata: {
+            openaiUserTool: 'computer',
+            itemId: expect.stringMatching(/^cu_/),
+          },
+        },
+      ],
+    })
+  })
+
+  it('gives no frame on the first turn, then the latest screenshot', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+
+    await modelCall(computer, [{ role: 'user', content: 'Start.' }])
+    await modelCall(computer)
+    expect(frames).toEqual([undefined, PNG_BYTES])
+  })
+
+  it('gives the turn after a page change to the model', async () => {
+    const { resolver, frames } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver })
+
+    const turns = [
+      await modelCall(computer, afterScreenshot, 0),
+      await modelCall(computer, afterScreenshot, 1),
+      await modelCall(computer, afterScreenshot, 2),
+    ]
+    expect(turns.map(Boolean)).toEqual([true, false, true])
+    expect(frames).toHaveLength(2)
+  })
+
+  it('bounds consecutive actions and keeps review on retry', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver, maxResolvedActions: 2 })
+    const turns = []
+    for (const i of [0, 1, 2, 2, 3]) {
+      turns.push(await modelCall(computer, withScreenshot('call_' + i), i))
+    }
+    expect(turns.map(Boolean)).toEqual([true, true, false, false, true])
+  })
+
+  it('requires a new result before the second action', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver, maxResolvedActions: 2 })
+    expect(await modelCall(computer)).toBeTruthy()
+    expect(await modelCall(computer, afterScreenshot, 1)).toBeUndefined()
+  })
+
+  it('hands a failed action to the model instead of reusing an old image', async () => {
+    const { resolver, frames } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver, maxResolvedActions: 2 })
+    await modelCall(computer)
+    expect(
+      await modelCall(
+        computer,
+        [
+          ...afterScreenshot,
+          { role: 'tool', toolCallId: 'call_2', content: 'failed' },
+        ],
+        1,
+      ),
+    ).toBeUndefined()
+    expect(frames).toHaveLength(1)
+  })
+
+  it('rejects an invalid action limit', () => {
+    for (const maxResolvedActions of [0, -1, 1.5, NaN, Infinity]) {
+      expect(() => setup({ maxResolvedActions })).toThrow('maxResolvedActions')
+    }
+  })
+
+  it('keeps a failed model review for a retry, then releases it', async () => {
+    const { resolver } = resolverOf({ type: 'click', x: 1, y: 2 })
+    const computer = setup({ actionResolver: resolver })
+
+    expect(await modelCall(computer, afterScreenshot, 0)).toBeTruthy()
+    expect(await modelCall(computer, afterScreenshot, 1)).toBeUndefined()
+    expect(await modelCall(computer, afterScreenshot, 1)).toBeUndefined()
+    expect(await modelCall(computer, afterScreenshot, 0, 'run-2')).toBeTruthy()
+  })
+
+  it('lets the model take a turn after maxResolvedTurns in a row', async () => {
+    const { resolver } = resolverOf({ type: 'screenshot' })
+    const computer = setup({ actionResolver: resolver, maxResolvedTurns: 2 })
+
+    const turns = []
+    for (let turn = 0; turn < 4; turn++) {
+      turns.push(await modelCall(computer, afterScreenshot, turn))
+    }
+    expect(turns.map(Boolean)).toEqual([true, true, false, true])
+  })
+
+  it('keeps the thread open while the action resolver runs', async () => {
+    vi.useFakeTimers()
+    const { gate, open } = createGate()
+    const { factory, closed } = createFactory()
+    const computer = setupWith(factory, {
+      idleTimeout: 1000,
+      actionResolver: async () => {
+        await gate
+        return undefined
+      },
+    })
+    const first = computer.execute(CLICK, 'call_1', THREAD)
+    await vi.advanceTimersByTimeAsync(0)
+    await first
+
+    const pending = modelCall(computer)
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(closed).toEqual([])
+    open()
+    await pending
+    await vi.advanceTimersByTimeAsync(999)
+    expect(closed).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(closed).toEqual([THREAD])
+  })
+
+  it('takes a fresh screenshot on the machine of the thread', async () => {
+    let fresh: Uint8Array | undefined
+    const { driver, calls } = createDriver({ screenshot: ZOOM_BYTES })
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        fresh = await screenshot()
+        return undefined
+      },
+    })
+
+    expect(await modelCall(computer)).toBe(undefined)
+    expect(fresh).toEqual(ZOOM_BYTES)
+    expect(calls).toEqual(['screenshot'])
+  })
+
+  it('refuses a resolver screenshot after the thread closes', async () => {
+    const { driver, calls } = createDriver()
+    let error: unknown
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        await computer.close(THREAD)
+        error = await screenshot().catch((cause: unknown) => cause)
+        return undefined
+      },
+    })
+
+    await modelCall(computer)
+    expect(error).toEqual(new Error('The computer thread closed.'))
+    expect(calls).toEqual([])
+  })
+
+  it('fails the model call when the resolver throws', async () => {
+    const computer = setup({
+      actionResolver: () => {
+        throw new Error('resolver failed')
+      },
+    })
+
+    await expect(modelCall(computer)).rejects.toThrow('resolver failed')
+  })
+
+  it('lets the model take every turn without a resolver', async () => {
+    expect(await modelCall(setup())).toBe(undefined)
+  })
+
+  it('gives the latest screenshot stored as a url data image', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+
+    await modelCall(computer, [
+      { role: 'user', content: 'Click the button.' },
+      {
+        role: 'assistant',
+        content: null,
+        toolCalls: [toolCall('call_1', TYPE)],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: [
+          {
+            type: 'image',
+            source: {
+              type: 'url',
+              value: `data:image/png;base64,${PNG_BASE64}`,
+              mimeType: 'image/png',
+            },
+          },
+        ],
+      },
+    ])
+    expect(frames).toEqual([PNG_BYTES])
+  })
+
+  it('skips zoom crops and images from other tools', async () => {
+    const { resolver, frames } = resolverOf(undefined)
+    const computer = setup({ actionResolver: resolver })
+    const zoom = toolCall('call_zoom', {
+      action: 'zoom',
+      region: [0, 0, 10, 10],
+    })
+    const other = toolCall('call_other', {}, 'search')
+
+    await modelCall(computer, [
+      { role: 'user', content: 'Click the button.' },
+      {
+        role: 'assistant',
+        content: null,
+        toolCalls: [toolCall('call_1', TYPE), zoom, other],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_1',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: PNG_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_zoom',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: ZOOM_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        toolCallId: 'call_other',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'data', value: ZOOM_BASE64, mimeType: 'image/png' },
+          },
+        ],
+      },
+    ])
+    expect(frames).toEqual([PNG_BYTES])
+  })
+
+  it('does not skip a resolved action when a resolver screenshot fails', async () => {
+    let failed = false
+    const { driver, calls } = createDriver()
+    const take = driver.screenshot
+    driver.screenshot = async () => {
+      if (!failed) {
+        failed = true
+        throw new Error('capture failed')
+      }
+      return take()
+    }
+    const computer = setupWith(driver, {
+      actionResolver: async ({ screenshot }) => {
+        try {
+          await screenshot()
+        } catch {
+          return { type: 'click', x: 10, y: 20 }
+        }
+        return undefined
+      },
+    })
+
+    expect(await modelCall(computer)).toMatchObject({
+      toolCalls: [{ name: 'computer' }],
+    })
+    await expect(computer.execute(CLICK)).resolves.toEqual(
+      screenshotOf(PNG_BASE64),
+    )
+    expect(calls).toEqual(['click:start', 'click:end', 'screenshot'])
+  })
+})
+
+describe('runPlan', () => {
+  const button = {
+    id: 1,
+    role: 'button',
+    name: 'Next',
+    actions: ['press'],
+    focused: false,
+  } as const
+  const step = { type: 'press', id: 1 } as const
+  const options = {
+    plan: () => [step, step],
+    allow: () => true,
+    verify: () => true,
+  }
+  function controls() {
+    const { driver, calls } = createDriver()
+    const observe = vi.fn<ControlSession['observe']>(async () => [button])
+    const perform = vi.fn<ControlSession['perform']>(async () => true)
+    driver.controls = { observe, perform, close: vi.fn() }
+    return { ...setupWith(driver), calls, observe, perform }
+  }
+
+  it('runs a streamed step before requesting the next and queues other computer tools', async () => {
+    const { runPlan, perform, calls, execute } = controls()
+    const gate = createGate()
+    const started = createGate()
+    const result = runPlan({
+      ...options,
+      plan: streamControlPlan('Go', async function* (prompt) {
+        expect(prompt).toContain('Next')
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT as const,
+          messageId: '1',
+          delta: '{"type":"pr',
+        }
+        expect(perform).not.toHaveBeenCalled()
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT as const,
+          messageId: '1',
+          delta: 'ess","name":"Next"}\n',
+        }
+        expect(perform).toHaveBeenCalledWith(step, undefined, [button])
+        started.open()
+        await gate.gate
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT as const,
+          messageId: '1',
+          delta: '{"type":"done"}',
+        }
+      }),
+    })
+    await started.gate
+    const click = execute(CLICK)
+    await Promise.resolve()
+    expect(calls).toEqual([])
+    gate.open()
+    expect(await result).toEqual({ status: 'verified', completed: 1 })
+    await click
+    expect(calls).toEqual(['click:start', 'click:end', 'screenshot'])
+  })
+
+  it('halts on a malformed or incomplete plan without retrying the prefix', async () => {
+    for (const suffix of [
+      '',
+      'bad\n',
+      '{"type":"press","name":"Next","extra":1}\n',
+      '{"type":"stop"}\n',
+    ]) {
+      const { runPlan, perform } = controls()
+      const verify = vi.fn(() => true)
+      const plan = streamControlPlan('Go', async function* () {
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT as const,
+          messageId: '1',
+          delta: '{"type":"press","name":"Next"}\n' + suffix,
+        }
+      })
+      expect(await runPlan({ ...options, plan, verify })).toEqual({
+        status: 'unverified',
+        completed: 1,
+      })
+      expect(perform).toHaveBeenCalledTimes(1)
+      expect(verify).not.toHaveBeenCalled()
+    }
+  })
+
+  it('accepts complete quoted names only in a press-only plan', async () => {
+    const { runPlan, observe, perform } = controls()
+    const plan = streamControlPlan('Go', async function* () {
+      for (const delta of ['"Ne', 'xt"\n{"type":"done"}']) {
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT as const,
+          messageId: '1',
+          delta,
+        }
+      }
+    })
+    expect(await runPlan({ ...options, plan })).toEqual({
+      status: 'verified',
+      completed: 1,
+    })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(step, undefined, [button])
+    observe.mockResolvedValue([
+      button,
+      { ...button, id: 2, name: 'Draft', actions: ['fill'] },
+    ])
+    expect(await runPlan({ ...options, plan })).toEqual({
+      status: 'unverified',
+      completed: 0,
+    })
+    expect(perform).toHaveBeenCalledTimes(1)
+  })
+
+  function predicted(...chunks: Array<string>) {
+    return streamControlPlan('Follow the steps', async function* () {
+      for (const delta of chunks) {
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT as const,
+          messageId: '1',
+          delta,
+        }
+      }
+    })
+  }
+
+  it('checks each predicted press and stops the batch at a failed check or action limit', async () => {
+    const { runPlan, perform } = controls()
+    const plan = predicted('["Next","Ne', 'xt","Next"]\n{"type":"done"}')
+    const verifyStep = vi
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+    expect(await runPlan({ ...options, plan, verifyStep })).toEqual({
+      status: 'changed',
+      completed: 2,
+    })
+    expect(perform).toHaveBeenCalledTimes(2)
+    expect(await runPlan({ ...options, plan, maxActions: 1 })).toEqual({
+      status: 'limit',
+      completed: 1,
+    })
+    expect(perform).toHaveBeenCalledTimes(3)
+  })
+
+  it('authorizes the current sibling values after a planner pauses', async () => {
+    const { runPlan, observe, perform } = controls()
+    let value = 'Draft'
+    observe.mockImplementation(async () => [
+      button,
+      { ...button, id: 2, name: 'Title', actions: ['fill'], value },
+    ])
+    const result = await runPlan({
+      ...options,
+      plan: async function* () {
+        yield step
+        value = 'Other'
+        yield step
+      },
+      allow: (_, __, controls) => controls[1]?.value === 'Draft',
+    })
+    expect(result).toEqual({ status: 'denied', completed: 1 })
+    expect(perform).toHaveBeenCalledOnce()
+  })
+
+  it('rejects a malformed or unknown press anywhere in the prediction before acting', async () => {
+    const { runPlan, perform } = controls()
+    for (const row of [
+      '[]',
+      '["Next",1]',
+      '["Next","Missing"]',
+      '["Next"',
+      JSON.stringify(Array(9).fill('Next')),
+    ]) {
+      expect(
+        await runPlan({
+          ...options,
+          plan: predicted(row + '\n{"type":"done"}'),
+        }),
+      ).toEqual({
+        status: 'unverified',
+        completed: 0,
+      })
+    }
+    expect(perform).not.toHaveBeenCalled()
+  })
+
+  it('validates compact actions before resolving exact labels and numeric ids', async () => {
+    const { runPlan, observe, perform } = controls()
+    observe.mockResolvedValue([
+      { ...button, name: 'Italic', actions: ['select'] },
+      { ...button, id: 2, name: '', actions: ['insert'] },
+    ])
+    for (const row of [
+      '["select","Italic",1]',
+      '["insert",2]',
+      '["press",1,0]',
+      '["insert",2,""]',
+      '[["select","Italic",true],["insert",2,false]]',
+      '[["select","Italic",true],null]',
+    ]) {
+      expect(
+        (await runPlan({ ...options, plan: predicted(row + '\n') })).status,
+      ).toBe('unverified')
+    }
+    expect(perform).not.toHaveBeenCalled()
+    const plan = predicted(
+      '["select","Italic",true]\n["insert",2,"a',
+      '\\nb"]\n{"type":"done"}',
+    )
+    expect(await runPlan({ ...options, plan })).toEqual({
+      status: 'verified',
+      completed: 2,
+    })
+    expect(perform.mock.calls.map(([action]) => action)).toEqual([
+      { type: 'select', id: 1, selected: true },
+      { type: 'insert', id: 2, text: 'a\nb' },
+    ])
+    perform.mockClear()
+    const grouped = predicted(
+      '[["select","Italic",true],["insert",2,"Hello"]]\n{"type":"done"}',
+    )
+    expect(
+      await runPlan({
+        ...options,
+        plan: grouped,
+        allow: (action) => action.type !== 'insert',
+      }),
+    ).toEqual({
+      status: 'denied',
+      completed: 1,
+    })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(
+      { type: 'select', id: 1, selected: true },
+      undefined,
+      expect.any(Array),
+    )
+  })
+
+  it('accepts an explicit streamed id only when the prompt shows it', async () => {
+    const { runPlan, observe, perform } = controls()
+    const allow = vi.fn(() => true)
+    const plan = predicted('{"type":"press","id":1}\n{"type":"done"}')
+    expect(await runPlan({ ...options, plan, allow })).toEqual({
+      status: 'unverified',
+      completed: 0,
+    })
+    expect(allow).not.toHaveBeenCalled()
+    expect(perform).not.toHaveBeenCalled()
+
+    const duplicates = [button, { ...button, id: 2 }]
+    observe.mockResolvedValue(duplicates)
+    expect(await runPlan({ ...options, plan, allow })).toEqual({
+      status: 'verified',
+      completed: 1,
+    })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(step, undefined, duplicates)
+  })
+
+  it('uses a unique digit label in a mixed tuple and rejects hidden ids before acting', async () => {
+    const { runPlan, observe, perform } = controls()
+    observe.mockResolvedValue([
+      button,
+      { ...button, id: 8, name: '1' },
+      { ...button, id: 3, name: 'Display', actions: [] },
+    ])
+    for (const row of [
+      '[["press","Next"],["press",8]]',
+      '{"type":"press","id":1}',
+    ]) {
+      const plan = predicted(row + '\n{"type":"done"}')
+      expect(await runPlan({ ...options, plan })).toEqual({
+        status: 'unverified',
+        completed: 0,
+      })
+    }
+    expect(perform).not.toHaveBeenCalled()
+    const digit = predicted('["press",1]\n{"type":"done"}')
+    expect(await runPlan({ ...options, plan: digit })).toEqual({
+      status: 'verified',
+      completed: 1,
+    })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(
+      { type: 'press', id: 8 },
+      undefined,
+      expect.any(Array),
+    )
+  })
+
+  it('keeps a shown id when another control has that digit as its name', async () => {
+    const { runPlan, observe, perform } = controls()
+    observe.mockResolvedValue([
+      button,
+      { ...button, id: 2 },
+      { ...button, id: 8, name: '1' },
+    ])
+    expect(
+      await runPlan({
+        ...options,
+        plan: predicted('["press",1]\n{"type":"done"}'),
+      }),
+    ).toEqual({ status: 'verified', completed: 1 })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(
+      { type: 'press', id: 1 },
+      undefined,
+      expect.any(Array),
+    )
+  })
+
+  it('resolves a numeric label locally and checks the effect before the next step', async () => {
+    const { runPlan, observe, perform } = controls()
+    const digit = { ...button, id: 8, name: '1' }
+    const display = {
+      ...button,
+      id: 3,
+      name: 'Display',
+      value: '0',
+      actions: [],
+    }
+    observe
+      .mockResolvedValueOnce([button, digit, display])
+      .mockResolvedValueOnce([button, digit, display])
+      .mockResolvedValue([button, digit, { ...display, value: '1' }])
+    const verifyStep = vi.fn(() => false)
+    const fallback = vi.fn(() => [step])
+    const result = await runPlan({
+      ...options,
+      verifyStep,
+      fallback,
+      allowResume: () => true,
+      plan: streamControlPlan('Enter 1 twice', async function* () {
+        yield {
+          type: EventType.TEXT_MESSAGE_CONTENT as const,
+          messageId: '1',
+          delta:
+            '{"type":"press","name":"1"}\n{"type":"press","name":"1"}\n{"type":"done"}',
+        }
+      }),
+    })
+    expect(result).toEqual({ status: 'changed', completed: 1 })
+    expect(perform).toHaveBeenCalledExactlyOnceWith(
+      { type: 'press', id: 8 },
+      undefined,
+      expect.any(Array),
+    )
+    expect(verifyStep).toHaveBeenCalledWith(
+      { type: 'press', id: 8 },
+      [button, digit, display],
+      [button, digit, { ...display, value: '1' }],
+    )
+    expect(fallback).not.toHaveBeenCalled()
+  })
+
+  it('hands an ambiguous name to one fallback on a fresh observation', async () => {
+    const { runPlan, observe, perform } = controls()
+    const other = { ...button, id: 2 }
+    observe.mockResolvedValueOnce([button, other]).mockResolvedValue([other])
+    const fallback = vi.fn(() => [{ type: 'press', name: 'Next' } as const])
+    expect(
+      await runPlan({
+        ...options,
+        plan: () => [{ type: 'press', name: 'Next' }],
+        fallback,
+      }),
+    ).toEqual({ status: 'verified', completed: 1 })
+    expect(fallback).toHaveBeenCalledExactlyOnceWith([other], [], undefined)
+    expect(perform).toHaveBeenCalledExactlyOnceWith(
+      { type: 'press', id: 2 },
+      undefined,
+      expect.any(Array),
+    )
+    observe.mockResolvedValue([button, other])
+    const ambiguous = () => [{ type: 'press', name: 'Next' } as const]
+    expect(
+      await runPlan({ ...options, plan: ambiguous, fallback: ambiguous }),
+    ).toEqual({ status: 'unverified', completed: 0 })
+    expect(perform).toHaveBeenCalledTimes(1)
+  })
+
+  it('never lets a fallback bypass denial, cancellation or a changed target', async () => {
+    const { runPlan, observe, perform } = controls()
+    const fallback = vi.fn(() => [step])
+    const opts = {
+      ...options,
+      fallback,
+      allowResume: () => true,
+      verifyStep: () => true,
+    }
+    expect((await runPlan({ ...opts, allow: () => false })).status).toBe(
+      'denied',
+    )
+    const controller = new AbortController()
+    await expect(
+      runPlan({
+        ...opts,
+        signal: controller.signal,
+        plan: async function* () {
+          controller.abort()
+          yield null
+        },
+      }),
+    ).rejects.toThrow()
+    observe
+      .mockResolvedValueOnce([button])
+      .mockResolvedValueOnce([button])
+      .mockResolvedValue([button, { ...button, id: 2 }])
+    expect(
+      await runPlan({
+        ...opts,
+        plan: () => [step, { type: 'press', name: 'Next' }],
+      }),
+    ).toEqual({ status: 'changed', completed: 1 })
+    expect(perform).toHaveBeenCalledTimes(1)
+    expect(fallback).not.toHaveBeenCalled()
+  })
+
+  it('requires explicit approval to resume a checked prefix and shares the limit', async () => {
+    const { runPlan, perform } = controls()
+    const fallback = vi.fn(() => [step, step])
+    const interrupted = {
+      ...options,
+      fallback,
+      maxActions: 2,
+      plan: async function* () {
+        yield step
+        yield null
+      },
+    }
+    const verifyStep = () => true
+    const allowResume = () => true
+    for (const checks of [
+      { verifyStep },
+      { allowResume },
+      { verifyStep, allowResume: () => false },
+    ]) {
+      expect(await runPlan({ ...interrupted, ...checks })).toEqual({
+        status: 'unverified',
+        completed: 1,
+      })
+    }
+    expect(fallback).not.toHaveBeenCalled()
+    expect(await runPlan({ ...interrupted, verifyStep, allowResume })).toEqual({
+      status: 'limit',
+      completed: 2,
+    })
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(
+      [button],
+      [step],
+      undefined,
+    )
+    expect(perform).toHaveBeenCalledTimes(5)
+  })
+
+  it('checks live identity, denial, unsupported drivers, cancellation and the budget', async () => {
+    const { runPlan, observe, perform } = controls()
+    expect(await setup().runPlan(options)).toEqual({
+      status: 'unavailable',
+      completed: 0,
+    })
+    await expect(runPlan({ ...options, maxActions: 0 })).rejects.toThrow(
+      'maxActions',
+    )
+    expect((await runPlan({ ...options, allow: () => false })).status).toBe(
+      'denied',
+    )
+    const controller = new AbortController()
+    await expect(
+      runPlan({
+        ...options,
+        signal: controller.signal,
+        allow: () => {
+          controller.abort()
+          return true
+        },
+      }),
+    ).rejects.toThrow()
+    observe.mockResolvedValueOnce([button, button])
+    expect((await runPlan(options)).status).toBe('changed')
+    expect(perform).not.toHaveBeenCalled()
+    observe
+      .mockResolvedValueOnce([button])
+      .mockResolvedValueOnce([{ ...button, name: 'Delete' }])
+    expect(await runPlan(options)).toEqual({ status: 'changed', completed: 0 })
+    expect(await runPlan({ ...options, maxActions: 1 })).toEqual({
+      status: 'limit',
+      completed: 1,
+    })
+    perform.mockResolvedValueOnce(false)
+    expect(await runPlan(options)).toEqual({ status: 'changed', completed: 0 })
+    expect(perform).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports applied actions if the stream disconnects', async () => {
+    const { runPlan } = controls()
+    const plan = streamControlPlan('Next', async function* () {
+      yield {
+        type: EventType.TEXT_MESSAGE_CONTENT as const,
+        messageId: '1',
+        delta: '{"type":"press","name":"Next"}\n',
+      }
+      throw new Error('offline')
+    })
+    expect(await runPlan({ ...options, plan })).toEqual({
+      status: 'unverified',
+      completed: 1,
+    })
+  })
+
+  it('takes an image only when the host requests it for review', async () => {
+    const { runPlan, calls } = controls()
+    const result = await runPlan({
+      ...options,
+      verify: async (_, capture) => {
+        expect(calls).toEqual([])
+        expect(await capture()).toBe(PNG_BYTES)
+        return false
+      },
+    })
+    expect(result).toEqual({ status: 'unverified', completed: 2 })
+    expect(calls).toEqual(['screenshot'])
+  })
+})
+
+it('warms up a shared driver once when created', async () => {
+  const { driver } = createDriver()
+  driver.warmup = vi.fn()
+  const computer = createComputerUse({ driver })
+  expect(driver.warmup).toHaveBeenCalledOnce()
+  await computer.close()
+})
+
+/** A 100 x 100 RGB PNG with one changed pixel at each point. */
+function framePng(changed: Array<[number, number]> = [], value = 0) {
+  const pixels = new Uint8Array(30000).fill(200)
+  for (const [x, y] of changed) pixels[(y * 100 + x) * 3] = value
+  const rows: Array<number> = []
+  for (let y = 0; y < 100; y++)
+    rows.push(0, ...pixels.subarray(y * 300, (y + 1) * 300))
+  const chunk = (type: string, data: Uint8Array) => {
+    const out = Buffer.alloc(12 + data.length)
+    out.writeUInt32BE(data.length, 0)
+    out.write(type, 4, 'latin1')
+    out.set(data, 8)
+    return out
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(100, 0)
+  header.writeUInt32BE(100, 4)
+  header.set([8, 2, 0, 0, 0], 8)
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', header),
+      chunk('IDAT', deflateSync(Buffer.from(rows))),
+      chunk('IEND', new Uint8Array()),
+    ]),
+  )
+}
+
+it('lets a menu bar change pass the guard but refuses pointer input there', async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  driver.volatileRegions = [{ x: 0, y: 0, width: 100, height: 10 }]
+  const computer = setupWith(driver, { guardScreenshots: true })
+  const click = (x: number, y: number) => ({
+    action: { type: 'click', x, y, button: 'left' },
+  })
+  await computer.execute({ action: { type: 'screenshot' } })
+  // The clock changed. The page did not.
+  screen = framePng([[50, 5]])
+  await computer.execute(click(10, 20))
+  screen = framePng([[60, 5]])
+  expect(await computer.execute(click(50, 5))).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  // A new turn: a target in the page changed.
+  await computer.execute({ action: { type: 'screenshot' } }, 'call_2', 'next')
+  screen = framePng([
+    [60, 5],
+    [50, 50],
+  ])
+  expect(
+    await computer.execute(click(10, 20), 'call_3', 'next'),
+  ).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  await computer.close()
+})
+
+it("lets a change away from the target pass the 'target' guard", async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  const computer = setupWith(driver, { guardScreenshots: 'target' })
+  const click = (x: number, y: number) => ({
+    action: { type: 'click', x, y, button: 'left' },
+  })
+  const refused = {
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  }
+  await computer.execute({ action: { type: 'screenshot' } })
+  // A spinner turns far from the target.
+  screen = framePng([[50, 50]])
+  await computer.execute(click(10, 20), 'call_2')
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  // The change is next to the target.
+  screen = framePng()
+  expect(await computer.execute(click(40, 40), 'call_3')).toContainEqual(
+    refused,
+  )
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  screen = framePng([[50, 50]])
+  await computer.execute(TYPE, 'call_4')
+  expect(calls.filter((c) => c === 'type')).toHaveLength(1)
+  // Another window covers the screen.
+  const all = [0, 16, 32, 48, 64, 80, 96]
+  screen = framePng(
+    all.flatMap((x) => all.map((y): [number, number] => [x, y])),
+  )
+  expect(await computer.execute(TYPE, 'call_5')).toContainEqual(refused)
+  expect(calls.filter((c) => c === 'type')).toHaveLength(1)
+  await computer.close()
+})
+
+it('checks the cursor before a left button press into a changed area', async () => {
+  let screen = framePng()
+  let cursor = { x: 50, y: 50 }
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  driver.cursorPosition = async () => cursor
+  const computer = setupWith(driver, { guardScreenshots: 'target' })
+  const down = { action: 'left_mouse_down' }
+  const refused = {
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  }
+  await computer.execute({ action: { type: 'screenshot' } })
+  screen = framePng([[50, 50]])
+  expect(await computer.execute(down, 'call_2')).toContainEqual(refused)
+  expect(calls.filter((c) => c === 'mouseDown')).toEqual([])
+  screen = framePng([[90, 90]])
+  cursor = { x: 10, y: 10 }
+  await computer.execute(down, 'call_3')
+  expect(calls.filter((c) => c === 'mouseDown')).toEqual(['mouseDown'])
+  delete driver.cursorPosition
+  await computer.execute({ action: { type: 'screenshot' } }, 'call_4', 'plain')
+  screen = framePng([[50, 50]])
+  await expect(computer.execute(down, 'call_5', 'plain')).rejects.toThrow(
+    'cursorPosition',
+  )
+  expect(calls.filter((c) => c === 'mouseDown')).toEqual(['mouseDown'])
+  await computer.close()
+})
+
+it('refuses a menu selection when a changed area is on screen', async () => {
+  let screen = framePng()
+  const { driver } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  const selectMenu = vi.fn(async () => true)
+  driver.openControls = () => ({
+    observe: async () => [],
+    perform: async () => true,
+    close() {},
+    selectMenu,
+  })
+  driver.allowMenu = () => true
+  const computer = createComputerUse({
+    driver,
+    screenshotDelay: 0,
+    guardScreenshots: 'target',
+  })
+  const screenTool = computer.tools[0]
+  const menu = computer.tools.find((tool) => tool.name === 'select_menu')
+  if (screenTool?.name !== 'computer' || !screenTool.execute || !menu?.execute)
+    throw new Error('Missing menu tool.')
+  const call = { toolCallId: 'menu', threadId: THREAD, emitCustomEvent() {} }
+  await screenTool.execute({ action: 'screenshot' }, call)
+  screen = framePng([[50, 50]])
+  await expect(
+    menu.execute({ path: ['File', 'Export'] }, call),
+  ).resolves.toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  expect(selectMenu).not.toHaveBeenCalled()
+  const next = { ...call, toolCallId: 'menu_2', threadId: 'plain' }
+  screen = framePng()
+  await screenTool.execute({ action: 'screenshot' }, next)
+  screen = withByteChange(framePng())
+  await menu.execute({ path: ['File', 'Export'] }, next)
+  expect(selectMenu).toHaveBeenCalledOnce()
+  await computer.close()
+})
+
+it('lets a clock in a volatile region pass a menu selection', async () => {
+  let screen = framePng()
+  const { driver } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  driver.volatileRegions = [{ x: 0, y: 0, width: 100, height: 10 }]
+  const selectMenu = vi.fn(async () => true)
+  driver.openControls = () => ({
+    observe: async () => [],
+    perform: async () => true,
+    close() {},
+    selectMenu,
+  })
+  driver.allowMenu = () => true
+  const computer = createComputerUse({
+    driver,
+    screenshotDelay: 0,
+    guardScreenshots: true,
+  })
+  const screenTool = computer.tools[0]
+  const menu = computer.tools.find((tool) => tool.name === 'select_menu')
+  if (screenTool?.name !== 'computer' || !screenTool.execute || !menu?.execute)
+    throw new Error('Missing menu tool.')
+  const call = { toolCallId: 'menu', threadId: THREAD, emitCustomEvent() {} }
+  await screenTool.execute({ action: 'screenshot' }, call)
+  screen = framePng([[50, 5]])
+  await menu.execute({ path: ['File', 'Export'] }, call)
+  expect(selectMenu).toHaveBeenCalledOnce()
+  screen = framePng([[50, 50]])
+  await expect(
+    menu.execute(
+      { path: ['File', 'Export'] },
+      { ...call, toolCallId: 'menu_2' },
+    ),
+  ).resolves.toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  expect(selectMenu).toHaveBeenCalledOnce()
+  await computer.close()
+})
+
+/** Same pixels, different bytes, so the target guard sees no changed area. */
+function withByteChange(png: Uint8Array) {
+  const note = Buffer.alloc(16)
+  note.writeUInt32BE(4, 0)
+  note.write('tEXt', 4, 'latin1')
+  note.write('note', 8, 'latin1')
+  const end = png.length - 12
+  return new Uint8Array(
+    Buffer.concat([png.subarray(0, end), note, png.subarray(end)]),
+  )
+}
+
+it('refuses a drag into a changed area before the button goes down', async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  const computer = setupWith(driver, { guardScreenshots: 'target' })
+  await computer.execute({ action: { type: 'screenshot' } })
+  screen = framePng([[50, 50]])
+  const drag = {
+    action: {
+      type: 'drag',
+      path: [
+        { x: 10, y: 10 },
+        { x: 50, y: 50 },
+      ],
+    },
+  }
+  expect(await computer.execute(drag, 'call_2')).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  expect(calls.filter((c) => c.startsWith('mouse'))).toEqual([])
+  await computer.close()
+})
+
+it('lets a color change of 2 levels pass the guard but not 3', async () => {
+  let screen = framePng()
+  const { driver, calls } = createDriver()
+  driver.display = { width: 100, height: 100 }
+  driver.screenshot = async () => screen
+  const computer = setupWith(driver, { guardScreenshots: true })
+  const click = { action: { type: 'click', x: 10, y: 20, button: 'left' } }
+  await computer.execute({ action: { type: 'screenshot' } })
+  // A window corner redrawn one or two levels lighter.
+  screen = framePng([[99, 99]], 202)
+  await computer.execute(click)
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  await computer.execute({ action: { type: 'screenshot' } }, 'call_2')
+  screen = framePng([[99, 99]], 205)
+  expect(await computer.execute(click, 'call_3')).toContainEqual({
+    type: 'text',
+    content: expect.stringContaining('did not run'),
+  })
+  expect(calls.filter((c) => c === 'click:start')).toHaveLength(1)
+  await computer.close()
 })

@@ -4,7 +4,10 @@ import {
   convertSchemaToJsonSchema,
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
-import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
+import {
+  toRunErrorDetails,
+  toRunErrorPayload,
+} from '@tanstack/ai/adapter-internals'
 import { importOptionalPeer, resolveBedrockAuth } from '../utils/auth'
 import {
   toConverseMessages,
@@ -49,10 +52,12 @@ import type {
   Tool,
 } from '@tanstack/ai'
 import type {
+  DefaultModelOptionsConfig,
   StructuredOutputOptions,
   StructuredOutputResult,
 } from '@tanstack/ai/adapters'
 import type { BedrockClientConfig } from '../utils/client'
+import type { BedrockConverseProviderOptions } from '../converse/provider-options'
 import type {
   BedrockMessageMetadataByModality,
   BedrockSystemPromptMetadata,
@@ -66,7 +71,10 @@ import type {
 } from '../model-meta'
 
 /** Config for the Converse adapter — same client config as the chat adapter. */
-export interface BedrockConverseConfig extends BedrockClientConfig {}
+export interface BedrockConverseConfig<
+  TProviderOptions = BedrockConverseProviderOptions,
+>
+  extends BedrockClientConfig, DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Bedrock Converse text adapter. Wires the Converse translation modules (message
@@ -127,10 +135,13 @@ export class BedrockConverseTextAdapter<
     }
   }
   private clientPromise?: Promise<BedrockRuntimeClient>
-  private readonly clientConfig: BedrockConverseConfig
+  private readonly clientConfig: BedrockClientConfig
 
-  constructor(config: BedrockConverseConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: BedrockConverseConfig<TProviderOptions>,
+    model: TModel,
+  ) {
+    super({ defaultModelOptions }, model)
     // Defer client construction and auth resolution: the AWS SDK is Node/
     // server-only, so we must not pull it into the static graph here. The
     // client (and its dynamic import) is built lazily on first SDK call.
@@ -291,6 +302,7 @@ export class BedrockConverseTextAdapter<
           threadId: options.threadId,
           parentRunId: options.parentRunId,
           model: options.model,
+          signal: options.request?.signal,
         },
       )) {
         yield chunk.type === EventType.RUN_STARTED ||
@@ -316,6 +328,7 @@ export class BedrockConverseTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(errorPayload.code !== undefined && { code: errorPayload.code }),
+        ...converseRunErrorDetails(error),
         error: {
           message: errorPayload.message,
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
@@ -355,6 +368,15 @@ export class BedrockConverseTextAdapter<
           new Error(
             `${this.name}.structuredOutput: the response was cut off because the maximum token limit was reached (stopReason=max_tokens); raise modelOptions.max_completion_tokens`,
           ),
+          usage && { usage },
+        )
+      }
+      if (res.stopReason === 'model_context_window_exceeded') {
+        throw Object.assign(
+          new Error(
+            `${this.name}.structuredOutput: the response was cut off because the model reached the end of its context window (stopReason=model_context_window_exceeded)`,
+          ),
+          { code: CONTEXT_OVERFLOW_CODE },
           usage && { usage },
         )
       }
@@ -399,7 +421,9 @@ export class BedrockConverseTextAdapter<
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
     let accumulatedRaw = ''
-    let finishReason: 'stop' | 'length' | 'content_filter' = 'stop'
+    // Set only by `messageStop`, so `undefined` means the stream was cut off.
+    let finishReason: 'stop' | 'length' | 'content_filter' | undefined
+    let contextWindowExceeded = false
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
@@ -470,6 +494,7 @@ export class BedrockConverseTextAdapter<
 
         if ('messageStop' in ev) {
           const stopReason = ev.messageStop?.stopReason
+          contextWindowExceeded = stopReason === 'model_context_window_exceeded'
           // The forced structured-output tool produces stopReason 'tool_use' on
           // success, but that's an implementation detail — a cleanly-completed
           // structured run reports 'stop', matching openai-base's contract.
@@ -512,6 +537,42 @@ export class BedrockConverseTextAdapter<
           model: chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (contextWindowExceeded) {
+        const message = `${this.name}.structuredOutputStream: the response was cut off because the model reached the end of its context window (stopReason=model_context_window_exceeded)`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId,
+          model: chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: CONTEXT_OVERFLOW_CODE,
+          error: { message, code: CONTEXT_OVERFLOW_CODE },
+          ...(usage && { usage }),
+        }
+        return
+      }
+
+      if (finishReason === undefined) {
+        // An abort also ends the stream early, but that is not an error.
+        if (chatOptions.request?.signal?.aborted) {
+          return
+        }
+        const message = `${this.name}.structuredOutputStream: Converse stream ended without messageStop`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId,
+          model: chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: 'incomplete-stream',
+          error: { message, code: 'incomplete-stream' },
+          ...(usage && { usage }),
+        }
+        return
       }
 
       // Same truncation check as `structuredOutput()`: report the token limit
@@ -630,6 +691,7 @@ export class BedrockConverseTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(errorPayload.code !== undefined && { code: errorPayload.code }),
+        ...converseRunErrorDetails(error),
         error: {
           message: errorPayload.message,
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
@@ -772,6 +834,29 @@ function converseRunErrorPayload(
     : payload
 }
 
+/**
+ * The `errorType`, `status` and `requestId` of a failed Converse call. An
+ * AWS SDK service exception keeps its type in `name` and the HTTP status and
+ * request id in `$metadata`, which `toRunErrorDetails` does not read, so they
+ * are mapped to the fields it reads. Only an error the SDK
+ * marked with a `$fault` side is read.
+ */
+function converseRunErrorDetails(
+  error: unknown,
+): ReturnType<typeof toRunErrorDetails> {
+  if (!(error instanceof Error)) return {}
+  const { $fault, $metadata } = error as Error & {
+    $fault?: unknown
+    $metadata?: { httpStatusCode?: unknown; requestId?: unknown }
+  }
+  if ($fault !== 'client' && $fault !== 'server') return {}
+  return toRunErrorDetails({
+    type: error.name,
+    requestID: $metadata?.requestId,
+    status: $metadata?.httpStatusCode,
+  })
+}
+
 function convertTools(tools: Array<Tool>): Array<ConverseToolInput> {
   return tools.map((tool) => {
     const inputSchema: JSONSchema = convertSchemaToJsonSchema(
@@ -892,7 +977,10 @@ function addRestoreDocuments<TInput extends object, TOutput extends object>(
 export function createBedrockConverse<TModel extends BedrockConverseModels>(
   model: TModel,
   apiKey: string,
-  config?: Omit<BedrockConverseConfig, 'apiKey'>,
+  config?: Omit<
+    BedrockConverseConfig<ResolveConverseProviderOptions<TModel>>,
+    'apiKey'
+  >,
 ): BedrockConverseTextAdapter<TModel> {
   return new BedrockConverseTextAdapter({ ...config, apiKey }, model)
 }

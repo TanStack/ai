@@ -19,7 +19,18 @@ import {
   unboundInterrupt,
   unknownToolMessage,
 } from '../../../ai-client/tests/ui-fixtures'
-import type { ToolCallState } from '@tanstack/ai-client'
+import type { ToolCallState, UIMessage } from '@tanstack/ai-client'
+
+function activityMessage(
+  activityType: string,
+  content: Record<string, unknown>,
+): UIMessage {
+  return {
+    id: `activity-${activityType}`,
+    role: 'activity',
+    parts: [{ type: 'activity', activityType, content }],
+  }
+}
 
 function host(
   init?: Parameters<typeof createChatResult>[0],
@@ -69,6 +80,7 @@ function makeUI(patch?: {
   queue?: Config['components']['queue']
   partsComponents?: Config['partsComponents']
   subagentsComponents?: Config['subagentsComponents']
+  activitiesComponents?: Config['activitiesComponents']
   toolsComponents?: Config['toolsComponents']
   interruptsComponents?: {
     tools?: Config['interruptsComponents']['tools']
@@ -104,6 +116,9 @@ function makeUI(patch?: {
     },
     ...(patch?.subagentsComponents
       ? { subagentsComponents: patch.subagentsComponents }
+      : {}),
+    ...(patch?.activitiesComponents
+      ? { activitiesComponents: patch.activitiesComponents }
       : {}),
   })
 }
@@ -319,29 +334,116 @@ describe('createChatUI', () => {
     expect(markup).toContain('writer:running')
   })
 
-  it('throws when a subagent name has no component', () => {
-    const handle = {
-      id: 'sub-1',
-      name: 'researcher',
+  it('warns once and skips a subagent card with no component', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const card = (id: string, name: string) => ({
+      id,
+      name,
+      status: 'finished' as const,
+      messages: [],
+    })
+    const UI = makeUI({
+      partsComponents: { text: ({ part }) => <p>{part.content}</p> },
+      subagentsComponents: {
+        writer: ({ subagent }: SubagentProps<typeof chatOptions>) => (
+          <section>{subagent.name}</section>
+        ),
+      },
+    })
+    const chat = host({
+      messages: [
+        {
+          id: 'parent-1',
+          role: 'assistant',
+          parts: [
+            { type: 'subagent', subagent: card('sub-1', 'researcher') },
+            { type: 'subagent', subagent: card('sub-2', 'writer') },
+            { type: 'text', content: 'Saved reply' },
+          ],
+        },
+      ],
+    })
+    renderToStaticMarkup(<UI.Chat chat={chat} />)
+    const markup = renderToStaticMarkup(<UI.Chat chat={chat} />)
+    expect(markup).toBe(
+      '<article><section>writer</section><p>Saved reply</p></article>',
+    )
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      '[tanstack-ai-ui] Missing subagentsComponents.researcher component',
+    )
+    warn.mockRestore()
+  })
+
+  it('warns once and skips a listed subagent with no component', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const handle = (id: string, name: string) => ({
+      id,
+      name,
       status: 'running' as const,
       messages: [],
-    }
-    const UI = makeUI()
-    expect(() =>
-      renderToStaticMarkup(
-        <UI.Chat
-          chat={host({
-            messages: [
-              {
-                id: 'parent-1',
-                role: 'assistant',
-                parts: [{ type: 'subagent', subagent: handle }],
-              },
-            ],
-          })}
-        />,
-      ),
-    ).toThrow('Missing subagentsComponents.researcher')
+    })
+    const UI = makeUI({
+      layout: ({ Subagents }) => <Subagents />,
+      subagentsComponents: {
+        writer: ({ subagent }: SubagentProps<typeof chatOptions>) => (
+          <p>{subagent.name}</p>
+        ),
+      },
+    })
+    const chat = host({
+      subagents: [handle('sub-1', 'researcher'), handle('sub-2', 'writer')],
+    })
+    renderToStaticMarkup(<UI.Chat chat={chat} />)
+    const markup = renderToStaticMarkup(<UI.Chat chat={chat} />)
+    expect(markup).toBe('<p>writer</p>')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      '[tanstack-ai-ui] Missing subagentsComponents.researcher component',
+    )
+    warn.mockRestore()
+  })
+
+  it('renders the activitiesComponents entry for the activity type', () => {
+    const UI = makeUI({
+      partsComponents: { activity: () => <i>generic</i> },
+      activitiesComponents: {
+        'sandbox.status': ({ part }) => <b>{part.content.status}</b>,
+      },
+    })
+    const markup = renderToStaticMarkup(
+      <UI.Chat
+        chat={host({
+          messages: [
+            activityMessage('sandbox.status', {
+              status: 'starting',
+              provider: 'e2b',
+            }),
+          ],
+        })}
+      />,
+    )
+    expect(markup).toContain('<b>starting</b>')
+  })
+
+  it('renders an activity type with no entry with partsComponents.activity', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const UI = makeUI({
+      partsComponents: {
+        activity: ({ part }) => <i>{part.activityType}</i>,
+      },
+      activitiesComponents: { 'sandbox.status': () => <b>status</b> },
+    })
+    const markup = renderToStaticMarkup(
+      <UI.Chat
+        chat={host({
+          messages: [activityMessage('deploy.progress', { step: 1 })],
+        })}
+      />,
+    )
+    expect(markup).toContain('<i>deploy.progress</i>')
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 
   it('keeps unmatched tool results and suppresses matched ones', () => {

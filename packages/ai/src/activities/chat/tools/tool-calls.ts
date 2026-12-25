@@ -3,14 +3,19 @@ import { normalizeToolResult } from '../../../utilities/tool-result'
 import { tanstackMetadata } from '../../../utilities/merge-metadata'
 import { isProviderExecutedToolCall } from '../../../utilities/provider-executed'
 import { mergeStreams } from '../../../utilities/merge-streams'
+import { RUN_DETACHED_SCOPE } from '../middleware/execution-scope'
 import { validateToolInput } from './input-validation'
+import {
+  createResultMetadataCollector,
+  finalizeResultMetadata,
+  middlewareResultMetadata,
+} from './result-metadata'
 import type { AdapterYieldChunk } from '../../../utilities/adapter-yield-chunk'
 import {
   StandardSchemaValidationError,
   isStandardSchema,
-  parseWithStandardSchema,
-  validateWithStandardSchema,
 } from './schema-converter'
+import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { ToolApprovalResolution } from '../../../interrupts'
 import type {
   AnyTool,
@@ -45,6 +50,30 @@ import type {
   MergeContext,
   UnionToIntersection,
 } from '../runtime-context-types'
+
+/**
+ * The result metadata of a failed tool call. Metadata that fails the check
+ * is dropped, so the result keeps the tool error and not the check error.
+ */
+async function errorResultMetadata(
+  tool: AnyTool,
+  value: Record<string, unknown> | undefined,
+) {
+  try {
+    return await finalizeResultMetadata(tool, value)
+  } catch {
+    return undefined
+  }
+}
+
+/** Check a tool result against its schema. An async validator is awaited. */
+async function parseOutputAsync(schema: StandardSchemaV1, output: unknown) {
+  const validation = await schema['~standard'].validate(output)
+  if (validation.issues) {
+    throw new StandardSchemaValidationError(validation.issues)
+  }
+  return validation.value
+}
 
 /** Marks the synthetic tool that runs a subagent. */
 export const SUBAGENT_TOOL = Symbol.for('tanstack.ai.subagentTool')
@@ -209,6 +238,15 @@ export interface ToolExecutionMiddlewareHooks {
     tool: Tool | undefined,
     args: unknown,
   ) => Promise<GuardToolCallDecision>
+  /** Binds active execution scope around `tool.execute(...)` without intercepting results. */
+  bindToolScope?: <T>(
+    toolCall: ToolCall,
+    tool: Tool | undefined,
+    args: unknown,
+    fn: () => T,
+  ) => T
+  /** Isolates background/detached subagent launches when an instrumented run opts in. */
+  runDetachedScope?: <T>(fn: () => T) => T
   onAfterToolCall?: (info: AfterToolCallInfo) => Promise<AfterToolCallDecision>
 }
 
@@ -293,6 +331,8 @@ export class ToolCallManager<
     : TToolsOrContext,
 > {
   private readonly toolCallsMap = new Map<number, ToolCall>()
+  private readonly toolCallsById = new Map<string, ToolCall>()
+  private readonly endedToolCallIds = new Set<string>()
   private readonly tools: TToolsOrContext extends ReadonlyArray<AnyTool>
     ? TToolsOrContext
     : ReadonlyArray<AnyTool>
@@ -315,12 +355,10 @@ export class ToolCallManager<
     // overwrites the slot (wiping any TOOL_CALL_ARGS already accumulated),
     // and a repeat with a missing/different index inserts a duplicate row
     // that getToolCalls() returns twice, running the tool twice.
-    for (const toolCall of this.toolCallsMap.values()) {
-      if (toolCall.id === event.toolCallId) return
-    }
+    if (this.toolCallsById.has(event.toolCallId)) return
     const index = (event as AdapterYieldChunk).index ?? this.toolCallsMap.size
     const name = event.toolCallName
-    this.toolCallsMap.set(index, {
+    const toolCall: ToolCall = {
       id: event.toolCallId,
       type: 'function',
       function: {
@@ -328,23 +366,24 @@ export class ToolCallManager<
         arguments: '',
       },
       ...(event.metadata !== undefined && { metadata: event.metadata }),
-    })
+    }
+    this.toolCallsMap.set(index, toolCall)
+    this.toolCallsById.set(event.toolCallId, toolCall)
   }
 
   /**
    * Add a TOOL_CALL_ARGS event to accumulate arguments (AG-UI)
    */
   addToolCallArgsEvent(event: ToolCallArgsEvent): void {
+    if (this.endedToolCallIds.has(event.toolCallId)) return
+
+    const toolCall = this.toolCallsById.get(event.toolCallId)
+    if (!toolCall) return
     const extra = event as AdapterYieldChunk
-    for (const [, toolCall] of this.toolCallsMap.entries()) {
-      if (toolCall.id === event.toolCallId) {
-        if (typeof extra.args === 'string' && extra.args !== '') {
-          toolCall.function.arguments = extra.args
-        } else {
-          toolCall.function.arguments += event.delta
-        }
-        break
-      }
+    if (typeof extra.args === 'string' && extra.args !== '') {
+      toolCall.function.arguments = extra.args
+    } else {
+      toolCall.function.arguments += event.delta
     }
   }
 
@@ -355,20 +394,25 @@ export class ToolCallManager<
   completeToolCall(
     event: ToolCallEndEvent,
   ): { args: string; input: unknown } | undefined {
-    for (const toolCall of this.toolCallsMap.values()) {
-      if (toolCall.id !== event.toolCallId) continue
-      const final = finishToolCallArguments(toolCall.function.arguments, event)
-      toolCall.function.arguments = final.args
-      return final
-    }
-    return undefined
+    const toolCall = this.toolCallsById.get(event.toolCallId)
+    if (!toolCall) return undefined
+    const final = finishToolCallArguments(toolCall.function.arguments, event)
+    toolCall.function.arguments = final.args
+    this.endedToolCallIds.add(toolCall.id)
+    return final
   }
 
   /**
    * Check if there are any complete tool calls to execute
    */
   hasToolCalls(): boolean {
-    return this.getToolCalls().length > 0
+    if (this.toolCallsMap.size === 0) return false
+    for (const tc of this.toolCallsMap.values()) {
+      if (tc.id && tc.function.name && tc.function.name.trim().length > 0) {
+        return true
+      }
+    }
+    return false
   }
 
   /**
@@ -391,7 +435,6 @@ export class ToolCallManager<
   ): AsyncGenerator<AdapterYieldChunk, Array<ModelMessage>, void> {
     const toolCallsArray = this.getToolCalls()
     const toolResults: Array<ModelMessage> = []
-    const hasRuntimeContext = contextArgs.length > 0
     const userContext = contextArgs[0]
 
     for (const toolCall of toolCallsArray) {
@@ -403,6 +446,12 @@ export class ToolCallManager<
       // Stays `undefined` when the tool has no `execute` (client-only
       // tools) or when execution throws.
       let toolOutput: unknown
+      // App-only metadata for the tool message. The model never sees it.
+      let toolResultMetadata: Record<string, unknown> | undefined
+      const resultMetadata = createResultMetadataCollector()
+      // Set when the success path checked the metadata, so a failed check
+      // does not run again in the catch.
+      let metadataChecked = false
       if (tool?.execute) {
         try {
           // Parse arguments (normalize null/non-object to {} for empty tool_use blocks)
@@ -425,10 +474,9 @@ export class ToolCallManager<
             threadId: finishEvent.threadId,
             context: userContext,
             emitCustomEvent: () => {},
+            setResultMetadata: resultMetadata.set,
           } as ToolExecutionContext<TContext>
-          let result = hasRuntimeContext
-            ? await tool.execute(args, executionContext)
-            : await tool.execute(args)
+          let result = await tool.execute(args, executionContext)
 
           // Validate output against outputSchema if provided (for Standard
           // Schema compliant schemas). Unlike the previous implementation we
@@ -437,7 +485,7 @@ export class ToolCallManager<
           // silently passing — the schema itself decides whether they're valid.
           if (tool.outputSchema && isStandardSchema(tool.outputSchema)) {
             try {
-              result = parseWithStandardSchema(tool.outputSchema, result)
+              result = await parseOutputAsync(tool.outputSchema, result)
             } catch (validationError: unknown) {
               const message =
                 validationError instanceof Error
@@ -449,6 +497,11 @@ export class ToolCallManager<
             }
           }
 
+          metadataChecked = true
+          toolResultMetadata = await finalizeResultMetadata(
+            tool,
+            resultMetadata.get(),
+          )
           toolOutput = result
           toolResultContent = normalizeToolResult(result)
         } catch (error: unknown) {
@@ -457,6 +510,12 @@ export class ToolCallManager<
             error instanceof Error ? error.message : 'Unknown error'
           toolResultContent = `Error executing tool: ${message}`
           toolResultState = 'output-error'
+          if (!metadataChecked) {
+            toolResultMetadata = await errorResultMetadata(
+              tool,
+              resultMetadata.get(),
+            )
+          }
         }
       } else {
         // Tool doesn't have execute function, add placeholder
@@ -484,6 +543,9 @@ export class ToolCallManager<
         role: 'tool',
         content: toolResultContent,
         toolCallId: toolCall.id,
+        ...(toolResultMetadata !== undefined
+          ? { metadata: toolResultMetadata }
+          : {}),
       })
     }
 
@@ -495,6 +557,8 @@ export class ToolCallManager<
    */
   clear(): void {
     this.toolCallsMap.clear()
+    this.toolCallsById.clear()
+    this.endedToolCallIds.clear()
   }
 }
 
@@ -518,6 +582,11 @@ export interface ToolResult {
    * re-parsing `result`. Undefined on error paths and when execution is skipped.
    */
   output?: unknown
+  /**
+   * App-only metadata that the tool set with `setResultMetadata`, after the
+   * check. The model never sees it. Undefined when there is none.
+   */
+  metadata?: Record<string, unknown>
 }
 
 export interface ApprovalRequest {
@@ -625,6 +694,59 @@ export interface ExecuteToolCallsResult {
   subagentInterrupts: Array<Interrupt>
 }
 
+class PendingEventQueue {
+  private items: Array<CustomEvent | StreamChunk> = []
+  private head = 0
+  private waiter: (() => void) | null = null
+
+  push(...events: Array<CustomEvent | StreamChunk>): number {
+    for (const event of events) {
+      this.items.push(event)
+    }
+    const wake = this.waiter
+    if (wake) {
+      this.waiter = null
+      wake()
+    }
+    return this.items.length - this.head
+  }
+
+  shift(): CustomEvent | StreamChunk | undefined {
+    if (this.head >= this.items.length) {
+      if (this.items.length > 0) {
+        this.items = []
+        this.head = 0
+      }
+      return undefined
+    }
+    const item = this.items[this.head++]
+    if (this.head >= this.items.length) {
+      this.items = []
+      this.head = 0
+    }
+    return item
+  }
+
+  waitForEventOr(done: { current: boolean }): Promise<void> {
+    if (done.current || this.head < this.items.length) {
+      return Promise.resolve()
+    }
+    return new Promise<void>((resolve) => {
+      this.waiter = resolve
+    })
+  }
+
+  wake(): void {
+    const w = this.waiter
+    if (w) {
+      this.waiter = null
+      w()
+    }
+  }
+}
+
+type PendingEventSink = Array<CustomEvent | StreamChunk> | PendingEventQueue
+
 /**
  * Helper that runs a tool execution promise while polling for pending custom events.
  * Yields any custom events that are emitted during execution, then returns the
@@ -632,20 +754,42 @@ export interface ExecuteToolCallsResult {
  */
 async function* executeWithEventPolling<T>(
   executionPromise: Promise<T>,
-  pendingEvents: Array<CustomEvent | StreamChunk>,
+  pendingEvents: PendingEventSink,
 ): AsyncGenerator<CustomEvent | StreamChunk, T, void> {
-  // Use an object to track mutable state across the async boundary
+  if (pendingEvents instanceof PendingEventQueue) {
+    const done = { current: false }
+    const settle = () => {
+      done.current = true
+      pendingEvents.wake()
+    }
+    void executionPromise.then(settle, settle)
+
+    while (!done.current) {
+      let event: CustomEvent | StreamChunk | undefined
+      while ((event = pendingEvents.shift()) !== undefined) {
+        yield event
+      }
+      if (done.current) break
+      await pendingEvents.waitForEventOr(done)
+    }
+
+    let event: CustomEvent | StreamChunk | undefined
+    while ((event = pendingEvents.shift()) !== undefined) {
+      yield event
+    }
+
+    return await executionPromise
+  }
+
+  // Fallback for direct executeServerTool callers passing a plain Array
   const state = { done: false, wake: () => {} }
   const settle = () => {
     state.done = true
     state.wake()
   }
-  // Subscribe once. Racing the execution on every poll would add a reaction
-  // to it each time, and keep them all until the tool settles.
   void executionPromise.then(settle, settle)
 
   while (!state.done) {
-    // Wait for either the execution to complete or a short timeout
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 10)
       state.wake = () => {
@@ -654,14 +798,12 @@ async function* executeWithEventPolling<T>(
       }
     })
 
-    // Flush any pending events
     let event: CustomEvent | StreamChunk | undefined
     while ((event = pendingEvents.shift()) !== undefined) {
       yield event
     }
   }
 
-  // Final flush in case events were emitted right at completion
   let event: CustomEvent | StreamChunk | undefined
   while ((event = pendingEvents.shift()) !== undefined) {
     yield event
@@ -671,9 +813,11 @@ async function* executeWithEventPolling<T>(
 }
 
 /**
- * Push a tool result, then run the onAfterToolCall hook. A `replaceResult`
- * decision sets the pushed result, so the model and the stream see it.
- * The state does not change: an error result stays an error.
+ * Push a tool result, then run the onAfterToolCall hook. The hook gets the
+ * result metadata as `info.metadata`. A `replaceResult` decision sets the
+ * pushed result, so the model and the stream see it. Its `metadata` replaces
+ * the result metadata, and `{}` removes it. The state does not change: an
+ * error result stays an error.
  */
 async function pushResultAndRunAfterHook(
   results: Array<ToolResult>,
@@ -682,8 +826,15 @@ async function pushResultAndRunAfterHook(
   middlewareHooks?: ToolExecutionMiddlewareHooks,
 ) {
   results.push(entry)
-  const decision = await middlewareHooks?.onAfterToolCall?.(info)
-  if (decision?.type === 'replaceResult') entry.result = decision.result
+  const decision = await middlewareHooks?.onAfterToolCall?.({
+    ...info,
+    metadata: entry.metadata,
+  })
+  if (decision?.type !== 'replaceResult') return
+  entry.result = decision.result
+  if (decision.metadata !== undefined) {
+    entry.metadata = middlewareResultMetadata(entry.toolName, decision.metadata)
+  }
 }
 
 /**
@@ -742,7 +893,13 @@ async function applyToolCallDecision(
     const skipResult = decision.result ?? null
     await pushResultAndRunAfterHook(
       results,
-      { toolCallId: toolCall.id, toolName, result: skipResult, duration: 0 },
+      {
+        toolCallId: toolCall.id,
+        toolName,
+        result: skipResult,
+        duration: 0,
+        metadata: middlewareResultMetadata(toolName, decision.metadata),
+      },
       {
         toolCall,
         tool,
@@ -772,24 +929,40 @@ export async function* executeServerTool<TContext = unknown>(
   toolName: string,
   input: unknown,
   context: ToolExecutionContext<TContext>,
-  pendingEvents: Array<CustomEvent | StreamChunk>,
+  pendingEvents: PendingEventSink,
   results: Array<ToolResult>,
   middlewareHooks?: ToolExecutionMiddlewareHooks,
   inputRequired?: Array<McpInputRequest>,
   subagentInterrupts?: Array<Interrupt>,
+  /** Reads what the tool set with `context.setResultMetadata`. */
+  getResultMetadata?: () => Record<string, unknown> | undefined,
 ): AsyncGenerator<CustomEvent | StreamChunk, void, void> {
   const startTime = Date.now()
+  // Set when the success path checked the metadata, so a failed check does
+  // not run again in the catch.
+  let metadataChecked = false
+  let metadata: Record<string, unknown> | undefined
+  let resultRecorded = false
   try {
-    if (!tool.execute) {
+    const execute = tool.execute
+    if (!execute) {
       throw new Error(`Tool ${toolName} has no execute() implementation`)
     }
     const subagent = isSubagentTool(tool)
     if (subagent) {
       Object.assign(context, {
         [EMIT_STREAM_CHUNK]: (chunk: StreamChunk) => pendingEvents.push(chunk),
+        ...(middlewareHooks?.runDetachedScope && {
+          [RUN_DETACHED_SCOPE]: middlewareHooks.runDetachedScope,
+        }),
       })
     }
-    const executionPromise = Promise.resolve(tool.execute(input, context))
+    const runExecute = () => execute.call(tool, input, context)
+    const executionPromise = Promise.resolve(
+      middlewareHooks?.bindToolScope
+        ? middlewareHooks.bindToolScope(toolCall, tool, input, runExecute)
+        : runExecute(),
+    )
     let result = yield* executeWithEventPolling(executionPromise, pendingEvents)
     const duration = Date.now() - startTime
 
@@ -814,6 +987,7 @@ export async function* executeServerTool<TContext = unknown>(
                 ? outcome.text
                 : compactForModel(outcome.result),
           }
+      resultRecorded = true
       await pushResultAndRunAfterHook(
         results,
         {
@@ -856,13 +1030,17 @@ export async function* executeServerTool<TContext = unknown>(
     // Validate output against outputSchema if provided. Validates
     // `undefined`/`null` too — the schema decides whether they're valid.
     if (tool.outputSchema && isStandardSchema(tool.outputSchema)) {
-      result = parseWithStandardSchema(tool.outputSchema, result)
+      result = await parseOutputAsync(tool.outputSchema, result)
     }
+    // A failed check makes the call an error result with no metadata.
+    metadataChecked = true
+    metadata = await finalizeResultMetadata(tool, getResultMetadata?.())
 
     // A string result stays a string, so a tool whose schema says string
     // keeps `'42'` as `'42'`.
     const finalResult = result ?? null
 
+    resultRecorded = true
     await pushResultAndRunAfterHook(
       results,
       {
@@ -872,6 +1050,7 @@ export async function* executeServerTool<TContext = unknown>(
         input,
         output: finalResult,
         duration,
+        metadata,
       },
       {
         toolCall,
@@ -885,6 +1064,10 @@ export async function* executeServerTool<TContext = unknown>(
       middlewareHooks,
     )
   } catch (error: unknown) {
+    // A post-execution hook failed after the tool result was recorded. Let the
+    // run handle that failure; reporting it as a second tool result would give
+    // the model contradictory outcomes and call the hook a second time.
+    if (resultRecorded) throw error
     const duration = Date.now() - startTime
 
     // Flush remaining events
@@ -921,6 +1104,10 @@ export async function* executeServerTool<TContext = unknown>(
         input,
         state: 'output-error',
         duration,
+        // Metadata that the tool set before it threw stays on the error.
+        metadata: metadataChecked
+          ? metadata
+          : await errorResultMetadata(tool, getResultMetadata?.()),
       },
       {
         toolCall,
@@ -957,14 +1144,7 @@ async function buildClientToolResult(
   try {
     let result = rawResult
     if (tool.outputSchema && isStandardSchema(tool.outputSchema)) {
-      const validation = await validateWithStandardSchema<unknown>(
-        tool.outputSchema,
-        result,
-      )
-      if (!validation.success) {
-        throw new StandardSchemaValidationError(validation.issues)
-      }
-      result = validation.data
+      result = await parseOutputAsync(tool.outputSchema, result)
     }
 
     const output = result ?? null
@@ -988,6 +1168,75 @@ async function buildClientToolResult(
 }
 
 /**
+ * Tool calls a sequential pass would issue before a wait. Later calls stay
+ * pending until that wait finishes. Parallel mode returns `toolCalls`.
+ *
+ * Matches {@link executeToolCalls}: an approval preview does not stop the
+ * pass. A client tool or an open server tool does. Calls held while an
+ * approval is outstanding are skipped. A call with an approval decision is
+ * not pending. A `client_tool_*` resume means that call was already approved,
+ * so it is a client wait, not an approval.
+ */
+export function toolCallsBeforeSequentialWait(
+  toolCalls: ReadonlyArray<ToolCall>,
+  tools: ReadonlyArray<AnyTool>,
+  toolExecution: TextOptions['toolExecution'] = 'parallel',
+  resume?: ReadonlyArray<{ interruptId: string }>,
+  approvals?: ReadonlyMap<string, ToolApprovalResolution>,
+): Array<ToolCall> {
+  if (toolExecution !== 'sequential') return [...toolCalls]
+
+  const toolMap = new Map<string, AnyTool>()
+  for (const tool of tools) {
+    toolMap.set(tool.name, tool)
+  }
+  const clientResumeIds = new Set<string>()
+  for (const entry of resume ?? []) {
+    if (entry.interruptId.startsWith('client_tool_')) {
+      clientResumeIds.add(entry.interruptId.slice('client_tool_'.length))
+    }
+  }
+  const approvalMap = approvals ?? new Map<string, ToolApprovalResolution>()
+  const hasDecision = (toolCallId: string) =>
+    approvalResolution(approvalMap, toolCallId) !== undefined
+
+  const hasPendingApprovals = toolCalls.some((tc) => {
+    if (isProviderExecutedToolCall(tc)) return false
+    const tool = toolMap.get(tc.function.name)
+    return (
+      !!tool?.needsApproval &&
+      !clientResumeIds.has(tc.id) &&
+      !hasDecision(tc.id)
+    )
+  })
+
+  const issued: Array<ToolCall> = []
+  for (const toolCall of toolCalls) {
+    if (isProviderExecutedToolCall(toolCall)) continue
+    const tool = toolMap.get(toolCall.function.name)
+    if (!tool) {
+      issued.push(toolCall)
+      continue
+    }
+    const resumingClient = clientResumeIds.has(toolCall.id)
+    const isPendingApproval =
+      !!tool.needsApproval && !resumingClient && !hasDecision(toolCall.id)
+    if (hasPendingApprovals) {
+      const isClientRequest =
+        !tool.execute && (!tool.needsApproval || resumingClient)
+      if (!isPendingApproval && !isClientRequest) continue
+    }
+    if (isPendingApproval) {
+      issued.push(toolCall)
+      continue
+    }
+    issued.push(toolCall)
+    break
+  }
+  return issued
+}
+
+/**
  * Execute tool calls based on their configuration.
  * Yields CustomEvent chunks during tool execution for real-time progress updates.
  *
@@ -1005,11 +1254,16 @@ async function buildClientToolResult(
  * @param createCustomEventChunk - Factory to create CustomEvent chunks (optional)
  * @param toolExecution - `'parallel'` (default) prepares every call in call
  *   order, then starts the server tools together. `'sequential'` runs one
- *   call at a time. Results come back in call order either way.
+ *   call at a time. A call that waits (a client tool, a subagent interrupt,
+ *   or an input request) holds the later calls until it finishes. Results
+ *   come back in call order either way.
  * @param repairToolInput - How an input that fails the final check is
  *   repaired: the built-in repair (default), none (`false`), or a function.
  * @param capabilities - The run's capability readers. Each server tool gets
  *   them on its context as `get` and `getOptional`.
+ * @param normalizeToolInput - Undo a provider rewrite of the parsed
+ *   arguments before the check. Strict-mode `null`s for omitted optional
+ *   fields are removed here, including on an approval resume.
  */
 export async function* executeToolCalls<TContext = unknown>(
   toolCalls: Array<ToolCall>,
@@ -1029,6 +1283,7 @@ export async function* executeToolCalls<TContext = unknown>(
   toolExecution: NonNullable<TextOptions['toolExecution']> = 'parallel',
   repairToolInput?: TextOptions['repairToolInput'],
   capabilities?: Pick<ToolExecutionContext, 'get' | 'getOptional'>,
+  normalizeToolInput?: (toolName: string, input: unknown) => unknown,
 ): AsyncGenerator<CustomEvent | StreamChunk, ExecuteToolCallsResult, void> {
   const results: Array<ToolResult> = []
   const needsApproval: Array<ApprovalRequest> = []
@@ -1059,7 +1314,8 @@ export async function* executeToolCalls<TContext = unknown>(
     toolName: string,
     input: unknown,
     context: ToolExecutionContext<TContext>,
-    pendingEvents: Array<CustomEvent | StreamChunk>,
+    pendingEvents: PendingEventSink,
+    getResultMetadata: () => Record<string, unknown> | undefined,
   ): AsyncGenerator<CustomEvent | StreamChunk, void, void> {
     try {
       if (abortSignal?.aborted) {
@@ -1099,6 +1355,7 @@ export async function* executeToolCalls<TContext = unknown>(
         middlewareHooks,
         inputRequired,
         interrupts,
+        getResultMetadata,
       )
     } catch (error) {
       failures.push(error)
@@ -1140,6 +1397,7 @@ export async function* executeToolCalls<TContext = unknown>(
 
     // Skip non-pending tools while approvals are outstanding. A client tool
     // with no approval, or an approved one, is still sent to the client.
+    // Sequential mode runs a tool that already has an approval decision.
     if (hasPendingApprovals) {
       const resolution = approvalResolution(approvals, toolCall.id)
       const isPendingApproval = tool.needsApproval && resolution === undefined
@@ -1147,7 +1405,11 @@ export async function* executeToolCalls<TContext = unknown>(
         !tool.execute &&
         (!tool.needsApproval ||
           (resolution !== undefined && isApproved(resolution)))
-      if (!isPendingApproval && !isClientRequest) {
+      if (
+        !isPendingApproval &&
+        !isClientRequest &&
+        !(runsInOrder && tool.needsApproval && resolution !== undefined)
+      ) {
         held.push(toolCall)
         continue
       }
@@ -1185,8 +1447,9 @@ export async function* executeToolCalls<TContext = unknown>(
         continue
       }
     }
-    // The input that the model sent, to tell later edits apart from it.
-    const sentInput = JSON.stringify(input)
+    if (normalizeToolInput) input = normalizeToolInput(toolName, input)
+    // Snapshot the model input lazily only if an approval edit or middleware rewrites it.
+    let sentInput: string | undefined
 
     const resolution = tool.needsApproval
       ? approvalResolution(approvals, toolCall.id)
@@ -1209,7 +1472,11 @@ export async function* executeToolCalls<TContext = unknown>(
       continue
     }
     if (resolution !== undefined) {
-      input = editedApprovalArgs(resolution) ?? input
+      const edited = editedApprovalArgs(resolution)
+      if (edited !== undefined && edited !== null) {
+        sentInput ??= JSON.stringify(input)
+        input = edited
+      }
     }
     // A client tool whose result came back already ran with the input that
     // the hook and the check gave it before dispatch. Checking the raw model
@@ -1249,7 +1516,10 @@ export async function* executeToolCalls<TContext = unknown>(
         break
       }
       if (!decision.proceed) continue
-      input = decision.input
+      if (decision.input !== input) {
+        sentInput ??= JSON.stringify(input)
+        input = decision.input
+      }
     }
 
     // The final check, after approval edits and middleware: invalid input
@@ -1269,11 +1539,13 @@ export async function* executeToolCalls<TContext = unknown>(
       // in. They stay out of the error, so tracing does not record them.
       // When an edit or middleware changed the input, the model is told so,
       // so it does not retry the same valid call.
-      let changed: boolean
-      try {
-        changed = JSON.stringify(input) !== sentInput
-      } catch {
-        changed = true
+      let changed = false
+      if (sentInput !== undefined) {
+        try {
+          changed = JSON.stringify(input) !== sentInput
+        } catch {
+          changed = true
+        }
       }
       const message = `${
         error instanceof Error ? error.message : 'Validation failed'
@@ -1338,8 +1610,10 @@ export async function* executeToolCalls<TContext = unknown>(
     }
 
     // Create a ToolExecutionContext for this tool call with event emission
-    const pendingEvents: Array<CustomEvent | StreamChunk> = []
+    const pendingEvents = new PendingEventQueue()
     const inputResponse = resumeState?.inputResponses?.get(toolCall.id)
+    // One collector per call, so parallel calls never share metadata.
+    const resultMetadata = createResultMetadataCollector()
     const context = {
       toolCallId: toolCall.id,
       context: userContext,
@@ -1365,11 +1639,18 @@ export async function* executeToolCalls<TContext = unknown>(
           )
         }
       },
+      // The engine records the snapshot before middleware `onChunk` runs.
+      emitActivity: (definition, id, content) => {
+        pendingEvents.push(definition.snapshot(id, content))
+      },
+      setResultMetadata: resultMetadata.set,
     } as ToolExecutionContext<TContext>
 
-    // Client-side tool (no execute function), approved or with no approval
+    // Client-side tool (no execute function), approved or with no approval.
+    // Sequential mode leaves the later calls pending until this one returns.
     if (!tool.execute) {
       needsClientExecution.push({ toolCallId: toolCall.id, toolName, input })
+      if (runsInOrder) break
       continue
     }
 
@@ -1381,6 +1662,7 @@ export async function* executeToolCalls<TContext = unknown>(
       input,
       context,
       pendingEvents,
+      resultMetadata.get,
     )
     if (!runsInOrder) {
       runs.push(run)
@@ -1388,6 +1670,14 @@ export async function* executeToolCalls<TContext = unknown>(
     }
     yield* run
     if (failures.length > 0) break
+    // No result means the call is still open (a subagent interrupt or an
+    // input request). Later calls stay pending until this one finishes.
+    if (
+      runsInOrder &&
+      !results.some((entry) => entry.toolCallId === toolCall.id)
+    ) {
+      break
+    }
   }
 
   yield* mergeStreams(runs)
@@ -1395,8 +1685,16 @@ export async function* executeToolCalls<TContext = unknown>(
 
   // No approval waits after all: each held-back call's preview failed its
   // check or its arguments. The held calls run now, so each call has a result.
+  // An approval-required call that still has no result keeps them pending.
+  const approvalCallLacksResult = toolCalls.some((toolCall) => {
+    if (isProviderExecutedToolCall(toolCall)) return false
+    const tool = toolMap.get(toolCall.function.name)
+    if (!tool?.needsApproval) return false
+    if (resumeState?.cancelledToolCallIds?.has(toolCall.id)) return false
+    return !results.some((entry) => entry.toolCallId === toolCall.id)
+  })
   let heldInterrupts: Array<Interrupt> = []
-  if (held.length > 0 && needsApproval.length === 0) {
+  if (held.length > 0 && !approvalCallLacksResult) {
     const rest = yield* executeToolCalls(
       held,
       tools,
@@ -1411,6 +1709,7 @@ export async function* executeToolCalls<TContext = unknown>(
       toolExecution,
       repairToolInput,
       capabilities,
+      normalizeToolInput,
     )
     results.push(...rest.results)
     needsClientExecution.push(...rest.needsClientExecution)

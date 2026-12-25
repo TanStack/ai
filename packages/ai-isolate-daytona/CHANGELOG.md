@@ -1,5 +1,25 @@
 # @tanstack/ai-isolate-daytona
 
+## 1.1.2
+
+### Patch Changes
+
+- [#2157](https://github.com/TanStack/ai/pull/2157) [`9c1584d`](https://github.com/TanStack/ai/commit/9c1584db1eac57ec4d7c67e0af57cfd29a6b1a6c) - Add `@tanstack/ai-isolate`, the engine-agnostic isolate base. It owns the contract every sandbox driver implements (`IsolateDriver`, `IsolateConfig`, `IsolateContext`, `ExecutionResult`, `NormalizedError`, `ToolBinding`) plus the shared `wrapCode` helper. These previously lived inside `@tanstack/ai-code-mode`, which forced every driver to depend on Code Mode just for the contract.
+
+  Drivers (`quickjs`, `quickjs-bun`, `node`, `cloudflare`, `e2b`, `daytona`) now depend on `@tanstack/ai-isolate` instead of `@tanstack/ai-code-mode`. It is a regular dependency of each driver, so you install nothing extra. `@tanstack/ai-code-mode` re-exports the same types and `wrapCode`, so its public API is unchanged.
+
+- Updated dependencies [[`9c1584d`](https://github.com/TanStack/ai/commit/9c1584db1eac57ec4d7c67e0af57cfd29a6b1a6c)]:
+  - @tanstack/ai-isolate@1.2.0
+
+## 1.1.1
+
+### Patch Changes
+
+- [#2170](https://github.com/TanStack/ai/pull/2170) [`24ad184`](https://github.com/TanStack/ai/commit/24ad184dba14bb31529f5c2b813b1c941f395c9a) - Pin `@daytona/sdk` to `^0.231.1` in the install command. The usage example calls `daytona.create()`, which `@daytona/sdk` 2.0 moves to `daytona.v0`, so an unpinned install breaks the example once 2.0 becomes the default.
+
+- Updated dependencies []:
+  - @tanstack/ai-code-mode@1.1.1
+
 ## 1.1.0
 
 ### Minor Changes

@@ -1,6 +1,10 @@
-// Daily sync of model metadata. Ported from .github/workflows/sync-models.yml.
-// It force-pushes the changes to automated/sync-models, opens a PR for them,
-// and opens (or comments on) a `sync-models` issue when a sync step fails.
+// Daily sync of model metadata. It force-pushes the changes to
+// automated/sync-models, opens a PR for them, and opens (or comments on) a
+// `sync-models` issue when a sync step fails.
+//
+// main merges on GitHub, and the PR this job opens is on Source only. A
+// maintainer clicks "Open on GitHub" on it (or runs `src github-sync open N`)
+// once. After that, each daily force-push goes on to the GitHub PR.
 import {
   defineWorkflow,
   forge,
@@ -11,7 +15,7 @@ import {
 
 const branch = 'automated/sync-models'
 
-const prBody = `Automated daily sync of model metadata from OpenRouter, Vercel AI Gateway, Lovable AI Gateway, LLM Gateway, Neon AI Gateway, and modelschemas (ElevenLabs text-to-speech, music, sound effects, and voice design).
+const prBody = `Automated daily sync of model metadata from OpenRouter, Vercel AI Gateway, Lovable AI Gateway, LLM Gateway, Neon AI Gateway, and modelschemas (native provider models, plus ElevenLabs text-to-speech, music, sound effects, and voice design).
 
 - Fetches the latest model list from OpenRouter (chat + \`GET /api/v1/videos/models\`)
 - Fetches the latest model list from Vercel AI Gateway
@@ -19,7 +23,7 @@ const prBody = `Automated daily sync of model metadata from OpenRouter, Vercel A
 - Fetches the latest model list from LLM Gateway (\`GET /v1/models\`)
 - Fetches the latest model list from Neon AI Gateway
 - Converts to the internal adapter format
-- Syncs provider-specific model metadata for affected packages
+- Inserts new native-provider models from modelschemas (\`@modelschemas/client\`)
 - Inserts new ElevenLabs text-to-speech, music, sound-effect, and voice-design models from modelschemas
 - Creates a patch changeset for all changed packages`
 
@@ -37,8 +41,12 @@ export default defineWorkflow('sync-models', {
 }).job('sync', {
   checkout: { depth: 0 },
   env: { NX_NO_CLOUD: 'true' },
-  // Optional: the Vercel gateway answers without a key today.
-  secrets: { AI_GATEWAY_API_KEY: { optional: true } },
+  // Optional: the Vercel gateway answers without a key today, and
+  // modelschemas allows 60 requests an hour without one.
+  secrets: {
+    AI_GATEWAY_API_KEY: { optional: true },
+    MODELSCHEMAS_API_KEY: { optional: true },
+  },
   permissions: {
     push: [branch],
     pulls: 'create',
@@ -56,6 +64,12 @@ export default defineWorkflow('sync-models', {
     'api.llmgateway.io',
     'neon.com',
     'modelschemas.com',
+    // `pnpm install` runs the `playwright install chromium` postinstall of
+    // testing/e2e, which downloads Chromium from these hosts.
+    'cdn.playwright.dev',
+    // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
+    'storage.googleapis.com',
+    'playwright.download.prss.microsoft.com',
   ],
   steps: [
     setup.node(),
@@ -66,10 +80,11 @@ export default defineWorkflow('sync-models', {
       do: async (ctx) => {
         let succeeded = false
         const outcomes: Array<string> = []
-        const key = ctx.secrets.AI_GATEWAY_API_KEY ?? ''
+        const gatewayKey = ctx.secrets.AI_GATEWAY_API_KEY ?? ''
+        const modelschemasKey = ctx.secrets.MODELSCHEMAS_API_KEY ?? ''
         for (const [name, command] of Object.entries(syncs)) {
           const { code } = await ctx.sh
-            .nothrow`AI_GATEWAY_API_KEY=${key} bash -c ${command}`
+            .nothrow`AI_GATEWAY_API_KEY=${gatewayKey} MODELSCHEMAS_API_KEY=${modelschemasKey} bash -c ${command}`
           outcomes.push(`${name}=${code === 0 ? 'success' : 'failure'}`)
         }
         const failed = outcomes.filter((o) => o.endsWith('=failure'))

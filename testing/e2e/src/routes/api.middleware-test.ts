@@ -5,9 +5,11 @@ import {
   createCapability,
   EventType,
   maxIterations,
+  memoryStream,
   toServerSentEventsResponse,
   toolDefinition,
 } from '@tanstack/ai'
+import { contentGuardMiddleware } from '@tanstack/ai/middlewares'
 import { otelMiddleware } from '@tanstack/ai/middlewares/otel'
 import { memoryMiddleware } from '@tanstack/ai-memory'
 import type { MemoryAdapter } from '@tanstack/ai-memory'
@@ -612,8 +614,47 @@ export const Route = createFileRoute('/api/middleware-test')({
 
           if (middlewareMode === 'chunk-transform')
             middleware.push(chunkTransformMiddleware)
+          if (
+            middlewareMode === 'content-guard-delta' ||
+            middlewareMode === 'content-guard-delta-block'
+          ) {
+            middleware.push(
+              contentGuardMiddleware({
+                rules: [{ pattern: /Hello/g, replacement: '[REDACTED]' }],
+                strategy: 'delta',
+                blockOnMatch: middlewareMode === 'content-guard-delta-block',
+              }),
+              {
+                name: 'content-guard-observer',
+                onChunk(ctx, chunk) {
+                  if (chunk.type !== 'TEXT_MESSAGE_CONTENT') return
+                  const content: unknown = Reflect.get(chunk, 'content')
+                  ctx.emitCustomEvent('content-guard:downstream', {
+                    delta: chunk.delta,
+                    hasContent: 'content' in chunk,
+                    ...(typeof content === 'string' ? { content } : {}),
+                  })
+                },
+              },
+            )
+          }
           if (middlewareMode === 'tool-skip')
             middleware.push(toolSkipMiddleware)
+          if (
+            middlewareMode === 'after-tool-error' ||
+            middlewareMode === 'after-tool-error-durable'
+          ) {
+            let calls = 0
+            const failingCall =
+              middlewareMode === 'after-tool-error-durable' ? 2 : 1
+            middleware.push({
+              name: 'after-tool-error',
+              onAfterToolCall() {
+                // Throw once so retrying the hook would hide the failure.
+                if (++calls === failingCall) throw new Error('post-hook failed')
+              },
+            })
+          }
           if (middlewareMode === 'tool-replace')
             middleware.push(toolReplaceMiddleware)
           if (middlewareMode === 'tool-bad-args')
@@ -771,7 +812,12 @@ export const Route = createFileRoute('/api/middleware-test')({
               ? teeForPhaseCapture(rawStream, testId)
               : rawStream
 
-          return toServerSentEventsResponse(stream, { abortController })
+          return toServerSentEventsResponse(stream, {
+            abortController,
+            ...(middlewareMode === 'after-tool-error-durable' && {
+              durability: { adapter: memoryStream(request) },
+            }),
+          })
         } catch (error: any) {
           console.error('[api.middleware-test] Error:', error.message)
           if (error.name === 'AbortError' || abortController.signal.aborted) {

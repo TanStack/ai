@@ -1,6 +1,7 @@
 import {
   ConsoleLogger,
   EventType,
+  INTERRUPT_PAYLOAD_METADATA_KEY,
   compactForModel,
   genericInterruptContinuationFromDescriptor,
   provideDetachableRun,
@@ -8,6 +9,7 @@ import {
   stableJson,
   wrapGenericInterruptContinuation,
 } from '@tanstack/ai'
+import { runStartOf } from '../log'
 import { isRecord, jsonCopy } from '../utils'
 import { interruptExpiry, signInOf, snapshotWaits } from '../waits'
 import type {
@@ -28,7 +30,7 @@ import type {
 import type { LogRecord, MessageStore } from '@tanstack/ai-persistence'
 import type { Redactor } from '../auth'
 import type { EventFeed, EventListener, ListenedFeed } from '../feed'
-import type { InputState, LogReader } from '../log'
+import type { InputState, LogReader, LogState } from '../log'
 import type {
   AgentResultRecord,
   NamedTurnOverrides,
@@ -38,6 +40,7 @@ import type {
 } from '../log-records'
 import type { MountedPlugins } from '../plugins'
 import type {
+  HarnessInput,
   OfferedHarnessInput,
   MediaKind,
   OperationStatus,
@@ -99,7 +102,9 @@ export function snapshotFrom({
   plugins,
   usage,
   cursor,
+  activeOperations = [],
   childWaits = [],
+  running = false,
   live,
 }: {
   threadId: string
@@ -114,8 +119,12 @@ export function snapshotFrom({
   plugins: SessionSnapshot['plugins']
   usage: SessionSnapshot['usage']
   cursor: SessionSnapshot['cursor']
+  /** Operations running in the log when `live` is absent. */
+  activeOperations?: SessionSnapshot['activeOperations']
   /** The waits of the `harnessAgent` children that the log has. See {@link loggedChildWaits}. */
   childWaits?: SessionSnapshot['pendingWaits']
+  /** A turn runs, as the log says. With `live`, `live.isRunning` says it. */
+  running?: boolean
   live?: {
     isRunning: boolean
     activeOperations: SessionSnapshot['activeOperations']
@@ -130,8 +139,12 @@ export function snapshotFrom({
   const seen = new Set(liveChildWaits.map((wait) => wait.waitId))
   return {
     threadId,
-    status: live?.isRunning ? 'running' : stopped ? 'requires_action' : 'idle',
-    activeOperations: live?.activeOperations ?? [],
+    status: (live ? live.isRunning : running)
+      ? 'running'
+      : stopped
+        ? 'requires_action'
+        : 'idle',
+    activeOperations: live?.activeOperations ?? activeOperations,
     queuedTurns: live?.queuedTurns ?? 0,
     waitingInputs: live?.waitingInputs ?? [],
     pendingWaits: [
@@ -139,6 +152,8 @@ export function snapshotFrom({
       ...liveChildWaits,
       ...childWaits.filter((wait) => !seen.has(wait.waitId)),
     ],
+    // A copy: the snapshot must not share objects with the fold.
+    activities: structuredClone([...(thread?.activities.values() ?? [])]),
     plugins,
     usage,
     cursor,
@@ -159,6 +174,51 @@ function threadWaits(
     waits: thread?.waits,
     records: thread?.interrupts,
   })
+}
+
+/** The input ops that run as a turn of the session: one at a time. */
+const TURN_OPS = new Set<HarnessInput['op']>([
+  'prompt',
+  'followUp',
+  'steer',
+  'continue',
+  'resolve',
+  'reset',
+  'tool',
+])
+
+/**
+ * @internal The input of the turn that runs, as the log has it: applied,
+ * and not settled yet. A host that does not own the thread reads its
+ * snapshot from the log, so it reads the running turn here. The owner reads
+ * its own `activeTurn`.
+ */
+export function loggedTurn(
+  inputs: ReadonlyMap<string, InputState>,
+): InputState | undefined {
+  for (const input of inputs.values()) {
+    if (input.status === 'applied' && TURN_OPS.has(input.input.op)) {
+      return input
+    }
+  }
+  return undefined
+}
+/**
+ * @internal The active operation entry for a turn running on another host,
+ * so a view opened mid-turn starts replaying from that turn's start cursor.
+ */
+export function loggedOperation(
+  turn: InputState | undefined,
+  state: LogState | undefined,
+): SessionSnapshot['activeOperations'] {
+  if (!turn?.operationId || !state) return []
+  return [
+    {
+      id: turn.operationId,
+      kind: turn.input.op === 'reset' ? 'command' : 'chat',
+      startedCursor: runStartOf(state, turn.operationId) ?? String(turn.seq),
+    },
+  ]
 }
 
 /**
@@ -229,7 +289,7 @@ export function turnRecords(inputId: string, extras: TurnExtras) {
  * The JSON parts of `extras`, and the names of the overrides that are not
  * JSON.
  */
-function namedOverrides(extras: TurnExtras) {
+export function namedOverrides(extras: TurnExtras) {
   const { overrides, systemPreamble, ephemeral, outputSchema } = extras
   const liveOnly = [
     ...(overrides?.adapter !== undefined ? ['adapter' as const] : []),
@@ -311,6 +371,19 @@ export const isOfferedInputRecord = (
   typeof record.inputId === 'string' &&
   isRecord(record.input) &&
   typeof record.input.op === 'string'
+
+/**
+ * The warning when a turn runs again without the options the log cannot
+ * keep. `undefined` when there are none.
+ */
+export function liveOnlyNote(
+  inputId: string,
+  named: NamedTurnOverrides | undefined,
+) {
+  const liveOnly = named?.liveOnly
+  if (!liveOnly?.length) return
+  return `The turn of input ${inputId} runs again without its ${liveOnly.join(' and ')}: the log keeps only JSON options. Name the model with overrides.model to keep it.`
+}
 
 /** The extras of a turn from its `harness.input.turn` record. */
 export function loggedExtras(named: NamedTurnOverrides) {
@@ -498,10 +571,15 @@ export const scopeOf = (
   ...(user?.tenantId ? { tenantId: user.tenantId } : {}),
 })
 
-/** The tool call an interrupt waits on: an approval or a client tool. */
+/** The tool call an interrupt waits on: an approval, a client tool, or a boundary wait. */
 export const toolCallOf = (interrupt: Interrupt) => {
   const binding = readInterruptBinding(interrupt)
-  return binding && 'toolCallId' in binding ? binding.toolCallId : undefined
+  if (binding && 'toolCallId' in binding) return binding.toolCallId
+  if (typeof interrupt.toolCallId === 'string') return interrupt.toolCallId
+  const payload = interrupt.metadata?.[INTERRUPT_PAYLOAD_METADATA_KEY]
+  return isRecord(payload) && typeof payload.toolCallId === 'string'
+    ? payload.toolCallId
+    : undefined
 }
 
 /**
@@ -882,6 +960,10 @@ export function referenceNote(
 /** Why recovery fails an agent run whose host stopped. */
 export const AGENT_STOPPED = 'The host stopped during this agent run.'
 
+/** Why recovery fails an agent run that it continues in a new run. */
+export const AGENT_CONTINUED =
+  'The host stopped. The session continued this agent run in a new run.'
+
 /**
  * The kinds a model reads: the adapter's input list, narrowed by
  * `media.accepts`. Either one alone when only one is known, and `undefined`
@@ -1193,4 +1275,22 @@ export function linkSignal(parent: LinkedRun, child: LinkedRun) {
 type LinkedRun = PromiseLike<unknown> & {
   abortController: AbortController
   isSettled: () => boolean
+}
+
+/**
+ * The messages of `messages` up to the last point where each tool call has
+ * its result. A running turn can have a call with no result yet: it does
+ * not move.
+ */
+export function settledMessages(messages: ReadonlyArray<ModelMessage>) {
+  const open = new Set<string>()
+  let end = 0
+  messages.forEach((message, index) => {
+    for (const call of message.toolCalls ?? []) open.add(call.id)
+    if (message.role === 'tool' && message.toolCallId) {
+      open.delete(message.toolCallId)
+    }
+    if (open.size === 0) end = index + 1
+  })
+  return messages.slice(0, end)
 }

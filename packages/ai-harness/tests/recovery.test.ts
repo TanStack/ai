@@ -4,6 +4,7 @@ import { createHarnessHost, defineHarness, definePlugin, logIdOf } from '../src'
 import { EventType, defineAgent, toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
 import { CUT_OFF_NOTE, INTERRUPTED_TOOL_RESULT } from '../src/resume'
+import { messagesFromTranscript } from '../src/view/reduce'
 import {
   CRASHING_OWNERSHIP,
   after,
@@ -173,10 +174,11 @@ describe('a durable host with only a log', () => {
     )
     await waitFor(() => expect(first.calls).toHaveLength(1))
 
-    // A second host while the first owns the log: it leaves the turn alone.
+    // A second host while the first owns the log: it leaves the turn alone,
+    // and reads from the log that the turn runs.
     const watcher = await openHost(persistence, [() => text('never')])
     expect(watcher.calls).toHaveLength(0)
-    expect(watcher.session.snapshot().status).toBe('idle')
+    expect(watcher.session.snapshot().status).toBe('running')
     await watcher.host.close()
 
     await ownershipExpired()
@@ -848,6 +850,34 @@ describe('durability.continueCutOff', () => {
         JSON.stringify(entry.record).includes(one),
     )?.record
     expect(roles(Array.isArray(record?.add) ? record.add : [])).toEqual(added)
+    await first.host.close().catch(() => {})
+    await next.host.close()
+  })
+
+  it('marks the notes synthetic, so a view of the transcript hides them', async () => {
+    const { persistence, first } = await crashAfterText([
+      cutAfter('The answer is '),
+    ])
+    const one = 'The stream was interrupted.'
+    const two = 'Continue from the partial.'
+
+    const next = await openCutOff(persistence, [() => text('42.')], {
+      durability: { continueCutOff: { note: [one, two] } },
+    })
+    await next.session.settled({ inputId: 'in-1' })
+
+    const transcript = await next.session.transcript()
+    expect(
+      transcript
+        .filter((message) => message.content === one || message.content === two)
+        .map((message) => message.metadata),
+    ).toEqual([
+      { tanstack: { synthetic: true } },
+      { tanstack: { synthetic: true } },
+    ])
+    expect(
+      messagesFromTranscript(transcript).map((message) => message.role),
+    ).toEqual(['user', 'assistant', 'assistant'])
     await first.host.close().catch(() => {})
     await next.host.close()
   })

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { GEMINI_OPTIONS } from '@/lib/gemini-models'
 import { createFileRoute } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight, Send, Sparkles, Square } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
@@ -32,7 +33,7 @@ export const Route = createFileRoute('/_reporting/reporting-agent')({
   component: ReportingAgentPage,
 })
 
-type Provider = 'anthropic' | 'openai' | 'gemini'
+type Provider = 'anthropic' | 'openai' | 'gemini' | 'zai'
 
 interface ModelOption {
   provider: Provider
@@ -52,7 +53,7 @@ const MODEL_OPTIONS: Array<ModelOption> = [
     label: 'Claude Haiku 4',
   },
   { provider: 'openai', model: 'gpt-4o', label: 'GPT-4o' },
-  { provider: 'gemini', model: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+  ...GEMINI_OPTIONS,
 ]
 
 const PROMPT_SUGGESTIONS = [

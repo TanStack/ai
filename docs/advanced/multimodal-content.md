@@ -331,13 +331,15 @@ Some more rules:
 | Provider | Adapter | Input besides text |
 | --- | --- | --- |
 | OpenAI | `openaiText` | Image on `gpt-6.1-sol` and most new models. Image and PDF document on `gpt-5.5`. Audio on `gpt-audio`. |
-| Anthropic | `anthropicText` | Image and PDF document on all Claude models, for example `claude-sonnet-5-5`. |
+| Anthropic | `anthropicText` | Image, PDF document, and text document (`text/*`, JSON, XML, YAML) on all Claude models, for example `claude-sonnet-5-5`. |
 | Gemini | `geminiText` | Image, audio, video, and document, for example on `gemini-3.8-flash`. |
 | Ollama | `ollamaText` | Image on vision models, such as `llama3.2-vision`. Support changes by model. |
 
 For the full list of each model, read `supports.input` in the `model-meta.ts` file of the adapter package.
 
 `ollamaText(model)` reads the host from the `OLLAMA_HOST` environment variable. The default is `http://localhost:11434`.
+
+Ollama does not download images from a URL. Send an image to `ollamaText` as a `data` source, or as a `url` source with a base64 `data:` URL. Any other URL throws an error before the request.
 
 #### OpenAI image detail and PDF filename
 

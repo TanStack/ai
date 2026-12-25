@@ -7,6 +7,8 @@ export default defineWorkflow('bun-test', {
     pullRequest({
       paths: [
         'packages/ai-isolate-quickjs-bun/**',
+        // The driver imports `wrapCode` from @tanstack/ai-isolate at runtime.
+        'packages/ai-isolate/**',
         'packages/ai-code-mode/**',
         '.source/workflows/bun-test.ts',
       ],
@@ -36,7 +38,7 @@ export default defineWorkflow('bun-test', {
     setup.pnpm(),
     { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
     // The repository has no .bun-version, so the job uses the bun of the image (1.4.4).
-    // The driver needs bun 1.3.14 or later.
+    // The driver needs bun 1.4.0 or later (the `engines` field of the package).
     setup.bun(),
     {
       name: 'Build package and its workspace dependencies',

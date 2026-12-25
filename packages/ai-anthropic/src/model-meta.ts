@@ -47,6 +47,20 @@ const EFFORT_LOW_TO_MAX = {
   },
   budget: false,
 } as const
+// Claude Sonnet 5.5 refuses `thinking: disabled`. Its lowest setting,
+// `between_tools`, skips thinking before the reply. Progress updates between
+// tool calls can still come back as thinking blocks.
+const EFFORT_BETWEEN_TOOLS_LOW_TO_MAX = {
+  levels: {
+    off: 'between_tools',
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    xhigh: 'xhigh',
+    max: 'max',
+  },
+  budget: false,
+} as const
 const EFFORT_NONE_LOW_TO_MAX = {
   levels: {
     off: 'none',
@@ -105,15 +119,6 @@ interface ModelMeta<
   context_window?: number
   max_output_tokens?: number
   knowledge_cutoff?: string
-  pricing: {
-    input: {
-      normal: number
-      cached?: number
-    }
-    output: {
-      normal: number
-    }
-  }
   /**
    * Type-level description of which provider options this model supports.
    */
@@ -138,14 +143,6 @@ const CLAUDE_OPUS_4_6 = {
   context_window: 200_000,
   max_output_tokens: 128_000,
   knowledge_cutoff: '2025-05-01',
-  pricing: {
-    input: {
-      normal: 5,
-    },
-    output: {
-      normal: 25,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     extended_thinking: true,
@@ -180,14 +177,6 @@ const CLAUDE_OPUS_4_5 = {
   context_window: 200_000,
   max_output_tokens: 32_000,
   knowledge_cutoff: '2025-11-01',
-  pricing: {
-    input: {
-      normal: 15,
-    },
-    output: {
-      normal: 75,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     extended_thinking: true,
@@ -223,14 +212,6 @@ const CLAUDE_SONNET_4_6 = {
   context_window: 1_000_000,
   max_output_tokens: 64_000,
   knowledge_cutoff: '2025-08-01',
-  pricing: {
-    input: {
-      normal: 3,
-    },
-    output: {
-      normal: 15,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     extended_thinking: true,
@@ -265,14 +246,6 @@ const CLAUDE_SONNET_4_5 = {
   context_window: 200_000,
   max_output_tokens: 64_000,
   knowledge_cutoff: '2025-09-29',
-  pricing: {
-    input: {
-      normal: 3,
-    },
-    output: {
-      normal: 15,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     extended_thinking: true,
@@ -306,14 +279,6 @@ const CLAUDE_HAIKU_4_5 = {
   context_window: 200_000,
   max_output_tokens: 64_000,
   knowledge_cutoff: '2025-10-01',
-  pricing: {
-    input: {
-      normal: 1,
-    },
-    output: {
-      normal: 5,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     extended_thinking: true,
@@ -365,15 +330,6 @@ const CLAUDE_OPUS_4_7 = {
       'memory',
     ],
   },
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 0.5,
-    },
-    output: {
-      normal: 25,
-    },
-  },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
@@ -410,15 +366,6 @@ const CLAUDE_OPUS_4_8 = {
       'text_editor',
       'memory',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 0.5,
-    },
-    output: {
-      normal: 25,
-    },
   },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -460,15 +407,6 @@ const CLAUDE_FABLE_5 = {
       'memory',
     ],
   },
-  pricing: {
-    input: {
-      normal: 10,
-      cached: 1,
-    },
-    output: {
-      normal: 50,
-    },
-  },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
@@ -486,7 +424,7 @@ const CLAUDE_FABLE_5 = {
 // runs adaptive); `{type: 'disabled'}` opts out, but the manual
 // `{type: 'enabled', budget_tokens}` shape and non-default sampling
 // parameters (`temperature`, `top_p`, `top_k`) are rejected with a 400.
-// No Priority Tier. $2/$10 per MTok is the standard price.
+// No Priority Tier.
 const CLAUDE_SONNET_5 = {
   name: 'claude-sonnet-5',
   id: 'claude-sonnet-5',
@@ -507,15 +445,6 @@ const CLAUDE_SONNET_5 = {
       'text_editor',
       'memory',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.2,
-    },
-    output: {
-      normal: 10,
-    },
   },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -558,15 +487,6 @@ const CLAUDE_OPUS_5 = {
       'memory',
     ],
   },
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 0.5,
-    },
-    output: {
-      normal: 25,
-    },
-  },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicContainerOptions &
@@ -576,7 +496,7 @@ const CLAUDE_OPUS_5 = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 >
 
 const CLAUDE_FABLE_5_1 = {
@@ -600,14 +520,39 @@ const CLAUDE_FABLE_5_1 = {
       'memory',
     ],
   },
-  pricing: {
-    input: {
-      normal: 10,
-      cached: 0.25,
-    },
-    output: {
-      normal: 50,
-    },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicFallbackOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
+const CLAUDE_FABLE_5_2 = {
+  name: 'claude-fable-5-2',
+  id: 'claude-fable-5-2',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
+    mid_conversation_channels: { tools: true, systemPrompts: true },
+    // Computer use only through `computer_toolset_20260801`.
+    tools: [
+      'web_search',
+      'web_fetch',
+      'code_execution',
+      'computer',
+      'computer_toolset',
+      'bash',
+      'text_editor',
+      'memory',
+    ],
   },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -643,15 +588,6 @@ const CLAUDE_OPUS_5_5 = {
       'memory',
     ],
   },
-  pricing: {
-    input: {
-      normal: 4,
-      cached: 0.2,
-    },
-    output: {
-      normal: 20,
-    },
-  },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
@@ -662,7 +598,7 @@ const CLAUDE_OPUS_5_5 = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 >
 
 // Claude Sonnet 5.5: adaptive thinking is the default. `{type: 'disabled'}`
@@ -678,6 +614,7 @@ const CLAUDE_SONNET_5_5 = {
   supports: {
     input: ['text', 'image', 'document'],
     forced_tool_choice: false,
+    mid_conversation_channels: { tools: true, systemPrompts: true },
     extended_thinking: false,
     adaptive_thinking: true,
     // Computer use only through `computer_toolset_20260801`.
@@ -692,16 +629,7 @@ const CLAUDE_SONNET_5_5 = {
       'memory',
     ],
   },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.1,
-    },
-    output: {
-      normal: 10,
-    },
-  },
-  reasoning: EFFORT_LOW_TO_MAX,
+  reasoning: EFFORT_BETWEEN_TOOLS_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
     AnthropicContainerOptions &
@@ -715,7 +643,7 @@ const CLAUDE_SONNET_5_5 = {
 >
 
 // Claude Haiku 5.5: `disabled` thinking 400s at xhigh/max (the types cannot
-// say so). Pricing is the <=100K-token tier.
+// say so).
 const CLAUDE_HAIKU_5_5 = {
   name: 'claude-haiku-5-5',
   id: 'claude-haiku-5-5',
@@ -723,6 +651,7 @@ const CLAUDE_HAIKU_5_5 = {
   max_output_tokens: 128_000,
   supports: {
     input: ['text', 'image', 'document'],
+    mid_conversation_channels: { tools: true, systemPrompts: true },
     extended_thinking: false,
     adaptive_thinking: true,
     // Computer use only through `computer_toolset_20260801`.
@@ -737,15 +666,6 @@ const CLAUDE_HAIKU_5_5 = {
       'memory',
     ],
   },
-  pricing: {
-    input: {
-      normal: 0.1,
-      cached: 0.01,
-    },
-    output: {
-      normal: 0.5,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   AnthropicCacheControlOptions &
@@ -758,11 +678,160 @@ const CLAUDE_HAIKU_5_5 = {
     AnthropicMaxTokensOptions
 >
 
+const CLAUDE_MYTHOS_5 = {
+  name: 'claude-mythos-5',
+  id: 'claude-mythos-5',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    extended_thinking: false,
+    adaptive_thinking: true,
+    priority_tier: true,
+    tools: [
+      'web_search',
+      'web_fetch',
+      'code_execution',
+      'computer',
+      'computer_toolset',
+      'bash',
+      'text_editor',
+      'memory',
+    ],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
+const CLAUDE_MYTHOS_5_1 = {
+  name: 'claude-mythos-5-1',
+  id: 'claude-mythos-5-1',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    extended_thinking: false,
+    adaptive_thinking: true,
+    priority_tier: true,
+    tools: [
+      'web_search',
+      'web_fetch',
+      'code_execution',
+      'computer',
+      'computer_toolset',
+      'bash',
+      'text_editor',
+      'memory',
+    ],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
+const CLAUDE_MYTHOS_5_2 = {
+  name: 'claude-mythos-5-2',
+  id: 'claude-mythos-5-2',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    extended_thinking: false,
+    adaptive_thinking: true,
+    priority_tier: true,
+    tools: [
+      'web_search',
+      'web_fetch',
+      'code_execution',
+      'computer',
+      'computer_toolset',
+      'bash',
+      'text_editor',
+      'memory',
+    ],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
+const CLAUDE_OPUS_5_6 = {
+  name: 'claude-opus-5-6',
+  id: 'claude-opus-5-6',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
+    tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
+const CLAUDE_SONNET_5_6 = {
+  name: 'claude-sonnet-5-6',
+  id: 'claude-sonnet-5-6',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
+    tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
 export const ANTHROPIC_MODELS = [
+  CLAUDE_OPUS_5_6.id,
+  CLAUDE_SONNET_5_6.id,
+  CLAUDE_MYTHOS_5.id,
+  CLAUDE_MYTHOS_5_1.id,
+  CLAUDE_MYTHOS_5_2.id,
   CLAUDE_HAIKU_5_5.id,
   CLAUDE_SONNET_5_5.id,
   CLAUDE_OPUS_5_5.id,
   CLAUDE_FABLE_5_1.id,
+  CLAUDE_FABLE_5_2.id,
   CLAUDE_OPUS_5.id,
   CLAUDE_OPUS_4_6.id,
   CLAUDE_OPUS_4_5.id,
@@ -783,6 +852,11 @@ export const ANTHROPIC_MODELS = [
  * Source: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/use-partner-models
  */
 export const ANTHROPIC_VERTEX_CHAT_MODELS = [
+  CLAUDE_HAIKU_5_5.id,
+  CLAUDE_SONNET_5_5.id,
+  CLAUDE_OPUS_5_5.id,
+  CLAUDE_FABLE_5_1.id,
+  CLAUDE_FABLE_5_2.id,
   CLAUDE_OPUS_5.id,
   CLAUDE_SONNET_5.id,
   CLAUDE_FABLE_5.id,
@@ -834,9 +908,15 @@ const ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS: Record<string, number> = {
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.max_output_tokens,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.max_output_tokens,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.max_output_tokens,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.max_output_tokens,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.max_output_tokens,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.max_output_tokens,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.max_output_tokens,
+  [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.max_output_tokens,
+  [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.max_output_tokens,
+  [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.max_output_tokens,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.max_output_tokens,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.max_output_tokens,
 }
 
 /**
@@ -885,6 +965,11 @@ export function getAnthropicDefaultMaxTokens(
  * in `structuredOutput`.
  */
 export const ANTHROPIC_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
+  CLAUDE_OPUS_5_6.id,
+  CLAUDE_SONNET_5_6.id,
+  CLAUDE_MYTHOS_5.id,
+  CLAUDE_MYTHOS_5_1.id,
+  CLAUDE_MYTHOS_5_2.id,
   CLAUDE_HAIKU_5_5.id,
   CLAUDE_SONNET_5_5.id,
   CLAUDE_OPUS_4_5.id,
@@ -894,6 +979,7 @@ export const ANTHROPIC_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
   CLAUDE_OPUS_5.id,
   CLAUDE_FABLE_5.id,
   CLAUDE_FABLE_5_1.id,
+  CLAUDE_FABLE_5_2.id,
   CLAUDE_OPUS_5_5.id,
   CLAUDE_SONNET_5.id,
   CLAUDE_SONNET_4_5.id,
@@ -914,6 +1000,9 @@ export const ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS: Readonly<
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.supports.mid_conversation_channels,
   [CLAUDE_FABLE_5.id]: CLAUDE_FABLE_5.supports.mid_conversation_channels,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.mid_conversation_channels,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.supports.mid_conversation_channels,
+  [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.supports.mid_conversation_channels,
+  [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.supports.mid_conversation_channels,
 }
 
 // const ANTHROPIC_IMAGE_MODELS = [] as const
@@ -1019,8 +1108,17 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
   [CLAUDE_FABLE_5_1.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicFallbackOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+  [CLAUDE_FABLE_5_2.id]: AnthropicCacheControlOptions &
     AnthropicContainerOptions &
     AnthropicContextManagementOptions &
     AnthropicFallbackOptions &
@@ -1037,7 +1135,7 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
   // Claude Sonnet 5.5: adaptive-only thinking config, no sampling
   // parameters — see the CLAUDE_SONNET_5_5 constant above.
   [CLAUDE_SONNET_5_5.id]: AnthropicCacheControlOptions &
@@ -1059,6 +1157,46 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
     AnthropicMaxTokensOptions
+  [CLAUDE_MYTHOS_5.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+  [CLAUDE_MYTHOS_5_1.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+  [CLAUDE_MYTHOS_5_2.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+  [CLAUDE_OPUS_5_6.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+  [CLAUDE_SONNET_5_6.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
 }
 
 export type AnthropicChatModelToolCapabilitiesByName = {
@@ -1073,9 +1211,15 @@ export type AnthropicChatModelToolCapabilitiesByName = {
   [CLAUDE_SONNET_5.id]: typeof CLAUDE_SONNET_5.supports.tools
   [CLAUDE_OPUS_5.id]: typeof CLAUDE_OPUS_5.supports.tools
   [CLAUDE_FABLE_5_1.id]: typeof CLAUDE_FABLE_5_1.supports.tools
+  [CLAUDE_FABLE_5_2.id]: typeof CLAUDE_FABLE_5_2.supports.tools
   [CLAUDE_OPUS_5_5.id]: typeof CLAUDE_OPUS_5_5.supports.tools
   [CLAUDE_SONNET_5_5.id]: typeof CLAUDE_SONNET_5_5.supports.tools
   [CLAUDE_HAIKU_5_5.id]: typeof CLAUDE_HAIKU_5_5.supports.tools
+  [CLAUDE_MYTHOS_5.id]: typeof CLAUDE_MYTHOS_5.supports.tools
+  [CLAUDE_MYTHOS_5_1.id]: typeof CLAUDE_MYTHOS_5_1.supports.tools
+  [CLAUDE_MYTHOS_5_2.id]: typeof CLAUDE_MYTHOS_5_2.supports.tools
+  [CLAUDE_OPUS_5_6.id]: typeof CLAUDE_OPUS_5_6.supports.tools
+  [CLAUDE_SONNET_5_6.id]: typeof CLAUDE_SONNET_5_6.supports.tools
 }
 
 /**
@@ -1097,9 +1241,15 @@ export const ANTHROPIC_MODEL_TOOLS: Readonly<
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.supports.tools,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.supports.tools,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.tools,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.supports.tools,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.supports.tools,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.supports.tools,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.supports.tools,
+  [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.supports.tools,
+  [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.supports.tools,
+  [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.supports.tools,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.supports.tools,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.supports.tools,
 } satisfies AnthropicChatModelToolCapabilitiesByName
 
 /**
@@ -1125,9 +1275,15 @@ export type AnthropicModelInputModalitiesByName = {
   [CLAUDE_SONNET_5.id]: typeof CLAUDE_SONNET_5.supports.input
   [CLAUDE_OPUS_5.id]: typeof CLAUDE_OPUS_5.supports.input
   [CLAUDE_FABLE_5_1.id]: typeof CLAUDE_FABLE_5_1.supports.input
+  [CLAUDE_FABLE_5_2.id]: typeof CLAUDE_FABLE_5_2.supports.input
   [CLAUDE_OPUS_5_5.id]: typeof CLAUDE_OPUS_5_5.supports.input
   [CLAUDE_SONNET_5_5.id]: typeof CLAUDE_SONNET_5_5.supports.input
   [CLAUDE_HAIKU_5_5.id]: typeof CLAUDE_HAIKU_5_5.supports.input
+  [CLAUDE_MYTHOS_5.id]: typeof CLAUDE_MYTHOS_5.supports.input
+  [CLAUDE_MYTHOS_5_1.id]: typeof CLAUDE_MYTHOS_5_1.supports.input
+  [CLAUDE_MYTHOS_5_2.id]: typeof CLAUDE_MYTHOS_5_2.supports.input
+  [CLAUDE_OPUS_5_6.id]: typeof CLAUDE_OPUS_5_6.supports.input
+  [CLAUDE_SONNET_5_6.id]: typeof CLAUDE_SONNET_5_6.supports.input
 }
 
 /**
@@ -1149,9 +1305,15 @@ export const ANTHROPIC_MODEL_INPUT_MODALITIES: Readonly<
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.supports.input,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.supports.input,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.supports.input,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.supports.input,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.supports.input,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.supports.input,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.supports.input,
+  [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.supports.input,
+  [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.supports.input,
+  [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.supports.input,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.supports.input,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.supports.input,
 } satisfies AnthropicModelInputModalitiesByName
 
 /**
@@ -1172,12 +1334,40 @@ export const ANTHROPIC_NO_FORCED_TOOL_MODELS: ReadonlySet<string> = new Set(
     CLAUDE_SONNET_5,
     CLAUDE_OPUS_5,
     CLAUDE_FABLE_5_1,
+    CLAUDE_FABLE_5_2,
     CLAUDE_OPUS_5_5,
     CLAUDE_SONNET_5_5,
     CLAUDE_HAIKU_5_5,
+    CLAUDE_OPUS_5_6,
+    CLAUDE_SONNET_5_6,
   ]
     .filter((model) => 'forced_tool_choice' in model.supports)
     .map((model) => model.id),
+)
+
+/**
+ * Models that 400 on a non-default `temperature`, `top_p`, or `top_k`. The
+ * text adapter drops those keys, because callers (and the summarize default
+ * `temperature: 0.3`) can't know a given model rejects them (#1703).
+ */
+export const ANTHROPIC_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set(
+  [
+    CLAUDE_OPUS_5_6.id,
+    CLAUDE_SONNET_5_6.id,
+    CLAUDE_MYTHOS_5.id,
+    CLAUDE_MYTHOS_5_1.id,
+    CLAUDE_MYTHOS_5_2.id,
+    CLAUDE_OPUS_4_7.id,
+    CLAUDE_OPUS_4_8.id,
+    CLAUDE_FABLE_5.id,
+    CLAUDE_FABLE_5_1.id,
+    CLAUDE_FABLE_5_2.id,
+    CLAUDE_SONNET_5.id,
+    CLAUDE_OPUS_5.id,
+    CLAUDE_OPUS_5_5.id,
+    CLAUDE_SONNET_5_5.id,
+    CLAUDE_HAIKU_5_5.id,
+  ],
 )
 
 // Reasoning
@@ -1200,9 +1390,15 @@ const ANTHROPIC_REASONING = {
   [CLAUDE_SONNET_5.id]: CLAUDE_SONNET_5.reasoning,
   [CLAUDE_OPUS_5.id]: CLAUDE_OPUS_5.reasoning,
   [CLAUDE_FABLE_5_1.id]: CLAUDE_FABLE_5_1.reasoning,
+  [CLAUDE_FABLE_5_2.id]: CLAUDE_FABLE_5_2.reasoning,
   [CLAUDE_OPUS_5_5.id]: CLAUDE_OPUS_5_5.reasoning,
   [CLAUDE_SONNET_5_5.id]: CLAUDE_SONNET_5_5.reasoning,
   [CLAUDE_HAIKU_5_5.id]: CLAUDE_HAIKU_5_5.reasoning,
+  [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.reasoning,
+  [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.reasoning,
+  [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.reasoning,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.reasoning,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.reasoning,
 }
 
 /**

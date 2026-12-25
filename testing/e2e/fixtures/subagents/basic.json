@@ -252,6 +252,94 @@
       "response": {
         "content": "The writer is done."
       }
+    },
+    {
+      "match": {
+        "userMessage": "[subagent-routed-usage] count squid tokens",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "content": "Squids have three hearts.",
+        "usage": {
+          "prompt_tokens": 11,
+          "completion_tokens": 7,
+          "total_tokens": 18
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[subagent-routed-handoff] count squid tokens",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "content": "Squids have three hearts.",
+        "usage": {
+          "prompt_tokens": 11,
+          "completion_tokens": 7,
+          "total_tokens": 18
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[subagent-routed-handoff] count squid tokens",
+        "sequenceIndex": 1
+      },
+      "response": {
+        "content": "Noted.",
+        "usage": {
+          "prompt_tokens": 23,
+          "completion_tokens": 5,
+          "total_tokens": 28
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[subagent-string-usage] price vendor b",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "pricer",
+            "arguments": "{\"task\":\"[subagent-string-usage-task] Price Vendor B.\"}"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 13,
+          "completion_tokens": 4,
+          "total_tokens": 17
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[subagent-string-usage-task] Price Vendor B."
+      },
+      "response": {
+        "content": "Vendor B costs 40 EUR.",
+        "usage": {
+          "prompt_tokens": 11,
+          "completion_tokens": 7,
+          "total_tokens": 18
+        }
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[subagent-string-usage] price vendor b",
+        "sequenceIndex": 1
+      },
+      "response": {
+        "content": "Pricing is ready.",
+        "usage": {
+          "prompt_tokens": 29,
+          "completion_tokens": 5,
+          "total_tokens": 34
+        }
+      }
     }
   ]
 }

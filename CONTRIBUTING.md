@@ -12,7 +12,7 @@ Thanks for contributing! This guide covers everything you need to get from a fre
 
 ## Prerequisites
 
-- **pnpm**: 11.9.0 or newer. Use the version pinned in `packageManager` (`pnpm@11.9.0`).
+- **pnpm**: 11.29.1 or newer. Use the version pinned in `packageManager` (`pnpm@11.29.1`).
   - Recommended: install via [Corepack](https://nodejs.org/api/corepack.html). Run `corepack enable` once and pnpm is managed automatically.
 - **Node**: the Node 24 version in `.nvmrc`. On Node 22, Nx fails to load the workspace plugin.
 - **Git**.
@@ -51,27 +51,33 @@ For deeper architecture details (adapter system, isomorphic tools, framework int
 
 ## Syncing model metadata
 
-`pnpm generate:models` is the maintainer command behind the daily **Sync Model Metadata** workflow (branch `automated/sync-models`). It:
+`pnpm generate:models` is the maintainer command behind the daily `sync-models` workflow on TanStack Source (`.source/workflows/sync-models.ts`, branch `automated/sync-models`). It:
 
 1. Fetches OpenRouter, Vercel AI Gateway, Lovable AI Gateway, and Neon AI Gateway catalogs.
 2. Regenerates `packages/ai-openrouter/src/model-meta.ts` and the Vercel Gateway and Neon model lists.
-3. Inserts **new** native-provider models into `packages/ai-openai`, `ai-anthropic`, `ai-gemini`, and `ai-grok`.
-4. Inserts **new** ElevenLabs text-to-speech, music, sound-effect, and voice-design ids from [modelschemas](https://modelschemas.com/v1/schemas/elevenlabs) into `packages/ai-elevenlabs/src/model-meta.ts`. Transcription ids stay hand-maintained.
+3. Inserts **new** native-provider models from [modelschemas](https://modelschemas.com) (`@modelschemas/client`) into `ai-openai`, `ai-anthropic`, `ai-gemini`, `ai-grok`, `ai-groq`, `ai-mistral`, and `ai-byteplus`. Ids, activity, limits, modalities, capabilities, and server tools come from each provider's own catalog, with no second source. A field the catalog leaves `null` is unknown and writes nothing. The sync skips a row that is not a chat model, or that does not state its input modalities and text output (the log counts each reason). Model metadata has no prices: they change faster than a release, so apps read them live (`docs/advanced/model-prices.md`).
+4. Inserts **new** ElevenLabs text-to-speech, music, sound-effect, and voice-design ids from [modelschemas](https://modelschemas.com/v1/schemas/elevenlabs) into `packages/ai-elevenlabs/src/model-meta.ts` (`scripts/sync-elevenlabs-models.ts`, also through `@modelschemas/client`). Text-to-speech ids are catalog rows with `providerMetadata.canDoTextToSpeech`. Music, sound-effect, and voice-design ids are the `model_id` enums of their request schemas. Transcription ids stay hand-maintained.
 5. Writes a patch changeset for the packages that changed.
+
+The sync builds every file before it writes one, so a run that stops leaves no partial change. It stops with an error when modelschemas is down, when a catalog is empty, when one row does not have a field the sync reads in the shape it reads it (a missing `rawId`, a renamed `modalities`, a capability flag that is not a boolean), or when an array or type map it must update is missing from a `model-meta.ts`.
+
+Reads against modelschemas work without a key (60 req/h per IP). For the higher limit, an admin sets the `MODELSCHEMAS_API_KEY` CI secret: `src secret set MODELSCHEMAS_API_KEY --env development --host modelschemas.com --header Authorization < key.txt`.
 
 Rules the generator follows:
 
 - Keep OpenRouter routing aliases (ids that start with `~`) in the OpenRouter catalog. Users can pass `chat({ model: '~anthropic/claude-haiku-latest' })`. The generated constant name maps `~` to `_`.
-- Do **not** copy those aliases into native provider files (`ai-openai`, `ai-anthropic`, `ai-gemini`, `ai-grok`). Those adapters only accept the provider's own ids.
-- For a new native-provider model, write id, modalities, and pricing. Infer features from OpenRouter `supported_parameters` when that field exists. Do **not** copy another model's tool list (`computer_use`, `google_search`, `x_search`, and similar).
-- Anthropic first-party ids use dashes (`claude-fable-5-1`). OpenRouter uses dots (`claude-fable-5.1`). The generator hyphenates Anthropic ids on insert. Do not copy the dotted OpenRouter slug into `ai-anthropic`.
+- Do **not** copy those aliases into native provider files (any of the seven packages above). Those adapters only accept the provider's own ids.
+- For a new native-provider model, write id, limits, and modalities. Infer features from the catalog capabilities: a map of flags where only `true` counts (an absent key is unknown). A model reasons when its row has a `reasoning` object or a `reasoning` flag. `reasoning_effort` and `include_reasoning` do not count: they say that the endpoint accepts the parameter, for every model on it. Write `supports.tools` from the row's `serverTools`, kept to the tool kinds the adapter implements. `serverTools: null` is unknown and writes `[]`. Do **not** copy another model's tool list (`computer_use`, `google_search`, `x_search`, and similar). The sync does not write a model's `reasoning` levels yet: add those by hand, with the entry in the provider's `*_REASONING` map. BytePlus inserts never claim `structured_outputs`: that gate is a live-probed list.
+- ElevenLabs music and voice-design ids are pinned to SDK unions. An id the ElevenLabs SDK does not know yet fails the type-check, so wait for the SDK. BytePlus video and image duration/size tables stay hand-curated.
+- Anthropic first-party ids use dashes (`claude-fable-5-1`). OpenRouter uses dots (`claude-fable-5.1`). The generator takes the modelschemas native id (already hyphenated) and does not copy the dotted OpenRouter slug into `ai-anthropic`. Dated Anthropic snapshots (`claude-haiku-4-5-20251001`) are skipped; the undated alias is the public id.
 - Write a row in the provider's `*ChatModelToolCapabilitiesByName` map for every new chat model, even when `supports.tools` is still `[]`. Missing that row makes `ResolveToolCapabilities` fall back to `readonly []`.
-- For new Anthropic models, infer the provider-options mix from the catalog: no sampling parameters → `AnthropicMaxTokensOptions`; `reasoning.mandatory` → `AnthropicAdaptiveOnlyThinkingOptions` plus `AnthropicOutputConfigOptions`.
+- For new Anthropic models, infer the provider-options mix from the catalog: a sampling flag that is `true` → `AnthropicSamplingOptions`; none → `AnthropicMaxTokensOptions`. Thinking is not in the mix: `chat({ reasoning })` sets it. Every new Claude model gets `AnthropicCacheControlOptions`.
+- The age check reads `firstSeenAt`: the release date when the provider states one, and otherwise the day modelschemas first saw the id. A model released more than 30 days before the last sync is not added. To add an older model, write it by hand, or use a one-off older cutoff in `scripts/.sync-models-last-run`.
 - Leave curated tools and flags on existing models alone. Edit those by hand after the sync PR opens.
 
 Do not rebase or hand-edit `automated/sync-models`. The next scheduled run force-pushes that branch from `main`. Merge generator fixes to `main` first, then let the workflow rebuild the sync PR.
 
-The workflow pushes with `GITHUB_TOKEN`, so GitHub does not start Test / E2E on that push. After a sync, a maintainer with write access can run the PR checks from the Actions tab, or push an empty commit to `automated/sync-models`.
+The workflow opens the sync PR on TanStack Source only, and `main` merges on GitHub. A maintainer clicks **Open on GitHub** on that PR (or runs `src github-sync open <number>`) once. After that, each daily force-push goes on to the GitHub PR, and its checks run there.
 
 ## Day-to-day commands
 
@@ -91,6 +97,8 @@ All commands are run from the repo root. Nx handles affected detection and cachi
 | Run the affected-PR check     | `pnpm test:pr`      |
 | E2E suite                     | `pnpm test:e2e`     |
 | E2E with Playwright UI        | `pnpm test:e2e:ui`  |
+
+On TanStack Source, the `autofix` check runs `pnpm format` on your PR and adds the result as a fixup. On a PR from GitHub, the fixup stays a suggestion until someone runs `src ci fixup apply <id>`.
 
 Working on a single package? `cd packages/<pkg>` and use its scripts directly (`pnpm test:lib`, `pnpm test:types`, etc.).
 
@@ -124,7 +132,9 @@ There is no baseline file to keep in sync, and nothing to update when a package 
 
 Read the numbers in the PR comment that the `Coverage` job posts. It shows a per-package table with deltas, and the job updates the same comment on each push. A PR from a fork gets no comment, because its token cannot write one. The same table is in the job summary: open the `Coverage` job from the PR's Checks tab.
 
-Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. Keep the `--` args in `coverage.yml` and `pr.yml` identical: Nx hashes them, so any difference causes a cache miss.
+On TanStack Source, the same check runs as the `coverage` workflow. Its table is on the Coverage card of the PR page, not in a comment.
+
+Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. On TanStack Source, the `warm` job of the `coverage` workflow fills the forge task cache in the same way. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. Keep the `--` args of the head run, the base run, and the `warm` job in `.source/workflows/coverage.ts` identical: Nx hashes them, so any difference causes a cache miss.
 
 ### If the job says coverage fell under 60%
 
@@ -235,7 +245,7 @@ The defensive `ignore` list in `.changeset/config.json` blocks accidental public
 
 1. Push your branch and open a PR against `main`.
 2. Fill the PR template. Tick **docs** and **changeset** honestly, or say why you skipped them.
-3. CI runs: `pnpm test:pr` (sherif workspace check, knip dead-code, docs link verification, oxlint, unit tests, typecheck, build artifacts, build), the `Coverage` regression gate, and the full E2E suite.
+3. CI runs: `pnpm test:pr` (sherif workspace check, knip dead-code, docs link verification, oxlint, unit tests, typecheck, the React Native smoke when `ai-react` or its dependencies change, build artifacts, build), the `Coverage` regression gate, and the full E2E suite. On TanStack Source the `pr` workflow runs `pnpm test:pr:sharded` plus the `ai-harness` unit tests in 3 shards.
 4. Address review comments.
 5. A maintainer merges. Releases are cut via Changesets. Your changeset entry lands in the next release.
 

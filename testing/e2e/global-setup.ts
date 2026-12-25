@@ -1,6 +1,6 @@
 import { LLMock } from '@copilotkit/aimock'
 import fs from 'fs'
-import http from 'http'
+import type http from 'http'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { isDeepStrictEqual } from 'node:util'
@@ -49,6 +49,14 @@ export default async function globalSetup() {
   // pattern above.
   mock.mount('/v1/text-to-speech', elevenLabsTTSMount())
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
+  mock.mount('/tts/bytes', cartesiaTTSMount())
+  mock.mount('/stt', cartesiaSTTMount())
+  // Transcription uploads: answers with the name and type of the uploaded
+  // file as the transcript text, so a spec can check how an adapter names a
+  // Blob or a data URL on the wire.
+  mock.mount('/transcription-file-name', transcriptionFileNameMount())
+  // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
+  mock.mount('/v1/live/sessions', openaiLiveMount())
 
   // Gemini TTS hits the standard Gemini generateContent endpoint
   // (POST /v1beta/models/{model}:generateContent) with
@@ -138,6 +146,10 @@ export default async function globalSetup() {
   // arrives AFTER the finish_reason chunk. This mount hand-crafts that exact
   // wire shape so the companion spec can assert cost reaches RUN_FINISHED.usage.
   mock.mount('/openrouter-cost', openRouterCostMount())
+  mock.mount(
+    '/openrouter-interleaved-reasoning',
+    openRouterInterleavedReasoningMount(),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -179,6 +191,15 @@ export default async function globalSetup() {
   // which request sections ended with a `cachePoint` block and answers with
   // Bedrock's cache usage counters; the companion spec asserts both.
   mock.mount('/bedrock-converse-cache', bedrockConverseCacheMount())
+  mock.mount(
+    '/bedrock-converse-incomplete-stream',
+    bedrockConverseIncompleteStreamMount(),
+  )
+  mock.mount(
+    '/bedrock-converse-structured-overflow',
+    bedrockConverseStructuredOverflowMount(),
+  )
+  mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
   // decide() usage on a failed answer mapping. aimock has no OpenAI Decisions
@@ -187,21 +208,45 @@ export default async function globalSetup() {
   // asserts `decide()` rejects and still reports that usage.
   mock.mount('/evaluate-usage-on-failure', evaluateUsageOnFailureMount())
 
-  // Failed evaluate requests. TypeSafe takes a path prefix, but the Vercel
-  // Gateway adapter keeps only the origin of its baseURL, so that mount sits on
-  // the real evaluate path. Both answer only requests carrying the
-  // `x-evaluate-http-status` header and fall through otherwise.
   // embed() abort: `/v1/embeddings` never answers, and `/status` reports
   // whether the client closed the request. The embedding-abort spec checks
   // that `embed({ timeout })` cancels the real HTTP request.
   mock.mount('/embedding-abort', embeddingAbortMount())
 
+  // Failed evaluate requests. TypeSafe takes a path prefix, but the Vercel
+  // Gateway adapter keeps only the origin of its baseURL, so that mount sits on
+  // the real decision path. Both answer only requests carrying the
+  // `x-evaluate-http-status` header and fall through otherwise.
   mock.mount('/evaluate-http-status', evaluateHttpStatusMount())
-  mock.mount('/v4/ai/evaluation-model', evaluateHttpStatusMount())
+  mock.mount('/v4/ai/decision-model', evaluateHttpStatusMount())
+
+  // Vercel AI Gateway model routes. aimock has no `/v4/ai/*` routes, and the
+  // gateway adapters keep only the origin of their baseURL, so these mounts
+  // sit on the real paths. Each one answers only requests that carry the
+  // gateway headers for its model and falls through for all others. Each one
+  // also checks the request body and answers 400 when it is wrong. The
+  // decision mount comes after the failed-request mount above, so a request
+  // with `x-evaluate-http-status` still gets its error status.
+  mock.mount('/v4/ai/speech-model', vercelGatewaySpeechMount())
+  mock.mount('/v4/ai/transcription-model', vercelGatewayTranscriptionMount())
+  mock.mount('/v4/ai/video-model', vercelGatewayVideoMount())
+  mock.mount('/v4/ai/reranking-model', vercelGatewayRerankMount())
+  mock.mount('/v4/ai/decision-model', vercelGatewayDecisionMount())
+
+  // OpenAI's transcription streaming protocol is not synthesized by aimock.
+  // Keep this on a dedicated base URL so all other audio requests continue to
+  // use aimock's native transcription fixture.
+  mock.mount('/openrouter-stt', openRouterSTTMount())
+  mock.mount('/transcription-stream', openaiTranscriptionStreamMount())
 
   // aimock has no OpenAI Decisions API route, so this mount answers
   // `/v1/decisions` with a refusal plus usage for the evaluate-refusal spec.
   mock.mount('/evaluate-refusal', evaluateRefusalMount())
+
+  // aimock has no Gemini Decisions API route, so this mount answers
+  // `/v1beta/decisions` with a happy-path choice/score/boolean answer plus
+  // Gemini-shaped usage for the evaluate-gemini spec.
+  mock.mount('/evaluate-gemini', geminiDecisionsMount())
 
   // BytePlus. Ark (chat, Seedream image, Seedance video) serves its whole data
   // plane under /api/v3, and Seed Speech (TTS/ASR) mounts its own endpoints at
@@ -218,6 +263,7 @@ export default async function globalSetup() {
   mock.mount('/v1/text-to-voice', elevenlabsVoiceMount())
 
   mock.mount('/api/v3', byteplusSeedanceMount())
+  mock.mount('/api/v3', byteplusAudioMount())
   mock.mount('/api/v3', byteplusTTSMount())
   mock.mount('/api/v3', byteplusASRMount())
 
@@ -351,6 +397,151 @@ function geminiTTSMount(): Mountable {
   }
 }
 
+function openaiTranscriptionStreamMount(): Mountable {
+  const pendingCompletions = new Map<string, () => void>()
+  const closedByClient = new Map<string, boolean>()
+  const closedWhilePending = new Map<string, boolean>()
+  // ponytail: only tests that POST /hold wait for /release. Other callers finish.
+  const held = new Set<string>()
+
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (pathname === '/status' && req.method === 'GET') {
+        const testId = new URL(req.url ?? '', 'http://x').searchParams.get(
+          'testId',
+        )
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            closedByClient: closedByClient.get(testId ?? '') ?? false,
+            closedWhilePending: closedWhilePending.get(testId ?? '') ?? false,
+            pending: pendingCompletions.has(testId ?? ''),
+          }),
+        )
+        return true
+      }
+
+      if (
+        (pathname === '/hold' || pathname === '/release') &&
+        req.method === 'POST'
+      ) {
+        const testId = req.headers['x-test-id']
+        if (pathname === '/hold') {
+          if (typeof testId === 'string') held.add(testId)
+          res.statusCode = 204
+          res.end()
+          return true
+        }
+        const release =
+          typeof testId === 'string'
+            ? pendingCompletions.get(testId)
+            : undefined
+        if (typeof testId === 'string') held.delete(testId)
+        if (release) {
+          release()
+          res.statusCode = 204
+        } else {
+          res.statusCode = 404
+        }
+        res.end()
+        return true
+      }
+
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST') {
+        return false
+      }
+
+      const body = await readBody(req)
+      const boundary = req.headers['content-type']?.match(
+        /boundary=(?:"([^"]+)"|([^;]+))/i,
+      )
+      const boundaryValue = boundary?.[1] ?? boundary?.[2]?.trim()
+      const streamPart = boundaryValue
+        ? body
+            .split(`--${boundaryValue}`)
+            .find((part) =>
+              /Content-Disposition: form-data;\s*name="stream"/i.test(part),
+            )
+        : undefined
+      const streamValue = streamPart?.split('\r\n\r\n', 2)[1]?.trim()
+      const text = 'I would like to buy a Fender Stratocaster please'
+      const testId = req.headers['x-test-id']
+      let completion: Promise<void> | undefined
+      if (
+        streamValue === 'true' &&
+        typeof testId === 'string' &&
+        held.has(testId)
+      ) {
+        closedByClient.set(testId, false)
+        closedWhilePending.set(testId, false)
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            closedByClient.set(testId, true)
+            closedWhilePending.set(testId, pendingCompletions.has(testId))
+          }
+        })
+        completion = new Promise<void>((resolve) => {
+          const release = () => {
+            clearTimeout(timeout)
+            if (pendingCompletions.get(testId) === release) {
+              pendingCompletions.delete(testId)
+            }
+            resolve()
+          }
+          const timeout = setTimeout(release, 15_000)
+          pendingCompletions.set(testId, release)
+        })
+      }
+
+      res.statusCode = 200
+      if (streamValue !== 'true') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ text }))
+        return true
+      }
+
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      const events = [
+        {
+          type: 'transcript.text.delta',
+          delta: 'I would like to buy a ',
+        },
+        {
+          type: 'transcript.text.delta',
+          delta: 'Fender Stratocaster please',
+        },
+        {
+          type: 'transcript.text.done',
+          text,
+          usage: {
+            type: 'tokens',
+            input_tokens: 8,
+            output_tokens: 7,
+            total_tokens: 15,
+          },
+        },
+      ]
+
+      for (const [index, event] of events.entries()) {
+        if (index > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+        if (event.type === 'transcript.text.done') await completion
+        if (res.destroyed) return true
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+      }
+      res.end()
+      return true
+    },
+  }
+}
+
 function geminiJsonSchemaToolMount(): Mountable {
   return {
     async handleRequest(
@@ -419,24 +610,33 @@ function geminiJsonSchemaToolMount(): Mountable {
 }
 
 /**
- * Answers a Gemini stream request only when `chat({ reasoning: { level:
- * 'medium' } })` reached the wire as a medium thinking budget.
+ * Answers a Gemini stream request only when the reasoning request reached the
+ * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
+ * a thinking budget of 8192.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
     async handleRequest(
       req: http.IncomingMessage,
       res: http.ServerResponse,
+      pathname: string,
     ): Promise<boolean> {
       if (req.method !== 'POST') return false
       const body = await readJsonRequestBody(req)
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
+      const byLevel = pathname.includes('gemini-4-argon')
+      const expected = byLevel
+        ? 'a MEDIUM thinking level'
+        : 'a thinking budget of 8192'
       if (
         thinking?.includeThoughts !== true ||
-        thinking.thinkingBudget !== 8192 ||
-        thinking.thinkingLevel !== undefined
+        (byLevel
+          ? thinking.thinkingLevel !== 'MEDIUM' ||
+            thinking.thinkingBudget !== undefined
+          : thinking.thinkingBudget !== 8192 ||
+            thinking.thinkingLevel !== undefined)
       ) {
         res.statusCode = 400
         res.setHeader('Content-Type', 'application/json')
@@ -444,7 +644,7 @@ function geminiReasoningWireMount(): Mountable {
           JSON.stringify({
             error: {
               code: 400,
-              message: `Expected a thinking budget of 8192, got ${JSON.stringify(thinking)}.`,
+              message: `Expected ${expected}, got ${JSON.stringify(thinking)}.`,
               status: 'INVALID_ARGUMENT',
             },
           }),
@@ -758,11 +958,14 @@ function rejectGeminiRequest(res: http.ServerResponse, message: string): true {
  * - `/api/gemini-native-image-wire` checks snake_case `safety_settings` and
  *   `generation_config.thinking_level`, then a chained edit that sends
  *   `previous_interaction_id` and no image block
+ * - `/api/gemini-nano-banana-3` sends `gemini-nano-banana-3` requests, which
+ *   `handleNanoBanana3` checks per stage
  */
 function geminiNativeImageMount(): Mountable {
   const NATIVE_IMAGE_MODELS = new Set([
     'gemini-3.1-flash-image',
     'gemini-nano-banana-2.1',
+    'gemini-nano-banana-3',
   ])
 
   // Coupled to the `size` values in api.gemini-image-ga-models.ts.
@@ -845,6 +1048,10 @@ function geminiNativeImageMount(): Mountable {
           res,
           `Field "${leaked}" reached the Interactions image request.`,
         )
+      }
+
+      if (model === 'gemini-nano-banana-3') {
+        return handleNanoBanana3(body, format, res)
       }
 
       const generationConfig = asRecord(body.generation_config)
@@ -933,6 +1140,130 @@ function geminiNativeImageMount(): Mountable {
       return true
     },
   }
+}
+
+/**
+ * Checks one `/api/gemini-nano-banana-3` stage. The stage is read from the
+ * request: a `generation_config.image_config.task`, a mask annotation, a video
+ * block, or (otherwise) the transparent + image-search stage. A wrong field
+ * gets a 400, so the route's stage reports the error.
+ */
+function handleNanoBanana3(
+  body: Record<string, unknown>,
+  format: Record<string, unknown>,
+  res: http.ServerResponse,
+): true {
+  const input = Array.isArray(body.input) ? body.input.map(asRecord) : []
+  const task = asRecord(asRecord(body.generation_config)?.image_config)?.task
+  const png = { type: 'image', mime_type: 'image/png', data: TINY_PNG_BASE64 }
+  let steps: Array<unknown>
+
+  if (task === 'upscale') {
+    if (input.length !== 1 || input[0]?.type !== 'image') {
+      return rejectGeminiRequest(res, 'upscale input must be one image block.')
+    }
+    if (format.image_size !== '4K' || 'aspect_ratio' in format) {
+      return rejectGeminiRequest(
+        res,
+        'upscale needs image_size "4K" and no aspect_ratio.',
+      )
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else if (task === 'svg_layering') {
+    const svg = {
+      type: 'image',
+      mime_type: 'image/svg+xml',
+      data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString(
+        'base64',
+      ),
+    }
+    steps = [{ type: 'model_output', content: [svg, png] }]
+  } else if (input.some((block) => Array.isArray(block?.annotations))) {
+    const types = input.map(
+      (block) =>
+        asRecord(
+          Array.isArray(block?.annotations) ? block.annotations[0] : undefined,
+        )?.reference_type,
+    )
+    if (types[0] !== 'base_image' || types[1] !== 'mask') {
+      return rejectGeminiRequest(
+        res,
+        `mask edit needs [base_image, mask] annotations, got ${JSON.stringify(types)}.`,
+      )
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else if (input.some((block) => block?.type === 'video')) {
+    const video = input.find((block) => block?.type === 'video')
+    if (typeof video?.uri !== 'string') {
+      return rejectGeminiRequest(res, 'video block must carry a uri.')
+    }
+    steps = [{ type: 'model_output', content: [png] }]
+  } else {
+    const tool = Array.isArray(body.tools) ? asRecord(body.tools[0]) : undefined
+    if (
+      format.background !== 'transparent' ||
+      format.mime_type !== 'image/png' ||
+      format.image_size !== '8K' ||
+      format.aspect_ratio !== '8:1'
+    ) {
+      return rejectGeminiRequest(
+        res,
+        `response_format must be transparent PNG at 8:1_8K, got ${JSON.stringify(format)}.`,
+      )
+    }
+    if (
+      tool?.type !== 'google_search' ||
+      JSON.stringify(tool.search_types) !==
+        JSON.stringify(['web_search', 'image_search'])
+    ) {
+      return rejectGeminiRequest(
+        res,
+        'tools must be [{ type: "google_search", search_types: ["web_search", "image_search"] }].',
+      )
+    }
+    steps = [
+      {
+        type: 'google_search_result',
+        call_id: 'search_1',
+        result: [{ search_suggestions: '<div>e2e suggestions</div>' }],
+      },
+      {
+        type: 'model_output',
+        content: [
+          {
+            type: 'text',
+            text: 'A grounded compass.',
+            annotations: [
+              {
+                type: 'url_citation',
+                url: 'https://example.com/compass',
+                title: 'Compass',
+              },
+            ],
+          },
+          png,
+        ],
+      },
+    ]
+  }
+
+  res.statusCode = 200
+  res.setHeader('Content-Type', 'application/json')
+  res.end(
+    JSON.stringify({
+      id: 'int_e2e_nb3',
+      object: 'interaction',
+      status: 'completed',
+      model: body.model,
+      steps,
+      usage: {
+        total_input_tokens: 8,
+        total_output_tokens: 1120,
+        total_tokens: 1128,
+      },
+    }),
+  )
+  return true
 }
 
 function inputHasImage(input: unknown): boolean {
@@ -1122,7 +1453,7 @@ function geminiOmniVideoMount(): Mountable {
  * there). The standard Gemini adapter's agentic path calls the non-streaming
  * `interactions.create()` and reads `output_text`; aimock's native handler
  * would stream SSE instead. This returns a completed JSON interaction with the
- * text the spec asserts on.
+ * text the spec asserts on, or a `failed` interaction for the failure marker.
  */
 function geminiVideoUnderstandingMount(): Mountable {
   return {
@@ -1139,17 +1470,24 @@ function geminiVideoUnderstandingMount(): Mountable {
       const body = await readJsonRequestBody(req)
       const model =
         typeof body?.model === 'string' ? body.model : 'gemini-3.7-flash'
+      // A request body carrying a `[video-understanding-failed]` marker gets a
+      // `failed` interaction with no output.
+      const failed = JSON.stringify(body ?? {}).includes(
+        '[video-understanding-failed]',
+      )
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           id: 'aimock-vu-1',
           object: 'interaction',
-          status: 'completed',
+          status: failed ? 'failed' : 'completed',
           model,
-          output_text:
-            'The video shows a guitar being played in a music store. A ' +
-            'musician demonstrates the instrument with a bright, clear tone.',
+          ...(!failed && {
+            output_text:
+              'The video shows a guitar being played in a music store. A ' +
+              'musician demonstrates the instrument with a bright, clear tone.',
+          }),
         }),
       )
       return true
@@ -1180,9 +1518,9 @@ const FAKE_AUDIO_BY_FORMAT: Record<string, Buffer> = {
 
 /**
  * Minimal RIFF/WAV container: a 44-byte header describing 16-bit mono PCM at
- * 24 kHz, followed by silence.
+ * the requested sample rate, followed by silence.
  */
-function buildSilentWav(): Buffer {
+function buildSilentWav(sampleRate = 24000): Buffer {
   const samples = Buffer.alloc(64)
   const header = Buffer.alloc(44)
   header.write('RIFF', 0, 'ascii')
@@ -1192,8 +1530,8 @@ function buildSilentWav(): Buffer {
   header.writeUInt32LE(16, 16) // PCM chunk size
   header.writeUInt16LE(1, 20) // format: PCM
   header.writeUInt16LE(1, 22) // channels
-  header.writeUInt32LE(24000, 24) // sample rate
-  header.writeUInt32LE(24000 * 2, 28) // byte rate
+  header.writeUInt32LE(sampleRate, 24) // sample rate
+  header.writeUInt32LE(sampleRate * 2, 28) // byte rate
   header.writeUInt16LE(2, 32) // block align
   header.writeUInt16LE(16, 34) // bits per sample
   header.write('data', 36, 'ascii')
@@ -1419,6 +1757,94 @@ function subtitleFor(textPrompt: string): {
   return { sentences, words }
 }
 
+/**
+ * Answers Seed TTS 3.0 (`POST /api/v3/text-to-speech/{voice_id}/streaming`).
+ * The body is a different shape from Seed Audio 1.0: `text`, `model_id` and a
+ * nested `output_format`, with the voice in the path. The response is JSONL
+ * events, and the audio is split over two `audio` events so the spec proves
+ * the adapter joins the decoded bytes, not the base64 strings.
+ */
+function answerTTS3(
+  res: http.ServerResponse,
+  body: Record<string, unknown>,
+): true {
+  if (typeof body.text !== 'string' || !body.text) {
+    return rejectVoiceRequest(res, 'Missing text.')
+  }
+  if (body.model_id !== 'dola-seed-tts-3.0') {
+    return rejectVoiceRequest(
+      res,
+      `Unexpected model_id: ${String(body.model_id)}.`,
+    )
+  }
+  const format = asRecord(body.output_format)?.format
+  if (typeof format !== 'string' || !(format in FAKE_AUDIO_BY_FORMAT)) {
+    return rejectVoiceRequest(
+      res,
+      `Missing or unsupported output_format.format: ${String(format)}.`,
+    )
+  }
+  const audio = FAKE_AUDIO_BY_FORMAT[format]!
+  const events = [
+    { event: 'ready' },
+    { event: 'audio', audio: audio.subarray(0, 2).toString('base64') },
+    { event: 'audio', audio: audio.subarray(2).toString('base64') },
+    { event: 'final' },
+  ]
+  res.statusCode = 200
+  res.setHeader('Content-Type', 'application/x-ndjson')
+  res.end(events.map((event) => JSON.stringify(event)).join('\n'))
+  return true
+}
+
+/**
+ * Mounts BytePlus audio generation (Dola-Seed-Audio-1.5):
+ * `POST /api/v3/contents/generations`. The request is synchronous and the
+ * audio comes back as a URL. Seedance owns `/contents/generations/tasks`, so
+ * the two mounts do not overlap.
+ */
+function byteplusAudioMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (pathname !== '/contents/generations' || req.method !== 'POST') {
+        return false
+      }
+      const body = await readJsonRequestBody(req)
+      if (!body) return rejectArkRequest(res, 'Malformed JSON body.')
+      if (typeof body.model !== 'string' || !body.model) {
+        return rejectArkRequest(res, 'Missing model.')
+      }
+      const parts = Array.isArray(body.content) ? body.content : []
+      const text = asRecord(parts[0])
+      if (text?.type !== 'text' || typeof text.text !== 'string') {
+        return rejectArkRequest(
+          res,
+          'Missing content[0] text part (the prompt is a content part, not a top-level field).',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          id: 'audgen-e2e',
+          model: body.model,
+          created: 1765152000,
+          content: {
+            audios: [{ url: 'https://example.com/lo-fi-beat.wav' }],
+          },
+          output_format: 'wav',
+          usage: { duration_ms: 5000, final_duration_ms: 5000 },
+        }),
+      )
+      return true
+    },
+  }
+}
+
 function byteplusTTSMount(): Mountable {
   return {
     async handleRequest(
@@ -1426,12 +1852,17 @@ function byteplusTTSMount(): Mountable {
       res: http.ServerResponse,
       pathname: string,
     ): Promise<boolean> {
-      if (pathname !== '/tts/create' || req.method !== 'POST') return false
+      if (req.method !== 'POST') return false
+      const tts3Voice = /^\/text-to-speech\/([^/]+)\/streaming$/.exec(
+        pathname,
+      )?.[1]
+      if (pathname !== '/tts/create' && !tts3Voice) return false
 
       const body = await readJsonRequestBody(req)
       if (!body) {
         return rejectVoiceRequest(res, 'Malformed JSON body.')
       }
+      if (tts3Voice) return answerTTS3(res, body)
       if (typeof body.text_prompt !== 'string' || !body.text_prompt) {
         return rejectVoiceRequest(
           res,
@@ -1515,7 +1946,11 @@ function elevenlabsVoiceMount(): Mountable {
             'Missing voice_description — the design endpoint requires a prompt.',
           )
         }
-        if (body.model_id !== 'eleven_ttv_v3') {
+        // The v4 test sends reference audio, so v4 must arrive with it.
+        const isV4WithReference =
+          body.model_id === 'eleven_ttv_v4' &&
+          body.reference_audio_base64 === 'QUJD'
+        if (body.model_id !== 'eleven_ttv_v3' && !isV4WithReference) {
           return rejectElevenLabsRequest(
             res,
             `Unexpected model_id: ${String(body.model_id)}.`,
@@ -1664,6 +2099,108 @@ function byteplusASRMount(): Mountable {
           },
         }),
       )
+      return true
+    },
+  }
+}
+
+/** Validate Cartesia speech requests and return audio in the requested format. */
+function cartesiaTTSMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const body = await readJsonRequestBody(req)
+      const output = asRecord(body?.output_format)
+      if (
+        body?.model_id !== 'sonic-3.6' ||
+        body.transcript !== 'welcome to the guitar store' ||
+        typeof body.voice !== 'string' ||
+        (output?.container !== 'mp3' &&
+          output?.container !== 'wav' &&
+          output?.container !== 'raw') ||
+        req.headers['cartesia-version'] !== '2026-08-14'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cartesia speech request')
+      }
+      res.statusCode = 200
+      const format = output.container === 'raw' ? 'pcm' : output.container
+      res.setHeader(
+        'Content-Type',
+        format === 'mp3' ? 'audio/mpeg' : `audio/${format}`,
+      )
+      res.end(
+        format === 'wav' ? buildSilentWav(44100) : FAKE_AUDIO_BY_FORMAT[format],
+      )
+      return true
+    },
+  }
+}
+
+/** Validate Cartesia transcription uploads and return a fixed transcript. */
+function cartesiaSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const contentType = req.headers['content-type'] ?? ''
+      let form: FormData
+      try {
+        form = await new Response(Buffer.concat(chunks), {
+          headers: { 'content-type': contentType },
+        }).formData()
+      } catch {
+        return rejectVoiceRequest(res, 'Invalid Cartesia transcription request')
+      }
+      const file = form.get('file')
+      if (
+        !(file instanceof File) ||
+        !Buffer.from(await file.arrayBuffer()).equals(Buffer.from('Hello')) ||
+        form.get('model') !== 'ink-whisper' ||
+        req.headers['cartesia-version'] !== '2026-08-14'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cartesia transcription request')
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          type: 'transcript',
+          text: 'I would like to buy a Fender Stratocaster please',
+          request_id: 'cartesia-e2e',
+          language: 'en',
+          duration: 2.4,
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/** Answer a transcription upload with the name and type of its file. */
+function transcriptionFileNameMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.endsWith('/audio/transcriptions')
+      ) {
+        return false
+      }
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      }).formData()
+      const file = form.get('file')
+      res.setHeader('Content-Type', 'application/json')
+      if (!(file instanceof File)) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: 'No file' }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
       return true
     },
   }
@@ -1867,6 +2404,68 @@ function openRouterCostMount(): Mountable {
             },
           },
         },
+      ]
+
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'text/event-stream')
+      res.setHeader('Cache-Control', 'no-cache')
+      res.setHeader('Connection', 'keep-alive')
+      for (const chunk of chunks) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`)
+      }
+      res.write('data: [DONE]\n\n')
+      res.end()
+      return true
+    },
+  }
+}
+
+/**
+ * Emits an OpenRouter Chat Completions SSE stream with `reasoning_details`
+ * interleaved with visible `content` deltas (#2463).
+ */
+function openRouterInterleavedReasoningMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (
+        req.method !== 'POST' ||
+        !pathname.startsWith('/v1/chat/completions')
+      ) {
+        return false
+      }
+      await drainBody(req)
+
+      const base = {
+        id: 'chatcmpl-interleaved-reasoning',
+        object: 'chat.completion.chunk',
+        created: 1700000000,
+        model: 'openai/gpt-5.5',
+      }
+      const frame = (
+        delta: Record<string, unknown>,
+        finish_reason: string | null = null,
+      ) => ({
+        ...base,
+        choices: [{ index: 0, delta, finish_reason }],
+      })
+      const chunks = [
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Plan A' },
+          ],
+        }),
+        frame({ content: 'First. ' }),
+        frame({
+          reasoning_details: [
+            { type: 'reasoning.text', index: 1, text: 'Check B' },
+          ],
+        }),
+        frame({ content: 'Second.' }),
+        frame({}, 'stop'),
       ]
 
       res.statusCode = 200
@@ -2361,6 +2960,40 @@ function evaluateHttpStatusMount(): Mountable {
 }
 
 /**
+ * Answers `POST /v1/live/sessions` with a fixed GPT-Live SDP answer and keeps
+ * each request body. `GET /v1/live/sessions/requests` returns the bodies.
+ * The adapter cannot send an `X-Test-Id` header, so the spec finds its body
+ * by the SDP offer that it sent.
+ */
+function openaiLiveMount(): Mountable {
+  const bodies: Array<Record<string, unknown> | undefined> = []
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method === 'GET' && pathname === '/requests') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify(bodies))
+        return true
+      }
+      if (req.method !== 'POST' || pathname !== '/') return false
+      bodies.push(await readJsonRequestBody(req))
+      res.statusCode = 201
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          session: { id: 'sess_e2e' },
+          transport: { type: 'webrtc', sdp: 'v=0 answer-e2e' },
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
  * Never answers `POST /v1/embeddings`, and records per `X-Test-Id` whether the
  * client closed that request before a reply. `GET /status?testId=` reads it.
  */
@@ -2428,6 +3061,56 @@ function evaluateRefusalMount(): Mountable {
             output_tokens: 5,
             output_tokens_details: { reasoning_tokens: 0 },
             total_tokens: 45,
+          },
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
+ * Mounts the Gemini Decisions `/v1beta/decisions` response for the
+ * `evaluate-gemini` spec: a choice, a score, and a boolean answer plus the
+ * endpoint's `total_*` usage shape (output tokens are always 0). The Gemini
+ * evaluate adapter maps these to the unified `decide()` result.
+ */
+function geminiDecisionsMount(): Mountable {
+  return {
+    async handleRequest(
+      req: http.IncomingMessage,
+      res: http.ServerResponse,
+      pathname: string,
+    ): Promise<boolean> {
+      if (req.method !== 'POST' || pathname !== '/v1beta/decisions') {
+        return false
+      }
+      await drainBody(req)
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          model: 'gemini-decision-1',
+          answers: {
+            queue: {
+              type: 'choice',
+              choice: 'billing',
+              probabilities: { billing: 0.82, tech: 0.12, sales: 0.06 },
+              confidence: 0.88,
+            },
+            urgency: {
+              type: 'score',
+              score: 1.5,
+              legend: { '0': 'low', '1': 'medium', '2': 'high' },
+              probabilities: { '0': 0.1, '1': 0.4, '2': 0.5 },
+              confidence: 0.77,
+            },
+            refund: { type: 'noul', noul: 0.93 },
+          },
+          usage: {
+            total_input_tokens: 48,
+            total_output_tokens: 0,
+            total_tokens: 48,
           },
         }),
       )
@@ -2564,6 +3247,150 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   })
 }
 
+const utf8 = new TextEncoder()
+const converseCodec = new EventStreamCodec(
+  (bytes) => new TextDecoder().decode(bytes),
+  (text) => utf8.encode(text),
+)
+/** One `vnd.amazon.eventstream` frame of a Converse stream. */
+const converseFrame = (eventType: string, payload: unknown): Buffer =>
+  Buffer.from(
+    converseCodec.encode({
+      headers: {
+        ':event-type': { type: 'string', value: eventType },
+        ':message-type': { type: 'string', value: 'event' },
+        ':content-type': { type: 'string', value: 'application/json' },
+      },
+      body: utf8.encode(JSON.stringify(payload)),
+    }),
+  )
+
+/**
+ * Answers `POST /model/{modelId}/converse-stream` with the HTTP 400 that
+ * Bedrock sends for a `ValidationException`: the exception type and the
+ * request id are response headers, and the body has only a message. The SDK
+ * does not retry a validation error.
+ */
+function bedrockConverseErrorMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST' || !pathname.endsWith('/converse-stream')) {
+        return false
+      }
+      res.statusCode = 400
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('x-amzn-ErrorType', 'ValidationException')
+      res.setHeader('x-amzn-RequestId', 'req-e2e-bedrock-1')
+      res.end(
+        JSON.stringify({
+          message: 'The provided model identifier is invalid.',
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/**
+ * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
+ * whose input is not finished, then ends the body with no `messageStop`, as
+ * when a proxy drops the stream. `/complete/...` closes the call and sends
+ * `messageStop` too.
+ */
+function bedrockConverseIncompleteStreamMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
+        pathname,
+      )?.[1]
+      if (req.method !== 'POST' || !scenario) return false
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 0,
+          delta: { text: 'partial' },
+        }),
+      )
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(
+        converseFrame('contentBlockStart', {
+          contentBlockIndex: 1,
+          start: { toolUse: { toolUseId: 'tooluse_1', name: 'lookup' } },
+        }),
+      )
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 1,
+          delta: { toolUse: { input: '{"query": "par' } },
+        }),
+      )
+      if (scenario === 'complete') {
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 1,
+            delta: { toolUse: { input: 'is"}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 1 }))
+        res.write(converseFrame('messageStop', { stopReason: 'tool_use' }))
+      }
+      res.end()
+      return true
+    },
+  }
+}
+
+/**
+ * Answers `POST /model/{modelId}/converse-stream` with a
+ * `model_context_window_exceeded` stopReason on a forced `structured_output`
+ * tool call.
+ */
+function bedrockConverseStructuredOverflowMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST') return false
+      if (/^\/model\/[^/]+\/converse-stream$/.test(pathname)) {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+        res.write(converseFrame('messageStart', { role: 'assistant' }))
+        res.write(
+          converseFrame('contentBlockStart', {
+            contentBlockIndex: 0,
+            start: {
+              toolUse: {
+                toolUseId: 'tooluse_overflow_1',
+                name: 'structured_output',
+              },
+            },
+          }),
+        )
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 0,
+            delta: { toolUse: { input: '{}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+        res.write(
+          converseFrame('messageStop', {
+            stopReason: 'model_context_window_exceeded',
+          }),
+        )
+        res.write(
+          converseFrame('metadata', {
+            usage: { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 },
+          }),
+        )
+        res.end()
+        return true
+      }
+      return false
+    },
+  }
+}
+
 /**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
@@ -2572,22 +3399,6 @@ function readBody(req: http.IncomingMessage): Promise<string> {
  * on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
-  const utf8 = new TextEncoder()
-  const codec = new EventStreamCodec(
-    (bytes) => new TextDecoder().decode(bytes),
-    (text) => utf8.encode(text),
-  )
-  const frame = (eventType: string, payload: unknown): Buffer =>
-    Buffer.from(
-      codec.encode({
-        headers: {
-          ':event-type': { type: 'string', value: eventType },
-          ':message-type': { type: 'string', value: 'event' },
-          ':content-type': { type: 'string', value: 'application/json' },
-        },
-        body: utf8.encode(JSON.stringify(payload)),
-      }),
-    )
   const endsWithCachePoint = (blocks: unknown): boolean => {
     if (!Array.isArray(blocks) || blocks.length === 0) return false
     const last: unknown = blocks[blocks.length - 1]
@@ -2622,18 +3433,18 @@ function bedrockConverseCacheMount(): Mountable {
 
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
-      res.write(frame('messageStart', { role: 'assistant' }))
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
       res.write(
-        frame('contentBlockDelta', {
+        converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
           delta: { text: JSON.stringify(observed) },
         }),
       )
-      res.write(frame('contentBlockStop', { contentBlockIndex: 0 }))
-      res.write(frame('messageStop', { stopReason: 'end_turn' }))
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(converseFrame('messageStop', { stopReason: 'end_turn' }))
       // Values from a real cache hit: inputTokens is the uncached remainder.
       res.write(
-        frame('metadata', {
+        converseFrame('metadata', {
           usage: {
             inputTokens: 3,
             outputTokens: 4,
@@ -2740,10 +3551,244 @@ function bedrockRerankMount(): Mountable {
   }
 }
 
+/** What a gateway mount sends back: a 200 JSON body, or a 400 with a reason. */
+type GatewayAnswer = { body: unknown } | { reject: string }
+
+/**
+ * Mounts one Vercel AI Gateway `/v4/ai/<kind>-model` route for one model.
+ * The mount answers only a POST with the gateway headers for `model`
+ * (`ai-model-id`, `ai-<kind>-model-specification-version: 4` and
+ * `ai-gateway-protocol-version: 0.0.1`). It falls through for all other
+ * requests. `answer` gets the parsed body and the path after the mount
+ * prefix (`/start` or `/status` for video).
+ */
+function vercelGatewayModelMount(
+  kind: 'speech' | 'transcription' | 'video' | 'reranking' | 'decision',
+  model: string,
+  answer: (
+    body: Record<string, unknown> | undefined,
+    pathname: string,
+  ) => GatewayAnswer,
+): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const isOwnRequest =
+        req.method === 'POST' &&
+        req.headers['ai-model-id'] === model &&
+        req.headers[`ai-${kind}-model-specification-version`] === '4' &&
+        req.headers['ai-gateway-protocol-version'] === '0.0.1'
+      if (!isOwnRequest) return false
+      const result = answer(await readJsonRequestBody(req), pathname)
+      res.setHeader('Content-Type', 'application/json')
+      if ('reject' in result) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: { message: result.reject } }))
+        return true
+      }
+      res.statusCode = 200
+      res.end(JSON.stringify(result.body))
+      return true
+    },
+  }
+}
+
+/** Gateway speech for `openai/tts-1`: the tts spec text in, MP3 bytes out. */
+function vercelGatewaySpeechMount(): Mountable {
+  return vercelGatewayModelMount('speech', 'openai/tts-1', (body) => {
+    if (body?.text !== 'welcome to the guitar store') {
+      return { reject: 'Invalid Vercel Gateway speech request' }
+    }
+    return { body: { audio: FAKE_MP3_BYTES.toString('base64') } }
+  })
+}
+
+/**
+ * Gateway transcription for `openai/whisper-1`. Expects the base64 audio and
+ * the media type that the transcription page sends as a data URL, and answers
+ * with the text the transcription spec checks.
+ */
+function vercelGatewayTranscriptionMount(): Mountable {
+  return vercelGatewayModelMount(
+    'transcription',
+    'openai/whisper-1',
+    (body) => {
+      const isTestAudio =
+        body?.audio === 'SGVsbG8=' && body.mediaType === 'audio/mpeg'
+      if (!isTestAudio) {
+        return { reject: 'Invalid Vercel Gateway transcription request' }
+      }
+      return {
+        body: {
+          text: 'I would like to buy a Fender Stratocaster please',
+          language: 'en',
+          durationInSeconds: 2.4,
+        },
+      }
+    },
+  )
+}
+
+/**
+ * Gateway video for `google/veo-3.1-generate-001`:
+ *
+ * - `POST /v4/ai/video-model/start` takes the video-gen spec prompt and
+ *   returns an opaque `operation`.
+ * - `POST /v4/ai/video-model/status` must send that same `operation` back,
+ *   which proves the adapter's job id carries it. It answers `completed` at
+ *   once, like `geminiVeoMount`, with the same video URL.
+ */
+function vercelGatewayVideoMount(): Mountable {
+  const operation = { id: 'veo-job-e2e', done: false }
+  return vercelGatewayModelMount(
+    'video',
+    'google/veo-3.1-generate-001',
+    (body, pathname) => {
+      if (
+        pathname === '/start' &&
+        body?.prompt === 'a guitar being played in a store'
+      ) {
+        return { body: { operation } }
+      }
+      if (
+        pathname === '/status' &&
+        isDeepStrictEqual(body?.operation, operation)
+      ) {
+        return {
+          body: {
+            status: 'completed',
+            videos: [
+              {
+                type: 'url',
+                url: 'https://example.com/guitar-store.mp4',
+                mediaType: 'video/mp4',
+              },
+            ],
+          },
+        }
+      }
+      return { reject: `Invalid Vercel Gateway video ${pathname} request` }
+    },
+  )
+}
+
+/**
+ * Gateway rerank for `cohere/rerank-v3.5`. Expects the query and the three
+ * serialized documents from the vercel-gateway-rerank route, and returns the
+ * ranking cut to `topN` when the request sets it.
+ */
+function vercelGatewayRerankMount(): Mountable {
+  const documents = [
+    '{"id":"sun","text":"sunny day at the beach"}',
+    '{"id":"rain","text":"rainy afternoon in the city"}',
+    '{"id":"snow","text":"snow in the mountains"}',
+  ]
+  const ranking = [
+    { index: 1, relevanceScore: 0.98 },
+    { index: 2, relevanceScore: 0.3 },
+    { index: 0, relevanceScore: 0.1 },
+  ]
+  return vercelGatewayModelMount('reranking', 'cohere/rerank-v3.5', (body) => {
+    const topN = body?.topN
+    const expectedBody = {
+      query: 'talk about rain',
+      documents: { type: 'text', values: documents },
+      ...(topN === undefined ? {} : { topN: 1 }),
+    }
+    if (!isDeepStrictEqual(body, expectedBody)) {
+      return { reject: 'Invalid Vercel Gateway rerank request' }
+    }
+    return { body: { ranking: topN === 1 ? ranking.slice(0, 1) : ranking } }
+  })
+}
+
+/**
+ * Gateway decision for `typesafe-ai/jev`, in the answers-record shape:
+ * a choice, a score, a boolean, TypeSafe confidence per question, and usage.
+ * Expects the state of the vercel-gateway-decision route as one text part,
+ * and its boolean question sent with the gateway type `boolean`.
+ */
+function vercelGatewayDecisionMount(): Mountable {
+  return vercelGatewayModelMount('decision', 'typesafe-ai/jev', (body) => {
+    const isTestDecision =
+      isDeepStrictEqual(body?.stateParts, [
+        {
+          type: 'text',
+          text: 'Charged twice for the same invoice. Please refund the extra payment.',
+        },
+      ]) && asRecord(asRecord(body?.questions)?.refund)?.type === 'boolean'
+    if (!isTestDecision) {
+      return { reject: 'Invalid Vercel Gateway decision request' }
+    }
+    return {
+      body: {
+        model: 'typesafe-ai/jev',
+        answers: {
+          queue: {
+            type: 'choice',
+            choice: 'billing',
+            probabilities: { billing: 0.82, tech: 0.12, sales: 0.06 },
+          },
+          urgency: {
+            type: 'score',
+            score: 2,
+            probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 },
+          },
+          refund: { type: 'boolean', probability: 0.93 },
+        },
+        providerMetadata: {
+          typesafe: { confidence: { queue: 0.88, urgency: 0.77 } },
+        },
+        usage: { inputTokens: 40, outputTokens: 6 },
+      },
+    }
+  })
+}
+
 function drainBody(req: http.IncomingMessage): Promise<void> {
   return new Promise((resolve, reject) => {
     req.on('data', () => {})
     req.on('end', () => resolve())
     req.on('error', reject)
   })
+}
+
+/** Validate the OpenRouter JSON wire format through the browser generation flow. */
+function openRouterSTTMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/v1/audio/transcriptions' || req.method !== 'POST')
+        return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const body: unknown = JSON.parse(Buffer.concat(chunks).toString())
+      if (
+        typeof body !== 'object' ||
+        body === null ||
+        !('model' in body) ||
+        body.model !== 'openai/whisper-1' ||
+        !('input_audio' in body) ||
+        typeof body.input_audio !== 'object' ||
+        body.input_audio === null ||
+        !('data' in body.input_audio) ||
+        body.input_audio.data !== 'SGVsbG8=' ||
+        !('format' in body.input_audio) ||
+        body.input_audio.format !== 'mp3'
+      ) {
+        return rejectVoiceRequest(
+          res,
+          'Invalid OpenRouter transcription request',
+        )
+      }
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('X-Generation-Id', 'openrouter-stt-e2e')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          usage: { seconds: 2.4, cost: 0.0001 },
+        }),
+      )
+      return true
+    },
+  }
 }

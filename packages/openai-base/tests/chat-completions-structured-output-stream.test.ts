@@ -72,6 +72,15 @@ function deltaChunk(content: string, finishReason: string | null = null) {
   }
 }
 
+/** Build a chunk of a refusal, which OpenAI streams outside `content`. */
+function refusalChunk(refusal: string) {
+  return {
+    id: 'chatcmpl-1',
+    model: 'test-model',
+    choices: [{ delta: { refusal }, finish_reason: null, index: 0 }],
+  }
+}
+
 /** Terminal chunk (with usage). */
 function finishChunk() {
   return {
@@ -225,6 +234,36 @@ describe('OpenAIBaseChatCompletionsTextAdapter.structuredOutputStream', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+
+    it('preserves caller-supplied runId on RUN_STARTED and RUN_FINISHED', async () => {
+      setupStreamingMock([
+        deltaChunk('{"name":"John","age":30}'),
+        finishChunk(),
+      ])
+      const adapter = new TestAdapter()
+
+      const chunks = await collect(
+        adapter.structuredOutputStream!({
+          chatOptions: {
+            runId: 'run-from-client',
+            threadId: 'thread-1',
+            model: 'test-model',
+            messages: [{ role: 'user', content: 'extract' }],
+            logger: testLogger,
+          },
+          outputSchema: personSchema,
+        }),
+      )
+
+      const runStarted = chunks.find((c) => c.type === 'RUN_STARTED')
+      const runFinished = chunks.find((c) => c.type === 'RUN_FINISHED')
+      expect(
+        runStarted?.type === 'RUN_STARTED' ? runStarted.runId : undefined,
+      ).toBe('run-from-client')
+      expect(
+        runFinished?.type === 'RUN_FINISHED' ? runFinished.runId : undefined,
+      ).toBe('run-from-client')
     })
 
     it('passes provider nulls through unchanged (engine un-widens, not the adapter)', async () => {
@@ -426,6 +465,34 @@ describe('OpenAIBaseChatCompletionsTextAdapter.structuredOutputStream', () => {
           (c as { name?: string }).name === 'structured-output.complete',
       )
       expect(complete).toBeUndefined()
+    })
+
+    it('emits RUN_ERROR { code: "refusal" } with the words of the refusal', async () => {
+      setupStreamingMock([
+        refusalChunk("I'm sorry, "),
+        refusalChunk("I can't help with that."),
+        finishChunk(),
+      ])
+      const adapter = new TestAdapter()
+
+      const chunks = await collect(
+        adapter.structuredOutputStream!({
+          chatOptions: {
+            threadId: 'thread-1',
+            model: 'test-model',
+            messages: [{ role: 'user', content: 'extract' }],
+            logger: testLogger,
+          },
+          outputSchema: personSchema,
+        }),
+      )
+
+      expect(chunks.at(-1)).toMatchObject({
+        type: 'RUN_ERROR',
+        code: 'refusal',
+        message: "Model refused: I'm sorry, I can't help with that.",
+        usage: { promptTokens: 10, completionTokens: 20, totalTokens: 30 },
+      })
     })
 
     it('emits RUN_ERROR { code: "parse-error" } when the accumulated JSON is malformed', async () => {

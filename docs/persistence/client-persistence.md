@@ -215,10 +215,11 @@ The library does not watch the scrollbar. Call `loadOlderMessages()` from your o
 
 ### Loading state
 
-`isHydrating` is `true` from the first render until the transcript is in place.
+`isHydrating` is `true` while the client loads the saved chat. It turns `false` even if the load fails.
 
 - If a run still generates, `isLoading` is already `true` when `isHydrating` turns `false`.
-- If the load fails, `isHydrating` turns `false` and `error` is set.
+- If the server load fails (`persistence: true`), the client sets `error`.
+- If a storage adapter fails to read the chat, the client treats the result as if no chat was saved. It does not set `error`.
 
 When the transcript appears depends on the adapter and the framework:
 
@@ -279,9 +280,15 @@ The next `sendMessage` does not send activity rows as model input.
 
 ### Handle restored client tools
 
-A live client tool runs when its call arrives from the stream. Hydration restores its pending execution, but it does not run the browser code again, because that work is not always safe to repeat. The execution stays an internal interrupt, and it is not in `interrupts`.
+If a network error prevents delivery of a client tool result, call `retryInterrupts()`. If the server still reports the same pending batch, the same chat client sends the original result without another tool call.
 
-Use `onInterruptStateChange` to tell restored interrupt state from live updates. By default, a restored batch stays pending. This example cancels every restored batch:
+After a page reload, the client can run a pending tool again. Client tool executions stay hidden from `interrupts`.
+
+With `persistence: true`, two tabs or devices can restore the same pending call. If both register the `.client()` function and neither has a saved result, each can run the tool and submit a result. The server can reject one submission with a `conflict` error. This does not undo changes the tool made in either tab.
+
+If the tool writes to a shared database, use `ctx.threadId` and `ctx.toolCallId` together as an idempotency key. For example, a unique constraint on that pair lets the database accept only one comment per tool call.
+
+Use `onInterruptStateChange` to tell restored interrupt state from live updates. This example requests cancellation for each restored batch.
 
 ```tsx
 import { useEffect, useState } from 'react'

@@ -32,18 +32,16 @@ interface ModelMeta {
   max_output_tokens?: number
   context_window?: number
   knowledge_cutoff?: string
-  pricing?: {
-    input: {
-      normal: number
-      cached?: number
-    }
-    output: {
-      normal: number
-    }
-  }
   /** The model's data for `chat({ reasoning })`. None: it does not reason. */
   reasoning?: ModelReasoning
 }
+
+const GROK_RESPONSES_TOOLS = [
+  'web_search',
+  'x_search',
+  'file_search',
+  'mcp',
+] as const satisfies ReadonlyArray<GrokProviderToolKind>
 
 const GROK_4_5 = {
   name: 'grok-4.5',
@@ -52,16 +50,7 @@ const GROK_4_5 = {
     input: ['text', 'image', 'document'],
     output: ['text'],
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
-    tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.3,
-    },
-    output: {
-      normal: 6,
-    },
+    tools: GROK_RESPONSES_TOOLS,
   },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta
@@ -73,16 +62,7 @@ const GROK_4_6 = {
     input: ['text', 'image', 'document'],
     output: ['text'],
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
-    tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.5,
-    },
-    output: {
-      normal: 6,
-    },
+    tools: GROK_RESPONSES_TOOLS,
   },
   reasoning: EFFORT_LOW_TO_XHIGH,
 } as const satisfies ModelMeta
@@ -95,16 +75,7 @@ const GROK_4_7 = {
     input: ['text', 'image', 'document'],
     output: ['text'],
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
-    tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 1.6,
-      cached: 0.4,
-    },
-    output: {
-      normal: 4.8,
-    },
+    tools: GROK_RESPONSES_TOOLS,
   },
   reasoning: EFFORT_LOW_TO_XHIGH,
 } as const satisfies ModelMeta
@@ -115,27 +86,12 @@ export type GrokProviderToolKind =
   | 'file_search'
   | 'mcp'
 
-const GROK_RESPONSES_TOOLS = [
-  'web_search',
-  'x_search',
-  'file_search',
-  'mcp',
-] as const satisfies ReadonlyArray<GrokProviderToolKind>
-
-// Imagine API image models. Pricing is per generated image (output only).
+// Imagine API image models.
 const GROK_IMAGINE_IMAGE = {
   name: 'grok-imagine-image',
   supports: {
     input: ['text', 'image'],
     output: ['image'],
-  },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.02,
-    },
   },
 } as const satisfies ModelMeta
 
@@ -144,14 +100,6 @@ const GROK_IMAGINE_IMAGE_QUALITY = {
   supports: {
     input: ['text', 'image'],
     output: ['image'],
-  },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.05,
-    },
   },
 } as const satisfies ModelMeta
 
@@ -163,18 +111,9 @@ const GROK_IMAGINE_IMAGE_2_0 = {
     input: ['text', 'image'],
     output: ['image'],
   },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0.04,
-    },
-  },
 } as const satisfies ModelMeta
 
-// Imagine API video models. Pricing is per second of generated video
-// (output only); generated videos carry an audio track.
+// Imagine API video models. Generated videos carry an audio track.
 //
 // Both models support text-to-video and image-to-video (a starting-frame
 // image is optional). grok-imagine-video-1.5 is the documented default: it
@@ -189,15 +128,6 @@ const GROK_IMAGINE_VIDEO = {
     input: ['text', 'image', 'video'],
     output: ['video', 'audio'],
   },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      // per second of video
-      normal: 0.05,
-    },
-  },
 } as const satisfies ModelMeta
 
 const GROK_IMAGINE_VIDEO_1_5 = {
@@ -205,15 +135,6 @@ const GROK_IMAGINE_VIDEO_1_5 = {
   supports: {
     input: ['text', 'image'],
     output: ['video', 'audio'],
-  },
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      // per second of video
-      normal: 0.08,
-    },
   },
 } as const satisfies ModelMeta
 
@@ -226,15 +147,6 @@ const GROK_4_3 = {
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
     tools: GROK_RESPONSES_TOOLS,
   },
-  pricing: {
-    input: {
-      normal: 1.25,
-      cached: 0.2,
-    },
-    output: {
-      normal: 2.5,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_HIGH,
 } as const satisfies ModelMeta
 
@@ -246,15 +158,6 @@ const GROK_BUILD_0_1 = {
     output: ['text'],
     capabilities: ['reasoning', 'structured_outputs', 'tool_calling'],
     tools: GROK_RESPONSES_TOOLS,
-  },
-  pricing: {
-    input: {
-      normal: 1,
-      cached: 0.2,
-    },
-    output: {
-      normal: 2,
-    },
   },
 } as const satisfies ModelMeta
 
@@ -470,6 +373,8 @@ export const GROK_MODEL_INPUT_MODALITIES: Readonly<
 export type GrokChatModelToolCapabilitiesByName = {
   [GROK_4_3.name]: typeof GROK_4_3.supports.tools
   [GROK_BUILD_0_1.name]: typeof GROK_BUILD_0_1.supports.tools
+  [GROK_4_5.name]: typeof GROK_4_5.supports.tools
+  [GROK_4_6.name]: typeof GROK_4_6.supports.tools
   [GROK_4_20_REASONING.name]: typeof GROK_4_20_REASONING.supports.tools
   [GROK_4_20_NON_REASONING.name]: typeof GROK_4_20_NON_REASONING.supports.tools
   [GROK_4_1_FAST_REASONING.name]: typeof GROK_4_1_FAST_REASONING.supports.tools

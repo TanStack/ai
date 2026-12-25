@@ -4,11 +4,201 @@ End-to-end tests for TanStack AI using Playwright and [aimock](https://github.co
 
 **Architecture:** Playwright drives a TanStack Start app (`testing/e2e/`) which routes requests through provider adapters pointing at aimock. Fixtures define mock responses. No real API keys needed. All scenarios (including tool execution flows) use aimock fixtures. Tests run in parallel with per-test `X-Test-Id` isolation.
 
-**Providers tested in CI:** openai, anthropic, gemini, vertex, vertex-grok, vertex-mistral, ollama, groq, grok, openrouter, openrouter-responses, vercel-gateway, vercel-gateway-responses, lovable, lovable-responses, bedrock, bedrock-responses, openai-compatible, openai-compatible-legacy, mistral, byteplus, elevenlabs, llmgateway, cloudflare, neon, neon-anthropic, neon-responses
+**Providers tested in CI:** openai, anthropic, gemini, vertex, vertex-grok, vertex-mistral, ollama, groq, grok, openrouter, openrouter-responses, vercel-gateway, vercel-gateway-responses, lovable, lovable-responses, bedrock, bedrock-responses, openai-compatible, openai-compatible-legacy, mistral, byteplus, elevenlabs, llmgateway, cloudflare, neon, neon-anthropic, neon-responses, zai
 
 **Local `pnpm test:e2e`** runs openai, anthropic, and gemini. If none of those providers support a feature, the feature still runs on the providers that do. An explicit `E2E_PROVIDERS` list runs only those providers. Use `E2E_PROVIDERS=*` for the full matrix, or `E2E_PROVIDERS=grok` (comma-separated) to pick providers. Playwright does not retry or record video locally; CI retries twice and keeps the video of a failed test.
 
 > **Claude Code (`@tanstack/ai-claude-code`) is excluded from the standard matrix.** It's a harness adapter that spawns the Claude Code runtime as a subprocess, so aimock's per-test `X-Test-Id` header isolation can't be injected into its requests. It's covered by unit tests in the package plus a gated live smoke test in `tests/claude-code.spec.ts` — run it with `CLAUDE_CODE_E2E=1` and an `ANTHROPIC_API_KEY` (or a local `claude login`).
+
+## Measure computer use
+
+Run `bench:computer` to time five tasks in Chromium:
+
+- `form`: type a name, then click Save.
+- `reveal` and `slow-choice`: click Start, then the green button. The button appears after 180 or 700 ms and changes sides between trials.
+- `no-change`: the first click changes nothing on screen.
+- `animated`: the `reveal` task with a spinner that never stops.
+
+1. From the repo root, build the packages.
+
+   ```sh
+   pnpm nx run-many -t build --projects=@tanstack/ai-computer-playwright,@tanstack/ai-computer-use,@tanstack/ai-computer-local,@tanstack/ai-openai,@tanstack/ai-anthropic
+   ```
+
+2. Save four trials per task with the default 250 ms screenshot delay.
+
+   ```sh
+   pnpm --filter @tanstack/ai-e2e bench:computer --out before.json
+   ```
+
+3. If you edit a package, repeat step 1. Run the comparison on the same machine.
+
+   ```sh
+   pnpm --filter @tanstack/ai-e2e bench:computer --compare before.json --out after.json
+   ```
+
+Paths start in `testing/e2e`. Keep reports out of Git. Add `--headed` to watch, `--runs 10` for more trials, or `--delay 100` to try a shorter wait. Add `--wait adaptive` to capture until the page changes and holds still for `--quiet` ms (150), up to `--max-wait` ms (1500).
+
+The default run uses a scripted OpenAI response for each turn. It reads the green button from the latest screenshot. Use `--model-ms 200` to simulate a delay per turn.
+
+The default script sends one action per turn. Use `--plan` to group the form actions in one turn:
+
+- `--plan actions` sends one OpenAI `actions` array.
+- `--plan calls` sends separate Anthropic computer toolset calls.
+
+The click on Start stays alone, because the script cannot predict when the buttons appear. The next turn reads a new screenshot. These are scripted predictions, not model behavior, so `--plan` works only without `--live`. `actions` counts the actions in each task. `predicted` counts the actions that ran with no new screenshot before them.
+
+Add `--fast` to pass a local double of a fast vision model as the `actionResolver` of `createComputerUse`. It reads only the screenshots and the prompt. It takes the first screenshot, clicks a single green button after a new frame agrees, and waits while no button shows. It gives every other turn to the scripted model. `--fast-ms 30` sets its simulated delay. The tables show the calls of each path. The second table is an estimate with the same turns as the run, not a measurement. Compare runs at each model delay to measure the saved time. The new screenshot of the resolver counts in `captureMs` and `nonToolMs`, not in `toolMs`.
+
+**Live runs cost money.** With `OPENAI_API_KEY` set, `--live` sends the task and screenshots to OpenAI. The page stays offline in both modes.
+
+The table shows medians for successful trials. `reactionMs` starts when the page adds the buttons and ends at the click. `toolMs` is the time that at least one tool runs, with the screenshot delay and capture time. `nonToolMs` includes the model and chat loop. A failed task sets a nonzero exit code. If both runs pass every trial for a task, a negative `deltaMs` shows how much time you saved.
+
+### Find controls by accessible name
+
+Run `--suite controls` to test a button, a link and a checkbox. The controls change position between trials. The local script replays known coordinates to simulate a model call. The accessibility resolver gets only the instruction and the page.
+
+1. Record the baseline.
+2. Add `--accessibility` to look up the name and role in Chromium. The resolver checks the target again before the click.
+
+```sh
+pnpm --filter @tanstack/ai-e2e bench:computer --suite controls --runs 2 --model-ms 200 --out controls.json
+pnpm --filter @tanstack/ai-e2e bench:computer --suite controls --runs 2 --model-ms 200 --accessibility --compare controls.json
+```
+
+For a paid comparison, replace `--model-ms 200` in both commands with `--live --model gpt-6.1-terra --reasoning low`. Set `OPENAI_API_KEY` first.
+
+- `axHits` counts successful trials with a local match. `axMs` measures the first lookup.
+- `reactionMs` includes the second check. It starts when the page shows the controls.
+- In `--mode realtime`, `--accessibility` pauses background capture during inference. The driver still checks inputs and watches for requested changes.
+
+On the original tasks, add `--accessibility` to `--vision --chain --mode realtime` to find Start locally. Luna still selects the green button.
+
+Both native checks need a Mac with Accessibility permission and the Xcode Command Line Tools. Build the packages from the repo root before you run either check.
+
+```sh
+pnpm --filter @tanstack/ai-computer-local... build
+```
+
+Run the AppKit check in its own window.
+
+```sh
+node testing/e2e/tests/computer-bench/mac.check.ts
+```
+
+The check opens its own test window. It measures the first lookup and nine warm lookups without moving the mouse. It also checks scaling and rejects duplicate, missing and disabled buttons. The second part brings the test window to the front. It times a plan that focuses and fills a field and selects a checkbox. It checks that the session hides a password and refuses to overwrite an external edit.
+
+The test window counts presses on Save. The first press succeeds. The test then changes the draft during approval and checks that Save receives no second press.
+
+To test native text input in a separate Chromium window, run the following command. The check verifies input events for multiline text and a single newline. It checks that the driver skips partial selections and rich text editors, stops after a focus change and makes one attempt when the page resets the field.
+
+```sh
+node testing/e2e/tests/computer-bench/mac-chromium.check.ts
+```
+
+### Check Windows controls in Chrome
+
+On Windows, install Google Chrome and use the .NET Framework 4.x C# compiler. After the package build above, run this manual check from the repo root.
+
+```sh
+node testing/e2e/tests/computer-bench/windows-chrome.check.ts
+```
+
+The check opens a local form in a separate Chrome window with a temporary profile. Keep that window in front on the main display. The check uses Windows UI Automation without Playwright.
+
+### Check keyboard focus in Excel on Windows
+
+From the repo root, run the simulation first. It covers 11 unsafe cases and one successful sequence without opening Excel or sending keystrokes.
+
+```powershell
+powershell.exe -NoProfile -File testing/e2e/tests/computer-bench/windows-excel.check.ps1
+```
+
+For the live check, use desktop Microsoft Excel and the Node version in `.nvmrc`. Build the local driver with `pnpm --filter @tanstack/ai-computer-local... build`.
+
+**Leave the keyboard and mouse idle during the live check.** The driver sends keystrokes to the active window. Focus can change between a check and a keystroke.
+
+The script checks the selected cell only before it starts to edit that cell. It checks the window and editor before and after each keystroke. If it detects a target change, it stops.
+
+```powershell
+powershell.exe -NoProfile -File testing/e2e/tests/computer-bench/windows-excel.check.ps1 -Live
+```
+
+Excel automation selects cells in a new blank workbook. It does not use existing workbooks. The driver types three fixed sample rows. If the amounts match, the script closes the workbook without saving. If closing the workbook risks data loss, the script leaves it open.
+
+### Compare the WebSocket and screen capture
+
+Run these commands from the repo root. Each model turn takes an extra 200 ms. The scripted model runs locally.
+
+```sh
+pnpm --filter @tanstack/ai-e2e bench:computer --model-ms 200 --out baseline.json
+pnpm --filter @tanstack/ai-e2e bench:computer --model-ms 200 --mode socket --compare baseline.json
+pnpm --filter @tanstack/ai-e2e bench:computer --model-ms 200 --mode socket --delay 0 --compare baseline.json
+pnpm --filter @tanstack/ai-e2e bench:computer --model-ms 200 --mode realtime --compare baseline.json --out realtime.json
+```
+
+1. `baseline` uses the fetch adapter and a 250 ms wait.
+2. `socket` keeps one Responses WebSocket open per task. Each new turn sends the previous response ID, new computer outputs and any actions taken by the resolver.
+3. `socket --delay 0` removes the wait. The model can request the same screen several times.
+4. `realtime` uses the socket and captures the screen throughout each task. It sends a frame at the next tool result. It waits up to 100 ms after an input and one second for an explicit wait or screenshot.
+5. `stream` receives PNG frames as Chromium paints the page. It keeps the latest frame during model calls. The driver still takes a fresh screenshot before input.
+
+Press Ctrl+C to stop. In `realtime`, the driver checks a fresh screenshot before each input. For a single click, it ignores a change smaller than 49 by 49 pixels away from the target. A change near the target stops the trial. Other inputs require an unchanged frame. The benchmark writes the report and exits with a nonzero status if a trial fails.
+
+Compare `shots` (local captures) with `frames` (screenshots requested by the tool or resolver). In `realtime`, capture time overlaps model time. The JSON report includes the request size in bytes and the size with full history.
+
+### Compare live tasks on one connection
+
+**Both commands cost money.** Set `OPENAI_API_KEY` first. Each command runs four trials of each task.
+
+```sh
+pnpm --filter @tanstack/ai-e2e bench:computer --live --model gpt-6.1-terra --reasoning low --vision --chain --accessibility --mode realtime --runs 4 --out before.json
+pnpm --filter @tanstack/ai-e2e bench:computer --live --model gpt-6.1-terra --reasoning low --vision --chain --accessibility --mode stream --runs 4 --compare before.json --out after.json
+```
+
+In `stream` mode, live tasks reuse one Responses WebSocket. Each task starts with a new page and an empty model history. The scripted tests use a separate local server per task.
+
+- `connectMs` is zero for a task that reuses the connection.
+- `streamed` counts incoming frames. `shots` counts separate screenshot requests.
+- Compare `passed` first. Then compare `medianMs` for the full task and `reactionMs` for the target click.
+
+### Test two clicks before model review
+
+Run a local test first. Add `--chain` to let the resolver click Start, observe the next frame and select the green button. The model checks the result after at most two actions or four turns.
+
+```sh
+pnpm --filter @tanstack/ai-e2e bench:computer --mode realtime --fast --chain --plan actions --model-ms 200
+```
+
+**Both `--vision` and `--live` cost money.** Set `OPENAI_API_KEY` before you use either flag. Only the built-in Chromium tasks run in this benchmark.
+
+1. Use `--vision` to send screenshots of candidate buttons to OpenAI Decisions. The fallback model stays local.
+2. Add `--live` to use a real fallback model. Omit `--model-ms` and `--plan` for a live model.
+
+```sh
+pnpm --filter @tanstack/ai-e2e bench:computer --mode realtime --vision --chain --runs 2 --model-ms 200 --out vision.json
+pnpm --filter @tanstack/ai-e2e bench:computer --mode realtime --vision --chain --live --model gpt-6.1-terra --reasoning low --runs 1 --wait-for-change --out live.json
+```
+
+Luna chooses Start, left, right or unsure. A local check compares the choice with the button colors and positions in a fresh screenshot. The resolver gives the turn back on a mismatch, an error or a timeout. Only the green-button tasks use vision. The color check is specific to these tasks.
+
+Check `visionCalls`, `visionMs` and `visionErrors` for API use. `fastCalls` counts turns that the simulated resolver handles with `--fast`. The break-even estimate uses only its attempts. Accessibility matches count toward `axHits`. The JSON report includes each choice and the reason for each handoff.
+
+### Time live computer calls
+
+**Live runs cost money.** Set `OPENAI_API_KEY` in your shell. Run one trial per task.
+
+```sh
+pnpm --filter @tanstack/ai-e2e bench:computer --live --runs 1 --mode realtime --model gpt-6.3-astra --reasoning low --out live.json
+```
+
+The benchmark also accepts `gpt-6.1-terra` and `gpt-6-luna`. Both accept `--reasoning off`. Each live task allows eight turns and up to 1,024 output tokens per turn.
+
+Add `--wait-for-change` to try a shorter wait in `realtime`. A single wait requests the next changed frame. After a click and a final wait, the benchmark looks for a change after the first frame of click feedback. Both waits have a one-second limit. A wait between actions keeps its full duration.
+
+In the WebSocket modes, `connectMs` measures the handshake. The report times each turn from the send call. `firstEventMs` includes acknowledgments. `computerCallMs` measures the first complete computer call. `completedMs` measures the full response.
+
+Use `clickMs` to compare turns that include clicks. This time includes network and provider delays. Use `reactionMs` to see how long the page actually waited for the click.
 
 ## What's tested
 
@@ -97,7 +287,7 @@ Notes:
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/delivery-durability.spec.ts`    | Transport layer: offset-tagged log, `Last-Event-ID` reconnect, second-tab join, SSE + NDJSON                                                                |
 | `tests/persistence-durability.spec.ts` | Client layer: a browser refresh restores the conversation and any pending interrupt                                                                         |
-| `tests/join-run-client-tool.spec.ts`   | Mid-run reload: `joinRun` replay that ends on a client tool drains the continuation (issue #1058)                                                           |
+| `tests/join-run-client-tool.spec.ts`   | Mid-run reload: `joinRun` replay that ends on a client tool drains the continuation (issue #1058); a replay that starts with reasoning keeps its answer     |
 | `tests/use-chat-hidden-view.spec.ts`   | Client layer: a chat that `<Activity>` hides mid-reply loads the thread and joins the run when it shows again                                               |
 | `tests/sandbox-durability.spec.ts`     | Sandbox instances: a second run resumes the persisted sandbox                                                                                               |
 | `tests/durable-takeover.spec.ts`       | Takeover with log alignment, detach-on-disconnect, out-of-band cancel in both bands, cancel-vs-disconnect divergence, and the superseded-driver epoch fence |
@@ -295,32 +485,38 @@ Both rows reuse the existing Grok and Mistral fixtures. Image, TTS, transcriptio
 
 ### Bedrock Converse coverage gap
 
-The `bedrock` and `bedrock-responses` providers in this matrix use `createBedrockText` with a `baseURL` pointing at aimock — they speak Bedrock's **OpenAI-compatible** endpoint, which aimock's OpenAI replay handles fine.
+The `bedrock` and `bedrock-responses` matrix entries call `createBedrockText` with `api: 'chat'` and `api: 'responses'`. They exercise Bedrock's OpenAI-compatible endpoints through aimock's OpenAI replay.
 
-The default `bedrock-converse` adapter (introduced later) uses `@aws-sdk/client-bedrock-runtime` and speaks AWS's **binary event-stream (`vnd.amazon.eventstream`) Converse protocol**, which `@copilotkit/aimock` does not currently mock. Adding `bedrock-converse` to the live matrix would fail without a Converse-capable aimock provider.
+The default `BedrockConverseTextAdapter` uses `@aws-sdk/client-bedrock-runtime` and AWS's binary `vnd.amazon.eventstream` Converse protocol. The pinned `@copilotkit/aimock` (`1.34.0`) already includes native HTTP/1.1 Converse replay on `POST /model/:id/converse` and `POST /model/:id/converse-stream`. Because the AWS SDK defaults to HTTP/2 for streaming, each Converse E2E route pins `NodeHttpHandler` for HTTP/1.1.
 
-**Coverage today:** the Converse translation layer (message converter, tool converter, stream processor, structured output, adapter) is covered by unit tests in `packages/ai-bedrock/tests/converse/` (64 tests). The OpenAI-compatible `bedrock` and `bedrock-responses` entries remain in the E2E matrix as-is.
+Four targeted specs exercise the Converse adapter today through native aimock replay or dedicated mounts in [global-setup.ts](global-setup.ts).
 
-**Partial coverage:** `bedrock-converse-cache.spec.ts` drives the real Converse adapter through the AWS SDK against a hand-crafted mount (`/bedrock-converse-cache` in `global-setup.ts`) that encodes `vnd.amazon.eventstream` frames with `@smithy/eventstream-codec`. It covers `metadata.cachePoint` placement and the cache usage counters. The mount answers one fixed stream, so it is not a general Converse replay.
+- Truncated tool calls at `length` and retry middleware hit native aimock replay with no mount prefix through the shared [fixtures/truncated-tool-call/basic.json](fixtures/truncated-tool-call/basic.json) fixture in [tests/bedrock-converse-truncated-tool-call.spec.ts](tests/bedrock-converse-truncated-tool-call.spec.ts).
+- Prompt cache `metadata.cachePoint` placement, cache usage counters, `requestMetadata`, and `serviceTier` run against the `/bedrock-converse-cache` mount in [tests/bedrock-converse-cache.spec.ts](tests/bedrock-converse-cache.spec.ts).
+- HTTP 400 `ValidationException` headers and `RUN_ERROR` reporting run against the `/bedrock-converse-error` mount in [tests/bedrock-converse-error.spec.ts](tests/bedrock-converse-error.spec.ts).
+- Streams that end without `messageStop` and complete streams run against the `/bedrock-converse-incomplete-stream` mount in [tests/bedrock-converse-incomplete-stream.spec.ts](tests/bedrock-converse-incomplete-stream.spec.ts).
 
-**Follow-up:** a Bedrock/Converse provider will be added to aimock to close this gap and enable full E2E coverage of the Converse path.
+Unit tests for the Converse translation layer and adapter live in [packages/ai-bedrock/tests/converse/](../../packages/ai-bedrock/tests/converse/).
+
+Two pieces are still missing in this repo. First, `bedrock-converse` is not registered in the E2E provider matrix (`src/lib/types.ts`, `src/lib/feature-support.ts`, `src/lib/providers.ts`, `tests/test-matrix.ts`), so general feature specs do not run against it yet. Second, `pnpm record` in [src/lib/llmock-server.ts](src/lib/llmock-server.ts) has no `bedrock` provider entry.
 
 ### BytePlus (Ark) path handling and record-mode gap
 
 BytePlus splits across two products, and the E2E wiring reflects that split:
 
-- **Ark** (chat, Seedream image, Seedance video) serves everything under `/api/v3`, so the chat, image and video adapters get `baseURL: <mock>/api/v3`.
+- **Ark** (chat, Seedream image, Seedance video, Seed Audio 1.5) serves everything under `/api/v3`, so the chat, image, video and audio adapters get `baseURL: <mock>/api/v3`.
 - **Seed Speech** (TTS, ASR) is a separate host with a separate key, and its adapters append `/api/v3/...` themselves — so they get the bare `<mock>` base.
 
 Chat and image need **no mock changes**. aimock's compat-path normalizer rewrites any non-`/v1/`, non-`/v2/` path ending in a known OpenAI suffix to `/v1/<suffix>`, so `/api/v3/chat/completions` and `/api/v3/images/generations` land on the native handlers and the provider-agnostic fixtures apply unchanged. Seedream's request body differs from OpenAI's (`size` as a `1K`/`2K` token, no `n`, `watermark`), but aimock's image handler only reads `model` and `prompt` and answers with the `{ created, data: [...] }` envelope Seedream also returns.
 
-Three endpoints have no aimock equivalent and are mounted in `global-setup.ts`, all on the `/api/v3` prefix — each returns `false` for paths it doesn't own so chat and image still fall through:
+Five endpoints have no aimock equivalent and are mounted in `global-setup.ts`, all on the `/api/v3` prefix — each returns `false` for paths it doesn't own so chat and image still fall through:
 
 - `byteplusSeedanceMount()` — `POST`/`GET /contents/generations/tasks[/{id}]`
-- `byteplusTTSMount()` — `POST /tts/create`
+- `byteplusAudioMount()` — `POST /contents/generations` (Seed Audio 1.5)
+- `byteplusTTSMount()` — `POST /tts/create` (Seed Audio 1.0) and `POST /text-to-speech/{voice_id}/streaming` (Seed TTS 3.0)
 - `byteplusASRMount()` — `POST /auc/bigmodel/recognize/flash`
 
-**Record-mode gap:** aimock's `RecordProviderKey` union has no `byteplus` entry, so `pnpm record` can't proxy `ark.ap-southeast.bytepluses.com` or the Seed Speech host to capture real fixtures — the same situation as the Bedrock Converse gap above. Chat features reuse the existing provider-agnostic fixtures (aimock matches on message content, not provider); the media endpoints are served by the hand-written mounts listed above. Update those mounts by hand if the wire shapes change, and cross-check against the adapter unit tests in `packages/ai-byteplus/tests/`.
+**Record-mode gap:** aimock's `RecordProviderKey` union has no `byteplus` entry, so `pnpm record` cannot proxy `ark.ap-southeast.bytepluses.com` or the Seed Speech host to capture real fixtures. Chat features reuse the existing provider-agnostic fixtures (aimock matches on message content, not provider); the media endpoints are served by the hand-written mounts listed above. Update those mounts by hand if the wire shapes change, and cross-check against the adapter unit tests in `packages/ai-byteplus/tests/`.
 
 **SDK baseURL notes:**
 
@@ -333,7 +529,8 @@ Three endpoints have no aimock equivalent and are mounted in `global-setup.ts`, 
 - Vertex Mistral: `mistralVertexText` with `resolveRequestUrl` → `LLMOCK_BASE/v1/chat/completions`, dummy `authClient`, and `defaultHeaders`
 - Ollama: `{ host: LLMOCK_BASE, headers }` (config object)
 - OpenRouter: `serverURL` with `?testId=` query param (SDK doesn't support headers)
-- BytePlus: `LLMOCK_BASE + /api/v3` + `defaultHeaders` for Ark (chat, image, video); bare `LLMOCK_BASE` + `defaultHeaders` for Seed Speech (TTS, ASR)
+- BytePlus: `LLMOCK_BASE + /api/v3` + `defaultHeaders` for Ark (chat, image, video, audio); bare `LLMOCK_BASE` + `defaultHeaders` for Seed Speech (TTS, ASR)
+- Z.AI: `LLMOCK_OPENAI` (OpenAI-compatible chat completions) + `defaultHeaders`
 
 ## 7. Adding a Tool Test Scenario
 

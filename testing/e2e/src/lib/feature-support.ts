@@ -31,6 +31,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   'one-shot-text': new Set([
     'openai',
@@ -55,6 +56,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   // BytePlus, LLM Gateway and Neon all stream their reasoning trace as
   // `delta.reasoning_content`, which is exactly the field aimock's
@@ -67,6 +69,9 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // pre-July-2025 `response.reasoning.delta` event name that OpenAI-compatible
   // endpoints frozen on the older spec still emit (see providers.ts), pinning
   // openai-base's legacy-event mapping end-to-end. Reasoning-only on purpose.
+  // `vercel-gateway` (Chat Completions) streams thinking on `delta.reasoning`,
+  // so its factory re-keys aimock's `delta.reasoning_content` to that field
+  // (see providers.ts) and the adapter's `extractReasoning` runs end-to-end.
   reasoning: new Set([
     'openai',
     'anthropic',
@@ -77,8 +82,10 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'llmgateway',
     'cloudflare',
     'openai-compatible-legacy',
+    'vercel-gateway',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   'multi-turn-reasoning': new Set(['anthropic']),
   'multi-turn': new Set([
@@ -104,6 +111,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   'tool-calling': new Set([
     'openai',
@@ -132,6 +140,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'neon',
     'neon-anthropic',
     'neon-responses',
+    'zai',
   ]),
   // OpenAI only: aimock's journal keeps `tool_choice` for Responses requests,
   // but stores Anthropic requests in OpenAI shape without it. Anthropic is
@@ -159,6 +168,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
     'ollama',
   ]),
   // Gemini excluded: approval flow timing issues with Gemini's streaming format
@@ -184,6 +194,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   // Ollama excluded: aimock doesn't support content+toolCalls for /api/chat format
   'text-tool-text': new Set([
@@ -208,6 +219,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   'structured-output': new Set([
     'openai',
@@ -232,6 +244,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   // Streaming structured output: only providers with native streaming JSON
   // schema support are listed here. Other providers fall back to the
@@ -254,6 +267,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'llmgateway',
     'cloudflare',
     'neon',
+    'zai',
   ]),
   // Multi-turn structured output: every turn produces its own typed
   // `structured-output` part on the assistant message, and historical
@@ -287,6 +301,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   'agentic-structured': new Set([
     'openai',
@@ -311,6 +326,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   // Native-combined-mode adapters only. Each provider's default test model
   // (or per-feature override in `features.ts`) must opt into combined mode
@@ -348,6 +364,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   // OpenAI only: this feature exercises the Responses adapter's PDF
   // `input_file` conversion (base64 `file_data` + filename).
@@ -367,6 +384,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'cloudflare',
     'neon',
     'neon-anthropic',
+    'zai',
   ]),
   // byteplus excluded: @tanstack/ai-byteplus ships no summarize adapter —
   // Ark has no summarization endpoint, and api.summarize.ts builds a
@@ -393,6 +411,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'neon',
     'neon-anthropic',
     'neon-responses',
+    'zai',
   ]),
   'summarize-stream': new Set([
     'openai',
@@ -415,6 +434,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'neon',
     'neon-anthropic',
     'neon-responses',
+    'zai',
   ]),
   // Embedding (Promise-based `embed()` activity, no streaming). aimock 1.34
   // natively mocks OpenAI's /v1/embeddings (JSON fixture in
@@ -430,7 +450,9 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // different path (`:predict` / `:batchEmbedContents` under
   // /v1/projects/…), so it cannot reuse the Gemini /v1beta mount.
   embedding: new Set([
+    'openrouter',
     'openai',
+    'openai-compatible',
     'gemini',
     'ollama',
     'mistral',
@@ -444,6 +466,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // already mocks for openai. Drop this entry if the first run has no fixture.
   'image-gen': new Set([
     'openai',
+    'openai-compatible',
     'grok',
     'byteplus',
     'vercel-gateway',
@@ -462,20 +485,21 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // there is no `/v1/images/edits` request for this spec's journal assertion
   // to find. The reference-image mapping is unit-tested instead.
   'image-to-image': new Set(['openai', 'lovable']),
-  // byteplus excluded: BytePlus has no music/audio generation product —
-  // Seed Speech is TTS + ASR only.
   // Vertex excluded for the same media-path reason as embedding: the
   // Gemini TTS / Veo / Lyria / Interactions mounts live under /v1beta.
   // Vertex posts those activities to /v1/projects/… instead.
-  'audio-gen': new Set(['gemini', 'elevenlabs']),
-  // byteplus excluded: no sound-effects endpoint (see audio-gen above).
+  'audio-gen': new Set(['gemini', 'elevenlabs', 'byteplus']),
+  // byteplus excluded: it has no sound-effects endpoint of its own. Seed
+  // Audio 1.5 is one endpoint, covered by audio-gen.
   'sound-effects': new Set(['elevenlabs']),
   tts: new Set([
     'openai',
     'gemini',
     'grok',
     'elevenlabs',
+    'cartesia',
     'byteplus',
+    'vercel-gateway',
     'lovable',
   ]),
   // ElevenLabs is the only adapted provider with a voice-creation API.
@@ -485,11 +509,15 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // `elevenlabsVoiceMount` in global-setup.ts.
   'voice-design': new Set(['elevenlabs']),
   transcription: new Set([
+    'openrouter',
     'openai',
+    'openai-compatible',
     'grok',
     'groq',
     'elevenlabs',
+    'cartesia',
     'byteplus',
+    'vercel-gateway',
     'lovable',
   ]),
   // byteplus excluded: this spec asserts named-speaker segments
@@ -512,7 +540,15 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // submit/poll/download lifecycle is covered by unit tests
   // (packages/ai-openrouter/tests/video-adapter.test.ts). When that is
   // fixed, bump aimock and add it here.
-  'video-gen': new Set(['openai', 'gemini', 'byteplus', 'lovable']),
+  // vercel-gateway runs its start/status pair through
+  // vercelGatewayVideoMount in global-setup.ts.
+  'video-gen': new Set([
+    'openai',
+    'gemini',
+    'byteplus',
+    'vercel-gateway',
+    'lovable',
+  ]),
   // image-to-video (image parts in the generateVideo prompt). aimock 1.29's
   // `/v1/videos` handler parses Sora's multipart upload (the SDK switches to
   // multipart when `input_reference` carries a File) and matches on the
@@ -525,6 +561,8 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // role inside the task body's `content[]`, so the spec's assertion that a
   // multipart POST /v1/videos carried the prompt can't hold. The role mapping
   // is unit-tested instead.
+  // vercel-gateway excluded for the same reason: its start body carries the
+  // image as JSON on /v4/ai/video-model/start, not a multipart /v1/videos.
   'image-to-video': new Set(['openai', 'lovable']),
   // Gemini Omni Flash video generation over the Interactions API. Runs
   // through a dedicated aimock mount (see geminiOmniVideoMount in
@@ -548,7 +586,7 @@ export function isSupported(provider: Provider, feature: Feature): boolean {
   return matrix[feature]?.has(provider) ?? false
 }
 
-export function getSupportedFeatures(provider: Provider): Feature[] {
+export function getSupportedFeatures(provider: Provider): Array<Feature> {
   return (Object.entries(matrix) as Array<[Feature, Set<Provider>]>)
     .filter(([_, providers]) => providers.has(provider))
     .map(([feature]) => feature)

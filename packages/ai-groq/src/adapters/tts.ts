@@ -14,7 +14,14 @@ import type { GroqClientConfig } from '../utils/client'
 /**
  * Configuration for Groq TTS adapter
  */
-export interface GroqTTSConfig extends GroqClientConfig {}
+export interface GroqTTSConfig extends GroqClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: GroqTTSProviderOptions
+}
 
 /**
  * Groq Text-to-Speech Adapter
@@ -42,8 +49,11 @@ export class GroqTTSAdapter<TModel extends GroqTTSModel> extends BaseTTSAdapter<
 
   protected client: OpenAIClientLike
 
-  constructor(config: GroqTTSConfig, model: TModel) {
-    super(model, {})
+  constructor(
+    { defaultModelOptions, ...config }: GroqTTSConfig,
+    model: TModel,
+  ) {
+    super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withGroqDefaults(config))
   }
 

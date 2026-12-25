@@ -14,6 +14,16 @@ export type {
 } from './interrupt-manager'
 export { createMcpAppBridge } from './mcp-app-bridge'
 export type { McpAppBridge, CreateMcpAppBridgeOptions } from './mcp-app-bridge'
+export { genUiSurfaces, type GenUiSurfacesOptions } from './gen-ui'
+export type {
+  GenUIAdapter,
+  GenUIClientAdapter,
+  GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
+  InferGenUISurface,
+} from '@tanstack/ai/client'
 export {
   getWebMCPTools,
   registerWebMCPTools,
@@ -67,6 +77,7 @@ export type {
   UnboundInterrupt,
   InterruptItemStatus,
   ToolApprovalInterrupt,
+  ServerToolApprovalInterrupt,
   ClientContextOptionFromTools,
   ChatResumeState,
   ChatRequestBody,
@@ -110,6 +121,7 @@ export type {
   TranscriptionGenerateInput,
   SummarizeGenerateInput,
   VideoGenerateInput,
+  Model3dGenerateInput,
   GenerationRestoredResult,
 } from './generation-types'
 export { GENERATION_EVENTS } from './generation-types'
@@ -143,7 +155,7 @@ export {
   type AIDevtoolsGenerationPreview,
   type AIDevtoolsGenerationProgress,
   type AIDevtoolsGenerationVideoJob,
-} from './devtools'
+} from './devtools-preview'
 export type {
   ExtractToolNames,
   ExtractToolInput,
@@ -159,6 +171,7 @@ export type {
   RunFinishedOutcome,
 } from '@tanstack/ai/client'
 export type {
+  RealtimeClientBaseOptions,
   RealtimeClientOptions,
   RealtimeClientState,
   RealtimeStateChangeCallback,
@@ -174,7 +187,10 @@ export {
   webSocket,
   StreamTruncatedError,
   DurableStreamIncompleteError,
+  StreamHttpError,
   StreamReconnectLimitError,
+  createReconnectTracker,
+  type ReconnectTracker,
   type ConnectConnectionAdapter,
   type ChatHydrateOptions,
   type ChatHydrationResult,
@@ -185,6 +201,7 @@ export {
   type ReconnectOptions,
   type ResumableConnectConnectionAdapter,
   type RunAgentInputContext,
+  type ChatRunConfig,
   type StreamConnectionHandlers,
   type SubscribeConnectionAdapter,
   type WebSocketConnectionOptions,

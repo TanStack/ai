@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
   OpenAIBaseResponsesTextAdapter,
@@ -6,6 +7,7 @@ import type OpenAI from 'openai'
 import type { ClientOptions } from 'openai'
 import type {
   Modality,
+  ModelMessage,
   ModelReasoning,
   ReasoningCapability,
 } from '@tanstack/ai'
@@ -15,6 +17,18 @@ import type {
   OpenAIClientLike,
 } from '@tanstack/openai-base'
 
+/** Sends an assistant message's thinking back. Chat Completions only. */
+export interface ReplayReasoningOption {
+  /**
+   * The assistant message field that carries the thinking text of earlier
+   * steps back to the provider, for example `'reasoning_content'` (DeepSeek,
+   * llama.cpp) or `'reasoning'`. Not set: the thinking is not sent, because
+   * the field is not part of OpenAI's Chat Completions schema and an endpoint
+   * can reject it. `api: 'responses'` ignores it.
+   */
+  replayReasoningAs?: string
+}
+
 /**
  * Constructor options of the OpenAI-compatible adapters. `reasoning` is typed
  * from the `TReasoning` type parameter: it is required when `TReasoning` is
@@ -23,8 +37,11 @@ import type {
  */
 export type OpenAICompatibleAdapterOptions<
   TReasoning extends ReasoningCapability = never,
+  TProviderOptions extends Record<string, any> = Record<string, any>,
 > = OpenAIBaseTextAdapterOptions &
   Pick<ClientOptions, 'fetch'> &
+  ReplayReasoningOption &
+  DefaultModelOptionsConfig<TProviderOptions> &
   ([TReasoning] extends [never]
     ? { reasoning?: never }
     : {
@@ -36,14 +53,19 @@ export type OpenAICompatibleAdapterOptions<
       })
 
 /** The options argument: optional without `TReasoning`, required with it. */
-export type OptionsArg<TReasoning extends ReasoningCapability> = [
-  TReasoning,
-] extends [never]
-  ? [options?: OpenAICompatibleAdapterOptions]
-  : [options: OpenAICompatibleAdapterOptions<TReasoning>]
+export type OptionsArg<
+  TReasoning extends ReasoningCapability,
+  TProviderOptions extends Record<string, any> = Record<string, any>,
+> = [TReasoning] extends [never]
+  ? [options?: OpenAICompatibleAdapterOptions<never, TProviderOptions>]
+  : [options: OpenAICompatibleAdapterOptions<TReasoning, TProviderOptions>]
 
-type UntypedOptions = OpenAIBaseTextAdapterOptions &
-  Pick<ClientOptions, 'fetch'> & { reasoning?: ModelReasoning }
+type UntypedOptions<TProviderOptions> = OpenAIBaseTextAdapterOptions &
+  Pick<ClientOptions, 'fetch'> &
+  ReplayReasoningOption &
+  DefaultModelOptionsConfig<TProviderOptions> & {
+    reasoning?: ModelReasoning
+  }
 
 /**
  * Generic OpenAI-compatible adapter over the Chat Completions API
@@ -67,21 +89,47 @@ export class OpenAICompatibleChatAdapter<
   override readonly kind = 'text' as const
   readonly maxTokensKey = 'max_tokens'
   private readonly reasoning: ModelReasoning | undefined
+  private readonly replayReasoningAs: string | undefined
 
   constructor(
     client: OpenAIClientLike,
     model: TModel,
     name: string,
-    ...[options]: OptionsArg<TReasoning>
+    ...[options]: OptionsArg<TReasoning, TProviderOptions>
   ) {
-    const { reasoning, ...rest }: UntypedOptions = options ?? {}
+    const {
+      reasoning,
+      replayReasoningAs,
+      ...rest
+    }: UntypedOptions<TProviderOptions> = options ?? {}
     super(model, name, client, rest)
     this.reasoning = reasoning
+    this.replayReasoningAs = replayReasoningAs
   }
 
   /** `chat({ reasoning })` goes out as `reasoning_effort`. */
   protected override modelReasoning(_model: string) {
     return this.reasoning
+  }
+
+  /**
+   * With `replayReasoningAs`, an assistant message goes out with its thinking
+   * text on that field (#2202). Models that think and call tools need it on
+   * the step after the tool call, and DeepSeek rejects the request without
+   * it. Redacted thinking has no text, so it is left out.
+   */
+  protected override convertMessage(message: ModelMessage) {
+    const converted = super.convertMessage(message)
+    if (!this.replayReasoningAs || message.role !== 'assistant') {
+      return converted
+    }
+    const thinking = (message.thinking ?? [])
+      .filter((part) => !part.redacted)
+      .map((part) => part.content)
+      .join('')
+    return thinking
+      ? Object.assign(converted, { [this.replayReasoningAs]: thinking })
+      : converted
   }
 
   /**
@@ -139,9 +187,10 @@ export class OpenAICompatibleResponsesAdapter<
     client: OpenAIClientLike,
     model: TModel,
     name: string,
-    ...[options]: OptionsArg<TReasoning>
+    ...[options]: OptionsArg<TReasoning, TProviderOptions>
   ) {
-    const { reasoning, ...rest }: UntypedOptions = options ?? {}
+    const { reasoning, ...rest }: UntypedOptions<TProviderOptions> =
+      options ?? {}
     super(model, name, client, rest)
     this.reasoning = reasoning
   }

@@ -3,6 +3,7 @@ import {
   EventType,
   fileReferenceFor,
   isFileSource,
+  normalizeSystemPrompts,
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import { parse as parsePartialJSON } from 'partial-json'
@@ -16,7 +17,10 @@ import {
   getGeminiProviderToolKind,
   getGeminiProviderToolMetadata,
 } from '../../tools/gemini-provider-tool'
-import { assertUniqueToolNames } from '@tanstack/ai/adapter-internals'
+import {
+  assertUniqueToolNames,
+  toRunErrorDetails,
+} from '@tanstack/ai/adapter-internals'
 import { interactionsThinking } from '../../text/reasoning'
 import { GEMINI_MODEL_REASONING } from '../../model-meta'
 import { buildGeminiInteractionsUsage } from '../../usage'
@@ -59,7 +63,15 @@ import type { GeminiClientConfig } from '../../utils/client'
 type Interaction = Interactions.Interaction
 type InteractionSSEEvent = Interactions.InteractionSSEEvent
 
-export type GeminiTextInteractionsConfig = GeminiClientConfig
+export type GeminiTextInteractionsConfig = GeminiClientConfig & {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full. `previous_interaction_id` names one earlier response, so it is
+   * per call only.
+   */
+  defaultModelOptions?: Omit<ResolveProviderOptions, 'previous_interaction_id'>
+}
 
 export type GeminiTextInteractionsProviderOptions =
   ExternalTextInteractionsProviderOptions
@@ -233,8 +245,20 @@ export class GeminiTextInteractionsAdapter<
   // immediately so a failed turn never chains into the next one.
   private readonly interactionIdByThread = new Map<string, string>()
 
-  constructor(config: GeminiTextInteractionsConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: GeminiTextInteractionsConfig,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider =
       config.vertexai === true || config.enterprise === true
         ? 'google-vertex'
@@ -401,6 +425,7 @@ export class GeminiTextInteractionsAdapter<
         timestamp,
         message,
         ...(code && { code }),
+        ...toRunErrorDetails(error),
         error: { message, ...(code && { code }) },
       }
     } finally {
@@ -660,12 +685,15 @@ export class GeminiTextInteractionsAdapter<
         'gemini-text-interactions.structuredOutputStream fatal',
         { error, source: 'gemini-text-interactions.structuredOutputStream' },
       )
-      yield interactionsStructuredStreamError(
-        chatOptions,
-        runId,
-        message,
-        'provider-error',
-      )
+      yield {
+        ...interactionsStructuredStreamError(
+          chatOptions,
+          runId,
+          message,
+          'provider-error',
+        ),
+        ...toRunErrorDetails(error),
+      }
     }
   }
 }
@@ -741,7 +769,11 @@ function buildInteractionsRequest(
   const modelOpts = options.modelOptions
 
   const systemInstruction =
-    modelOpts?.system_instruction ?? options.systemPrompts?.join('\n')
+    modelOpts?.system_instruction ??
+    (options.systemPrompts &&
+      normalizeSystemPrompts(options.systemPrompts)
+        .map((prompt) => prompt.content)
+        .join('\n'))
 
   const generationConfig: Interactions.GenerationConfig = {
     ...modelOpts?.generation_config,

@@ -1,5 +1,25 @@
 # @tanstack/ai-isolate-node
 
+## 1.1.2
+
+### Patch Changes
+
+- [#2508](https://github.com/TanStack/ai/pull/2508) [`a9803be`](https://github.com/TanStack/ai/commit/a9803bee074d5ba0e2775560c8047d6f3cfcc63a) - Declare the correct Node.js support for the isolated-vm 7 dependency: `engines.node` is now `>=24`, and the README documents Node.js 24 and 26 support, the shipped prebuilt binaries, and that `--no-node-snapshot` is no longer needed. The package already could not run on Node.js 22, because isolated-vm 7 requires Node.js 24 or later.
+
+- Updated dependencies []:
+  - @tanstack/ai-isolate@1.2.0
+
+## 1.1.1
+
+### Patch Changes
+
+- [#2157](https://github.com/TanStack/ai/pull/2157) [`9c1584d`](https://github.com/TanStack/ai/commit/9c1584db1eac57ec4d7c67e0af57cfd29a6b1a6c) - Add `@tanstack/ai-isolate`, the engine-agnostic isolate base. It owns the contract every sandbox driver implements (`IsolateDriver`, `IsolateConfig`, `IsolateContext`, `ExecutionResult`, `NormalizedError`, `ToolBinding`) plus the shared `wrapCode` helper. These previously lived inside `@tanstack/ai-code-mode`, which forced every driver to depend on Code Mode just for the contract.
+
+  Drivers (`quickjs`, `quickjs-bun`, `node`, `cloudflare`, `e2b`, `daytona`) now depend on `@tanstack/ai-isolate` instead of `@tanstack/ai-code-mode`. It is a regular dependency of each driver, so you install nothing extra. `@tanstack/ai-code-mode` re-exports the same types and `wrapCode`, so its public API is unchanged.
+
+- Updated dependencies [[`9c1584d`](https://github.com/TanStack/ai/commit/9c1584db1eac57ec4d7c67e0af57cfd29a6b1a6c)]:
+  - @tanstack/ai-isolate@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes

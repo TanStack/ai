@@ -38,6 +38,7 @@ const receipt = await turn.receipt
 console.log(receipt.status) // 'accepted' or 'queued'
 ```
 
+- When the session rejects a stored input, the receipt resolves after the log has `harness.input.rejected`.
 - The same id and the same message: you get the first input's operation, and the model is not called again.
 - The same id and another message: the receipt has `status: 'rejected'` and `reason: 'conflict'`, and `await turn` rejects with `InputRejectedError`.
 - An input to a thread that was deleted: the receipt has `status: 'rejected'` and `reason: 'deleted'`, and `await turn` rejects with `InputRejectedError`. Nothing runs.
@@ -207,7 +208,7 @@ Where the schema applies:
 
 - **One send only.** Thread settings and `overrides` do not keep it. The next turn runs without it.
 - **Server code only.** A schema is code, so clients cannot send it. The HTTP handler and the client protocol do not take `outputSchema`.
-- **A recovered turn runs without it.** The session log keeps only JSON, so a turn that recovery runs again after a crash has no schema. The session writes a `harness:overrides` warning to the log.
+- **A recovered turn runs without it.** The session log keeps only JSON, so a turn that recovery runs again after a crash has no schema. A resolve of an interrupted turn also runs without it. The session writes a `harness:overrides` warning to the log.
 - **A joined steer ignores it.** A `busy: 'steer'` message that joins a running turn uses that turn's settings. A steer that runs as its own turn uses its schema.
 
 ## Send a message while a turn runs

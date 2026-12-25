@@ -33,6 +33,7 @@ import {
   inputDeclinedMessage,
 } from './context'
 import type { SampleRequest, ToolInputRequest } from './context'
+import { ToolInputError, parseToolInput } from './input'
 import { isServedOverStdio, rememberServerOptions } from './registry'
 import { parseToolOutput } from './output'
 import type { MCPResourceContext, MCPResourceList } from './definitions'
@@ -134,6 +135,17 @@ export type MCPServerOptions = {
    * not change the response.
    */
   onerror?: (error: Error) => void
+  /**
+   * Set to `true` to record one span for each MCP request and each
+   * notification, except `notifications/message`, through the global
+   * OpenTelemetry API. The SDK also records
+   * `mcp.server.operation.duration`. It is passed to each SDK
+   * `McpServer` this server builds. Nothing is recorded until the app
+   * registers an OpenTelemetry SDK. If the app registers a propagator,
+   * outgoing messages include trace context in `params._meta`. Needs
+   * `@modelcontextprotocol/server` 2.5 or later. Older versions ignore it.
+   */
+  openTelemetry?: boolean
   sample?: (request: SampleRequest) => Promise<unknown>
   waitUntil?: (promise: Promise<unknown>) => void
   /**
@@ -199,6 +211,8 @@ type LegacySession = {
   server: McpServer
   owner: string | undefined
   lastUsed: number
+  /** Call when the client opened its GET stream. */
+  streamOpened: () => void
   // ponytail: the latest request's context. Two calls in flight on one
   // session share it; both belong to the same owner.
   context: Record<string, unknown> | undefined
@@ -360,7 +374,7 @@ export function createMCPServer<
               authInfo,
               context,
               onerror: options.onerror,
-              build: (appContext) =>
+              build: (appContext, clientStream) =>
                 buildMcpServer({
                   options,
                   resources,
@@ -371,6 +385,7 @@ export function createMCPServer<
                   hasTaskTool,
                   owner,
                   appContext,
+                  clientStream,
                 }),
             }),
           resume: (sessionId) =>
@@ -486,10 +501,11 @@ function buildMcpServer(input: {
   hasTaskTool: boolean
   owner: string | undefined
   appContext: AppContext
+  clientStream?: Promise<void>
 }) {
   const server = new McpServer(
     { name: input.options.name, version: input.options.version },
-    serverOptions(input.era, input.hasTaskTool),
+    serverOptions(input.era, input.hasTaskTool, input.options.openTelemetry),
   )
   if (input.options.onerror !== undefined) {
     server.server.onerror = input.options.onerror
@@ -514,8 +530,13 @@ function buildMcpServer(input: {
 }
 
 // Tasks exist on spec 2025-11-25 only. Spec 2026-07-28 has no tasks yet.
-function serverOptions(era: ProtocolYear, hasTaskTool: boolean) {
+function serverOptions(
+  era: ProtocolYear,
+  hasTaskTool: boolean,
+  openTelemetry: boolean | undefined,
+) {
   return {
+    openTelemetry,
     capabilities: {
       tools: { listChanged: false },
       resources: { listChanged: false },
@@ -537,6 +558,7 @@ function registerServerTool(
     sessionless: boolean
     owner: string | undefined
     appContext: AppContext
+    clientStream?: Promise<void>
   },
 ) {
   // A task tool answers with a task handle, not with its output.
@@ -551,8 +573,27 @@ function registerServerTool(
       outputSchema,
     },
     async (args, sdkCtx) => {
+      // The SDK checks the JSON Schema view of `inputSchema`, which drops
+      // transforms and cannot express a default. Parse with the tool's own
+      // schema first, so the tool runs on the input chat() would give it.
+      let parsedArgs: unknown
+      try {
+        parsedArgs = await parseToolInput(tool, args)
+      } catch (error) {
+        if (!(error instanceof ToolInputError)) throw error
+        return {
+          content: [{ type: 'text' as const, text: error.message }],
+          isError: true,
+        }
+      }
       if (asTask) {
-        return runTaskTool(tool, args, input, sdkCtx.http?.authInfo)
+        return runTaskTool(
+          tool,
+          parsedArgs,
+          input,
+          sdkCtx.http?.authInfo,
+          sdkCtx.mcpReq._meta,
+        )
       }
       const ctx = toolCallContext(
         input.era,
@@ -560,9 +601,10 @@ function registerServerTool(
         sdkCtx,
         input.options.sample,
         input.appContext,
+        input.clientStream,
       )
       try {
-        const output = await runTool(tool, args, ctx)
+        const output = await runTool(tool, parsedArgs, ctx)
         return toCallToolResult(output, outputSchema !== undefined)
       } catch (error) {
         if (error instanceof ToolInputRequiredError) {
@@ -618,13 +660,20 @@ async function runTaskTool(
     appContext: AppContext
   },
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
 ) {
   const handle = await startTask(
     (signal) =>
       runTool(
         tool,
         args,
-        taskContext(input.options.sample, authInfo, input.appContext, signal),
+        taskContext(
+          input.options.sample,
+          authInfo,
+          meta,
+          input.appContext,
+          signal,
+        ),
       ),
     {
       store: input.taskStore,
@@ -650,6 +699,7 @@ async function runTaskTool(
 function taskContext(
   sample: MCPServerOptions['sample'],
   authInfo: AuthInfo | undefined,
+  meta: Record<string, unknown> | undefined,
   appContext: AppContext,
   signal: AbortSignal,
 ) {
@@ -671,6 +721,7 @@ function taskContext(
         return sample(request)
       },
     },
+    meta,
     abortSignal: signal,
     emitCustomEvent() {},
   }
@@ -700,8 +751,18 @@ function toolCallContext(
   sdkCtx: ServerContext,
   sample: MCPServerOptions['sample'],
   appContext: AppContext,
+  clientStream: Promise<void> | undefined,
 ) {
   const authInfo = sdkCtx.http?.authInfo
+  // A request to the client goes on the GET stream of the session. The
+  // client opens that stream after initialize and does not wait for it, and
+  // the SDK drops a request when no stream is open. So wait for the stream.
+  // ponytail: a client that never opens the stream waits here with no end.
+  // Send the request on the stream of the tool call if such a client exists.
+  const onClientStream = async <T>(ask: () => Promise<T>) => {
+    await clientStream
+    return ask()
+  }
   const hooks =
     era === '2025'
       ? createServerToolContext({
@@ -711,7 +772,7 @@ function toolCallContext(
                 Promise.reject(
                   new Error(`ctx.context.requestInput ${sessionlessMessage}`),
                 )
-            : (request) => waitForInput(sdkCtx, request),
+            : (request) => onClientStream(() => waitForInput(sdkCtx, request)),
           clientSample: sessionless
             ? (request) =>
                 sample === undefined
@@ -719,7 +780,8 @@ function toolCallContext(
                       new Error(`ctx.context.sample ${sessionlessMessage}`),
                     )
                   : sample(request)
-            : (request) => askClientToSample(sdkCtx, request),
+            : (request) =>
+                onClientStream(() => askClientToSample(sdkCtx, request)),
           sample,
           authInfo,
         })
@@ -733,6 +795,8 @@ function toolCallContext(
   // The hooks win over a same-named value from `handle` options.
   return {
     context: { ...appContext(), ...hooks },
+    // The SDK lifts the reserved spec 2026 envelope keys out of `_meta`.
+    meta: sdkCtx.mcpReq._meta,
     abortSignal: sdkCtx.mcpReq.signal,
     emitCustomEvent() {},
   }
@@ -1037,9 +1101,11 @@ async function resumeLegacySession(
   }
   session.lastUsed = Date.now()
   session.context = caller.context
-  return session.transport.handleRequest(request, {
+  const response = await session.transport.handleRequest(request, {
     authInfo: caller.authInfo,
   })
+  if (request.method === 'GET' && response.ok) session.streamOpened()
+  return response
 }
 
 async function openLegacySession(
@@ -1050,15 +1116,20 @@ async function openLegacySession(
     authInfo: AuthInfo | undefined
     context: Record<string, unknown> | undefined
     onerror: ((error: Error) => void) | undefined
-    build: (appContext: AppContext) => McpServer
+    build: (appContext: AppContext, clientStream: Promise<void>) => McpServer
   },
 ) {
   // Before the session exists, the opening request's context applies.
   let session: LegacySession | undefined
   let server: McpServer
+  let streamOpened = () => {}
+  const clientStream = new Promise<void>((resolve) => {
+    streamOpened = resolve
+  })
   try {
-    server = input.build(() =>
-      session === undefined ? input.context : session.context,
+    server = input.build(
+      () => (session === undefined ? input.context : session.context),
+      clientStream,
     )
   } catch (error) {
     // `setup` runs in build. Answer the way the SDK does on the other paths.
@@ -1075,6 +1146,7 @@ async function openLegacySession(
         server,
         owner: input.owner,
         lastUsed: Date.now(),
+        streamOpened,
         context: input.context,
       }
       input.sessions.set(id, session)

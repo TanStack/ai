@@ -149,8 +149,10 @@ const refund = boolean({
 | [TypeSafe](../adapters/typesafe) | `typesafeDecider('jev-latest')` (`@tanstack/ai-typesafe`) | `TYPESAFE_API_KEY`                                 |
 | [OpenRouter](../adapters/openrouter) | `openRouterDecider('~typesafe/jev-latest')` (`@tanstack/ai-openrouter`) | `OPENROUTER_API_KEY`                 |
 | [Vercel AI Gateway](../adapters/vercel-gateway) | `vercelGatewayDecider('typesafe-ai/jev')` (`@tanstack/ai-vercel-gateway`) | `AI_GATEWAY_API_KEY` (or `VERCEL_OIDC_TOKEN`) |
+| [Neon AI Gateway](../adapters/neon#decisions) | `neonDecider('typesafeai-jev-1-14-0')` (`@tanstack/ai-neon`) | `NEON_AI_GATEWAY_TOKEN` and `NEON_AI_GATEWAY_BASE_URL` |
 | [Cloudflare](../adapters/cloudflare) | `cloudflareDecider('typesafe/jev')` (`@tanstack/ai-cloudflare`) | A Worker binding, or `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` |
 | [OpenAI](../adapters/openai#evaluate) | `openaiDecider('gpt-6-luna')` (`@tanstack/ai-openai`) | `OPENAI_API_KEY`                                     |
+| [Gemini](../adapters/gemini#evaluate) | `geminiDecider('gemini-decision-1')` (`@tanstack/ai-gemini`) | `GOOGLE_API_KEY` or `GEMINI_API_KEY`         |
 
 You only need the key for the adapter you pick. To use OpenRouter, install `@tanstack/ai-openrouter` and swap the adapter:
 

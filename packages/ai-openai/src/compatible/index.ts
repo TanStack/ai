@@ -6,7 +6,7 @@ import {
 import type { Modality, ReasoningCapability } from '@tanstack/ai'
 import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
 import type { ClientOptions } from 'openai'
-import type { OptionsArg } from './adapter'
+import type { OptionsArg, ReplayReasoningOption } from './adapter'
 import type {
   CompatibleModelInput,
   CompatibleReasoning,
@@ -35,17 +35,44 @@ export type {
 
 const DEFAULT_NAME = 'openai-compatible'
 
+export {
+  openaiCompatibleEmbedding,
+  OpenAICompatibleEmbeddingAdapter,
+  type OpenAICompatibleEmbeddingConfig,
+} from './embedding'
+
+export {
+  openaiCompatibleImage,
+  OpenAICompatibleImageAdapter,
+  type OpenAICompatibleImageConfig,
+} from './image'
+
+export {
+  openaiCompatibleTranscription,
+  OpenAICompatibleTranscriptionAdapter,
+  type OpenAICompatibleTranscriptionConfig,
+} from './transcription'
+
 /**
  * The options argument of an adapter that a factory makes.
  * ponytail: the cast is safe because the levels and `TReasoning` come from the
  * same value (the `createModel` def or the `reasoning` config). TypeScript
- * cannot follow that link through the generic factory.
+ * cannot follow that link through the generic factory. `defaultModelOptions`
+ * is one value for all models of the factory, so it is typed per factory,
+ * not per model.
  */
-function optionsArg<TReasoning extends ReasoningCapability>(
-  options: OpenAIBaseTextAdapterOptions & Pick<ClientOptions, 'fetch'>,
+function optionsArg<
+  TReasoning extends ReasoningCapability,
+  TProviderOptions extends Record<string, any>,
+>(
+  options: OpenAIBaseTextAdapterOptions &
+    Pick<ClientOptions, 'fetch'> &
+    ReplayReasoningOption & {
+      defaultModelOptions?: Record<string, any> | undefined
+    },
   reasoning: CompatibleReasoning | undefined,
 ) {
-  return [{ ...options, reasoning }] as OptionsArg<TReasoning>
+  return [{ ...options, reasoning }] as OptionsArg<TReasoning, TProviderOptions>
 }
 
 /**
@@ -72,6 +99,8 @@ export function openaiCompatible<
     models,
     api = 'chat-completions',
     strictFallbackWarning,
+    replayReasoningAs,
+    defaultModelOptions,
     ...clientOptions
   } = config
   const client = createOpenAIClient(clientOptions)
@@ -80,8 +109,16 @@ export function openaiCompatible<
     const def = models.find(
       (entry) => typeof entry !== 'string' && entry.name === model,
     )
-    const options = optionsArg<ResolveCompatReasoning<TModels, TModelName>>(
-      { strictFallbackWarning, fetch: clientOptions.fetch },
+    const options = optionsArg<
+      ResolveCompatReasoning<TModels, TModelName>,
+      ResolveCompatOptions<TModels, TModelName>
+    >(
+      {
+        strictFallbackWarning,
+        replayReasoningAs,
+        fetch: clientOptions.fetch,
+        defaultModelOptions,
+      },
       typeof def === 'string' ? undefined : def?.reasoning,
     )
     if (api === 'responses') {
@@ -125,12 +162,19 @@ export function openaiCompatibleText<
     name = DEFAULT_NAME,
     api = 'chat-completions',
     strictFallbackWarning,
+    replayReasoningAs,
     reasoning,
+    defaultModelOptions,
     ...clientOptions
   } = config
   const client = createOpenAIClient(clientOptions)
-  const options = optionsArg<ReasoningOf<TReasoning>>(
-    { strictFallbackWarning, fetch: clientOptions.fetch },
+  const options = optionsArg<ReasoningOf<TReasoning>, Record<string, any>>(
+    {
+      strictFallbackWarning,
+      replayReasoningAs,
+      fetch: clientOptions.fetch,
+      defaultModelOptions,
+    },
     reasoning,
   )
   if (api === 'responses') {

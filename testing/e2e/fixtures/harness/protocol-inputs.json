@@ -41,6 +41,14 @@
     },
     {
       "match": {
+        "userMessage": "[harness-seed] what is my name"
+      },
+      "response": {
+        "content": "Your name is Ada."
+      }
+    },
+    {
+      "match": {
         "userMessage": "[harness-revert] second"
       },
       "response": {

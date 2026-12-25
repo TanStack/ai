@@ -80,6 +80,8 @@ Start with these:
 | `TOOL_CALL_START` / `ARGS` / `END` | `toolCallId`, `toolCallName`, args `delta` |
 | `RUN_FINISHED` / `RUN_ERROR` | usage and finish reason |
 
+Give each message its own `messageId` and set its `role` on `TEXT_MESSAGE_START`. User and system messages stay separate from the assistant message during streamed reasoning.
+
 A rate-limited `RUN_ERROR` also says how long to wait. See [Rate limits](#rate-limits). For the provider response id, see [Read the provider response identity](#read-the-provider-response-identity).
 
 Later, as you need them:
@@ -219,6 +221,8 @@ Some fields have a different shape in process and on the SSE or HTTP wire:
 | `RUN_FINISHED` usage | TanStack `TokenUsage` (`promptTokens`) | the spec `usage` array (`inputTokens`) |
 | `TOOL_CALL_END` input | `input`, parsed from the argument string | no `input`. `metadata.tanstack.args` has the argument string as the provider sent it. |
 
+`TOOL_CALL_END` finalizes the arguments. TanStack AI ignores later `TOOL_CALL_ARGS` events for the same tool call.
+
 Read `finishReason` from `metadata.tanstack.finishReason` in both cases. If you write a custom server, see [Event metadata](../protocol/metadata).
 
 ### Chunk events
@@ -308,6 +312,35 @@ const { messages } = useChat({
 
 If there is no `retryAfterMs`, the provider sent no wait header. Pick your own backoff.
 
+`await chat({ stream: false })` and `await chat({ outputSchema })` reject with the same details. The `Error` keeps `retryAfterMs`, `errorType`, `requestId`, `rawEvent`, and `status` when the `RUN_ERROR` had them. `status` is the numeric HTTP status. `code` is a separate string.
+
+- If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
+- If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
+
+```typescript
+import { chat } from "@tanstack/ai";
+import { anthropicText } from "@tanstack/ai-anthropic";
+
+try {
+  await chat({
+    adapter: anthropicText("claude-sonnet-5-5"),
+    messages: [{ role: "user", content: "Hello!" }],
+    threadId: "thread-1",
+    stream: false,
+  });
+} catch (error) {
+  if (
+    error instanceof Error &&
+    "status" in error &&
+    error.status === 429 &&
+    "retryAfterMs" in error &&
+    typeof error.retryAfterMs === "number"
+  ) {
+    console.log(error.retryAfterMs);
+  }
+}
+```
+
 The provider SDKs also retry a 429 by themselves first. To handle every 429 yourself, set `maxRetries: 0` in the adapter config.
 
 #### Let `chat()` retry for you
@@ -348,7 +381,17 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
 - `errorType`: the error type from the provider, for example `overloaded_error` or `rate_limit_exceeded`. A string of at most 128 characters.
 - `requestId`: the id of the failed request, from the SDK error or the `request-id` / `x-request-id` header.
 
-`code` stays the HTTP status, for example `"529"`. The Anthropic adapter and the adapters built on `@tanstack/openai-base` set both fields when the provider sends them.
+`status` is the numeric HTTP status. `code` is a separate string.
+
+- If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
+- If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
+- When a Mistral chat request gets a non-2xx HTTP response, the Mistral adapter sets `status`. When the response body is a JSON object or array, the `rawEvent` of the `RUN_ERROR` is that body. `errorType` is set when the body has a valid `type`, for example `rate_limited`.
+- The Gemini adapter sets `status` when the failed request's error carries one. This applies to chat, structured output, agentic video and the experimental Interactions adapter.
+  - Chat and structured output: the HTTP status, or the `code` of an error chunk in the response stream. With `httpOptions.retryOptions` set, the client throws a plain error for a failed response, so `status` is not set.
+  - Interactions and agentic video: the HTTP status, also after the client's own retries. An `error` event inside the stream sets `code`, not `status`.
+- When an Ollama chat or structured output request gets a non-2xx HTTP response, the Ollama adapter sets `status`.
+- The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
+- For an AWS SDK service exception, the Bedrock Converse adapter sets `errorType` to the exception name, for example `ValidationException`, and reads `status` and `requestId` from the exception's `$metadata`. This applies to chat and to structured output.
 
 On the server:
 

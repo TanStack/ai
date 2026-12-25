@@ -73,6 +73,7 @@ The model now has an `execute_typescript` tool. Inside the program, each moved t
 | `createCloudflareIsolateDriver()` | `@tanstack/ai-isolate-cloudflare` | A Cloudflare Worker |
 | `createDaytonaIsolateDriver()` | `@tanstack/ai-isolate-daytona` | A Daytona sandbox |
 | `createE2BIsolateDriver()` | `@tanstack/ai-isolate-e2b` | An E2B sandbox |
+| `createProcessIsolateDriver()` | `@tanstack/ai-isolate-process` | A Node.js child process for each program |
 
 [Code mode isolates](../code-mode/code-mode-isolates) has the options of each driver.
 
@@ -128,6 +129,8 @@ The model then works in three steps:
 3. It calls those tools in `execute_typescript`.
 
 `includeDescription` sets what the prompt shows with each name: `'none'` (the default, the name only), `'first-sentence'`, or `'full'`. Tools that stay outside code mode keep their full schema.
+
+With hundreds of tools, set `lazyToolsConfig: { catalog: 'search' }`. The prompt then lists no names, and the model calls `discover_tools` with a query. See [Find tools by search](../code-mode/lazy-tools#find-tools-by-search).
 
 ## Run the coding tools in a program
 

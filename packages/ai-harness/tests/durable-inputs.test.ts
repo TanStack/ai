@@ -40,6 +40,7 @@ import type {
   RecoverDecision,
   TurnInfo,
 } from '../src'
+import type { SessionImpl } from '../src/session/harness-session'
 import type { Reply } from './helpers'
 
 // Coverage runs in CI are slow, so polled checks wait up to 5 s.
@@ -1771,14 +1772,8 @@ describe('durable approval recovery', () => {
     await host.close()
     const next = createHarnessHost({ persistence })
     const reopened = await next.open(config, { threadId: THREAD })
-    if (turnInterrupts(reopened.snapshot()).length > 0) {
-      const retry = await reopened.resolve({
-        resume: [
-          { interruptId: approval.id, status: 'resolved', payload: true },
-        ],
-      })
-      await reopened.operation(retry.operationId ?? '')
-    }
+    // The reopened host recovers the pending resolve input and runs its turn.
+    await reopened.whenIdle({ signal: AbortSignal.timeout(5_000) })
     expect(execute).toHaveBeenCalledTimes(1)
     expect(turnInterrupts(reopened.snapshot())).toEqual([])
     await next.close()
@@ -1921,5 +1916,212 @@ describe('durable approval recovery', () => {
     ).toMatchObject({ status: 'rejected', reason: 'no_pending_interrupts' })
     expect(execute).toHaveBeenCalledTimes(1)
     await next.close()
+  })
+})
+
+describe('recovery settle event lifecycle', () => {
+  it('emits RUN_ERROR and harness.operation.finished when recovery settles an exhausted turn', async () => {
+    const persistence = durablePersistence()
+    const streamed = gate()
+    const firstAdapter = mockAdapter([
+      (options: { abortController?: AbortController; request?: Request }) =>
+        (async function* () {
+          yield {
+            type: EventType.RUN_STARTED,
+            runId: 'r1',
+            threadId: THREAD,
+            timestamp: Date.now(),
+          }
+          yield {
+            type: EventType.TEXT_MESSAGE_START,
+            messageId: 'm1',
+            role: 'assistant',
+            timestamp: Date.now(),
+          }
+          yield {
+            type: EventType.TEXT_MESSAGE_CONTENT,
+            messageId: 'm1',
+            delta: 'partial ',
+            timestamp: Date.now(),
+          }
+          streamed.open()
+          const signal =
+            options.abortController?.signal ?? options.request?.signal
+          await new Promise<void>((resolve) => {
+            if (!signal || signal.aborted) resolve()
+            else
+              signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+        })(),
+    ])
+    const harnessConfig = (adapter: typeof firstAdapter.adapter) =>
+      defineHarness({
+        name: 'recovery-settle-events',
+        adapter,
+        durability: { maxAttempts: 1 },
+      })
+
+    const firstHost = createHarnessHost({ persistence })
+    const firstSession = await firstHost.open(
+      harnessConfig(firstAdapter.adapter),
+      { threadId: THREAD },
+    )
+    const turn = firstSession.send('Go.', { inputId: 'go-1' })
+    await streamed.opened
+    await firstHost.close({ recoverable: true })
+    await Promise.resolve(turn).catch(() => {})
+
+    const secondHost = createHarnessHost({ persistence })
+    const secondAdapter = mockAdapter([() => text('unused')])
+    await secondHost.resumePending({
+      harnesses: [harnessConfig(secondAdapter.adapter)],
+    })
+    const secondSession = await secondHost.open(
+      harnessConfig(secondAdapter.adapter),
+      { threadId: THREAD },
+    )
+    expect(await secondSession.settled({ inputId: 'go-1' })).toMatchObject({
+      outcome: 'failed',
+      error: { code: 'attempts_exhausted' },
+    })
+    expect(secondSession.snapshot().status).toBe('idle')
+
+    const events: Array<{
+      type: string
+      name?: string
+      value?: unknown
+      code?: string
+    }> = []
+    const internal = secondSession as unknown as SessionImpl
+    for await (const entry of internal.operationEvents(turn.id, {
+      from: '0',
+    })) {
+      events.push({
+        type: entry.event.type,
+        ...(entry.event.type === EventType.CUSTOM
+          ? { name: entry.event.name, value: entry.event.value }
+          : {}),
+        ...(entry.event.type === EventType.RUN_ERROR && 'code' in entry.event
+          ? { code: String(entry.event.code) }
+          : {}),
+      })
+    }
+
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: EventType.CUSTOM,
+          name: 'harness.operation.started',
+        }),
+        expect.objectContaining({ type: EventType.RUN_STARTED }),
+        expect.objectContaining({
+          type: EventType.RUN_ERROR,
+          code: 'attempts_exhausted',
+        }),
+        expect.objectContaining({
+          type: EventType.CUSTOM,
+          name: 'harness.operation.finished',
+          value: expect.objectContaining({ status: 'failed' }),
+        }),
+      ]),
+    )
+    await secondHost.close()
+  })
+
+  it('emits RUN_ERROR after a tool_calls finish when recovery settles the continuation', async () => {
+    const persistence = durablePersistence()
+    const continued = gate()
+    const lookup = toolDefinition({
+      name: 'lookup',
+      description: 'Look up',
+      inputSchema: z.object({ q: z.string() }),
+    }).server(async () => 'found')
+    const firstAdapter = mockAdapter([
+      () => toolCall('lookup', { q: 'x' }),
+      (options: { abortController?: AbortController; request?: Request }) =>
+        (async function* () {
+          continued.open()
+          const signal =
+            options.abortController?.signal ?? options.request?.signal
+          await new Promise<void>((resolve) => {
+            if (!signal || signal.aborted) resolve()
+            else
+              signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+        })(),
+    ])
+    const harnessConfig = (adapter: typeof firstAdapter.adapter) =>
+      defineHarness({
+        name: 'recovery-settle-tool-calls',
+        adapter,
+        tools: [lookup],
+        durability: { maxAttempts: 1 },
+      })
+
+    const firstHost = createHarnessHost({ persistence })
+    const firstSession = await firstHost.open(
+      harnessConfig(firstAdapter.adapter),
+      { threadId: THREAD },
+    )
+    const turn = firstSession.send('Look it up.', { inputId: 'go-1' })
+    await continued.opened
+    await firstHost.close({ recoverable: true })
+    await Promise.resolve(turn).catch(() => {})
+
+    const secondHost = createHarnessHost({ persistence })
+    const secondAdapter = mockAdapter([() => text('unused')])
+    await secondHost.resumePending({
+      harnesses: [harnessConfig(secondAdapter.adapter)],
+    })
+    const secondSession = await secondHost.open(
+      harnessConfig(secondAdapter.adapter),
+      { threadId: THREAD },
+    )
+    expect(await secondSession.settled({ inputId: 'go-1' })).toMatchObject({
+      outcome: 'failed',
+      error: { code: 'attempts_exhausted' },
+    })
+    expect(secondSession.snapshot().status).toBe('idle')
+
+    const events: Array<{
+      type: string
+      name?: string
+      value?: unknown
+      code?: string
+    }> = []
+    const internal = secondSession as unknown as SessionImpl
+    for await (const entry of internal.operationEvents(turn.id, {
+      from: '0',
+    })) {
+      events.push({
+        type: entry.event.type,
+        ...(entry.event.type === EventType.CUSTOM
+          ? { name: entry.event.name, value: entry.event.value }
+          : {}),
+        ...(entry.event.type === EventType.RUN_ERROR && 'code' in entry.event
+          ? { code: String(entry.event.code) }
+          : {}),
+      })
+    }
+
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: EventType.CUSTOM,
+          name: 'harness.operation.started',
+        }),
+        expect.objectContaining({ type: EventType.RUN_STARTED }),
+        expect.objectContaining({
+          type: EventType.RUN_ERROR,
+          code: 'attempts_exhausted',
+        }),
+        expect.objectContaining({
+          type: EventType.CUSTOM,
+          name: 'harness.operation.finished',
+          value: expect.objectContaining({ status: 'failed' }),
+        }),
+      ]),
+    )
+    await secondHost.close()
   })
 })

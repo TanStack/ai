@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { GEMINI_OPTIONS } from '@/lib/gemini-models'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   ChevronDown,
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/_home/')({
   component: ProductDemoPage,
 })
 
-type Provider = 'anthropic' | 'openai' | 'gemini' | 'muse'
+type Provider = 'anthropic' | 'openai' | 'gemini' | 'muse' | 'zai'
 
 interface ModelOption {
   provider: Provider
@@ -54,12 +55,10 @@ const MODEL_OPTIONS: Array<ModelOption> = [
     label: 'Claude Haiku 4',
   },
   { provider: 'openai', model: 'gpt-4o', label: 'GPT-4o' },
-  {
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash',
-  },
+  ...GEMINI_OPTIONS,
   { provider: 'muse', model: 'muse-ember-1.0', label: 'Ember' },
+  { provider: 'zai', model: 'glm-4.7', label: 'Z.AI GLM-4.7' },
+  { provider: 'zai', model: 'glm-5-turbo', label: 'Z.AI GLM-5 Turbo' },
 ]
 
 const PROMPT_SUGGESTIONS = [

@@ -4,6 +4,7 @@ export { useByok } from './use-byok'
 export { useRealtimeChat } from './use-realtime-chat'
 export { useMcpAppBridge } from './use-mcp-app-bridge'
 export type { UseMcpAppBridgeOptions } from './use-mcp-app-bridge'
+export { useGenUi, type UseGenUiOptions } from './use-gen-ui'
 export { usePageWebMCPTools, useRegisterWebMCPTools } from './use-web-mcp-tools'
 export type {
   UsePageWebMCPToolsOptions,
@@ -39,6 +40,12 @@ export type {
   UseGenerateImageOptions,
   UseGenerateImageReturn,
 } from './use-generate-image'
+
+export { useGenerate3dModel } from './use-generate-3d-model'
+export type {
+  UseGenerate3dModelOptions,
+  UseGenerate3dModelReturn,
+} from './use-generate-3d-model'
 
 export { useGenerateAudio } from './use-generate-audio'
 export type {
@@ -91,6 +98,7 @@ export {
   createAIDevtoolsGenerationPreview,
   StreamTruncatedError,
   DurableStreamIncompleteError,
+  StreamHttpError,
   StreamReconnectLimitError,
   uiMessageToModelMessages,
   modelMessageToUIMessage,
@@ -134,6 +142,15 @@ export {
   webSocket,
   createChatClientOptions,
   createMcpAppBridge,
+  genUiSurfaces,
+  type GenUiSurfacesOptions,
+  type GenUIAdapter,
+  type GenUIClientAdapter,
+  type GenUIMessageLike,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
+  type InferGenUISurface,
   type McpAppBridge,
   type CreateMcpAppBridgeOptions,
   type ChatFetcher,
@@ -152,6 +169,7 @@ export {
   type RegisteredGenericInterrupt,
   type GenerationClientState,
   type ImageGenerateInput,
+  type Model3dGenerateInput,
   type AudioGenerateInput,
   type SpeechGenerateInput,
   type TranscriptionGenerateInput,

@@ -1,271 +1,147 @@
-import { BaseEvaluateAdapter } from '@tanstack/ai/adapters'
-import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import {
-  getVercelGatewayApiKeyFromEnv,
-  withVercelGatewayDefaults,
-} from '../utils/client'
-import { mapGatewayModelOptions } from '../utils/map-gateway-options'
+  BaseEvaluateAdapter,
+  EVALUATE_REFUSAL_CODE,
+  EvaluateError,
+} from '@tanstack/ai/adapters'
+import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
+import { getVercelGatewayApiKeyFromEnv } from '../utils/client'
+import { createGatewayModelCaller, isRecord } from '../utils/gateway-fetch'
 import type {
-  EvaluateAdapterResult,
   EvaluateOptions,
+  EvaluateState,
   WireAnswer,
   WireQuestion,
 } from '@tanstack/ai/adapters'
 import type { VercelGatewayClientConfig } from '../utils/client'
 import type { VercelGatewayRoutingOptions } from '../text/text-provider-options'
+import type { VercelGatewayEvaluationModel } from '../model-meta'
 
-export interface VercelGatewayEvaluateConfig extends VercelGatewayClientConfig {}
+/** Any decision model the gateway serves, for example `'typesafe-ai/jev'`. */
+export type VercelGatewayEvaluateModel = VercelGatewayEvaluationModel
 
-export type VercelGatewayEvaluateModel = 'typesafe-ai/jev'
-
+/**
+ * `modelOptions` for the evaluate adapter. `maxOutputTokens` and `reasoning`
+ * go to the request body. Every other key (for example `gateway` or
+ * `typesafe`) goes to `providerOptions`.
+ */
 export type VercelGatewayEvaluateProviderOptions = Record<string, unknown> & {
+  /** The most output tokens the model can use. */
+  maxOutputTokens?: number
+  /** Reasoning effort, for models that support it. */
+  reasoning?:
+    | 'provider-default'
+    | 'none'
+    | 'minimal'
+    | 'low'
+    | 'medium'
+    | 'high'
+    | 'xhigh'
+    | 'max'
   gateway?: VercelGatewayRoutingOptions
 }
 
-/**
- * Documented evaluate URL from Vercel AI SDK `GatewayEvaluationModel.getUrl()`:
- * `${baseURL}/evaluation-model` with default baseURL
- * `https://ai-gateway.vercel.sh/v4/ai`. Not `/v1/chat/completions`.
- * https://github.com/vercel/ai/blob/main/packages/gateway/src/gateway-evaluation-model.ts
- */
-const EVALUATE_PATH = '/v4/ai/evaluation-model'
-const DEFAULT_EVALUATE_URL = `https://ai-gateway.vercel.sh${EVALUATE_PATH}`
-
-/** The gateway rejects the request with 400 when this header is absent. */
-const GATEWAY_PROTOCOL_VERSION = '0.0.1'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+export interface VercelGatewayEvaluateConfig extends VercelGatewayClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: VercelGatewayEvaluateProviderOptions
 }
 
 function isNumberRecord(value: unknown): value is Record<string, number> {
-  if (!isRecord(value)) return false
-  const values = Object.values(value)
-  for (const item of values) {
-    if (typeof item !== 'number') return false
-  }
-  return true
+  return (
+    isRecord(value) && Object.values(value).every((v) => typeof v === 'number')
+  )
 }
 
-function isStringRecord(value: unknown): value is Record<string, string> {
-  if (!isRecord(value)) return false
-  const values = Object.values(value)
-  for (const item of values) {
-    if (typeof item !== 'string') return false
-  }
-  return true
+/** Same as `prepareDecisionState` in the AI SDK: text for a string, else one JSON part. */
+function toStateParts(state: EvaluateState) {
+  if (typeof state === 'string') return [{ type: 'text', text: state }]
+  return [{ type: 'json', value: state }]
 }
 
-function extraRequestHeaders(defaultHeaders: unknown) {
-  if (defaultHeaders == null) return {}
-  if (typeof Headers !== 'undefined' && defaultHeaders instanceof Headers) {
-    const headers: Record<string, string> = {}
-    const entries = defaultHeaders.entries()
-    for (const [key, value] of entries) {
-      headers[key] = value
-    }
-    return headers
-  }
-  if (Array.isArray(defaultHeaders)) {
-    const headers: Record<string, string> = {}
-    for (const entry of defaultHeaders) {
-      if (!Array.isArray(entry) || entry.length < 2) continue
-      const key = entry[0]
-      const value = entry[1]
-      if (typeof key === 'string' && typeof value === 'string') {
-        headers[key] = value
-      }
-    }
-    return headers
-  }
-  if (!isRecord(defaultHeaders)) return {}
-  const headers: Record<string, string> = {}
-  const keys = Object.keys(defaultHeaders)
-  for (const key of keys) {
-    const value = defaultHeaders[key]
-    if (typeof value === 'string') headers[key] = value
-  }
-  return headers
-}
-
-function resolveEvaluateUrl(baseURL: string | null | undefined) {
-  if (!baseURL) return DEFAULT_EVALUATE_URL
-  try {
-    return `${new URL(baseURL).origin}${EVALUATE_PATH}`
-  } catch {
-    return DEFAULT_EVALUATE_URL
-  }
-}
-
+/** The gateway calls core's `noul` question `boolean`. Other types match. */
 function toGatewayQuestion(question: WireQuestion) {
-  switch (question.type) {
-    case 'noul': {
-      if (question.criteria === undefined) {
-        return {
-          type: 'boolean' as const,
-          instructions: question.instructions,
-        }
-      }
-      return {
-        type: 'boolean' as const,
-        instructions: question.instructions,
-        criteria: question.criteria,
-      }
-    }
-    case 'choice':
-    case 'score':
-      return question
-  }
+  return question.type === 'noul' ? { ...question, type: 'boolean' } : question
 }
 
-function toGatewayQuestions(questions: Record<string, WireQuestion>) {
-  const mapped: Record<string, unknown> = {}
-  const keys = Object.keys(questions)
-  for (const key of keys) {
-    const question = questions[key]
-    if (question === undefined) continue
-    mapped[key] = toGatewayQuestion(question)
-  }
-  return mapped
-}
-
-function readCount(candidates: Array<unknown>) {
-  for (const candidate of candidates) {
-    if (typeof candidate === 'number') return candidate
-  }
-  return 0
-}
-
-function toTokenUsage(usage: unknown) {
-  if (!isRecord(usage)) {
-    return { promptTokens: 0, completionTokens: 0, totalTokens: 0 }
-  }
-  const promptTokens = readCount([
-    usage.inputTokens,
-    usage.input_tokens,
-    usage.promptTokens,
-    usage.prompt_tokens,
-  ])
-  const completionTokens = readCount([
-    usage.outputTokens,
-    usage.output_tokens,
-    usage.completionTokens,
-    usage.completion_tokens,
-  ])
-  const totalTokens = readCount([
-    usage.totalTokens,
-    usage.total_tokens,
-    promptTokens + completionTokens,
-  ])
-  return { promptTokens, completionTokens, totalTokens }
-}
-
+/** TypeSafe sends `confidence` per question in `providerMetadata.typesafe`. */
 function confidenceMap(providerMetadata: unknown) {
-  if (!isRecord(providerMetadata)) return {}
+  if (!isRecord(providerMetadata)) return undefined
   const typesafe = providerMetadata.typesafe
-  if (!isRecord(typesafe)) return {}
-  if (!isNumberRecord(typesafe.confidence)) return {}
+  if (!isRecord(typesafe) || !isNumberRecord(typesafe.confidence)) {
+    return undefined
+  }
   return typesafe.confidence
 }
 
-function confidenceFor(
-  key: string,
-  answer: Record<string, unknown>,
-  byKey: Record<string, number>,
-) {
-  if (typeof answer.confidence === 'number') return answer.confidence
-  const fromMeta = byKey[key]
-  if (typeof fromMeta === 'number') return fromMeta
-  return 0
+function probabilities(answer: Record<string, unknown>) {
+  return isNumberRecord(answer.probabilities) ? answer.probabilities : {}
 }
 
-function toWireAnswer(answer: Record<string, unknown>, confidence: number) {
+/** Returns `null` for a refusal. */
+function toWireAnswer(
+  key: string,
+  answer: Record<string, unknown>,
+  question: WireQuestion | undefined,
+  confidence: number,
+) {
   switch (answer.type) {
-    case 'boolean': {
-      if (typeof answer.probability !== 'number') {
-        throw new Error(
-          'Vercel Gateway evaluate boolean answer was missing probability',
-        )
-      }
+    case 'refusal':
+      return null
+    case 'boolean':
+      if (typeof answer.probability !== 'number') break
       return { type: 'noul' as const, noul: answer.probability }
-    }
-    case 'choice': {
-      if (typeof answer.choice !== 'string') {
-        throw new Error(
-          'Vercel Gateway evaluate choice answer was missing choice',
-        )
-      }
+    case 'choice':
+      if (typeof answer.choice !== 'string') break
       return {
         type: 'choice' as const,
         choice: answer.choice,
-        probabilities: isNumberRecord(answer.probabilities)
-          ? answer.probabilities
-          : {},
+        probabilities: probabilities(answer),
         confidence,
       }
-    }
     case 'score': {
-      if (typeof answer.score !== 'number') {
-        throw new Error(
-          'Vercel Gateway evaluate score answer was missing score',
-        )
-      }
+      if (typeof answer.score !== 'number') break
+      // The gateway keys score probabilities by level index, so the legend
+      // maps each index back to the level label the caller sent.
+      const levels = question?.type === 'score' ? question.criteria : []
       return {
         type: 'score' as const,
         score: answer.score,
-        legend: isStringRecord(answer.legend) ? answer.legend : {},
-        probabilities: isNumberRecord(answer.probabilities)
-          ? answer.probabilities
-          : {},
+        legend: Object.fromEntries(
+          levels.map((label, index) => [String(index), label]),
+        ),
+        probabilities: probabilities(answer),
         confidence,
       }
     }
-    default:
-      throw new Error(
-        `Vercel Gateway evaluate answer had an unexpected type: ${String(answer.type)}`,
-      )
   }
-}
-
-function toWireAnswers(answers: unknown, byKey: Record<string, number>) {
-  if (!isRecord(answers)) {
-    throw new Error('Vercel Gateway evaluate response was missing answers')
-  }
-  const mapped: Record<string, WireAnswer> = {}
-  const keys = Object.keys(answers)
-  for (const key of keys) {
-    const answer = answers[key]
-    if (!isRecord(answer)) {
-      throw new Error(
-        `Vercel Gateway evaluate answer "${key}" had an unexpected shape`,
-      )
-    }
-    mapped[key] = toWireAnswer(answer, confidenceFor(key, answer, byKey))
-  }
-  return mapped
+  throw new Error(
+    `Vercel Gateway decision answer "${key}" had an unexpected shape`,
+  )
 }
 
 /**
- * Vercel AI Gateway evaluate adapter.
+ * Vercel AI Gateway evaluate adapter for any gateway decision model.
  *
- * Talks to `POST /v4/ai/evaluation-model` with `fetch`. Jev is not a chat
- * model; this adapter does not use `/v1/chat/completions`.
+ * Sends `POST /v4/ai/decision-model`. A question the model declines to
+ * answer makes `evaluate` throw an `EvaluateError` with code
+ * `EVALUATE_REFUSAL_CODE`.
  */
 export class VercelGatewayEvaluateAdapter<
   TModel extends VercelGatewayEvaluateModel,
 > extends BaseEvaluateAdapter<TModel, VercelGatewayEvaluateProviderOptions> {
   readonly name = 'vercel-gateway' as const
 
-  private readonly apiKey: string
-  private readonly evaluateUrl: string
-  private readonly extraHeaders: Record<string, string>
+  private readonly post: ReturnType<typeof createGatewayModelCaller>
 
-  constructor(config: VercelGatewayEvaluateConfig, model: TModel) {
-    super({}, model)
-    const defaults = withVercelGatewayDefaults(config)
-    this.apiKey = config.apiKey
-    this.evaluateUrl = resolveEvaluateUrl(defaults.baseURL)
-    this.extraHeaders = extraRequestHeaders(defaults.defaultHeaders)
+  constructor(
+    { defaultModelOptions, ...config }: VercelGatewayEvaluateConfig,
+    model: TModel,
+  ) {
+    super({ defaultModelOptions }, model)
+    this.post = createGatewayModelCaller(config)
   }
 
   async evaluate(
@@ -273,7 +149,8 @@ export class VercelGatewayEvaluateAdapter<
   ) {
     const { model, state, questions, modelOptions, abortSignal, logger } =
       options
-    const mapped = mapGatewayModelOptions(modelOptions)
+    const { maxOutputTokens, reasoning, ...providerOptions } =
+      modelOptions ?? {}
 
     logger.request(`activity=evaluate provider=${this.name} model=${model}`, {
       provider: this.name,
@@ -281,53 +158,73 @@ export class VercelGatewayEvaluateAdapter<
     })
 
     try {
-      const response = await fetch(this.evaluateUrl, {
-        method: 'POST',
-        headers: {
-          ...this.extraHeaders,
-          Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-          'ai-gateway-protocol-version': GATEWAY_PROTOCOL_VERSION,
-          'ai-evaluation-model-specification-version': '4',
-          'ai-model-id': model,
-        },
-        body: JSON.stringify({
-          ...mapped,
-          model,
-          state,
-          questions: toGatewayQuestions(questions),
-        }),
-        ...(abortSignal ? { signal: abortSignal } : {}),
-      })
-
-      if (!response.ok) {
-        const detail = await response.text().catch(() => '')
-        throw Object.assign(
-          new Error(
-            `Vercel Gateway evaluate request failed: ${response.status} ${response.statusText}${
-              detail ? ` — ${detail}` : ''
-            }`,
+      const json = await this.post({
+        kind: 'decision',
+        model,
+        body: {
+          stateParts: toStateParts(state),
+          questions: Object.fromEntries(
+            Object.entries(questions).map(([key, question]) => [
+              key,
+              toGatewayQuestion(question),
+            ]),
           ),
-          { status: response.status },
-        )
+          maxOutputTokens,
+          reasoning,
+          providerOptions:
+            Object.keys(providerOptions).length > 0
+              ? providerOptions
+              : undefined,
+        },
+        abortSignal,
+      })
+      if (!isRecord(json) || !isRecord(json.answers)) {
+        throw new Error('Vercel Gateway decision response was missing answers')
       }
 
-      const json: unknown = await response.json()
-      if (!isRecord(json)) {
-        throw new Error(
-          'Vercel Gateway evaluate response had an unexpected shape',
-        )
+      const resolvedModel = typeof json.model === 'string' ? json.model : model
+      const usage = isRecord(json.usage) ? json.usage : {}
+      const promptTokens =
+        typeof usage.inputTokens === 'number' ? usage.inputTokens : 0
+      const completionTokens =
+        typeof usage.outputTokens === 'number' ? usage.outputTokens : 0
+      const tokenUsage = {
+        promptTokens,
+        completionTokens,
+        totalTokens: promptTokens + completionTokens,
       }
 
-      const result: EvaluateAdapterResult = {
-        model: typeof json.model === 'string' ? json.model : model,
-        answers: toWireAnswers(
-          json.answers,
-          confidenceMap(json.providerMetadata),
-        ),
-        usage: toTokenUsage(json.usage),
+      const confidence = confidenceMap(json.providerMetadata)
+      const answers: Record<string, WireAnswer> = {}
+      const refused: Array<string> = []
+      const entries = Object.entries(json.answers)
+      for (const [key, answer] of entries) {
+        if (!isRecord(answer)) {
+          throw new Error(
+            `Vercel Gateway decision answer "${key}" had an unexpected shape`,
+          )
+        }
+        const wire = toWireAnswer(
+          key,
+          answer,
+          questions[key],
+          confidence?.[key] ?? 0,
+        )
+        if (wire) answers[key] = wire
+        else refused.push(key)
       }
-      return result
+
+      if (refused.length > 0) {
+        throw new EvaluateError({
+          message: `Vercel Gateway declined to answer question "${refused[0]}"`,
+          code: EVALUATE_REFUSAL_CODE,
+          usage: tokenUsage,
+          model: resolvedModel,
+          answers,
+        })
+      }
+
+      return { model: resolvedModel, answers, usage: tokenUsage }
     } catch (error: unknown) {
       logger.errors(`${this.name}.evaluate fatal`, {
         error: toRunErrorPayload(error, `${this.name}.evaluate failed`),
@@ -341,9 +238,9 @@ export class VercelGatewayEvaluateAdapter<
 /**
  * Create a Vercel AI Gateway evaluate adapter with an explicit API key.
  *
- * @param model Evaluate model id. Use `typesafe-ai/jev`.
+ * @param model Any gateway decision model id, for example `'typesafe-ai/jev'`.
  * @param apiKey Vercel AI Gateway API key.
- * @param config Optional client config (`baseURL`, `httpReferer`, `xTitle`).
+ * @param config Optional client config (`baseURL`, `defaultHeaders`, `fetch`).
  *
  * @example
  * ```ts
@@ -365,8 +262,8 @@ export function createVercelGatewayDecider<
  *
  * Reads `AI_GATEWAY_API_KEY`, then `VERCEL_OIDC_TOKEN`.
  *
- * @param model Evaluate model id. Use `typesafe-ai/jev`.
- * @param config Optional client config (`baseURL`, `httpReferer`, `xTitle`).
+ * @param model Any gateway decision model id, for example `'typesafe-ai/jev'`.
+ * @param config Optional client config (`baseURL`, `defaultHeaders`, `fetch`).
  *
  * @example
  * ```ts

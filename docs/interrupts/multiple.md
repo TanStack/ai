@@ -105,6 +105,9 @@ full set before it accepts any item.
 In a mixed batch, `kind` tells you what each item is:
 
 - `tool-approval`: a tool call. It has its own approval controls.
+- `server-tool-approval`: a call to a tool that only the server knows, such as
+  an MCP tool. It has approval controls, but `toolName` and `originalArgs` are
+  untyped.
 - `generic` with a `definitionId`: a registered generic interrupt. The
   definition id narrows its payload and response types.
 - `generic` without a `definitionId`: an external interrupt with a valid
@@ -137,6 +140,9 @@ Two shortcuts cover the common cases:
   payloads.
 - `cancelInterrupts()` cancels every item that can resume, with no payload.
   This includes the client-tool steps that `interrupts` does not show.
+  The client signals each of those tools through `abortSignal` and sends the
+  cancellation without waiting for the tools to finish. It ignores late results.
+  If a tool ignores the signal, its work can still change data.
 
 ## When an answer is wrong
 

@@ -9,15 +9,21 @@ Choose an example based on your use case:
 - **Want the smallest React + Start chat?** → [Basic Chat](#basic-chat)
 - **Want a chat server written with Effect?** → [Effect Chat](#effect-chat)
 - **Want an image from a prompt?** → [Generate Image](#generate-image)
+- **Want animation clips for a game ability?** → [Generate Motion](react/generate-motion/README.md)
+- **Want a game-ready 3D model from text?** → [Game Asset Pipeline](#game-asset-pipeline)
+- **Want a walking 3D character from text?** → [Tripo Animated Character](#tripo-animated-character)
 - **Want a table that fills as JSON streams?** → [Streaming Structured Table](#streaming-structured-table)
 - **Want typed ticket routing?** → [Evaluate](#evaluate)
 - **Want a blog desk with three agents?** → [Subagents](#subagents)
 - **Want your own MCP server?** → [MCP server](#mcp-server)
+- **Want to sandbox untrusted tool or endpoint code?** → [Secure Sandbox Tools](#secure-sandbox-tools)
 - **Want an agent in the terminal?** → [Harness CLI](#harness-cli)
 - **Want a signed MCP webhook?** → [MCP Events](#mcp-events)
 - **Want the model to use a web page?** → [Computer Use](#computer-use)
+- **Want to control your computer from a prompt?** → [TanDive](#tandive)
+- **Want the model to sign in without seeing the password?** → [Computer Use Login](#computer-use-login)
 - **Want a full-stack TypeScript app?** → [TanStack Chat (ts-react-chat)](#tanstack-chat-ts-react-chat)
-- **Need a live world stream?** → [World generation (ts-react-media)](#world-generation-ts-react-media)
+- **Need a live world stream?** → [World generation (ts-react-chat)](#world-generation-ts-react-chat)
 - **Need a vanilla JS frontend?** → [Vanilla Chat](#vanilla-chat)
 - **Multi-User TypeScript chat app?** → [Group Chat (ts-group-chat)](#group-chat-ts-group-chat)
 - **Polyglot AG-UI backends (Go/Rust/PHP/Zig/Bash/Python)?** → [AG-UI Polyglot Echo (ag-ui)](#ag-ui-polyglot-echo-ag-ui)
@@ -75,6 +81,42 @@ pnpm --filter generate-image dev
 Open http://localhost:3100. Paste an OpenRouter key. Type a prompt. Click Generate.
 
 📖 [Full Documentation](react/generate-image/README.md)
+
+---
+
+### Game Asset Pipeline
+
+A slim TanStack Start app that turns one line of text into a game-ready 3D model. One provider (fal). Four steps: concept art, a low-poly mesh, a new skin, and the mesh painted with that skin. You paste your own key.
+
+**Path:** `examples/react/game-asset-pipeline`
+
+**Getting Started:**
+
+```bash
+pnpm --filter game-asset-pipeline dev
+```
+
+Open http://localhost:3100. Paste a fal key. Click each step in order. Each 3D step takes a few minutes.
+
+📖 [Full Documentation](react/game-asset-pipeline/README.md)
+
+---
+
+### Tripo Animated Character
+
+A slim TanStack Start app that turns one line of text into a 3D character that walks. One provider (Tripo). Three steps: a model, a skeleton, and the walk animation. The server reads `TRIPO_API_KEY`.
+
+**Path:** `examples/react/tripo-animated-character`
+
+**Getting Started:**
+
+```bash
+pnpm --filter tripo-animated-character dev
+```
+
+Set `TRIPO_API_KEY` in `.env` first. Open http://localhost:3100. Describe a character, then click **Make character**. The steps take a few minutes.
+
+📖 [Full Documentation](react/tripo-animated-character/README.md)
 
 ---
 
@@ -168,6 +210,24 @@ Open http://localhost:3100. Click Call the server.
 
 ---
 
+### Secure Sandbox Tools
+
+A slim TanStack Start app. One provider (OpenAI). A chat tool and a server function each run their body in a QuickJS isolate that can only call the facades you inject.
+
+**Path:** `examples/react/secure-sandbox-tools`
+
+**Getting Started:**
+
+```bash
+pnpm --filter secure-sandbox-tools dev
+```
+
+Open http://localhost:3100. Click the four sandbox buttons. Set `OPENAI_API_KEY` and ask "Is SKU-123 in stock?".
+
+📖 [Full Documentation](react/secure-sandbox-tools/README.md)
+
+---
+
 ### Harness CLI
 
 A notes assistant in the terminal. A harness with two tools, run by `runCli`, with a small Ink screen on the session view.
@@ -220,6 +280,37 @@ pnpm --filter computer-use dev
 Set `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Send.
 
 📖 [Full Documentation](react/computer-use/README.md)
+
+---
+
+### TanDive
+
+A chat with your own Mac or Windows desktop plugged in. Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Open http://localhost:3100 and send a task.
+
+```bash
+pnpm --filter tandive dev
+```
+
+[Example setup](react/tandive/README.md) and [TanDive tutorial](../docs/tutorials/tandive.md)
+
+---
+
+### Computer Use Login
+
+A TanStack Start app on the harness. The model uses a Docker desktop with Chromium. When a site asks for a password, a card in the chat asks you, and the server fills the form. The model never sees the password.
+
+**Path:** `examples/react/computer-use-login`
+
+**Getting Started:**
+
+```bash
+pnpm --filter computer-use-login build:desktop
+pnpm --filter computer-use-login dev
+```
+
+Start Docker first. Set `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Send.
+
+📖 [Full Documentation](react/computer-use-login/README.md)
 
 ---
 
@@ -338,18 +429,18 @@ pnpm dev
 
 ---
 
-### World generation (ts-react-media)
+### World generation (ts-react-chat)
 
-The media example has a **World** tab. Pick a Reactor model for a live
+Pick a Reactor model for a live
 steerable stream, or a Marble model for a finished 3D World Labs world.
 
 ```bash
-cd examples/ts-react-media
+cd examples/ts-react-chat
 pnpm install
 pnpm dev
 ```
 
-Open the World tab. Paste a Reactor key (`REACTOR_API_KEY`) or a World Labs
+Open **Media** and select the World tab. Paste a Reactor key (`REACTOR_API_KEY`) or a World Labs
 key (`WORLDLABS_API_KEY`).
 
 ---

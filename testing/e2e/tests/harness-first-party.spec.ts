@@ -113,6 +113,29 @@ test.describe('harness first-party plugins', () => {
     )
   })
 
+  test('projectInstructions(): a write in a folder gets its instruction file', async ({
+    request,
+    testId,
+  }) => {
+    const body = await runScenario(request, 'instructions-write', testId)
+    expect(body.text).toBe('Wrote the test.')
+    expect(body.writeResult).toContain(
+      'Instructions from src/AGENTS.md:\nTests in src use vitest.',
+    )
+  })
+
+  test('WorkspaceHooks: patch runs afterRemove for a deleted and a moved file', async ({
+    request,
+    testId,
+  }) => {
+    const body = await runScenario(request, 'patch-remove', testId)
+    expect(body.text).toBe('Cleaned up.')
+    expect(body.files).toEqual(['to.txt'])
+    expect(body.removed).toEqual(['old.txt', 'from.txt'])
+    expect(body.patchResult).toContain('Dropped old.txt from the index.')
+    expect(body.patchResult).toContain('Dropped from.txt from the index.')
+  })
+
   test('title(): the first turn names the session in the session index', async ({
     request,
     testId,
@@ -121,6 +144,15 @@ test.describe('harness first-party plugins', () => {
       text: 'Here is a plan for Rome.',
       title: 'Trip to Rome',
       failures: [],
+    })
+  })
+
+  test('title(): keeps a title that the user set while the title call ran', async ({
+    request,
+    testId,
+  }) => {
+    expect(await runScenario(request, 'title-rename', testId)).toEqual({
+      title: 'My Rome plan',
     })
   })
 
@@ -134,6 +166,23 @@ test.describe('harness first-party plugins', () => {
     expect(body.connected).not.toContain(body.key)
     expect(body.text).toBe('Hello with your key.')
     expect(body.usedUserKey).toBe(true)
+  })
+
+  test('providerKeys(): /connect:codex signs in with the plan through the CLI', async ({
+    request,
+    testId,
+  }) => {
+    expect(await runScenario(request, 'plan-connect', testId)).toEqual({
+      auth: [
+        {
+          connector: 'codex',
+          url: 'https://auth.example.com/device',
+          userCode: 'ABCD-1234',
+        },
+      ],
+      connected: 'Signed in to Codex with your ChatGPT plan.',
+      keys: 'Codex: signed in with your ChatGPT plan',
+    })
   })
 
   test('goal(): the judge says that the goal is met after one turn', async ({

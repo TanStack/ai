@@ -1,16 +1,19 @@
-// Browser-safe: runtime imports only from @tanstack/ai, @tanstack/store,
-// ../types, ../media-ref, and ./reduce (it also reads ../usage). Everything
-// else is a type.
+// Browser-safe: runtime imports only from @tanstack/ai (also its
+// adapter-internals entry), @tanstack/store, ../types, ../media-ref, and
+// ./reduce (it also reads ../usage and ../log-records). Everything else is a
+// type.
 import {
   EventType,
   INTERRUPT_PAYLOAD_METADATA_KEY,
   readUnopenedInterruptBinding,
   wireSubagentInfo,
 } from '@tanstack/ai'
+import { isActivityChunk } from '@tanstack/ai/adapter-internals'
 import { createStore } from '@tanstack/store'
 import { mediaPart } from '../media-ref'
 import { HARNESS_EVENTS } from '../types'
 import {
+  activitiesOf,
   agentPartsFrom,
   applyDescription,
   applyEvent,
@@ -90,6 +93,7 @@ export type {
   SignIn,
   ToolCallPart,
   ToolCallStatus,
+  ViewActivity,
   ViewAgent,
   ViewCommand,
   ViewConfigEntry,
@@ -209,9 +213,15 @@ export interface SessionViewSource {
     signal?: AbortSignal
     onConnection?: (state: 'open' | 'reconnecting') => void
   }) => AsyncIterable<SessionEvent>
-  snapshot: () => SessionSnapshot | Promise<SessionSnapshot>
-  transcript: () => Promise<Array<ModelMessage>>
-  describe: () => SessionDescription | Promise<SessionDescription>
+  snapshot: (options?: {
+    signal?: AbortSignal
+  }) => SessionSnapshot | Promise<SessionSnapshot>
+  transcript: (options?: {
+    signal?: AbortSignal
+  }) => Promise<Array<ModelMessage>>
+  describe: (options?: {
+    signal?: AbortSignal
+  }) => SessionDescription | Promise<SessionDescription>
   /** A URL for a media file. Without it, media parts have no `url`. */
   mediaUrl?: (options: {
     id: string
@@ -774,7 +784,7 @@ export function createSessionView(source: SessionViewSource) {
     commit(withoutItems((item) => !runWaits.has(item)))
     void source
       .resolve({ resume })
-      .then(undefined, fail)
+      .then(refused, fail)
       .finally(() => {
         resolving = false
         refreshSnapshot()
@@ -867,6 +877,7 @@ export function createSessionView(source: SessionViewSource) {
       ...(question.schema ? { schema: question.schema } : {}),
       ...(question.secret ? { secret: true } : {}),
       ...(question.url ? { url: question.url } : {}),
+      ...(question.toolCallId ? { toolCallId: question.toolCallId } : {}),
       answer: (value) => {
         alive()
         return source.answer({ questionId: question.questionId, value })
@@ -898,6 +909,15 @@ export function createSessionView(source: SessionViewSource) {
     )
     const before = get()
     const next = applySnapshot(before, snapshot, factory, { initial })
+    // Drop staged answers for turn interrupts that are no longer open.
+    const openTurnIds = new Set(
+      [...next.approvals, ...next.clientTools, ...next.interrupts]
+        .filter((item) => !runWaits.has(item.id))
+        .map((item) => item.id),
+    )
+    for (const id of decisions.keys()) {
+      if (!openTurnIds.has(id)) decisions.delete(id)
+    }
     commit(next)
     for (const approval of next.approvals)
       if (!before.approvals.includes(approval)) emit('approval', approval)
@@ -912,16 +932,18 @@ export function createSessionView(source: SessionViewSource) {
   }
 
   const refreshSnapshot = coalesce(async () => {
+    if (disposed) return
     try {
-      const snapshot = await source.snapshot()
+      const snapshot = await source.snapshot({ signal: reader.signal })
       if (!disposed) takeSnapshot(snapshot)
     } catch (error) {
       fail(error)
     }
   })
   const refreshDescription = coalesce(async () => {
+    if (disposed) return
     try {
-      const description = await source.describe()
+      const description = await source.describe({ signal: reader.signal })
       if (!disposed) commit(applyDescription(get(), description))
     } catch (error) {
       fail(error)
@@ -958,8 +980,9 @@ export function createSessionView(source: SessionViewSource) {
 
   // A revert changes which saved messages show. The session is idle then.
   const refreshTranscript = coalesce(async () => {
+    if (disposed) return
     try {
-      const transcript = await source.transcript()
+      const transcript = await source.transcript({ signal: reader.signal })
       if (disposed) return
       const messages = messagesFromTranscript(transcript)
       commit({ ...get(), messages })
@@ -982,12 +1005,20 @@ export function createSessionView(source: SessionViewSource) {
    * parts that the transcript has are dropped by id.
    */
   const reload = async () => {
+    if (disposed) return
     try {
       // The snapshot before the transcript, as in `ready`.
-      const snapshot = await source.snapshot()
-      const transcript = await source.transcript()
+      const snapshot = await source.snapshot({ signal: reader.signal })
       if (disposed) return
-      commit({ ...get(), messages: messagesFromTranscript(transcript) })
+      const transcript = await source.transcript({ signal: reader.signal })
+      if (disposed) return
+      // The activity events up to the snapshot cursor do not apply again
+      // (see `replayed`), so the activities come from the snapshot.
+      commit({
+        ...get(),
+        messages: messagesFromTranscript(transcript),
+        activities: activitiesOf(snapshot),
+      })
       takeSnapshot(snapshot)
       saved = transcriptIds(transcript)
       held = []
@@ -1144,13 +1175,16 @@ export function createSessionView(source: SessionViewSource) {
    * after the replay are checked too. Reasoning has no saved id, so replayed
    * lead reasoning waits for the next text or tool call of its operation, and
    * goes with it when that one is saved. A retry drops it. The end of its
-   * operation shows it.
+   * operation shows it. The snapshot has every activity change up to its
+   * cursor, so a replayed activity event is dropped too: a delta applies
+   * once.
    */
   const replayed = (entry: SessionEvent): Array<SessionEvent> => {
     const inReplay = Number(entry.cursor) <= replayEnd
     const { event } = entry
     const operation = entry.operationId
     const isLead = subagentOf(event) === undefined
+    if (inReplay && isActivityChunk(event)) return []
     if (inReplay && !replayOps.has(operation)) return []
     if (isRetry(entry)) {
       takeHeld(operation)
@@ -1173,26 +1207,27 @@ export function createSessionView(source: SessionViewSource) {
   }
 
   const ready = (async () => {
-    const describing = promiseOf(() => source.describe()).catch(
-      (error: unknown) => {
-        fail(error)
-        return undefined
-      },
-    )
+    const describing = promiseOf(() =>
+      source.describe({ signal: reader.signal }),
+    ).catch((error: unknown) => {
+      fail(error)
+      return undefined
+    })
     // The snapshot before the transcript: a turn that ends between the two
     // reads is in the transcript, and `replayed` drops its events.
-    const snapshot = await promiseOf(() => source.snapshot()).catch(
-      (error: unknown) => {
-        fail(error)
-        return undefined
-      },
-    )
-    const transcript = await promiseOf(() => source.transcript()).catch(
-      (error: unknown) => {
-        fail(error)
-        return []
-      },
-    )
+    const snapshot = await promiseOf(() =>
+      source.snapshot({ signal: reader.signal }),
+    ).catch((error: unknown) => {
+      fail(error)
+      return undefined
+    })
+    if (disposed) return
+    const transcript = await promiseOf(() =>
+      source.transcript({ signal: reader.signal }),
+    ).catch((error: unknown) => {
+      fail(error)
+      return []
+    })
     const description = await describing
     if (disposed) return
     // History first, then anything a UI added before ready.

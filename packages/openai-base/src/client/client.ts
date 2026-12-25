@@ -62,6 +62,48 @@ interface ClientRequest extends Omit<HttpRequest, 'method' | 'headers'> {
 /** Sends one request and resolves to the 2xx `Response`. */
 type Send = (request: ClientRequest) => Promise<Response>
 
+interface ResponsesStreamDrain {
+  enabled: boolean
+  stop: () => void
+}
+
+const responsesStreamDrains = new WeakMap<
+  AsyncIterable<unknown>,
+  ResponsesStreamDrain
+>()
+
+export function enableResponsesStreamDrain(stream: AsyncIterable<unknown>) {
+  const drain = responsesStreamDrains.get(stream)
+  if (drain) drain.enabled = true
+  return drain?.stop
+}
+
+async function openResponsesStream(send: Send, request: ClientRequest) {
+  const stop = new AbortController()
+  const caller = request.signal
+  const forwardAbort = () => stop.abort(caller?.reason)
+  const dispose = () => caller?.removeEventListener('abort', forwardAbort)
+  if (caller?.aborted) forwardAbort()
+  else caller?.addEventListener('abort', forwardAbort, { once: true })
+
+  try {
+    const response = await send({ ...request, signal: stop.signal })
+    const drain = { enabled: false, stop: () => stop.abort() }
+    const stream = (async function* () {
+      try {
+        yield* readEvents(response, stop.signal, drain)
+      } finally {
+        dispose()
+      }
+    })()
+    responsesStreamDrains.set(stream, drain)
+    return stream
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}
+
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1'
 
 const BROWSER_ERROR =
@@ -241,9 +283,21 @@ async function parseBody(response: Response, binary: boolean | undefined) {
 async function* readEvents(
   response: Response,
   signal: AbortSignal | undefined,
+  drain?: ResponsesStreamDrain,
 ) {
+  let sawTerminal = false
+  let pastSentinel = false
   for await (const { event, data } of parseSSE(response, signal)) {
-    if (data === '[DONE]') return
+    if (pastSentinel) continue
+    if (data === '[DONE]') {
+      // The adapter is already draining once it has seen a terminal event.
+      // Keep reading the HTTP body within its existing deadline.
+      if (sawTerminal) {
+        pastSentinel = true
+        continue
+      }
+      return
+    }
     let json: unknown
     try {
       json = JSON.parse(data)
@@ -252,7 +306,8 @@ async function* readEvents(
         'Error reading response: malformed server-sent event JSON.',
       )
     }
-    const error = isRecord(json) ? json.error : undefined
+    const record = isRecord(json) ? json : undefined
+    const error = record?.error
     if (event === 'error') {
       throw new APIError(
         undefined,
@@ -263,6 +318,12 @@ async function* readEvents(
     }
     if (error) {
       throw new APIError(undefined, error, undefined, response.headers)
+    }
+    if (drain?.enabled && !sawTerminal) {
+      sawTerminal =
+        record?.type === 'response.completed' ||
+        record?.type === 'response.failed' ||
+        record?.type === 'response.incomplete'
     }
     yield json
   }
@@ -479,6 +540,9 @@ function buildClient(send: Send, baseURL: string) {
     request: ClientRequest,
     transform?: (value: unknown) => unknown,
   ) => {
+    if (request.stream && request.path === '/responses') {
+      return (await openResponsesStream(send, request)) as T
+    }
     const response = await send(request)
     if (request.stream) {
       const events = readEvents(response, request.signal ?? undefined)

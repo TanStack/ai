@@ -10,6 +10,7 @@ import {
   textToolResultMark,
 } from '../../utilities/tool-result'
 import {
+  appMetadata,
   mergeMetadata,
   tanstackMetadata,
   withTanstackMetadata,
@@ -250,9 +251,11 @@ function convertOwnMessages(
   // Pre-pass: collect toolCallIds already represented in anchor UIMessage parts.
   // Fan-out tool messages whose toolCallId matches an anchored ToolResultPart
   // are AG-UI duplicates and must be dropped to avoid double-feeding the LLM.
-  const anchoredToolCallIds = new Set<string>()
+  // Lazily allocate the Set only when at least one UIMessage exists.
+  let anchoredToolCallIds: Set<string> | null = null
   for (const msg of messages) {
     if ('parts' in msg) {
+      if (!anchoredToolCallIds) anchoredToolCallIds = new Set<string>()
       for (const part of msg.parts) {
         if (part.type === 'tool-result') {
           anchoredToolCallIds.add(part.toolCallId)
@@ -280,6 +283,7 @@ function convertOwnMessages(
 
     if (
       role === 'tool' &&
+      anchoredToolCallIds !== null &&
       modelMessage.toolCallId &&
       anchoredToolCallIds.has(modelMessage.toolCallId)
     ) {
@@ -1074,98 +1078,96 @@ export function modelMessageToUIMessage(
   const parts: Array<MessagePart> = []
   const createdAt = coerceCreatedAt(modelMessage.createdAt)
 
-  if (modelMessage.role === 'assistant' && modelMessage.thinking?.length) {
-    for (const thinking of modelMessage.thinking) {
-      if (!thinking.content && !thinking.signature) continue
-      parts.push(thinkingToPart(thinking))
-    }
-  }
-
   // Handle tool results (when role is "tool") - only produce tool-result part,
   // not a text part (the content IS the tool result, not display text)
   const structuredOutput =
     modelMessage.structuredOutput ??
     snapshotStructuredOutput(tanstackMetadata(modelMessage)?.structuredOutput)
-  if (modelMessage.role === 'assistant' && structuredOutput) {
-    if (
-      typeof modelMessage.content === 'string' &&
-      modelMessage.content &&
-      modelMessage.content !== structuredOutput.raw
-    ) {
-      const suffix = structuredOutput.raw
-      const text =
-        suffix !== '' && modelMessage.content.endsWith(suffix)
-          ? modelMessage.content.slice(0, -suffix.length)
-          : modelMessage.content
-      if (text) parts.push({ type: 'text', content: text })
-    }
-    parts.push(structuredOutput)
-  } else if (modelMessage.role === 'tool' && modelMessage.toolCallId) {
-    const rawToolResultOutcome =
-      tanstackMetadata(modelMessage)?.toolResultOutcome
-    const toolResultOutcome = isToolResultOutcome(rawToolResultOutcome)
-      ? rawToolResultOutcome
-      : undefined
-    const resultState =
-      modelMessage.error === undefined && toolResultOutcome === undefined
-        ? 'complete'
-        : 'error'
-    parts.push({
-      type: 'tool-result',
-      toolCallId: modelMessage.toolCallId,
-      content: toolResultContent(modelMessage.content),
-      state: resultState,
-      ...(toolResultOutcome !== undefined && { outcome: toolResultOutcome }),
-      ...(modelMessage.id !== undefined && { id: modelMessage.id }),
-      ...(modelMessage.name !== undefined && { name: modelMessage.name }),
-      ...(modelMessage.metadata !== undefined && {
-        metadata: modelMessage.metadata,
-      }),
-      ...(createdAt !== undefined && { createdAt }),
-      ...(modelMessage.error !== undefined && { error: modelMessage.error }),
-    })
-  } else if (Array.isArray(modelMessage.content)) {
-    // Multimodal content - preserve all content parts as MessageParts
-    for (const part of modelMessage.content) {
-      parts.push(part)
-    }
-  } else {
-    // String or null content
-    const textContent = getTextContent(modelMessage.content)
-    if (textContent) {
-      parts.push({
-        type: 'text',
-        content: textContent,
-      })
-    }
-  }
-
-  // Handle tool calls
-  if (modelMessage.toolCalls && modelMessage.toolCalls.length > 0) {
-    for (const toolCall of modelMessage.toolCalls) {
-      parts.push(toolCallToPart(toolCall))
-    }
-  }
 
   // A valid order map puts the blocks back in the order the model sent them.
   const ordered =
     modelMessage.role === 'assistant' && structuredOutput === undefined
       ? orderedAssistantBlocks(modelMessage)
       : undefined
+
   if (ordered) {
-    parts.splice(
-      0,
-      parts.length,
-      ...ordered.flatMap((block): Array<MessagePart> => {
-        if (block.type === 'text') {
-          return [{ type: 'text', content: block.text }]
-        }
-        if (block.type === 'tool-call') return [toolCallToPart(block.toolCall)]
-        return block.thinking.content || block.thinking.signature
-          ? [thinkingToPart(block.thinking)]
-          : []
-      }),
-    )
+    for (const block of ordered) {
+      if (block.type === 'text') {
+        parts.push({ type: 'text', content: block.text })
+      } else if (block.type === 'tool-call') {
+        parts.push(toolCallToPart(block.toolCall))
+      } else if (block.thinking.content || block.thinking.signature) {
+        parts.push(thinkingToPart(block.thinking))
+      }
+    }
+  } else {
+    if (modelMessage.role === 'assistant' && modelMessage.thinking?.length) {
+      for (const thinking of modelMessage.thinking) {
+        if (!thinking.content && !thinking.signature) continue
+        parts.push(thinkingToPart(thinking))
+      }
+    }
+
+    if (modelMessage.role === 'assistant' && structuredOutput) {
+      if (
+        typeof modelMessage.content === 'string' &&
+        modelMessage.content &&
+        modelMessage.content !== structuredOutput.raw
+      ) {
+        const suffix = structuredOutput.raw
+        const text =
+          suffix !== '' && modelMessage.content.endsWith(suffix)
+            ? modelMessage.content.slice(0, -suffix.length)
+            : modelMessage.content
+        if (text) parts.push({ type: 'text', content: text })
+      }
+      parts.push(structuredOutput)
+    } else if (modelMessage.role === 'tool' && modelMessage.toolCallId) {
+      const rawToolResultOutcome =
+        tanstackMetadata(modelMessage)?.toolResultOutcome
+      const toolResultOutcome = isToolResultOutcome(rawToolResultOutcome)
+        ? rawToolResultOutcome
+        : undefined
+      const resultState =
+        modelMessage.error === undefined && toolResultOutcome === undefined
+          ? 'complete'
+          : 'error'
+      parts.push({
+        type: 'tool-result',
+        toolCallId: modelMessage.toolCallId,
+        content: toolResultContent(modelMessage.content),
+        state: resultState,
+        ...(toolResultOutcome !== undefined && { outcome: toolResultOutcome }),
+        ...(modelMessage.id !== undefined && { id: modelMessage.id }),
+        ...(modelMessage.name !== undefined && { name: modelMessage.name }),
+        ...(modelMessage.metadata !== undefined && {
+          metadata: modelMessage.metadata,
+        }),
+        ...(createdAt !== undefined && { createdAt }),
+        ...(modelMessage.error !== undefined && { error: modelMessage.error }),
+      })
+    } else if (Array.isArray(modelMessage.content)) {
+      // Multimodal content - preserve all content parts as MessageParts
+      for (const part of modelMessage.content) {
+        parts.push(part)
+      }
+    } else {
+      // String or null content
+      const textContent = getTextContent(modelMessage.content)
+      if (textContent) {
+        parts.push({
+          type: 'text',
+          content: textContent,
+        })
+      }
+    }
+
+    // Handle tool calls
+    if (modelMessage.toolCalls && modelMessage.toolCalls.length > 0) {
+      for (const toolCall of modelMessage.toolCalls) {
+        parts.push(toolCallToPart(toolCall))
+      }
+    }
   }
 
   const ui: UIMessage = {
@@ -1468,6 +1470,129 @@ export function isWhitespaceOnlyMessage(message: UIMessage): boolean {
 }
 
 /**
+ * Count the UIMessages that `modelMessagesToUIMessages` produces without
+ * allocating UIMessage or MessagePart wrappers.
+ */
+export function countUIMessagesFromModelMessages(
+  modelMessages: Array<ModelMessage>,
+): number {
+  let count = 0
+  let currentAssistantId: string | null = null
+  let assistantHasParts = false
+  let assistantHasVisibleContent = false
+  let assistantStopError = false
+
+  const flushAssistant = () => {
+    if (currentAssistantId === null) return
+    if (
+      !assistantHasParts ||
+      assistantHasVisibleContent ||
+      assistantStopError
+    ) {
+      count++
+    }
+    currentAssistantId = null
+  }
+
+  for (const msg of modelMessages) {
+    if (msg.role === 'tool') {
+      if (msg.toolCallId !== undefined && currentAssistantId !== null) {
+        const content = toolResultContent(msg.content)
+        const rawToolResultOutcome = tanstackMetadata(msg)?.toolResultOutcome
+        const toolResultOutcome = isToolResultOutcome(rawToolResultOutcome)
+          ? rawToolResultOutcome
+          : undefined
+        if (
+          msg.error === undefined &&
+          toolResultOutcome === undefined &&
+          typeof content === 'string' &&
+          content.includes('"pendingExecution"')
+        ) {
+          const parsed = parseToolOutput(content, msg.metadata)
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            !Array.isArray(parsed) &&
+            (parsed as Record<string, unknown>).pendingExecution === true
+          ) {
+            continue
+          }
+        }
+        assistantHasParts = true
+        assistantHasVisibleContent = true
+      } else {
+        flushAssistant()
+        count++
+      }
+      continue
+    }
+
+    if (msg.role !== 'assistant') {
+      flushAssistant()
+      count++
+      continue
+    }
+
+    const segment =
+      currentAssistantId !== null &&
+      (msg.id === currentAssistantId ||
+        isAssistantSegmentOf(msg.id, currentAssistantId))
+    if (!segment) {
+      flushAssistant()
+      currentAssistantId = msg.id ?? ''
+      assistantHasParts = false
+      assistantHasVisibleContent = false
+      assistantStopError = tanstackMetadata(msg)?.stopReason === 'error'
+    }
+
+    if (msg.thinking?.length) {
+      for (const t of msg.thinking) {
+        if (t.content || t.signature) {
+          assistantHasParts = true
+          assistantHasVisibleContent = true
+          break
+        }
+      }
+    }
+    const structuredOutput =
+      msg.structuredOutput ??
+      snapshotStructuredOutput(tanstackMetadata(msg)?.structuredOutput)
+    if (structuredOutput) {
+      assistantHasParts = true
+      assistantHasVisibleContent = true
+    } else if (Array.isArray(msg.content)) {
+      for (const part of msg.content) {
+        assistantHasParts = true
+        if (part.type !== 'text' || part.content.trim() !== '') {
+          assistantHasVisibleContent = true
+          break
+        }
+      }
+    } else {
+      const textContent = getTextContent(msg.content)
+      if (textContent) {
+        assistantHasParts = true
+        if (textContent.trim() !== '') {
+          assistantHasVisibleContent = true
+        }
+      }
+    }
+    if (msg.toolCalls && msg.toolCalls.length > 0) {
+      assistantHasParts = true
+      assistantHasVisibleContent = true
+    }
+    const uiResources = tanstackMetadata(msg)?.uiResources
+    if (Array.isArray(uiResources) && uiResources.some(isUiResourcePart)) {
+      assistantHasParts = true
+      assistantHasVisibleContent = true
+    }
+  }
+
+  flushAssistant()
+  return count
+}
+
+/**
  * Convert an array of ModelMessages to UIMessages
  *
  * This handles merging tool result messages with their corresponding assistant
@@ -1495,14 +1620,45 @@ export function modelMessagesToUIMessages(
         const toolResultOutcome = isToolResultOutcome(rawToolResultOutcome)
           ? rawToolResultOutcome
           : undefined
-        const resultState =
-          msg.error === undefined && toolResultOutcome === undefined
-            ? 'complete'
-            : 'error'
         const toolCallPart = currentAssistantMessage.parts.find(
           (part): part is ToolCallPart =>
             part.type === 'tool-call' && part.id === msg.toolCallId,
         )
+
+        // A pending-execution marker records an approval reply, not a finished
+        // tool output. Keep the call in approval-responded state and skip the
+        // synthetic tool-result row so re-hydration never treats it as done.
+        if (
+          msg.error === undefined &&
+          toolResultOutcome === undefined &&
+          typeof content === 'string'
+        ) {
+          const parsed = parseToolOutput(content, msg.metadata)
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            !Array.isArray(parsed) &&
+            (parsed as Record<string, unknown>).pendingExecution === true
+          ) {
+            if (
+              toolCallPart &&
+              (parsed as Record<string, unknown>).approved === true
+            ) {
+              toolCallPart.state = 'approval-responded'
+              toolCallPart.approval = {
+                id: `approval_${msg.toolCallId}`,
+                needsApproval: true,
+                approved: true,
+              }
+            }
+            continue
+          }
+        }
+
+        const resultState =
+          msg.error === undefined && toolResultOutcome === undefined
+            ? 'complete'
+            : 'error'
 
         if (toolCallPart) {
           toolCallPart.output =
@@ -1510,6 +1666,13 @@ export function modelMessagesToUIMessages(
               ? parseToolOutput(content, msg.metadata)
               : content
           toolCallPart.state = resultState
+          // Only the app keys. The tool-result part keeps the full metadata.
+          const resultMetadata = appMetadata(msg.metadata)
+          if (resultMetadata !== undefined) {
+            toolCallPart.resultMetadata = resultMetadata
+          } else {
+            delete toolCallPart.resultMetadata
+          }
         }
 
         currentAssistantMessage.parts.push({

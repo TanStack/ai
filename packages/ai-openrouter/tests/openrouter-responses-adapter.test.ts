@@ -100,7 +100,7 @@ describe('OpenRouter responses adapter — request shape', () => {
   it('sends reasoning effort, a summary, and the token budget', async () => {
     setupMockSdkClient([])
     const adapter = createOpenRouterResponsesText(
-      'google/gemini-2.5-pro',
+      'google/gemini-2.5-pro-preview',
       'test-key',
     )
 
@@ -1176,6 +1176,83 @@ describe('OpenRouter responses adapter — stream event bridge', () => {
       throw new Error('expected RUN_FINISHED')
     }
     expect(finished.metadata?.tanstack?.finishReason).toBe('tool_calls')
+  })
+
+  it('drops an arguments delta that arrives after the call ended', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.created',
+        sequenceNumber: 0,
+        response: { model: 'm', output: [] },
+      },
+      {
+        type: 'response.output_item.added',
+        sequenceNumber: 1,
+        outputIndex: 0,
+        item: {
+          type: 'function_call',
+          id: 'item_1',
+          callId: 'call_abc',
+          name: 'lookup_weather',
+          arguments: '',
+        },
+      },
+      {
+        type: 'response.function_call_arguments.delta',
+        sequenceNumber: 2,
+        itemId: 'item_1',
+        outputIndex: 0,
+        delta: '{"location":"Berlin"}',
+      },
+      {
+        type: 'response.function_call_arguments.done',
+        sequenceNumber: 3,
+        itemId: 'item_1',
+        outputIndex: 0,
+        arguments: '{"location":"Berlin"}',
+      },
+      // A proxy or replay re-sends a delta for the closed call.
+      {
+        type: 'response.function_call_arguments.delta',
+        sequenceNumber: 4,
+        itemId: 'item_1',
+        outputIndex: 0,
+        delta: '}',
+      },
+      {
+        type: 'response.completed',
+        sequenceNumber: 5,
+        response: {
+          model: 'm',
+          output: [{ type: 'function_call' }],
+          usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        },
+      },
+    ])
+
+    const adapter = createAdapter()
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of adapter.chatStream({
+      threadId: 'thread-1',
+      model: 'openai/gpt-4o-mini' as any,
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [weatherTool],
+      logger: testLogger,
+    })) {
+      chunks.push(chunk)
+    }
+
+    const toolEvents = chunks.filter(
+      (c) => 'toolCallId' in c && c.toolCallId === 'call_abc',
+    )
+    expect(toolEvents.map((c) => c.type)).toEqual([
+      'TOOL_CALL_START',
+      'TOOL_CALL_ARGS',
+      'TOOL_CALL_END',
+    ])
+    expect(toolEvents[2]).toMatchObject({
+      input: { location: 'Berlin' },
+    })
   })
 
   // Strict tools reach the model with optionals widened to required +
@@ -2607,16 +2684,205 @@ describe('OpenRouter responses adapter — usage on errors', () => {
     },
   })
 
-  it.each(['response.incomplete', 'response.failed'] as const)(
-    'chatStream reports usage on the RUN_ERROR for %s',
-    async (type) => {
-      setupMockSdkClient([terminalEvent(type)])
+  const failedWithErrorType = {
+    known: {
+      type: 'response.failed',
+      sequenceNumber: 1,
+      response: {
+        model: 'openai/gpt-4o-mini',
+        output: [],
+        error: { code: 'server_error', message: 'boom' },
+        errorType: 'provider_overloaded',
+      },
+    },
+    unknown: {
+      type: 'UNKNOWN',
+      isUnknown: true,
+      raw: {
+        type: 'response.failed',
+        response: {
+          model: 'openai/gpt-4o-mini',
+          output: [],
+          error: { code: 'server_error', message: 'boom' },
+          error_type: 'provider_overloaded',
+        },
+      },
+    },
+  }
+
+  it.each(['known', 'unknown'] as const)(
+    'chatStream sets errorType on the RUN_ERROR for a %s response.failed event',
+    async (shape) => {
+      setupMockSdkClient([failedWithErrorType[shape]])
       const chunks = await chatChunks()
-      const terminal = chunks.at(-1)
-      expect(terminal?.type).toBe('RUN_ERROR')
-      expect(terminal).toMatchObject({ usage: expectedUsage })
+      expect(chunks.at(-1)).toMatchObject({
+        type: 'RUN_ERROR',
+        code: 'server_error',
+        errorType: 'provider_overloaded',
+      })
     },
   )
+
+  it.each(['known', 'unknown'] as const)(
+    'structuredOutputStream sets errorType on the RUN_ERROR for a %s response.failed event',
+    async (shape) => {
+      setupMockSdkClient([failedWithErrorType[shape]])
+      const chunks = await collect(
+        createAdapter().structuredOutputStream(structuredOptions),
+      )
+      expect(chunks.at(-1)).toMatchObject({
+        type: 'RUN_ERROR',
+        code: 'server_error',
+        errorType: 'provider_overloaded',
+      })
+    },
+  )
+
+  it('chatStream finishes a max_output_tokens response.incomplete with length and usage', async () => {
+    setupMockSdkClient([terminalEvent('response.incomplete')])
+    const chunks = await chatChunks()
+    expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_FINISHED',
+      finishReason: 'length',
+      usage: expectedUsage,
+    })
+  })
+
+  it('chatStream reports usage on the RUN_ERROR for response.failed', async () => {
+    setupMockSdkClient([terminalEvent('response.failed')])
+    const chunks = await chatChunks()
+    const terminal = chunks.at(-1)
+    expect(terminal?.type).toBe('RUN_ERROR')
+    expect(terminal).toMatchObject({ usage: expectedUsage })
+  })
+
+  it('recovers terminal-only text and finishes with length on a max_output_tokens response.incomplete', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.incomplete',
+        sequenceNumber: 1,
+        response: {
+          id: 'resp_1',
+          model: 'openai/gpt-4o-mini',
+          status: 'incomplete',
+          incompleteDetails: { reason: 'max_output_tokens' },
+          output: [
+            {
+              id: 'msg_1',
+              type: 'message',
+              role: 'assistant',
+              status: 'incomplete',
+              content: [
+                {
+                  type: 'output_text',
+                  text: 'A partial answer',
+                  annotations: [],
+                },
+              ],
+            },
+          ],
+          usage: wireUsage,
+        },
+      },
+    ])
+    const chunks = await chatChunks()
+    expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+    const text = chunks.filter((c) => c.type.startsWith('TEXT_MESSAGE_'))
+    expect(text.map((c) => c.type)).toEqual([
+      'TEXT_MESSAGE_START',
+      'TEXT_MESSAGE_CONTENT',
+      'TEXT_MESSAGE_END',
+    ])
+    expect(text[1]).toMatchObject({
+      delta: 'A partial answer',
+      content: 'A partial answer',
+    })
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_FINISHED',
+      finishReason: 'length',
+      usage: expectedUsage,
+    })
+  })
+
+  it('does not repeat text that was already streamed when the response hits max_output_tokens', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.output_text.delta',
+        sequenceNumber: 1,
+        delta: 'A partial answer',
+      },
+      {
+        type: 'response.incomplete',
+        sequenceNumber: 2,
+        response: {
+          model: 'openai/gpt-4o-mini',
+          incompleteDetails: { reason: 'max_output_tokens' },
+          output: [
+            {
+              type: 'message',
+              content: [{ type: 'output_text', text: 'A partial answer' }],
+            },
+          ],
+          usage: wireUsage,
+        },
+      },
+    ])
+    const chunks = await chatChunks()
+    const content = chunks.filter((c) => c.type === 'TEXT_MESSAGE_CONTENT')
+    expect(content).toHaveLength(1)
+    expect(content[0]).toMatchObject({ delta: 'A partial answer' })
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_FINISHED',
+      finishReason: 'length',
+      usage: expectedUsage,
+    })
+  })
+
+  it('finishes a content_filter response.incomplete with finishReason content_filter', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.incomplete',
+        sequenceNumber: 1,
+        response: {
+          model: 'openai/gpt-4o-mini',
+          incompleteDetails: { reason: 'content_filter' },
+          output: [],
+          usage: wireUsage,
+        },
+      },
+    ])
+    const chunks = await chatChunks()
+    expect(chunks.filter((c) => c.type === 'RUN_ERROR')).toHaveLength(0)
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_FINISHED',
+      finishReason: 'content_filter',
+      usage: expectedUsage,
+    })
+  })
+
+  it('keeps RUN_ERROR when response.incomplete has an unknown reason', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.incomplete',
+        sequenceNumber: 1,
+        response: {
+          model: 'openai/gpt-4o-mini',
+          incompleteDetails: { reason: 'max_messages' },
+          output: [],
+          usage: wireUsage,
+        },
+      },
+    ])
+    const chunks = await chatChunks()
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message: 'max_messages',
+      code: 'incomplete',
+      usage: expectedUsage,
+    })
+    expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toBeUndefined()
+  })
 
   it.each(['response.incomplete', 'response.failed'] as const)(
     'structuredOutputStream reports usage on the RUN_ERROR for %s',

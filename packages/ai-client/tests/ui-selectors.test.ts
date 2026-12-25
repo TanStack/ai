@@ -3,6 +3,7 @@ import {
   collectInlineToolNames,
   partTypeToKey,
   resolveInterruptComponent,
+  selectChatInterrupts,
   selectChatUI,
 } from '../src/ui'
 import {
@@ -47,6 +48,43 @@ describe('selectChatUI', () => {
     expect(partTypeToKey('ui-resource')).toBe('uiResource')
     expect(partTypeToKey('activity')).toBe('activity')
     expect(partTypeToKey('subagent')).toBe('subagent')
+  })
+
+  it('returns a fresh parts array when the message is not frozen', () => {
+    const first = selectChatUI({
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [{ type: 'text', content: 'hi' }],
+        },
+      ],
+    })
+    first.messages[0]?.parts.pop()
+    const second = selectChatUI({
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [{ type: 'text', content: 'hi' }],
+        },
+      ],
+    })
+    expect(second.messages[0]?.parts).toHaveLength(1)
+  })
+
+  it('keeps a frozen message selection after the caller pops the returned parts', () => {
+    const message = {
+      id: 'm1',
+      role: 'assistant' as const,
+      parts: [{ type: 'text' as const, content: 'hi' }],
+    }
+    Object.freeze(message.parts)
+    Object.freeze(message)
+    const first = selectChatUI({ messages: [message] })
+    first.messages[0]?.parts.pop()
+    const second = selectChatUI({ messages: [message] })
+    expect(second.messages[0]?.parts).toHaveLength(1)
   })
 
   it('exposes activity parts on activity messages', () => {
@@ -244,5 +282,57 @@ describe('resolveInterruptComponent', () => {
 
   it('resolves a tool approval from tools[name]', () => {
     expect(resolveInterruptComponent(approvalInterrupt, map)).toBe(Purchase)
+  })
+})
+
+describe('selectChatInterrupts', () => {
+  it('returns empty array when no interrupts exist', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [purchaseApprovalMessage],
+        interrupts: [],
+        inlineToolNames: ['purchaseItem'],
+      }),
+    ).toEqual([])
+  })
+
+  it('returns all interrupts when inlineToolNames is empty', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [purchaseApprovalMessage],
+        interrupts: [purchaseApprovalInterrupt, genericInterrupt],
+        inlineToolNames: [],
+      }),
+    ).toEqual([purchaseApprovalInterrupt, genericInterrupt])
+  })
+
+  it('keeps non-matching tool approvals and generic interrupts', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [],
+        interrupts: [approvalInterrupt, genericInterrupt],
+        inlineToolNames: ['otherTool'],
+      }),
+    ).toEqual([approvalInterrupt, genericInterrupt])
+  })
+
+  it('hides inline tool approval when the matching tool-call exists in messages', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [purchaseApprovalMessage],
+        interrupts: [purchaseApprovalInterrupt, genericInterrupt],
+        inlineToolNames: ['purchaseItem'],
+      }),
+    ).toEqual([genericInterrupt])
+  })
+
+  it('keeps inline tool approval in the list when its tool-call is missing from messages', () => {
+    expect(
+      selectChatInterrupts({
+        messages: [messageWithToolResults],
+        interrupts: [purchaseApprovalInterrupt, genericInterrupt],
+        inlineToolNames: ['purchaseItem'],
+      }),
+    ).toEqual([purchaseApprovalInterrupt, genericInterrupt])
   })
 })

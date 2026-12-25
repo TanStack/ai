@@ -1,7 +1,14 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { createFileRoute } from '@tanstack/react-router'
 import { codeMode } from '@tanstack/ai-code-mode/harness'
@@ -19,15 +26,20 @@ import {
   selectGoal,
   title,
 } from '@tanstack/ai-harness/plugins'
-import { workspaceTools } from '@tanstack/ai-harness/plugins/coding'
+import {
+  WorkspaceHooks,
+  workspaceTools,
+} from '@tanstack/ai-harness/plugins/coding'
 import { agents, projectInstructions } from '@tanstack/ai-harness/plugins/node'
+import { codexPlanLogin } from '@tanstack/ai-codex'
+import { codexByok } from '@tanstack/ai-codex/byok'
 import { createOpenaiChat } from '@tanstack/ai-openai'
 import { openaiByok } from '@tanstack/ai-openai/byok'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import { z } from 'zod'
 import type { IsolateDriver } from '@tanstack/ai-code-mode'
 import type { AnyTextAdapter } from '@tanstack/ai'
-import type { HarnessHost } from '@tanstack/ai-harness'
+import type { AuthRequest, HarnessHost } from '@tanstack/ai-harness'
 import { LLMOCK_DEFAULT_BASE, createTextAdapter } from '@/lib/providers'
 
 const run = promisify(execFile)
@@ -209,6 +221,168 @@ async function sessionTitle(
   return { text: turn.text, title: entry?.title, failures }
 }
 
+/**
+ * `projectInstructions()` and a write: the model creates a file in `src/`
+ * without reading anything there. Returns the tool result of the write.
+ */
+async function instructionsAfterWrite(
+  host: HarnessHost,
+  model: () => AnyTextAdapter,
+) {
+  const root = await mkdtemp(join(tmpdir(), 'e2e-instructions-write-'))
+  try {
+    await writeFile(join(root, 'AGENTS.md'), 'Root rule.')
+    await mkdir(join(root, 'src'))
+    await writeFile(join(root, 'src', 'AGENTS.md'), 'Tests in src use vitest.')
+    const session = await host.open(
+      defineHarness({
+        name: 'e2e/harness-instructions-write',
+        adapter: model(),
+        plugins: () => [
+          workspaceTools({ root, editStyle: 'edit' }),
+          projectInstructions({ root, env: false }),
+        ],
+      }),
+      {
+        threadId: 'e2e-instructions-write',
+      },
+    )
+    const turn = await session.send(
+      '[first-party-instructions-write] add a test',
+    )
+    const writeResult = (await session.transcript()).find(
+      (message) => message.role === 'tool',
+    )?.content
+    return { text: turn.text, writeResult }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+/**
+ * `workspaceTools()` with the `patch` tool, and a plugin with an
+ * `afterRemove` hook: the model deletes old.txt and moves from.txt to
+ * to.txt. Returns the files that the hook saw, the tool result of the patch,
+ * and the files left.
+ */
+async function patchRemove(host: HarnessHost, model: () => AnyTextAdapter) {
+  const root = await mkdtemp(join(tmpdir(), 'e2e-patch-remove-'))
+  const removed: Array<string> = []
+  try {
+    await writeFile(join(root, 'old.txt'), 'old\n')
+    await writeFile(join(root, 'from.txt'), 'from\n')
+    const session = await host.open(
+      defineHarness({
+        name: 'e2e/harness-patch-remove',
+        adapter: model(),
+        plugins: () => [
+          workspaceTools({ root, editStyle: 'patch' }),
+          definePlugin({
+            name: 'e2e/remove-index',
+            setup: () => ({
+              contribute: [
+                WorkspaceHooks.item({
+                  afterRemove: async (path) => {
+                    removed.push(basename(path))
+                    return `Dropped ${basename(path)} from the index.`
+                  },
+                }),
+              ],
+            }),
+          }),
+        ],
+      }),
+      {
+        threadId: 'e2e-patch-remove',
+      },
+    )
+    const turn = await session.send('[first-party-patch-remove] clean up')
+    const patchResult = (await session.transcript()).find(
+      (message) => message.role === 'tool',
+    )?.content
+    const files = (await readdir(root)).sort()
+    return { text: turn.text, removed, patchResult, files }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+/**
+ * `title()` and a rename: the user names the session while the title call
+ * runs. The title call waits until the rename is saved, and the scenario
+ * returns the title once the plugin wrote its own.
+ */
+async function sessionTitleRename(
+  model: () => AnyTextAdapter,
+  titleModel: AnyTextAdapter,
+) {
+  let titleCallStarted = () => {}
+  const started = new Promise<void>((resolve) => {
+    titleCallStarted = resolve
+  })
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const heldTitleModel = new Proxy(titleModel, {
+    get(target, key) {
+      if (key === 'chatStream') {
+        return async function* (
+          options: Parameters<AnyTextAdapter['chatStream']>[0],
+        ) {
+          titleCallStarted()
+          await answered
+          yield* target.chatStream(options)
+        }
+      }
+      const value = Reflect.get(target, key)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+
+  // The first read of the index entry after the title call answered is the
+  // plugin's write.
+  const persistence = memoryPersistence()
+  const { sessions } = persistence.stores
+  let isAnswered = false
+  let titleWriteStarted = () => {}
+  const writing = new Promise<void>((resolve) => {
+    titleWriteStarted = resolve
+  })
+  const getVersioned = sessions.getVersioned.bind(sessions)
+  sessions.getVersioned = (key) => {
+    if (isAnswered) titleWriteStarted()
+    return getVersioned(key)
+  }
+
+  const harness = defineHarness({
+    name: 'e2e/harness-title-rename',
+    adapter: model(),
+    plugins: () => [title({ adapter: heldTitleModel })],
+  })
+  const host = createHarnessHost({ persistence })
+  try {
+    const threadId = 'e2e-title-rename'
+    const session = await host.open(harness, { threadId })
+    await session.send('[first-party-title] plan a trip to Rome')
+    await started
+    await host.sessions.update({
+      harness,
+      threadId,
+      update: { title: 'My Rome plan' },
+    })
+    isAnswered = true
+    answer()
+    await writing
+    // Writes to one entry run one at a time, so this one ends after the
+    // plugin's write.
+    await host.sessions.update({ harness, threadId, update: () => undefined })
+    return { title: (await host.sessions.get({ threadId }))?.title }
+  } finally {
+    await host.close()
+  }
+}
+
 /** The key that the user pastes in the `provider-keys` scenario. */
 const USER_KEY = 'sk-e2e-user-key-7f3a'
 
@@ -258,6 +432,49 @@ async function connectedKey(host: HarnessHost, testId: string | undefined) {
     text: turn.text,
     key: USER_KEY,
     usedUserKey: keysUsed.includes(USER_KEY),
+  }
+}
+
+/**
+ * `providerKeys()` with a plan `login`: `/connect:codex` runs the fake
+ * `codex` CLI of `fixtures/fake-codex-login.mjs` in a temporary
+ * `CODEX_HOME`. The route keeps the device URL and code of the
+ * `authRequired` event, then runs `/keys`.
+ */
+async function planConnect(host: HarnessHost, model: () => AnyTextAdapter) {
+  const codexHome = await mkdtemp(join(tmpdir(), 'e2e-codex-home-'))
+  // The dev server runs in testing/e2e, as for `./fixtures/recorded`.
+  const fakeCli = join(process.cwd(), 'fixtures', 'fake-codex-login.mjs')
+  try {
+    const codex = {
+      ...codexByok,
+      login: codexPlanLogin({
+        executable: [process.execPath, fakeCli],
+        env: { CODEX_HOME: codexHome },
+      }),
+    }
+    const session = await host.open(
+      defineHarness({
+        name: 'e2e/harness-plan-connect',
+        // No turn runs, so the model gets no call.
+        adapter: model(),
+        plugins: () => [providerKeys({ providers: [codex] })],
+      }),
+      {
+        threadId: 'e2e-plan-connect',
+        user: { id: 'ada' },
+      },
+    )
+    const auth: Array<AuthRequest> = []
+    const stop = session.onAuthRequired(({ operationId: _, ...request }) =>
+      auth.push(request),
+    )
+    const connected = await session.runCommand({ name: 'connect:codex' })
+    stop()
+    const keys = await session.runCommand({ name: 'keys' })
+    return { auth, connected, keys }
+  } finally {
+    await rm(codexHome, { recursive: true, force: true })
   }
 }
 
@@ -408,7 +625,7 @@ async function codeModeEdit(host: HarnessHost, model: () => AnyTextAdapter) {
 
 /**
  * First-party harness plugins, one scenario per request:
- * `?scenario=agents|plan-subagent|env|title|goal|provider-keys|code-mode|code-mode-edit&testId=...`.
+ * `?scenario=agents|plan-subagent|env|instructions-write|patch-remove|title|title-rename|goal|provider-keys|plan-connect|code-mode|code-mode-edit&testId=...`.
  * The models are OpenAI adapters against aimock.
  */
 export const Route = createFileRoute('/api/harness-first-party')({
@@ -432,10 +649,18 @@ export const Route = createFileRoute('/api/harness-first-party')({
               return Response.json(await planSubagent(host, model))
             case 'env':
               return Response.json(await environmentPrompt(host, model))
+            case 'instructions-write':
+              return Response.json(await instructionsAfterWrite(host, model))
+            case 'patch-remove':
+              return Response.json(await patchRemove(host, model))
             case 'title':
               return Response.json(await sessionTitle(host, model, nano()))
+            case 'title-rename':
+              return Response.json(await sessionTitleRename(model, nano()))
             case 'provider-keys':
               return Response.json(await connectedKey(host, testId))
+            case 'plan-connect':
+              return Response.json(await planConnect(host, model))
             case 'goal':
               return Response.json(await goalLoop(host, model, nano()))
             case 'code-mode':

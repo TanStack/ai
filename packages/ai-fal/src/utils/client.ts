@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import { generateId as _generateId, getApiKeyFromEnv } from '@tanstack/ai-utils'
 import { createFalClient } from '../client/index'
 import { createBillingFetch } from './billing'
@@ -13,6 +14,10 @@ export interface FalClientConfig {
    */
   fetch?: typeof fetch
 }
+
+/** `FalClientConfig` plus the options of one adapter. */
+export type FalAdapterConfig<TProviderOptions> = FalClientConfig &
+  DefaultModelOptionsConfig<TProviderOptions>
 
 export function getFalApiKeyFromEnv(): string {
   return getApiKeyFromEnv('FAL_KEY')
@@ -36,6 +41,31 @@ export function toFalClientOptions(config?: FalClientConfig) {
  */
 export function createAdapterFalClient(config?: FalClientConfig) {
   return createFalClient(toFalClientOptions(config))
+}
+
+/**
+ * fal can report a request COMPLETED and then answer the result fetch with a
+ * 422. Returns its `detail` text, or joins a detail list as `field: message`
+ * pairs. Returns undefined when the error has no detail.
+ */
+export function falValidationMessage(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('body' in error)) {
+    return undefined
+  }
+  const body = error.body
+  if (typeof body !== 'object' || body === null || !('detail' in body)) {
+    return undefined
+  }
+  const detail = body.detail
+  if (typeof detail === 'string') return detail || undefined
+  if (!Array.isArray(detail)) return undefined
+  const message = detail
+    .map((d: { msg?: string; loc?: Array<string> }) => {
+      const msg = d.msg ?? 'invalid value'
+      return d.loc ? `${d.loc.join('.')}: ${msg}` : msg
+    })
+    .join('; ')
+  return message || undefined
 }
 
 export function generateId(prefix: string): string {

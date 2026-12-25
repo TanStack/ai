@@ -1,7 +1,9 @@
 import {
   EventType,
+  PROTOCOL_VERSION,
   getChunkRunId as getNormalizedChunkRunId,
   restoreInboundChunk,
+  tanstackMetadata,
   uiMessagesToWire,
   withTanstackMetadata,
 } from '@tanstack/ai/client'
@@ -12,10 +14,12 @@ import {
 } from './response-stream'
 import { parseSseDataLine } from './sse-utils'
 import type {
+  AnyClientTool,
   ModelMessage,
   RunAgentInput,
   RunAgentResumeItem,
   RunErrorEvent,
+  SchemaInput,
   StreamChunk,
   UIMessage,
 } from '@tanstack/ai/client'
@@ -104,7 +108,7 @@ const TEMPORARY_HTTP_STATUSES = new Set([408, 429, 502, 503, 504])
  * A non-2xx response. A reconnect retries it when the status is temporary
  * (408, 429, 502, 503, 504), and waits for its `Retry-After` when present.
  */
-class StreamHttpError extends Error {
+export class StreamHttpError extends Error {
   readonly retryAfterMs: number | undefined
   constructor(
     message: string,
@@ -249,15 +253,14 @@ export interface ReconnectTracker {
 }
 
 /** Create a {@link ReconnectTracker} bound to the given reconnect bounds. */
+const MAX_RECONNECT_SEEN_OFFSETS = 2048
+
 export function createReconnectTracker(
   options?: ReconnectOptions,
 ): ReconnectTracker {
   const reconnect = resolveReconnectOptions(options)
-  // Retains every delivered offset for the run's lifetime. Intentionally
-  // bounded by run length (not evicted): a conforming server replays strictly
-  // after the acknowledged offset, so this only needs to catch the single
-  // boundary event on reconnect, but keeping the full set keeps de-dup
-  // correct even if a server replays a wider overlap.
+  // Bound recent seen offsets with FIFO eviction so long-lived streams
+  // never retain unbounded offset strings while covering replay overlap.
   const seen = new Set<string>()
   let lastEventId: string | undefined
   let reconnectAttempts = 0
@@ -277,6 +280,10 @@ export function createReconnectTracker(
         return 'reset'
       }
       if (seen.has(id)) return 'duplicate'
+      if (seen.size >= MAX_RECONNECT_SEEN_OFFSETS) {
+        const oldest = seen.values().next().value
+        if (oldest !== undefined) seen.delete(oldest)
+      }
       seen.add(id)
       lastEventId = id
       return 'new'
@@ -337,7 +344,7 @@ function eitherSignal(
   b: AbortSignal | undefined,
 ): AbortSignal | undefined {
   if (!a || !b) return a ?? b
-  const signal = a.aborted ? a : b.aborted ? b : anySignal(a, b)
+  const { signal } = anySignal(a, b)
   requestSignals.set(a, signal)
   return signal
 }
@@ -348,16 +355,28 @@ function eitherSignal(
  */
 const requestSignals = new WeakMap<AbortSignal, AbortSignal>()
 
-function anySignal(a: AbortSignal, b: AbortSignal): AbortSignal {
-  // `AbortSignal.any` links weakly, so a long-lived `options.signal` keeps
-  // nothing from a finished request.
-  if (typeof AbortSignal.any === 'function') return AbortSignal.any([a, b])
-  // ponytail: older runtimes keep these listeners on a long-lived signal
-  // until it aborts.
+export function anySignal(
+  a: AbortSignal,
+  b: AbortSignal,
+): { signal: AbortSignal; dispose?: () => void } {
+  if (a.aborted || b.aborted) return { signal: a.aborted ? a : b }
+  if (typeof AbortSignal.any === 'function') {
+    return { signal: AbortSignal.any([a, b]) }
+  }
+  // A shared signal can outlive many tool calls. Release both listeners
+  // even when a tool finishes without either signal aborting.
   const controller = new AbortController()
-  a.addEventListener('abort', () => controller.abort(a.reason), { once: true })
-  b.addEventListener('abort', () => controller.abort(b.reason), { once: true })
-  return controller.signal
+  function dispose() {
+    a.removeEventListener('abort', onAbort)
+    b.removeEventListener('abort', onAbort)
+  }
+  function onAbort() {
+    dispose()
+    controller.abort(a.aborted ? a.reason : b.reason)
+  }
+  a.addEventListener('abort', onAbort)
+  b.addEventListener('abort', onAbort)
+  return { signal: controller.signal, dispose }
 }
 
 /** Resolve after `ms`, or immediately once `signal` aborts. Never rejects. */
@@ -447,19 +466,27 @@ async function* readStreamLines(
       const { done, value } = result
       if (done) break
 
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
+      const decoded = decoder.decode(value, { stream: true })
+      if (!decoded) continue
+      let searchFrom = buffer.length
+      buffer += decoded
+      let lineStart = 0
+      let newlineIdx: number
 
-      // Keep the last incomplete line in the buffer
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
-        // Strip a trailing CR so a CRLF stream matches the LF path (and the
-        // XHR reader).
-        const normalized = line.endsWith('\r') ? line.slice(0, -1) : line
-        if (normalized.trim()) {
-          yield normalized
+      while ((newlineIdx = buffer.indexOf('\n', searchFrom)) !== -1) {
+        const rawEnd =
+          newlineIdx > lineStart && buffer.charCodeAt(newlineIdx - 1) === 13
+            ? newlineIdx - 1
+            : newlineIdx
+        const line = buffer.slice(lineStart, rawEnd)
+        lineStart = newlineIdx + 1
+        searchFrom = lineStart
+        if (line.trim()) {
+          yield line
         }
+      }
+      if (lineStart > 0) {
+        buffer = buffer.slice(lineStart)
       }
     }
 
@@ -796,7 +823,79 @@ async function* responseToSSEEvents(
 ): AsyncGenerator<StreamEvent> {
   await assertResponseOk(response)
   const reader = getResponseStreamReader(response)
-  yield* linesToSSEEvents(readStreamLines(reader, abortSignal))
+  try {
+    const decoder = createResponseStreamTextDecoder()
+    let buffer = ''
+    let pendingId: string | undefined
+
+    while (!abortSignal?.aborted) {
+      let result: ReadableStreamReadResult<Uint8Array>
+      try {
+        result = await reader.read()
+      } catch (error) {
+        if (abortSignal?.aborted) return
+        throw new StreamReadError(error)
+      }
+      const { done, value } = result
+      if (done) break
+
+      const decoded = decoder.decode(value, { stream: true })
+      if (!decoded) continue
+      let searchFrom = buffer.length
+      buffer += decoded
+      let lineStart = 0
+      let newlineIdx: number
+
+      while ((newlineIdx = buffer.indexOf('\n', searchFrom)) !== -1) {
+        const rawEnd =
+          newlineIdx > lineStart && buffer.charCodeAt(newlineIdx - 1) === 13
+            ? newlineIdx - 1
+            : newlineIdx
+        if (rawEnd === lineStart) {
+          lineStart = newlineIdx + 1
+          searchFrom = lineStart
+          continue
+        }
+        const line = buffer.slice(lineStart, rawEnd)
+        lineStart = newlineIdx + 1
+        searchFrom = lineStart
+        if (!line.trim()) continue
+
+        if (line === 'id' || line.startsWith('id:')) {
+          const rawId = line === 'id' ? '' : line.slice(3)
+          pendingId = rawId.startsWith(' ') ? rawId.slice(1) : rawId
+          continue
+        }
+        if (
+          line.startsWith(':') ||
+          line.startsWith('event:') ||
+          line.startsWith('retry:')
+        ) {
+          continue
+        }
+        const data = parseSseDataLine(line)
+        const chunk = restoreInboundChunk(JSON.parse(data) as StreamChunk)
+        const id = pendingId
+        pendingId = undefined
+        yield id !== undefined ? { chunk, id } : { chunk }
+      }
+      if (lineStart > 0) {
+        buffer = buffer.slice(lineStart)
+      }
+    }
+
+    buffer += decoder.decode()
+    if (buffer.trim() && !abortSignal?.aborted) {
+      throw new StreamTruncatedError()
+    }
+  } finally {
+    try {
+      void reader.cancel().catch(() => {})
+    } catch {
+      // Preserve the original error if cancellation throws synchronously.
+    }
+    reader.releaseLock()
+  }
 }
 
 /** Yield NDJSON stream events (chunk + offset) from a fetch Response body. */
@@ -827,7 +926,7 @@ async function* responseToSSEChunks(
 type StreamEventSource = (
   extraHeaders: Record<string, string>,
   abortSignal?: AbortSignal,
-) => AsyncIterable<StreamEvent>
+) => AsyncIterable<StreamEvent> | Promise<AsyncIterable<StreamEvent>>
 
 /**
  * Build a fetch-backed {@link StreamEventSource}. `parseResponse` decodes the
@@ -842,7 +941,7 @@ function fetchEventSource(
     abortSignal?: AbortSignal,
   ) => AsyncIterable<StreamEvent>,
 ): StreamEventSource {
-  return async function* (extraHeaders, abortSignal) {
+  return async (extraHeaders, abortSignal) => {
     let response: Response
     try {
       response = await fetchClient(url, {
@@ -864,7 +963,7 @@ function fetchEventSource(
       // still surfaces as a hard failure.
       throw new StreamReadError(error)
     }
-    yield* parseResponse(response, abortSignal)
+    return parseResponse(response, abortSignal)
   }
 }
 
@@ -880,6 +979,25 @@ function fetchEventSource(
  * This engine is transport-agnostic: fetch/XHR × SSE/NDJSON all share it, the
  * only difference being the {@link StreamEventSource} they pass in.
  */
+/**
+ * True when a chunk ends the durable stream. An intermediate `tool_calls`
+ * `RUN_FINISHED` without an interrupt or loop stop continues in a later model
+ * turn, so a clean transport drop after it must still reconnect.
+ */
+function isTerminalStreamChunk(chunk: StreamChunk): boolean {
+  if (chunk.type === 'RUN_ERROR') return true
+  if (chunk.type !== 'RUN_FINISHED') return false
+  if (chunk.outcome?.type === 'interrupt') return true
+  const tanstack = tanstackMetadata(chunk)
+  if (tanstack?.loopStopped === true) return true
+  const extra = chunk as StreamChunk & { finishReason?: unknown }
+  const finishReason =
+    extra.finishReason !== undefined
+      ? extra.finishReason
+      : tanstack?.finishReason
+  return finishReason !== 'tool_calls'
+}
+
 async function* resumableStream(
   openEventSource: StreamEventSource,
   abortSignal?: AbortSignal,
@@ -897,13 +1015,13 @@ async function* resumableStream(
     let sawTerminal = false
     let progressed = false
     try {
-      for await (const { chunk, id } of openEventSource(
+      for await (const { chunk, id } of await openEventSource(
         extraHeaders,
         abortSignal,
       )) {
         if (tracker.note(id) === 'duplicate') continue
         progressed = true
-        if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
+        if (isTerminalStreamChunk(chunk)) {
           sawTerminal = true
         }
         yield chunk
@@ -1002,6 +1120,22 @@ export interface RunAgentInputContext {
   forwardedProps?: Record<string, unknown>
   /** Extra request headers for this run (e.g. BYOK keys). POST only. */
   headers?: Record<string, string>
+  /** The chat config of this run. See {@link ChatRunConfig}. */
+  config?: ChatRunConfig
+}
+
+/**
+ * The chat config that the client gives the connection, so an adapter needs
+ * no copy of it. `connect` gets it as `runContext.config`, and `joinRun` gets
+ * it as its third argument. Fields are only added, never removed.
+ */
+export interface ChatRunConfig {
+  /** The chat `threadId`. */
+  threadId: string
+  /** The client tools, as passed to `useChat({ tools })`. */
+  tools: ReadonlyArray<AnyClientTool>
+  /** The schema passed to `useChat({ outputSchema })`. */
+  outputSchema?: SchemaInput
 }
 
 export interface ConnectConnectionAdapter {
@@ -1043,6 +1177,7 @@ export interface ConnectConnectionAdapter {
   joinRun?: (
     runId: string,
     abortSignal?: AbortSignal,
+    config?: ChatRunConfig,
   ) => AsyncIterable<StreamChunk>
   /**
    * Fetch server-driven hydration for a chat `threadId`: the stored transcript
@@ -1142,6 +1277,7 @@ export interface ResumableConnectConnectionAdapter extends ConnectConnectionAdap
   joinRun: (
     runId: string,
     abortSignal?: AbortSignal,
+    config?: ChatRunConfig,
   ) => AsyncIterable<StreamChunk>
   /**
    * Fetch server-authoritative hydration for `threadId`: the stored transcript,
@@ -1181,6 +1317,7 @@ export interface SubscribeConnectionAdapter {
   joinRun?: (
     runId: string,
     abortSignal?: AbortSignal,
+    config?: ChatRunConfig,
   ) => AsyncIterable<StreamChunk>
   /**
    * Server-authoritative hydration for a thread (transcript + in-flight-run
@@ -1249,16 +1386,33 @@ export function normalizeConnectionAdapter(
 
   // connect() wrapper
   let activeBuffer: Array<StreamChunk> = []
+  let activeBufferHead = 0
   let activeWaiters: Array<(chunk: StreamChunk | null) => void> = []
+  let activeWaitersHead = 0
   let activeSubscriber: typeof activeWaiters | undefined
+  const idleWaiters: Array<() => boolean> = []
+
+  const flushIdleWaiters = () => {
+    if (idleWaiters.length === 0) return
+    const toCheck = idleWaiters.splice(0)
+    for (const check of toCheck) {
+      if (!check()) {
+        idleWaiters.push(check)
+      }
+    }
+  }
 
   function push(chunk: StreamChunk, runId?: string): void {
     if (runId) {
       chunkRunIds.set(chunk, runId)
     }
-    const waiter = activeWaiters.shift()
-    if (waiter) {
-      waiter(chunk)
+    if (activeWaitersHead < activeWaiters.length) {
+      const waiter = activeWaiters[activeWaitersHead++]
+      if (activeWaitersHead >= activeWaiters.length) {
+        activeWaiters.length = 0
+        activeWaitersHead = 0
+      }
+      waiter?.(chunk)
     } else {
       activeBuffer.push(chunk)
     }
@@ -1270,51 +1424,87 @@ export function normalizeConnectionAdapter(
     // Idle means the subscriber is waiting for the next chunk, so the
     // previous chunk has left processIncomingChunk. Empty waiters with an
     // empty buffer is in-flight delivery, not idle.
-    const idle = () =>
+    const isIdle = () =>
       activeSubscriber !== activeWaiters ||
-      (activeBuffer.length === 0 &&
-        (activeWaiters.length > 0 || abortSignal?.aborted))
-    for (let i = 0; i < 16 && !abortSignal?.aborted; i++) {
-      if (idle()) return
-      await Promise.resolve()
-    }
-    while (!abortSignal?.aborted) {
-      if (idle()) return
-      await new Promise<void>((resolve) => setTimeout(resolve, 0))
-    }
+      (activeBufferHead >= activeBuffer.length &&
+        (activeWaitersHead < activeWaiters.length ||
+          Boolean(abortSignal?.aborted)))
+    if (isIdle()) return
+    await new Promise<void>((resolve) => {
+      const onAbort = () => {
+        const idx = idleWaiters.indexOf(checkAndResolve)
+        if (idx !== -1) idleWaiters.splice(idx, 1)
+        resolve()
+      }
+      const checkAndResolve = () => {
+        if (isIdle()) {
+          abortSignal?.removeEventListener('abort', onAbort)
+          resolve()
+          return true
+        }
+        return false
+      }
+      idleWaiters.push(checkAndResolve)
+      abortSignal?.addEventListener('abort', onAbort, { once: true })
+    })
   }
 
   return {
     subscribe(abortSignal?: AbortSignal): AsyncIterable<StreamChunk> {
       // Transfer ownership to the latest subscriber so only one active
       // subscribe() call receives chunks from the shared connect-wrapper queue.
-      const myBuffer: Array<StreamChunk> = activeBuffer.splice(0)
+      const myBuffer: Array<StreamChunk> = activeBuffer.splice(activeBufferHead)
+      activeBufferHead = 0
       const myWaiters: Array<(chunk: StreamChunk | null) => void> = []
+      let myBufferHead = 0
       activeBuffer = myBuffer
       activeWaiters = myWaiters
+      activeWaitersHead = 0
 
       return (async function* () {
+        // Ownership is this subscriber only once it is current. Flushing
+        // earlier looks idle while transferred chunks are still unread.
         activeSubscriber = myWaiters
+        flushIdleWaiters()
+        const onAbort = () => {
+          while (myWaiters.length > 0) {
+            const waiter = myWaiters.pop()
+            waiter?.(null)
+          }
+          flushIdleWaiters()
+        }
+        abortSignal?.addEventListener('abort', onAbort, { once: true })
         try {
           while (!abortSignal?.aborted) {
             let chunk: StreamChunk | null
-            const buffered = myBuffer.shift()
-            if (buffered !== undefined) {
-              chunk = buffered
+            if (myBufferHead < myBuffer.length) {
+              chunk = myBuffer[myBufferHead++] ?? null
+              if (myBuffer === activeBuffer) {
+                activeBufferHead = myBufferHead
+              }
+              if (myBufferHead >= myBuffer.length) {
+                myBuffer.length = 0
+                myBufferHead = 0
+                if (myBuffer === activeBuffer) {
+                  activeBufferHead = 0
+                }
+              }
             } else {
               chunk = await new Promise<StreamChunk | null>((resolve) => {
-                const onAbort = () => resolve(null)
-                myWaiters.push((c) => {
-                  abortSignal?.removeEventListener('abort', onAbort)
-                  resolve(c)
-                })
-                abortSignal?.addEventListener('abort', onAbort, { once: true })
+                myWaiters.push(resolve)
+                if (myWaiters === activeWaiters) {
+                  flushIdleWaiters()
+                }
               })
             }
             if (chunk !== null) yield chunk
           }
         } finally {
-          if (activeSubscriber === myWaiters) activeSubscriber = undefined
+          abortSignal?.removeEventListener('abort', onAbort)
+          if (activeSubscriber === myWaiters) {
+            activeSubscriber = undefined
+            flushIdleWaiters()
+          }
         }
       })()
     },
@@ -1397,10 +1587,15 @@ export function normalizeConnectionAdapter(
     ...(typeof (connection as ResumableConnectConnectionAdapter).joinRun ===
     'function'
       ? {
-          joinRun: (runId: string, abortSignal?: AbortSignal) =>
+          joinRun: (
+            runId: string,
+            abortSignal?: AbortSignal,
+            config?: ChatRunConfig,
+          ) =>
             (connection as ResumableConnectConnectionAdapter).joinRun(
               runId,
               abortSignal,
+              config,
             ),
         }
       : {}),
@@ -1498,6 +1693,102 @@ type ResolvedConnectionOptions = Pick<
   'body' | 'headers'
 >
 
+/**
+ * The server owns the app metadata of a tool result. A tool result that the
+ * client sends back keeps only the reserved `tanstack` key.
+ * ponytail: local, because the React Native client graph may import only
+ * @tanstack/ai/client, which does not export the metadata helpers.
+ */
+function withReservedMetadataOnly<
+  T extends { metadata?: Record<string, unknown> },
+>(row: T) {
+  const { metadata, ...rest } = row
+  const tanstack = metadata?.tanstack
+  return tanstack === undefined ? rest : { ...rest, metadata: { tanstack } }
+}
+
+/**
+ * Removes the app metadata of tool results from the UIMessages that a
+ * `ChatFetcher` or a `stream()` factory gets. Same rule as the wire rows of a connection adapter.
+ */
+function hasOnlyTanstackMetadata(
+  metadata: Record<string, unknown> | undefined,
+): boolean {
+  if (metadata === undefined) return true
+  const keys = Object.keys(metadata)
+  return keys.length === 0 || (keys.length === 1 && keys[0] === 'tanstack')
+}
+
+function withoutAppResultMetadata(
+  messages: Array<UIMessage>,
+): Array<UIMessage> {
+  let nextMessages: Array<UIMessage> | null = null
+  for (let mi = 0; mi < messages.length; mi++) {
+    const message = messages[mi]
+    if (!message) continue
+    const parts = message.parts
+    let nextParts: Array<UIMessage['parts'][number]> | null = null
+    for (let pi = 0; pi < parts.length; pi++) {
+      const part = parts[pi]
+      if (!part) continue
+      let nextPart = part
+      if (part.type === 'tool-result') {
+        if (!hasOnlyTanstackMetadata(part.metadata)) {
+          nextPart = withReservedMetadataOnly(part)
+        }
+      } else if (part.type === 'subagent') {
+        const cleanedChild = withoutAppResultMetadata(part.subagent.messages)
+        if (cleanedChild !== part.subagent.messages) {
+          nextPart = {
+            ...part,
+            subagent: {
+              ...part.subagent,
+              messages: cleanedChild,
+            },
+          }
+        }
+      } else if (part.type === 'tool-call' && 'resultMetadata' in part) {
+        const { resultMetadata: _ignored, ...rest } = part
+        nextPart = rest
+      }
+      if (nextPart !== part) {
+        if (!nextParts) nextParts = parts.slice()
+        nextParts[pi] = nextPart
+      }
+    }
+    if (nextParts) {
+      if (!nextMessages) nextMessages = messages.slice()
+      nextMessages[mi] = { ...message, parts: nextParts }
+    }
+  }
+  return nextMessages ?? messages
+}
+
+/** ChatClient sends UIMessages. A caller can still pass ModelMessages. */
+function isUIMessageList(
+  messages: Array<UIMessage> | Array<ModelMessage>,
+): messages is Array<UIMessage> {
+  return messages.every((message) => 'parts' in message)
+}
+
+/** The messages that a `stream()` or `rpcStream()` callback gets, without app result metadata. */
+function withoutAppMessageMetadata(
+  messages: Array<UIMessage> | Array<ModelMessage>,
+) {
+  if (isUIMessageList(messages)) {
+    return withoutAppResultMetadata(messages)
+  }
+  let nextRows: Array<ModelMessage> | null = null
+  for (let i = 0; i < messages.length; i++) {
+    const row = messages[i]
+    if (row && row.role === 'tool' && !hasOnlyTanstackMetadata(row.metadata)) {
+      if (!nextRows) nextRows = messages.slice()
+      nextRows[i] = withReservedMetadataOnly(row)
+    }
+  }
+  return nextRows ?? messages
+}
+
 function buildRunAgentInputBody(
   messages: Array<UIMessage> | Array<ModelMessage>,
   data: Record<string, any> | undefined,
@@ -1511,7 +1802,19 @@ function buildRunAgentInputBody(
       'Connection adapter: connect() and send() need a run context with a threadId. ChatClient and the generation clients pass one. Pass it when you call the adapter yourself.',
     )
   }
-  const wireMessages = uiMessagesToWire(messages)
+  // Server snapshots also use uiMessagesToWire and keep all the metadata,
+  // so the strip is done here. Activity rows go out as given: ChatClient
+  // sends only decided `sandbox.approval` rows, which carry the user's
+  // decision to the server.
+  const wireMessages = uiMessagesToWire(messages, {
+    includeActivity: true,
+  })
+  for (let i = 0; i < wireMessages.length; i++) {
+    const row = wireMessages[i]
+    if (row && row.role === 'tool' && !hasOnlyTanstackMetadata(row.metadata)) {
+      wireMessages[i] = withReservedMetadataOnly(row)
+    }
+  }
   const forwardedProps = {
     ...options.body,
     ...runContext.forwardedProps,
@@ -1521,6 +1824,7 @@ function buildRunAgentInputBody(
   return {
     threadId: runContext.threadId,
     runId: runContext.runId,
+    protocolVersion: PROTOCOL_VERSION,
     ...(runContext.parentRunId !== undefined && {
       parentRunId: runContext.parentRunId,
     }),
@@ -1575,62 +1879,45 @@ export function fetchServerSentEvents(
 ): ResumableConnectConnectionAdapter {
   return {
     ...fetchCancelRun(options),
-    async *connect(messages, data, abortSignal, runContext) {
-      // Resolve URL and options if they are functions
-      const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions =
-        typeof options === 'function' ? await options() : options
-
-      const requestHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-        ...mergeHeaders(resolvedOptions.headers),
-        ...mergeHeaders(runContext.headers),
-        ...runIdHeader(runContext.runId),
+    connect(messages, data, abortSignal, runContext) {
+      const startStream = (resolvedOptions: FetchConnectionOptions) => {
+        const resolvedUrl = typeof url === 'function' ? url() : url
+        const requestHeaders: Record<string, string> = {
+          'Content-Type': 'application/json',
+          ...mergeHeaders(resolvedOptions.headers),
+          ...mergeHeaders(runContext.headers),
+          ...runIdHeader(runContext.runId),
+        }
+        const requestBody = buildRunAgentInputBody(
+          messages,
+          data,
+          runContext,
+          resolvedOptions,
+        )
+        const fetchClient = resolvedOptions.fetchClient ?? fetch
+        const signal = eitherSignal(abortSignal, resolvedOptions.signal)
+        return resumableStream(
+          fetchEventSource(
+            fetchClient,
+            resolvedUrl,
+            {
+              method: 'POST',
+              headers: requestHeaders,
+              body: JSON.stringify(requestBody),
+              credentials: resolvedOptions.credentials || 'same-origin',
+            },
+            responseToSSEEvents,
+          ),
+          signal,
+          resolvedOptions.reconnect,
+        )
       }
-
-      // Build AG-UI RunAgentInput payload.
-      //
-      // Precedence (later spreads win): static adapter `body` is the base,
-      // overridden by `runContext.forwardedProps` (the
-      // forwardedProps option), overridden by per-message `data` passed
-      // to `connection.send`. Runtime values win over static config —
-      // this matches the documented "forwardedProps wins" semantic.
-      const requestBody = buildRunAgentInputBody(
-        messages,
-        data,
-        runContext,
-        resolvedOptions,
-      )
-
-      const fetchClient = resolvedOptions.fetchClient ?? fetch
-      // `RequestInit.signal` is typed `AbortSignal | null` (no `undefined`
-      // under `exactOptionalPropertyTypes`), so spread it conditionally
-      // rather than passing `undefined` explicitly.
-      const signal = eitherSignal(abortSignal, resolvedOptions.signal)
-      // POST URL is byte-identical to a plain request; the run id (when set)
-      // rides in the X-Run-Id header so durability can key the log by it
-      // without changing the request URL existing clients rely on.
-      const requestUrl = resolvedUrl
-
-      // Resumable SSE: if the server tags events with `id:` offsets (delivery
-      // durability), a dropped/rolled-over connection auto-reconnects with a
-      // `Last-Event-ID` header and de-dupes the replayed prefix. With no tags,
-      // this is a single plain fetch.
-      yield* resumableStream(
-        fetchEventSource(
-          fetchClient,
-          requestUrl,
-          {
-            method: 'POST',
-            headers: requestHeaders,
-            body: JSON.stringify(requestBody),
-            credentials: resolvedOptions.credentials || 'same-origin',
-          },
-          responseToSSEEvents,
-        ),
-        signal,
-        resolvedOptions.reconnect,
-      )
+      if (typeof options !== 'function') {
+        return startStream(options)
+      }
+      return (async function* () {
+        yield* startStream(await options())
+      })()
     },
     async *joinRun(runId, abortSignal) {
       // Read an in-flight or finished run from the start. `?offset=-1` tells the
@@ -1736,63 +2023,45 @@ export function fetchHttpStream(
 ): ResumableConnectConnectionAdapter {
   return {
     ...fetchCancelRun(options),
-    async *connect(messages, data, abortSignal, runContext) {
-      // Resolve URL and options if they are functions
-      const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions =
-        typeof options === 'function' ? await options() : options
-
-      const requestHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-        ...mergeHeaders(resolvedOptions.headers),
-        ...mergeHeaders(runContext.headers),
-        ...runIdHeader(runContext.runId),
+    connect(messages, data, abortSignal, runContext) {
+      const startStream = (resolvedOptions: FetchConnectionOptions) => {
+        const resolvedUrl = typeof url === 'function' ? url() : url
+        const requestHeaders: Record<string, string> = {
+          'Content-Type': 'application/json',
+          ...mergeHeaders(resolvedOptions.headers),
+          ...mergeHeaders(runContext.headers),
+          ...runIdHeader(runContext.runId),
+        }
+        const requestBody = buildRunAgentInputBody(
+          messages,
+          data,
+          runContext,
+          resolvedOptions,
+        )
+        const fetchClient = resolvedOptions.fetchClient ?? fetch
+        const signal = eitherSignal(abortSignal, resolvedOptions.signal)
+        return resumableStream(
+          fetchEventSource(
+            fetchClient,
+            resolvedUrl,
+            {
+              method: 'POST',
+              headers: requestHeaders,
+              body: JSON.stringify(requestBody),
+              credentials: resolvedOptions.credentials || 'same-origin',
+            },
+            responseToNdjsonEvents,
+          ),
+          signal,
+          resolvedOptions.reconnect,
+        )
       }
-
-      // Build AG-UI RunAgentInput payload.
-      //
-      // Precedence (later spreads win): static adapter `body` is the base,
-      // overridden by `runContext.forwardedProps` (the
-      // forwardedProps option), overridden by per-message `data` passed
-      // to `connection.send`. Runtime values win over static config —
-      // this matches the documented "forwardedProps wins" semantic.
-      const requestBody = buildRunAgentInputBody(
-        messages,
-        data,
-        runContext,
-        resolvedOptions,
-      )
-
-      const fetchClient = resolvedOptions.fetchClient ?? fetch
-      // `RequestInit.signal` is typed `AbortSignal | null` (no `undefined`
-      // under `exactOptionalPropertyTypes`), so spread it conditionally
-      // rather than passing `undefined` explicitly.
-      const signal = eitherSignal(abortSignal, resolvedOptions.signal)
-      // POST URL is byte-identical to a plain request; the run id (when set)
-      // rides in the X-Run-Id header so durability can key the log by it
-      // without changing the request URL existing clients rely on.
-      const requestUrl = resolvedUrl
-
-      // Resumable NDJSON: if the server envelopes each line with an
-      // `{ id, chunk }` offset (delivery durability), a dropped/rolled-over
-      // connection auto-reconnects with a `Last-Event-ID` header and de-dupes
-      // the replayed prefix. With bare lines (no durability), this is a single
-      // plain fetch — identical to before.
-      yield* resumableStream(
-        fetchEventSource(
-          fetchClient,
-          requestUrl,
-          {
-            method: 'POST',
-            headers: requestHeaders,
-            body: JSON.stringify(requestBody),
-            credentials: resolvedOptions.credentials || 'same-origin',
-          },
-          responseToNdjsonEvents,
-        ),
-        signal,
-        resolvedOptions.reconnect,
-      )
+      if (typeof options !== 'function') {
+        return startStream(options)
+      }
+      return (async function* () {
+        yield* startStream(await options())
+      })()
     },
     async *joinRun(runId, abortSignal) {
       // Read an in-flight or finished run from the start. `?offset=-1` tells the
@@ -2001,13 +2270,6 @@ export function fetchJson(
     | FetchJsonOptions
     | (() => FetchJsonOptions | Promise<FetchJsonOptions>) = {},
 ): ResumableConnectConnectionAdapter {
-  async function resolve() {
-    const resolvedUrl = typeof url === 'function' ? url() : url
-    const resolvedOptions =
-      typeof options === 'function' ? await options() : options
-    return { resolvedUrl, resolvedOptions }
-  }
-
   function toPollOptions(
     resolvedUrl: string,
     resolvedOptions: FetchJsonOptions,
@@ -2036,7 +2298,9 @@ export function fetchJson(
 
   return {
     async *connect(messages, data, abortSignal, runContext) {
-      const { resolvedUrl, resolvedOptions } = await resolve()
+      const resolvedUrl = typeof url === 'function' ? url() : url
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       // Same RunAgentInput body as fetchHttpStream. Follow-up GETs use the
       // body's run id, so they address the run this POST started.
       const requestBody = buildRunAgentInputBody(
@@ -2071,7 +2335,9 @@ export function fetchJson(
     },
     async *joinRun(runId, abortSignal) {
       // Read the run from the start: `offset=-1` replays the durable log.
-      const { resolvedUrl, resolvedOptions } = await resolve()
+      const resolvedUrl = typeof url === 'function' ? url() : url
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       const pollOptions = toPollOptions(
         resolvedUrl,
         resolvedOptions,
@@ -2081,7 +2347,9 @@ export function fetchJson(
       yield* pollJsonRun(pollOptions, () => getJsonRunBody(pollOptions, '-1'))
     },
     async hydrate(threadId, hydrateOptions) {
-      const { resolvedUrl, resolvedOptions } = await resolve()
+      const resolvedUrl = typeof url === 'function' ? url() : url
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       return fetchThreadHydration(
         resolvedOptions.fetchClient ?? fetch,
         resolvedUrl,
@@ -2092,7 +2360,9 @@ export function fetchJson(
       )
     },
     async hydrateGeneration(threadId) {
-      const { resolvedUrl, resolvedOptions } = await resolve()
+      const resolvedUrl = typeof url === 'function' ? url() : url
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       return fetchGenerationHydration(
         resolvedOptions.fetchClient ?? fetch,
         resolvedUrl,
@@ -2139,15 +2409,23 @@ function readXhrLines(
   let offset = 0
   let buffer = ''
   const lines: Array<string> = []
+  let linesHead = 0
   const waiters: Array<() => void> = []
+  let waitersHead = 0
   let done = false
   let aborted = false
   let error: unknown
   let onAbort: (() => void) | undefined
 
   const wake = () => {
-    const waiter = waiters.shift()
-    waiter?.()
+    if (waitersHead < waiters.length) {
+      const waiter = waiters[waitersHead++]
+      if (waitersHead >= waiters.length) {
+        waiters.length = 0
+        waitersHead = 0
+      }
+      waiter?.()
+    }
   }
 
   const enqueueDelta = () => {
@@ -2162,16 +2440,27 @@ function readXhrLines(
       return
     }
 
-    buffer += responseText.slice(offset)
+    const slice = responseText.slice(offset)
     offset = responseText.length
-    const splitLines = buffer.split('\n')
-    buffer = splitLines.pop() ?? ''
+    let searchFrom = buffer.length
+    buffer += slice
+    let lineStart = 0
+    let newlineIdx: number
 
-    for (const line of splitLines) {
-      const normalized = line.endsWith('\r') ? line.slice(0, -1) : line
-      if (normalized.trim()) {
-        lines.push(normalized)
+    while ((newlineIdx = buffer.indexOf('\n', searchFrom)) !== -1) {
+      const rawEnd =
+        newlineIdx > lineStart && buffer.charCodeAt(newlineIdx - 1) === 13
+          ? newlineIdx - 1
+          : newlineIdx
+      const line = buffer.slice(lineStart, rawEnd)
+      lineStart = newlineIdx + 1
+      searchFrom = lineStart
+      if (line.trim()) {
+        lines.push(line)
       }
+    }
+    if (lineStart > 0) {
+      buffer = buffer.slice(lineStart)
     }
   }
 
@@ -2229,9 +2518,15 @@ function readXhrLines(
     try {
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       while (true) {
-        const line = lines.shift()
-        if (line !== undefined) {
-          yield line
+        if (linesHead < lines.length) {
+          const line = lines[linesHead++]
+          if (linesHead >= lines.length) {
+            lines.length = 0
+            linesHead = 0
+          }
+          if (line !== undefined) {
+            yield line
+          }
           continue
         }
 
@@ -2300,12 +2595,6 @@ function createConfiguredXhrRequest(
   return { xhr, body }
 }
 
-async function resolveXhrConnectionOptions(
-  options: XhrConnectionOptionsResolver,
-): Promise<XhrConnectionOptions> {
-  return typeof options === 'function' ? await options() : options
-}
-
 /**
  * Build an XHR-backed {@link StreamEventSource}. `parseLines` decodes the raw
  * newline-delimited body into events (SSE or NDJSON); the reconnect engine is
@@ -2363,7 +2652,8 @@ export function xhrServerSentEvents(
   return {
     async *connect(messages, data, abortSignal, runContext) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       const signal = eitherSignal(abortSignal, resolvedOptions.signal)
       // POST URL is byte-identical to a plain request; the run id (when set)
       // rides in the X-Run-Id header so durability can key the log by it
@@ -2385,7 +2675,8 @@ export function xhrServerSentEvents(
     },
     async *joinRun(runId, abortSignal) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       const signal = eitherSignal(abortSignal, resolvedOptions.signal)
       const joinUrl = withSearchParams(resolvedUrl, { offset: '-1', runId })
       yield* resumableStream(
@@ -2404,7 +2695,8 @@ export function xhrServerSentEvents(
     },
     async hydrate(threadId, hydrateOptions) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       // Hydration is a non-streaming JSON GET, so fetch is fine even for the
       // XHR-backed streaming adapter.
       return fetchThreadHydration(
@@ -2418,7 +2710,8 @@ export function xhrServerSentEvents(
     },
     async hydrateGeneration(threadId) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       // Hydration is a non-streaming JSON GET, so fetch is fine even for the
       // XHR-backed streaming adapter.
       return fetchGenerationHydration(
@@ -2447,7 +2740,8 @@ export function xhrHttpStream(
   return {
     async *connect(messages, data, abortSignal, runContext) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       const signal = eitherSignal(abortSignal, resolvedOptions.signal)
       // POST URL is byte-identical to a plain request; the run id (when set)
       // rides in the X-Run-Id header so durability can key the log by it
@@ -2469,7 +2763,8 @@ export function xhrHttpStream(
     },
     async *joinRun(runId, abortSignal) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       const signal = eitherSignal(abortSignal, resolvedOptions.signal)
       const joinUrl = withSearchParams(resolvedUrl, { offset: '-1', runId })
       yield* resumableStream(
@@ -2488,7 +2783,8 @@ export function xhrHttpStream(
     },
     async hydrate(threadId, hydrateOptions) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       // Hydration is a non-streaming JSON GET, so fetch is fine even for the
       // XHR-backed streaming adapter.
       return fetchThreadHydration(
@@ -2502,7 +2798,8 @@ export function xhrHttpStream(
     },
     async hydrateGeneration(threadId) {
       const resolvedUrl = typeof url === 'function' ? url() : url
-      const resolvedOptions = await resolveXhrConnectionOptions(options)
+      const resolvedOptions =
+        typeof options === 'function' ? await options() : options
       // Hydration is a non-streaming JSON GET, so fetch is fine even for the
       // XHR-backed streaming adapter.
       return fetchGenerationHydration(
@@ -2558,12 +2855,23 @@ function createChunkPipe(
   iterable: AsyncIterable<StreamChunk>
 } {
   const queue: Array<StreamChunk> = []
+  let queueHead = 0
   const waiters: Array<(c: StreamChunk | null) => void> = []
+  let waitersHead = 0
   let failure: unknown
   let ended = false
-  const wake = () => waiters.shift()?.(null)
+  const shiftWaiter = () => {
+    if (waitersHead >= waiters.length) return undefined
+    const w = waiters[waitersHead++]
+    if (waitersHead >= waiters.length) {
+      waiters.length = 0
+      waitersHead = 0
+    }
+    return w
+  }
+  const wake = () => shiftWaiter()?.(null)
   const push = (chunk: StreamChunk) => {
-    const w = waiters.shift()
+    const w = shiftWaiter()
     if (w) w(chunk)
     else queue.push(chunk)
   }
@@ -2584,9 +2892,15 @@ function createChunkPipe(
         // fatal drop that lands while chunks are still queued (fail()
         // finds no pending waiter, since the consumer hasn't caught up
         // to its buffer yet) must not be lost.
-        const buffered = queue.shift()
-        if (buffered !== undefined) {
-          yield buffered
+        if (queueHead < queue.length) {
+          const buffered = queue[queueHead++]
+          if (queueHead >= queue.length) {
+            queue.length = 0
+            queueHead = 0
+          }
+          if (buffered !== undefined) {
+            yield buffered
+          }
           continue
         }
         // Buffer exhausted: surface a failure recorded while we were
@@ -2728,7 +3042,7 @@ export function webSocket(
         if (session.runId === undefined) {
           session.runId = getChunkRunId(chunk)
         }
-        if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
+        if (isTerminalStreamChunk(chunk)) {
           session.sawTerminal = true
         }
       }
@@ -2813,6 +3127,7 @@ export function webSocket(
       return pipe.iterable
     },
     async send(messages, data, abortSignal, runContext) {
+      if (abortSignal?.aborted) return
       const target = typeof url === 'function' ? url() : url
       const ws = openOnce(runIdQuery(target, runContext.runId), 'run')
       await waitOpen(ws)
@@ -2864,6 +3179,10 @@ export function webSocket(
         },
         { once: true },
       )
+      // Aborted during the handshake: the session above already records the
+      // aborted signal (so a later close stays silent), but the run frame must
+      // not go out. The listener above never fires for an already-aborted signal.
+      if (abortSignal?.aborted) return
       const body = buildRunAgentInputBody(messages, data, runContext, {
         body: options.body,
       })
@@ -3001,14 +3320,19 @@ export function stream(
 ): ConnectConnectionAdapter {
   return {
     async *connect(messages, data, abortSignal, runContext) {
-      // Pass messages as-is (UIMessages with parts preserved)
-      // Server-side chat() handles conversion to ModelMessages
-      const source = streamFactory(
-        messages,
-        data,
-        abortSignal,
-        buildRunAgentInputBody(messages, data, runContext, {}),
-      )
+      if (!runContext) {
+        throw new Error(
+          'Connection adapter: connect() and send() need a run context with a threadId. ChatClient and the generation clients pass one. Pass it when you call the adapter yourself.',
+        )
+      }
+      // Pass UIMessages with parts. Server-side chat() converts them to
+      // ModelMessages. The server owns result metadata, so it is not sent.
+      const cleanMessages = withoutAppMessageMetadata(messages)
+      // Always pass the run input. `fn.length` is 0 for a rest parameter and
+      // drops later parameters that have defaults, so a factory that reads
+      // the fourth argument would otherwise see `undefined`.
+      const input = buildRunAgentInputBody(cleanMessages, data, runContext, {})
+      const source = streamFactory(cleanMessages, data, abortSignal, input)
       yield* abortSignal ? abortableIterable(source, abortSignal) : source
     },
     ...(handlers?.hydrate ? { hydrate: handlers.hydrate } : {}),
@@ -3045,7 +3369,7 @@ export function fetcherToConnectionAdapter(
       const uiMessages = messages as Array<UIMessage>
       const result = await fetcher(
         {
-          messages: uiMessages,
+          messages: withoutAppResultMetadata(uiMessages),
           data,
           threadId: runContext.threadId,
           runId: runContext.runId,
@@ -3078,23 +3402,46 @@ async function* abortableIterable<T>(
 ): AsyncGenerator<T> {
   if (signal.aborted) return
   const iterator = iterable[Symbol.asyncIterator]()
-  const abortPromise = new Promise<{ done: true; value: undefined }>(
-    (resolve) => {
-      signal.addEventListener(
-        'abort',
-        () => resolve({ done: true, value: undefined }),
-        { once: true },
-      )
-    },
-  )
+  let onAbortResolve: ((res: { done: true; value: undefined }) => void) | null =
+    null
+  const onAbort = () => {
+    const resolve = onAbortResolve
+    onAbortResolve = null
+    resolve?.({ done: true, value: undefined })
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
   try {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    while (true) {
-      const result = await Promise.race([iterator.next(), abortPromise])
+    while (!signal.aborted) {
+      const nextPromise = iterator.next()
+      // `next()` can reject after aborting the signal in the same turn. The
+      // abort exit below never attaches a handler, so observe the rejection
+      // here. The wait below still reports it when the signal is not aborted.
+      void nextPromise.catch(() => {})
+      const result = await new Promise<IteratorResult<T>>((resolve, reject) => {
+        if (signal.aborted) {
+          onAbortResolve = null
+          resolve({ done: true, value: undefined })
+          return
+        }
+        onAbortResolve = resolve
+        nextPromise.then(
+          (res) => {
+            onAbortResolve = null
+            resolve(res)
+          },
+          (err: unknown) => {
+            onAbortResolve = null
+            reject(err)
+          },
+        )
+      })
       if (result.done) return
       yield result.value
     }
   } finally {
+    onAbortResolve = null
+    signal.removeEventListener('abort', onAbort)
     const closing = iterator.return?.()
     // A source stuck in an await runs return() only after that await ends,
     // so do not wait for it once the signal has aborted.
@@ -3144,14 +3491,15 @@ export function rpcStream(
 ): ConnectConnectionAdapter {
   return {
     async *connect(messages, data, abortSignal, runContext) {
-      // Pass messages as-is (UIMessages with parts preserved)
-      // Server-side chat() handles conversion to ModelMessages
-      const source = rpcCall(
-        messages,
-        data,
-        abortSignal,
-        buildRunAgentInputBody(messages, data, runContext, {}),
-      )
+      if (!runContext) {
+        throw new Error(
+          'Connection adapter: connect() and send() need a run context with a threadId. ChatClient and the generation clients pass one. Pass it when you call the adapter yourself.',
+        )
+      }
+      // Same messages as stream(): the server owns result metadata.
+      const cleanMessages = withoutAppMessageMetadata(messages)
+      const input = buildRunAgentInputBody(cleanMessages, data, runContext, {})
+      const source = rpcCall(cleanMessages, data, abortSignal, input)
       yield* abortSignal ? abortableIterable(source, abortSignal) : source
     },
     ...(handlers?.hydrate ? { hydrate: handlers.hydrate } : {}),

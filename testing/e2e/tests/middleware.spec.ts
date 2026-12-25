@@ -34,6 +34,55 @@ async function fetchPhaseCapture(
 }
 
 test.describe('Middleware Lifecycle', () => {
+  for (const durable of [false, true]) {
+    test(`a failed after-tool hook ends the run (durable=${durable})`, async ({
+      page,
+      testId,
+      aimockPort,
+    }) => {
+      const response = await page.request.post('/api/middleware-test', {
+        data: {
+          threadId: testId,
+          runId: `${testId}-after-tool-error`,
+          messages: [
+            {
+              id: 'user-1',
+              role: 'user',
+              content: durable
+                ? '[with-tool] run twice'
+                : '[with-tool] run test',
+            },
+          ],
+          tools: [],
+          context: [],
+          forwardedProps: {
+            scenario: 'with-tool',
+            middlewareMode: durable
+              ? 'after-tool-error-durable'
+              : 'after-tool-error',
+            testId,
+            aimockPort,
+          },
+        },
+      })
+      const events = (await response.text())
+        .split('\n')
+        .filter((line) => line.startsWith('data: '))
+        .map((line) => JSON.parse(line.slice(6)) as { type: string })
+
+      expect(events.some((event) => event.type === 'RUN_ERROR')).toBe(true)
+      expect(events.at(-1)?.type).toBe('RUN_ERROR')
+      expect(events.filter((event) => event.type === 'RUN_ERROR')).toHaveLength(
+        1,
+      )
+      expect(
+        events.filter((event) => event.type === 'TOOL_CALL_RESULT'),
+      ).toHaveLength(durable ? 1 : 0)
+      if (durable)
+        expect(events.some((event) => event.type === 'RUN_FINISHED')).toBe(true)
+    })
+  }
+
   test('adapter RUN_ERROR calls onError once', async ({
     page,
     testId,
@@ -94,6 +143,92 @@ test.describe('Middleware Lifecycle', () => {
     const assistantMsg = messages.find((m: any) => m.role === 'assistant')
     const textPart = assistantMsg?.parts?.find((p: any) => p.type === 'text')
     expect(textPart?.content).toContain('[MW]')
+  })
+
+  test('contentGuardMiddleware delta strategy strips cumulative content on later chunks (redact and blockOnMatch)', async ({
+    page,
+    testId,
+    aimockPort,
+  }) => {
+    const runMode = async (
+      runTestId: string,
+      middlewareMode: 'content-guard-delta' | 'content-guard-delta-block',
+    ) => {
+      const response = await page.request.post('/api/middleware-test', {
+        data: {
+          threadId: runTestId,
+          runId: `${runTestId}-${middlewareMode}`,
+          messages: [
+            {
+              id: 'user-1',
+              role: 'user',
+              content: '[basic-text] run test',
+            },
+          ],
+          tools: [],
+          context: [],
+          forwardedProps: {
+            scenario: 'basic-text',
+            middlewareMode,
+            testId: runTestId,
+            aimockPort,
+          },
+        },
+      })
+      expect(response.ok()).toBe(true)
+
+      const events = (await response.text())
+        .split('\n')
+        .filter((line) => line.startsWith('data: '))
+        .map(
+          (line) =>
+            JSON.parse(line.slice(6)) as {
+              type: string
+              name?: string
+              value?: {
+                delta: string
+                hasContent: boolean
+                content?: string
+              }
+            },
+        )
+
+      return events
+        .filter(
+          (event) =>
+            event.type === 'CUSTOM' &&
+            event.name === 'content-guard:downstream' &&
+            event.value !== undefined,
+        )
+        .map((event) => event.value!)
+    }
+
+    const redacted = await runMode(`${testId}-redact`, 'content-guard-delta')
+    expect(redacted.length).toBeGreaterThanOrEqual(2)
+    expect(redacted.map((entry) => entry.delta).join('')).toBe(
+      '[REDACTED] from the assistant.',
+    )
+    for (const entry of redacted) {
+      expect(entry.delta).not.toContain('Hello')
+      expect(entry.hasContent).toBe(false)
+      expect(entry.content).toBeUndefined()
+    }
+
+    const expectedUnmatchedDeltas = redacted
+      .filter((entry) => !entry.delta.includes('[REDACTED]'))
+      .map((entry) => entry.delta)
+    expect(expectedUnmatchedDeltas.length).toBeGreaterThanOrEqual(1)
+
+    const blocked = await runMode(
+      `${testId}-block`,
+      'content-guard-delta-block',
+    )
+    expect(blocked.map((entry) => entry.delta)).toEqual(expectedUnmatchedDeltas)
+    for (const entry of blocked) {
+      expect(entry.delta).not.toContain('Hello')
+      expect(entry.hasContent).toBe(false)
+      expect(entry.content).toBeUndefined()
+    }
   })
 
   test('onBeforeToolCall skips tool execution', async ({
@@ -702,7 +837,7 @@ test.describe('Middleware Lifecycle', () => {
     ])
   })
 
-  test('otel middleware emits the self-describing billed quantity for a duration-billed activity', async ({
+  test('otel middleware preserves streamed transcription text and duration billing', async ({
     request,
     testId,
     aimockPort,
@@ -721,9 +856,12 @@ test.describe('Middleware Lifecycle', () => {
       },
     })
     expect(res.ok()).toBe(true)
-    const { ok, error, spans } = await res.json()
+    const { ok, error, spans, streamedText } = await res.json()
     expect(error ?? null).toBeNull()
     expect(ok).toBe(true)
+    expect(streamedText).toBe(
+      'I would like to buy a Fender Stratocaster please',
+    )
 
     const mediaSpans = spans.filter(
       (s: any) => s.attributes['gen_ai.operation.name'] === 'transcription',

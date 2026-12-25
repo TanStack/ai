@@ -54,7 +54,7 @@ for (const stream of [false, true]) {
     expect(requests).toHaveLength(1)
     expect(requests[0].url).toContain('/openai/v1/responses')
     expect(requests[0].body).toMatchObject({
-      model: 'gpt-6-1-sol',
+      model: 'gpt-6-1-terra',
       max_output_tokens: 91,
     })
     expect(requests[0].body).not.toHaveProperty('max_tokens')
@@ -84,5 +84,47 @@ test('neon -- Gemini reasoning usage reaches the SSE client', async ({
         reasoningTokens: 272,
       },
     ],
+  })
+})
+
+test('neon -- decide returns the Jev answer and resolved model', async ({
+  request,
+}) => {
+  const response = await request.post('/api/neon-wire?activity=decide')
+  expect(response.ok()).toBe(true)
+  const { result, requests } = await response.json()
+  expect(requests).toMatchObject([
+    {
+      url: 'https://neon.test/typesafe/v1/systemone',
+      body: {
+        model: 'typesafeai-jev-1-14-0',
+        questions: { refund: { type: 'noul' } },
+      },
+    },
+  ])
+  expect(result).toMatchObject({
+    refund: { type: 'boolean', value: true, probability: 0.98 },
+    meta: { model: 'jev-1.14.0', usage: { totalTokens: 24 } },
+  })
+})
+
+test('neon -- generateImage returns the Gemini image bytes', async ({
+  request,
+}) => {
+  const response = await request.post('/api/neon-wire?activity=image')
+  expect(response.ok()).toBe(true)
+  const { result, requests } = await response.json()
+  expect(requests).toMatchObject([
+    {
+      url: 'https://neon.test/v1/chat/completions',
+      body: {
+        model: 'gemini-nano-banana-2-1',
+        messages: [{ role: 'user', content: 'Draw a bird.' }],
+      },
+    },
+  ])
+  expect(result).toMatchObject({
+    model: 'gemini-nano-banana-2-1',
+    images: [{ contentType: 'image/png', b64Json: 'YQ==' }],
   })
 })

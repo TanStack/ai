@@ -30,6 +30,7 @@ import {
   HARNESS_PROTOCOL_VERSION,
   versionError,
   parseControlFrame,
+  BadRequestError,
   parseHarnessInput,
   requestIdOf,
   retriedMessage,
@@ -112,6 +113,25 @@ export interface HarnessHandlerOptions<U extends HarnessUser = HarnessUser> {
    * `HarnessStreamOptions`.
    */
   stream?: HarnessStreamOptions
+  /**
+   * The answer to a user who may not read a thread. Default `'forbidden'`:
+   * 403. `'not_found'`: the same answer as for a thread that does not
+   * exist, on reads and on refused actions. Use it when thread ids are not
+   * secret, for example ids made from a user id or a ticket number.
+   *
+   * With `'not_found'`, a read of a thread that the user may not read
+   * answers as a read of a missing thread (`GET run?threadId=` gives an
+   * empty hydration, the other reads 404). Another refused action is 404
+   * when the user may not read the thread, and stays 403 when the user may
+   * read it. The 403 of a bad media signature, of a media URL of another
+   * tenant, and of `not_exposed` stay 403.
+   *
+   * A write to a missing thread (`POST run`, `POST control`, `POST media`)
+   * still creates the thread for the user. So a write still tells a user
+   * whether a thread id is taken. To hide that too, limit which thread ids
+   * a user may create.
+   */
+  refusedThread?: 'forbidden' | 'not_found'
 }
 
 /** How long a signed media URL works, without `media.urlTtlMs`. */
@@ -273,10 +293,10 @@ const failed = (error: unknown) => {
   if (error instanceof MediaError) {
     return json({ error: error.message }, error.status)
   }
-  return json(
-    { error: error instanceof Error ? error.message : String(error) },
-    400,
-  )
+  if (error instanceof BadRequestError) {
+    return json({ error: error.message }, 400)
+  }
+  return json({ error: 'Internal server error' }, 500)
 }
 
 /**
@@ -654,9 +674,39 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
     )
   }
 
-  /** The view of a thread for a read route. See `observeToRead`. */
-  const viewFor = (user: U | undefined, threadId: string) =>
-    observeToRead(host, harness, { threadId, user })
+  const isRefusedMissing = options.refusedThread === 'not_found'
+
+  /**
+   * The view of a thread for a read route. See `observeToRead`. With
+   * `refusedThread: 'not_found'`, a thread that the user may not read has
+   * no view, as a missing thread.
+   */
+  const viewFor = async (user: U | undefined, threadId: string) => {
+    try {
+      return await observeToRead(host, harness, { threadId, user })
+    } catch (error) {
+      if (isRefusedMissing && error instanceof AccessDeniedError) {
+        return undefined
+      }
+      throw error
+    }
+  }
+
+  /**
+   * True when a refused action answers 404: with `refusedThread:
+   * 'not_found'`, when `user` may not read the thread, or it has no entry.
+   */
+  const isHiddenRefusal = async (error: unknown, user: U | undefined) => {
+    if (!isRefusedMissing || !(error instanceof AccessDeniedError)) {
+      return false
+    }
+    return host.sessions
+      .get({ threadId: error.threadId, ...(user ? { user } : {}) })
+      .then(
+        (entry) => entry === undefined,
+        (readError: unknown) => readError instanceof AccessDeniedError,
+      )
+  }
 
   /**
    * Open a thread for `describe`, which needs its plugins. With access, a
@@ -723,8 +773,16 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
    * A request body as JSON, read up to `media.maxBodyBytes`. A bigger body is
    * a `MediaError` with 413.
    */
-  const readJson = async (request: Request): Promise<unknown> =>
-    JSON.parse(await readBodyText(request, harness.media))
+  const readJson = async (request: Request): Promise<unknown> => {
+    const text = await readBodyText(request, harness.media)
+    try {
+      return JSON.parse(text)
+    } catch (error) {
+      throw new BadRequestError(
+        error instanceof Error ? error.message : 'Invalid JSON',
+      )
+    }
+  }
   /** What a signed media URL holds: which file of which tenant, until when. */
   interface SignedMedia {
     tenantId: string
@@ -772,8 +830,21 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
     if ((user?.tenantId ?? '') !== payload.tenantId) return forbidden()
     const view = await viewFor(user, payload.threadId)
     if (!view) return json({ error: 'not found' }, 404)
-    return mediaResponse(request, view, payload.id)
+    try {
+      return await mediaResponse(request, view, payload.id)
+    } catch (error) {
+      if (await isHiddenRefusal(error, user)) {
+        return json({ error: 'not found' }, 404)
+      }
+      throw error
+    }
   }
+
+  const threadIdRequired = () =>
+    json(
+      { error: 'threadId is required to join a run of another instance' },
+      400,
+    )
 
   /**
    * Stream the chat turn `runId` from its start: the `joinRun` of a
@@ -804,7 +875,11 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
       // The view checks the read. The turn keeps its session busy, so the
       // session does not close on idle while the turn streams.
       const view = await viewFor(user, threadId)
-      if (!view) return json({ error: 'unknown run' }, 404)
+      // A turn that the user may not read answers as a turn that this
+      // instance does not run.
+      if (!view) {
+        return named ? json({ error: 'unknown run' }, 404) : threadIdRequired()
+      }
       const startedCursor = running
         .snapshot()
         .activeOperations.find((item) => item.id === runId)?.startedCursor
@@ -818,12 +893,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
     // Another instance runs the turn: the log of the thread has its run
     // and its events. Not a child run or an agent run: only a chat turn of
     // the thread.
-    if (!named) {
-      return json(
-        { error: 'threadId is required to join a run of another instance' },
-        400,
-      )
-    }
+    if (!named) return threadIdRequired()
     const threadId = named
     const view = await viewFor(user, threadId)
     if (!view) return json({ error: 'unknown run' }, 404)
@@ -970,18 +1040,13 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
           }
           if (!receipt.operationId) return json({ error: 'rejected' }, 409)
           const { operationId } = receipt
-          // Without a cursor, from the start of the resumed run, not from
-          // the start of the log.
-          const from =
-            lastEventId ??
-            session
-              .snapshot()
-              .activeOperations.find((item) => item.id === operationId)
-              ?.startedCursor
           return cursorResponse(
             (signal) =>
               followOperation(
-                session.events({ ...(from ? { from } : {}), signal }),
+                session.operationEvents(operationId, {
+                  ...(lastEventId ? { from: lastEventId } : {}),
+                  signal,
+                }),
                 operationId,
               ),
             stream,
@@ -1364,13 +1429,18 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
       request.method === 'GET' &&
       url.pathname.split('/').at(-1) === 'media' &&
       url.searchParams.has('sig')
+    let user: U | undefined
     try {
       // A bad signature is 403 before `getUser` runs.
       if (isSignedMedia) return await serveSigned(request, url)
       const caller = await usersOf(request)
       if (!caller) return json({ error: 'unauthorized' }, 401)
-      return await handle(request, caller.user, requestId)
+      user = caller.user
+      return await handle(request, user, requestId)
     } catch (error) {
+      if (await isHiddenRefusal(error, user)) {
+        return json({ error: 'not found' }, 404)
+      }
       return failed(error)
     }
   }
@@ -1727,13 +1797,13 @@ export function handleHarnessSocket<U extends HarnessUser = HarnessUser>(
             // The close waits for this frame: it goes out first.
             .catch((error: unknown) => {
               // The view ends its read on a revoke too.
+              const denied = error instanceof AccessDeniedError
               if (endReason === 'closed')
-                endReason =
-                  error instanceof AccessDeniedError ? 'revoked' : 'error'
+                endReason = denied ? 'revoked' : 'error'
               return send({
                 type: 'harness.error',
-                message: errorMessage(scrubbedBy(holding, error)),
-                code: 'internal',
+                message: denied ? 'forbidden' : 'Internal server error',
+                code: denied ? 'forbidden' : 'internal',
                 requestId,
               })
             })
@@ -1773,11 +1843,15 @@ export function handleHarnessSocket<U extends HarnessUser = HarnessUser>(
           ...receipt,
         })
       } catch (error) {
-        const code =
-          error instanceof AccessDeniedError ? 'forbidden' : 'internal'
-        // The held session scrubs its secrets. Before the first input,
-        // no session is open, so there is none to scrub.
-        fail(code, errorMessage(scrubbedBy(holding, error)), requestId)
+        if (error instanceof AccessDeniedError) {
+          fail('forbidden', 'forbidden', requestId)
+          return
+        }
+        if (error instanceof BadRequestError) {
+          fail('invalid_frame', error.message, requestId)
+          return
+        }
+        fail('internal', 'Internal server error', requestId)
       }
     })
   })

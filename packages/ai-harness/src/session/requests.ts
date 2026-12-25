@@ -12,6 +12,8 @@ import {
   inputKey,
   isSameSender,
   SHUTDOWN_REASON,
+  liveOnlyNote,
+  loggedExtras,
 } from './helpers'
 import { SessionState } from './state'
 import type { InferSchemaType, ModelMessage, SchemaInput } from '@tanstack/ai'
@@ -184,6 +186,31 @@ export abstract class SessionRequests<
   }
 
   /**
+   * Why a prompt, a steer, or a follow-up is refused before it is stored.
+   * `undefined`: it can run. The order matches the checks that used to run
+   * after the input was stored.
+   */
+  private refusalOfTurn(
+    accepted: HarnessInput & { op: 'prompt' | 'steer' | 'followUp' },
+    runId: string | undefined,
+  ): string | undefined {
+    if (runId !== undefined && this.isRunTaken(runId)) return 'conflict'
+    if (accepted.op === 'prompt' && accepted.as === 'operator') {
+      return this.humanHandoff() ? undefined : 'no_human_wait'
+    }
+    const busy =
+      accepted.op === 'prompt'
+        ? accepted.busy
+        : accepted.op === 'steer'
+          ? 'steer'
+          : 'queue'
+    if (this.activeTurn && busy === 'reject') return 'busy'
+    const running = busy === 'steer' ? this.activeTurn : undefined
+    if (!running && this.waitsForInterrupts()) return 'pending_interrupts'
+    return undefined
+  }
+
+  /**
    * Start the turn of `input` (a prompt, a steer, or a follow-up), with its
    * operation. `wake`: the harness wakes the session with the message (a
    * background job ended), so its user message is marked, not shown as
@@ -232,6 +259,12 @@ export abstract class SessionRequests<
         ...(traceparent !== undefined && parseTraceparent(traceparent)
           ? { traceparent }
           : {}),
+        rejectIf: (accepted) =>
+          accepted.op === 'prompt' ||
+          accepted.op === 'steer' ||
+          accepted.op === 'followUp'
+            ? this.refusalOfTurn(accepted, runId)
+            : undefined,
       }).then(
         async ({ admission, input: accepted }) => {
           if (admission !== 'new') {
@@ -246,25 +279,11 @@ export abstract class SessionRequests<
               : accepted.op === 'steer'
                 ? 'steer'
                 : 'queue'
-          // A client run id must be new in the log of this thread.
-          if (runId !== undefined && this.isRunTaken(runId)) {
-            this.reject(inputId, 'conflict')
-            this.refuse(operation, {
-              inputId,
-              status: 'rejected',
-              reason: 'conflict',
-            })
-            return
-          }
           const isWaiting =
             this.activeTurn !== undefined || this.queue.length > 0
           if (accepted.op === 'prompt' && accepted.as === 'operator') {
             // An operator reply runs no model. It needs an open handoff to
-            // a person.
-            if (!this.humanHandoff()) {
-              this.refuse(operation, this.reject(inputId, 'no_human_wait'))
-              return
-            }
+            // a person. `refusalOfTurn` already refused a missing handoff.
             this.answerTurn(operation, {
               inputId,
               status: isWaiting ? 'queued' : 'accepted',
@@ -279,26 +298,8 @@ export abstract class SessionRequests<
             })
             return
           }
-          if (this.activeTurn && busy === 'reject') {
-            this.reject(inputId, 'busy')
-            this.refuse(operation, {
-              inputId,
-              status: 'rejected',
-              reason: 'busy',
-            })
-            return
-          }
           // A steer joins the running turn, so the receipt names that turn.
           const running = busy === 'steer' ? this.activeTurn : undefined
-          if (!running && this.waitsForInterrupts()) {
-            this.reject(inputId, 'pending_interrupts')
-            this.refuse(operation, {
-              inputId,
-              status: 'rejected',
-              reason: 'pending_interrupts',
-            })
-            return
-          }
           // Without canJoin, a steer of another sender never joins (see
           // claimJoins): it waits, and runs as its own operation.
           const joins =
@@ -395,7 +396,12 @@ export abstract class SessionRequests<
     const operation = this.createTurnOperation()
     this.bindTurn(inputId, operation)
     void this.admitting(() =>
-      this.accept(inputId, input, user).then(
+      this.accept(inputId, input, user, {
+        rejectIf: (accepted) =>
+          accepted.op === 'tool' && this.waitsForInterrupts()
+            ? 'pending_interrupts'
+            : undefined,
+      }).then(
         ({ admission, input: accepted }) => {
           if (admission !== 'new') {
             this.answerDuplicate(operation, inputId, admission)
@@ -403,16 +409,6 @@ export abstract class SessionRequests<
           }
           // `acceptInput` can change the input.
           const { name, args, meta } = accepted
-          // As a prompt: the open interrupts are answered first.
-          if (this.waitsForInterrupts()) {
-            this.reject(inputId, 'pending_interrupts')
-            this.refuse(operation, {
-              inputId,
-              status: 'rejected',
-              reason: 'pending_interrupts',
-            })
-            return
-          }
           const isWaiting =
             this.activeTurn !== undefined || this.queue.length > 0
           this.answerTurn(operation, {
@@ -555,13 +551,17 @@ export abstract class SessionRequests<
         inputId,
         { op: 'reset', ...(sent !== undefined ? { note: sent } : {}) },
         user,
+        {
+          rejectIf: (accepted) =>
+            accepted.op === 'reset' && this.waitsForInterrupts()
+              ? 'pending_interrupts'
+              : undefined,
+        },
       )
       if (admission !== 'new') return this.duplicateReceipt(inputId, admission)
       // `acceptInput` can change the input.
       const text = input.note?.trim() ? input.note : undefined
       const isRunning = this.activeTurn !== undefined
-      if (this.waitsForInterrupts())
-        return this.reject(inputId, 'pending_interrupts')
       const operation = this.queueReset(inputId, text, user, 'front')
       return this.keep({
         inputId,
@@ -605,6 +605,71 @@ export abstract class SessionRequests<
   }
 
   /**
+   * Why a resolve is refused before it is stored. `undefined`: it can run.
+   * On the background-wait path that can run, the wait ids are claimed in
+   * `claimed` before the append, so a second resolve sees them.
+   */
+  private refusalOfResume(
+    resume: Extract<HarnessInput, { op: 'resolve' }>['resume'],
+    runId: string | undefined,
+    claimed: { ids: Array<string>; runId: string | undefined },
+  ): string | undefined {
+    const isTaken =
+      runId !== undefined &&
+      (this.operations.has(runId) ||
+        this.retiredIds.has(runId) ||
+        this.isRunTaken(runId))
+    if (isTaken) return 'conflict'
+    const logged = resume.map((item) => this.loggedWait(item.interruptId))
+    const open = logged.flatMap((state) =>
+      state !== undefined &&
+      state.outcome === undefined &&
+      state.live === undefined
+        ? [state]
+        : [],
+    )
+    const interrupts = this.logWriter?.state.thread.interrupts
+    // A `step.ask` question and the `human` wait of a handoff have no
+    // interrupt: `answer` checks their schema, keeps a secret out of the
+    // log, and ends the handoff.
+    if (
+      open.some(
+        ({ wait }) => interrupts?.get(wait.waitId)?.status !== 'pending',
+      )
+    ) {
+      return 'use_answer'
+    }
+    if (open.length > 0) {
+      // The access check saw the run of the first item: every item must
+      // be a wait of that run.
+      const backgroundRunId = open[0]?.wait.runId
+      const isOneRun =
+        open.length === resume.length &&
+        open.every(({ wait }) => wait.runId === backgroundRunId)
+      if (!isOneRun) return 'mixed_runs'
+      // Another answer ends one of these waits now.
+      if (open.some(({ wait }) => this.answering.has(wait.waitId))) {
+        return 'unknown_question'
+      }
+      const ids = open.map(({ wait }) => wait.waitId)
+      for (const id of ids) this.answering.add(id)
+      claimed.ids = ids
+      claimed.runId = backgroundRunId
+      return undefined
+    }
+    if (!this.interrupted) return 'no_pending_interrupts'
+    const answers = this.interrupted
+    const isEnding = this.activeTurn?.id === answers.runId
+    if (
+      (this.activeTurn && !isEnding) ||
+      this.queue.some((turn) => turn.answers?.runId === answers.runId)
+    ) {
+      return 'busy'
+    }
+    return undefined
+  }
+
+  /**
    * @internal `resolve`, with the AG-UI `runId` of a `POST run` request: the
    * turn runs as it. The HTTP handler and an offered resolve call it.
    */
@@ -628,141 +693,117 @@ export abstract class SessionRequests<
       const inputId = options.inputId ?? createInputId()
       const user = this.actor(options.user)
       const runId = options.runId
-      const { admission, input } = await this.accept(
-        inputId,
-        { op: 'resolve', resume: options.resume },
-        user,
-        runId !== undefined ? { runId } : {},
-      )
-      // `acceptInput` can change the input.
-      const { resume } = input
-      if (admission !== 'new') {
-        const receipt = this.duplicateReceipt(inputId, admission)
-        // The owner runs an offered resume as `runId`.
-        return admission === 'offered' &&
-          runId !== undefined &&
-          receipt.status !== 'rejected'
-          ? { ...receipt, operationId: runId }
-          : receipt
+      const claimed: { ids: Array<string>; runId: string | undefined } = {
+        ids: [],
+        runId: undefined,
       }
-      // A run id must not take the id of another operation or stored run.
-      const isTaken =
-        runId !== undefined &&
-        (this.operations.has(runId) ||
-          this.retiredIds.has(runId) ||
-          this.isRunTaken(runId))
-      if (isTaken) {
-        this.reject(inputId, 'conflict')
-        return { inputId, status: 'rejected', reason: 'conflict' }
+      const release = () => {
+        for (const id of claimed.ids) this.answering.delete(id)
+        claimed.ids.length = 0
       }
-      // The waits of a background agent run: the log ends them, and the
-      // run goes on (see `resumeWaitingRuns`).
-      const logged = resume.map((item) => this.loggedWait(item.interruptId))
-      const open = logged.flatMap((state) =>
-        state !== undefined &&
-        state.outcome === undefined &&
-        state.live === undefined
-          ? [state]
-          : [],
-      )
-      const interrupts = this.logWriter?.state.thread.interrupts
-      // A `step.ask` question and the `human` wait of a handoff have no
-      // interrupt: `answer` checks their schema, keeps a secret out of the
-      // log, and ends the handoff.
-      if (
-        open.some(
-          ({ wait }) => interrupts?.get(wait.waitId)?.status !== 'pending',
+      try {
+        const { admission, input } = await this.accept(
+          inputId,
+          { op: 'resolve', resume: options.resume },
+          user,
+          {
+            ...(runId !== undefined ? { runId } : {}),
+            rejectIf: (accepted) =>
+              accepted.op === 'resolve'
+                ? this.refusalOfResume(accepted.resume, runId, claimed)
+                : undefined,
+          },
         )
-      ) {
-        this.reject(inputId, 'use_answer')
-        return { inputId, status: 'rejected', reason: 'use_answer' }
-      }
-      if (open.length > 0) {
-        // The access check saw the run of the first item: every item must
-        // be a wait of that run.
-        const runId = open[0]?.wait.runId
-        const isOneRun =
-          open.length === resume.length &&
-          open.every(({ wait }) => wait.runId === runId)
-        if (!isOneRun) {
-          this.reject(inputId, 'mixed_runs')
-          return { inputId, status: 'rejected', reason: 'mixed_runs' }
+        // `acceptInput` can change the input.
+        const { resume } = input
+        if (admission !== 'new') {
+          release()
+          const receipt = this.duplicateReceipt(inputId, admission)
+          // The owner runs an offered resume as `runId`.
+          return admission === 'offered' &&
+            runId !== undefined &&
+            receipt.status !== 'rejected'
+            ? { ...receipt, operationId: runId }
+            : receipt
         }
-        // Another answer ends one of these waits now.
-        if (open.some(({ wait }) => this.answering.has(wait.waitId))) {
-          this.reject(inputId, 'unknown_question')
-          return { inputId, status: 'rejected', reason: 'unknown_question' }
+        if (claimed.ids.length > 0) {
+          // The receipt names the run of the wait, not the client's run id.
+          const backgroundRunId = claimed.runId
+          try {
+            // The input ends here, in the append that ends the waits.
+            await this.settleWith(
+              [{ inputId, outcome: 'completed' }],
+              resume.flatMap((item) =>
+                item.status === 'resolved'
+                  ? this.waitEndRecords(
+                      item.interruptId,
+                      'answered',
+                      item.payload,
+                    )
+                  : this.waitEndRecords(item.interruptId, 'cancelled'),
+              ),
+            )
+          } finally {
+            release()
+          }
+          for (const item of resume) await this.afterWaitEnd(item.interruptId)
+          return this.keep({
+            inputId,
+            status: 'accepted',
+            ...(backgroundRunId !== undefined
+              ? { operationId: backgroundRunId }
+              : {}),
+          })
         }
-        const ids = open.map(({ wait }) => wait.waitId)
-        for (const id of ids) this.answering.add(id)
-        try {
-          // The input ends here, in the append that ends the waits.
-          await this.settleWith(
-            [{ inputId, outcome: 'completed' }],
-            resume.flatMap((item) =>
-              item.status === 'resolved'
-                ? this.waitEndRecords(
-                    item.interruptId,
-                    'answered',
-                    item.payload,
-                  )
-                : this.waitEndRecords(item.interruptId, 'cancelled'),
-            ),
+        const answers = this.interrupted
+        if (!answers) {
+          return this.reject(inputId, 'no_pending_interrupts')
+        }
+        // A client answers on RUN_FINISHED, while the interrupted turn still
+        // ends. The resolve runs right after it.
+        const isEnding = this.activeTurn?.id === answers.runId
+        if (
+          (this.activeTurn && !isEnding) ||
+          this.queue.some((turn) => turn.answers?.runId === answers.runId)
+        ) {
+          return this.reject(inputId, 'busy')
+        }
+        // A cancelled sign-in fails its tool when the turn runs it again.
+        for (const entry of resume) {
+          const connector = signInConnector(
+            answers.interrupts.find((item) => item.id === entry.interruptId),
           )
-        } finally {
-          for (const id of ids) this.answering.delete(id)
+          if (connector && entry.status === 'cancelled')
+            this.declinedSignIns.add(connector)
         }
-        for (const item of resume) await this.afterWaitEnd(item.interruptId)
+        const operation = this.createTurnOperation(runId)
+        this.bindTurn(inputId, operation)
+        // The turn goes on as its sender, with the context its input sent:
+        // an owner who answers the turn of a member does not lend the member
+        // the owner's keys. A copy from an older version has no sender.
+        const turn: QueuedTurn = {
+          operation,
+          resume,
+          inputId,
+          answers,
+          user: answers.user ?? user,
+          ...(user ? { sender: user } : {}),
+          context: answers.context,
+          ...(answers.overrides ? loggedExtras(answers.overrides) : {}),
+        }
+        const note = liveOnlyNote(inputId, answers.overrides)
+        if (note) this.warnSession('harness:overrides', note)
+        if (isEnding) this.queue.unshift(turn)
+        else this.enqueueTurn(turn)
         return this.keep({
           inputId,
           status: 'accepted',
-          ...(runId !== undefined ? { operationId: runId } : {}),
+          operationId: operation.id,
         })
+      } catch (error) {
+        release()
+        throw error
       }
-      const answers = this.interrupted
-      if (!answers) {
-        this.reject(inputId, 'no_pending_interrupts')
-        return { inputId, status: 'rejected', reason: 'no_pending_interrupts' }
-      }
-      // A client answers on RUN_FINISHED, while the interrupted turn still
-      // ends. The resolve runs right after it.
-      const isEnding = this.activeTurn?.id === answers.runId
-      if (
-        (this.activeTurn && !isEnding) ||
-        this.queue.some((turn) => turn.answers?.runId === answers.runId)
-      ) {
-        this.reject(inputId, 'busy')
-        return { inputId, status: 'rejected', reason: 'busy' }
-      }
-      // A cancelled sign-in fails its tool when the turn runs it again.
-      for (const entry of resume) {
-        const connector = signInConnector(
-          answers.interrupts.find((item) => item.id === entry.interruptId),
-        )
-        if (connector && entry.status === 'cancelled')
-          this.declinedSignIns.add(connector)
-      }
-      const operation = this.createTurnOperation(runId)
-      this.bindTurn(inputId, operation)
-      // The turn goes on as its sender, with the context its input sent:
-      // an owner who answers the turn of a member does not lend the member
-      // the owner's keys. A copy from an older version has no sender.
-      const turn: QueuedTurn = {
-        operation,
-        resume,
-        inputId,
-        answers,
-        user: answers.user ?? user,
-        ...(user ? { sender: user } : {}),
-        context: answers.context,
-      }
-      if (isEnding) this.queue.unshift(turn)
-      else this.enqueueTurn(turn)
-      return this.keep({
-        inputId,
-        status: 'accepted',
-        operationId: operation.id,
-      })
     })
   }
 
@@ -861,6 +902,7 @@ export abstract class SessionRequests<
       await this.refreshTurnInterrupts(target)
       target.fail('cancelled', new Error('Cancelled before it started.'))
       this.publishFinished(target)
+      this.drain()
     } else {
       // A question of this turn gets no answer now.
       for (const [questionId, question] of [...this.questions]) {
@@ -1068,21 +1110,28 @@ export abstract class SessionRequests<
   // in its transcript. chat() repairs them at the next turn.
   protected async expireInterrupted(): Promise<void> {
     const stopped = this.interrupted
-    if (!stopped || this.activeTurn || this.queue.length > 0) return
+    // A prompt queued behind the turn that stopped waits for the answer, so
+    // only a running turn or a queued resume holds the expiry back.
+    if (!stopped || this.activeTurn || this.resumeQueued()) return
     const now = Date.now()
     const isDue = (at: number | undefined) => at !== undefined && at <= now
     const { interrupts } = stopped
     if (!interrupts.some((item) => isDue(this.interruptExpiry(item)))) return
     if (!(await this.writer.own()) || this.interrupted !== stopped) return
+    // A resolve during own() queued or started the answer. Leave that batch.
+    if (this.activeTurn || this.resumeQueued()) return
     const resume = interrupts.map((interrupt) => ({
       interruptId: interrupt.id,
       status: 'cancelled' as const,
     }))
     if (interrupts.some((interrupt) => isDue(timeOf(interrupt.expiresAt)))) {
       await this.consumeResume(resume)
+      if (this.activeTurn || this.resumeQueued()) return
       this.interrupted = undefined
       await this.saveInterrupted(undefined)
-      this.checkIdle()
+      // The prompts that waited behind the interrupts run now. With none,
+      // drain() tells the idle listeners.
+      this.drain()
       return
     }
     const user = stopped.user
@@ -1138,8 +1187,12 @@ export abstract class SessionRequests<
       transcript: () => this.transcript(),
       keptRecords: async (type) => this.keptRecords(type),
       // `messages` comes from `transcript()`, not from the model context.
-      replaceTranscript: (messages) =>
-        this.writer.commit({ messages, asTranscript: true }),
+      replaceTranscript: (messages, options) =>
+        this.writer.commit({
+          messages,
+          asTranscript: true,
+          compaction: options?.compaction,
+        }),
       indexEntry: () => this.index.get(this.indexKey),
       updateIndexEntry: (update) => {
         // Only these fields: a plugin cannot change the owner, the parent,
@@ -1181,11 +1234,25 @@ export abstract class SessionRequests<
         this.setPluginSetting({ ...change, user: owner() }),
       threadSettings: () => this.threadSettings(),
       putMedia: (upload) => this.putMedia(upload),
+      addSecrets: (values) => this.addSecrets(values),
+      removeSecrets: (values) => this.removeSecrets(values),
     }
   }
 
   /** Operations that follow an input another host runs, or that ran before. */
   private readonly followers = new Set<OperationImpl<ChatTurnResult>>()
+
+  /**
+   * @internal The operation `id` runs no work on this host: it follows the
+   * work of another host, or of an earlier operation. The status rule of the
+   * host leaves it out.
+   */
+  isFollowing(id: string): boolean {
+    return (
+      this.remoteRuns.has(id) ||
+      [...this.followers].some((operation) => operation.id === id)
+    )
+  }
 
   /**
    * @internal Close the session for every handle: stop every running

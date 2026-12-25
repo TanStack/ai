@@ -15,6 +15,7 @@ import {
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
+import { base64ToUint8Array } from '@tanstack/ai-utils'
 import { convertToolsToProviderFormat } from '../tools/tool-converter'
 import { getAnthropicProviderToolKind } from '../tools/anthropic-provider-tool'
 import {
@@ -30,7 +31,10 @@ import {
   readCodeExecutionSkills,
 } from '../tools/code-execution-tool'
 import { validateTextProviderOptions } from '../text/text-provider-options'
-import { anthropicThinking } from '../text/reasoning'
+import {
+  ANTHROPIC_THINKING_BINDING_BETA,
+  anthropicThinking,
+} from '../text/reasoning'
 import {
   ANTHROPIC_DEFERRED_TOOL_PLACEHOLDER_NAME,
   applyAnthropicPromptCache,
@@ -47,6 +51,7 @@ import {
   ANTHROPIC_MODEL_INPUT_MODALITIES,
   ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS,
   ANTHROPIC_MODEL_REASONING,
+  ANTHROPIC_MODELS_REJECTING_SAMPLING,
   ANTHROPIC_NO_FORCED_TOOL_MODELS,
   getAnthropicDefaultMaxTokens,
 } from '../model-meta'
@@ -80,6 +85,7 @@ import type {
   BetaFileImageSource,
   BetaImageBlockParam,
   BetaMessageParam,
+  BetaPlainTextSource,
   BetaRequestDocumentBlock,
   BetaTextBlockParam,
   BetaTool,
@@ -373,15 +379,22 @@ const SUBSCHEMA_KEYWORDS = new Set([
 /**
  * Moves the JSON Schema keywords that Anthropic rejects into `description`,
  * like the SDK's `transformJSONSchema`. The SDK helper is not used because it
- * also moves `enum`, `const` and `default`, which Anthropic supports. The
- * response is still validated against the original schema.
+ * also moves `enum`, `const` and `default`, which Anthropic supports. Like the
+ * SDK, it sends `oneOf` as `anyOf` and closes every object with
+ * `additionalProperties: false`, which Anthropic requires, including objects
+ * that `makeStructuredOutputCompatible` does not reach, such as union
+ * branches. Core validates the response against the original schema only
+ * when that schema is a Standard Schema: a raw JSON Schema `oneOf` is sent
+ * and accepted as `anyOf`.
  */
 function toAnthropicOutputSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(toAnthropicOutputSchema)
   if (!schema || typeof schema !== 'object') return schema
   const result: Record<string, unknown> = {}
   const moved: Array<string> = []
-  for (const [key, value] of Object.entries(schema)) {
+  const sendsOneOfAsAnyOf = 'oneOf' in schema && !('anyOf' in schema)
+  for (const [schemaKey, value] of Object.entries(schema)) {
+    const key = sendsOneOfAsAnyOf && schemaKey === 'oneOf' ? 'anyOf' : schemaKey
     if (
       UNSUPPORTED_SCHEMA_KEYWORDS.has(key) ||
       (key === 'minItems' && typeof value === 'number' && value > 1) ||
@@ -405,6 +418,13 @@ function toAnthropicOutputSchema(schema: unknown): unknown {
         : value
     }
   }
+  const isObject =
+    result.type === 'object' ||
+    (Array.isArray(result.type) && result.type.includes('object')) ||
+    (!!result.properties && typeof result.properties === 'object')
+  if (isObject && !('additionalProperties' in result)) {
+    result.additionalProperties = false
+  }
   if (moved.length > 0) {
     const description =
       typeof result.description === 'string' ? `${result.description}\n\n` : ''
@@ -423,6 +443,8 @@ const COMPUTER_USE_BETAS = {
 /**
  * Computes the `betas` array for a Messages request. Unions:
  * - `interleaved-thinking-2025-05-14` when interleaved thinking is enabled,
+ * - `thinking-binding-controls-2026-08-01` when thinking is on, so a
+ *   rewritten prefix drops signed thinking blocks instead of failing,
  * - `code-execution-2025-08-25` when a `code_execution` tool is present,
  * - `skills-2025-10-02` when that tool carries skills,
  * - the `computer-use-*` beta of a single `computer` tool version (the
@@ -438,7 +460,7 @@ export function computeAnthropicBetas(
   modelOptions:
     | {
         thinking?: {
-          type?: 'enabled' | 'disabled' | 'adaptive'
+          type?: 'enabled' | 'disabled' | 'adaptive' | 'between_tools'
           budget_tokens?: number
         }
         context_management?: unknown | null
@@ -461,6 +483,12 @@ export function computeAnthropicBetas(
     typeof modelOptions.thinking.budget_tokens === 'number' &&
     modelOptions.thinking.budget_tokens > 0
   if (useInterleavedThinking) betas.add('interleaved-thinking-2025-05-14')
+  if (
+    modelOptions?.thinking?.type === 'enabled' ||
+    modelOptions?.thinking?.type === 'adaptive'
+  ) {
+    betas.add(ANTHROPIC_THINKING_BINDING_BETA)
+  }
 
   // Context editing requires the beta header; the body field alone is not
   // enough (issue #1074). `null` is a typed "unset" — do not enable the beta.
@@ -539,7 +567,9 @@ const DEFERRED_TOOL_PLACEHOLDER: BetaTool = {
 /**
  * Configuration for Anthropic text adapter
  */
-export interface AnthropicTextConfig extends AnthropicClientConfig {
+export interface AnthropicTextConfig<
+  TModel extends string = string,
+> extends AnthropicClientConfig {
   /**
    * The mid-conversation channels (the
    * `mid-conversation-tool-changes-2026-07-01` beta and mid-conversation
@@ -555,16 +585,24 @@ export interface AnthropicTextConfig extends AnthropicClientConfig {
   allowEmptySignature?: boolean
   /** Identify a gateway separately from the direct Anthropic API. */
   provider?: string
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
 }
 
-export type AnthropicTextAdapterConfig =
-  | AnthropicTextConfig
+export type AnthropicTextAdapterConfig<TModel extends string = string> =
+  | AnthropicTextConfig<TModel>
   | {
       client: AnthropicMessagesClient
       /** See {@link AnthropicTextConfig.midConversationChannels}. */
       midConversationChannels?: boolean
       allowEmptySignature?: boolean
       provider?: string
+      /** See {@link AnthropicTextConfig.defaultModelOptions}. */
+      defaultModelOptions?: ResolveProviderOptions<TModel>
     }
 
 /** The headers that Claude Code sends with an OAuth token. */
@@ -688,8 +726,20 @@ export class AnthropicTextAdapter<
   private readonly sdkClient: AnthropicClient | undefined
   private readonly baseFetch: typeof fetch | undefined
 
-  constructor(config: AnthropicTextAdapterConfig, model: TModel) {
-    super({}, model)
+  constructor(
+    { defaultModelOptions, ...config }: AnthropicTextAdapterConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     this.provider = config.provider ?? this.name
     this.allowEmptySignature = config.allowEmptySignature ?? false
     // On by default only on Anthropic's own API: a proxy, a gateway, Vertex,
@@ -761,30 +811,36 @@ export class AnthropicTextAdapter<
 
   /**
    * With a token, drop `x-api-key`. With OAuth, also send the identity
-   * headers, and merge the configured `anthropic-beta` with the request betas.
+   * headers. A configured `anthropic-beta` replaces the SDK's `betas`
+   * header, so merge it with the request betas.
    */
   private requestHeaders(
     headers: HeadersInit | undefined,
     betas: Array<AnthropicBeta> | undefined,
   ) {
-    if (!this.tokenAuthentication) return headers
+    if (
+      !this.tokenAuthentication &&
+      !new Headers(headers).has('anthropic-beta')
+    )
+      return headers
     const requestHeaders = new Headers(
       this.oauth ? this.oauthHeaders : undefined,
     )
     new Headers(headers).forEach((value, name) =>
       requestHeaders.set(name, value),
     )
-    if (this.oauth) {
-      const configured = (requestHeaders.get('anthropic-beta') ?? '')
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean)
+    const configured = (requestHeaders.get('anthropic-beta') ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+    if (this.oauth || configured.length > 0) {
       requestHeaders.set(
         'anthropic-beta',
         [...new Set([...(betas ?? []), ...configured])].join(','),
       )
     }
-    return { ...Object.fromEntries(requestHeaders), 'x-api-key': null }
+    const merged = Object.fromEntries(requestHeaders)
+    return this.tokenAuthentication ? { ...merged, 'x-api-key': null } : merged
   }
 
   async *chatStream(
@@ -975,6 +1031,14 @@ export class AnthropicTextAdapter<
           'anthropic.structuredOutput: the response was cut off because the maximum token limit was reached (stop_reason=max_tokens); raise modelOptions.max_tokens',
         )
       }
+      if (response.stop_reason === 'model_context_window_exceeded') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the response was cut off because the model reached the end of its context window (stop_reason=model_context_window_exceeded)',
+          ),
+          { code: CONTEXT_OVERFLOW_CODE },
+        )
+      }
 
       // Extract the tool use content from the response
       let parsed: unknown = null
@@ -1015,7 +1079,7 @@ export class AnthropicTextAdapter<
         model: response.model,
       }
     } catch (error: unknown) {
-      const err = error as Error
+      const err = error as Error & { code?: string }
       logger.errors('anthropic.structuredOutput fatal', {
         error,
         source: 'anthropic.structuredOutput',
@@ -1024,6 +1088,7 @@ export class AnthropicTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        err.code && { code: err.code },
         usage && { usage },
       )
     }
@@ -1215,6 +1280,10 @@ export class AnthropicTextAdapter<
 
     const validProviderOptions: Partial<InternalTextProviderOptions> = {}
     if (modelOptions) {
+      const samplingKeys = ['top_k', 'temperature', 'top_p'] as const
+      const modelAllowsSampling = !ANTHROPIC_MODELS_REJECTING_SAMPLING.has(
+        this.model,
+      )
       const validKeys: Array<keyof AnthropicTextProviderOptions> = [
         'cache_control',
         'container',
@@ -1224,16 +1293,19 @@ export class AnthropicTextAdapter<
         'service_tier',
         'stop_sequences',
         'tool_choice',
-        'top_k',
-        'temperature',
-        'top_p',
+        ...(modelAllowsSampling ? samplingKeys : []),
       ]
       // `max_tokens` is a legitimate public modelOptions field, but it is read
       // via a dedicated path (defaultMaxTokens below) rather than copied into
       // validProviderOptions. Exempt it from the dropped-key warning here so a
       // correct `modelOptions: { max_tokens }` call doesn't log a spurious
       // "dropped unknown key" error, while keeping it out of the copy loop.
-      const droppedKeyExemptSet = new Set<string>([...validKeys, 'max_tokens'])
+      const droppedKeyExemptSet = new Set<string>([
+        ...validKeys,
+        'max_tokens',
+        // Dropped on purpose on these models, not unknown: no error log.
+        ...(modelAllowsSampling ? [] : samplingKeys),
+      ])
       const droppedKeys = Object.keys(modelOptions).filter(
         (key) => !droppedKeyExemptSet.has(key),
       )
@@ -1447,7 +1519,10 @@ export class AnthropicTextAdapter<
       const content: Array<BetaContentBlockParam> = [
         ...(channels.systemPrompts
           ? change.systemPrompts.map(
-              (p): TextBlockParam => ({ type: 'text', text: p.content }),
+              (p): TextBlockParam => ({
+                type: 'text',
+                text: p.content,
+              }),
             )
           : []),
         ...(toolMode
@@ -1542,6 +1617,7 @@ export class AnthropicTextAdapter<
         const title = metadata?.title ?? metadata?.filename
         let docSource:
           | BetaBase64PDFSource
+          | BetaPlainTextSource
           | BetaURLPDFSource
           | BetaFileDocumentSource
         if (isFileSource(part.source)) {
@@ -1550,10 +1626,24 @@ export class AnthropicTextAdapter<
             file_id: fileReferenceFor(part.source, this.name),
           }
         } else if (part.source.type === 'data') {
-          docSource = {
-            type: 'base64',
-            data: part.source.value,
-            media_type: part.source.mimeType as 'application/pdf',
+          const [rawType = '', ...params] = part.source.mimeType.split(';')
+          const mimeType = rawType.trim().toLowerCase()
+          if (mimeType === 'application/pdf') {
+            docSource = {
+              type: 'base64',
+              data: part.source.value,
+              media_type: 'application/pdf',
+            }
+          } else if (isTextMimeType(mimeType)) {
+            docSource = {
+              type: 'text',
+              data: decodeBase64Text(part.source.value, charsetOf(params)),
+              media_type: 'text/plain',
+            }
+          } else {
+            throw new Error(
+              `Anthropic does not support document MIME type "${part.source.mimeType}". Supported data document types are application/pdf, text/*, JSON, XML and YAML.`,
+            )
           }
         } else {
           docSource = {
@@ -1680,12 +1770,17 @@ export class AnthropicTextAdapter<
 
         this.appendThinkingBlocks(contentBlocks, message.thinking)
 
-        if (message.content) {
-          const content =
-            typeof message.content === 'string' ? message.content : ''
+        // Anthropic rejects an empty text block, so an empty text part sends
+        // none.
+        if (Array.isArray(message.content)) {
+          for (const part of message.content) {
+            if (part.type === 'text' && part.content === '') continue
+            contentBlocks.push(this.convertContentPartToAnthropic(part))
+          }
+        } else if (message.content) {
           const textBlock: TextBlockParam = {
             type: 'text',
-            text: content,
+            text: message.content,
           }
           contentBlocks.push(textBlock)
         }
@@ -2676,7 +2771,7 @@ export function createAnthropicChat<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<AnthropicTextConfig, 'apiKey'>,
+  config?: Omit<AnthropicTextConfig<TModel>, 'apiKey'>,
 ): AnthropicTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -2710,7 +2805,7 @@ export function createAnthropicChatWithClient<
  */
 export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
   model: TModel,
-  config?: Omit<AnthropicTextConfig, 'apiKey'>,
+  config?: Omit<AnthropicTextConfig<TModel>, 'apiKey'>,
 ): AnthropicTextAdapter<
   TModel,
   ResolveProviderOptions<TModel>,
@@ -2721,4 +2816,45 @@ export function anthropicText<TModel extends (typeof ANTHROPIC_MODELS)[number]>(
     ...config,
     auth: config?.auth ?? auth,
   })
+}
+
+// Anthropic text sources accept only text/plain, so any text format is sent as plain text.
+const TEXT_APPLICATION_TYPES = new Set([
+  'application/json',
+  'application/xml',
+  'application/yaml',
+  'application/x-yaml',
+])
+
+function isTextMimeType(mimeType: string): boolean {
+  return (
+    mimeType.startsWith('text/') ||
+    TEXT_APPLICATION_TYPES.has(mimeType) ||
+    mimeType.endsWith('+json') ||
+    mimeType.endsWith('+xml')
+  )
+}
+
+function charsetOf(params: Array<string>): string {
+  for (const param of params) {
+    const [key, value] = param.split('=', 2)
+    if (key?.trim().toLowerCase() === 'charset' && value) {
+      return value.trim().replace(/^"|"$/g, '')
+    }
+  }
+  return 'utf-8'
+}
+
+function decodeBase64Text(base64: string, charset: string): string {
+  let decoder: TextDecoder
+  try {
+    // fatal: bytes that do not match the charset throw. They do not reach
+    // the model as U+FFFD characters.
+    decoder = new TextDecoder(charset, { fatal: true })
+  } catch {
+    throw new Error(
+      `Anthropic adapter cannot decode document charset "${charset}".`,
+    )
+  }
+  return decoder.decode(base64ToUint8Array(base64))
 }

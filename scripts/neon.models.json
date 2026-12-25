@@ -22,6 +22,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": true,
       "decision": false
     },
@@ -73,6 +74,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -117,12 +119,68 @@
     "blended_cost": 20,
     "capabilities": {
       "entitled": true,
-      "chat": "conforms",
-      "deviations": [],
+      "chat": "array-content",
+      "deviations": [
+        "`content` is an array[2] of {reasoning, text} with keys {summary, text, type}; the spec requires a string"
+      ],
       "native_dialect": "anthropic",
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "claude-fable-5-2",
+    "name": "Claude Fable 5.2",
+    "lab": "anthropic",
+    "provider": "databricks",
+    "family": "claude-fable",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": false,
+    "open_weights": false,
+    "knowledge": "2026-06",
+    "release_date": "2026-11-09",
+    "last_updated": "2026-11-09",
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 128000
+    },
+    "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.2,
+      "cache_write": 10
+    },
+    "blended_cost": 16,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`content` is an array[2] of {reasoning, text} with keys {summary, text, type}; the spec requires a string"
+      ],
+      "native_dialect": "anthropic",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -177,6 +235,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -203,7 +262,7 @@
     ],
     "tool_call": true,
     "temperature": false,
-    "structured_output": true,
+    "structured_output": false,
     "open_weights": false,
     "release_date": "2026-10-07",
     "last_updated": "2026-10-07",
@@ -250,6 +309,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -304,6 +364,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -358,6 +419,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -412,6 +474,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -465,6 +528,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -518,6 +582,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -571,6 +636,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -623,6 +689,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -677,6 +744,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -731,6 +799,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -784,6 +853,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -809,7 +879,7 @@
     ],
     "tool_call": true,
     "temperature": false,
-    "structured_output": true,
+    "structured_output": false,
     "open_weights": false,
     "release_date": "2026-09-28",
     "last_updated": "2026-09-28",
@@ -824,7 +894,7 @@
     "cost": {
       "input": 2,
       "output": 10,
-      "cache_read": 0.2,
+      "cache_read": 0.1,
       "cache_write": 2.5
     },
     "blended_cost": 4,
@@ -836,40 +906,50 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
     "use_case": "chat"
   },
   {
-    "id": "deepseek-v4-1-flash",
-    "name": "DeepSeek V4.1 Flash",
+    "id": "deepseek-v4-1-flash-1017",
+    "name": "DeepSeek V4.1 Flash (1017)",
     "lab": "deepseek",
     "provider": "databricks",
     "family": "deepseek-flash",
     "released": true,
     "attachment": true,
     "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["low", "high", "xhigh", "max"]
+      }
+    ],
     "tool_call": true,
     "temperature": true,
-    "structured_output": false,
+    "structured_output": true,
     "open_weights": true,
-    "release_date": "2026-09-10",
-    "last_updated": "2026-09-10",
+    "release_date": "2026-10-17",
+    "last_updated": "2026-10-17",
     "modalities": {
       "input": ["text", "image"],
       "output": ["text"]
     },
     "limit": {
-      "context": 128000,
-      "output": 8192
+      "context": 1048576,
+      "output": 384000
     },
     "cost": {
-      "input": 0.3,
-      "output": 1.2,
-      "cache_read": 0.03
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
     },
-    "blended_cost": 0.525,
+    "blended_cost": 0,
     "capabilities": {
       "entitled": true,
       "chat": "conforms",
@@ -878,6 +958,166 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "deepseek-v4-1-flash-1017-fast",
+    "name": "DeepSeek V4.1 Flash 1017 Fast",
+    "lab": "deepseek",
+    "provider": "databricks",
+    "family": "deepseek-flash",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["low", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": true,
+    "structured_output": true,
+    "open_weights": true,
+    "release_date": "2026-12-09",
+    "last_updated": "2026-12-09",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 384000
+    },
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
+    },
+    "blended_cost": 0,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "none",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "deepseek-v4-1-flash-1214-fast",
+    "name": "DeepSeek V4.1 Flash 1214 Fast",
+    "lab": "deepseek",
+    "provider": "databricks",
+    "family": "deepseek-flash",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["low", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": true,
+    "structured_output": true,
+    "open_weights": true,
+    "release_date": "2026-12-17",
+    "last_updated": "2026-12-17",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 393216
+    },
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
+    },
+    "blended_cost": 0,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "none",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-3-1-flash-image",
+    "name": "Gemini 3.1 Flash Image",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini-flash",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": true,
+    "structured_output": true,
+    "open_weights": false,
+    "knowledge": "2025-01",
+    "release_date": "2026-02-26",
+    "last_updated": "2026-02-26",
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text", "image"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 32768
+    },
+    "cost": {
+      "input": 0.5,
+      "output": 3,
+      "output_image": 60
+    },
+    "blended_cost": 1.125,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`id` is null; the spec requires a string",
+        "`content` is an array[1] of {text} with keys {text, thoughtSignature, type}; the spec requires a string",
+        "`usage.total_tokens` is 788, but prompt + completion is 242",
+        "`usage.reasoning_tokens` is top-level; the spec nests it under `completion_tokens_details`"
+      ],
+      "native_dialect": "gemini",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": true,
       "embeddings": false,
       "decision": false
     },
@@ -928,6 +1168,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -993,6 +1234,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1043,6 +1285,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1092,6 +1335,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1142,6 +1386,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1195,6 +1440,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1246,6 +1492,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1296,6 +1543,65 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-3-pro-image",
+    "name": "Gemini 3 Pro Image",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini-pro",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": true,
+    "structured_output": true,
+    "open_weights": false,
+    "knowledge": "2025-01",
+    "release_date": "2025-11-20",
+    "last_updated": "2025-11-20",
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text", "image"]
+    },
+    "limit": {
+      "context": 65536,
+      "output": 32768
+    },
+    "cost": {
+      "input": 2,
+      "output": 12,
+      "output_image": 120
+    },
+    "blended_cost": 4.5,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`id` is null; the spec requires a string",
+        "`content` is an array[2] of {reasoning, text} with keys {summary, text, thoughtSignature, type}; the spec requires a string",
+        "`usage.total_tokens` is 964, but prompt + completion is 225",
+        "`usage.reasoning_tokens` is top-level; the spec nests it under `completion_tokens_details`"
+      ],
+      "native_dialect": "gemini",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": true,
       "embeddings": false,
       "decision": false
     },
@@ -1350,6 +1656,296 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-4-carbon",
+    "name": "Gemini 4 Carbon",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "release_date": "2026-11-10",
+    "last_updated": "2026-11-10",
+    "modalities": {
+      "input": ["text", "image", "video", "audio", "pdf"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "cost": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2
+    },
+    "blended_cost": 8,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`id` is null; the spec requires a string",
+        "`content` is an array[1] of {text} with keys {text, thoughtSignature, type}; the spec requires a string",
+        "`usage.total_tokens` is 441, but prompt + completion is 267",
+        "`usage.reasoning_tokens` is top-level; the spec nests it under `completion_tokens_details`"
+      ],
+      "native_dialect": "gemini",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-4-hydrogen",
+    "name": "Gemini 4 Hydrogen",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini",
+    "released": true,
+    "attachment": false,
+    "reasoning": true,
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "knowledge": "2026-03",
+    "release_date": "2026-11-12",
+    "last_updated": "2026-11-12",
+    "modalities": {
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1048576,
+      "input": 983040,
+      "output": 65536
+    },
+    "cost": {
+      "input": 1.5,
+      "output": 7.5,
+      "cache_read": 0.075
+    },
+    "blended_cost": 3,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "none",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-4-neon",
+    "name": "Gemini 4 Neon",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "knowledge": "2026-03",
+    "release_date": "2026-11-18",
+    "last_updated": "2026-11-18",
+    "modalities": {
+      "input": ["text", "image", "video", "audio", "pdf"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "cost": {
+      "input": 3,
+      "output": 15,
+      "cache_read": 0.15
+    },
+    "blended_cost": 6,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "gemini",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-helium",
+    "name": "Gemini Helium",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "release_date": "2026-12-18",
+    "last_updated": "2026-12-18",
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 8192
+    },
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
+    },
+    "blended_cost": 0,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`id` is null; the spec requires a string",
+        "`content` is an array[1] of {text} with keys {text, thoughtSignature, type}; the spec requires a string",
+        "`usage.total_tokens` is 490, but prompt + completion is 246",
+        "`usage.reasoning_tokens` is top-level; the spec nests it under `completion_tokens_details`"
+      ],
+      "native_dialect": "none",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-nano-banana-2-1",
+    "name": "Gemini Nano Banana 2.1",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini-flash",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "release_date": "2026-11-12",
+    "last_updated": "2026-11-12",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text", "image"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 32768
+    },
+    "cost": {
+      "input": 1.5,
+      "output": 7.5,
+      "cache_read": 0.15,
+      "output_image": 30
+    },
+    "blended_cost": 3,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`id` is null; the spec requires a string",
+        "`content` is an array[4] of {image_url, reasoning} with keys {image_url, summary, type}; the spec requires a string",
+        "`usage.total_tokens` is 2370, but prompt + completion is 1145",
+        "`usage.reasoning_tokens` is top-level; the spec nests it under `completion_tokens_details`"
+      ],
+      "native_dialect": "gemini",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": true,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gemini-nano-banana-3",
+    "name": "Gemini Nano Banana 3",
+    "lab": "google",
+    "provider": "databricks",
+    "family": "gemini-flash",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "tool_call": false,
+    "temperature": false,
+    "structured_output": false,
+    "open_weights": false,
+    "release_date": "2026-12-15",
+    "last_updated": "2026-12-15",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text", "image"]
+    },
+    "limit": {
+      "context": 131072,
+      "output": 65536
+    },
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "output_image": 0
+    },
+    "blended_cost": 0,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`id` is null; the spec requires a string",
+        "`content` is an array[1] of {text} with keys {text, thoughtSignature, type}; the spec requires a string",
+        "`usage.total_tokens` is 840, but prompt + completion is 234",
+        "`usage.reasoning_tokens` is top-level; the spec nests it under `completion_tokens_details`"
+      ],
+      "native_dialect": "gemini",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": true,
       "embeddings": false,
       "decision": false
     },
@@ -1392,6 +1988,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1443,6 +2040,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1491,6 +2089,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1539,56 +2138,56 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
     "use_case": "chat"
   },
   {
-    "id": "gpt-5",
-    "name": "GPT-5",
-    "lab": "openai",
+    "id": "glm-5-4",
+    "name": "GLM 5.4",
+    "lab": "zhipuai",
     "provider": "databricks",
-    "family": "gpt",
+    "family": "glm",
     "released": true,
     "attachment": true,
     "reasoning": true,
     "reasoning_options": [
       {
         "type": "effort",
-        "values": ["minimal", "low", "medium", "high"]
+        "values": ["low", "high", "max"]
       }
     ],
     "tool_call": true,
-    "temperature": false,
+    "temperature": true,
     "structured_output": true,
     "open_weights": false,
-    "knowledge": "2024-09-30",
-    "release_date": "2025-08-07",
-    "last_updated": "2025-08-07",
+    "release_date": "2026-11-30",
+    "last_updated": "2026-11-30",
     "modalities": {
       "input": ["text", "image"],
-      "output": ["text", "image"]
+      "output": ["text"]
     },
     "limit": {
-      "context": 400000,
-      "input": 272000,
-      "output": 128000
+      "context": 1048576,
+      "output": 262144
     },
     "cost": {
-      "input": 1.25,
-      "output": 10,
-      "cache_read": 0.125
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
     },
-    "blended_cost": 3.438,
+    "blended_cost": 0,
     "capabilities": {
       "entitled": true,
       "chat": "conforms",
       "deviations": [],
-      "native_dialect": "openai-responses",
-      "responses": true,
-      "web_search": true,
-      "image_generation": true,
+      "native_dialect": "none",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1639,6 +2238,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1689,6 +2289,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1739,6 +2340,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1805,6 +2407,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1855,6 +2458,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1905,6 +2509,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -1971,6 +2576,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2034,6 +2640,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2103,6 +2710,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2172,6 +2780,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2241,106 +2850,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
-      "embeddings": false,
-      "decision": false
-    },
-    "use_case": "chat"
-  },
-  {
-    "id": "gpt-5-mini",
-    "name": "GPT-5 Mini",
-    "lab": "openai",
-    "provider": "databricks",
-    "family": "gpt-mini",
-    "released": true,
-    "attachment": true,
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": ["minimal", "low", "medium", "high"]
-      }
-    ],
-    "tool_call": true,
-    "temperature": false,
-    "structured_output": true,
-    "open_weights": false,
-    "knowledge": "2024-05-30",
-    "release_date": "2025-08-07",
-    "last_updated": "2025-08-07",
-    "modalities": {
-      "input": ["text", "image"],
-      "output": ["text", "image"]
-    },
-    "limit": {
-      "context": 400000,
-      "input": 272000,
-      "output": 128000
-    },
-    "cost": {
-      "input": 0.25,
-      "output": 2,
-      "cache_read": 0.025
-    },
-    "blended_cost": 0.688,
-    "capabilities": {
-      "entitled": true,
-      "chat": "conforms",
-      "deviations": [],
-      "native_dialect": "openai-responses",
-      "responses": true,
-      "web_search": true,
-      "image_generation": true,
-      "embeddings": false,
-      "decision": false
-    },
-    "use_case": "chat"
-  },
-  {
-    "id": "gpt-5-nano",
-    "name": "GPT-5 Nano",
-    "lab": "openai",
-    "provider": "databricks",
-    "family": "gpt-nano",
-    "released": true,
-    "attachment": true,
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": ["minimal", "low", "medium", "high"]
-      }
-    ],
-    "tool_call": true,
-    "temperature": false,
-    "structured_output": true,
-    "open_weights": false,
-    "knowledge": "2024-05-30",
-    "release_date": "2025-08-07",
-    "last_updated": "2025-08-07",
-    "modalities": {
-      "input": ["text", "image"],
-      "output": ["text", "image"]
-    },
-    "limit": {
-      "context": 400000,
-      "input": 272000,
-      "output": 128000
-    },
-    "cost": {
-      "input": 0.05,
-      "output": 0.4,
-      "cache_read": 0.01
-    },
-    "blended_cost": 0.138,
-    "capabilities": {
-      "entitled": true,
-      "chat": "conforms",
-      "deviations": [],
-      "native_dialect": "openai-responses",
-      "responses": true,
-      "web_search": true,
-      "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2409,6 +2919,286 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gpt-6-1-terra",
+    "name": "GPT-6.1 Terra",
+    "lab": "openai",
+    "provider": "databricks",
+    "family": "gpt-terra",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["none", "low", "medium", "high", "xhigh"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "knowledge": "2026-06-01",
+    "release_date": "2026-10-27",
+    "last_updated": "2026-10-27",
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "cost": {
+      "input": 1,
+      "output": 5,
+      "cache_read": 0.05,
+      "cache_write": 1.25,
+      "tiers": [
+        {
+          "input": 2,
+          "output": 7.5,
+          "cache_read": 0.1,
+          "cache_write": 2.5,
+          "tier": {
+            "type": "context",
+            "size": 272000
+          }
+        }
+      ],
+      "context_over_200k": {
+        "input": 2,
+        "output": 7.5,
+        "cache_read": 0.1,
+        "cache_write": 2.5
+      }
+    },
+    "blended_cost": 2,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "openai-responses",
+      "responses": true,
+      "web_search": true,
+      "image_generation": true,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gpt-6-2-astra",
+    "name": "GPT-6.2 Astra",
+    "lab": "openai",
+    "provider": "databricks",
+    "family": "gpt-astra",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh"]
+      }
+    ],
+    "tool_call": false,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "knowledge": "2026-05-18",
+    "release_date": "2026-11-17",
+    "last_updated": "2026-11-17",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "tiers": [
+        {
+          "input": 16,
+          "output": 60,
+          "cache_read": 0.8,
+          "cache_write": 20,
+          "tier": {
+            "type": "context",
+            "size": 272000
+          }
+        }
+      ],
+      "context_over_200k": {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20
+      }
+    },
+    "blended_cost": 16,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "anthropic",
+      "responses": true,
+      "web_search": true,
+      "image_generation": true,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gpt-6-2-sol",
+    "name": "GPT-6.2 Sol",
+    "lab": "openai",
+    "provider": "databricks",
+    "family": "gpt-sol",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": false,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "release_date": "2026-11-17",
+    "last_updated": "2026-11-17",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5,
+      "tiers": [
+        {
+          "input": 4,
+          "output": 15,
+          "cache_read": 0.2,
+          "cache_write": 5,
+          "tier": {
+            "type": "context",
+            "size": 272000
+          }
+        }
+      ],
+      "context_over_200k": {
+        "input": 4,
+        "output": 15,
+        "cache_read": 0.2,
+        "cache_write": 5
+      }
+    },
+    "blended_cost": 4,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "anthropic",
+      "responses": true,
+      "web_search": true,
+      "image_generation": true,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "gpt-6-3-astra",
+    "name": "GPT-6.3 Astra",
+    "lab": "openai",
+    "provider": "databricks",
+    "family": "gpt-astra",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": false,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": false,
+    "knowledge": "2026-05-18",
+    "release_date": "2026-12-11",
+    "last_updated": "2026-12-11",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1050000,
+      "input": 922000,
+      "output": 128000
+    },
+    "cost": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "tiers": [
+        {
+          "input": 16,
+          "output": 60,
+          "cache_read": 0.8,
+          "cache_write": 20,
+          "tier": {
+            "type": "context",
+            "size": 272000
+          }
+        }
+      ],
+      "context_over_200k": {
+        "input": 16,
+        "output": 60,
+        "cache_read": 0.8,
+        "cache_write": 20
+      }
+    },
+    "blended_cost": 16,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "anthropic",
+      "responses": true,
+      "web_search": true,
+      "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2478,6 +3268,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2546,6 +3337,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2614,6 +3406,7 @@
       "responses": true,
       "web_search": true,
       "image_generation": true,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2661,6 +3454,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2708,6 +3502,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2746,7 +3541,23 @@
     "cost": {
       "input": 2,
       "output": 6,
-      "cache_read": 0.5
+      "cache_read": 0.5,
+      "tiers": [
+        {
+          "input": 4,
+          "output": 12,
+          "cache_read": 1,
+          "tier": {
+            "type": "context",
+            "size": 200000
+          }
+        }
+      ],
+      "context_over_200k": {
+        "input": 4,
+        "output": 12,
+        "cache_read": 1
+      }
     },
     "blended_cost": 3,
     "capabilities": {
@@ -2757,6 +3568,7 @@
       "responses": true,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2792,11 +3604,27 @@
       "output": 524288
     },
     "cost": {
-      "input": 2.5,
-      "output": 7.5,
-      "cache_read": 0.5
+      "input": 2,
+      "output": 6,
+      "cache_read": 0.5,
+      "tiers": [
+        {
+          "input": 4,
+          "output": 12,
+          "cache_read": 1,
+          "tier": {
+            "type": "context",
+            "size": 200000
+          }
+        }
+      ],
+      "context_over_200k": {
+        "input": 4,
+        "output": 12,
+        "cache_read": 1
+      }
     },
-    "blended_cost": 3.75,
+    "blended_cost": 3,
     "capabilities": {
       "entitled": true,
       "chat": "conforms",
@@ -2805,6 +3633,7 @@
       "responses": true,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2833,62 +3662,12 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": true,
       "decision": false
     },
     "use_case": "chat",
     "unsupported": "gte-large-en does not serve chat completions. It is an embedding model — see the embeddings use case."
-  },
-  {
-    "id": "inkling",
-    "name": "Inkling",
-    "lab": "thinkingmachines",
-    "provider": "databricks",
-    "family": "ling",
-    "released": true,
-    "attachment": true,
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      },
-      {
-        "type": "effort",
-        "values": ["none", "minimal", "low", "medium", "high", "max"]
-      }
-    ],
-    "tool_call": true,
-    "temperature": true,
-    "structured_output": false,
-    "open_weights": true,
-    "release_date": "2026-07-15",
-    "last_updated": "2026-07-15",
-    "modalities": {
-      "input": ["text", "image", "audio"],
-      "output": ["text"]
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 65536
-    },
-    "cost": {
-      "input": 1,
-      "output": 4.05,
-      "cache_read": 0.17
-    },
-    "blended_cost": 1.763,
-    "capabilities": {
-      "entitled": true,
-      "chat": "conforms",
-      "deviations": [],
-      "native_dialect": "none",
-      "responses": false,
-      "web_search": false,
-      "image_generation": false,
-      "embeddings": false,
-      "decision": false
-    },
-    "use_case": "chat"
   },
   {
     "id": "kimi-k3",
@@ -2936,6 +3715,111 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "kimi-k3-1-pro",
+    "name": "Kimi K3.1 Pro",
+    "lab": "moonshotai",
+    "provider": "databricks",
+    "family": "kimi-k3-1",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["none", "minimal", "low", "medium", "high", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": true,
+    "structured_output": true,
+    "open_weights": true,
+    "release_date": "2026-11-04",
+    "last_updated": "2026-11-04",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.2
+    },
+    "blended_cost": 4,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "none",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
+    "id": "kimi-k3-1-pro-fast",
+    "name": "Kimi K3.1 Pro Fast",
+    "lab": "moonshotai",
+    "provider": "databricks",
+    "family": "kimi-k3-1",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["low", "high", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": true,
+    "structured_output": true,
+    "open_weights": true,
+    "release_date": "2026-11-25",
+    "last_updated": "2026-11-25",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0
+    },
+    "blended_cost": 0,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "anthropic",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -2978,6 +3862,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -3020,6 +3905,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -3062,6 +3948,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -3070,7 +3957,7 @@
   {
     "id": "openjev-qwen35-4b",
     "name": "OpenJev (Qwen 3.5 4B)",
-    "lab": "typesafe",
+    "lab": "alibaba",
     "provider": "databricks",
     "family": "openjev",
     "released": true,
@@ -3092,6 +3979,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": true
     },
@@ -3121,6 +4009,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": true,
       "decision": false
     },
@@ -3164,6 +4053,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -3211,6 +4101,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": false
     },
@@ -3241,6 +4132,7 @@
       "responses": false,
       "web_search": false,
       "image_generation": false,
+      "image_output": false,
       "embeddings": false,
       "decision": true
     },

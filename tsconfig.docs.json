@@ -35,17 +35,32 @@
       ],
       "@fal-ai/client": [
         "./node_modules/.kiira/node_modules/@fal-ai/client/src/index.d.ts",
-        "./examples/ts-react-media/node_modules/@fal-ai/client/src/index.d.ts"
+        "./examples/ts-react-chat/node_modules/@fal-ai/client/src/index.d.ts"
       ],
       "@fal-ai/client/realtime": [
         "./node_modules/.kiira/node_modules/@fal-ai/client/src/realtime/index.d.ts",
-        "./examples/ts-react-media/node_modules/@fal-ai/client/src/realtime/index.d.ts"
+        "./examples/ts-react-chat/node_modules/@fal-ai/client/src/realtime/index.d.ts"
+      ],
+      "@modelschemas/rate-card/evaluator": [
+        "./node_modules/.kiira/node_modules/@modelschemas/rate-card/dist/evaluator.d.ts"
+      ],
+      "@modelschemas/rate-card/schema": [
+        "./node_modules/.kiira/node_modules/@modelschemas/rate-card/dist/rate-card.schema.d.ts"
       ],
       "@upstash/agentkit-tanstack-ai/persistence": [
         "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/persistence.d.ts"
       ],
       "@upstash/agentkit-tanstack-ai/memory": [
         "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/memory.d.ts"
+      ],
+      "@upstash/agentkit-tanstack-ai/sandbox": [
+        "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/sandbox.d.ts"
+      ],
+      "@upstash/agentkit-tanstack-ai/mcp": [
+        "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/mcp.d.ts"
+      ],
+      "@upstash/agentkit-tanstack-ai/byok": [
+        "./node_modules/.kiira/node_modules/@upstash/agentkit-tanstack-ai/dist/byok.d.ts"
       ],
       "@/db": ["./packages/ai-persistence/skills-test/stubs/app-db.ts"],
       "@/db/schema": [

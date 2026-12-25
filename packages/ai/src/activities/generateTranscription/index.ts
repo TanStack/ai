@@ -7,6 +7,7 @@
 
 import { aiEventClient } from '@tanstack/ai-event-client'
 import { streamGenerationResult } from '../stream-generation-result.js'
+import { withDefaultModelOptions } from '../default-model-options'
 import { resolveDebugOption } from '../../logger/resolve'
 import {
   applyGenerationResultTransforms,
@@ -19,15 +20,18 @@ import {
 } from '../middleware/run'
 import {
   abortReasonMessage,
+  combineAbortSignals,
   createActivityAbortControls,
   isActivityAbortError,
   raceWithAbort,
+  toAbortError,
 } from '../../utilities/activity-abort'
 import type { InternalLogger } from '../../logger/internal-logger'
 import type { DebugOption } from '../../logger/types'
 import type { GenerationMiddleware } from '../middleware/types'
 import type { TranscriptionAdapter } from './adapter'
 import type {
+  FetchWrapper,
   StreamChunk,
   TranscriptionResponseFormat,
   TranscriptionResult,
@@ -73,8 +77,8 @@ export interface TranscriptionActivityOptions<
 > {
   /** The transcription adapter to use (must be created with a model) */
   adapter: TAdapter & { kind: typeof kind }
-  /** The audio data to transcribe - can be base64 string, File, Blob, or Buffer */
-  audio: string | File | Blob | ArrayBuffer
+  /** The audio data to transcribe: base64 string, File, Blob, or binary bytes. */
+  audio: string | File | Blob | ArrayBuffer | Uint8Array
   /** The language of the audio in ISO-639-1 format (e.g., 'en') */
   language?: string
   /** An optional prompt to guide the transcription */
@@ -119,6 +123,17 @@ export interface TranscriptionActivityOptions<
    * adapter. Request-specific — not stored on global provider client config.
    */
   abortSignal?: AbortSignal
+  /**
+   * Wraps the fetch of the transcription request. It can change the base
+   * URL, the headers, the request, or the response. The adapter must
+   * support it.
+   *
+   * @example
+   * ```ts
+   * generateTranscription({ adapter, audio, threadId, wrapFetch: (next) => (input, init) => next(input, init) })
+   * ```
+   */
+  wrapFetch?: FetchWrapper
 }
 
 // ===========================
@@ -180,7 +195,7 @@ function createId(prefix: string): string {
  * @example Streaming transcription result
  * ```ts
  * for await (const chunk of generateTranscription({
- *   adapter: openaiTranscription('whisper-1'),
+ *   adapter: openaiTranscription('gpt-transcribe'),
  *   audio: audioFile,
  *   threadId,
  *   stream: true
@@ -202,9 +217,22 @@ export function generateTranscription<
     return streamGenerationResult(
       // Only `runId` comes from the resolved wire identity. `threadId` is
       // the caller's own id.
-      (resolved) =>
-        runGenerateTranscription({ ...options, runId: resolved.runId }),
+      (resolved, emitTextDelta, streamAbortSignal) => {
+        const combinedAbort = combineAbortSignals(
+          options.abortSignal,
+          streamAbortSignal,
+        )
+        return runGenerateTranscription(
+          {
+            ...options,
+            abortSignal: combinedAbort.signal,
+            runId: resolved.runId,
+          },
+          emitTextDelta,
+        ).finally(combinedAbort.dispose)
+      },
       options,
+      { text: true },
     ) as TranscriptionActivityResult<TStream>
   }
 
@@ -223,7 +251,10 @@ async function runGenerateTranscription<
   >,
 >(
   options: TranscriptionActivityOptions<TAdapter, boolean>,
+  emitTextDelta?: (delta: string) => void,
 ): Promise<TranscriptionResult> {
+  // Merge the adapter defaults once here, so middleware, devtools events and
+  // the adapter all read the same value.
   const {
     adapter,
     stream: _stream,
@@ -234,7 +265,11 @@ async function runGenerateTranscription<
     timeout,
     abortSignal: callerAbortSignal,
     ...rest
-  } = options
+  } = withDefaultModelOptions(options)
+  const audio =
+    rest.audio instanceof Uint8Array
+      ? new Uint8Array(rest.audio).buffer
+      : rest.audio
   const model = adapter.model
   const requestId = createId('transcription')
   const startTime = Date.now()
@@ -256,7 +291,7 @@ async function runGenerateTranscription<
     model,
     modelOptions: rest.modelOptions,
     artifactInputs: {
-      audio: rest.audio,
+      audio,
       language: rest.language,
       prompt: rest.prompt,
       responseFormat: rest.responseFormat,
@@ -266,7 +301,24 @@ async function runGenerateTranscription<
     createId,
   })
 
-  await runGenerationStart(middleware, mwCtx)
+  try {
+    if (abortControls.signal?.aborted) {
+      throw toAbortError(abortControls.signal.reason)
+    }
+    await raceWithAbort(
+      runGenerationStart(middleware, mwCtx),
+      abortControls.signal,
+    )
+  } catch (error: unknown) {
+    abortControls.clear()
+    if (isActivityAbortError(error, abortControls.signal)) {
+      await runGenerationAbort(middleware, mwCtx, {
+        reason: abortReasonMessage(error, abortControls.signal),
+        duration: Date.now() - startTime,
+      })
+    }
+    throw error
+  }
 
   aiEventClient.emit('transcription:request:started', {
     requestId,
@@ -285,17 +337,41 @@ async function runGenerateTranscription<
   })
 
   try {
-    const rawResult = await raceWithAbort(
-      adapter.transcribe({
-        ...rest,
-        model,
-        logger,
-        ...(abortControls.signal ? { abortSignal: abortControls.signal } : {}),
-      }),
+    if (abortControls.signal?.aborted) {
+      throw toAbortError(abortControls.signal.reason)
+    }
+
+    const transcriptionOptions = {
+      ...rest,
+      audio,
+      model,
+      logger,
+      ...(abortControls.signal ? { abortSignal: abortControls.signal } : {}),
+    }
+    const hasMiddleware = (middleware?.length ?? 0) > 0
+    let emittedTextDelta = false
+    const emitStreamedTextDelta = (delta: string) => {
+      if (!emitTextDelta) return
+      emittedTextDelta = true
+      emitTextDelta(delta)
+    }
+    const transcription =
+      emitTextDelta && adapter.transcribeStream
+        ? readTranscriptionStream(
+            adapter.transcribeStream(transcriptionOptions),
+            hasMiddleware ? undefined : emitStreamedTextDelta,
+            abortControls.signal,
+          )
+        : adapter.transcribe(transcriptionOptions)
+    const rawResult = await raceWithAbort(transcription, abortControls.signal)
+    const result = await raceWithAbort(
+      applyGenerationResultTransforms(mwCtx, rawResult),
       abortControls.signal,
     )
-    abortControls.clear()
-    const result = await applyGenerationResultTransforms(mwCtx, rawResult)
+    if (emitTextDelta && !emittedTextDelta && result.text) {
+      // ponytail: emit the full result when no deltas were safe to stream.
+      emitTextDelta(result.text)
+    }
     const duration = Date.now() - startTime
 
     aiEventClient.emit('transcription:request:completed', {
@@ -329,6 +405,7 @@ async function runGenerateTranscription<
       usage: result.usage,
     })
 
+    abortControls.clear()
     return result
   } catch (error) {
     abortControls.clear()
@@ -359,6 +436,38 @@ async function runGenerateTranscription<
       source: 'generateTranscription',
     })
     throw error
+  }
+}
+
+async function readTranscriptionStream(
+  stream: AsyncGenerator<string, TranscriptionResult>,
+  emitTextDelta: ((delta: string) => void) | undefined,
+  signal?: AbortSignal,
+): Promise<TranscriptionResult> {
+  const iterator = stream[Symbol.asyncIterator]()
+  const closeIterator = () => {
+    void iterator.return?.(undefined as never).catch(() => undefined)
+  }
+
+  while (true) {
+    if (signal?.aborted) {
+      closeIterator()
+      throw toAbortError(signal.reason)
+    }
+
+    let next: IteratorResult<string, TranscriptionResult>
+    try {
+      next = await raceWithAbort(iterator.next(), signal)
+    } catch (error) {
+      if (signal?.aborted) closeIterator()
+      throw error
+    }
+    if (signal?.aborted) {
+      closeIterator()
+      throw toAbortError(signal.reason)
+    }
+    if (next.done) return next.value
+    emitTextDelta?.(next.value)
   }
 }
 

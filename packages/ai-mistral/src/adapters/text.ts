@@ -1,6 +1,7 @@
 import {
   CONTEXT_OVERFLOW_CODE,
   isFileSource,
+  normalizeSystemPrompts,
   unsupportedFileSourceError,
 } from '@tanstack/ai'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
@@ -18,6 +19,8 @@ import {
   hashToolCallId,
   orderedAssistantBlocks,
   resolveReasoning,
+  toRunErrorDetails,
+  toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import type {
@@ -98,7 +101,15 @@ function parseToolCallInput(
 /**
  * Configuration for Mistral text adapter.
  */
-export type MistralTextConfig = MistralClientConfig
+export type MistralTextConfig<TModel extends string = string> =
+  MistralClientConfig & {
+    /**
+     * Default `modelOptions` for every call. The activity merges them under
+     * the call's `modelOptions`. A key the call sets replaces the default key
+     * in full.
+     */
+    defaultModelOptions?: ResolveProviderOptions<TModel>
+  }
 
 /**
  * Alias for TextProviderOptions for external use.
@@ -319,8 +330,21 @@ export class MistralTextAdapter<
   private readonly client: MistralClient
   private readonly rawConfig: MistralClientConfig
 
-  constructor(config: MistralTextConfig, model: TModel) {
-    super(config, model)
+  constructor(
+    { defaultModelOptions, ...config }: MistralTextConfig<TModel>,
+    model: TModel,
+  ) {
+    // ponytail: the factories pin TProviderOptions to the per-model options,
+    // so the defaults have that type. TS cannot see it for a free generic.
+    super(
+      {
+        ...config,
+        defaultModelOptions: defaultModelOptions as
+          | TProviderOptions
+          | undefined,
+      },
+      model,
+    )
     // The client serves `structuredOutput` (non-streaming). The streaming
     // path uses `fetchRawMistralStream`, which reads partial tool-call
     // argument deltas as they come.
@@ -391,6 +415,7 @@ export class MistralTextAdapter<
       }
     } catch (error: unknown) {
       const err = error as Error & { code?: string }
+      const rawEvent = toRunErrorRawEvent(error)
 
       if (!aguiState.hasEmittedRunStarted) {
         aguiState.hasEmittedRunStarted = true
@@ -428,6 +453,9 @@ export class MistralTextAdapter<
         timestamp,
         message: err.message || 'Unknown error',
         code: err.code,
+        // The parsed error body of a failed request, when it is JSON.
+        ...(rawEvent !== undefined && { rawEvent }),
+        ...toRunErrorDetails(error),
         error: {
           message: err.message || 'Unknown error',
           code: err.code,
@@ -520,8 +548,10 @@ export class MistralTextAdapter<
       )
     }
 
-    const rawText = response.choices[0]?.message?.content
-    const textContent = typeof rawText === 'string' ? rawText : ''
+    // With reasoning on, `content` is a list of thinking and text chunks.
+    const { text: textContent } = this.extractDeltaParts(
+      response.choices[0]?.message?.content,
+    )
 
     let parsed: unknown
     try {
@@ -746,6 +776,17 @@ export class MistralTextAdapter<
             }
 
             const rawArgs = toolCallDelta.function?.arguments
+            if (rawArgs !== undefined && toolCall.ended) {
+              options.logger.errors(
+                `${this.name}.processMistralStreamChunks late arguments delta after TOOL_CALL_END`,
+                {
+                  source: `${this.name}.processMistralStreamChunks`,
+                  toolCallId: toolCall.id,
+                  index,
+                },
+              )
+              continue
+            }
             const argsDelta =
               rawArgs === undefined
                 ? undefined
@@ -899,63 +940,14 @@ export class MistralTextAdapter<
         })
       }
 
-      // Stream ended cleanly without finish_reason — flush any open
-      // lifecycle events so consumers don't see orphaned starts. This
-      // happens for abrupt `[DONE]` or upstream cuts.
-      if (!hasEmittedRunFinished) {
-        if (reasoningMessageId !== null && !hasClosedReasoning) {
-          hasClosedReasoning = true
-          yield asChunk({
-            type: 'REASONING_MESSAGE_END',
-            messageId: reasoningMessageId,
-            model: lastChunkModel,
-            timestamp,
-          })
-          yield asChunk({
-            type: 'REASONING_END',
-            messageId: reasoningMessageId,
-            model: lastChunkModel,
-            timestamp,
-          })
-        }
-        for (const [, toolCall] of toolCallsInProgress) {
-          if (toolCall.started && !toolCall.ended) {
-            // Parse before marking ended, so a parse error still lets the
-            // catch below send TOOL_CALL_END with the raw args.
-            const parsedInput = parseToolCallInput(toolCall, normalizeToolInput)
-            toolCall.ended = true
-            hasEmittedToolCall = true
-            yield asChunk({
-              type: 'TOOL_CALL_END',
-              toolCallId: toolCall.id,
-              toolCallName: toolCall.name,
-              model: lastChunkModel,
-              timestamp,
-              args: toolCall.arguments,
-              input: parsedInput,
-            })
-          }
-        }
-        if (hasEmittedTextMessageStart && !hasEmittedTextMessageEnd) {
-          hasEmittedTextMessageEnd = true
-          yield asChunk({
-            type: 'TEXT_MESSAGE_END',
-            messageId: aguiState.messageId,
-            model: lastChunkModel,
-            timestamp,
-          })
-        }
-        hasEmittedRunFinished = true
-        yield asChunk({
-          type: 'RUN_FINISHED',
-          ...(responseId && { responseId }),
-          runId: aguiState.runId,
-          threadId: aguiState.threadId,
-          model: lastChunkModel,
-          timestamp,
-          ...(aguiState.usage && { usage: aguiState.usage }),
-          finishReason: hasEmittedToolCall ? 'tool_calls' : 'stop',
-        })
+      // The body ended before a finish_reason (an abrupt `[DONE]` or a clean
+      // end of stream), so the answer is cut off. The catch below closes the
+      // open lifecycles and chatStream reports it.
+      if (!hasEmittedRunFinished && !options.request?.signal?.aborted) {
+        throw Object.assign(
+          new Error('Mistral stream ended before a finish reason'),
+          { code: 'incomplete-stream' },
+        )
       }
     } catch (error: unknown) {
       // Lifecycle cleanup (TEXT_MESSAGE_END / TOOL_CALL_END / REASONING_END)
@@ -1059,7 +1051,18 @@ export class MistralTextAdapter<
 
     if (!response.ok) {
       const errorText = await response.text()
-      throw new Error(`Mistral API error ${response.status}: ${errorText}`)
+      let body: unknown
+      try {
+        body = JSON.parse(errorText)
+      } catch {
+        body = undefined
+      }
+      // Keep the status and the JSON error body on the error, where SDK
+      // errors keep them, so the RUN_ERROR can report them.
+      throw Object.assign(
+        new Error(`Mistral API error ${response.status}: ${errorText}`),
+        { status: response.status, error: body },
+      )
     }
 
     if (!response.body) {
@@ -1191,7 +1194,7 @@ export class MistralTextAdapter<
       | Array<{
           type: string
           text?: string
-          thinking?: Array<{ type: string; text?: string }>
+          thinking?: Array<{ type?: string; text?: string }>
         }>
       | null
       | undefined,
@@ -1245,10 +1248,11 @@ export class MistralTextAdapter<
     )
     const messages: ChatCompletionStreamRequest['messages'] = []
 
-    if (options.systemPrompts && options.systemPrompts.length > 0) {
+    const systemPrompts = normalizeSystemPrompts(options.systemPrompts)
+    if (systemPrompts.length > 0) {
       messages.push({
         role: 'system',
-        content: options.systemPrompts.join('\n'),
+        content: systemPrompts.map((prompt) => prompt.content).join('\n'),
       })
     }
 
@@ -1541,7 +1545,7 @@ export function createMistralText<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<MistralTextConfig, 'apiKey'>,
+  config?: Omit<MistralTextConfig<TModel>, 'apiKey'>,
 ): MistralTextAdapter<TModel> {
   return new MistralTextAdapter({ apiKey, ...config }, model)
 }
@@ -1563,7 +1567,7 @@ export function mistralText<
   TModel extends (typeof MISTRAL_CHAT_MODELS)[number],
 >(
   model: TModel,
-  config?: Omit<MistralTextConfig, 'apiKey'>,
+  config?: Omit<MistralTextConfig<TModel>, 'apiKey'>,
 ): MistralTextAdapter<TModel> {
   const apiKey = getMistralApiKeyFromEnv()
   return createMistralText(model, apiKey, config)

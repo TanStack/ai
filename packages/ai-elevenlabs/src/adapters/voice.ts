@@ -11,7 +11,7 @@ import type {
   VoiceGenerationOptions,
   VoiceResult,
 } from '@tanstack/ai'
-import type { ElevenLabsClientConfig } from '../utils/client'
+import type { ElevenLabsAdapterConfig } from '../utils/client'
 import type {
   ElevenLabsOutputFormat,
   ElevenLabsVoiceModel,
@@ -42,7 +42,7 @@ export interface ElevenLabsVoiceProviderOptions {
   shouldEnhance?: boolean
   /**
    * Balance of description against reference audio, 0 (almost all reference)
-   * to 1 (almost all description). `eleven_ttv_v3` only.
+   * to 1 (almost all description). Not on `eleven_multilingual_ttv_v2`.
    */
   promptStrength?: number
   /** Metadata stored on the voice. Only used when the voice is saved. */
@@ -85,9 +85,13 @@ export class ElevenLabsVoiceAdapter<
 
   private readonly client: ElevenLabsClient
 
-  constructor(model: TModel, config?: ElevenLabsClientConfig) {
-    super(model, config ?? {})
-    this.client = createElevenLabsClient(config)
+  constructor(
+    model: TModel,
+    config: ElevenLabsAdapterConfig<ElevenLabsVoiceProviderOptions> = {},
+  ) {
+    const { defaultModelOptions, ...clientConfig } = config
+    super(model, { ...clientConfig, defaultModelOptions })
+    this.client = createElevenLabsClient(clientConfig)
   }
 
   async generateVoice(
@@ -111,9 +115,9 @@ export class ElevenLabsVoiceAdapter<
       const referenceAudioBase64 = await toReferenceAudioBase64(
         options.referenceAudio,
       )
-      if (referenceAudioBase64 && this.model !== 'eleven_ttv_v3') {
+      if (referenceAudioBase64 && this.model === 'eleven_multilingual_ttv_v2') {
         throw new Error(
-          `ElevenLabs only accepts reference audio on eleven_ttv_v3, but this adapter is using "${this.model}".`,
+          `ElevenLabs does not accept reference audio on ${this.model}. Use eleven_ttv_v4 or eleven_ttv_v3.`,
         )
       }
 
@@ -280,7 +284,7 @@ async function toReferenceAudioBase64(
  */
 export function elevenlabsVoiceDesign<TModel extends ElevenLabsVoiceModel>(
   model: TModel,
-  config?: ElevenLabsClientConfig,
+  config?: ElevenLabsAdapterConfig<ElevenLabsVoiceProviderOptions>,
 ): ElevenLabsVoiceAdapter<TModel> {
   return new ElevenLabsVoiceAdapter(model, config)
 }
@@ -293,7 +297,10 @@ export function createElevenLabsVoiceDesign<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<ElevenLabsClientConfig, 'apiKey'>,
+  config?: Omit<
+    ElevenLabsAdapterConfig<ElevenLabsVoiceProviderOptions>,
+    'apiKey'
+  >,
 ): ElevenLabsVoiceAdapter<TModel> {
   return new ElevenLabsVoiceAdapter(model, { apiKey, ...config })
 }

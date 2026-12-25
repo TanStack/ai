@@ -669,6 +669,7 @@ describe('Gemini replay parity', () => {
   it('tags the actual agentic API before content and preserves signed Interactions history through core', async () => {
     mocks.interactions.mockResolvedValue({
       id: 'interaction-real',
+      status: 'completed',
       model: 'reported-agentic',
       output_text: 'ok',
     })
@@ -734,7 +735,11 @@ describe('Gemini replay parity', () => {
   })
 
   it('replays malformed tool arguments to the agentic API as {}', async () => {
-    mocks.interactions.mockResolvedValue({ id: 'i', output_text: 'ok' })
+    mocks.interactions.mockResolvedValue({
+      id: 'i',
+      status: 'completed',
+      output_text: 'ok',
+    })
     await collect(
       chat({
         threadId: 'thread-1',
@@ -776,6 +781,7 @@ describe('Gemini replay parity', () => {
   it('keeps API source independent across concurrent calls on one adapter', async () => {
     mocks.interactions.mockResolvedValue({
       id: 'interaction-concurrent',
+      status: 'completed',
       output_text: 'video',
     })
     const adapter = new GeminiTextAdapter({ apiKey: 'key' }, 'gemini-3.7-flash')

@@ -1,7 +1,7 @@
 {
   "name": "@tanstack/ai-neon",
-  "version": "0.2.2",
-  "description": "Neon AI Gateway adapter for TanStack AI chat, embeddings, and summarization.",
+  "version": "0.4.1",
+  "description": "Neon AI Gateway adapter for TanStack AI chat, embeddings, summarization, image generation, and decisions.",
   "author": "Tanner Linsley",
   "license": "MIT",
   "homepage": "https://tanstack.com/ai",
@@ -57,13 +57,14 @@
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"
   },
   "dependencies": {
     "@tanstack/ai-anthropic": "workspace:^",
+    "@tanstack/ai-typesafe": "workspace:^",
     "@tanstack/ai-utils": "workspace:^",
     "@tanstack/openai-base": "workspace:^",
     "openai": "^7.30.0"

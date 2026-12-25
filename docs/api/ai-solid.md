@@ -90,6 +90,7 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `live` | Subscribe on mount and unsubscribe on cleanup. |
 | `queue` | What `sendMessage` does while a run is busy. Default: queue the message. See [Queueing](../chat/queueing). |
 | `interrupts` | Definitions from `defineInterrupt()`. See [Interrupts](../interrupts/overview). |
+| `activities` | Definitions from `defineActivityType()`, for types only. They type the activity parts in `messages`. See [Activities](../chat/activities). |
 | `byok`, `byokProvider` | A keyring from `defineByok()`. See [Bring Your Own Key](../advanced/byok). |
 | `devtools` | Display options for TanStack AI Devtools. |
 
@@ -115,10 +116,12 @@ State values are Solid `Accessor` functions. Call them to read the value, for ex
 | `reload()` | Runs the last user message again. |
 | `append(message)` | Adds a `UIMessage` or `ModelMessage` and starts a run. |
 | `addToolResult(result)` | Gives the result of a client tool by hand: `{ toolCallId, tool, output, state?, errorText? }`. |
+| `respondToSandboxApproval(approvalId, granted)` | Answers a pending `sandbox.approval` row, then starts the next run. `true` allows the action. `false` denies it. See [Show an approval prompt](../sandbox/events#show-an-approval-prompt). |
 | `setMessages(messages)`, `clear()` | Replace or clear the messages. |
 | `queue`, `cancelQueued(id)` | Messages that wait while a run is busy. See [Queueing](../chat/queueing). |
 | `runId` | The id of the run in flight, or `null`. |
 | `interrupts` | Pending interrupts. Each item has `resolveInterrupt(...)`. See [Interrupts](../interrupts/overview). |
+| `hasPendingInterrupts` | `true` while an interrupt blocks `sendMessage()`. This includes pending client tools. |
 | `resolveInterrupts`, `cancelInterrupts`, `retryInterrupts`, `resumeInterruptsUnsafe` | Act on all pending interrupts at once. |
 | `interruptErrors`, `resuming` | Errors from the last resume, and `true` while a resume runs. |
 | `isHydrating` | `true` while the chat loads from persistence. |
@@ -314,7 +317,7 @@ You can import these from `@tanstack/ai-solid` directly. See [`@tanstack/ai-clie
 | Persistence | `localStoragePersistence`, `sessionStoragePersistence`, `indexedDBPersistence` |
 | Clients | `ChatClient`, `GenerationClient`, `VideoGenerationClient`, `RealtimeClient`, `AudioRecorder`, `InterruptManager` |
 | WebMCP and MCP Apps | `registerWebMCPTools`, `getWebMCPTools`, `subscribeWebMCPTools`, `createMcpAppBridge` |
-| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamReconnectLimitError`, `StorageUnavailableError` |
+| Errors | `UnsupportedResponseStreamError`, `StreamTruncatedError`, `DurableStreamIncompleteError`, `StreamHttpError`, `StreamReconnectLimitError`, `StorageUnavailableError` |
 | Stream helpers | `StreamProcessor`, chunk strategies, `parsePartialJSON`, message converters |
 
 BYOK helpers (`defineByok`, `defaultByokStorage`, and more) are on the `@tanstack/ai-solid/byok` subpath.

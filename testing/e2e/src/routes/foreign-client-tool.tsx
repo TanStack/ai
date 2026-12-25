@@ -12,6 +12,9 @@ import { z } from 'zod'
  *
  * With `?approval=1`, `ping` needs approval. The server does not ask for it,
  * so the client shows its own approval (issue #1945).
+ *
+ * With `?emptyStop=1`, the server calls `ping` twice, then ends the next run
+ * with a bare stop. The client must send that next run only once (#2464).
  */
 
 const ping = toolDefinition({
@@ -40,15 +43,16 @@ export const Route = createFileRoute('/foreign-client-tool')({
     approval: search.approval === true || search.approval === 1,
     // `?queue=1` queues a second message while the first run streams.
     queue: search.queue === true || search.queue === 1,
+    emptyStop: search.emptyStop === true || search.emptyStop === 1,
   }),
 })
 
 function ForeignClientToolPage() {
-  const { finish, approval, queue } = Route.useSearch()
+  const { finish, approval, queue, emptyStop } = Route.useSearch()
   const { messages, sendMessage, interrupts } = useChat({
     threadId: 'foreign-client-tool',
     connection: fetchServerSentEvents(
-      `/api/foreign-client-tool?finish=${finish}`,
+      `/api/foreign-client-tool?finish=${finish}${emptyStop ? '&emptyStop=1' : ''}`,
     ),
     tools: [approval ? pingWithApproval : ping],
   })

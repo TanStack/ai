@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/svelte-ai-devtools",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Svelte Devtools plugin for inspecting TanStack AI chat messages, tool calls, streams, and errors.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -56,7 +56,7 @@
   },
   "devDependencies": {
     "svelte": "^5.57.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "keywords": [
     "ai",

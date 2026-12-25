@@ -23,6 +23,7 @@ const geminiReasoning: ReasoningRequest = {
   summary: true,
   budgetTokens: 8192,
 }
+// Gemini 4 Argon takes levels, so `medium` goes out as a thinking level.
 // grok-4.20-reasoning always thinks and has no levels, so even `off` sends
 // no reasoning field.
 const grokReasoning: ReasoningRequest = { level: 'off', summary: true }
@@ -61,10 +62,12 @@ export const Route = createFileRoute('/api/reasoning-wire')({
 
         const headers = testId ? { 'X-Test-Id': testId } : undefined
         const adapter: AnyTextAdapter =
-          provider === 'gemini'
-            ? createGeminiChat('gemini-2.5-flash', DUMMY_KEY, {
-                baseURL: `${LLMOCK_DEFAULT_BASE}/reasoning-wire-gemini`,
-              })
+          provider === 'gemini' || provider === 'gemini-argon'
+            ? createGeminiChat(
+                provider === 'gemini' ? 'gemini-2.5-flash' : 'gemini-4-argon',
+                DUMMY_KEY,
+                { baseURL: `${LLMOCK_DEFAULT_BASE}/reasoning-wire-gemini` },
+              )
             : provider === 'anthropic' || provider === 'anthropic-adaptive'
               ? createAnthropicChat(
                   provider === 'anthropic'
@@ -91,10 +94,14 @@ export const Route = createFileRoute('/api/reasoning-wire')({
                       defaultHeaders: headers,
                       reasoning: compatibleLevels,
                     })
-                  : createOpenaiChat('o3', DUMMY_KEY, {
-                      baseURL: `${LLMOCK_DEFAULT_BASE}/v1`,
-                      defaultHeaders: headers,
-                    })
+                  : createOpenaiChat(
+                      provider === 'openai-terra' ? 'gpt-6.1-terra' : 'o3',
+                      DUMMY_KEY,
+                      {
+                        baseURL: `${LLMOCK_DEFAULT_BASE}/v1`,
+                        defaultHeaders: headers,
+                      },
+                    )
 
         let text = ''
         try {

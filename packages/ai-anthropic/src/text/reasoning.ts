@@ -17,12 +17,32 @@ const isEffort = (value: string): value is AnthropicEffort =>
  */
 const ADAPTIVE_THINKING = /opus-4-[6-9]|sonnet-4-[6-9]|opus-5|sonnet-5|fable-5/
 
+/**
+ * Drop a signed thinking block when the history before it no longer matches.
+ * Compaction rewrites that prefix. The beta is `thinking-binding-controls-2026-08-01`.
+ */
+export const ANTHROPIC_THINKING_BINDING_BETA =
+  'thinking-binding-controls-2026-08-01'
+
+const DROP_BLOCK = {
+  prefix_mismatch_behavior: 'drop_block',
+} as const
+
 /** The Messages API thinking fields for one request. */
 export interface AnthropicThinkingFields {
   thinking?:
-    | { type: 'adaptive'; display: 'summarized' | 'omitted' }
-    | { type: 'enabled'; budget_tokens: number }
+    | {
+        type: 'adaptive'
+        display: 'summarized' | 'omitted'
+        block_binding: typeof DROP_BLOCK
+      }
+    | {
+        type: 'enabled'
+        budget_tokens: number
+        block_binding: typeof DROP_BLOCK
+      }
     | { type: 'disabled' }
+    | { type: 'between_tools' }
   output_config?: { effort: AnthropicEffort }
 }
 
@@ -30,6 +50,9 @@ export interface AnthropicThinkingFields {
  * The thinking fields for `chat({ reasoning })`:
  * - `off`: thinking disabled. A model that cannot stop thinking never gets
  *   here, because the clamp moves `off` to its lowest level.
+ * - `off` on a model whose `off` is `between_tools` (Sonnet 5.5): that type
+ *   alone. It takes no other thinking field and no effort, so the request
+ *   runs at the API's default effort (`high`).
  * - a budget model without adaptive thinking, or a request with
  *   `budgetTokens`: `thinking.type: 'enabled'` with the budget (pi's table
  *   when the request sets none).
@@ -43,6 +66,8 @@ export function anthropicThinking(
 ): AnthropicThinkingFields {
   const resolved = resolveReasoning(request, reasoning)
   if (!resolved || !reasoning) return {}
+  if (resolved.value === 'between_tools')
+    return { thinking: { type: 'between_tools' } }
   if (resolved.level === 'off') return { thinking: { type: 'disabled' } }
   const budgetOnly =
     reasoning.budget &&
@@ -58,11 +83,13 @@ export function anthropicThinking(
             ? { budgetTokens: resolved.budgetTokens }
             : {}),
         }),
+        block_binding: DROP_BLOCK,
       },
     }
   const thinking = {
     type: 'adaptive' as const,
     display: resolved.summary ? ('summarized' as const) : ('omitted' as const),
+    block_binding: DROP_BLOCK,
   }
   const effort = resolved.value
   if (!isEffort(effort)) return { thinking }

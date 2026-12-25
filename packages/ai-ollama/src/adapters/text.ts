@@ -7,6 +7,7 @@ import {
 import {
   resolveReasoning,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorPayload,
   toRunErrorRawEvent,
 } from '@tanstack/ai/adapter-internals'
@@ -48,13 +49,25 @@ export type OllamaTextModel =
   | (string & {})
 
 /**
+ * The HTTP `status` of a failed request. The `ollama` SDK keeps it in
+ * `status_code`, which `toRunErrorDetails` does not read.
+ */
+function ollamaRunErrorDetails(
+  error: unknown,
+): ReturnType<typeof toRunErrorDetails> {
+  return error instanceof Error && 'status_code' in error
+    ? toRunErrorDetails({ status: error.status_code })
+    : {}
+}
+
+/**
  * Resolve model options for a specific model.
  * If the model has explicit options in the map, use those; otherwise use base options.
  */
 type ResolveModelOptions<TModel extends string> =
   TModel extends keyof OllamaChatModelOptionsByName
     ? OllamaChatModelOptionsByName[TModel]
-    : Omit<ChatRequest, 'think'>
+    : Omit<ChatRequest, 'think' | 'model'>
 
 /**
  * The reasoning levels of a model, for `chat({ reasoning })`. A model name
@@ -94,6 +107,56 @@ function ollamaThink(
     return { think: value }
   }
   return {}
+}
+
+/**
+ * Decodes an image source to bytes. ollama-js reads any image string that
+ * names an existing local file from disk, so strings never reach it.
+ */
+function ollamaImageBytes(base64: string): Uint8Array {
+  let binary: string
+  try {
+    binary = atob(base64)
+  } catch {
+    throw new Error('ollama image source is not valid base64.')
+  }
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0))
+}
+
+/**
+ * The bytes Ollama's `images` field takes, for a `url` image source. Ollama
+ * does not fetch URLs, so only a base64 `data:` URL can be sent.
+ */
+function ollamaImageFromUrl(url: string): Uint8Array {
+  // A URL fragment is not part of the data, so drop it before decoding.
+  const hash = url.indexOf('#')
+  const withoutFragment = hash === -1 ? url : url.slice(0, hash)
+  const payload = /^data:[^,]*;base64,(.*)$/is.exec(withoutFragment)?.[1]
+  if (payload === undefined) {
+    throw new Error(
+      'ollama does not fetch image URLs; pass a data source with the base64 ' +
+        'bytes, or a base64 data: URL.',
+    )
+  }
+  let base64: string
+  try {
+    base64 = decodeURIComponent(payload)
+  } catch {
+    throw new Error('ollama image data: URL has malformed percent-encoding.')
+  }
+  return ollamaImageBytes(base64)
+}
+
+/** Configuration for the Ollama text adapter. */
+export interface OllamaTextConfig<
+  TModel extends string = string,
+> extends OllamaClientConfig {
+  /**
+   * Default `modelOptions` for every call. The activity merges them under
+   * the call's `modelOptions`. A key the call sets replaces the default key
+   * in full.
+   */
+  defaultModelOptions?: ResolveModelOptions<TModel>
 }
 
 export interface OllamaTextAdapterOptions {
@@ -143,10 +206,19 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private readonly clientConfig: OllamaClientConfig | undefined
 
   constructor(
-    hostOrClientOrConfig: string | Ollama | OllamaClientConfig | undefined,
+    hostOrClientOrConfig:
+      | string
+      | Ollama
+      | OllamaTextConfig<TModel>
+      | undefined,
     model: TModel,
   ) {
-    super({}, model)
+    const config =
+      typeof hostOrClientOrConfig === 'object' &&
+      !('chat' in hostOrClientOrConfig)
+        ? hostOrClientOrConfig
+        : undefined
+    super({ defaultModelOptions: config?.defaultModelOptions }, model)
     if (
       typeof hostOrClientOrConfig === 'string' ||
       hostOrClientOrConfig === undefined
@@ -157,9 +229,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       // Ollama client instance (has a chat method)
       this.client = hostOrClientOrConfig
     } else {
-      // OllamaClientConfig object
-      this.clientConfig = hostOrClientOrConfig
-      this.client = createOllamaClient(hostOrClientOrConfig)
+      // OllamaTextConfig object
+      const { defaultModelOptions: _defaults, ...clientConfig } =
+        hostOrClientOrConfig
+      this.clientConfig = clientConfig
+      this.client = createOllamaClient(clientConfig)
     }
   }
 
@@ -175,7 +249,16 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const send = wrapFetch ? wrapFetch(fetch) : fetch
     return createOllamaClient(
       this.clientConfig,
-      signal ? (input, init) => send(input, { ...init, signal }) : send,
+      // Keep the stream's own signal too, so its abort() still ends the request.
+      signal
+        ? (input, init) =>
+            send(input, {
+              ...init,
+              signal: init?.signal
+                ? AbortSignal.any([init.signal, signal])
+                : signal,
+            })
+        : send,
     )
   }
 
@@ -217,13 +300,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         }
         ended = true
       } finally {
-        if (signal) {
-          // chat() reuses one signal for every agent-loop step.
-          signal.removeEventListener('abort', onAbort)
-          // A consumer that stops early does not abort the request in
-          // `ollama`, and the listener is gone now, so stop it here.
-          if (!ended) response.abort()
-        }
+        // chat() reuses one signal for every agent-loop step.
+        signal?.removeEventListener('abort', onAbort)
+        // A consumer that stops early does not abort the request in `ollama`,
+        // with or without a caller signal, so stop it here.
+        if (!ended) response.abort()
       }
     } catch (error: unknown) {
       const errorPayload = toRunErrorPayload(
@@ -231,6 +312,9 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         'An unknown error occurred during the chat stream.',
       )
       const rawEvent = toRunErrorRawEvent(error)
+      const details = ollamaRunErrorDetails(error)
+      // The same `code` as a failed structured output call: the HTTP status.
+      const code = errorPayload.code ?? details.status?.toString()
       logger.errors('ollama.chatStream fatal', {
         error,
         source: 'ollama.chatStream',
@@ -241,11 +325,12 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
-        code: errorPayload.code,
+        code,
         ...(rawEvent !== undefined && { rawEvent }),
+        ...details,
         error: {
           message: errorPayload.message,
-          code: errorPayload.code,
+          code,
         },
       }
     }
@@ -314,6 +399,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        ollamaRunErrorDetails(error),
         usage && { usage },
       )
     }
@@ -412,63 +498,6 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         return events
       }
 
-      if (chunk.done) {
-        if (chunk.message.tool_calls && chunk.message.tool_calls.length > 0) {
-          for (const toolCall of chunk.message.tool_calls) {
-            const events = handleToolCall(toolCall)
-            for (const event of events) {
-              yield event
-            }
-          }
-        }
-
-        // Close reasoning events if still open
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
-          yield {
-            type: EventType.REASONING_MESSAGE_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-          yield {
-            type: EventType.REASONING_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
-
-        // Emit TEXT_MESSAGE_END if we had text content
-        if (hasEmittedTextMessageStart) {
-          yield {
-            type: EventType.TEXT_MESSAGE_END,
-            messageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
-
-        const finishUsage = buildOllamaUsage(chunk)
-        yield {
-          type: EventType.RUN_FINISHED,
-          runId,
-          threadId,
-          model: chunk.model,
-          timestamp: Date.now(),
-          finishReason:
-            chunk.done_reason === 'length'
-              ? 'length'
-              : toolCallsEmitted.size > 0
-                ? 'tool_calls'
-                : 'stop',
-          // usage is optional under exactOptionalPropertyTypes; omit the key
-          // entirely when Ollama reported no token counts.
-          ...(finishUsage && { usage: finishUsage }),
-        }
-        continue
-      }
-
       if (chunk.message.content) {
         // Close reasoning before text starts
         if (reasoningMessageId && !hasClosedReasoning) {
@@ -549,6 +578,56 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           timestamp: Date.now(),
         }
       }
+
+      // Ollama sends the text its parsers still buffer (held back while it looked
+      // like a tool call or think tag) on the final `done` chunk, so that chunk
+      // is handled like any other before the run is closed
+      if (chunk.done) {
+        // Close reasoning events if still open
+        if (reasoningMessageId && !hasClosedReasoning) {
+          hasClosedReasoning = true
+          yield {
+            type: EventType.REASONING_MESSAGE_END,
+            messageId: reasoningMessageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+          yield {
+            type: EventType.REASONING_END,
+            messageId: reasoningMessageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+        }
+
+        // Emit TEXT_MESSAGE_END if we had text content
+        if (hasEmittedTextMessageStart) {
+          yield {
+            type: EventType.TEXT_MESSAGE_END,
+            messageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+        }
+
+        const finishUsage = buildOllamaUsage(chunk)
+        yield {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          model: chunk.model,
+          timestamp: Date.now(),
+          finishReason:
+            chunk.done_reason === 'length'
+              ? 'length'
+              : toolCallsEmitted.size > 0
+                ? 'tool_calls'
+                : 'stop',
+          // usage is optional under exactOptionalPropertyTypes; omit the key
+          // entirely when Ollama reported no token counts.
+          ...(finishUsage && { usage: finishUsage }),
+        }
+      }
     }
   }
 
@@ -561,7 +640,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private formatMessages(messages: TextOptions['messages']): Array<Message> {
     return messages.map((msg) => {
       let textContent = ''
-      const images: Array<string> = []
+      const images: Array<Uint8Array> = []
 
       if (Array.isArray(msg.content)) {
         for (const part of msg.content) {
@@ -571,7 +650,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
             if (isFileSource(part.source)) {
               throw unsupportedFileSourceError(this.name)
             }
-            images.push(part.source.value)
+            images.push(
+              part.source.type === 'url'
+                ? ollamaImageFromUrl(part.source.value)
+                : ollamaImageBytes(part.source.value),
+            )
           }
         }
       } else {
@@ -679,7 +762,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
  */
 export function createOllamaChat<TModel extends string>(
   model: TModel,
-  hostOrConfig?: string | OllamaClientConfig,
+  hostOrConfig?: string | OllamaTextConfig<TModel>,
 ): OllamaTextAdapter<TModel> {
   return new OllamaTextAdapter(hostOrConfig, model)
 }
@@ -690,7 +773,8 @@ export function createOllamaChat<TModel extends string>(
  */
 export function ollamaText<TModel extends string>(
   model: TModel,
+  config?: Pick<OllamaTextConfig<TModel>, 'defaultModelOptions'>,
 ): OllamaTextAdapter<TModel> {
   const host = getOllamaHostFromEnv()
-  return new OllamaTextAdapter(host, model)
+  return new OllamaTextAdapter({ host, ...config }, model)
 }

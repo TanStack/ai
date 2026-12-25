@@ -32,7 +32,10 @@ import { openRouterEffort } from '../internal/reasoning'
 import { addPromptCacheMarkers } from '../prompt-cache'
 import { convertToolsToProviderFormat } from '../tools'
 import { getOpenRouterApiKeyFromEnv } from '../utils'
-import { toOpenRouterRunErrorPayload } from '../utils/run-error'
+import {
+  isOpenRouterAbort,
+  toOpenRouterRunErrorPayload,
+} from '../utils/run-error'
 import { buildOpenRouterUsage } from '../usage'
 import { extractUsageCost } from './cost'
 import type { SDKOptions } from '@openrouter/sdk'
@@ -82,6 +85,16 @@ export interface OpenRouterConfig extends SDKOptions {
   retryCodes?: Array<string>
 }
 export type OpenRouterTextModels = (typeof OPENROUTER_CHAT_MODELS)[number]
+
+/** `OpenRouterConfig` plus the text adapter's own options. */
+export type OpenRouterTextConfig<TModel extends string> = OpenRouterConfig & {
+  /**
+   * Default `modelOptions` for every call, e.g. provider routing. `chat()`
+   * merges them under the call's `modelOptions`. A key the call sets
+   * replaces the default key in full.
+   */
+  defaultModelOptions?: ResolveProviderOptions<TModel>
+}
 
 export type OpenRouterTextModelOptions = ExternalTextProviderOptions
 
@@ -173,9 +186,9 @@ export class OpenRouterTextAdapter<
   private readonly sdkOptions: SDKOptions
   private readonly retryCodes: Array<string> | undefined
 
-  constructor(config: OpenRouterConfig, model: TModel) {
-    super({}, model)
-    const { retryCodes, ...sdkOptions } = config
+  constructor(config: OpenRouterTextConfig<TModel>, model: TModel) {
+    const { retryCodes, defaultModelOptions, ...sdkOptions } = config
+    super({ defaultModelOptions }, model)
     this.sdkOptions = sdkOptions
     this.orClient = createOpenRouterChatClient(sdkOptions)
     this.retryCodes = retryCodes
@@ -370,6 +383,13 @@ export class OpenRouterTextAdapter<
       const fail = (message: string) =>
         Object.assign(new Error(message), usage && { usage })
 
+      if (choice?.message.refusal) {
+        throw Object.assign(
+          fail(`Model refused to respond: ${choice.message.refusal}`),
+          { code: 'refusal' },
+        )
+      }
+
       // A response cut off at the output cap is a truncated JSON document —
       // or, for reasoning models, no content at all once the budget went to
       // reasoning. Report it as truncation before the empty-content and
@@ -479,6 +499,7 @@ export class OpenRouterTextAdapter<
     }
 
     let accumulatedContent = ''
+    let refusal = ''
     let accumulatedReasoning = ''
     let hasEmittedTextMessageStart = false
     let reasoningMessageId: string | undefined
@@ -487,6 +508,20 @@ export class OpenRouterTextAdapter<
     let responseId: string | undefined
     let finishReason: string | null | undefined
     let lastUsage: ReturnType<typeof buildOpenRouterUsage>
+
+    const refusalError = (): AdapterYieldChunk => {
+      const message = `Model refused: ${refusal}`
+      return {
+        type: EventType.RUN_ERROR,
+        ...(lastUsage && { usage: lastUsage }),
+        runId: aguiState.runId,
+        model: lastModel || chatOptions.model,
+        timestamp: Date.now(),
+        message,
+        code: 'refusal',
+        error: { message, code: 'refusal' },
+      }
+    }
 
     const closeReasoningLifecycle = function* (this: {
       name: string
@@ -617,6 +652,8 @@ export class OpenRouterTextAdapter<
         if (!choice) continue
         if (choice.finishReason) finishReason = choice.finishReason
 
+        if (choice.delta.refusal) refusal += choice.delta.refusal
+
         const deltaContent = choice.delta.content
         if (deltaContent) {
           yield* closeReasoningLifecycle()
@@ -654,6 +691,11 @@ export class OpenRouterTextAdapter<
           model: lastModel || chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (refusal) {
+        yield refusalError()
+        return
       }
 
       // Same truncation check as `structuredOutput()`: report the token limit
@@ -753,20 +795,25 @@ export class OpenRouterTextAdapter<
         }
       }
 
-      // OpenRouter SDK raises a proprietary `RequestAbortedError` on
-      // caller-initiated abort. Map it (plus the standard DOM `AbortError`)
-      // to `code: 'aborted'` so consumers can distinguish abort from a real
-      // upstream failure.
-      const errName =
-        error && typeof error === 'object'
-          ? ((error as { name?: unknown }).name ?? '')
-          : ''
-      const isAbort =
-        errName === 'AbortError' || errName === 'RequestAbortedError'
+      const isAbort = isOpenRouterAbort(error)
       const errorPayload = toOpenRouterRunErrorPayload(
         error,
         `${this.name}.structuredOutputStream failed`,
       )
+
+      // The model refused before the stream failed: report the refusal.
+      // A caller abort stays an abort.
+      if (refusal && !isAbort) {
+        chatOptions.logger.errors(
+          `${this.name}.structuredOutputStream failed after a refusal`,
+          {
+            error: errorPayload,
+            source: `${this.name}.structuredOutputStream`,
+          },
+        )
+        yield refusalError()
+        return
+      }
 
       const resolvedCode = isAbort ? 'aborted' : errorPayload.code
       const rawEvent = isAbort ? undefined : toRunErrorRawEvent(error)
@@ -877,6 +924,23 @@ export class OpenRouterTextAdapter<
       return usage && { ...usage, ...extractUsageCost(lastUsage) }
     }
     let pendingFinishReason: ChatStreamChoice['finishReason'] | undefined
+    let refusal = ''
+    const refusalError = (): AdapterYieldChunk => {
+      const usage = runUsage()
+      return {
+        type: EventType.RUN_ERROR,
+        ...(usage && { usage }),
+        runId: aguiState.runId,
+        model: lastModel || options.model,
+        timestamp: Date.now(),
+        message: refusal,
+        code: 'refusal',
+        error: { message: refusal, code: 'refusal' },
+      }
+    }
+    // Set from the last chunk only. A usage-only tail completes the body.
+    // An early EOF has no finish reason and no usage-only tail.
+    let endsWithUsageOnlyChunk = false
 
     // Track tool calls being streamed (arguments come in chunks).
     const toolCallsInProgress = new Map<
@@ -891,7 +955,6 @@ export class OpenRouterTextAdapter<
 
     // Reasoning lifecycle (driven by inline reasoning extraction below).
     let reasoningMessageId: string | undefined
-    let hasClosedReasoning = false
     // Track whether ANY tool call lifecycle was actually completed across the
     // entire stream. Lets us downgrade a `tool_calls` finishReason to `stop`
     // when the upstream signalled tool calls but never produced a complete
@@ -903,6 +966,7 @@ export class OpenRouterTextAdapter<
 
     try {
       for await (const chunk of stream) {
+        endsWithUsageOnlyChunk = !chunk.choices?.length && chunk.usage != null
         if (chunk.id) responseId = chunk.id
         const choiceForLog = chunk.choices[0]
         options.logger.provider(
@@ -1008,6 +1072,7 @@ export class OpenRouterTextAdapter<
         if (!choice) continue
 
         const delta = choice.delta
+        if (delta.refusal) refusal += delta.refusal
         const deltaContent = delta.content
         const deltaToolCalls = delta.toolCalls
 
@@ -1015,8 +1080,7 @@ export class OpenRouterTextAdapter<
         if (deltaContent) {
           // Close reasoning before text starts so consumers see a clean
           // REASONING_END before any TEXT_MESSAGE_START.
-          if (reasoningMessageId && !hasClosedReasoning) {
-            hasClosedReasoning = true
+          if (reasoningMessageId) {
             yield {
               type: EventType.REASONING_MESSAGE_END,
               messageId: reasoningMessageId,
@@ -1029,6 +1093,7 @@ export class OpenRouterTextAdapter<
               model: chunk.model || options.model,
               timestamp: Date.now(),
             }
+            reasoningMessageId = undefined
           }
 
           // Emit TEXT_MESSAGE_START on first text content
@@ -1187,8 +1252,35 @@ export class OpenRouterTextAdapter<
 
           // Remember the upstream finishReason; RUN_FINISHED is emitted at
           // end-of-stream so we pick up the trailing usage-only chunk too.
-          pendingFinishReason = choice.finishReason
+          if (choice.finishReason != null) {
+            pendingFinishReason = choice.finishReason
+          }
         }
+      }
+
+      // A stream that produced nothing at all still owes the consumer one
+      // start and one terminal event.
+      if (!aguiState.hasEmittedRunStarted) {
+        aguiState.hasEmittedRunStarted = true
+        yield {
+          type: EventType.RUN_STARTED,
+          runId: aguiState.runId,
+          threadId: aguiState.threadId,
+          model: options.model,
+          timestamp: Date.now(),
+          parentRunId: options.parentRunId,
+        }
+        const message = `${this.name}.chatStream ended before the provider sent any event`
+        yield {
+          type: EventType.RUN_ERROR,
+          runId: aguiState.runId,
+          model: options.model,
+          timestamp: Date.now(),
+          message,
+          code: 'incomplete-stream',
+          error: { message, code: 'incomplete-stream' },
+        }
+        return
       }
 
       // Emit a single terminal RUN_FINISHED after the iterator is exhausted.
@@ -1244,8 +1336,7 @@ export class OpenRouterTextAdapter<
 
         // Close any reasoning lifecycle that text never closed (no text
         // content arrived, or the stream cut off before text started).
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
+        if (reasoningMessageId) {
           yield {
             type: EventType.REASONING_MESSAGE_END,
             messageId: reasoningMessageId,
@@ -1258,6 +1349,29 @@ export class OpenRouterTextAdapter<
             model: lastModel || options.model,
             timestamp: Date.now(),
           }
+          reasoningMessageId = undefined
+        }
+
+        // A refusal is not an answer: report it instead of an empty stop.
+        if (refusal) {
+          yield refusalError()
+          return
+        }
+
+        if (!pendingFinishReason && !endsWithUsageOnlyChunk) {
+          const message = `${this.name}.chatStream ended before the provider sent a finish reason`
+          const usage = runUsage()
+          yield {
+            type: EventType.RUN_ERROR,
+            ...(usage && { usage }),
+            runId: aguiState.runId,
+            model: lastModel || options.model,
+            timestamp: Date.now(),
+            message,
+            code: 'incomplete-stream',
+            error: { message, code: 'incomplete-stream' },
+          }
+          return
         }
 
         // An unknown finishReason must not end the run as a success.
@@ -1283,6 +1397,9 @@ export class OpenRouterTextAdapter<
 
         // Map upstream finishReason to AG-UI's narrower vocabulary while
         // preserving the upstream value when it falls outside the AG-UI set.
+        // `length` wins over `tool_calls`, as in openai-base: the output limit
+        // cut a tool call that was closed above, and the engine must see
+        // `length` so it does not run that call.
         // Use `tool_calls` only when a TOOL_CALL_END was actually emitted.
         // OpenRouter emits 'error' as a finish reason for upstream errors;
         // collapse to 'content_filter' (the closest AG-UI equivalent).
@@ -1290,16 +1407,17 @@ export class OpenRouterTextAdapter<
           | 'tool_calls'
           | 'length'
           | 'content_filter'
-          | 'stop' = emittedAnyToolCallEnd
-          ? 'tool_calls'
-          : pendingFinishReason === 'tool_calls'
-            ? 'stop'
-            : pendingFinishReason === 'length'
-              ? 'length'
-              : pendingFinishReason === 'content_filter' ||
-                  pendingFinishReason === 'error'
-                ? 'content_filter'
-                : 'stop'
+          | 'stop' =
+          pendingFinishReason === 'length'
+            ? 'length'
+            : emittedAnyToolCallEnd
+              ? 'tool_calls'
+              : pendingFinishReason === 'tool_calls'
+                ? 'stop'
+                : pendingFinishReason === 'content_filter' ||
+                    pendingFinishReason === 'error'
+                  ? 'content_filter'
+                  : 'stop'
 
         const finalUsage = runUsage()
 
@@ -1332,6 +1450,13 @@ export class OpenRouterTextAdapter<
         error: errorPayload,
         source: `${this.name}.processStreamChunks`,
       })
+
+      // A refusal wins over a later stream error. A caller abort stays an
+      // abort.
+      if (refusal && !isOpenRouterAbort(error)) {
+        yield refusalError()
+        return
+      }
 
       // Emit AG-UI RUN_ERROR. `rawEvent` carries the provider's structured
       // error body (e.g. the mid-stream `chunk.error` rethrown above) when
@@ -1770,14 +1895,14 @@ function extractReasoningText(chunk: ChatStreamChunk): string {
 export function createOpenRouterText<TModel extends OpenRouterTextModels>(
   model: TModel,
   apiKey: string,
-  config?: Omit<OpenRouterConfig, 'apiKey'>,
+  config?: Omit<OpenRouterTextConfig<TModel>, 'apiKey'>,
 ): OpenRouterTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   return new OpenRouterTextAdapter({ apiKey, ...config }, model)
 }
 
 export function openRouterText<TModel extends OpenRouterTextModels>(
   model: TModel,
-  config?: Omit<OpenRouterConfig, 'apiKey'>,
+  config?: Omit<OpenRouterTextConfig<TModel>, 'apiKey'>,
 ): OpenRouterTextAdapter<TModel, ResolveToolCapabilities<TModel>> {
   const apiKey = getOpenRouterApiKeyFromEnv()
   return createOpenRouterText(model, apiKey, config)

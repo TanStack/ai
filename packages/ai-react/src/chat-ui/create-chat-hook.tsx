@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import type { ComponentType } from 'react'
 import type { InferredClientContext } from '@tanstack/ai-client'
 import type {
+  ChatUIActivitiesOf,
   ChatUIInterruptsOf,
   ChatUISchemaOf,
   ChatUIToolsOf,
@@ -15,7 +16,9 @@ type HeadlessOptions<TOptions> = UseChatOptions<
   ChatUIToolsOf<TOptions>,
   ChatUISchemaOf<TOptions>,
   InferredClientContext<ChatUIToolsOf<TOptions>>,
-  ChatUIInterruptsOf<TOptions>
+  ChatUIInterruptsOf<TOptions>,
+  undefined,
+  ChatUIActivitiesOf<TOptions>
 >
 
 type ChatInstanceOverrides<TOptions> = {
@@ -43,6 +46,7 @@ type ChatInstanceOverrides<TOptions> = {
  *   partsComponents: { fallback: FallbackPart },
  *   toolsComponents: { getWeather: WeatherTool, purchaseItem: PurchaseTool },
  *   interruptsComponents: { generic: { choosePlan: ChoosePlan } },
+ *   activitiesComponents: { 'sandbox.status': SandboxCard },
  * })
  *
  * function Support() {
@@ -67,7 +71,9 @@ export function createChatHook<
     chatComponents as ChatUIFactoryConfig<NoInfer<TOptions>, TInput>,
   )
 
-  function useAppChat(overrides: ChatInstanceOverrides<TOptions>) {
+  function useAppChat(
+    overrides: ChatInstanceOverrides<TOptions>,
+  ): ChatUIHost<TOptions> & { AppChat: ComponentType } {
     const chat = useUnboundChat({
       ...(options as HeadlessOptions<TOptions>),
       ...overrides,
@@ -86,9 +92,17 @@ export function createChatHook<
       return AppChatImpl
     }, [])
 
-    return Object.assign(chat, { AppChat }) as ChatUIHost<TOptions> & {
-      AppChat: ComponentType
-    }
+    return useMemo<
+      ChatUIHost<TOptions> & {
+        AppChat: ComponentType
+      }
+    >(
+      () =>
+        ({ ...chat, AppChat }) as ChatUIHost<TOptions> & {
+          AppChat: ComponentType
+        },
+      [chat, AppChat],
+    )
   }
 
   return {

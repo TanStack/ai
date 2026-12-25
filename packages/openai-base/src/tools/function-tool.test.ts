@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { lazySearchInputSchema } from '@tanstack/ai'
 import { convertFunctionToolToAdapterFormat } from './function-tool'
 import type { Tool } from '@tanstack/ai'
 
@@ -14,6 +15,28 @@ describe('function-tool adapter converter', () => {
 
     expect(out.strict).toBe(false)
     expect(out.parameters).toEqual(booleanSchemaTool.inputSchema)
+  })
+
+  it('keeps lazySearchInputSchema satisfiable under OpenAI strict conversion', () => {
+    const out = convertFunctionToolToAdapterFormat({
+      name: '__lazy__tool__discovery__',
+      description: 'Find tools',
+      inputSchema: lazySearchInputSchema,
+    })
+
+    expect(out.strict).toBe(true)
+    const params = out.parameters as {
+      anyOf?: unknown
+      additionalProperties?: boolean
+      required?: Array<string>
+      properties?: Record<string, { type?: unknown }>
+    }
+    expect(params.anyOf).toBeUndefined()
+    expect(params.additionalProperties).toBe(false)
+    expect(params.required?.slice().sort()).toEqual(['query', 'toolNames'])
+    // Optional fields become nullable, so a query-only or names-only call matches.
+    expect(params.properties?.query?.type).toEqual(['string', 'null'])
+    expect(params.properties?.toolNames?.type).toEqual(['array', 'null'])
   })
 })
 

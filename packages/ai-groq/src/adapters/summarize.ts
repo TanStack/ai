@@ -8,7 +8,12 @@ import type { GroqClientConfig } from '../utils/client'
 /**
  * Configuration for Groq summarize adapter
  */
-export interface GroqSummarizeConfig extends GroqClientConfig {}
+export interface GroqSummarizeConfig<
+  TModel extends GroqSummarizeModel = GroqSummarizeModel,
+> extends GroqClientConfig {
+  /** Default `modelOptions` for every call, as on the text adapter. */
+  defaultModelOptions?: InferTextProviderOptions<GroqTextAdapter<TModel>>
+}
 
 /** Model type for Groq summarization */
 export type GroqSummarizeModel = (typeof GROQ_CHAT_MODELS)[number]
@@ -30,7 +35,7 @@ export type GroqSummarizeModel = (typeof GROQ_CHAT_MODELS)[number]
 export function createGroqSummarize<TModel extends GroqSummarizeModel>(
   model: TModel,
   apiKey: string,
-  config?: Omit<GroqSummarizeConfig, 'apiKey'>,
+  config?: Omit<GroqSummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<GroqTextAdapter<TModel>>
@@ -68,7 +73,7 @@ export function createGroqSummarize<TModel extends GroqSummarizeModel>(
  */
 export function groqSummarize<TModel extends GroqSummarizeModel>(
   model: TModel,
-  config?: Omit<GroqSummarizeConfig, 'apiKey'>,
+  config?: Omit<GroqSummarizeConfig<TModel>, 'apiKey'>,
 ): ChatStreamSummarizeAdapter<
   TModel,
   InferTextProviderOptions<GroqTextAdapter<TModel>>

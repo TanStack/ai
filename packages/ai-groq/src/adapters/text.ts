@@ -1,3 +1,4 @@
+import type { DefaultModelOptionsConfig } from '@tanstack/ai/adapters'
 import {
   OpenAIBaseChatCompletionsTextAdapter,
   createOpenAIClient,
@@ -19,7 +20,12 @@ import type {
 } from '../model-meta'
 import type { GroqMessageMetadataByModality } from '../message-types'
 import type { GroqClientConfig } from '../utils/client'
-import type { OpenAIBaseTextAdapterOptions } from '@tanstack/openai-base'
+import type { GroqTextProviderOptions } from '../text/text-provider-options'
+import type {
+  OpenAIBaseTextAdapterOptions,
+  StrictSchemaOptions,
+  StructuredOutputCompatibility,
+} from '@tanstack/openai-base'
 import type OpenAI from 'openai'
 
 /** The reasoning levels of a model, for `chat({ reasoning })`. `never`: none. */
@@ -36,8 +42,11 @@ type ResolveToolCapabilities<TModel extends string> =
 /**
  * Configuration for Groq text adapter
  */
-export interface GroqTextConfig
-  extends GroqClientConfig, OpenAIBaseTextAdapterOptions {}
+export interface GroqTextConfig<TProviderOptions = GroqTextProviderOptions>
+  extends
+    GroqClientConfig,
+    OpenAIBaseTextAdapterOptions,
+    DefaultModelOptionsConfig<TProviderOptions> {}
 
 /**
  * Re-export of the public provider options type
@@ -76,8 +85,14 @@ export class GroqTextAdapter<
   override readonly name = 'groq' as const
   override readonly inputModalities = GROQ_MODEL_INPUT_MODALITIES[this.model]
 
-  constructor(config: GroqTextConfig, model: TModel) {
-    super(model, 'groq', createOpenAIClient(withGroqDefaults(config)), config)
+  constructor(
+    { defaultModelOptions, ...config }: GroqTextConfig<TProviderOptions>,
+    model: TModel,
+  ) {
+    super(model, 'groq', createOpenAIClient(withGroqDefaults(config)), {
+      ...config,
+      defaultModelOptions,
+    })
   }
 
   protected override modelReasoning(model: string) {
@@ -149,8 +164,13 @@ export class GroqTextAdapter<
   protected override makeStructuredOutputCompatibleWithMap(
     schema: Record<string, any>,
     originalRequired?: Array<string>,
-  ) {
-    return makeGroqStructuredOutputCompatibleWithMap(schema, originalRequired)
+    options?: StrictSchemaOptions,
+  ): StructuredOutputCompatibility {
+    return makeGroqStructuredOutputCompatibleWithMap(
+      schema,
+      originalRequired,
+      options,
+    )
   }
 
   protected override async *processStreamChunks(
@@ -243,7 +263,7 @@ export function createGroqText<
 >(
   model: TModel,
   apiKey: string,
-  config?: Omit<GroqTextConfig, 'apiKey'>,
+  config?: Omit<GroqTextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): GroqTextAdapter<TModel> {
   return new GroqTextAdapter({ apiKey, ...config }, model)
 }
@@ -258,7 +278,7 @@ export function createGroqText<
  */
 export function groqText<TModel extends (typeof GROQ_CHAT_MODELS)[number]>(
   model: TModel,
-  config?: Omit<GroqTextConfig, 'apiKey'>,
+  config?: Omit<GroqTextConfig<ResolveProviderOptions<TModel>>, 'apiKey'>,
 ): GroqTextAdapter<TModel> {
   const apiKey = getGroqApiKeyFromEnv()
   return createGroqText(model, apiKey, config)

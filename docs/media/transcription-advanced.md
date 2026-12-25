@@ -2,7 +2,7 @@
 title: "Transcription: Advanced"
 id: transcription-advanced
 order: 4.1
-description: "Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, errors, and API keys for transcription in TanStack AI."
+description: "Provider examples, OpenAI model options, speaker diarization, the result type, audio formats, per-call HTTP changes, errors, and API keys for transcription in TanStack AI."
 keywords:
   - tanstack ai
   - transcription
@@ -128,7 +128,7 @@ import { generateTranscription } from '@tanstack/ai'
 import { openaiTranscription } from '@tanstack/ai-openai'
 
 export const transcribeFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     (data: { audio: string; language?: string; threadId: string }) => data,
   )
   .handler(async ({ data }) => {
@@ -159,6 +159,13 @@ export function Transcriber() {
 
 ### Server function that streams
 
+`generateTranscription({ stream: true })` sends AG-UI text events and the final `generation:result` event.
+
+- For `json` or no format, `gpt-transcribe` sends text deltas as it transcribes. For another format, it sends one final delta.
+- `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` accept `json` and `text`. If the format is not `json`, each model waits and sends one delta. The format `verbose_json` returns an API error.
+- An adapter without `transcribeStream`, including `whisper-1`, sends the completed text in one delta.
+- If you pass `middleware`, the activity sends one delta after the middleware completes.
+
 ```typescript ignore
 // lib/server-functions.ts
 import { createServerFn } from '@tanstack/react-start'
@@ -166,30 +173,36 @@ import { generateTranscription, toServerSentEventsResponse } from '@tanstack/ai'
 import { openaiTranscription } from '@tanstack/ai-openai'
 
 export const transcribeStreamFn = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     (data: { audio: string; language?: string; threadId: string }) => data,
   )
   .handler(({ data }) => {
-    return toServerSentEventsResponse(
-      generateTranscription({
-        adapter: openaiTranscription('gpt-4o-transcribe'),
-        audio: data.audio,
-        language: data.language,
-        stream: true,
-        threadId: data.threadId,
-      }),
-    )
+    const abortController = new AbortController()
+    const stream = generateTranscription({
+      adapter: openaiTranscription('gpt-transcribe'),
+      audio: data.audio,
+      language: data.language,
+      abortSignal: abortController.signal,
+      stream: true,
+      threadId: data.threadId,
+    })
+    return toServerSentEventsResponse(stream, { abortController })
   })
 ```
 
 ```tsx
+import type { ChangeEvent } from 'react'
+import { useState } from 'react'
 import { useTranscription } from '@tanstack/ai-react'
 import { transcribeStreamFn } from '../lib/server-functions'
 
 const threadId = 'transcription'
 
 export function Transcriber() {
-  const { generate, result, isLoading } = useTranscription({
+  const [transcript, setTranscript] = useState('')
+  const [isReading, setIsReading] = useState(false)
+  const [fileError, setFileError] = useState('')
+  const { generate, result, isLoading, error, reset } = useTranscription({
     fetcher: (input, { threadId }) => {
       if (typeof input.audio !== 'string') {
         throw new Error('Expected base64 or data URL audio')
@@ -199,8 +212,66 @@ export function Transcriber() {
       })
     },
     threadId,
+    onChunk(chunk) {
+      if (chunk.type === 'TEXT_MESSAGE_START') {
+        setTranscript('')
+      } else if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
+        setTranscript((current) => current + chunk.delta)
+      }
+    },
   })
-  // Render the same way as in the quick setup.
+  const displayedTranscript =
+    isReading || isLoading || error || fileError
+      ? transcript
+      : (result?.text ?? transcript)
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    reset()
+    setTranscript('')
+    setFileError('')
+    setIsReading(true)
+    const reader = new FileReader()
+    reader.onload = () => {
+      const audio = reader.result
+      if (typeof audio !== 'string') {
+        setFileError('Audio file read failed.')
+        setIsReading(false)
+        return
+      }
+      void generate({ audio, language: 'en' })
+      setIsReading(false)
+    }
+    reader.onerror = () => {
+      setFileError(
+        reader.error?.message || 'Audio file read failed.',
+      )
+      setIsReading(false)
+    }
+    reader.onabort = () => {
+      setFileError('The browser stopped reading the audio file.')
+      setIsReading(false)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  return (
+    <div>
+      <input
+        type="file"
+        accept="audio/*"
+        onChange={handleFile}
+        disabled={isReading || isLoading}
+      />
+      {isReading && <p>Reading audio file...</p>}
+      {isLoading && <p>Transcribing...</p>}
+      {fileError && <p role="alert">{fileError}</p>}
+      {error && <p role="alert">{error.message}</p>}
+      {displayedTranscript && <p>{displayedTranscript}</p>}
+    </div>
+  )
 }
 ```
 
@@ -346,6 +417,43 @@ interface TranscriptionResult {
 | `whisper-1` | Whisper large-v2 | General transcription, word timestamps |
 
 OpenAI accepts these audio formats: `mp3`, `mp4`, `mpeg`, `mpga`, `m4a`, `wav`, `webm`, `flac`, and `ogg`. The maximum file size is 25 MB.
+
+## Change the HTTP request of a call
+
+Pass `wrapFetch` to `generateTranscription()` to change the HTTP request of that one call. For example, send a new idempotency key for each upload:
+
+```typescript
+import { generateTranscription } from '@tanstack/ai'
+import { openaiTranscription } from '@tanstack/ai-openai'
+import { audioFile } from './audio'
+
+const uploadId = crypto.randomUUID()
+
+const result = await generateTranscription({
+  adapter: openaiTranscription('gpt-transcribe'),
+  audio: audioFile,
+  threadId: 'thread-1',
+  wrapFetch: (next) => (input, init) => {
+    const headers = new Headers(init?.headers)
+    headers.set('Idempotency-Key', uploadId)
+    return next(input, { ...init, headers })
+  },
+})
+```
+
+- A wrapper gets the next `fetch` and gives back a new one. It can change the URL, the headers, the request, or the response.
+- The wrapper applies to this call only. A header that is the same for every call goes in the adapter config, as `defaultHeaders`.
+- `chat()` takes the same option. See [Change the HTTP requests of a call](../advanced/middleware#change-the-http-requests-of-a-call).
+
+These transcription adapters support `wrapFetch`:
+
+- OpenAI, OpenAI-compatible, and Lovable.
+- Groq and Grok (xAI).
+- BytePlus and OpenRouter. With an OpenRouter `httpClient`, each wrapped request still goes through it.
+- Cloudflare, on the REST path. In binding mode, the adapter sends no HTTP request, so it ignores `wrapFetch`.
+- Vercel AI Gateway.
+
+ElevenLabs, Cartesia, and fal.ai ignore `wrapFetch`.
 
 ## Errors
 

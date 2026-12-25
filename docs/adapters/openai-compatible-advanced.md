@@ -167,6 +167,29 @@ const stream = chat({
 
 `reasoning: "high"` sends `enable_thinking: true`, and `reasoning: "off"` sends `enable_thinking: false`. To build a complete adapter with reasoning, see [Add reasoning to your adapter](../advanced/extend-adapter-advanced#add-reasoning-to-your-adapter).
 
+## Send the thinking back
+
+Set `replayReasoningAs` to the field that your provider reads thinking from. Then each assistant message goes back to the provider with its thinking text on that field:
+
+```typescript
+import { openaiCompatible } from "@tanstack/ai-openai/compatible";
+
+const deepseek = openaiCompatible({
+  name: "deepseek",
+  baseURL: "https://api.deepseek.com/v1",
+  apiKey: process.env.DEEPSEEK_API_KEY!,
+  models: ["deepseek-reasoner"],
+  replayReasoningAs: "reasoning_content",
+});
+```
+
+Use this option for a model that thinks and calls tools. The model reads the thinking of the step that made the tool call when the tool result comes in.
+
+- DeepSeek and llama.cpp read `reasoning_content`. Some gateways read `reasoning`. Your provider's docs give the field name.
+- Without the option, the adapter does not send the thinking. The field is not in the OpenAI Chat Completions schema, and an endpoint can reject it.
+- `openaiCompatibleText` takes the same option.
+- `api: "responses"` ignores the option.
+
 ## Azure OpenAI
 
 Use `createAzureOpenaiText` from `@tanstack/ai-openai`. It sets the `api-key` header, the endpoint, the API version, and the deployment name for you:

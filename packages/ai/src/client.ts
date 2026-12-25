@@ -5,7 +5,9 @@ import type {
   TranscriptionOptions,
   VoiceGenerationOptions,
   VideoGenerationOptions,
+  Model3dGenerationOptions,
   WorldGenerationOptions,
+  Motion3dGenerationOptions,
   LiveVideoGenerationOptions,
 } from './types'
 
@@ -15,8 +17,10 @@ export type GenerationKind =
   | 'tts'
   | 'voice'
   | 'video'
+  | '3dModel'
   | 'transcription'
   | 'world'
+  | 'motion3d'
   | 'liveVideo'
 
 type GenerationInputByKind = {
@@ -25,8 +29,10 @@ type GenerationInputByKind = {
   tts: Omit<TTSOptions, 'logger' | 'model'>
   voice: Omit<VoiceGenerationOptions, 'logger' | 'model'>
   video: Omit<VideoGenerationOptions, 'logger' | 'model'>
+  '3dModel': Omit<Model3dGenerationOptions, 'logger' | 'model'>
   transcription: Omit<TranscriptionOptions, 'logger' | 'model'>
   world: Omit<WorldGenerationOptions, 'logger' | 'model'>
+  motion3d: Omit<Motion3dGenerationOptions, 'logger' | 'model'>
   liveVideo: Omit<LiveVideoGenerationOptions, 'logger' | 'model'>
 }
 
@@ -43,8 +49,10 @@ const generationKinds = [
   'tts',
   'voice',
   'video',
+  '3dModel',
   'transcription',
   'world',
+  'motion3d',
   'liveVideo',
 ] as const satisfies ReadonlyArray<GenerationKind>
 
@@ -85,7 +93,9 @@ function requiredKeysForKind(kind: GenerationKind): Array<string> {
     case 'image':
     case 'audio':
     case 'video':
+    case '3dModel':
     case 'world':
+    case 'motion3d':
     case 'liveVideo':
       return ['prompt']
   }
@@ -157,7 +167,7 @@ export async function generationParamsFromRequest<TKind extends GenerationKind>(
   return generationParamsFromBody(kind, body)
 }
 
-export { EventType } from '@ag-ui/core'
+export { EventType, PROTOCOL_VERSION } from '@ag-ui/core'
 export type { RunAgentInput } from '@ag-ui/core'
 
 export {
@@ -193,6 +203,7 @@ export {
   type InferToolInput,
   type InferToolName,
   type InferToolOutput,
+  type InferToolResultMetadata,
   type ApprovalCapabilityOf,
   type ApprovalSchemaConfig,
   type ApprovalSchemaOf,
@@ -337,6 +348,33 @@ export {
   INTERRUPT_PAYLOAD_METADATA_KEY,
 } from './interrupt-definition'
 export {
+  defineActivityType,
+  sandboxApprovalActivity,
+  sandboxStatusActivity,
+} from './activity-types'
+export type {
+  ActivityContentInput,
+  ActivityContentOf,
+  ActivityPartOf,
+  ActivityTypeDefinition,
+  AnyActivityTypeDefinition,
+  BuiltInActivityPart,
+  OtherActivityPart,
+  OtherActivityType,
+  SandboxApprovalContent,
+  SandboxStatusContent,
+  TypedActivityPart,
+} from './activity-types'
+export type {
+  GenUIAdapter,
+  GenUIClientAdapter,
+  GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
+  InferGenUISurface,
+} from './middlewares/gen-ui'
+export {
   INTERRUPT_CONTINUATION_METADATA_KEY,
   INTERRUPT_CONTINUATION_VERSION,
   genericInterruptContinuationFromDescriptor,
@@ -383,7 +421,12 @@ export type {
   RealtimeMessage,
   RealtimeMessagePart,
   RealtimeMode,
+  RealtimeRelayAdapter,
+  RealtimeConnectOptions,
+  RealtimeRelayCreateSession,
+  RealtimeSessionAnswer,
   RealtimeSessionConfig,
+  RealtimeSessionRequest,
   RealtimeStatus,
   RealtimeToken,
   RealtimeAudioPart,

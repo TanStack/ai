@@ -1,6 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { chat } from '@tanstack/ai'
-import { createAnthropicChat } from '@tanstack/ai-anthropic'
+import { chat, summarize } from '@tanstack/ai'
+import {
+  createAnthropicChat,
+  createAnthropicSummarize,
+} from '@tanstack/ai-anthropic'
 import { webSearchTool } from '@tanstack/ai-anthropic/tools'
 
 const DUMMY_KEY = 'sk-ant-e2e-test-dummy-key'
@@ -10,6 +13,8 @@ const DUMMY_KEY = 'sk-ant-e2e-test-dummy-key'
  *
  * The route sets `reasoning: 'medium'`, and the companion spec asserts that
  * the adapter sends it as `output_config.effort` in the Messages request.
+ * `?reasoning=off` sends `off` with `summary: false` instead, which the
+ * adapter sends as `thinking: { type: 'between_tools' }` alone.
  *
  * A custom `fetch` captures the outgoing request and answers with a synthetic
  * Claude SSE stream, so the run finishes without a real Anthropic key or an
@@ -69,14 +74,16 @@ function makeSyntheticAnthropicStream(): ReadableStream<Uint8Array> {
 export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
         const capturedRequests: Array<Record<string, unknown> | null> = []
+        const capturedBetaHeaders: Array<string | null> = []
 
         /** Records the outgoing request and answers with the synthetic stream. */
         const capturingFetch: typeof fetch = async (input, init) => {
           const req =
             input instanceof Request ? input : new Request(input, init)
           const rawBody = await req.text()
+          capturedBetaHeaders.push(req.headers.get('anthropic-beta'))
           capturedRequests.push(
             rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : null,
           )
@@ -89,7 +96,29 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
           })
         }
 
+        const off = new URL(request.url).searchParams.get('reasoning') === 'off'
+
         try {
+          // `?activity=summarize`: this model rejects sampling, so the
+          // summarize default `temperature: 0.3` must stay off the wire (#1703).
+          if (
+            new URL(request.url).searchParams.get('activity') === 'summarize'
+          ) {
+            await summarize({
+              threadId: 'anthropic-sonnet-5-5-summarize-wire',
+              adapter: createAnthropicSummarize(
+                'claude-sonnet-5-5',
+                DUMMY_KEY,
+                {
+                  fetch: capturingFetch,
+                },
+              ),
+              text: '[sonnet-5-5] summarize a short trip plan',
+              maxLength: 64,
+            })
+            return Response.json({ ok: true, capturedRequests })
+          }
+
           for await (const _ of chat({
             threadId: 'anthropic-sonnet-5-5-wire',
             adapter: createAnthropicChat('claude-sonnet-5-5', DUMMY_KEY, {
@@ -104,8 +133,9 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
                 type: 'web_search_20250305',
               }),
             ],
-            // The adapter sends the level as output_config.effort.
-            reasoning: 'medium',
+            // The adapter sends the level as output_config.effort, and `off`
+            // as between_tools.
+            reasoning: off ? { level: 'off', summary: false } : 'medium',
             modelOptions: { max_tokens: 1024 },
           })) {
             // Drain the stream.
@@ -118,7 +148,11 @@ export const Route = createFileRoute('/api/anthropic-sonnet-5-5-wire')({
           })
         }
 
-        return Response.json({ ok: true, capturedRequests })
+        return Response.json({
+          ok: true,
+          capturedRequests,
+          capturedBetaHeaders,
+        })
       },
     },
   },

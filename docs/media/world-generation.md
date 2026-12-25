@@ -191,7 +191,7 @@ What you get back:
 
 Models: `marble-1.1-plus`, `marble-1.1` (the World Labs default), `marble-1.0`, and `marble-1.0-draft`. See the [World Labs adapter](../adapters/worldlabs) for image and video inputs.
 
-A full app is in [`examples/ts-react-media`](https://github.com/TanStack/ai/tree/main/examples/ts-react-media). Open the World tab. Pick a Reactor model for a live stream, or a Marble model for a finished 3D world. What the example shows:
+A full app is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select the World tab. Pick a Reactor model for a live stream, or a Marble model for a finished 3D world. What the example shows:
 
 - If splat files are present, it loads one SPZ in Spark. If not, it shows a thumbnail and an Open in Marble link.
 - It can download the Marble files when the response includes them.

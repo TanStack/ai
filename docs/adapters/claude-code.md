@@ -162,6 +162,34 @@ Ask it "Fix the failing test in utils.test.ts". You see the agent's text, plus a
 
 To learn more about sandboxes, see [Sandboxes](../sandbox/overview).
 
+## Record the text Claude Code adds
+
+Read the `claude-code.synthetic-message` custom event to get each message that Claude Code adds to the conversation itself. When the model loads a Skill, the body of the Skill is one of these messages. It comes after the `TOOL_CALL_RESULT` of the Skill call and before the model's next output. The event does not name the call, and events from bridged tools can come between the result and the event.
+
+The value of the event has one field, `content`: the message as Claude Code sent it. It is a string or an array of content blocks.
+
+The event goes to the client with the other custom events, as tool results do. To record it, read it in a middleware:
+
+```ts
+import type { ChatMiddleware } from "@tanstack/ai";
+
+const recordSkillText: ChatMiddleware = {
+  name: "record-skill-text",
+  onChunk: (_ctx, chunk) => {
+    if (
+      chunk.type === "CUSTOM" &&
+      chunk.name === "claude-code.synthetic-message"
+    ) {
+      console.log(chunk.value.content);
+    }
+  },
+};
+```
+
+Add `recordSkillText` to `middleware`, after `withSandbox(sandbox)`. Your log now has the text of each Skill the model loaded.
+
+Do not drop the event in a run with `durability`. A takeover translates the journal again and compares it with the stored log, so a log without the event diverges. See [Replay and divergence](../sandbox/takeover-advanced#replay-and-divergence).
+
 ## Resume a session
 
 Claude Code keeps its working context between turns: the files it read, the commands it ran, and what it found. The adapter sends the session id of each run as a custom event named `claude-code.session-id`. Send it back in `modelOptions.sessionId` to continue the session.
@@ -353,6 +381,7 @@ Do you only need JSON from a prompt, with no repo? Use `@tanstack/ai-anthropic`.
 
 | Model | Reasoning levels | What `reasoning` sets |
 | --- | --- | --- |
+| `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-haiku-5-5`, `claude-fable-5-1`, `claude-fable-5` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort` |
 | `claude-opus-4-8`, `claude-opus-4-7`, `opus` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort` |
 | `claude-opus-4-6`, `claude-sonnet-4-6`, `sonnet` | `low`, `medium`, `high`, `max` | `--effort` |
 | `claude-haiku-4-5`, `haiku` | `off`, `minimal`, `low`, `medium`, `high` | `MAX_THINKING_TOKENS` |
@@ -396,9 +425,20 @@ Pass these as the second argument of `claudeCodeText`:
 | `systemPromptMode` | `'append'` (default) adds your `systemPrompts` to the Claude Code prompt. `'replace'` sends only yours. |
 | `authMode` | `'api-key'` (default) gives `ANTHROPIC_API_KEY` to the process. `'host'` uses `claude login`. See [Harness Auth](../sandbox/auth). |
 | `claudeExecutable` | The path or name of the `claude` executable in the sandbox. Default `claude`. |
+| `extraArgs` | Extra CLI arguments placed before the adapter flags. Use one array entry per argument. Set `extraArgs: []` to use an executable path that contains spaces. |
 | `streamPartials` | Stream text and tool arguments token by token. Default `true`. With `false`, each arrives whole. |
 | `env` | More environment variables for the `claude` process. |
 | `emitDiff` | Send the `file.changed` event with the `git diff` after the run. Default `true`. |
+
+Put flags and their values in separate entries. For a JSON value, pass the whole JSON string as one entry.
+
+```typescript
+import { claudeCodeText } from "@tanstack/ai-claude-code";
+
+const adapter = claudeCodeText("haiku", {
+  extraArgs: ["--settings", JSON.stringify({ env: { APP_REGION: "New York" } })],
+});
+```
 
 ### Per-call options
 
@@ -416,7 +456,9 @@ A headless run has no person to answer a permission prompt. So the default `perm
 
 - To allow fewer actions, set `permissionMode`, `allowedTools`, or `disallowedTools`.
 - To allow, ask, or deny each command and capability, add a sandbox [Policy](../sandbox/policy). The adapter maps the policy to Claude Code flags and answers the permission prompts of Claude Code from it.
-- If the policy says `ask`, the adapter sends an approval-requested event and denies the action. The client approves, then runs the turn again.
+- If the policy says `ask`, the adapter denies the action. It sends a `sandbox.approval` activity row with `status: 'pending'`.
+- The client answers the row with `respondToSandboxApproval(approvalId, granted)`. In the next run, the adapter sets the row to `granted` or `denied`, and allows or denies the action. See [Show an approval prompt](../sandbox/events#show-an-approval-prompt).
+- The adapter also sends the `approval-requested` `CUSTOM` event. That event is deprecated.
 
 ### Settings sources
 

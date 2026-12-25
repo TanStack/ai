@@ -2,7 +2,7 @@ import { parseKeyCombo, toCombo, toKey } from './keys'
 import type { ComputerDriver, MouseButton } from './types'
 
 /** One Anthropic `scroll_amount` step, in pixels. */
-const SCROLL_STEP = 100
+export const SCROLL_STEP = 100
 
 // ponytail: an OpenAI `wait` has no duration. 2 s is the wait in the OpenAI samples.
 const OPENAI_WAIT_MS = 2000
@@ -15,7 +15,7 @@ const MAX_WAIT_SECONDS = 300
 type Point = { x: number; y: number }
 type Input = Record<string, unknown>
 
-function isRecord(value: unknown): value is Input {
+export function isRecord(value: unknown): value is Input {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -97,11 +97,11 @@ export function withSignal(
   }
 }
 
-function invalid(key: string, expected: string) {
+export function invalid(key: string, expected: string) {
   return new Error(`Invalid computer action: "${key}" must be ${expected}.`)
 }
 
-function readNumber(input: Input, key: string) {
+export function readNumber(input: Input, key: string) {
   const value = input[key]
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw invalid(key, 'a number')
@@ -109,7 +109,18 @@ function readNumber(input: Input, key: string) {
   return value
 }
 
-function readString(input: Input, key: string) {
+/** The `keys` of an OpenAI `keypress`: a non-empty array of strings. */
+export function readKeys(input: Input) {
+  const keys = input['keys']
+  const isValid =
+    Array.isArray(keys) &&
+    keys.length > 0 &&
+    keys.every((key) => typeof key === 'string')
+  if (!isValid) throw invalid('keys', 'a non-empty array of strings')
+  return keys.filter((key) => typeof key === 'string')
+}
+
+export function readString(input: Input, key: string) {
   const value = input[key]
   if (typeof value !== 'string') throw invalid(key, 'a string')
   return value
@@ -185,6 +196,15 @@ async function withKeys(
   if (releaseError !== undefined) throw releaseError
 }
 
+/**
+ * The point check of a guarded driver. It throws for a point that the
+ * pointer must not go to.
+ */
+export const pointChecks = new WeakMap<
+  ComputerDriver,
+  (x: number, y: number) => void
+>()
+
 async function drag(
   driver: ComputerDriver,
   path: Array<Point>,
@@ -192,6 +212,10 @@ async function drag(
 ) {
   const [start, ...rest] = path
   if (start === undefined) throw invalid('path', 'a non-empty array')
+  // Check the whole path first. A refused point after the button goes down
+  // drops the item at the wrong place.
+  const check = pointChecks.get(driver)
+  for (const point of path) check?.(point.x, point.y)
   await driver.move(start.x, start.y)
   signal?.throwIfAborted()
   // After the button goes down, an abort does not stop the drag. Each
@@ -209,14 +233,17 @@ async function drag(
 // Anthropic: `{ action: 'left_click', coordinate: [x, y], ... }`
 // ---------------------------------------------------------------------------
 
-const ANTHROPIC_CLICKS: Record<string, { button: MouseButton; count: number }> =
-  {
-    left_click: { button: 'left', count: 1 },
-    right_click: { button: 'right', count: 1 },
-    middle_click: { button: 'middle', count: 1 },
-    double_click: { button: 'left', count: 2 },
-    triple_click: { button: 'left', count: 3 },
-  }
+const CLICKS = {
+  left_click: { button: 'left', count: 1 },
+  right_click: { button: 'right', count: 1 },
+  middle_click: { button: 'middle', count: 1 },
+  double_click: { button: 'left', count: 2 },
+  triple_click: { button: 'left', count: 3 },
+} as const
+
+function isClick(action: string): action is keyof typeof CLICKS {
+  return Object.prototype.hasOwnProperty.call(CLICKS, action)
+}
 
 /** The `coordinate` of the action, or the mouse position when it has none. */
 async function anthropicPoint(driver: ComputerDriver, input: Input) {
@@ -257,8 +284,8 @@ async function runAnthropicAction(
   input: Input,
   signal: AbortSignal | undefined,
 ) {
-  const click = ANTHROPIC_CLICKS[action]
-  if (click) {
+  if (isClick(action)) {
+    const click = CLICKS[action]
     const { x, y } = await anthropicPoint(driver, input)
     await withKeys(driver, signal, anthropicModifiers(input), () =>
       driver.click(x, y, click),
@@ -298,9 +325,22 @@ async function runAnthropicAction(
       )
       return undefined
     }
-    case 'left_mouse_down':
+    case 'left_mouse_down': {
+      // A drag checks its path first. This press has no coordinate, so use
+      // the cursor. Without one, the button stays up.
+      const check = pointChecks.get(driver)
+      if (check) {
+        if (!driver.cursorPosition) {
+          throw new Error(
+            'Refused: the screen changed and this driver has no cursorPosition method, so the mouse button stays up.',
+          )
+        }
+        const { x, y } = await driver.cursorPosition()
+        check(x, y)
+      }
       await driver.mouseDown('left')
       return undefined
+    }
     case 'left_mouse_up':
       await driver.mouseUp('left')
       return undefined
@@ -424,16 +464,9 @@ async function runOpenAIAction(
       )
       return
     }
-    case 'keypress': {
-      const keys = input['keys']
-      const isValid =
-        Array.isArray(keys) &&
-        keys.length > 0 &&
-        keys.every((key) => typeof key === 'string')
-      if (!isValid) throw invalid('keys', 'a non-empty array of strings')
-      await driver.press(toCombo(keys.filter((key) => typeof key === 'string')))
+    case 'keypress':
+      await driver.press(toCombo(readKeys(input)))
       return
-    }
     case 'move': {
       const x = readNumber(input, 'x')
       const y = readNumber(input, 'y')
@@ -461,12 +494,135 @@ async function runOpenAIAction(
   }
 }
 
+/** True for an `http:` or an `https:` URL. */
+export function isWebUrl(url: string) {
+  try {
+    const { protocol } = new URL(url)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+// Gemini positions are on a 1000 by 1000 grid. Use the current driver's
+// screenshot dimensions, even after switching from a browser to the desktop.
+async function runGeminiAction(
+  driver: ComputerDriver,
+  action: Input,
+  signal?: AbortSignal,
+) {
+  const name = readString(action, 'name')
+  const args = action.args
+  if (!isRecord(args)) throw invalid('args', 'an object')
+  const pixel = (key: string, size: number) => {
+    const n = readNumber(args, key)
+    if (!Number.isInteger(n) || n < 0 || n > 999)
+      throw invalid(key, 'an integer from 0 to 999')
+    return Math.floor((n * size) / 1000)
+  }
+  const point = (prefix = '') => ({
+    x: pixel(prefix + 'x', driver.display.width),
+    y: pixel(prefix + 'y', driver.display.height),
+  })
+  switch (name) {
+    case 'open_web_browser':
+      // The browser driver already has a page. Return its first screenshot.
+      if (driver.environment !== 'browser')
+        throw invalid('environment', 'a browser')
+      return
+    case 'take_screenshot':
+      return
+    case 'click':
+    case 'right_click':
+    case 'middle_click':
+    case 'double_click':
+    case 'triple_click': {
+      const { x, y } = point()
+      return driver.click(x, y, CLICKS[name === 'click' ? 'left_click' : name])
+    }
+    case 'move':
+    case 'mouse_down':
+    case 'mouse_up': {
+      const { x, y } = point()
+      await driver.move(x, y)
+      if (name === 'mouse_down') await driver.mouseDown('left')
+      if (name === 'mouse_up') await driver.mouseUp('left')
+      return
+    }
+    case 'drag_and_drop':
+      return drag(driver, [point('start_'), point('end_')], signal)
+    case 'scroll': {
+      const { x, y } = point()
+      const amount =
+        'magnitude_in_pixels' in args
+          ? readNumber(args, 'magnitude_in_pixels')
+          : 300
+      if (!Number.isInteger(amount) || amount < 0 || amount > 999)
+        throw invalid('magnitude_in_pixels', 'an integer from 0 to 999')
+      const { deltaX, deltaY } = scrollDelta(
+        readString(args, 'direction'),
+        amount,
+      )
+      return driver.scroll(x, y, deltaX, deltaY)
+    }
+    case 'type': {
+      const text = readString(args, 'text')
+      if (
+        args.press_enter !== undefined &&
+        typeof args.press_enter !== 'boolean'
+      )
+        throw invalid('press_enter', 'a boolean')
+      if ('x' in args || 'y' in args) {
+        const { x, y } = point()
+        await driver.click(x, y, CLICKS.left_click)
+      }
+      await driver.type(text)
+      if (args.press_enter) await driver.press(['Enter'])
+      return
+    }
+    case 'press_key':
+      return driver.press([toKey(readString(args, 'key'))])
+    case 'key_down':
+      return driver.keyDown(toKey(readString(args, 'key')))
+    case 'key_up':
+      return driver.keyUp(toKey(readString(args, 'key')))
+    case 'hotkey':
+      return driver.press(toCombo(readKeys(args)))
+    case 'wait':
+      return sleep(
+        ('seconds' in args ? readSeconds(args, 'seconds') : 1) * 1000,
+        signal,
+      )
+    case 'navigate': {
+      const url = readString(args, 'url')
+      if (
+        driver.environment !== 'browser' ||
+        !driver.navigate ||
+        !isWebUrl(url)
+      )
+        throw invalid('url', 'an HTTP or HTTPS URL in a browser')
+      return driver.navigate(url)
+    }
+    case 'go_back':
+    case 'go_forward':
+      if (driver.environment !== 'browser')
+        throw invalid('environment', 'a browser')
+      return driver.click(0, 0, {
+        button: name === 'go_back' ? 'back' : 'forward',
+        count: 1,
+      })
+    default:
+      throw new Error(`Unknown Gemini computer action "${name}".`)
+  }
+}
+
 /**
  * Runs one computer tool call from the model on a driver.
  *
  * The input shape picks the provider:
  * - A string `action` is an Anthropic action.
- * - An object `action` or an `actions` array is an OpenAI call. A batch runs
+ * - An `action` with type `gemini` carries a named function and its arguments.
+ * - Any other object `action` or an `actions` array is an OpenAI call. A batch runs
  *   in order.
  *
  * The result is `undefined` when the action has no output of its own. Then
@@ -492,6 +648,10 @@ export async function runComputerAction(
   const { action, actions } = input
   if (typeof action === 'string') {
     return runAnthropicAction(driver, action, input, signal)
+  }
+  if (isRecord(action) && action.type === 'gemini') {
+    await runGeminiAction(driver, action, signal)
+    return undefined
   }
   if (Array.isArray(actions)) {
     for (const item of actions) {

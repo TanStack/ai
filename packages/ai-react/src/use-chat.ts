@@ -2,6 +2,7 @@ import { ChatClient } from '@tanstack/ai-client'
 import { createChatDevtoolsBridge } from '@tanstack/ai-client/devtools'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
+  AnyActivityTypeDefinition,
   AnyClientTool,
   InferSchemaType,
   InterruptDefinition,
@@ -27,6 +28,8 @@ import type {
   UseChatReturn,
 } from './types'
 
+const EMPTY_SUBAGENTS: ReturnType<ChatClient['getSubagents']> = []
+
 export function useChat<
   const TTools extends ReadonlyArray<AnyClientTool> = any,
   TSchema extends SchemaInput | undefined = undefined,
@@ -36,19 +39,31 @@ export function useChat<
   > = readonly [],
   const TSubagents extends ReadonlyArray<{ name: string }> | undefined =
     undefined,
+  const TActivities extends ReadonlyArray<AnyActivityTypeDefinition> =
+    readonly [],
 >(
-  options: UseChatOptions<TTools, TSchema, TContext, TInterrupts, TSubagents>,
-): UseChatReturn<TTools, TSchema, TInterrupts, TSubagents> {
+  options: UseChatOptions<
+    TTools,
+    TSchema,
+    TContext,
+    TInterrupts,
+    TSubagents,
+    TActivities
+  >,
+): UseChatReturn<TTools, TSchema, TInterrupts, TSubagents, TActivities> {
   type Partial = DeepPartial<InferSchemaType<NonNullable<TSchema>>>
   type Final = InferSchemaType<NonNullable<TSchema>>
 
-  const subscribedRef = useRef(false)
-  const activeClientRef = useRef<ChatClient | null>(null)
+  // Typed activity messages do not fit a plain `ChatClient`.
+  const subscribedClientRef = useRef<ChatClient<any, any, any, any> | null>(
+    null,
+  )
+  const activeClientRef = useRef<ChatClient<any, any, any, any> | null>(null)
   const cleanupInvalidationRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   )
   const cleanupDisposalRef = useRef<{
-    client: ChatClient
+    client: ChatClient<any, any, any, any>
     timeout: ReturnType<typeof setTimeout>
   } | null>(null)
   // A client the deferred teardown disposed while the hook stayed mounted: a
@@ -57,16 +72,23 @@ export function useChat<
   // which starts from the messages it had on screen for the same thread, so
   // the hook never renders a disposed client.
   const disposedClientRef = useRef<{
-    client: ChatClient
+    client: ChatClient<any, any, any, any>
     threadId: string | undefined
   } | null>(null)
   const [clientRevision, setClientRevision] = useState(0)
 
   // Track current options in a ref to avoid recreating client when options change
   const optionsRef =
-    useRef<UseChatOptions<TTools, TSchema, TContext, TInterrupts, TSubagents>>(
-      options,
-    )
+    useRef<
+      UseChatOptions<
+        TTools,
+        TSchema,
+        TContext,
+        TInterrupts,
+        TSubagents,
+        TActivities
+      >
+    >(options)
   optionsRef.current = options
 
   // Create ChatClient once per threadId. Reload with the same threadId
@@ -74,12 +96,30 @@ export function useChat<
   const { client, initialization, serverSnapshot, startPersistenceHydration } =
     useMemo(() => {
       const disposed = disposedClientRef.current
-      const messagesToUse =
+      const sameThreadDisposed =
         disposed && disposed.threadId === options.threadId
-          ? disposed.client.getMessages()
-          : options.initialMessages || []
+          ? disposed.client
+          : undefined
+      const messagesToUse = sameThreadDisposed
+        ? sameThreadDisposed.getMessages()
+        : options.initialMessages || []
 
       const initialOptions = optionsRef.current
+      const carriedResumeState = sameThreadDisposed?.getResumeState() ?? null
+      // Raw descriptors, so client-tool executions carry over too.
+      const carriedPendingInterrupts = [
+        ...(sameThreadDisposed?.getInterruptDescriptors() ?? []),
+      ]
+      const resumeSnapshotToUse = sameThreadDisposed
+        ? carriedResumeState
+          ? {
+              resumeState: carriedResumeState,
+              ...(carriedPendingInterrupts.length > 0
+                ? { pendingInterrupts: carriedPendingInterrupts }
+                : {}),
+            }
+          : undefined
+        : initialOptions.initialResumeSnapshot
       const { persistence, release: releasePersistenceHydration } =
         gatePersistence(initialOptions.persistence)
       const transport = initialOptions.connection
@@ -87,7 +127,9 @@ export function useChat<
         : { fetcher: initialOptions.fetcher }
 
       const instanceHolder: {
-        current: ChatClient<TTools, TContext, TInterrupts> | undefined
+        current:
+          | ChatClient<TTools, TContext, TInterrupts, TActivities>
+          | undefined
       } = { current: undefined }
       const getActiveInstance = () => {
         const currentInstance = instanceHolder.current
@@ -114,11 +156,21 @@ export function useChat<
           return
         callback()
       }
-      const instance = new ChatClient<TTools, TContext, TInterrupts>({
-        devtoolsBridgeFactory: createChatDevtoolsBridge,
+      const instance = new ChatClient<
+        TTools,
+        TContext,
+        TInterrupts,
+        TActivities
+      >({
+        ...(process.env.NODE_ENV !== 'production' && {
+          devtoolsBridgeFactory: createChatDevtoolsBridge,
+        }),
         ...transport,
         initialMessages: messagesToUse,
         threadId: initialOptions.threadId,
+        ...(initialOptions.outputSchema !== undefined && {
+          outputSchema: initialOptions.outputSchema,
+        }),
         ...(persistence === true
           ? {
               persistence: true,
@@ -132,8 +184,8 @@ export function useChat<
         }),
         ...(initialOptions.byok !== undefined && { byok: initialOptions.byok }),
         byokProvider: () => optionsRef.current.byokProvider?.(),
-        ...(initialOptions.initialResumeSnapshot !== undefined && {
-          initialResumeSnapshot: initialOptions.initialResumeSnapshot,
+        ...(resumeSnapshotToUse !== undefined && {
+          initialResumeSnapshot: resumeSnapshotToUse,
         }),
         ...(initialOptions.context !== undefined && {
           context: initialOptions.context,
@@ -169,6 +221,9 @@ export function useChat<
         }),
         ...(initialOptions.interrupts !== undefined && {
           interrupts: initialOptions.interrupts,
+        }),
+        ...(initialOptions.genUi !== undefined && {
+          genUi: initialOptions.genUi,
         }),
         onCustomEvent: (eventType, data, context) => {
           runOrQueueForActiveInstance(() => {
@@ -225,57 +280,70 @@ export function useChat<
   useEffect(() => {
     const sync = () => {
       const next = client.getSnapshot()
-      setHeld((prev) =>
-        prev.client === client && prev.snapshot === next
-          ? prev
-          : { client, snapshot: next },
-      )
+      setHeld((prev) => {
+        const current = prev.client === client ? prev.snapshot : serverSnapshot
+        return current === next ? prev : { client, snapshot: next }
+      })
     }
     sync()
     return client.subscribeSnapshot(sync)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- serverSnapshot is the initial snapshot for `client`
   }, [client])
   const snapshot = held.client === client ? held.snapshot : serverSnapshot
+
+  const mountedClientRef = useRef<typeof client | null>(null)
 
   // Sync each wire-payload slot in its own effect so an unrelated option
   // changing doesn't re-run the others. `updateOptions` declares strict-optional
   // fields and rejects explicit `undefined` under EOPT, so guard the optional
   // slots before passing them.
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     if (options.forwardedProps !== undefined) {
       client.updateOptions({ forwardedProps: options.forwardedProps })
     }
   }, [client, options.forwardedProps])
 
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     if (options.tools !== undefined) {
       client.updateOptions({ tools: options.tools })
     }
   }, [client, options.tools])
 
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
+    if (options.genUi !== undefined) {
+      client.updateOptions({ genUi: options.genUi })
+    }
+  }, [client, options.genUi])
+
+  useEffect(() => {
+    if (mountedClientRef.current !== client) return
     client.updateOptions({ context: options.context })
   }, [client, options.context])
 
   useEffect(() => {
+    if (mountedClientRef.current !== client) return
     if (options.queue !== undefined) {
       client.updateOptions({ queue: options.queue })
     }
   }, [client, options.queue])
 
   useEffect(() => {
+    mountedClientRef.current = client
+  }, [client])
+
+  useEffect(() => {
     if (options.live) {
       client.subscribe()
-      subscribedRef.current = true
-    } else if (subscribedRef.current) {
-      // Only tear down a subscription we actually started. Calling
-      // `unsubscribe()` on initial mount (when `live` was never enabled) would
-      // abort an in-flight delivery resume — `resumeInFlightRun` is kicked off
-      // in the client constructor, and `unsubscribe()` cancels the shared
-      // in-flight stream — so a mid-stream reload would drop its rejoin before
-      // it delivers a single chunk. This is exactly why a reload froze instead
-      // of continuing.
+      subscribedClientRef.current = client
+    } else if (subscribedClientRef.current === client) {
+      // Only tear down a subscription we actually started on this client.
+      // Calling `unsubscribe()` on initial mount (when `live` was never enabled)
+      // would abort an in-flight delivery resume.
       client.unsubscribe()
-      subscribedRef.current = false
+      subscribedClientRef.current = null
     }
   }, [client, options.live])
 
@@ -334,10 +402,13 @@ export function useChat<
       const disposal = {
         client,
         timeout: setTimeout(() => {
-          if (optionsRef.current.live) {
+          // Detach already ran synchronously above. Dispose tears down the
+          // local stream and listeners without calling `stop()`, so durable
+          // runs and pending interrupts survive navigation, thread switches,
+          // and `<Activity>` hide/show cycles.
+          if (subscribedClientRef.current === client) {
             client.unsubscribe()
-          } else {
-            client.stop()
+            subscribedClientRef.current = null
           }
           client.dispose()
           // Replace it only if the hook has no newer client: on a new
@@ -415,6 +486,12 @@ export function useChat<
     [client],
   )
 
+  const respondToSandboxApproval = useCallback(
+    (approvalId: string, granted: boolean) =>
+      client.respondToSandboxApproval(approvalId, granted),
+    [client],
+  )
+
   const resolveInterrupts = useCallback(
     (
       resolution:
@@ -457,8 +534,10 @@ export function useChat<
   // rather than scanning historical assistants — otherwise a `final` from a
   // previous session would leak into the hook value on first render.
   const renderedMessages = snapshot.messages
+  const hasOutputSchema = options.outputSchema !== undefined
 
   const activeStructuredPart = useMemo<StructuredOutputPart | null>(() => {
+    if (!hasOutputSchema) return null
     let lastUserIndex = -1
     for (let i = renderedMessages.length - 1; i >= 0; i--) {
       if (renderedMessages[i]?.role === 'user') {
@@ -476,7 +555,7 @@ export function useChat<
       if (part) return part
     }
     return null
-  }, [renderedMessages])
+  }, [hasOutputSchema, renderedMessages])
 
   const partial = useMemo<Partial>(() => {
     if (!activeStructuredPart) return {} as Partial
@@ -491,44 +570,80 @@ export function useChat<
     return activeStructuredPart.data as Final
   }, [activeStructuredPart])
 
-  const subagents = useMemo(() => client.getSubagents(), [renderedMessages])
+  const subagents = useMemo(() => {
+    const list = client.getSubagents()
+    return list.length === 0 ? EMPTY_SUBAGENTS : list
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- subagents change alongside `renderedMessages`
+  }, [client, renderedMessages])
 
   // The runtime shape unconditionally exposes partial/final; the public
   // return type hides them when no outputSchema was supplied. TS can't
   // structurally narrow across that conditional, so the `as` is the seam.
-  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- hook return shape diverges from generic UseChatReturn<TTools, TSchema> due to conditional type on TSchema; TS can't structurally narrow
-  return {
-    messages: renderedMessages,
-    subagents,
-    sendMessage,
-    append,
-    reload,
-    stop,
-    isLoading: snapshot.isLoading,
-    hasOlderMessages: snapshot.hasOlderMessages,
-    loadOlderMessages,
-    error: snapshot.error,
-    status: snapshot.status,
-    isSubscribed: snapshot.isSubscribed,
-    connectionStatus: snapshot.connectionStatus,
-    sessionGenerating: snapshot.sessionGenerating,
-    isHydrating: snapshot.isHydrating,
-    setMessages: setMessagesManually,
-    clear,
-    addToolResult,
-    queue: snapshot.queue,
-    cancelQueued,
-    runId: snapshot.runId,
-    interrupts: snapshot.interruptState.interrupts,
-    interruptErrors: snapshot.interruptState.interruptErrors,
-    resuming: snapshot.interruptState.resuming,
-    resolveInterrupts,
-    cancelInterrupts,
-    retryInterrupts,
-    resumeInterruptsUnsafe,
-    partial,
-    final,
-  } as unknown as UseChatReturn<TTools, TSchema, TInterrupts, TSubagents>
+  return useMemo(
+    () =>
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- hook return shape diverges from generic UseChatReturn<TTools, TSchema> due to conditional type on TSchema; TS can't structurally narrow
+      ({
+        messages: renderedMessages,
+        subagents,
+        sendMessage,
+        append,
+        reload,
+        stop,
+        isLoading: snapshot.isLoading,
+        hasOlderMessages: snapshot.hasOlderMessages,
+        loadOlderMessages,
+        error: snapshot.error,
+        status: snapshot.status,
+        isSubscribed: snapshot.isSubscribed,
+        connectionStatus: snapshot.connectionStatus,
+        sessionGenerating: snapshot.sessionGenerating,
+        isHydrating: snapshot.isHydrating,
+        setMessages: setMessagesManually,
+        clear,
+        addToolResult,
+        respondToSandboxApproval,
+        queue: snapshot.queue,
+        cancelQueued,
+        runId: snapshot.runId,
+        interrupts: snapshot.interruptState.interrupts,
+        interruptErrors: snapshot.interruptState.interruptErrors,
+        hasPendingInterrupts: snapshot.interruptState.hasPendingInterrupts,
+        resuming: snapshot.interruptState.resuming,
+        resolveInterrupts,
+        cancelInterrupts,
+        retryInterrupts,
+        resumeInterruptsUnsafe,
+        partial,
+        final,
+      }) as unknown as UseChatReturn<
+        TTools,
+        TSchema,
+        TInterrupts,
+        TSubagents,
+        TActivities
+      >,
+    [
+      renderedMessages,
+      subagents,
+      sendMessage,
+      append,
+      reload,
+      stop,
+      snapshot,
+      loadOlderMessages,
+      setMessagesManually,
+      clear,
+      addToolResult,
+      respondToSandboxApproval,
+      cancelQueued,
+      resolveInterrupts,
+      cancelInterrupts,
+      retryInterrupts,
+      resumeInterruptsUnsafe,
+      partial,
+      final,
+    ],
+  )
 }
 
 /**

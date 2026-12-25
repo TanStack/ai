@@ -127,6 +127,15 @@ For Vue, Solid, Svelte, Angular, and the other frameworks, see [Quick Start](../
 
 You now have a streaming GPT chat. [Tools](../tools/tools) and [Structured Outputs](../structured-outputs/overview) work the same as with every adapter.
 
+If an OpenAI Responses stream reaches its output token limit, the final
+`RUN_FINISHED` event reports `finishReason: 'length'`. If OpenAI stops the
+stream for content filtering, it reports `finishReason: 'content_filter'`.
+Both cases preserve partial text and include token usage when OpenAI supplies it.
+
+If the built-in client receives a final Responses event before the HTTP body closes,
+the adapter delivers the event and gives the body a short time to finish in the
+background. This gives API gateways time to record a completed request.
+
 ## Images
 
 ```typescript
@@ -147,7 +156,7 @@ const result = await generateImage({
 console.log(result.images);
 ```
 
-`quality` takes `low`, `medium`, `high`, or `auto`. The `gpt-image-2.5` models also take `xhigh` and `max`. See [Image Generation](../media/image-generation).
+`quality` takes `low`, `medium`, `high`, or `auto`. The `gpt-image-2.6` and `gpt-image-2.5` models also take `xhigh` and `max`. See [Image Generation](../media/image-generation).
 
 ## Speech
 
@@ -246,6 +255,8 @@ console.log(result.summary);
 
 `openaiRealtime` and `openaiRealtimeToken` run a live voice chat. See [Realtime Voice Chat](../media/realtime-chat).
 
+`openaiLive` and `openaiLiveSession` run full-duplex voice with `gpt-live-1` and `gpt-live-1.1`. See [GPT-Live Voice](../media/live-voice).
+
 ## Files
 
 `openaiFiles` uploads media to the OpenAI Files API, so a message can point to the file. See [Files API](../advanced/files-api).
@@ -299,6 +310,103 @@ console.log(result.meta.usage);
 - `boolean()` questions work. The adapter adds the meaning of true and false to the instructions.
 
 See the [Evaluate guide](../evaluate/evaluate) for the question helpers, the result shape, abort, and middleware.
+
+### Ask a question about a screenshot
+
+Pass inline images in `modelOptions.images`. OpenAI receives the state first, followed by the images in order. Check the screenshot for private data before you send it.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { boolean, decide } from '@tanstack/ai'
+import { openaiDecider } from '@tanstack/ai-openai'
+
+const png = await readFile('screen.png')
+const result = await decide({
+  adapter: openaiDecider('gpt-6-luna'),
+  state: 'The current checkout screen.',
+  modelOptions: {
+    images: [{ image_url: 'data:image/png;base64,' + png.toString('base64') }],
+  },
+  questions: {
+    ready: boolean({ instructions: 'Is the order summary visible?' }),
+  },
+})
+console.log(result.ready.value)
+```
+
+Use base64 data URLs for PNG, JPEG, WebP or GIF images. You can set `detail` on each image.
+
+### Plan actions on named controls
+
+Pass `openaiText` as the adapter for a [control plan](../computer-use/action-resolver#choose-a-planner). To plug your own desktop into a chat with `openaiText`, build [TanDive](../tutorials/tandive).
+
+For a custom policy, `openaiControlPlan` from `@tanstack/ai-computer-use/openai` sets up a primary model and one fallback. Pass it your `task`, `include`, `allow` and `verify` checks. Add `verifyStep` for a button press. The fallback needs your explicit `allowResume` check after any completed action.
+
+### Reuse a connection for computer tasks
+
+On Node.js, install the optional `ws` package. Use one `openaiResponsesSocket` connection per user. Keep the connection on the server.
+
+<!-- ::start:tabs variant="package-manager" mode="install" -->
+
+react: ws
+vue: ws
+solid: ws
+svelte: ws
+preact: ws
+angular: ws
+octane: ws
+vanilla: ws
+
+<!-- ::end:tabs -->
+
+```ts
+import { chat } from '@tanstack/ai'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+import { openaiText } from '@tanstack/ai-openai'
+import { openaiResponsesSocket } from '@tanstack/ai-openai/responses-socket'
+
+const controller = new AbortController()
+const socket = await openaiResponsesSocket({ signal: controller.signal })
+const adapter = openaiText('gpt-6.3-astra', {
+  fetch: socket.fetch,
+  maxRetries: 0,
+})
+const computer = createComputerUse({
+  driver: playwrightComputer({ startUrl: 'https://tanstack.com' }),
+})
+try {
+  for (const task of ['Read the page title.', 'List the visible links.']) {
+    if (!socket.nextTask()) throw new Error('Connection closed')
+    const threadId = crypto.randomUUID()
+    const stream = chat({
+      adapter,
+      threadId,
+      messages: [{ role: 'user', content: task }],
+      tools: computer.tools,
+      middleware: [computer.middleware],
+      interrupts: [computer.interrupt],
+      abortController: controller,
+    })
+    for await (const event of stream) {
+      if (event.type === 'RUN_ERROR') throw new Error(event.message)
+      if (event.type === 'TEXT_MESSAGE_CONTENT') console.log(event.delta)
+    }
+    await computer.close(threadId)
+  }
+} finally {
+  socket.close()
+  await computer.close()
+}
+```
+
+- The socket accepts computer and function results, including `navigate` and `accessibility`. Each result must match its call ID and type.
+- Finish one stream before you start the next. `nextTask()` clears the previous response ID and timings. The connection stays open.
+- Within a task, the transport sends the new tool results with `previous_response_id`. It sets `store: false`.
+- Read `socket.requests` after each task for request sizes and timings. Read `socket.connectMs` before the first reset.
+- To cancel, abort the controller. Cancellation closes the connection. Check the screen before you retry an interrupted action.
+
+The transport supports streaming requests to the OpenAI Responses endpoint. Use it for a [computer session](../computer-use/computer-use) that continues with tool results.
 
 ## Provider tools
 
@@ -356,10 +464,12 @@ const stream = chat({
 });
 ```
 
-- OpenAI rejects `temperature`, `top_p`, and `top_logprobs` on the reasoning models. `openaiText` drops the three options for these model ids:
-  - The `o` models (`o1`, `o3`, `o4-mini`, and so on).
+- On a reasoning model, `temperature`, `top_p`, and `top_logprobs` type-check only with `reasoning: "off"`. OpenAI rejects them at other efforts.
+- This rule applies to these model ids:
+  - The `o` models (`o1`, `o3`, `o4-mini`, and more).
   - Every `gpt-5` and `gpt-6` model, except ids that end in `-chat-latest`.
-- When reasoning effort is `none` (`reasoning: "off"`), OpenAI accepts the three options, so `openaiText` keeps them.
+- Some models have no `"off"` level (for example `gpt-6.1-sol`, `o3-deep-research`, and `o4-mini-deep-research`). On these models, the three options are always a type error.
+- `service_tier` takes the tiers of the OpenAI SDK: `"auto"`, `"default"`, `"flex"`, `"scale"`, `"priority"`, `"fast"`, and `"ultrafast"`. Not every model has every tier.
 - With `openaiChatCompletions`, the token limit is `max_tokens`.
 - Sampling options do not go at the root of `chat()`. See [Moving Sampling Options into modelOptions](../migration/sampling-options-to-model-options).
 
@@ -408,7 +518,7 @@ Newest first. The package exports the full lists, for example `OPENAI_CHAT_MODEL
 | Activity | Factory | Models |
 | --- | --- | --- |
 | Chat | `openaiText` | `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, the `gpt-5.6` models, `gpt-5.5`, `gpt-4.1`, `gpt-4o`, the `o` models, and more |
-| Images | `openaiImage` | `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2`, `gpt-image-1`, `gpt-image-1-mini` |
+| Images | `openaiImage` | `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2`, `gpt-image-1`, `gpt-image-1-mini` |
 | Speech | `openaiSpeech` | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` |
 | Transcription | `openaiTranscription` | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize` |
 | Embeddings | `openaiEmbedding` | `text-embedding-3-small`, `text-embedding-3-large` |

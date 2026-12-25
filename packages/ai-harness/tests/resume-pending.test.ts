@@ -4,8 +4,15 @@ import {
   NO_OWNER_EPOCH,
   memoryLogState,
   memoryLogStore,
+  memoryPersistence,
 } from '@tanstack/ai-persistence'
-import { createHarnessHost, defineHarness, definePlugin, logIdOf } from '../src'
+import {
+  createHarnessHost,
+  defineCommand,
+  defineHarness,
+  definePlugin,
+  logIdOf,
+} from '../src'
 import { OPEN_RETRY_MS } from '../src/ownership'
 import {
   after,
@@ -413,6 +420,70 @@ describe('host.resumePending', () => {
     await host.close()
   })
 
+  it('gives the log of a thread whose write fails back with a wake', async () => {
+    let skew = 0
+    const log = memoryLogStore({
+      state: memoryLogState({ now: () => Date.now() + skew }),
+    })
+    await seedStoppedTurn(log)
+    await expired()
+    const host = hostOn(
+      wrapLogStore(log, {
+        append: () => Promise.reject(new Error('connection reset')),
+      }),
+    )
+    const { adapter } = mockAdapter([])
+
+    await expect(
+      host.resumePending({
+        harnesses: [defineHarness({ name: NAME, adapter })],
+      }),
+    ).rejects.toThrow()
+    await host.close()
+
+    skew = OPEN_RETRY_MS
+    expect(
+      await log.listLogsWithoutOwner({ limit: 10, harnesses: [NAME] }),
+    ).toMatchObject([{ logId: LOG }])
+  })
+
+  it('gives the log of a thread whose catch-up read fails back with a wake', async () => {
+    let skew = 0
+    const log = memoryLogStore({
+      state: memoryLogState({ now: () => Date.now() + skew }),
+    })
+    await seedStoppedTurn(log)
+    await expired()
+    let acquires = 0
+    const host = hostOn(
+      wrapLogStore(log, {
+        acquireOwnership: (args) => {
+          acquires += 1
+          return log.acquireOwnership(args)
+        },
+        // The sweep acquires the log, then the first write acquires it
+        // again and reads the records it did not fold yet. That read fails.
+        read: (args) =>
+          acquires >= 2
+            ? Promise.reject(new Error('connection reset'))
+            : log.read(args),
+      }),
+    )
+    const { adapter } = mockAdapter([])
+
+    await expect(
+      host.resumePending({
+        harnesses: [defineHarness({ name: NAME, adapter })],
+      }),
+    ).rejects.toThrow()
+    await host.close()
+
+    skew = OPEN_RETRY_MS
+    expect(
+      await log.listLogsWithoutOwner({ limit: 10, harnesses: [NAME] }),
+    ).toMatchObject([{ logId: LOG }])
+  })
+
   it('opens at most limit threads per call, and the next call opens the rest', async () => {
     const log = memoryLogStore()
     // Three logs whose host stopped, the oldest first.
@@ -435,6 +506,53 @@ describe('host.resumePending', () => {
     expect(
       await host.resumePending({ harnesses: [harness], limit: 2 }),
     ).toEqual([{ threadId: 't-c', harness: NAME }])
+    await host.close()
+  })
+
+  it('closes a swept session after its command settles', async () => {
+    const persistence = memoryPersistence()
+    const log = persistence.stores.log!
+    const subscribe = log.subscribe!.bind(log)
+    const live = new Set<string>()
+    log.subscribe = (options) => {
+      live.add(options.logId)
+      const stop = subscribe(options)
+      return () => {
+        live.delete(options.logId)
+        stop()
+      }
+    }
+
+    const harness = defineHarness({
+      name: NAME,
+      plugins: () => [
+        definePlugin({
+          name: 'jobs/work',
+          setup: () => ({
+            commands: {
+              work: defineCommand({
+                description: 'Do a job',
+                run: async () => 'done',
+              }),
+            },
+          }),
+        }),
+      ],
+    })
+    const host = createHarnessHost({
+      persistence,
+      lifecycle: { closeIdleSessionsAfterMs: 0 },
+    })
+
+    await host.submit({
+      harness,
+      threadId: 'swept-cmd',
+      input: { op: 'command', name: 'work' },
+      inputId: 'job-1',
+    })
+    await host.resumePending({ harnesses: [harness] })
+
+    await waitFor(() => expect([...live]).toEqual([]))
     await host.close()
   })
 })

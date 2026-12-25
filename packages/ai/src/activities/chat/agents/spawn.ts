@@ -25,6 +25,7 @@ import {
   isStandardSchema,
 } from '../tools/schema-converter'
 import { getLoadChild } from '../middleware/load-child'
+import { RUN_DETACHED_SCOPE } from '../middleware/execution-scope'
 import type { LoadChild } from '../middleware/load-child'
 import type {
   McpInputRequiredThrow,
@@ -62,7 +63,7 @@ import type {
   SubagentRunContext,
   SubagentRunInput,
 } from './define-agent'
-import type { ChatMiddleware } from '../middleware/types'
+import type { ChatMiddleware, SubagentUsageInfo } from '../middleware/types'
 import { subagentCards } from './turn'
 import {
   convertMessagesToModelMessages,
@@ -346,23 +347,48 @@ function linkAbort(parent?: AbortSignal) {
   }
 }
 
-function orAbort<T>(promise: Promise<T>, signal?: AbortSignal) {
-  if (!signal) return promise
-  if (signal.aborted) return Promise.reject(createAbortError())
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(createAbortError())
+function createAbortRace(signal?: AbortSignal) {
+  if (!signal) {
+    return {
+      race: <T>(promise: Promise<T>) => promise,
+      dispose: () => {},
+    }
+  }
+  let onAbortCallback: (() => void) | null = null
+  let aborted = signal.aborted
+  const onAbort = () => {
+    aborted = true
+    const cb = onAbortCallback
+    onAbortCallback = null
+    cb?.()
+  }
+  if (!aborted) {
     signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(value)
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      },
-    )
-  })
+  }
+  return {
+    race<T>(promise: Promise<T>): Promise<T> {
+      if (aborted || signal.aborted) {
+        return Promise.reject(createAbortError())
+      }
+      return new Promise<T>((resolve, reject) => {
+        onAbortCallback = () => reject(createAbortError())
+        promise.then(
+          (value) => {
+            onAbortCallback = null
+            resolve(value)
+          },
+          (error: unknown) => {
+            onAbortCallback = null
+            reject(error)
+          },
+        )
+      })
+    },
+    dispose() {
+      onAbortCallback = null
+      signal.removeEventListener('abort', onAbort)
+    },
+  }
 }
 
 function agentByName(agents: ReadonlyArray<DefinedAgent>, name: string) {
@@ -776,7 +802,28 @@ export async function* spawnAgentStream(
 
   // No yield between here and the `try`, so `finally` always disposes it.
   const link = linkAbort(input.abortSignal)
-  const ctx = runContext(agent.name, input, link.controller, binding)
+  // The usage of every `ctx.chat` call, nested children included. It counts
+  // only when `run` returns a plain value: a returned stream has its own.
+  const spent: Array<TokenUsage> = []
+  const ctx = runContext(
+    agent.name,
+    input,
+    link.controller,
+    sink
+      ? {
+          ...binding,
+          // First, so a host `onUsage` that throws cannot skip it.
+          chatMiddleware: [
+            {
+              name: 'subagent-usage',
+              onUsage: (_ctx, usage) => void spent.push(usage),
+            },
+            ...(binding?.chatMiddleware ?? []),
+          ],
+        }
+      : binding,
+  )
+  const abortRace = createAbortRace(ctx.abortSignal)
   let iterator: AsyncIterator<StreamChunk> | undefined
   let finished: StreamChunk | undefined
   try {
@@ -784,14 +831,19 @@ export async function* spawnAgentStream(
       yield stoppedEvent(id)
       return
     }
-    const produced: unknown = await orAbort(
+    const produced: unknown = await abortRace.race(
       Promise.resolve(agent.run(ctx)),
-      ctx.abortSignal,
     )
     const stream = isAsyncIterable(produced)
       ? produced
       : chatResultChunks(produced)
     if (!stream) {
+      if (sink) {
+        for (const usage of spent) {
+          sink.usage.push(...toSpecTokenUsage(usage).usage)
+          sink.total = sink.total ? addTokenUsage(sink.total, usage) : usage
+        }
+      }
       if (ctx.abortSignal?.aborted) {
         yield stoppedEvent(id)
         return
@@ -809,7 +861,7 @@ export async function* spawnAgentStream(
         yield stoppedEvent(id)
         return
       }
-      const result = await orAbort(iterator.next(), ctx.abortSignal)
+      const result = await abortRace.race(iterator.next())
       if (result.done) break
       const chunk = result.value
       // Run-scoped events describe the child run. The SUBAGENT_* events carry
@@ -906,6 +958,7 @@ export async function* spawnAgentStream(
     } catch {
       // Child stream may already be closed or aborted.
     }
+    abortRace.dispose()
     link.dispose()
   }
 }
@@ -1340,6 +1393,8 @@ export function createSyntheticSubagentTools(
     abortSignal?: AbortSignal
     turn?: SubagentTurn
     sink: SubagentSink
+    /** Gets what each child run spent, for the `onSubagentUsage` hook. */
+    onUsage?: (info: SubagentUsageInfo) => void
     /** The run's `loadChild` service. See subagentCallMessages. */
     childLoader?: () => LoadChild | undefined
     /** A middleware provides `loadChild`, so the tools take `sessionId`. */
@@ -1498,6 +1553,7 @@ export function createSyntheticSubagentTools(
       parent.sink.total = parent.sink.total
         ? addTokenUsage(parent.sink.total, sink.total)
         : sink.total
+      parent.onUsage?.({ subagentRunId, name: child.name, usage: sink.total })
     }
     return {
       subagentRunId,
@@ -1537,6 +1593,9 @@ export function createSyntheticSubagentTools(
     inputSchema: agentToolInput(agent, names),
     [SUBAGENT_TOOL]: true,
     execute: async (args: unknown, context?: ToolExecutionContext) => {
+      const detached = (
+        context as { [RUN_DETACHED_SCOPE]?: <T>(fn: () => T) => T } | undefined
+      )?.[RUN_DETACHED_SCOPE]
       const call = readCall(agent, args, names)
       const fields = {
         ...(call.input !== undefined && { input: call.input }),
@@ -1559,16 +1618,18 @@ export function createSyntheticSubagentTools(
         active += 1
         let started: { subagentRunId: string; done: Promise<unknown> }
         try {
-          started = await start(
-            {
-              agent: agent.name,
-              ...fields,
-              ...(context?.toolCallId !== undefined && {
-                parentToolCallId: context.toolCallId,
-              }),
-            },
-            { wake: true },
-          )
+          const launch = () =>
+            start(
+              {
+                agent: agent.name,
+                ...fields,
+                ...(context?.toolCallId !== undefined && {
+                  parentToolCallId: context.toolCallId,
+                }),
+              },
+              { wake: true },
+            )
+          started = await (detached ? detached(launch) : launch())
         } catch (error) {
           active -= 1
           budget.release()
@@ -1585,15 +1646,16 @@ export function createSyntheticSubagentTools(
           keepRunId: true,
         } satisfies SubagentToolOutcome
       }
+      // The host can move the child to the background. It keeps running.
       const { sessionId } = call
-      const work =
+      const detach = context?.detach
+      const startChild = () =>
         sessionId === undefined
           ? runChild(child, context)
           : storedChild(sessionId, agent.name).then((continued) =>
               runChild({ ...child, continued }, context),
             )
-      // The host can move the child to the background. It keeps running.
-      const detach = context?.detach
+      const work = detach && detached ? detached(startChild) : startChild()
       if (!detach) return work
       const moved = detach(work).then(
         (text) => ({ subagentRunId: '', text }) satisfies SubagentToolOutcome,

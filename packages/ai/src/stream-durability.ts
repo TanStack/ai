@@ -99,10 +99,6 @@ interface MemoryOffset {
   seq: number
 }
 
-function encodeMemoryOffset(runId: string, seq: number): string {
-  return `${MEMORY_OFFSET_PREFIX}${encodeURIComponent(runId)}:${seq}`
-}
-
 function decodeMemoryOffset(offset: string): MemoryOffset {
   if (!offset.startsWith(MEMORY_OFFSET_PREFIX)) {
     throw new Error(`Invalid memory stream offset: ${offset}`)
@@ -328,6 +324,38 @@ export interface MemoryStreamInit {
  * window (see {@link COMPLETED_LOG_TTL_MS}); a resume of an evicted or unknown
  * run fails loudly rather than hanging.
  */
+function findEntryIndexBySeq(
+  entries: ReadonlyArray<MemoryEntry>,
+  seq: number,
+): number {
+  let lo = 0
+  let hi = entries.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1
+    const entry = entries[mid]
+    if (!entry) break
+    if (entry.seq === seq) return mid
+    if (entry.seq < seq) lo = mid + 1
+    else hi = mid - 1
+  }
+  return -1
+}
+
+function lowerBoundEntryBySeq(
+  entries: ReadonlyArray<MemoryEntry>,
+  threshold: number,
+): number {
+  let lo = 0
+  let hi = entries.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    const entry = entries[mid]
+    if (entry && entry.seq <= threshold) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
 export function memoryStream(
   source: Request | MemoryStreamInit,
   options: MemoryStreamOptions = {},
@@ -342,6 +370,7 @@ export function memoryStream(
       : assertValidRunId(source.runId)
   const firstChunkDeadlineMs =
     options.firstChunkDeadlineMs ?? DEFAULT_FIRST_CHUNK_DEADLINE_MS
+  const encodedOffsetPrefix = `${MEMORY_OFFSET_PREFIX}${encodeURIComponent(runId)}:`
 
   return {
     resumeFrom: () => resumeOffset,
@@ -353,7 +382,7 @@ export function memoryStream(
       const firstSeq = (log.entries.at(-1)?.seq ?? 0) + 1
       const offsets = chunks.map((chunk, index) => {
         const seq = firstSeq + index
-        const offset = encodeMemoryOffset(runId, seq)
+        const offset = `${encodedOffsetPrefix}${seq}`
         log.entries.push({ seq, offset, chunk })
         return offset
       })
@@ -405,7 +434,9 @@ export function memoryStream(
           )
         }
         seen.add(offset)
-        const existing = log.entries.find((stored) => stored.offset === offset)
+        const existingIndex = findEntryIndexBySeq(log.entries, seq)
+        const existing =
+          existingIndex !== -1 ? log.entries[existingIndex] : undefined
         if (existing) return { kind: 'replace', existing, chunk }
         // A not-yet-stored offset must sit strictly after the current tail.
         // `read()` walks `entries` in array order and filters `seq > threshold`,
@@ -491,7 +522,7 @@ export function memoryStream(
         runId,
         log.entries.at(-1)?.seq ?? 0,
       )
-      let index = 0
+      let index = lowerBoundEntryBySeq(log.entries, threshold)
 
       for (;;) {
         while (index < log.entries.length) {
@@ -570,7 +601,7 @@ export function memoryStream(
  * }
  *
  * // Serve it from a server function whose handler is the generator above
- * // (`createServerFn({ method: 'GET' }).inputValidator(...)`).
+ * // (`createServerFn({ method: 'GET' }).validator(...)`).
  * ```
  *
  * NOTE: the example deliberately declares the generator separately instead of

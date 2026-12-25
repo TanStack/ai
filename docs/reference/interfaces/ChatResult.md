@@ -31,4 +31,4 @@ text: string;
 
 Defined in: [packages/ai/src/stream-to-response.ts:35](https://github.com/TanStack/ai/blob/main/packages/ai/src/stream-to-response.ts#L35)
 
-Concatenated TEXT_MESSAGE_CONTENT deltas.
+The text of the run. The text of a subagent that a tool call started is left out.

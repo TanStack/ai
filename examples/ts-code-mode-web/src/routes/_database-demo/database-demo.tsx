@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { GEMINI_OPTIONS } from '@/lib/gemini-models'
 import { createFileRoute } from '@tanstack/react-router'
 import { parsePartialJSON } from '@tanstack/ai'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
@@ -19,8 +20,16 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
-import type { VMEvent } from '@/components'
-import { CodeBlock, ExecutionResult, JavaScriptVM, Header } from '@/components'
+import type { VMEvent, IsolateVM } from '@/components'
+import {
+  CodeBlock,
+  ExecutionResult,
+  JavaScriptVM,
+  Header,
+  IsolateVMSection,
+  DEFAULT_ISOLATE_VM_OPTIONS,
+} from '@/components'
+import { getClientDefaultIsolateVM } from '@/lib/create-isolate-driver'
 import ChatInput from '@/components/ChatInput'
 import { formatDuration } from '@/lib/efficiency'
 import { toolResultContentToString } from '@/lib/tool-result-content'
@@ -29,7 +38,7 @@ export const Route = createFileRoute('/_database-demo/database-demo')({
   component: DatabaseDemoPage,
 })
 
-type Provider = 'anthropic' | 'openai' | 'gemini'
+type Provider = 'anthropic' | 'openai' | 'gemini' | 'zai'
 
 interface ModelOption {
   provider: Provider
@@ -49,11 +58,9 @@ const MODEL_OPTIONS: Array<ModelOption> = [
     label: 'Claude Haiku 4',
   },
   { provider: 'openai', model: 'gpt-4o', label: 'GPT-4o' },
-  {
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash',
-  },
+  ...GEMINI_OPTIONS,
+  { provider: 'zai', model: 'glm-4.7', label: 'Z.AI GLM-4.7' },
+  { provider: 'zai', model: 'glm-5-turbo', label: 'Z.AI GLM-5 Turbo' },
 ]
 
 interface SnippetWithCode {
@@ -658,7 +665,8 @@ interface JudgeResult {
 
 interface MessageMetrics {
   query: string
-  codeMode: boolean
+  model: string
+  vm: IsolateVM | null
   llmCalls: number
   toolCalls: number
   durationMs: number | null
@@ -681,22 +689,25 @@ function MetricsSidebar({ entries }: { entries: Array<MessageMetrics> }) {
           <div
             key={i}
             className={`rounded-lg border p-3 text-xs ${
-              entry.codeMode
+              entry.vm
                 ? 'border-purple-500/30 bg-purple-900/10'
                 : 'border-amber-500/30 bg-amber-900/10'
             }`}
           >
+            <div className="mb-1 text-gray-400">{entry.model}</div>
             <div className="text-gray-300 font-medium mb-2 line-clamp-2">
               {entry.query}
             </div>
             <div
               className={`inline-block text-[10px] font-medium px-1.5 py-0.5 rounded mb-2 ${
-                entry.codeMode
+                entry.vm
                   ? 'bg-purple-600/50 text-purple-200'
                   : 'bg-amber-600/50 text-amber-200'
               }`}
             >
-              {entry.codeMode ? 'Code Mode' : 'Direct Tools'}
+              {entry.vm
+                ? `Code Mode · ${DEFAULT_ISOLATE_VM_OPTIONS.find((option) => option.id === entry.vm)?.name}`
+                : 'Direct Tools'}
             </div>
             <div className="grid grid-cols-3 gap-2 text-center">
               <div>
@@ -766,6 +777,7 @@ function DatabaseDemoPage() {
   const [selectedModel, setSelectedModel] = useState<ModelOption>(
     MODEL_OPTIONS[0],
   )
+  const [selectedVM, setSelectedVM] = useState(getClientDefaultIsolateVM)
   const [useCodeMode, setUseCodeMode] = useState(true)
   const [toolCallEvents, setToolCallEvents] = useState<
     Map<string, Array<VMEvent>>
@@ -782,23 +794,33 @@ function DatabaseDemoPage() {
   const [metricsEntries, setMetricsEntries] = useState<Array<MessageMetrics>>(
     [],
   )
-  const pendingMetricsRef = useRef<{
-    llmCalls: number
-    durationMs: number | null
-    codeMode: boolean
-  } | null>(null)
+  const pendingMetricsRef = useRef<Pick<
+    MessageMetrics,
+    'llmCalls' | 'durationMs' | 'vm' | 'model'
+  > | null>(null)
   const wasLoadingRef = useRef(false)
-  const useCodeModeRef = useRef(useCodeMode)
-  useCodeModeRef.current = useCodeMode
+  const selection = {
+    vm: useCodeMode ? selectedVM : null,
+    model: selectedModel.label,
+  }
+  const selectionRef = useRef(selection)
+  selectionRef.current = selection
 
   const body = useMemo(
     () => ({
       provider: selectedModel.provider,
       model: selectedModel.model,
       useCodeMode,
+      vm: selectedVM,
       withSnippets,
     }),
-    [selectedModel.provider, selectedModel.model, useCodeMode, withSnippets],
+    [
+      selectedModel.provider,
+      selectedModel.model,
+      useCodeMode,
+      selectedVM,
+      withSnippets,
+    ],
   )
 
   const loadSnippets = useCallback(async () => {
@@ -861,7 +883,7 @@ function DatabaseDemoPage() {
         pendingMetricsRef.current = {
           llmCalls: 0,
           durationMs: null,
-          codeMode: useCodeModeRef.current,
+          ...selectionRef.current,
         }
         return
       }
@@ -922,7 +944,7 @@ function DatabaseDemoPage() {
     [handleNewSnippet],
   )
 
-  const { messages, sendMessage, setMessages, isLoading } = useChat({
+  const { messages, sendMessage, setMessages, isLoading, error } = useChat({
     threadId: 'database-demo',
     connection: fetchServerSentEvents('/api/database-demo'),
     forwardedProps: body,
@@ -942,14 +964,11 @@ function DatabaseDemoPage() {
         lastUserMessage?.parts.find((p) => p.type === 'text')?.content ||
         'Unknown query'
 
-      // Count tool calls from the latest assistant message
-      const lastAssistantMessage = [...messages]
-        .reverse()
-        .find((m) => m.role === 'assistant')
-      const toolCalls = lastAssistantMessage
-        ? lastAssistantMessage.parts.filter((p) => p.type === 'tool-call')
-            .length
-        : 0
+      // A multi-step response can end with a separate text-only message.
+      const toolCalls = messages
+        .slice(messages.findLastIndex((message) => message.role === 'user') + 1)
+        .flatMap((message) => message.parts)
+        .filter((part) => part.type === 'tool-call').length
 
       const goldFileNum = GOLD_PROMPT_MAP[query]
       const candidateReport = extractReportText(messages)
@@ -958,10 +977,8 @@ function DatabaseDemoPage() {
         ...prev,
         {
           query,
-          codeMode: pending.codeMode,
-          llmCalls: pending.llmCalls,
+          ...pending,
           toolCalls,
-          durationMs: pending.durationMs,
           judging: goldFileNum ? 'pending' : undefined,
         },
       ])
@@ -1043,14 +1060,7 @@ function DatabaseDemoPage() {
       <Header />
       <div className="flex flex-1 overflow-hidden">
         {/* Left sidebar */}
-        <div className="w-64 shrink-0 flex flex-col border-r border-gray-800 bg-gray-900/50">
-          <div className="p-4 border-b border-gray-800">
-            <div className="text-sm font-semibold text-white mb-3">
-              Database Schema
-            </div>
-            <SchemaPanel />
-          </div>
-
+        <div className="w-64 shrink-0 overflow-y-auto border-r border-gray-800 bg-gray-900/50">
           <div className="p-4 border-b border-gray-800">
             <div className="text-sm font-semibold text-white mb-2">
               Settings
@@ -1122,6 +1132,23 @@ function DatabaseDemoPage() {
               </button>
             </div>
           </div>
+          {useCodeMode && (
+            <fieldset
+              disabled={isLoading}
+              className="min-w-0 p-4 border-b border-gray-800"
+            >
+              <IsolateVMSection
+                selectedVM={selectedVM}
+                onVMChange={setSelectedVM}
+              />
+            </fieldset>
+          )}
+          <div className="p-4 border-b border-gray-800">
+            <div className="text-sm font-semibold text-white mb-3">
+              Database Schema
+            </div>
+            <SchemaPanel />
+          </div>
         </div>
 
         {/* Main chat area */}
@@ -1159,6 +1186,11 @@ function DatabaseDemoPage() {
             <Messages messages={messages} toolCallEvents={toolCallEvents} />
           )}
 
+          {error && (
+            <p role="alert" className="p-3 text-sm text-red-300">
+              {error.message}
+            </p>
+          )}
           <ChatInput
             onSend={(content) => sendMessage(content)}
             disabled={isLoading}
