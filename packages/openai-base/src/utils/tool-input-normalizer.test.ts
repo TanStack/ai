@@ -415,6 +415,47 @@ describe('discriminated unions', () => {
     })
   })
 
+  it('keeps a nullable object, record or tagged union strict', () => {
+    const point = z.object({ x: z.number(), label: z.string().optional() })
+    const text = z.object({
+      type: z.literal('text'),
+      note: z.string().optional(),
+    })
+    const image = z.object({ type: z.literal('image'), url: z.string() })
+    const nullableTool: Tool = {
+      name: 'draw',
+      description: 'Draw',
+      inputSchema: z.object({
+        point: point.nullable(),
+        named: z.union([z.string(), point]),
+        points: z.record(z.string(), point).nullable(),
+        node: z.union([text, image, z.null()]),
+      }),
+    }
+    const jsonTool = {
+      ...nullableTool,
+      inputSchema: convertSchemaToJsonSchema(nullableTool.inputSchema),
+    }
+    expect(convertFunctionToolToResponsesFormat(jsonTool).strict).toBe(true)
+
+    const normalize = createToolInputNormalizer([nullableTool])
+    expect(
+      normalize(nullableTool.name, {
+        point: { x: 1, label: null },
+        named: { x: 2, label: null },
+        points: [{ key: 'a', value: { x: 3, label: null } }],
+        node: { type: 'text', note: null },
+      }),
+    ).toEqual({
+      point: { x: 1 },
+      named: { x: 2 },
+      points: { a: { x: 3 } },
+      node: { type: 'text' },
+    })
+    const scalars = { point: null, named: 'home', points: null, node: null }
+    expect(normalize(nullableTool.name, scalars)).toEqual(scalars)
+  })
+
   it('keeps a oneOf without a discriminator non-strict', () => {
     const oneOfTool: Tool = {
       name: 'pick',

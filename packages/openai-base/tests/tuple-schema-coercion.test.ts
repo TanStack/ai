@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  TOOL_SCHEMA_OPTIONS,
   isStrictModeCompatible,
   makeStructuredOutputCompatible,
   makeStructuredOutputCompatibleWithMap,
+  strictModeFallbackReason,
 } from '../src/utils/schema-converter'
 
 const bboxItems = [
@@ -88,7 +90,7 @@ describe('draft-07 tuple items', () => {
   })
 })
 
-describe('prefixItems strict gate', () => {
+describe('strict gate for keywords OpenAI rejects', () => {
   it('rejects prefixItems so OpenAI tools fall back to strict: false', () => {
     expect(
       isStrictModeCompatible({
@@ -96,5 +98,30 @@ describe('prefixItems strict gate', () => {
         prefixItems: [{ type: 'string' }],
       }),
     ).toBe(false)
+  })
+  it.each([
+    ['uniqueItems', { type: 'array', uniqueItems: true }],
+    [
+      'patternProperties',
+      { type: 'object', patternProperties: { '^x': { type: 'string' } } },
+    ],
+  ])('rejects %s, also inside a nullable object', (keyword, schema) => {
+    const list = { items: { type: 'string' }, ...schema }
+    const inside = {
+      type: 'object',
+      properties: { list, note: { type: 'string' } },
+    }
+    const input = (value: object) => ({
+      type: 'object',
+      properties: { value },
+    })
+
+    expect(strictModeFallbackReason(input(list))).toContain(keyword)
+    expect(
+      strictModeFallbackReason(
+        input({ anyOf: [inside, { type: 'null' }] }),
+        TOOL_SCHEMA_OPTIONS,
+      ),
+    ).toContain(keyword)
   })
 })

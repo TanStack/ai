@@ -193,6 +193,7 @@ export function makeStructuredOutputCompatibleWithMap(
  * - `oneOf` / `allOf` / `not` — combinator keywords strict mode rejects
  * - `prefixItems` — 2020-12 tuple keyword. openai-node's strict transform
  *   rejects it, so we send those tools with `strict: false` instead
+ * - `patternProperties` / `uniqueItems` — strict mode does not permit them
  * - `$ref` / `$defs` / `definitions` — references and definition pools whose
  *   object subschemas escape the `additionalProperties: false` normalization
  *   strict mode requires
@@ -202,6 +203,8 @@ const STRICT_UNSUPPORTED_KEYWORDS: ReadonlyArray<string> = [
   'allOf',
   'not',
   'prefixItems',
+  'patternProperties',
+  'uniqueItems',
   '$ref',
   '$defs',
   'definitions',
@@ -238,10 +241,11 @@ const TYPE_INDICATOR_KEYWORDS: ReadonlyArray<string> = [
  * 3. It contains an open object schema. OpenAI strict mode requires objects to
  *    set `additionalProperties: false`, which would change the semantics of a
  *    free-form map rather than merely normalizing it.
- * 4. An `anyOf` variant itself needs null widening or a record rewrite. The
- *    inverse map is intentionally schema-blind, so it cannot select a variant
- *    without risking removal of a genuine nullable value accepted by another
- *    variant.
+ * 4. An `anyOf` variant itself needs null widening or a record rewrite, and
+ *    another variant takes objects or arrays too. The inverse map is
+ *    intentionally schema-blind, so without a discriminator it cannot select a
+ *    variant without risking removal of a genuine nullable value accepted by
+ *    another variant.
  *
  * Conservative by design: for (1) keywords are matched as object keys, so a
  * property literally named e.g. `oneOf` also trips it. That only costs that one
@@ -286,7 +290,7 @@ export function strictModeFallbackReason(
     return 'schema has an open object (for example z.record())'
   }
   if (containsUntrackableAnyOfWidening(schema, options ?? {})) {
-    return 'schema has an optional field or a record inside an anyOf variant'
+    return 'schema has an anyOf of several objects or lists, with an optional field or a record inside'
   }
   return undefined
 }
@@ -316,8 +320,8 @@ export const TOOL_SCHEMA_OPTIONS: StrictSchemaOptions = {
 /**
  * Options for a structured-output request and its response restore: the
  * same as tool inputs. Returns `undefined` when the schema has a rewrite the
- * inverse map cannot track (e.g. a record inside `anyOf`), matching the tool
- * path's fallback.
+ * inverse map cannot track (e.g. a record next to another object in `anyOf`),
+ * matching the tool path's fallback.
  */
 export function structuredOutputSchemaOptions(
   schema: Record<string, any>,
@@ -369,8 +373,9 @@ export function warnStrictFallback(
 
 /**
  * Reports strict conversions whose rewrites cannot be represented by the
- * schema-blind inverse map. Optional `anyOf` wrappers remain supported: only
- * widening or a record rewrite inside one of their variants triggers fallback.
+ * schema-blind inverse map: widening or a record rewrite inside an `anyOf`
+ * where more than one variant takes objects or arrays and no discriminator
+ * tells them apart.
  */
 function containsUntrackableAnyOfWidening(
   schema: unknown,
@@ -662,6 +667,18 @@ function literalValue(
     typeof value === 'boolean'
     ? { value }
     : undefined
+}
+
+const SCALAR_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'null'])
+
+/** Whether `schema` takes no object or array, so no rewrite can be inside it. */
+function isScalarSchema(schema: unknown): boolean {
+  if (!isSchemaObject(schema)) return false
+  if (Array.isArray(schema.anyOf)) return schema.anyOf.every(isScalarSchema)
+  const literals = 'const' in schema ? [schema.const] : schema.enum
+  return Array.isArray(literals)
+    ? literals.every((value) => value === null || typeof value !== 'object')
+    : [schema.type].flat().every((type) => SCALAR_TYPES.has(type))
 }
 
 /**
@@ -992,12 +1009,23 @@ function coerceStrictSchema(
       coerceStrictSchema(variant, variant.required || [], root, options),
     )
     result.anyOf = variants.map((variant) => variant.schema)
+    // Only an object or an array can hold a rewrite. When one variant takes
+    // them, as in `T | null`, its maps fit every value they can apply to.
+    const containers = original.filter((variant) => !isScalarSchema(variant))
+    const hasOneContainer =
+      containers.length === 1 && !result.properties && !result.items
+    if (hasOneContainer) {
+      const container = variants[original.indexOf(containers[0])]
+      Object.assign(nullWideningMap, container?.nullWideningMap)
+      Object.assign(recordMap, container?.recordMap)
+    }
     const discriminator = options.discriminatedUnions
-      ? unionDiscriminator(original)
+      ? unionDiscriminator(containers)
       : undefined
     hasUntrackableAnyOfWidening ||= variants.some(
       (variant) =>
         (discriminator === undefined &&
+          !hasOneContainer &&
           (variant.recordMap !== undefined ||
             variant.nullWideningMap !== undefined)) ||
         variant.hasUntrackableAnyOfWidening,
@@ -1009,10 +1037,9 @@ function coerceStrictSchema(
         variants.flatMap(
           (variant, index): Array<[DiscriminatorValue, TMap]> => {
             const map = pick(variant)
-            const literal = literalValue(
-              original[index].properties[discriminator],
-            )
-            return map && literal ? [[literal.value, map]] : []
+            const literal =
+              map && literalValue(original[index].properties[discriminator])
+            return literal ? [[literal.value, map]] : []
           },
         )
       const nullMaps = byVariant((variant) => variant.nullWideningMap)
