@@ -1,9 +1,8 @@
 /**
  * @module @tanstack/ai-neon
  *
- * Neon AI Gateway adapter for TanStack AI. One Neon credential reaches every
- * model in the gateway catalog; `neonText` sends each model to the route
- * that serves it.
+ * Neon AI Gateway adapters for chat, summaries, embeddings, images and
+ * decisions. Each adapter uses the same Neon branch credential.
  */
 
 export {
@@ -31,6 +30,20 @@ export {
 } from './adapters/embedding'
 
 export {
+  NeonEvaluateAdapter,
+  createNeonDecider,
+  neonDecider,
+  type NeonEvaluateConfig,
+} from './adapters/evaluate'
+
+export {
+  NeonImageAdapter,
+  createNeonImage,
+  neonImage,
+  type NeonImageConfig,
+} from './adapters/image'
+
+export {
   createNeonSummarize,
   neonSummarize,
   type NeonSummarizeConfig,
@@ -46,6 +59,8 @@ export {
   NEON_ANTHROPIC_MODELS,
   NEON_CHAT_MODELS,
   NEON_EMBEDDING_MODELS,
+  NEON_EVALUATE_MODELS,
+  NEON_IMAGE_MODELS,
   NEON_RESPONSES_MODELS,
   NEON_RESPONSES_ONLY_MODELS,
 } from './model-meta'
@@ -53,6 +68,8 @@ export type {
   NeonAnthropicModel,
   NeonChatModel,
   NeonEmbeddingModel,
+  NeonEvaluateModel,
+  NeonImageModel,
   NeonModelInputModalitiesByName,
   NeonModelReasoningByName,
   NeonResponsesModel,

@@ -250,12 +250,18 @@ export function uiMessagesToWire(
       continues: boolean
       /** A tool result ended this segment. */
       closed: boolean
+      hasToolCall: boolean
+      hasProviderToolCall: boolean
+      hasText: boolean
     }
     const newSegment = (continues: boolean): Segment => ({
       thinking: [],
       parts: [],
       continues,
       closed: false,
+      hasToolCall: false,
+      hasProviderToolCall: false,
+      hasText: false,
     })
     let current = newSegment(false)
     const segments: Array<Segment> = [current]
@@ -269,16 +275,12 @@ export function uiMessagesToWire(
         current = newSegment(false)
         segments.push(current)
       }
-      const afterCall = current.parts.some((p) => p.type === 'tool-call')
+      const afterCall = current.hasToolCall
       if (part.type === 'thinking') {
-        if (
-          current.parts.some(
-            (p) => p.type === 'tool-call' && isProviderExecutedToolCall(p),
-          )
-        ) {
+        if (current.hasProviderToolCall) {
           current = newSegment(false)
           segments.push(current)
-        } else if (afterCall || current.parts.some((p) => p.type === 'text')) {
+        } else if (afterCall || current.hasText) {
           current = newSegment(true)
           segments.push(current)
         }
@@ -287,9 +289,19 @@ export function uiMessagesToWire(
         current = newSegment(true)
         segments.push(current)
         current.parts.push(part)
+        current.hasText = true
       } else {
         current.parts.push(part)
-        if (part.type === 'tool-result') current.closed = true
+        if (part.type === 'tool-call') {
+          current.hasToolCall = true
+          if (isProviderExecutedToolCall(part)) {
+            current.hasProviderToolCall = true
+          }
+        } else if (part.type === 'text') {
+          current.hasText = true
+        } else if (part.type === 'tool-result') {
+          current.closed = true
+        }
       }
     }
 
@@ -488,22 +500,28 @@ function messageMetadata(
   parts: ReadonlyArray<MessagePart>,
   includeSnapshotStructuredOutput: boolean,
 ): MetadataRecord | undefined {
-  const base: MetadataRecord = { ...(msg.metadata ?? {}) }
-  const previousTanstack = tanstackMetadata(msg)
-  const tanstack: TanStackMessageMetadata = { ...previousTanstack }
-  if (tanstack.run) {
-    tanstack.run = { ...tanstack.run }
-    delete tanstack.run.startedAt
-    delete tanstack.run.finishedAt
+  const { tanstack: _ignoredTanstack, ...baseRest } = msg.metadata ?? {}
+  const base: MetadataRecord = baseRest
+  const {
+    createdAt: _createdAt,
+    continues: _continues,
+    structuredOutput: _structuredOutput,
+    toolCallMetadata: _toolCallMetadata,
+    toolResult: _toolResult,
+    toolResultOutcome: _toolResultOutcome,
+    uiResources: _uiResources,
+    run: previousRun,
+    ...previousRest
+  } = tanstackMetadata(msg) ?? {}
+  const tanstack: TanStackMessageMetadata = previousRest
+  if (previousRun) {
+    const {
+      startedAt: _startedAt,
+      finishedAt: _finishedAt,
+      ...runRest
+    } = previousRun
+    tanstack.run = runRest
   }
-  // Rebuild fields that describe the current wire row from its parts.
-  delete tanstack.createdAt
-  delete tanstack.continues
-  delete tanstack.structuredOutput
-  delete tanstack.toolCallMetadata
-  delete tanstack.toolResult
-  delete tanstack.toolResultOutcome
-  delete tanstack.uiResources
   const createdAt = coerceCreatedAt(msg.createdAt)
   if (createdAt !== undefined) tanstack.createdAt = createdAt.toISOString()
 
@@ -529,7 +547,6 @@ function messageMetadata(
   if (uiResources.length > 0) tanstack.uiResources = uiResources
 
   if (Object.keys(tanstack).length > 0) base.tanstack = tanstack
-  else delete base.tanstack
   return Object.keys(base).length > 0 ? base : undefined
 }
 

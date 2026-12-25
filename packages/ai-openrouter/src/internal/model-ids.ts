@@ -1,3 +1,5 @@
+import { OPENROUTER_CHAT_MODELS } from '../model-meta'
+
 /**
  * The ids a call routes to: `model` with any `modelOptions.variant` suffix,
  * then each `modelOptions.models` fallback.
@@ -19,7 +21,8 @@ export function openRouterRoutedModels(
 
 /**
  * The catalog lists some `:variant` ids (for example `:free`) as their own
- * models. Check the full id first, then the id without its `:variant`.
+ * models. Such an id uses its own row only. Any other `:variant` id uses the
+ * row of the id without its `:variant`.
  */
 export function openRouterModelIn(
   set: ReadonlySet<string>,
@@ -27,5 +30,7 @@ export function openRouterModelIn(
 ): boolean {
   if (set.has(id)) return true
   const variantIndex = id.indexOf(':')
-  return variantIndex !== -1 && set.has(id.slice(0, variantIndex))
+  if (variantIndex === -1) return false
+  const catalog: ReadonlyArray<string> = OPENROUTER_CHAT_MODELS
+  return !catalog.includes(id) && set.has(id.slice(0, variantIndex))
 }

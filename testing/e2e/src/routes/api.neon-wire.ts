@@ -1,6 +1,18 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { chat, summarize, toServerSentEventsResponse } from '@tanstack/ai'
-import { createNeonSummarize, createNeonText } from '@tanstack/ai-neon'
+import {
+  boolean,
+  chat,
+  decide,
+  generateImage,
+  summarize,
+  toServerSentEventsResponse,
+} from '@tanstack/ai'
+import {
+  createNeonDecider,
+  createNeonImage,
+  createNeonSummarize,
+  createNeonText,
+} from '@tanstack/ai-neon'
 
 // Neon's catalog reports Gemini reasoning_tokens at the root of usage.
 // Keep this wire shape independent of aimock's standard OpenAI usage mapper.
@@ -9,9 +21,59 @@ export const Route = createFileRoute('/api/neon-wire')({
     handlers: {
       POST: async ({ request }) => {
         const params = new URL(request.url).searchParams
-        if (params.get('activity') === 'summarize') {
+        const activity = params.get('activity')
+        if (activity === 'decide' || activity === 'image') {
           const requests: Array<{ url: string; body: unknown }> = []
-          const adapter = createNeonSummarize('gpt-6-1-sol', 'test-token', {
+          const config = {
+            baseURL: 'https://neon.test',
+            fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+              const outgoing = new Request(input, init)
+              requests.push({ url: outgoing.url, body: await outgoing.json() })
+              if (activity === 'decide') {
+                return Response.json({
+                  model: 'jev-1.14.0',
+                  answers: { refund: { type: 'noul', noul: 0.98 } },
+                  usage: { input_tokens: 20, output_tokens: 4 },
+                })
+              }
+              const content = [
+                {
+                  type: 'image_url',
+                  image_url: { url: 'data:image/png;base64,YQ==' },
+                },
+              ]
+              return Response.json({ choices: [{ message: { content } }] })
+            },
+          }
+          const result =
+            activity === 'decide'
+              ? await decide({
+                  adapter: createNeonDecider(
+                    'typesafeai-jev-1-14-0',
+                    'test-token',
+                    config,
+                  ),
+                  state: 'Please refund this order.',
+                  questions: {
+                    refund: boolean({
+                      instructions: 'Does the customer want a refund?',
+                    }),
+                  },
+                })
+              : await generateImage({
+                  adapter: createNeonImage(
+                    'gemini-nano-banana-2-1',
+                    'test-token',
+                    config,
+                  ),
+                  prompt: 'Draw a bird.',
+                  threadId: 'neon-wire',
+                })
+          return Response.json({ result, requests })
+        }
+        if (activity === 'summarize') {
+          const requests: Array<{ url: string; body: unknown }> = []
+          const adapter = createNeonSummarize('gpt-6-1-terra', 'test-token', {
             api: 'responses',
             baseURL: process.env.LLMOCK_URL || 'http://127.0.0.1:4010',
             fetch: async (input, init) => {
@@ -42,7 +104,7 @@ export const Route = createFileRoute('/api/neon-wire')({
           return Response.json({ summary, requests })
         }
 
-        const model = 'gemini-3-7-flash'
+        const model = 'gemini-4-carbon'
         const envelope = {
           id: null,
           object: 'chat.completion.chunk',

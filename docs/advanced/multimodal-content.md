@@ -339,6 +339,8 @@ For the full list of each model, read `supports.input` in the `model-meta.ts` fi
 
 `ollamaText(model)` reads the host from the `OLLAMA_HOST` environment variable. The default is `http://localhost:11434`.
 
+Ollama does not download images from a URL. Send an image to `ollamaText` as a `data` source, or as a `url` source with a base64 `data:` URL. Any other URL throws an error before the request.
+
 #### OpenAI image detail and PDF filename
 
 OpenAI reads two metadata fields:

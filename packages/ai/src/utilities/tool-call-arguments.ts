@@ -118,48 +118,131 @@ function serializeValue(
   raw: string,
   node: JsonNode | undefined,
   seen: Set<object>,
-): string | undefined {
-  if (node && sameJsonValue(node.value, value))
-    return raw.slice(node.start, node.end)
+): { text: string | undefined; same: boolean } {
   if (typeof value === 'number') {
-    if (Object.is(value, -0)) return '-0'
-    if (value === Infinity) return '1e999'
-    if (value === -Infinity) return '-1e999'
-    return JSON.stringify(value)
+    if (node && Object.is(node.value, value)) {
+      return { text: raw.slice(node.start, node.end), same: true }
+    }
+    if (Object.is(value, -0)) return { text: '-0', same: false }
+    if (value === Infinity) return { text: '1e999', same: false }
+    if (value === -Infinity) return { text: '-1e999', same: false }
+    return { text: JSON.stringify(value), same: false }
   }
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (value === null || typeof value !== 'object') {
+    if (node && Object.is(node.value, value)) {
+      return { text: raw.slice(node.start, node.end), same: true }
+    }
+    return { text: JSON.stringify(value), same: false }
+  }
   if (seen.has(value))
     throw new TypeError('Cannot serialize circular tool input')
   seen.add(value)
   try {
-    if (Array.isArray(value))
-      return (
-        '[' +
-        Array.from(
-          value,
-          (item, index) =>
-            serializeValue(item, raw, node?.items?.[index], seen) ?? 'null',
-        ).join(',') +
-        ']'
-      )
-    const properties: Array<string> = []
-    for (const key of Object.keys(value)) {
-      const serialized = serializeValue(
-        Reflect.get(value, key),
-        raw,
-        node?.properties?.get(key),
-        seen,
-      )
-      if (serialized !== undefined)
-        properties.push(
-          (node?.properties?.get(key)?.keyToken ?? JSON.stringify(key)) +
-            ':' +
-            serialized,
+    if (Array.isArray(value)) {
+      const nodeItems =
+        node && Array.isArray(node.value) ? node.items : undefined
+      let allSame = nodeItems !== undefined && nodeItems.length === value.length
+      const parts: Array<string> = new Array(value.length)
+      for (let i = 0; i < value.length; i++) {
+        const res = serializeValue(
+          value[i],
+          raw,
+          nodeItems ? nodeItems[i] : undefined,
+          seen,
         )
+        if (!res.same) allSame = false
+        parts[i] = res.text ?? 'null'
+      }
+      if (allSame && node) {
+        return { text: raw.slice(node.start, node.end), same: true }
+      }
+      return { text: '[' + parts.join(',') + ']', same: false }
     }
-    return '{' + properties.join(',') + '}'
+
+    const nodeProps =
+      node &&
+      node.value !== null &&
+      typeof node.value === 'object' &&
+      !Array.isArray(node.value)
+        ? node.properties
+        : undefined
+    const keys = Object.keys(value)
+    let allSame = nodeProps !== undefined
+    let definedCount = 0
+    const properties: Array<string> = []
+    for (const key of keys) {
+      const propNode = nodeProps?.get(key)
+      if (!propNode) allSame = false
+      const res = serializeValue(Reflect.get(value, key), raw, propNode, seen)
+      if (!res.same) allSame = false
+      if (res.text !== undefined) {
+        definedCount++
+        properties.push(
+          (propNode?.keyToken ?? JSON.stringify(key)) + ':' + res.text,
+        )
+      }
+    }
+    if (allSame && node && nodeProps && definedCount === nodeProps.size) {
+      return { text: raw.slice(node.start, node.end), same: true }
+    }
+    return { text: '{' + properties.join(',') + '}', same: false }
   } finally {
     seen.delete(value)
+  }
+}
+
+const UNPARSED = Symbol('unparsed')
+
+function reconcileInternal(
+  raw: string | undefined,
+  input: unknown,
+  preParsed: unknown,
+): { args: string; strictValid: boolean; strictValue: unknown } {
+  if (input === undefined) {
+    const args = raw ?? ''
+    if (preParsed !== UNPARSED) {
+      return { args, strictValid: true, strictValue: preParsed }
+    }
+    try {
+      return { args, strictValid: true, strictValue: JSON.parse(args) }
+    } catch {
+      return { args, strictValid: false, strictValue: undefined }
+    }
+  }
+  if (raw === undefined) {
+    const args = serializeValue(input, '', undefined, new Set()).text ?? ''
+    try {
+      return { args, strictValid: true, strictValue: JSON.parse(args) }
+    } catch {
+      return { args, strictValid: false, strictValue: undefined }
+    }
+  }
+  let parsed: unknown = preParsed
+  if (parsed === UNPARSED) {
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      // Empty raw arguments are no arguments: the input is the value to keep.
+      if (raw.trim() === '') {
+        const args = serializeValue(input, '', undefined, new Set()).text ?? raw
+        try {
+          return { args, strictValid: true, strictValue: JSON.parse(args) }
+        } catch {
+          return { args, strictValid: false, strictValue: undefined }
+        }
+      }
+      return { args: raw, strictValid: false, strictValue: undefined }
+    }
+  }
+  if (sameJsonValue(parsed, input)) {
+    return { args: raw, strictValid: true, strictValue: parsed }
+  }
+  const args =
+    serializeValue(input, raw, scanJson(raw, parsed), new Set()).text ?? raw
+  try {
+    return { args, strictValid: true, strictValue: JSON.parse(args) }
+  } catch {
+    return { args, strictValid: false, strictValue: undefined }
   }
 }
 
@@ -172,20 +255,7 @@ export function reconcileToolCallArguments(
   raw: string | undefined,
   input: unknown,
 ): string {
-  if (input === undefined) return raw ?? ''
-  if (raw === undefined)
-    return serializeValue(input, '', undefined, new Set()) ?? ''
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    // Empty raw arguments are no arguments: the input is the value to keep.
-    if (raw.trim() === '')
-      return serializeValue(input, '', undefined, new Set()) ?? raw
-    return raw
-  }
-  if (sameJsonValue(parsed, input)) return raw
-  return serializeValue(input, raw, scanJson(raw, parsed), new Set()) ?? raw
+  return reconcileInternal(raw, input, UNPARSED).args
 }
 
 /**
@@ -215,6 +285,19 @@ export function finishToolCallArguments(
   streamed: string,
   end: ToolCallEndEvent,
 ): { args: string; input: unknown } {
+  const { args, input } = finishToolCallArgumentsDetailed(streamed, end)
+  return { args, input }
+}
+
+export function finishToolCallArgumentsDetailed(
+  streamed: string,
+  end: ToolCallEndEvent,
+): {
+  args: string
+  input: unknown
+  strictValid: boolean
+  strictValue: unknown
+} {
   const metadata = tanstackMetadata(end)
   // Wire data: only a string is raw arguments.
   const endArgs: unknown = (end as AdapterYieldChunk).args ?? metadata?.args
@@ -225,20 +308,50 @@ export function finishToolCallArguments(
   const input =
     endInput !== null && typeof endInput === 'object' ? endInput : undefined
   let raw: string | undefined = rawArgs ?? streamed
+  let preParsed: unknown = UNPARSED
   // Streamed text that is not JSON gives way to the input.
   if (rawArgs === undefined && input !== undefined) {
     try {
-      JSON.parse(raw)
+      preParsed = JSON.parse(raw)
     } catch {
       raw = undefined
     }
   }
-  let args: string
   try {
-    args = reconcileToolCallArguments(raw, input)
+    const res = reconcileInternal(raw, input, preParsed)
+    const parsedInput =
+      res.args.trim() === ''
+        ? {}
+        : res.strictValid
+          ? (res.strictValue ?? undefined)
+          : undefined
+    return {
+      args: res.args,
+      input: parsedInput,
+      strictValid: res.strictValid,
+      strictValue: res.strictValue,
+    }
   } catch {
     // An input with no JSON form (a cycle, a bigint): keep the raw arguments.
-    args = raw ?? streamed
+    const args = raw ?? streamed
+    let strictValid = false
+    let strictValue: unknown
+    try {
+      strictValue = JSON.parse(args)
+      strictValid = true
+    } catch {
+      strictValue = undefined
+    }
+    return {
+      args,
+      input:
+        args.trim() === ''
+          ? {}
+          : strictValid
+            ? (strictValue ?? undefined)
+            : undefined,
+      strictValid,
+      strictValue,
+    }
   }
-  return { args, input: parseToolArguments(args) }
 }

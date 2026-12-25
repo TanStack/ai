@@ -1400,12 +1400,9 @@ describe('joins', () => {
   it('adds nothing from onJoin to a turn cancelled while the hook runs', async () => {
     const inJoin = gate()
     const releaseJoin = gate()
+    // The cancelled turn makes no model call, so the steer gets the next answer.
     const { host, session, calls, wait } = await openJoins(
-      [
-        () => toolCall('wait', {}),
-        () => text('cancelled answer'),
-        () => text('steer answer'),
-      ],
+      [() => toolCall('wait', {}), () => text('steer answer')],
       {
         onJoin: async () => {
           inJoin.open()
@@ -1426,6 +1423,8 @@ describe('joins', () => {
 
     await expect(turn).rejects.toThrow('Cancelled')
     expect(await steer).toEqual({ text: 'steer answer', media: [] })
+    // One call for the turn before the cancel, one for the steer.
+    expect(calls).toHaveLength(2)
     for (const call of calls) expect(messageTexts(call)).not.toContain('hook')
     expect(messageTexts(calls.at(-1))).toContain('more')
     expect((await session.settled({ inputId: 's1' })).operationId).not.toBe(
@@ -1506,8 +1505,9 @@ describe('joins', () => {
     )
 
     const turn = session.send('Start.')
-    const finishedChunks: Array<Extract<StreamChunk, { type: 'RUN_FINISHED' }>> =
-      []
+    const finishedChunks: Array<
+      Extract<StreamChunk, { type: 'RUN_FINISHED' }>
+    > = []
     const collect = (async () => {
       for await (const entry of turn.events()) {
         if (entry.event.type === EventType.RUN_FINISHED) {

@@ -106,6 +106,7 @@ These routes are enough for a full client. [Connect clients to a harness](./conn
 - `400`: `{ error }`. The input has a bad shape, or `threadId` is missing.
 - `401`: `getUser` returned `null`.
 - `403`: `{ error: 'forbidden' }`. The host refused the action.
+- `404`: `{ error: 'not found' }`. With `refusedThread: 'not_found'`, the user cannot read the thread. See [Hide which threads exist](./access#hide-which-threads-exist).
 
 A `rejected` receipt is still `200`. Its `reason` says why, for example `not_exposed`.
 

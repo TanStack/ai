@@ -65,6 +65,16 @@ describe('remote-tools (co-located host-tool delegation)', () => {
     expect(await stub!.execute!({ tz: 'mars' }, {})).toBe('now in mars')
   })
 
+  it('keeps the metadata.annotations of a tool across the wire', () => {
+    const readOnly: AnyTool = {
+      ...getTime,
+      metadata: { annotations: { readOnlyHint: true } },
+    }
+    const wire = JSON.parse(JSON.stringify(toolDescriptors([readOnly])))
+    const [stub] = remoteToolStubs(wire, { execute: () => Promise.resolve() })
+    expect(stub!.metadata?.annotations).toEqual({ readOnlyHint: true })
+  })
+
   it('executeHostTool throws for an unknown tool', async () => {
     await expect(
       executeHostTool([getTime], 'nope', {}, { threadId: 'thread-1' }),

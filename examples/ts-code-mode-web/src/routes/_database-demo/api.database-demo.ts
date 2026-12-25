@@ -12,11 +12,17 @@ import {
 import { createFileSnippetStorage } from '@tanstack/ai-code-mode-snippets/storage'
 import { anthropicText } from '@tanstack/ai-anthropic'
 import { openaiText } from '@tanstack/ai-openai'
-import { geminiText } from '@tanstack/ai-gemini'
+import { demoGeminiText } from '@/lib/gemini.server'
 import { zaiText } from '@tanstack/ai-zai'
 import type { AnyServerTool, AnyTextAdapter, StreamChunk } from '@tanstack/ai'
 import type { IsolateDriver } from '@tanstack/ai-code-mode'
 
+import {
+  createIsolateDriver,
+  getDefaultIsolateVM,
+  isIsolateVM,
+  type IsolateVM,
+} from '@/lib/create-isolate-driver'
 import { databaseTools, getSchemaInfoTool } from '@/lib/tools/database-tools'
 import { maxTokensModelOptions } from '@/lib/max-tokens-model-options'
 
@@ -27,7 +33,7 @@ function getAdapter(provider: Provider, model?: string): AnyTextAdapter {
     case 'openai':
       return openaiText((model || 'gpt-4o') as 'gpt-4o')
     case 'gemini':
-      return geminiText((model || 'gemini-2.5-flash') as 'gemini-2.5-flash')
+      return demoGeminiText(model)
     case 'zai':
       return zaiText((model || 'glm-4.7') as 'glm-4.7')
     case 'anthropic':
@@ -59,26 +65,30 @@ You have two tools to work with:
 - Always present results clearly, using tables or lists when appropriate.
 - If a question is ambiguous, make reasonable assumptions and state them.`
 
-// Lazy initialization
-let codeModeCache: {
-  tool: ReturnType<typeof createCodeMode>['tool']
-  systemPrompt: string
-  driver: IsolateDriver
-} | null = null
+const codeModeByVM = new Map<
+  IsolateVM,
+  {
+    tool: ReturnType<typeof createCodeMode>['tool']
+    systemPrompt: string
+    driver: IsolateDriver
+  }
+>()
 
-async function getCodeModeTools() {
-  if (!codeModeCache) {
-    const { createIsolateDriver } = await import('@/lib/create-isolate-driver')
-    const driver = await createIsolateDriver()
+async function getCodeModeTools(requested: unknown) {
+  const vm = isIsolateVM(requested) ? requested : getDefaultIsolateVM()
+  let entry = codeModeByVM.get(vm)
+  if (!entry) {
+    const driver = await createIsolateDriver(vm)
     const { tool, systemPrompt } = createCodeMode({
       driver,
       tools: databaseTools,
       timeout: 60000,
       memoryLimit: 128,
     })
-    codeModeCache = { tool, systemPrompt, driver }
+    entry = { tool, systemPrompt, driver }
+    codeModeByVM.set(vm, entry)
   }
-  return codeModeCache
+  return entry
 }
 
 // --- Snippets storage ---
@@ -255,7 +265,9 @@ export const Route = createFileRoute('/_database-demo/api/database-demo')({
           let systemPrompts: Array<string>
 
           if (useCodeMode) {
-            const { tool, systemPrompt, driver } = await getCodeModeTools()
+            const { tool, systemPrompt, driver } = await getCodeModeTools(
+              data?.vm,
+            )
             tools = [tool, getSchemaInfoTool]
             systemPrompts = [DATABASE_DEMO_SYSTEM_PROMPT, systemPrompt]
 

@@ -2,6 +2,7 @@ import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { createCaller } from '../client/http'
+import { clientForCall } from '../internal/wrap-fetch'
 import { getOpenRouterApiKeyFromEnv } from '../utils/client'
 import type { OpenRouterClientOptions } from '../client/http'
 import type { TranscriptionOptions, TranscriptionResult } from '@tanstack/ai'
@@ -114,6 +115,7 @@ export class OpenRouterTranscriptionAdapter<
 > {
   readonly name = 'openrouter' as const
   private readonly call: ReturnType<typeof createCaller>
+  private readonly sdkOptions: OpenRouterClientOptions
 
   constructor(
     { defaultModelOptions, ...config }: OpenRouterTranscriptionConfig,
@@ -121,6 +123,7 @@ export class OpenRouterTranscriptionAdapter<
   ) {
     super(model, { defaultModelOptions })
     this.call = createCaller(config)
+    this.sdkOptions = config
   }
 
   async transcribe(
@@ -158,7 +161,12 @@ export class OpenRouterTranscriptionAdapter<
         `activity=transcription provider=${this.name} model=${model}`,
         { provider: this.name, model },
       )
-      const { response } = await this.call(
+      const { response } = await clientForCall(
+        this.call,
+        this.sdkOptions,
+        options.wrapFetch,
+        createCaller,
+      )(
         {
           method: 'POST',
           path: 'audio/transcriptions',

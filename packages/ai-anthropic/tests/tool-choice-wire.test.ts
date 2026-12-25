@@ -150,4 +150,15 @@ describe('Anthropic tool_choice', () => {
       expect(body).toHaveProperty('tool_choice', expected)
     },
   )
+
+  it.each(['claude-opus-5-6', 'claude-sonnet-5-6'] as const)(
+    '%s never forces a tool',
+    async (model) => {
+      const body = await sentBody(model, {
+        tools: [weatherTool],
+        toolChoice: 'required',
+      })
+      expect(body).toHaveProperty('tool_choice', { type: 'auto' })
+    },
+  )
 })

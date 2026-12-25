@@ -1,7 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import {
-  chat,
   generateAudio,
   generateImage,
   generateSpeech,
@@ -17,9 +16,10 @@ import {
   getGenerationHydration,
   withGenerationPersistence,
 } from '@tanstack/ai-persistence'
-import { openaiSummarize, openaiText } from '@tanstack/ai-openai'
+import { openaiSummarize } from '@tanstack/ai-openai'
 import { grokImage, grokVideo } from '@tanstack/ai-grok'
-import type { UIMessage } from '@tanstack/ai'
+import { getRequest } from '@tanstack/react-start/server'
+import { handleChat } from './tanchat.server'
 import {
   InvalidModelOverrideError,
   UnknownProviderError,
@@ -128,7 +128,7 @@ function imagePersistenceMiddleware() {
 // Direct server functions (non-streaming, return the result directly)
 // =============================================================================
 
-export const generateImageFn = createServerFn({ method: 'POST' })
+export const generateImageDirectFn = createServerFn({ method: 'POST' })
   .validator(imageGenerateInputSchema)
   .handler(async ({ data }) => {
     return generateImage({
@@ -251,7 +251,7 @@ export const summarizeFn = createServerFn({ method: 'POST' })
     })
   })
 
-export const generateVideoFn = createServerFn({ method: 'POST' })
+export const generateVideoDirectFn = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       threadId: z.string().min(1),
@@ -490,27 +490,10 @@ export const generateVideoStreamFn = createServerFn({ method: 'POST' })
     )
   })
 
-// =============================================================================
-// Chat server function â€” pairs with useChat({ fetcher })
-// =============================================================================
-
+// Chat over a server function. chat.tsx swaps this in through `fetchClient`
+// and passes the SSE adapter's JSON body through as a string, so both
+// transports send the same request; handleChat parses and validates it.
+// For the plain `useChat({ fetcher })` form, see docs/transports/server-functions.md.
 export const chatFn = createServerFn({ method: 'POST' })
-  .validator(
-    (data: {
-      messages: Array<UIMessage>
-      threadId: string
-      data?: Record<string, any>
-    }) => data,
-  )
-  .handler(({ data }) =>
-    toServerSentEventsResponse(
-      chat({
-        adapter: openaiText('gpt-5.2'),
-        threadId: data.threadId,
-        messages: data.messages as any,
-        systemPrompts: [
-          'You are a helpful assistant. Keep replies short and friendly.',
-        ],
-      }),
-    ),
-  )
+  .validator(z.string())
+  .handler(({ data }) => handleChat(getRequest(), data))

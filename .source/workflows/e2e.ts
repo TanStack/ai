@@ -68,6 +68,12 @@ export default defineWorkflow('e2e', {
         do: (ctx) =>
           ctx.sh`SHARD=${ctx.matrix.shard} bash -ec ${'pnpm --filter @tanstack/ai-e2e test:e2e --shard="$SHARD/4"'}`,
       },
+      {
+        // The React playground suite is small, so one shard runs it.
+        name: 'Run React playground E2E Tests',
+        do: (ctx) =>
+          ctx.sh`SHARD=${ctx.matrix.shard} bash -ec ${'test "$SHARD" != 1 || pnpm --filter @tanstack/ai-e2e test:e2e:react-demo'}`,
+      },
     ],
   })
   // One result for all shards, as the `E2E Tests` job on GitHub.
