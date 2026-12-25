@@ -16,7 +16,7 @@
     "@tanstack/ai-react": "workspace:*",
     "@tanstack/ai-zai": "workspace:*",
     "@tanstack/query-db-collection": "^1.5.5",
-    "@tanstack/react-db": "^0.5.12",
+    "@tanstack/react-db": "^1.0.0-rc.1.10",
     "@tanstack/react-devtools": "^0.9.10",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.172.1",
