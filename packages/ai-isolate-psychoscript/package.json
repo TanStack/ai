@@ -55,7 +55,7 @@
   ],
   "dependencies": {
     "@tanstack/ai-isolate": "workspace:^",
-    "psychoscript": "0.20.0"
+    "psychoscript": "0.21.0"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "4.1.12"

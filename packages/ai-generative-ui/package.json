@@ -80,7 +80,7 @@
     }
   },
   "devDependencies": {
-    "@modelcontextprotocol/ext-apps": "^1.7.4",
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
     "@types/react": "^19.2.7",

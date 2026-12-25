@@ -98,7 +98,7 @@
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
     "vite": "^8.4.0",
-    "ws": "^8.18.3",
-    "zod": "^4.2.0"
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
   }
 }

@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@mcp-ui/client": "^7.1.1",
-    "@modelcontextprotocol/ext-apps": "^1.7.4",
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@standard_ui/a2ui": "^0.7.1",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-a2ui": "workspace:*",
@@ -28,12 +28,12 @@
     "react-dom": "^19.2.3"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.18",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.3.0",
-    "concurrently": "^9.1.2",
+    "concurrently": "^9.2.5",
     "tailwindcss": "^4.1.18",
     "typescript": "5.9.3",
     "vite": "^8.4.0"
