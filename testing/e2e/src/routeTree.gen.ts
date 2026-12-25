@@ -101,6 +101,7 @@ import { Route as ApiCallOwnershipWireRouteImport } from './routes/api.call-owne
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiChatCallerAbortRouteImport } from './routes/api.chat-caller-abort'
 import { Route as ApiChatCompletionsIncompleteStreamRouteImport } from './routes/api.chat-completions-incomplete-stream'
+import { Route as ApiChatCompletionsRefusalWireRouteImport } from './routes/api.chat-completions-refusal-wire'
 import { Route as ApiChatConsumerStopRouteImport } from './routes/api.chat-consumer-stop'
 import { Route as ApiClientToolAnswerRollbackRouteImport } from './routes/api.client-tool-answer-rollback'
 import { Route as ApiClientToolResumeStoreRouteImport } from './routes/api.client-tool-resume-store'
@@ -783,6 +784,12 @@ const ApiChatCompletionsIncompleteStreamRoute =
   ApiChatCompletionsIncompleteStreamRouteImport.update({
     id: '/api/chat-completions-incomplete-stream',
     path: '/api/chat-completions-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiChatCompletionsRefusalWireRoute =
+  ApiChatCompletionsRefusalWireRouteImport.update({
+    id: '/api/chat-completions-refusal-wire',
+    path: '/api/chat-completions-refusal-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiChatConsumerStopRoute = ApiChatConsumerStopRouteImport.update({
@@ -1945,6 +1952,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
+  '/api/chat-completions-refusal-wire': typeof ApiChatCompletionsRefusalWireRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
@@ -2239,6 +2247,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
+  '/api/chat-completions-refusal-wire': typeof ApiChatCompletionsRefusalWireRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
@@ -2534,6 +2543,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
+  '/api/chat-completions-refusal-wire': typeof ApiChatCompletionsRefusalWireRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
@@ -2830,6 +2840,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
+    | '/api/chat-completions-refusal-wire'
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
@@ -3124,6 +3135,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
+    | '/api/chat-completions-refusal-wire'
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
@@ -3418,6 +3430,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
+    | '/api/chat-completions-refusal-wire'
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
@@ -3713,6 +3726,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiChatCallerAbortRoute: typeof ApiChatCallerAbortRoute
   ApiChatCompletionsIncompleteStreamRoute: typeof ApiChatCompletionsIncompleteStreamRoute
+  ApiChatCompletionsRefusalWireRoute: typeof ApiChatCompletionsRefusalWireRoute
   ApiChatConsumerStopRoute: typeof ApiChatConsumerStopRoute
   ApiClientToolAnswerRollbackRoute: typeof ApiClientToolAnswerRollbackRoute
   ApiClientToolResumeStoreRoute: typeof ApiClientToolResumeStoreRoute
@@ -4555,6 +4569,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat-completions-incomplete-stream'
       fullPath: '/api/chat-completions-incomplete-stream'
       preLoaderRoute: typeof ApiChatCompletionsIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat-completions-refusal-wire': {
+      id: '/api/chat-completions-refusal-wire'
+      path: '/api/chat-completions-refusal-wire'
+      fullPath: '/api/chat-completions-refusal-wire'
+      preLoaderRoute: typeof ApiChatCompletionsRefusalWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat-consumer-stop': {
@@ -6119,6 +6140,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatCallerAbortRoute: ApiChatCallerAbortRoute,
   ApiChatCompletionsIncompleteStreamRoute:
     ApiChatCompletionsIncompleteStreamRoute,
+  ApiChatCompletionsRefusalWireRoute: ApiChatCompletionsRefusalWireRoute,
   ApiChatConsumerStopRoute: ApiChatConsumerStopRoute,
   ApiClientToolAnswerRollbackRoute: ApiClientToolAnswerRollbackRoute,
   ApiClientToolResumeStoreRoute: ApiClientToolResumeStoreRoute,

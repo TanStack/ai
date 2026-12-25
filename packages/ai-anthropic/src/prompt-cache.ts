@@ -158,14 +158,14 @@ export function applyAnthropicPromptCache(
         'name' in tool &&
         tool.name === ANTHROPIC_DEFERRED_TOOL_PLACEHOLDER_NAME,
     ) ?? -1
-  const tools = request.tools?.map((tool, index, all) =>
-    index === (placeholder > 0 ? placeholder - 1 : all.length - 1)
-      ? withCacheControl(tool, cacheControl)
-      : tool,
+  const markedToolIndex =
+    placeholder >= 0 ? placeholder - 1 : (request.tools?.length ?? 0) - 1
+  const tools = request.tools?.map((tool, index) =>
+    index === markedToolIndex ? withCacheControl(tool, cacheControl) : tool,
   )
   const messages = markLastUserMessage(request.messages, cacheControl)
 
-  const usedMarkers = (tools?.length ? 1 : 0) + (messages ? 1 : 0)
+  const usedMarkers = (markedToolIndex >= 0 ? 1 : 0) + (messages ? 1 : 0)
   const systemBlocks: Array<TextBlockParam> =
     typeof request.system !== 'string'
       ? (request.system ?? [])
