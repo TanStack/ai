@@ -221,7 +221,9 @@ export function useGenerationWithDevtoolsIdentity<
       ...(opts.reconstructResult
         ? { reconstructResult: opts.reconstructResult }
         : {}),
-      devtoolsBridgeFactory: createGenerationDevtoolsBridge,
+      ...(process.env.NODE_ENV !== 'production' && {
+        devtoolsBridgeFactory: createGenerationDevtoolsBridge,
+      }),
       devtools: {
         ...opts.devtools,
         framework: 'react',

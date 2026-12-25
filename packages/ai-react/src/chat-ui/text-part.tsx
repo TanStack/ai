@@ -1,11 +1,15 @@
+import { memo, useMemo } from 'react'
 import { Markdown } from '@tanstack/markdown/react'
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming'
 import type { CodeHighlighter, MarkdownExtension } from '@tanstack/markdown'
 import type { MarkdownComponents } from '@tanstack/markdown/react'
 
-const DEFAULT_EXTENSIONS: Array<MarkdownExtension> = [
-  streamingMarkdownExtension(),
-]
+let defaultExtensions: Array<MarkdownExtension> | undefined
+
+function getDefaultExtensions(): Array<MarkdownExtension> {
+  defaultExtensions ??= [streamingMarkdownExtension()]
+  return defaultExtensions
+}
 
 export interface TextPartProps {
   /** The text content to render */
@@ -57,7 +61,7 @@ export interface TextPartProps {
  * <TextPart content={content} highlighter={highlightMarkdownCode} />
  * ```
  */
-export function TextPart({
+export const TextPart = memo(function TextPart({
   content,
   role,
   className = '',
@@ -74,15 +78,15 @@ export function TextPart({
         ? assistantClassName
         : ''
   const combinedClassName = [className, roleClassName].filter(Boolean).join(' ')
+  const mergedExtensions = useMemo(() => {
+    const base = getDefaultExtensions()
+    return extensions ? [...base, ...extensions] : base
+  }, [extensions])
 
   return (
     <div className={combinedClassName || undefined}>
       <Markdown
-        extensions={
-          extensions
-            ? [...DEFAULT_EXTENSIONS, ...extensions]
-            : DEFAULT_EXTENSIONS
-        }
+        extensions={mergedExtensions}
         frontmatter={false}
         headingIds={false}
         highlighter={highlighter}
@@ -92,4 +96,4 @@ export function TextPart({
       </Markdown>
     </div>
   )
-}
+})

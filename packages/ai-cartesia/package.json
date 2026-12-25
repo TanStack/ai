@@ -43,13 +43,13 @@
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0"
+    "vite": "^8.4.6"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"
   },
   "dependencies": {
-    "@cartesia/cartesia-js": "^5.1.0",
+    "@cartesia/cartesia-js": "^5.2.0",
     "@tanstack/ai-utils": "workspace:^"
   }
 }

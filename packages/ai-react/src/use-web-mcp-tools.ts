@@ -5,6 +5,7 @@ import type {
   InferredClientContext,
   RegisterWebMCPToolsOptions,
   SubscribeWebMCPToolsOptions,
+  WebMCPToolOptions,
 } from '@tanstack/ai-client'
 
 /** Options for the React {@link useRegisterWebMCPTools} lifecycle hook. */
@@ -40,6 +41,45 @@ type UseRegisterWebMCPToolsArguments<
  * })
  * ```
  */
+function sameToolsList(
+  prev: ReadonlyArray<AnyClientTool>,
+  next: ReadonlyArray<AnyClientTool>,
+): boolean {
+  if (prev === next) return true
+  if (prev.length !== next.length) return false
+  for (let i = 0; i < prev.length; i++) {
+    if (prev[i] !== next[i]) return false
+  }
+  return true
+}
+
+function sameToolOptions(
+  prev: Record<string, WebMCPToolOptions | undefined> | undefined,
+  next: Record<string, WebMCPToolOptions | undefined> | undefined,
+): boolean {
+  if (prev === next) return true
+  if (!prev || !next) return false
+  for (const key in prev) {
+    if (prev[key] !== next[key]) {
+      const a = prev[key]
+      const b = next[key]
+      if (!a || !b) return false
+      if (
+        a.title !== b.title ||
+        a.annotations?.readOnlyHint !== b.annotations?.readOnlyHint ||
+        a.annotations?.untrustedContentHint !==
+          b.annotations?.untrustedContentHint
+      ) {
+        return false
+      }
+    }
+  }
+  for (const key in next) {
+    if (!(key in prev) && next[key] !== undefined) return false
+  }
+  return true
+}
+
 export function useRegisterWebMCPTools<
   const TTools extends ReadonlyArray<AnyClientTool>,
   TContext = InferredClientContext<TTools>,
@@ -47,19 +87,52 @@ export function useRegisterWebMCPTools<
   tools: TTools,
   ...[options]: UseRegisterWebMCPToolsArguments<TTools, TContext>
 ) {
+  const onErrorRef = useRef(options?.onError)
+  onErrorRef.current = options?.onError
+
+  const stableToolsRef = useRef(tools)
+  if (!sameToolsList(stableToolsRef.current, tools)) {
+    stableToolsRef.current = tools
+  }
+  const stableTools = stableToolsRef.current
+
+  const stableToolOptionsRef = useRef(options?.toolOptions)
+  if (
+    !sameToolOptions(
+      stableToolOptionsRef.current as
+        | Record<string, WebMCPToolOptions | undefined>
+        | undefined,
+      options?.toolOptions as
+        | Record<string, WebMCPToolOptions | undefined>
+        | undefined,
+    )
+  ) {
+    stableToolOptionsRef.current = options?.toolOptions
+  }
+  const stableToolOptions = stableToolOptionsRef.current
+  const context = options?.context
+
   useEffect(() => {
     const controller = new AbortController()
-    const { onError, ...registrationOptions } = options ?? {}
+    const registrationOptions = {
+      ...(context !== undefined ? { context } : {}),
+      ...(stableToolOptions !== undefined
+        ? { toolOptions: stableToolOptions }
+        : {}),
+    }
 
-    registerWebMCPTools(tools, {
-      ...registrationOptions,
+    registerWebMCPTools(stableTools, {
+      ...(registrationOptions as Omit<
+        RegisterWebMCPToolsOptions<TTools, TContext>,
+        'signal'
+      >),
       signal: controller.signal,
     }).catch((error) => {
-      if (!controller.signal.aborted) onError?.(error)
+      if (!controller.signal.aborted) onErrorRef.current?.(error)
     })
 
     return () => controller.abort()
-  }, [tools, options])
+  }, [stableTools, context, stableToolOptions])
 }
 
 /** Options for {@link usePageWebMCPTools}. */

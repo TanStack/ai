@@ -21,6 +21,7 @@
   "include": [
     "src/**/*",
     "tests/**/*",
+    "react-demo/**/*",
     "playwright.config.ts",
     "global-setup.ts",
     "global-teardown.ts"

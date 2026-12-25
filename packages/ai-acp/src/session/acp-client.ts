@@ -1,16 +1,13 @@
 import {
-  ClientSideConnection,
   PROTOCOL_VERSION,
+  client,
   ndJsonStream,
-} from '@agentclientprotocol/sdk'
+} from '@agentclientprotocol/sdk/unstable'
 import { spawnHandleToAcpTransport } from '../transport/stdio'
 import type {
-  Client,
+  InitializeResponse,
   McpServer,
-  RequestPermissionRequest,
-  RequestPermissionResponse,
-  SessionNotification,
-} from '@agentclientprotocol/sdk'
+} from '@agentclientprotocol/sdk/unstable'
 import type {
   AcpPermissionOutcome,
   AcpPermissionRequest,
@@ -100,33 +97,30 @@ export async function startAcpSession(
 
   let replaying = false
 
-  const client: Client = {
-    requestPermission: async (
-      params: RequestPermissionRequest,
-    ): Promise<RequestPermissionResponse> => {
-      const outcome = await options.onPermissionRequest(params)
-      return { outcome }
-    },
-    sessionUpdate: (params: SessionNotification): Promise<void> => {
-      if (!replaying) {
-        options.onUpdate(params.update as AcpSessionUpdate)
-      }
-      return Promise.resolve()
-    },
-    extNotification: (method, params) => {
-      options.onExtNotification?.(method, params)
-      return Promise.resolve()
-    },
-  }
-
   const race = <T>(work: Promise<T>): Promise<T> =>
     exited !== undefined ? Promise.race([work, exited]) : work
 
   try {
-    const connection = new ClientSideConnection(() => client, stream)
+    const connection = client()
+      .onRequest('session/request_permission', async ({ params }) => {
+        const outcome = await options.onPermissionRequest(params)
+        return { outcome }
+      })
+      .onNotification('session/update', ({ params }) => {
+        if (!replaying) {
+          options.onUpdate(params.update as AcpSessionUpdate)
+        }
+      })
+      .onNotification('*', ({ method, params }) => {
+        options.onExtNotification?.(
+          method,
+          (params ?? {}) as Record<string, unknown>,
+        )
+      })
+      .connect(stream)
 
-    const initResult = await race(
-      connection.initialize({
+    const initResult: InitializeResponse = await race(
+      connection.agent.request('initialize', {
         protocolVersion: PROTOCOL_VERSION,
         clientInfo: CLIENT_INFO,
         clientCapabilities: {
@@ -162,7 +156,11 @@ export async function startAcpSession(
           }.`,
         )
       }
-      await race(connection.authenticate({ methodId: options.authMethodId }))
+      await race(
+        connection.agent.request('authenticate', {
+          methodId: options.authMethodId,
+        }),
+      )
     }
 
     const mcpServers: Array<McpServer> = (options.mcpServers ?? []).map(
@@ -183,7 +181,7 @@ export async function startAcpSession(
       replaying = true
       try {
         await race(
-          connection.loadSession({
+          connection.agent.request('session/load', {
             sessionId: options.resumeSessionId,
             cwd: options.cwd,
             mcpServers,
@@ -200,7 +198,10 @@ export async function startAcpSession(
 
     if (sessionId === undefined) {
       const session = await race(
-        connection.newSession({ cwd: options.cwd, mcpServers }),
+        connection.agent.request('session/new', {
+          cwd: options.cwd,
+          mcpServers,
+        }),
       )
       sessionId = session.sessionId
     }
@@ -210,7 +211,7 @@ export async function startAcpSession(
       resumed,
       prompt: async (text: string) => {
         const response = await race(
-          connection.prompt({
+          connection.agent.request('session/prompt', {
             sessionId,
             prompt: [{ type: 'text', text }],
           }),
@@ -220,7 +221,7 @@ export async function startAcpSession(
           ...(response.usage != null && { usage: response.usage }),
         }
       },
-      cancel: () => connection.cancel({ sessionId }),
+      cancel: () => connection.agent.notify('session/cancel', { sessionId }),
       dispose: teardown,
     }
   } catch (error) {

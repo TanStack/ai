@@ -20,12 +20,25 @@ const lookupRecordTool = toolDefinition({
   }),
 }).server(({ id }) => ({ id: `rec_${id}` as const }))
 
+/** The same tool with an async validator in its `outputSchema`. */
+const lookupRecordAsyncTool = toolDefinition({
+  name: 'lookup_record',
+  description: 'Look up a record by id',
+  inputSchema: z.object({ id: z.string() }),
+  outputSchema: z.object({
+    id: z.string().refine(async (value) => value.startsWith('rec_')),
+  }),
+}).server(({ id }) => ({ id: `rec_${id}` }))
+
 export const Route = createFileRoute('/api/custom-output-schema-tool')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const testId =
-          new URL(request.url).searchParams.get('testId') ?? undefined
+        const params = new URL(request.url).searchParams
+        const testId = params.get('testId') ?? undefined
+        const tool = params.has('async')
+          ? lookupRecordAsyncTool
+          : lookupRecordTool
         const text: Array<string> = []
         const toolResults: Array<string> = []
 
@@ -39,7 +52,7 @@ export const Route = createFileRoute('/api/custom-output-schema-tool')({
                 content: '[custom-output-schema] look up record 7',
               },
             ],
-            tools: [lookupRecordTool],
+            tools: [tool],
           })) {
             if (chunk.type === 'TEXT_MESSAGE_CONTENT') text.push(chunk.delta)
             if (chunk.type === 'TOOL_CALL_RESULT') {

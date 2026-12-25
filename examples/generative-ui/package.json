@@ -2,7 +2,7 @@
   "name": "generative-ui-example",
   "private": true,
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "scripts": {
     "dev": "concurrently -k -n proxy,vite -c magenta,cyan \"node scripts/serve-sandbox.mjs\" \"vite\"",
     "dev:vite": "vite",
@@ -28,14 +28,14 @@
     "react-dom": "^19.2.3"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@tailwindcss/vite": "^4.1.18",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.3.0",
-    "concurrently": "^9.1.2",
-    "tailwindcss": "^4.1.18",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^9.2.5",
+    "tailwindcss": "^4.3.5",
     "typescript": "5.9.3",
-    "vite": "^8.4.0"
+    "vite": "^8.4.6"
   }
 }

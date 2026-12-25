@@ -271,6 +271,22 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
         },
         {
           version: '1.0',
+          updateDataModel: {
+            surfaceId: 'flight',
+            path: '/destination/name',
+            value: null,
+          },
+        },
+        {
+          version: '1.0',
+          updateDataModel: {
+            surfaceId: 'flight',
+            path: '/missing/key',
+            value: null,
+          },
+        },
+        {
+          version: '1.0',
           updateComponents: {
             surfaceId: 'flight',
             components: [
@@ -297,7 +313,7 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
       'Updated Flight',
     )
     // Exact ordered operations preserved for stateful renderers
-    expect(surface.operations).toHaveLength(4)
+    expect(surface.operations).toHaveLength(6)
   })
 
   it('replaces root data model when path is "/" or omitted', async () => {
@@ -656,6 +672,33 @@ describe('@tanstack/ai-a2ui first-class adapter', () => {
 })
 
 describe('A2UI data paths', () => {
+  it.each([
+    { path: '/city/name', model: { city: 'Rome' } },
+    { path: '/missing/key', model: {} },
+    { path: '/a/b', model: { a: null } },
+    { path: '/items/3/name', model: { items: ['a'] } },
+    { path: '/items/0/name', model: { items: ['a'] } },
+    { path: '/items/-/name', model: { items: ['a'] } },
+  ])(
+    'leaves the model unchanged when deleting absent $path',
+    ({ path, model }) => {
+      expect(applyA2uiDataUpdate(model, path, null)).toStrictEqual(model)
+    },
+  )
+
+  it('deletes an existing nested key and keeps its siblings', () => {
+    const model = { items: [{ name: 'a', keep: 1 }] }
+    expect(applyA2uiDataUpdate(model, '/items/0/name', null)).toEqual({
+      items: [{ keep: 1 }],
+    })
+  })
+
+  it('creates missing parents when setting a nested value', () => {
+    expect(applyA2uiDataUpdate({}, '/missing/key', 'v')).toEqual({
+      missing: { key: 'v' },
+    })
+  })
+
   const unsafePaths = [
     '/__proto__/polluted',
     '/constructor/prototype/polluted',

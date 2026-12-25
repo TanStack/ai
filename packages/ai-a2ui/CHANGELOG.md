@@ -1,5 +1,11 @@
 # @tanstack/ai-a2ui
 
+## 0.2.1
+
+### Patch Changes
+
+- [#2531](https://github.com/TanStack/ai/pull/2531) [`39d5c0d`](https://github.com/TanStack/ai/commit/39d5c0d01e942b2e681e626df9c0a74bde68f310) - Preserve existing data model values when `updateDataModel` deletes a nonexistent nested path.
+
 ## 0.2.0
 
 ### Minor Changes
