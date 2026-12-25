@@ -6,6 +6,7 @@ import { ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS } from '../src/model-meta'
 import { applyAnthropicPromptCache } from '../src/prompt-cache'
 import { webSearchTool } from '../src/tools'
 import { convertToolsToProviderFormat } from '../src/tools/tool-converter'
+import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages'
 import type {
   MidConversationChanges,
   ModelMessage,
@@ -48,7 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs()
 })
-const PLACEHOLDER = {
+const PLACEHOLDER: BetaTool = {
   name: '__tanstack_deferred_placeholder__',
   description: 'Reserved placeholder. Never available. Never call this.',
   input_schema: { type: 'object', properties: {}, required: [] },
@@ -475,6 +476,41 @@ describe('Anthropic mid-conversation request', () => {
     ])
     expect(body.system).toEqual([
       { type: 'text', text: 'Be brief.', cache_control: SHORT },
+    ])
+  })
+
+  it('does not mark deferred tools when the placeholder is first', () => {
+    const body = applyAnthropicPromptCache(
+      {
+        model: 'claude-opus-5-5',
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: 'hi' }],
+        system: [
+          { type: 'text', text: 'system 1' },
+          { type: 'text', text: 'system 2' },
+          { type: 'text', text: 'system 3' },
+        ],
+        tools: [
+          PLACEHOLDER,
+          {
+            name: 'deferred_tool',
+            description: 'added mid-conversation',
+            input_schema: { type: 'object' },
+            defer_loading: true,
+          },
+        ],
+      },
+      { retention: 'short' },
+    )
+
+    expect(JSON.stringify(body.tools)).not.toContain('cache_control')
+    expect(body.system).toEqual([
+      { type: 'text', text: 'system 1', cache_control: SHORT },
+      { type: 'text', text: 'system 2', cache_control: SHORT },
+      { type: 'text', text: 'system 3', cache_control: SHORT },
+    ])
+    expect(body.messages[0]?.content).toEqual([
+      { type: 'text', text: 'hi', cache_control: SHORT },
     ])
   })
 
