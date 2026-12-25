@@ -1717,7 +1717,10 @@ export class ChatClient<
    * non-blocking: a failure leaves the client empty rather than throwing, and a
    * send that starts first owns the client (hydration then backs off).
    */
-  private hydrateFromServer(): void {
+  private hydrateFromServer(conflict?: {
+    interruptedRunId: string
+    attempt: number
+  }): void {
     const hydrate = this.connection.hydrate
     if (!hydrate || this.abortController || this.disposed) {
       this.syncIsHydrating()
@@ -1748,7 +1751,9 @@ export class ChatClient<
       } catch (cause) {
         // Same staleness guard as the success path below: a failure from an
         // older attempt must not touch the state of a newer one.
-        if (isCurrent()) this.failHydration(cause)
+        if (isCurrent() && !this.retryConflictHydration(conflict)) {
+          this.failHydration(cause)
+        }
         return
       } finally {
         current = isCurrent()
@@ -1769,6 +1774,19 @@ export class ChatClient<
       if (this.disposed || !this.tailing) return
       // A send may have started while the fetch was in flight — don't stomp it.
       if (this.abortController) return
+      // Another client's answer is still in flight. Applying this result would
+      // run the client tool again, so keep the current state and ask later.
+      if (
+        conflict &&
+        result.interrupts?.runId === conflict.interruptedRunId &&
+        result.interrupts.pending.length > 0
+      ) {
+        const otherRunActive =
+          result.activeRun !== null &&
+          result.activeRun.runId !== conflict.interruptedRunId
+        this.retryConflictHydration(conflict, otherRunActive)
+        return
+      }
       // A retry after a failed load succeeded: drop that failure, but not an
       // error something else set since.
       if (this.hydrationError && this.error === this.hydrationError) {
@@ -1806,6 +1824,10 @@ export class ChatClient<
         this.localApprovals = null
         this.pendingLocalApprovals = []
         this.hydratedClientToolCallIds.clear()
+        // Nothing waits on the server, so an interrupt still held here is stale.
+        if (!fallbackInterrupts) {
+          this.interruptManager.reset({ source: 'hydrate' })
+        }
         this.rejoinRunId = result.activeRun.runId
         this.maybeRejoinInFlight(result.activeRun.runId, fallbackInterrupts)
       } else {
@@ -1827,6 +1849,38 @@ export class ChatClient<
       this.syncIsHydrating()
       this.settleSeededRun()
     })
+  }
+
+  /**
+   * Ask the server again, with backoff, after another client's answer won.
+   * Stops when the view detaches or the interrupt batch here changes. Returns
+   * false when no attempt is left.
+   *
+   * ponytail: gives up after about 15 s when no other run is active, which
+   * means the other client's resume failed. A remount hydrates again.
+   */
+  private retryConflictHydration(
+    conflict: { interruptedRunId: string; attempt: number } | undefined,
+    otherRunActive = false,
+  ): boolean {
+    if (!conflict || (conflict.attempt >= 5 && !otherRunActive)) return false
+    const descriptors = this.interruptManager.getDescriptors()
+    const detachGeneration = this.detachGeneration
+    setTimeout(
+      () => {
+        if (
+          this.disposed ||
+          detachGeneration !== this.detachGeneration ||
+          this.interruptManager.getResuming() ||
+          this.interruptManager.getDescriptors() !== descriptors
+        ) {
+          return
+        }
+        this.hydrateFromServer({ ...conflict, attempt: conflict.attempt + 1 })
+      },
+      Math.min(500 * 2 ** conflict.attempt, 8000),
+    )
+    return true
   }
 
   /**
@@ -2395,6 +2449,18 @@ export class ChatClient<
         this.persistResumeSnapshot(this.lastResume)
       }
       if (failure !== undefined) {
+        // Another client answered first. Its run settles this batch, so take
+        // the outcome from the server.
+        if (
+          !this.cachesMessages &&
+          this.tailing &&
+          failure.errors.some((error) => error.code === 'conflict')
+        ) {
+          this.hydrateFromServer({
+            interruptedRunId: submission.interruptedRunId,
+            attempt: 0,
+          })
+        }
         throw { errors: failure.errors }
       }
       // The server may have used the answers and lost the signal. With
