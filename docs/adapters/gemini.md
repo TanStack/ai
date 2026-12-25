@@ -135,7 +135,7 @@ const result = await generateImage({
 console.log(result.images);
 ```
 
-The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). Transparent images, upscales, SVGs, and grounding are on [Gemini Image Features](../media/gemini-image-features). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). Transparent images, upscales, SVGs, and grounding are on [Gemini Image Features](../media/gemini-image-features). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select **Nano Banana 3**.
 
 ## Video understanding
 

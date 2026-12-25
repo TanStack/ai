@@ -1,3 +1,4 @@
+import { MediaModelPicker } from './MediaModelPicker'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Film, Loader2, Shuffle, Upload, Wand2, X } from 'lucide-react'
 import { useGenerateVideo } from '@tanstack/ai-react'
@@ -80,7 +81,9 @@ export default function VideoGenerator({
 }: VideoGeneratorProps) {
   const [mode, setMode] = useState<VideoMode>('text-to-video')
   const [prompt, setPrompt] = useState('')
-  const [selectedModel, setSelectedModel] = useState<string>('all')
+  const [selectedModel, setSelectedModel] = useState<string>(
+    VIDEO_MODELS[0]!.id,
+  )
   const [imagePreview, setImagePreview] = useState<string | null>(
     initialImageUrl ?? null,
   )
@@ -98,13 +101,6 @@ export default function VideoGenerator({
   const filteredModels: ReadonlyArray<VideoModel> = VIDEO_MODELS.filter(
     (m) => m.mode === mode,
   )
-  const falModels = filteredModels.filter((m) => m.provider === 'fal')
-  const xaiModels = filteredModels.filter((m) => m.provider === 'xai')
-  const geminiModels = filteredModels.filter((m) => m.provider === 'gemini')
-  const byteplusModels = filteredModels.filter((m) => m.provider === 'byteplus')
-  const openrouterModels = filteredModels.filter(
-    (m) => m.provider === 'openrouter',
-  )
   const activeModels =
     selectedModel === 'all'
       ? filteredModels
@@ -115,7 +111,7 @@ export default function VideoGenerator({
   // the running — other providers never receive the video part.
   const omniInRun =
     selectedModel === 'all'
-      ? geminiModels.length > 0
+      ? filteredModels.some((model) => model.provider === 'gemini')
       : selectedModel.startsWith('gemini-omni')
 
   // Each card runs its own generation, so the form is busy while any of them
@@ -129,9 +125,8 @@ export default function VideoGenerator({
   }, [initialImageUrl])
 
   useEffect(() => {
-    // When mode changes, reset to "all" or first available model — and with
-    // it the results, which belong to the models that produced them.
-    setSelectedModel('all')
+    // Start each mode with a single compatible model.
+    setSelectedModel(VIDEO_MODELS.find((model) => model.mode === mode)!.id)
     setSubmitted(false)
     setRunning({})
   }, [mode])
@@ -225,56 +220,16 @@ export default function VideoGenerator({
 
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
-            Model
-          </label>
-          <select
+          <MediaModelPicker
+            models={filteredModels}
             value={selectedModel}
-            onChange={(e) => {
-              setSelectedModel(e.target.value)
+            disabled={isGenerating}
+            onChange={(id) => {
+              setSelectedModel(id)
               setSubmitted(false)
               setRunning({})
             }}
-            disabled={isGenerating}
-            className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
-          >
-            <option value="all">All Models</option>
-            <optgroup label="fal.ai">
-              {falModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="xAI (direct)">
-              {xaiModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Google (direct)">
-              {geminiModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="BytePlus (direct)">
-              {byteplusModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="OpenRouter">
-              {openrouterModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
+          />
         </div>
 
         {mode === 'image-to-video' && (

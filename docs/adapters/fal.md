@@ -16,7 +16,7 @@ keywords:
 
 The fal.ai adapter calls hosted models for images, video, live video, motion clips, 3D models, speech, transcription, music, and sound effects. It has no text chat and no tools.
 
-The quick setup below generates an image on your server and shows it in React. For a full app, see the [media example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+The quick setup below generates an image on your server and shows it in React. For a full app, see the [media example](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select **Image**.
 
 ## 1. Install
 

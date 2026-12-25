@@ -23,7 +23,7 @@ Choose an example based on your use case:
 - **Want to control your computer from a prompt?** → [TanDive](#tandive)
 - **Want the model to sign in without seeing the password?** → [Computer Use Login](#computer-use-login)
 - **Want a full-stack TypeScript app?** → [TanStack Chat (ts-react-chat)](#tanstack-chat-ts-react-chat)
-- **Need a live world stream?** → [World generation (ts-react-media)](#world-generation-ts-react-media)
+- **Need a live world stream?** → [World generation (ts-react-chat)](#world-generation-ts-react-chat)
 - **Need a vanilla JS frontend?** → [Vanilla Chat](#vanilla-chat)
 - **Multi-User TypeScript chat app?** → [Group Chat (ts-group-chat)](#group-chat-ts-group-chat)
 - **Polyglot AG-UI backends (Go/Rust/PHP/Zig/Bash/Python)?** → [AG-UI Polyglot Echo (ag-ui)](#ag-ui-polyglot-echo-ag-ui)
@@ -429,18 +429,18 @@ pnpm dev
 
 ---
 
-### World generation (ts-react-media)
+### World generation (ts-react-chat)
 
-The media example has a **World** tab. Pick a Reactor model for a live
+Pick a Reactor model for a live
 steerable stream, or a Marble model for a finished 3D World Labs world.
 
 ```bash
-cd examples/ts-react-media
+cd examples/ts-react-chat
 pnpm install
 pnpm dev
 ```
 
-Open the World tab. Paste a Reactor key (`REACTOR_API_KEY`) or a World Labs
+Open **Media** and select the World tab. Paste a Reactor key (`REACTOR_API_KEY`) or a World Labs
 key (`WORLDLABS_API_KEY`).
 
 ---

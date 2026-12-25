@@ -14,6 +14,14 @@ import type { WorldLabsWorldModel } from '@tanstack/ai-worldlabs'
 
 export const IMAGE_MODELS = [
   {
+    id: 'gpt-image-2',
+    name: 'GPT Image 2',
+    description: 'Generate an image with OpenAI.',
+    defaultSize: '1024x1024' as const,
+    sizeType: 'standard' as const,
+    provider: 'openai' as const,
+  },
+  {
     id: 'fal-ai/nano-banana-pro',
     name: 'Nano Banana Pro (4k)',
     description: 'Fast, high-quality image generation',
@@ -97,6 +105,13 @@ export const IMAGE_MODELS = [
 ] as const
 
 export const VIDEO_MODELS = [
+  {
+    id: 'sora-2',
+    name: 'Sora 2',
+    description: 'Generate a video with OpenAI.',
+    mode: 'text-to-video' as const,
+    provider: 'openai' as const,
+  },
   {
     id: 'fal-ai/kling-video/v3/pro/text-to-video',
     name: 'Kling 3 Pro (Text-to-Video)',
