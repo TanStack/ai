@@ -23,6 +23,42 @@ import type {
 } from '../../../types'
 import type { ToolCallState, ToolResultState } from './types'
 
+export function findMessageIndex(
+  messages: ReadonlyArray<UIMessage>,
+  id: string,
+): number {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.id === id) return i
+  }
+  return -1
+}
+
+/**
+ * Last row with `messageId`, preferring the row that already holds this tool
+ * call. A restored transcript can keep two assistants with the same id.
+ */
+function findToolMessageIndex(
+  messages: ReadonlyArray<UIMessage>,
+  messageId: string,
+  toolCallId: string,
+): number {
+  let fallback = -1
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i]
+    if (msg?.id !== messageId) continue
+    if (fallback === -1) fallback = i
+    for (const part of msg.parts) {
+      if (
+        (part.type === 'tool-call' && part.id === toolCallId) ||
+        (part.type === 'tool-result' && part.toolCallId === toolCallId)
+      ) {
+        return i
+      }
+    }
+  }
+  return fallback
+}
+
 /**
  * Update or add a text part to a message.
  *
@@ -34,24 +70,25 @@ export function updateTextPart(
   messageId: string,
   content: string,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = findMessageIndex(messages, messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const lastPart = parts.length > 0 ? parts[parts.length - 1] : null
+  const parts = [...msg.parts]
+  const lastPart = parts.length > 0 ? parts[parts.length - 1] : null
 
-    if (lastPart && lastPart.type === 'text') {
-      // Update the last text part (continuing same text segment)
-      parts[parts.length - 1] = { type: 'text', content }
-    } else {
-      // Create new text part (starting new text segment after tool calls/results)
-      parts.push({ type: 'text', content })
-    }
+  if (lastPart && lastPart.type === 'text') {
+    // Update the last text part (continuing same text segment)
+    parts[parts.length - 1] = { type: 'text', content }
+  } else {
+    // Create new text part (starting new text segment after tool calls/results)
+    parts.push({ type: 'text', content })
+  }
 
-    return { ...msg, parts }
-  })
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /**
@@ -70,48 +107,49 @@ export function updateToolCallPart(
     metadata?: Record<string, unknown>
   },
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = findMessageIndex(messages, messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const existing = parts.find(
-      (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCall.id,
-    )
+  const parts = [...msg.parts]
+  const existingIndex = parts.findIndex(
+    (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCall.id,
+  )
+  const existing =
+    existingIndex >= 0 ? (parts[existingIndex] as ToolCallPart) : undefined
 
-    // Carry forward metadata from either the new toolCall or the existing
-    // part. Once the adapter has emitted metadata for a tool call (e.g.
-    // Gemini's thoughtSignature on TOOL_CALL_START) we must not lose it on
-    // subsequent updates that don't re-supply it.
-    const metadata = toolCall.metadata ?? existing?.metadata
-    // Same for the parsed input: it's supplied once at completion, so
-    // subsequent arg-less updates (approval, etc.) must not drop it.
-    const input = toolCall.input ?? existing?.input
+  // Carry forward metadata from either the new toolCall or the existing
+  // part. Once the adapter has emitted metadata for a tool call (e.g.
+  // Gemini's thoughtSignature on TOOL_CALL_START) we must not lose it on
+  // subsequent updates that don't re-supply it.
+  const metadata = toolCall.metadata ?? existing?.metadata
+  // Same for the parsed input: it's supplied once at completion, so
+  // subsequent arg-less updates (approval, etc.) must not drop it.
+  const input = toolCall.input ?? existing?.input
 
-    const toolCallPart: ToolCallPart = {
-      type: 'tool-call',
-      id: toolCall.id,
-      name: toolCall.name,
-      arguments: toolCall.arguments,
-      state: toolCall.state,
-      // Carry forward approval, output and parsed input from the existing part
-      ...(existing?.approval && { approval: { ...existing.approval } }),
-      ...(existing?.output !== undefined && { output: existing.output }),
-      ...(input !== undefined && { input }),
-      ...(metadata !== undefined && { metadata }),
-    }
+  const toolCallPart: ToolCallPart = {
+    type: 'tool-call',
+    id: toolCall.id,
+    name: toolCall.name,
+    arguments: toolCall.arguments,
+    state: toolCall.state,
+    // Carry forward approval, output and parsed input from the existing part
+    ...(existing?.approval && { approval: { ...existing.approval } }),
+    ...(existing?.output !== undefined && { output: existing.output }),
+    ...(input !== undefined && { input }),
+    ...(metadata !== undefined && { metadata }),
+  }
 
-    if (existing) {
-      // Update existing tool call
-      parts[parts.indexOf(existing)] = toolCallPart
-    } else {
-      // Add new tool call at the end (preserve natural streaming order)
-      parts.push(toolCallPart)
-    }
+  if (existingIndex >= 0) {
+    parts[existingIndex] = toolCallPart
+  } else {
+    parts.push(toolCallPart)
+  }
 
-    return { ...msg, parts }
-  })
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /** Drop a control outcome left on metadata after the result itself succeeded. */
@@ -161,75 +199,76 @@ export function updateToolResultPart(
   outcome?: ToolResultOutcome,
   metadata?: Record<string, unknown>,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = findToolMessageIndex(messages, messageId, toolCallId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const resultPartIndex = parts.findIndex(
-      (p): p is ToolResultPart =>
-        p.type === 'tool-result' && p.toolCallId === toolCallId,
-    )
+  const parts = [...msg.parts]
+  const resultPartIndex = parts.findIndex(
+    (p): p is ToolResultPart =>
+      p.type === 'tool-result' && p.toolCallId === toolCallId,
+  )
 
-    const existingResultPart =
-      resultPartIndex >= 0
-        ? (parts[resultPartIndex] as ToolResultPart)
-        : undefined
-    // A new result replaces app keys. The reserved tanstack key still merges.
-    // An update that omits metadata keeps the existing bag (streaming).
-    let mergedMetadata =
-      metadata === undefined
-        ? existingResultPart?.metadata
-        : mergeMetadata(
-            tanstackOnlyMetadata(existingResultPart?.metadata),
-            metadata,
-          )
-    if (
-      mergedMetadata !== undefined &&
-      Object.keys(mergedMetadata).length === 0
-    ) {
-      mergedMetadata = undefined
-    }
-    const hasIncomingToolResultOutcome =
-      tanstackMetadata({ metadata })?.toolResultOutcome !== undefined
+  const existingResultPart =
+    resultPartIndex >= 0
+      ? (parts[resultPartIndex] as ToolResultPart)
+      : undefined
+  // A new result replaces app keys. The reserved tanstack key still merges.
+  // An update that omits metadata keeps the existing bag (streaming).
+  let mergedMetadata =
+    metadata === undefined
+      ? existingResultPart?.metadata
+      : mergeMetadata(
+          tanstackOnlyMetadata(existingResultPart?.metadata),
+          metadata,
+        )
+  if (
+    mergedMetadata !== undefined &&
+    Object.keys(mergedMetadata).length === 0
+  ) {
+    mergedMetadata = undefined
+  }
+  const hasIncomingToolResultOutcome =
+    tanstackMetadata({ metadata })?.toolResultOutcome !== undefined
 
-    // A successful retry supersedes a previous denial/cancellation. Do not
-    // carry the old control outcome into the new result, or snapshot hydration
-    // will incorrectly restore the successful result as an error.
-    if (
-      state === 'complete' &&
-      outcome === undefined &&
-      !hasIncomingToolResultOutcome
-    ) {
-      mergedMetadata = withoutStaleToolResultOutcome(mergedMetadata)
-    }
+  // A successful retry supersedes a previous denial/cancellation. Do not
+  // carry the old control outcome into the new result, or snapshot hydration
+  // will incorrectly restore the successful result as an error.
+  if (
+    state === 'complete' &&
+    outcome === undefined &&
+    !hasIncomingToolResultOutcome
+  ) {
+    mergedMetadata = withoutStaleToolResultOutcome(mergedMetadata)
+  }
 
-    // A non-string replacement does not re-supply toolResultKind: 'text'.
-    // Do not keep a previous text mark, or persist/reload treats object JSON
-    // as a string.
-    if (tanstackMetadata({ metadata })?.toolResultKind !== 'text') {
-      mergedMetadata = withoutStaleToolResultKind(mergedMetadata)
-    }
+  // A non-string replacement does not re-supply toolResultKind: 'text'.
+  // Do not keep a previous text mark, or persist/reload treats object JSON
+  // as a string.
+  if (tanstackMetadata({ metadata })?.toolResultKind !== 'text') {
+    mergedMetadata = withoutStaleToolResultKind(mergedMetadata)
+  }
 
-    const toolResultPart: ToolResultPart = {
-      type: 'tool-result',
-      toolCallId,
-      content,
-      state,
-      ...(outcome !== undefined && { outcome }),
-      ...(error && { error }),
-      ...(mergedMetadata !== undefined && { metadata: mergedMetadata }),
-    }
+  const toolResultPart: ToolResultPart = {
+    type: 'tool-result',
+    toolCallId,
+    content,
+    state,
+    ...(outcome !== undefined && { outcome }),
+    ...(error && { error }),
+    ...(mergedMetadata !== undefined && { metadata: mergedMetadata }),
+  }
 
-    if (resultPartIndex >= 0) {
-      parts[resultPartIndex] = toolResultPart
-    } else {
-      parts.push(toolResultPart)
-    }
+  if (resultPartIndex >= 0) {
+    parts[resultPartIndex] = toolResultPart
+  } else {
+    parts.push(toolResultPart)
+  }
 
-    return { ...msg, parts }
-  })
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /**
@@ -241,30 +280,29 @@ export function updateToolCallApproval(
   toolCallId: string,
   approvalId: string,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = findToolMessageIndex(messages, messageId, toolCallId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
-      (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
-    )
+  const index = msg.parts.findIndex(
+    (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
+  )
+  if (index === -1) return messages
+  const toolCallPart = msg.parts[index] as ToolCallPart
 
-    if (toolCallPart) {
-      const index = parts.indexOf(toolCallPart)
-      parts[index] = {
-        ...toolCallPart,
-        state: 'approval-requested',
-        approval: {
-          id: approvalId,
-          needsApproval: true,
-        },
-      }
-    }
-
-    return { ...msg, parts }
-  })
+  const parts = [...msg.parts]
+  parts[index] = {
+    ...toolCallPart,
+    state: 'approval-requested',
+    approval: {
+      id: approvalId,
+      needsApproval: true,
+    },
+  }
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /**
@@ -276,23 +314,22 @@ export function updateToolCallState(
   toolCallId: string,
   state: ToolCallState,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = findMessageIndex(messages, messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
-      (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
-    )
+  const index = msg.parts.findIndex(
+    (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
+  )
+  if (index === -1) return messages
+  const toolCallPart = msg.parts[index] as ToolCallPart
 
-    if (toolCallPart) {
-      const index = parts.indexOf(toolCallPart)
-      parts[index] = { ...toolCallPart, state }
-    }
-
-    return { ...msg, parts }
-  })
+  const parts = [...msg.parts]
+  parts[index] = { ...toolCallPart, state }
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /**
@@ -308,26 +345,28 @@ export function updateToolCallWithOutput(
   errorText?: string,
   resultMetadata?: Record<string, unknown>,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
+  let nextMessages: Array<UIMessage> | null = null
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]
+    if (!msg) continue
+    const index = msg.parts.findIndex(
       (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
     )
-
-    if (toolCallPart) {
-      const index = parts.indexOf(toolCallPart)
-      // A new result replaces the old result metadata, also when it has none.
-      const { resultMetadata: _previous, ...rest } = toolCallPart
-      parts[index] = {
-        ...rest,
-        output: errorText ? { error: errorText } : output,
-        state: state ?? (errorText ? 'error' : 'complete'),
-        ...(resultMetadata !== undefined && { resultMetadata }),
-      }
+    if (index === -1) continue
+    const toolCallPart = msg.parts[index] as ToolCallPart
+    const parts = [...msg.parts]
+    // A new result replaces the old result metadata, also when it has none.
+    const { resultMetadata: _previous, ...rest } = toolCallPart
+    parts[index] = {
+      ...rest,
+      output: errorText ? { error: errorText } : output,
+      state: state ?? (errorText ? 'error' : 'complete'),
+      ...(resultMetadata !== undefined && { resultMetadata }),
     }
-
-    return { ...msg, parts }
-  })
+    if (!nextMessages) nextMessages = messages.slice()
+    nextMessages[i] = { ...msg, parts }
+  }
+  return nextMessages ?? messages
 }
 
 /**
@@ -339,24 +378,27 @@ export function updateToolCallApprovalResponse(
   approvalId: string,
   approved: boolean,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    const parts = [...msg.parts]
-    const toolCallPart = parts.find(
+  let nextMessages: Array<UIMessage> | null = null
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]
+    if (!msg) continue
+    const index = msg.parts.findIndex(
       (p): p is ToolCallPart =>
         p.type === 'tool-call' && p.approval?.id === approvalId,
     )
-
-    if (toolCallPart && toolCallPart.approval) {
-      const index = parts.indexOf(toolCallPart)
-      parts[index] = {
-        ...toolCallPart,
-        approval: { ...toolCallPart.approval, approved },
-        state: 'approval-responded',
-      }
+    if (index === -1) continue
+    const toolCallPart = msg.parts[index] as ToolCallPart
+    if (!toolCallPart.approval) continue
+    const parts = [...msg.parts]
+    parts[index] = {
+      ...toolCallPart,
+      approval: { ...toolCallPart.approval, approved },
+      state: 'approval-responded',
     }
-
-    return { ...msg, parts }
-  })
+    if (!nextMessages) nextMessages = messages.slice()
+    nextMessages[i] = { ...msg, parts }
+  }
+  return nextMessages ?? messages
 }
 
 /**
@@ -378,43 +420,44 @@ export function appendStructuredOutputDelta(
   messageId: string,
   delta: string,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = findMessageIndex(messages, messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    const existingIndex = parts.findIndex(
-      (p): p is StructuredOutputPart => p.type === 'structured-output',
-    )
-    const existing =
-      existingIndex >= 0 ? (parts[existingIndex] as StructuredOutputPart) : null
+  const parts = [...msg.parts]
+  const existingIndex = parts.findIndex(
+    (p): p is StructuredOutputPart => p.type === 'structured-output',
+  )
+  const existing =
+    existingIndex >= 0 ? (parts[existingIndex] as StructuredOutputPart) : null
 
-    const nextRaw = (existing?.raw ?? '') + delta
-    const progressive = parsePartialJSON(nextRaw)
-    const nextPartial =
-      progressive !== undefined && progressive !== null
-        ? progressive
-        : existing?.partial
+  const nextRaw = (existing?.raw ?? '') + delta
+  const progressive = parsePartialJSON(nextRaw)
+  const nextPartial =
+    progressive !== undefined && progressive !== null
+      ? progressive
+      : existing?.partial
 
-    const nextPart: StructuredOutputPart = {
-      type: 'structured-output',
-      status: 'streaming',
-      raw: nextRaw,
-      ...(nextPartial !== undefined ? { partial: nextPartial } : {}),
-      ...(existing?.reasoning !== undefined
-        ? { reasoning: existing.reasoning }
-        : {}),
-    }
+  const nextPart: StructuredOutputPart = {
+    type: 'structured-output',
+    status: 'streaming',
+    raw: nextRaw,
+    ...(nextPartial !== undefined ? { partial: nextPartial } : {}),
+    ...(existing?.reasoning !== undefined
+      ? { reasoning: existing.reasoning }
+      : {}),
+  }
 
-    if (existingIndex >= 0) {
-      parts[existingIndex] = nextPart
-    } else {
-      parts.push(nextPart)
-    }
+  if (existingIndex >= 0) {
+    parts[existingIndex] = nextPart
+  } else {
+    parts.push(nextPart)
+  }
 
-    return { ...msg, parts }
-  })
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }
 
 /**
@@ -556,57 +599,58 @@ export function updateThinkingPart(
   /** Where a new part goes. Without it, a new part goes at the end. */
   insertAt?: number,
 ): Array<UIMessage> {
-  return messages.map((msg) => {
-    if (msg.id !== messageId) {
-      return msg
-    }
+  const msgIndex = findMessageIndex(messages, messageId)
+  if (msgIndex === -1) return messages
+  const msg = messages[msgIndex]
+  if (!msg) return messages
 
-    const parts = [...msg.parts]
-    let thinkingPartIndex = parts.findIndex(
-      (p) => p.type === 'thinking' && thinkingStepOf.get(p) === stepId,
+  const parts = [...msg.parts]
+  let thinkingPartIndex = parts.findIndex(
+    (p) => p.type === 'thinking' && thinkingStepOf.get(p) === stepId,
+  )
+
+  // A hydrated message's thinking parts belong to no step. When a run is
+  // rejoined mid-stream the replayed reasoning matches nothing and would be
+  // appended -- leaving a second thinking part sitting after the answer
+  // text. Adopt the first thinking part with no step instead, so the replay
+  // lands on the part it belongs to. Live streaming always records a step,
+  // so the only parts this can match are hydrated ones.
+  let adopted: ThinkingPart | undefined
+  if (thinkingPartIndex < 0) {
+    thinkingPartIndex = parts.findIndex(
+      (p) => p.type === 'thinking' && !thinkingStepOf.has(p),
     )
+    const candidate = parts[thinkingPartIndex]
+    if (candidate?.type === 'thinking') adopted = candidate
+  }
 
-    // A hydrated message's thinking parts belong to no step. When a run is
-    // rejoined mid-stream the replayed reasoning matches nothing and would be
-    // appended -- leaving a second thinking part sitting after the answer
-    // text. Adopt the first thinking part with no step instead, so the replay
-    // lands on the part it belongs to. Live streaming always records a step,
-    // so the only parts this can match are hydrated ones.
-    let adopted: ThinkingPart | undefined
-    if (thinkingPartIndex < 0) {
-      thinkingPartIndex = parts.findIndex(
-        (p) => p.type === 'thinking' && !thinkingStepOf.has(p),
-      )
-      const candidate = parts[thinkingPartIndex]
-      if (candidate?.type === 'thinking') adopted = candidate
-    }
+  // Keep the signature the hydrated part already had when this update does
+  // not carry one; losing it would strip the provider's encrypted reasoning
+  // from a message that is about to be sent back.
+  const nextSignature = signature ?? adopted?.signature
+  // A hydrated part has no stepId to carry the redacted marker, so it keeps
+  // its own flag.
+  const redacted = isRedactedThinkingId(stepId) || adopted?.redacted === true
 
-    // Keep the signature the hydrated part already had when this update does
-    // not carry one; losing it would strip the provider's encrypted reasoning
-    // from a message that is about to be sent back.
-    const nextSignature = signature ?? adopted?.signature
-    // A hydrated part has no stepId to carry the redacted marker, so it keeps
-    // its own flag.
-    const redacted = isRedactedThinkingId(stepId) || adopted?.redacted === true
+  const thinkingPart: ThinkingPart = {
+    type: 'thinking',
+    content,
+    ...(nextSignature && { signature: nextSignature }),
+    ...(redacted && { redacted: true }),
+  }
+  thinkingStepOf.set(thinkingPart, stepId)
 
-    const thinkingPart: ThinkingPart = {
-      type: 'thinking',
-      content,
-      ...(nextSignature && { signature: nextSignature }),
-      ...(redacted && { redacted: true }),
-    }
-    thinkingStepOf.set(thinkingPart, stepId)
+  if (thinkingPartIndex >= 0) {
+    // Update existing thinking part for this step
+    parts[thinkingPartIndex] = thinkingPart
+  } else if (insertAt !== undefined && insertAt < parts.length) {
+    parts.splice(Math.max(0, insertAt), 0, thinkingPart)
+  } else {
+    // Add new thinking part at the end (preserve natural streaming order)
+    parts.push(thinkingPart)
+  }
 
-    if (thinkingPartIndex >= 0) {
-      // Update existing thinking part for this step
-      parts[thinkingPartIndex] = thinkingPart
-    } else if (insertAt !== undefined && insertAt < parts.length) {
-      parts.splice(Math.max(0, insertAt), 0, thinkingPart)
-    } else {
-      // Add new thinking part at the end (preserve natural streaming order)
-      parts.push(thinkingPart)
-    }
-
-    return { ...msg, parts }
-  })
+  const next = messages.slice()
+  next[msgIndex] = { ...msg, parts }
+  return next
 }

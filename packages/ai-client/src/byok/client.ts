@@ -5,6 +5,7 @@ import {
   maskKey,
 } from '@tanstack/ai/byok'
 import { notifyListeners } from '../snapshot-atom'
+import { byokFallbackProviderId, registeredProviderIds } from './resolve'
 import { memoryStorage } from './storage'
 import type { ByokProvider, ProviderId } from '@tanstack/ai/byok'
 import type { Keyring, KeyringStorage } from './storage'
@@ -43,22 +44,7 @@ export const EMPTY_BYOK_SNAPSHOT: ByokSnapshot = {
   storageError: null,
 }
 
-const registeredProviderIds = new WeakMap<ByokClient, Array<ProviderId>>()
-
-/**
- * Provider to stamp when the caller did not pass a slug.
- * One saved key wins. Else the only provider listed in `defineByok({ providers })`.
- */
-export function byokFallbackProviderId(byok: ByokClient) {
-  const savedIds = Object.entries(byok.keys())
-    .filter((entry) => Boolean(entry[1]))
-    .map((entry) => entry[0])
-    .filter(isProviderId)
-  if (savedIds.length === 1) return savedIds[0]
-  const registered = registeredProviderIds.get(byok) ?? []
-  if (registered.length === 1) return registered[0]
-  return undefined
-}
+export { byokFallbackProviderId }
 
 function requireProviderId(value: string): ProviderId {
   if (!isProviderId(value)) {

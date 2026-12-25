@@ -1,8 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { EventType } from '@tanstack/ai/client'
+import { describe, expect, it, vi } from 'vitest'
 import { ChatPersistor } from '../src/client-persistor'
 import { createMockPersistence, createUIMessage } from './test-utils'
-import type { StreamChunk } from '@tanstack/ai/client'
 import type {
   ChatClientPersistence,
   ChatPersistedState,
@@ -37,46 +35,7 @@ function createPersistor(adapter: ChatClientPersistence, id: string = CHAT_ID) {
   return { persistor, applyMessages }
 }
 
-// --- typed StreamChunk fixtures -------------------------------------------
-// These satisfy the StreamChunk union directly (no casts). The persistor only
-// ever reads `type` and the relevant id field off a chunk, and unit-test chunks
-// are never run through the connection adapter's run-context map, so the run id
-// must live on the chunk itself (only RUN_STARTED/RUN_FINISHED carry one).
-
-function runStarted(runId: string, threadId: string = 'thread-1'): StreamChunk {
-  return { type: EventType.RUN_STARTED, threadId, runId }
-}
-
-function runFinished(
-  runId: string,
-  threadId: string = 'thread-1',
-): StreamChunk {
-  return { type: EventType.RUN_FINISHED, threadId, runId }
-}
-
-function runError(message: string = 'boom'): StreamChunk {
-  return { type: EventType.RUN_ERROR, message }
-}
-
-function textContent(messageId: string, delta: string = 'hi'): StreamChunk {
-  return { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta }
-}
-
-function toolCallStart(
-  toolCallId: string,
-  parentMessageId?: string,
-): StreamChunk {
-  return {
-    type: EventType.TOOL_CALL_START,
-    toolCallId,
-    toolCallName: 'tool',
-    ...(parentMessageId ? { parentMessageId } : {}),
-  } as StreamChunk
-}
-
-function messagesSnapshot(): StreamChunk {
-  return { type: EventType.MESSAGES_SNAPSHOT, messages: [] }
-}
+// --- test setup -----------------------------------------------------------
 
 describe('ChatPersistor', () => {
   describe('readInitial', () => {
@@ -359,215 +318,98 @@ describe('ChatPersistor', () => {
     })
   })
 
-  describe('clear-during-stream suppression', () => {
-    it('does not ignore chunks before a clear', () => {
-      const { persistor } = createPersistor(createMockPersistence())
+  describe('streaming throttle and coalescing', () => {
+    it('coalesces rapid streaming writes and flushes on timer, flush(), or dispose()', async () => {
+      vi.useFakeTimers()
+      try {
+        const adapter = createMockPersistence()
+        const persistor = new ChatPersistor(
+          adapter,
+          CHAT_ID,
+          vi.fn(),
+          undefined,
+          250,
+        )
 
-      expect(persistor.shouldIgnoreChunk(runStarted('run-1'))).toBe(false)
-      expect(persistor.shouldIgnoreChunk(textContent('msg-1'))).toBe(false)
+        persistor.setStreaming(true)
+        for (let i = 0; i < 50; i++) {
+          persistor.notifyMessagesChanged([createUIMessage(`m-${i}`)])
+        }
+        expect(adapter.setItem).not.toHaveBeenCalled()
+
+        vi.advanceTimersByTime(250)
+        expect(adapter.setItem).toHaveBeenCalledTimes(1)
+        expect(vi.mocked(adapter.setItem).mock.calls[0]?.[1]).toEqual({
+          messages: [createUIMessage('m-49')],
+        })
+
+        persistor.notifyMessagesChanged([createUIMessage('m-50')])
+        persistor.flush()
+        expect(adapter.setItem).toHaveBeenCalledTimes(2)
+
+        persistor.notifyMessagesChanged([createUIMessage('m-51')])
+        persistor.dispose()
+        expect(adapter.setItem).toHaveBeenCalledTimes(3)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
-    it('ignores chunks for a message id captured at clear time', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [createUIMessage('msg-1')],
-        activeRunIds: new Set(),
-        currentRunId: null,
+    it('coalesces multiple pending async writes down to the latest state', async () => {
+      const first = createDeferred<void>()
+      const adapter = createMockPersistence()
+      adapter.setItem = vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue(undefined)
+      const { persistor } = createPersistor(adapter)
+
+      persistor.notifyMessagesChanged([createUIMessage('a')])
+      persistor.notifyMessagesChanged([createUIMessage('b')])
+      persistor.notifyMessagesChanged([createUIMessage('c')])
+      persistor.notifyMessagesChanged([createUIMessage('d')])
+
+      expect(adapter.setItem).toHaveBeenCalledTimes(1)
+      first.resolve()
+      await flushAsync()
+
+      expect(adapter.setItem).toHaveBeenCalledTimes(2)
+      expect(vi.mocked(adapter.setItem).mock.calls[1]?.[1]).toEqual({
+        messages: [createUIMessage('d')],
       })
-
-      expect(persistor.shouldIgnoreChunk(textContent('msg-1'))).toBe(true)
-      expect(persistor.shouldIgnoreChunk(textContent('msg-other'))).toBe(false)
     })
 
-    it('ignores a RUN_STARTED for an active run captured at clear time', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1']),
-        currentRunId: null,
-      })
+    it('skips redundant persistResumeSnapshot(null) when lastResume is already null', () => {
+      const adapter = createMockPersistence()
+      const { persistor } = createPersistor(adapter)
 
-      expect(persistor.shouldIgnoreChunk(runStarted('run-1'))).toBe(true)
+      persistor.persistResumeSnapshot(null)
+      expect(adapter.setItem).not.toHaveBeenCalled()
+      expect(adapter.removeItem).not.toHaveBeenCalled()
     })
 
-    it('ignores the in-flight currentRunId captured at clear time', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(),
-        currentRunId: 'run-current',
-      })
+    it('cancels pending throttled write on remove()', () => {
+      vi.useFakeTimers()
+      try {
+        const adapter = createMockPersistence()
+        const persistor = new ChatPersistor(
+          adapter,
+          CHAT_ID,
+          vi.fn(),
+          undefined,
+          250,
+        )
 
-      expect(persistor.shouldIgnoreChunk(runStarted('run-current'))).toBe(true)
-    })
+        persistor.setStreaming(true)
+        persistor.notifyMessagesChanged([createUIMessage('a')])
+        persistor.remove()
+        vi.advanceTimersByTime(500)
 
-    it('ignores runless content chunks belonging to a cleared run', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1']),
-        currentRunId: null,
-      })
-      // The cleared run starts again, pinning it as the current runless run.
-      persistor.shouldIgnoreChunk(runStarted('run-1'))
-
-      expect(persistor.shouldIgnoreChunk(textContent('late-msg'))).toBe(true)
-      expect(persistor.shouldIgnoreChunk(messagesSnapshot())).toBe(true)
-    })
-
-    it.each([
-      { type: 'TEXT_MESSAGE_CHUNK', messageId: 'late-msg', delta: 'hi' },
-      { type: 'TOOL_CALL_CHUNK', toolCallId: 'tc-late', toolCallName: 'x' },
-    ])('ignores a runless $type belonging to a cleared run', (fields) => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1']),
-        currentRunId: null,
-      })
-      persistor.shouldIgnoreChunk(runStarted('run-1'))
-
-      expect(
-        persistor.shouldIgnoreChunk({
-          ...fields,
-          timestamp: Date.now(),
-        } as StreamChunk),
-      ).toBe(true)
-    })
-
-    it('ignores tool chunks by cleared parentMessageId and remembers the toolCallId', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [createUIMessage('parent-msg')],
-        activeRunIds: new Set(),
-        currentRunId: null,
-      })
-
-      // First seen via its parent message id...
-      expect(
-        persistor.shouldIgnoreChunk(toolCallStart('tc-1', 'parent-msg')),
-      ).toBe(true)
-      // ...then a later chunk for the same tool call (no parent) is still ignored.
-      expect(persistor.shouldIgnoreChunk(toolCallStart('tc-1'))).toBe(true)
-    })
-  })
-
-  describe('run lifecycle hooks', () => {
-    beforeEach(() => {
-      vi.clearAllMocks()
-    })
-
-    it('forgets a settled run so a later run with the same id is not ignored', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1']),
-        currentRunId: null,
-      })
-      expect(persistor.shouldIgnoreChunk(runStarted('run-1'))).toBe(true)
-
-      persistor.onRunSettled('run-1')
-
-      expect(persistor.shouldIgnoreChunk(runStarted('run-1'))).toBe(false)
-    })
-
-    it('stops ignoring runless chunks after a session-level run error', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1']),
-        currentRunId: null,
-      })
-      persistor.shouldIgnoreChunk(runStarted('run-1'))
-      expect(persistor.shouldIgnoreChunk(textContent('late-1'))).toBe(true)
-
-      persistor.onSessionRunError()
-
-      // A fresh runless chunk is no longer attributed to the cleared run. (An
-      // already-seen message id stays ignored — shouldIgnoreChunk records it.)
-      expect(persistor.shouldIgnoreChunk(textContent('late-2'))).toBe(false)
-    })
-
-    it('takeRunlessRunId returns and clears the current runless run, then null', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1']),
-        currentRunId: null,
-      })
-      persistor.shouldIgnoreChunk(runStarted('run-1'))
-
-      expect(persistor.takeRunlessRunId()).toBe('run-1')
-      expect(persistor.takeRunlessRunId()).toBeNull()
-      // The drained run is no longer pinned, so runless chunks aren't ignored.
-      expect(persistor.shouldIgnoreChunk(textContent('late'))).toBe(false)
-    })
-
-    it('resetIgnored only clears active-run markers, not cleared ids', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [createUIMessage('msg-1')],
-        activeRunIds: new Set(['run-1']),
-        currentRunId: null,
-      })
-
-      persistor.resetIgnored()
-
-      // Cleared run/message ids survive a reset (they outlive the active run).
-      expect(persistor.shouldIgnoreChunk(runStarted('run-1'))).toBe(true)
-      expect(persistor.shouldIgnoreChunk(textContent('msg-1'))).toBe(true)
-    })
-
-    it('does not ignore an unrelated runId-less run error', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-
-      expect(persistor.shouldIgnoreChunk(runError())).toBe(false)
-    })
-
-    it('onRunStarted for a non-cleared run does not suppress runless chunks', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-
-      // Pinning a live (never-cleared) run must not start swallowing its output.
-      persistor.onRunStarted('run-live')
-
-      expect(persistor.shouldIgnoreChunk(textContent('content'))).toBe(false)
-    })
-
-    it('advances the runless pointer when the active run finishes', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1', 'run-2']),
-        currentRunId: null,
-      })
-      persistor.shouldIgnoreChunk(runStarted('run-1'))
-      persistor.shouldIgnoreChunk(runStarted('run-2'))
-
-      // run-2 was the pinned runless run; settling it falls back to run-1.
-      persistor.onRunSettled('run-2')
-
-      expect(persistor.shouldIgnoreChunk(runFinished('run-2'))).toBe(false)
-      expect(persistor.shouldIgnoreChunk(textContent('late'))).toBe(true)
-    })
-
-    it('keeps suppressing a second cleared run after the first drains via a runless error', () => {
-      const { persistor } = createPersistor(createMockPersistence())
-      persistor.snapshotClear({
-        messages: [],
-        activeRunIds: new Set(['run-1', 'run-2']),
-        currentRunId: null,
-      })
-      persistor.shouldIgnoreChunk(runStarted('run-1'))
-      persistor.shouldIgnoreChunk(runStarted('run-2')) // run-2 now pinned
-
-      // A runId-less RUN_ERROR drains the pinned run (run-2)...
-      expect(persistor.takeRunlessRunId()).toBe('run-2')
-
-      // ...but run-1 is still cleared, so its runless content stays suppressed
-      // instead of leaking through once the pointer advances back to it.
-      expect(persistor.shouldIgnoreChunk(textContent('late-from-run-1'))).toBe(
-        true,
-      )
+        expect(adapter.setItem).not.toHaveBeenCalled()
+        expect(adapter.removeItem).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })

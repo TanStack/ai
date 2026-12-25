@@ -542,6 +542,24 @@ describe('resumeWebSocketStream', () => {
     expect(joiner.closeCode).toBe(1008)
   })
 
+  it('closes with 1011 when the socket errors during resume', async () => {
+    const adapter: StreamDurability = {
+      resumeFrom: () => '-1',
+      append: () => Promise.resolve([]),
+      read: async function* () {
+        yield { offset: 'off-1', chunk: ev.textContent('partial') }
+      },
+      close: () => Promise.resolve(),
+      snapshot: () => Promise.resolve([]),
+    }
+    const joiner = new FakeSocket()
+    resumeWebSocketStream(joiner, { adapter })
+    joiner.emitError()
+    await flush()
+    expect(joiner.closeCode).toBe(1011)
+    expect(joiner.sent).toHaveLength(0)
+  })
+
   it('closes with 1011 instead of leaking an unhandled rejection when the replay log throws', async () => {
     const failingAdapter: StreamDurability = {
       resumeFrom: () => 'off-1',
@@ -595,5 +613,75 @@ describe('resumeWebSocketResponse', () => {
         ),
       }),
     ).toThrow(/WebSocketPair/)
+  })
+})
+
+describe('websocket backpressure', () => {
+  it('pauses live sending when bufferedAmount reaches high-water mark and resumes when drained', async () => {
+    const socket = new FakeSocket() as FakeSocket & { bufferedAmount: number }
+    socket.bufferedAmount = 0
+    let emitted = 0
+
+    toWebSocketStream(socket, new Request('https://x/api/chat'), {
+      onRun: ({ runId, threadId }): AsyncIterable<StreamChunk> =>
+        (async function* () {
+          emitted++
+          yield ev.textContent('chunk-1')
+          emitted++
+          yield ev.textContent('chunk-2')
+          yield {
+            type: 'RUN_FINISHED',
+            runId,
+            threadId,
+            model: 'm',
+            finishReason: 'stop',
+            timestamp: Date.now(),
+          } as StreamChunk
+        })(),
+    })
+
+    // Saturate bufferedAmount before emitting run frame
+    socket.bufferedAmount = 256 * 1024
+    socket.emitMessage(inputFrame('run-backpressure'))
+    await new Promise((resolve) => setTimeout(resolve, 25))
+
+    expect(socket.sent).toHaveLength(0)
+
+    // Drain socket buffer so pump resumes
+    socket.bufferedAmount = 0
+    await new Promise((resolve) => setTimeout(resolve, 40))
+
+    expect(emitted).toBe(2)
+    expect(socket.sent.length).toBeGreaterThanOrEqual(3)
+    socket.emitClose()
+  })
+
+  it('keeps pulling a durable run when the socket stays full', async () => {
+    const socket = new FakeSocket() as FakeSocket & { bufferedAmount: number }
+    socket.bufferedAmount = 256 * 1024
+    let emitted = 0
+    toWebSocketStream(socket, new Request('https://x/api/chat'), {
+      durability: (ctx) => memoryStream(ctx.request),
+      onRun: ({ runId, threadId }): AsyncIterable<StreamChunk> =>
+        (async function* () {
+          emitted++
+          yield ev.textContent('a')
+          emitted++
+          yield ev.textContent('b')
+          yield {
+            type: 'RUN_FINISHED',
+            runId,
+            threadId,
+            model: 'm',
+            finishReason: 'stop',
+            timestamp: Date.now(),
+          } as StreamChunk
+        })(),
+    })
+    socket.emitMessage(inputFrame('run-stuck-durable'))
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    expect(emitted).toBe(2)
+    expect(socket.closeCode).toBe(1011)
+    socket.emitClose()
   })
 })

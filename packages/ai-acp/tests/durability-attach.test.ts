@@ -52,29 +52,35 @@ const SDK_URL = pathToFileURL(require.resolve('@agentclientprotocol/sdk')).href
 
 /** A minimal ACP agent that replies "pong" — the only output this file looks for. */
 const FAKE_ACP_AGENT = `
-import { AgentSideConnection, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
+import { agent, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
 import { Readable, Writable } from 'node:stream'
 
 const input = Readable.toWeb(process.stdin)
 const output = Writable.toWeb(process.stdout)
 const stream = ndJsonStream(output, input)
 
-new AgentSideConnection((conn) => ({
-  async initialize() {
+agent()
+  .onRequest('initialize', () => {
     return { protocolVersion: PROTOCOL_VERSION, agentCapabilities: { loadSession: true }, authMethods: [] }
-  },
-  async authenticate() { return {} },
-  async newSession() { return { sessionId: 'sess-1' } },
-  async loadSession() { return {} },
-  async prompt(params) {
-    await conn.sessionUpdate({
+  })
+  .onRequest('authenticate', () => {
+    return {}
+  })
+  .onRequest('session/new', () => {
+    return { sessionId: 'sess-1' }
+  })
+  .onRequest('session/load', () => {
+    return {}
+  })
+  .onRequest('session/prompt', async ({ params, client }) => {
+    await client.notify('session/update', {
       sessionId: params.sessionId,
       update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'pong' } },
     })
     return { stopReason: 'end_turn' }
-  },
-  async cancel() {},
-}), stream)
+  })
+  .onNotification('session/cancel', () => {})
+  .connect(stream)
 `
 
 const baseDir = path.join(

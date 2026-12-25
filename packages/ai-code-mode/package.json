@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-code-mode",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Secure TypeScript Code Mode for TanStack AI agents to execute sandboxed tool orchestration programs.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -66,7 +66,7 @@
   ],
   "dependencies": {
     "@tanstack/ai-isolate": "workspace:^",
-    "sucrase": "^3.35.0"
+    "sucrase": "^3.35.1"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
@@ -83,6 +83,6 @@
     "@tanstack/ai-harness": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "zod": "^4.2.0"
+    "zod": "^4.6.7"
   }
 }
