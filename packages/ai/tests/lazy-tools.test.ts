@@ -99,6 +99,7 @@ describe('searchLazyTools', () => {
       { name: 'list_branches', description: 'Show where work goes on.' },
       { name: 'order_status', description: 'Show where it is.' },
       { name: 'latest_news', description: 'Show the headlines.' },
+      { name: 'build_ios_app', description: 'Pack it for the store.' },
       { name: 'create_file', description: 'Make a new file.' },
     ]
     const find = (query: string) =>
@@ -108,6 +109,8 @@ describe('searchLazyTools', () => {
     expect(find('branch')).toEqual(['list_branches'])
     expect(find('statuses')).toEqual(['order_status'])
     expect(find('news')).toEqual(['latest_news'])
+    expect(find('ios')).toEqual(['build_ios_app'])
+    expect(find('io')).toEqual([])
   })
   it('ranks tools by how many query words they match', () => {
     expect(

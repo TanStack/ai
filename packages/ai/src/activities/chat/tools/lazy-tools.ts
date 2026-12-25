@@ -57,8 +57,8 @@ const STOP_WORDS = new Set([
 /**
  * Lowercase words of a text, split at non-alphanumerics and camelCase. Most
  * singular and plural words become one form: "query" and "queries", "branch"
- * and "branches", but not "index" and "indices". "news" stays, because it is
- * not the plural of "new".
+ * and "branches", but not "index" and "indices". "news" and "ios" stay,
+ * because they are not the plural of "new" and "io".
  */
 function words(text: string): Set<string> {
   return new Set(
@@ -70,7 +70,7 @@ function words(text: string): Set<string> {
       .map((word) =>
         word
           .replace(/(?<=..(?:ch|sh|s|x|z))es?$/, '')
-          .replace(/(?<=..)(?<!s|^new)s$/, '')
+          .replace(/(?<=..)(?<!s|^new|^io)s$/, '')
           .replace(/(?<=..)(ie|y)$/, 'i'),
       ),
   )
