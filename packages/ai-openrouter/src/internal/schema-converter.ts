@@ -34,16 +34,21 @@ export function isNullBranch(schema: unknown): boolean {
   return isSchemaObject(schema) && schema.type === 'null'
 }
 
+/** Whether a union branch can hold fields: an object, a list or such a literal. */
+function canHoldFields(branch: JSONSchema): boolean {
+  const literals = 'const' in branch ? [branch.const] : branch.enum
+  if (Array.isArray(literals)) {
+    return literals.some((value) => value !== null && typeof value === 'object')
+  }
+  return !branch.type || hasType(branch, 'object') || hasType(branch, 'array')
+}
+
 /** The union branches that can hold fields: all but the plain scalars. */
 export function nestedBranches(
   branches: Array<JSONSchema> | undefined,
 ): Array<JSONSchema> {
   return (branches ?? []).filter(
-    (branch) =>
-      isSchemaObject(branch) &&
-      !('const' in branch) &&
-      !branch.enum &&
-      (!branch.type || hasType(branch, 'object') || hasType(branch, 'array')),
+    (branch) => isSchemaObject(branch) && canHoldFields(branch),
   )
 }
 

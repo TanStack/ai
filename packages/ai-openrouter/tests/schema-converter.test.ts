@@ -575,6 +575,33 @@ describe('discriminated unions', () => {
     })
   })
 
+  it.each([
+    ['const', { const: { kind: 'preset', note: null } }],
+    ['enum', { enum: [{ kind: 'preset', note: null }, 'none'] }],
+  ])(
+    'keeps the null inside an object %s next to an object branch',
+    (_, literal) => {
+      const custom = {
+        type: 'object',
+        properties: { kind: { type: 'string' }, note: { type: 'string' } },
+        required: ['kind'],
+      }
+      const normalize = createToolInputNormalizer([
+        {
+          name: 'draw',
+          description: 'Draw',
+          inputSchema: {
+            type: 'object',
+            properties: { style: { anyOf: [custom, literal] } },
+            required: ['style'],
+          },
+        },
+      ])
+      const preset = { style: { kind: 'preset', note: null } }
+      expect(normalize('draw', preset)).toEqual(preset)
+    },
+  )
+
   it('strips the nulls of a union that a definition uses before it is listed', () => {
     const nested: JSONSchema = {
       type: 'object',
