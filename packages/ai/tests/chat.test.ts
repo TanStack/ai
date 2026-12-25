@@ -7319,3 +7319,34 @@ describe('chat() threadId', () => {
     ).toThrow('chat() needs a threadId')
   })
 })
+
+describe('chat() wrapFetch', () => {
+  it('forwards wrapFetch to adapter.chatStream when no middlewares define onConfig', async () => {
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          {
+            type: EventType.TEXT_MESSAGE_CONTENT,
+            messageId: 'm1',
+            timestamp: Date.now(),
+            delta: 'ok',
+          },
+        ],
+      ],
+    })
+    const chatStreamSpy = vi.spyOn(adapter, 'chatStream')
+    const wrapFetch = (next: typeof fetch) => next
+
+    for await (const _chunk of chat({
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      threadId: 'thread-wrap-fetch',
+      wrapFetch,
+    })) {
+      // drain
+    }
+
+    expect(chatStreamSpy).toHaveBeenCalledTimes(1)
+    expect(chatStreamSpy.mock.calls[0]?.[0]?.wrapFetch).toBe(wrapFetch)
+  })
+})

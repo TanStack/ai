@@ -18,3 +18,15 @@ export function toOpenRouterRunErrorPayload(
     ? { ...payload, code: CONTEXT_OVERFLOW_CODE }
     : payload
 }
+
+/**
+ * OpenRouter's SDK raises a proprietary `RequestAbortedError` on a caller
+ * abort. It and a DOM `AbortError` map to `code: 'aborted'`.
+ */
+export function isOpenRouterAbort(error: unknown): boolean {
+  const name =
+    error && typeof error === 'object'
+      ? (error as { name?: unknown }).name
+      : undefined
+  return name === 'AbortError' || name === 'RequestAbortedError'
+}

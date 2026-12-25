@@ -1,4 +1,4 @@
-import '@analogjs/vite-plugin-angular/setup-vitest'
+import '@analogjs/vitest-angular/setup-zone'
 import 'zone.js'
 import 'zone.js/testing'
 import { getTestBed } from '@angular/core/testing'

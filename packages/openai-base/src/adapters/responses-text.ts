@@ -50,6 +50,7 @@ import { convertToolsToResponsesFormat } from './responses-tool-converter'
 import {
   hostedShellCallIds,
   readUserExecutedCall,
+  readUserToolName,
   userToolRequestItem,
   userToolResultItem,
 } from './responses-user-tools'
@@ -425,6 +426,17 @@ function fromCompactedItem(
  * TanStack AI uses `call_id` as the canonical tool-call ID and carries the
  * item ID here so stateless follow-up requests can replay both values.
  */
+/**
+ * A failed first computer call has no screenshot to send. The API needs an
+ * image in every call output, so it gets one blank pixel. The failure
+ * message after the outputs explains the call.
+ */
+const NO_SCREENSHOT: ResponseComputerToolCallOutputScreenshot = {
+  type: 'computer_screenshot',
+  image_url:
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+}
+
 export interface OpenAIResponsesToolCallMetadata extends ProviderExecutedToolMetadata {
   itemId?: string
   /**
@@ -3406,6 +3418,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       model: targetModel,
     }
     const itemIds = new Map<string, string>()
+    const computerCalls = new Set<string>()
     const usedCallIds = new Set<string>()
     const usedItemIds = new Set<string>()
     const normalizedCompositeIds = new Set<string>()
@@ -3426,6 +3439,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           typeof metadata.itemId === 'string'
             ? metadata.itemId
             : undefined
+        if (readUserToolName(metadata) === 'computer')
+          computerCalls.add(call.id)
         if (itemId) itemIds.set(call.id, itemId)
         if (sameSource && itemId) usedItemIds.add(itemId)
       }
@@ -3455,17 +3470,19 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         }
         usedCallIds.add(callId)
         if (item === undefined) return callId
+        const prefix = computerCalls.has(id) ? 'cu' : 'fc'
         let itemId =
           source &&
           (source.provider !== target.provider || source.api !== target.api)
-            ? `fc_${hashToolCallId(item)}`
+            ? `${prefix}_${hashToolCallId(item)}`
             : normalizePart(item)
-        if (!itemId.startsWith('fc_')) itemId = normalizePart(`fc_${itemId}`)
-        if (itemId === 'fc') itemId = `fc_${hashToolCallId(item)}`
+        if (!itemId.startsWith(`${prefix}_`))
+          itemId = normalizePart(`${prefix}_${itemId}`)
+        if (itemId === prefix) itemId = `${prefix}_${hashToolCallId(item)}`
         let itemRetry = attempt
         while (usedItemIds.has(itemId)) {
           itemRetry++
-          itemId = `fc_${hashToolCallId(`${item}:${itemRetry}`)}`
+          itemId = `${prefix}_${hashToolCallId(`${item}:${itemRetry}`)}`
         }
         usedItemIds.add(itemId)
         const composite = `${callId}|${itemId}`
@@ -3492,7 +3509,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     >()
     // A failed computer call has no screenshot of its own, so it sends the
     // newest one. A computer call output has no text, so the failure reasons
-    // go in one user message after the call outputs.
+    // and any text beside a screenshot go in one user message after the call
+    // outputs.
     let lastScreenshot: ResponseComputerToolCallOutputScreenshot | undefined
     const failures: Array<string> = []
     const pushFailures = () => {
@@ -3518,9 +3536,15 @@ export abstract class OpenAIBaseResponsesTextAdapter<
               screenshot: () => {
                 if (error !== undefined) {
                   failures.push(`Computer call ${owner.id} failed: ${error}`)
-                  return lastScreenshot ?? { type: 'computer_screenshot' }
+                  return lastScreenshot ?? NO_SCREENSHOT
                 }
                 lastScreenshot = this.screenshotOf(message.content)
+                for (const part of Array.isArray(message.content)
+                  ? message.content
+                  : []) {
+                  if (part.type === 'text')
+                    failures.push(`Computer call ${owner.id}: ${part.content}`)
+                }
                 return lastScreenshot
               },
               failed: error !== undefined,

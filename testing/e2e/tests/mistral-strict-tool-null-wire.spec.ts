@@ -21,7 +21,6 @@ test.describe('mistral strict tool optional fields', () => {
                 string,
                 {
                   type?: string | Array<string>
-                  anyOf?: Array<{ type: string }>
                   enum?: Array<unknown>
                 }
               >
@@ -50,9 +49,7 @@ test.describe('mistral strict tool optional fields', () => {
               enum: ['canary', null],
             },
             options: { type: ['array', 'null'] },
-            nullableNote: {
-              anyOf: [{ type: 'string' }, { type: 'null' }],
-            },
+            nullableNote: { type: ['string', 'null'] },
           },
         },
       },
