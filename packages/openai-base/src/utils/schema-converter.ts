@@ -433,18 +433,28 @@ function containsOpenObject(node: unknown, records: boolean): boolean {
   )
 }
 
+/** Finds an unsupported keyword, skipping property names and literal values. */
 function findStrictUnsupportedKeyword(node: unknown): string | undefined {
   if (Array.isArray(node)) {
-    for (const item of node) {
-      const found = findStrictUnsupportedKeyword(item)
-      if (found !== undefined) return found
-    }
-    return undefined
+    return firstDefined(node, findStrictUnsupportedKeyword)
   }
-  if (node === null || typeof node !== 'object') return undefined
-  for (const [key, value] of Object.entries(node)) {
+  if (!isSchemaObject(node)) return undefined
+  return firstDefined(Object.entries(node), ([key, value]) => {
     if (STRICT_UNSUPPORTED_KEYWORDS.includes(key)) return key
-    const found = findStrictUnsupportedKeyword(value)
+    if (LITERAL_KEYWORDS.has(key)) return undefined
+    const isSchemaMap = SCHEMA_MAP_KEYWORDS.has(key) && isSchemaObject(value)
+    return findStrictUnsupportedKeyword(
+      isSchemaMap ? Object.values(value) : value,
+    )
+  })
+}
+
+function firstDefined<TItem, TResult>(
+  items: Array<TItem>,
+  find: (item: TItem) => TResult | undefined,
+): TResult | undefined {
+  for (const item of items) {
+    const found = find(item)
     if (found !== undefined) return found
   }
   return undefined
@@ -679,6 +689,17 @@ function isScalarSchema(schema: unknown): boolean {
   return Array.isArray(literals)
     ? literals.every((value) => value === null || typeof value !== 'object')
     : [schema.type].flat().every((type) => SCALAR_TYPES.has(type))
+}
+
+/** Whether a union node itself says something about its objects or arrays. */
+function hasContainerKeyword(union: Record<string, any>): boolean {
+  return [
+    'type',
+    'properties',
+    'required',
+    'items',
+    'additionalProperties',
+  ].some((keyword) => keyword in union)
 }
 
 /**
@@ -1013,7 +1034,7 @@ function coerceStrictSchema(
     // them, as in `T | null`, its maps fit every value they can apply to.
     const containers = original.filter((variant) => !isScalarSchema(variant))
     const hasOneContainer =
-      containers.length === 1 && !result.properties && !result.items
+      containers.length === 1 && !hasContainerKeyword(result)
     if (hasOneContainer) {
       const container = variants[original.indexOf(containers[0])]
       Object.assign(nullWideningMap, container?.nullWideningMap)

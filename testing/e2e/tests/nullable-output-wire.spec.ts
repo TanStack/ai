@@ -34,6 +34,10 @@ test.describe('openai — nullable output schema wire shape', () => {
       anyOf: [
         {
           type: 'object',
+          properties: {
+            team: { type: ['string', 'null'] },
+            email: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+          },
           required: ['name', 'team', 'email'],
           additionalProperties: false,
         },
@@ -44,8 +48,16 @@ test.describe('openai — nullable output schema wire shape', () => {
       anyOf: [
         {
           anyOf: [
-            { required: ['kind', 'radius'], additionalProperties: false },
-            { required: ['kind', 'side'], additionalProperties: false },
+            {
+              properties: { radius: { type: ['number', 'null'] } },
+              required: ['kind', 'radius'],
+              additionalProperties: false,
+            },
+            {
+              properties: { side: { type: 'number' } },
+              required: ['kind', 'side'],
+              additionalProperties: false,
+            },
           ],
         },
         { type: 'null' },

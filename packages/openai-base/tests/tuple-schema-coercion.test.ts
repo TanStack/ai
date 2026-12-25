@@ -99,6 +99,7 @@ describe('strict gate for keywords OpenAI rejects', () => {
       }),
     ).toBe(false)
   })
+
   it.each([
     ['uniqueItems', { type: 'array', uniqueItems: true }],
     [
@@ -123,5 +124,28 @@ describe('strict gate for keywords OpenAI rejects', () => {
         TOOL_SCHEMA_OPTIONS,
       ),
     ).toContain(keyword)
+  })
+  it('accepts a keyword that is only a property name or literal value', () => {
+    expect(
+      strictModeFallbackReason({
+        type: 'object',
+        properties: {
+          uniqueItems: { type: 'boolean' },
+          not: { type: 'string', enum: ['a'], default: 'a' },
+          mode: { type: 'object', properties: {}, default: { oneOf: 1 } },
+        },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('rejects a keyword on the schema of a property named like one', () => {
+    expect(
+      strictModeFallbackReason({
+        type: 'object',
+        properties: {
+          properties: { type: 'array', items: {}, uniqueItems: true },
+        },
+      }),
+    ).toContain('uniqueItems')
   })
 })
