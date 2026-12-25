@@ -247,10 +247,8 @@ const TYPE_INDICATOR_KEYWORDS: ReadonlyArray<string> = [
  *    variant without risking removal of a genuine nullable value accepted by
  *    another variant.
  *
- * Conservative by design: for (1) keywords are matched as object keys, so a
- * property literally named e.g. `oneOf` also trips it. That only costs that one
- * tool its strict mode, which is strictly safer than a false "compatible"
- * verdict that 400s the whole request.
+ * For (1), the scan matches keyword keys only. It skips property names, and
+ * it does not enter literal values (`const`, `enum`, `default`, `examples`).
  */
 export function isStrictModeCompatible(
   schema: unknown,
@@ -290,7 +288,7 @@ export function strictModeFallbackReason(
     return 'schema has an open object (for example z.record())'
   }
   if (containsUntrackableAnyOfWidening(schema, options ?? {})) {
-    return 'schema has an anyOf of several objects or lists, with an optional field or a record inside'
+    return 'schema has an optional field or a record in an anyOf of several objects or lists, or in an anyOf that has its own object or array keyword'
   }
   return undefined
 }
