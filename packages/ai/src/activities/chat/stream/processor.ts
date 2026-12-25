@@ -1740,10 +1740,10 @@ export class StreamProcessor {
     if (!incomingObj) {
       return
     }
+    // Every caller names a message that exists: callers make it first, and
+    // the id sets drop a message's id when the message goes.
     const msgIndex = findMessageIndex(this.messages, messageId)
-    // A missing id is -1, and messages[-1] is undefined.
-    const message = this.messages[msgIndex]
-    if (!message) return
+    const message = this.messages[msgIndex] as UIMessage
 
     const toMerge =
       incomingTanstack != null &&
@@ -2035,7 +2035,7 @@ export class StreamProcessor {
     // A card can move to another message (a takeover): find it there.
     if (!holds(this.messages[msgIndex]))
       msgIndex = this.messages.findLastIndex(holds)
-    const message = this.messages[msgIndex]
+    const message = this.messages[msgIndex] as UIMessage
     if (!message) return
     const index = message.parts.findIndex(
       (part) => part.type === 'subagent' && part.subagent.id === subagentRunId,

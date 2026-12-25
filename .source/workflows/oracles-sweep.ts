@@ -2,7 +2,7 @@
 // job of pr.ts), so this run finds a gap in owned code that no pull request touched. It runs every owned line, which
 // takes longer than a pull request job can run, so the job gets the longest time limit.
 import { defineWorkflow, push, setup } from '@tanstack-source/ci'
-import { oracleGapCheck } from '../oracle-gap-check.ts'
+import { oracleGapCheck, oracleStoreCache } from '../oracle-gap-check.ts'
 
 export default defineWorkflow('oracles-sweep', {
   on: [push({ branches: ['main'] })],
@@ -13,7 +13,8 @@ export default defineWorkflow('oracles-sweep', {
   timeoutMinutes: 360,
   // The gap check holds every oracle test in memory: the default size ran out of memory.
   size: 'xlarge',
-  // One cell for each `part` line of the gap check script in .source/oracle-gap-check.ts.
+  // One cell for each `part` line of the gap check script in .source/oracle-gap-check.ts. Its saved evidence store
+  // starts the cells of a pull request warm.
   matrix: { shard: [1, 2, 3, 4, 5, 6] },
   env: { NX_NO_CLOUD: 'true' },
   egress: [
@@ -28,6 +29,10 @@ export default defineWorkflow('oracles-sweep', {
     setup.node(),
     setup.pnpm(),
     { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
+    {
+      name: 'Restore the oracle evidence store',
+      do: (ctx) => oracleStoreCache(ctx, String(ctx.matrix.shard)),
+    },
     {
       name: 'Run the full oracle gap check',
       do: (ctx) =>

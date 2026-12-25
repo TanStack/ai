@@ -7,7 +7,11 @@ import {
   pullRequest,
   setup,
 } from '@tanstack-source/ci'
-import { oracleGapCheck } from '../oracle-gap-check.ts'
+import {
+  oracleCells,
+  oracleGapCheck,
+  oracleStoreCache,
+} from '../oracle-gap-check.ts'
 
 export default defineWorkflow('pr', {
   on: [pullRequest()],
@@ -72,15 +76,14 @@ export default defineWorkflow('pr', {
   // The oracles of @tanstack/ai must leave no gap in the source that they own. The job installs, then exits early
   // when the pull request does not affect @tanstack/ai.
   // On a pull request, the check judges only the lines it changes. oracles-sweep.ts judges every owned line on main.
-  // A pull request that changes much owned code judges hundreds of mutants (about 200 an hour), so the job gets the
-  // longest time limit.
+  // Each cell judges one slice of one part, with 3 contexts and the cached evidence store, so a cell takes minutes.
   .job('oracles', {
     image: 'browser',
-    timeoutMinutes: 360,
+    timeoutMinutes: 30,
     // The gap check holds every oracle test in memory: the default size ran out of memory.
     size: 'xlarge',
-    // One cell for each `part` line of the gap check script in .source/oracle-gap-check.ts.
-    matrix: { shard: [1, 2, 3, 4, 5, 6] },
+    // One cell for each slice of each `part` line of the gap check script in .source/oracle-gap-check.ts.
+    matrix: { cell: oracleCells },
     checkout: { depth: 0 },
     env: { NX_NO_CLOUD: 'true' },
     egress: [
@@ -96,9 +99,13 @@ export default defineWorkflow('pr', {
       setup.pnpm(),
       { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
       {
+        name: 'Restore the oracle evidence store',
+        do: (ctx) => oracleStoreCache(ctx, String(ctx.matrix.cell)),
+      },
+      {
         name: 'Run the oracle gap check',
         do: (ctx) =>
-          ctx.sh`ORACLE_BASE=${ctx.base} ORACLE_SHARD=${ctx.matrix.shard} bash -ec ${oracleGapCheck}`,
+          ctx.sh`ORACLE_BASE=${ctx.base} ORACLE_CELL=${ctx.matrix.cell} bash -ec ${oracleGapCheck}`,
       },
     ],
   })
