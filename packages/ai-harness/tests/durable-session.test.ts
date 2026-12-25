@@ -7,6 +7,7 @@ import {
 } from '@tanstack/ai-persistence'
 import { createHarnessHost, defineHarness, definePlugin, logIdOf } from '../src'
 import { loadLogState, sessionOf } from '../src/log'
+import { isRecord } from '../src/utils'
 import {
   gate,
   hideSecret,
@@ -390,77 +391,158 @@ describe('durable session log', () => {
     await host.close()
   })
 
-  it('coalesces streamed chunks while a slow log store append is in flight', async () => {
-    const base = memoryPersistence().stores.log
-    const deltaCounts: Array<number> = []
-    const slowLog = new Proxy(base, {
-      get: (target, key) => {
-        if (key === 'append') {
-          return async (input: Parameters<typeof base.append>[0]) => {
-            await new Promise((r) => setTimeout(r, 120))
-            const deltas = input.records.filter((r) => {
-              const rec = r as { type?: unknown; event?: { type?: unknown } }
-              return (
-                rec.type === 'harness.event' &&
-                rec.event?.type === EventType.TEXT_MESSAGE_CONTENT
-              )
-            }).length
-            if (deltas > 0) deltaCounts.push(deltas)
-            return target.append(input)
+  it.each([10, 0])(
+    'coalesces streamed chunks while a slow log store append is in flight, with a buffer of %i ms',
+    async (bufferStreamWriteMs) => {
+      const base = memoryPersistence().stores.log
+      const deltaCounts: Array<number> = []
+      const slowLog = new Proxy(base, {
+        get: (target, key) => {
+          if (key === 'append') {
+            return async (input: Parameters<typeof base.append>[0]) => {
+              await new Promise((r) => setTimeout(r, 120))
+              const deltas = input.records.filter((r) => {
+                const rec = r as { type?: unknown; event?: { type?: unknown } }
+                return (
+                  rec.type === 'harness.event' &&
+                  rec.event?.type === EventType.TEXT_MESSAGE_CONTENT
+                )
+              }).length
+              if (deltas > 0) deltaCounts.push(deltas)
+              return target.append(input)
+            }
           }
-        }
-        const value = target[key as keyof typeof target]
-        return typeof value === 'function'
-          ? (value as (...args: Array<never>) => unknown).bind(target)
-          : value
-      },
-    })
-    const adapter = {
-      kind: 'text' as const,
-      name: 'mock',
-      model: 'mock',
-      '~types': {} as any,
-      chatStream: () =>
-        (async function* () {
-          const at = () => ({ runId: 'r', threadId: THREAD, timestamp: Date.now() })
-          yield { ...at(), type: EventType.RUN_STARTED }
-          yield {
-            ...at(),
-            type: EventType.TEXT_MESSAGE_START,
-            messageId: 'm1',
-            role: 'assistant' as const,
-          }
-          for (let i = 0; i < 10; i++) {
+          const value = target[key as keyof typeof target]
+          return typeof value === 'function'
+            ? (value as (...args: Array<never>) => unknown).bind(target)
+            : value
+        },
+      })
+      const adapter = {
+        kind: 'text' as const,
+        name: 'mock',
+        model: 'mock',
+        '~types': {} as any,
+        chatStream: () =>
+          (async function* () {
+            const at = () => ({
+              runId: 'r',
+              threadId: THREAD,
+              timestamp: Date.now(),
+            })
+            yield { ...at(), type: EventType.RUN_STARTED }
             yield {
               ...at(),
-              type: EventType.TEXT_MESSAGE_CONTENT,
+              type: EventType.TEXT_MESSAGE_START,
               messageId: 'm1',
-              delta: `w${i} `,
+              role: 'assistant' as const,
             }
-            await new Promise((r) => setTimeout(r, 15))
-          }
-          yield { ...at(), type: EventType.TEXT_MESSAGE_END, messageId: 'm1' }
-          yield {
-            ...at(),
-            type: EventType.RUN_FINISHED,
-            finishReason: 'stop' as const,
-          }
-        })(),
-    }
+            for (let i = 0; i < 10; i++) {
+              yield {
+                ...at(),
+                type: EventType.TEXT_MESSAGE_CONTENT,
+                messageId: 'm1',
+                delta: `w${i} `,
+              }
+              await new Promise((r) => setTimeout(r, 15))
+            }
+            yield { ...at(), type: EventType.TEXT_MESSAGE_END, messageId: 'm1' }
+            yield {
+              ...at(),
+              type: EventType.RUN_FINISHED,
+              finishReason: 'stop' as const,
+            }
+          })(),
+      }
+      const host = createHarnessHost({
+        persistence: durablePersistence(slowLog),
+        log: { bufferStreamWriteMs },
+      })
+      const session = await host.open(
+        defineHarness({
+          name: 'test/slow-store',
+          adapter: adapter as unknown as Parameters<
+            typeof defineHarness
+          >[0]['adapter'],
+        }),
+        { threadId: THREAD },
+      )
+      await session.send('go')
+      expect(deltaCounts.length).toBeLessThanOrEqual(4)
+      await host.close()
+    },
+  )
+
+  it('keeps newer text in one append when another write took the text that waited', async () => {
+    const inner = memoryLogStore()
+    const texts: Array<string> = []
+    // The first two appends with text wait for these.
+    const holds = [gate(), gate()]
+    const log = wrapLogStore(inner, {
+      append: async (batch) => {
+        const content = batch.records
+          .flatMap(({ event }) =>
+            isRecord(event) && typeof event.delta === 'string'
+              ? [event.delta]
+              : [],
+          )
+          .join('')
+        if (content !== '') {
+          texts.push(content)
+          await holds[texts.length - 1]?.opened
+        }
+        await inner.append(batch)
+      },
+    })
+    const sleep = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms))
+    let note: Promise<unknown> | undefined
+    const { adapter } = mockAdapter([
+      async function* (): AsyncGenerator<StreamChunk> {
+        const timestamp = Date.now()
+        const delta = (content: string): StreamChunk => ({
+          type: EventType.TEXT_MESSAGE_CONTENT,
+          messageId: 'm1',
+          delta: content,
+          timestamp,
+        })
+        yield {
+          type: EventType.TEXT_MESSAGE_START,
+          messageId: 'm1',
+          role: 'assistant',
+          timestamp,
+        }
+        yield delta('a')
+        await waitFor(() => expect(texts).toEqual(['a']))
+        yield delta('b')
+        // The timer of 'b' fires, and its flush waits for the append of 'a'.
+        await sleep(300)
+        // The records of the session take 'b' with them.
+        note = session.appendRecords({ records: [{ type: 'app.note' }] })
+        await sleep(20)
+        yield delta('c')
+        holds[0]?.open()
+        await waitFor(() => expect(texts).toEqual(['a', 'b']))
+        yield delta('d')
+        await sleep(300)
+        holds[1]?.open()
+        yield { type: EventType.TEXT_MESSAGE_END, messageId: 'm1', timestamp }
+        yield* text('').slice(-1)
+      },
+    ])
     const host = createHarnessHost({
-      persistence: durablePersistence(slowLog),
-      log: { bufferStreamWriteMs: 10 },
+      persistence: durablePersistence(log),
+      log: { bufferStreamWriteMs: 200 },
     })
     const session = await host.open(
-      defineHarness({
-        name: 'test/slow-store',
-        adapter:
-          adapter as unknown as Parameters<typeof defineHarness>[0]['adapter'],
-      }),
+      defineHarness({ name: 'test/slow-store-append', adapter }),
       { threadId: THREAD },
     )
+
     await session.send('go')
-    expect(deltaCounts.length).toBeLessThanOrEqual(4)
+    await note
+
+    expect(texts).toEqual(['a', 'b', 'cd'])
     await host.close()
   })
 
