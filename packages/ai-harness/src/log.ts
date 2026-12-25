@@ -1958,7 +1958,8 @@ export class SharedLog<TState = unknown> {
    */
   private readonly resulted = new Set<string>()
   private timer: ReturnType<typeof setTimeout> | undefined
-  private scheduled = false
+  /** The `flushAfterWrites` that waits for the queued writes. */
+  private waitingFlush: symbol | undefined
   private chain: Promise<void> = Promise.resolve()
   private failure: unknown
   /**
@@ -2472,7 +2473,7 @@ export class SharedLog<TState = unknown> {
   private takePending() {
     if (this.timer !== undefined) clearTimeout(this.timer)
     this.timer = undefined
-    this.scheduled = false
+    this.waitingFlush = undefined
     this.pendingKey = undefined
     return { batch: this.pending.splice(0), consumes: this.consumes.splice(0) }
   }
@@ -2519,20 +2520,31 @@ export class SharedLog<TState = unknown> {
   }
 
   private schedule() {
-    if (this.scheduled) return
-    this.scheduled = true
+    if (this.timer !== undefined || this.waitingFlush !== undefined) return
     if (this.coalesceMs <= 0) {
-      queueMicrotask(() => void this.flush().catch(() => {}))
+      this.flushAfterWrites()
       return
     }
-    this.timer = setTimeout(
-      () => void this.flush().catch(() => {}),
-      this.coalesceMs,
-    )
+    this.timer = setTimeout(() => this.flushAfterWrites(), this.coalesceMs)
     // A coalescing timer must not keep a CLI or a test process alive.
     if (typeof this.timer === 'object' && 'unref' in this.timer) {
       this.timer.unref()
     }
+  }
+
+  /**
+   * Append the streamed text when the queued writes end. One append then
+   * takes all that came in meanwhile, so a slow store does not fall behind.
+   */
+  private flushAfterWrites() {
+    const waiting = Symbol()
+    this.waitingFlush = waiting
+    void this.chain
+      .then(async () => {
+        // Else another write took the events that this flush waited for.
+        if (this.waitingFlush === waiting) await this.flush()
+      })
+      .catch(() => {})
   }
 
   private enqueue<T>(task: () => Promise<T>) {

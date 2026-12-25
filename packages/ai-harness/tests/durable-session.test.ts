@@ -7,6 +7,7 @@ import {
 } from '@tanstack/ai-persistence'
 import { createHarnessHost, defineHarness, definePlugin, logIdOf } from '../src'
 import { loadLogState, sessionOf } from '../src/log'
+import { isRecord } from '../src/utils'
 import {
   gate,
   hideSecret,
@@ -389,6 +390,67 @@ describe('durable session log', () => {
     await Promise.resolve(turn).catch(() => {})
     await host.close()
   })
+
+  it.each([5, 0])(
+    'appends the text that streamed during a slow append in one batch, with a buffer of %i ms',
+    async (bufferStreamWriteMs) => {
+      const inner = memoryLogStore()
+      const texts: Array<string> = []
+      const stored = gate()
+      const log = wrapLogStore(inner, {
+        append: async (batch) => {
+          const content = batch.records
+            .flatMap(({ event }) =>
+              isRecord(event) && typeof event.delta === 'string'
+                ? [event.delta]
+                : [],
+            )
+            .join('')
+          if (content !== '') {
+            texts.push(content)
+            await stored.opened
+          }
+          await inner.append(batch)
+        },
+      })
+      const { adapter } = mockAdapter([
+        async function* (): AsyncGenerator<StreamChunk> {
+          const timestamp = Date.now()
+          yield {
+            type: EventType.TEXT_MESSAGE_START,
+            messageId: 'm1',
+            role: 'assistant',
+            timestamp,
+          }
+          for (const delta of ['a', 'b', 'c', 'd', 'e']) {
+            yield {
+              type: EventType.TEXT_MESSAGE_CONTENT,
+              messageId: 'm1',
+              delta,
+              timestamp,
+            }
+            await new Promise((resolve) => setTimeout(resolve, 20))
+          }
+          stored.open()
+          yield { type: EventType.TEXT_MESSAGE_END, messageId: 'm1', timestamp }
+          yield* text('').slice(-1)
+        },
+      ])
+      const host = createHarnessHost({
+        persistence: durablePersistence(log),
+        log: { bufferStreamWriteMs },
+      })
+      const session = await host.open(
+        defineHarness({ name: 'test/slow-store', adapter }),
+        { threadId: THREAD },
+      )
+
+      await session.send('go')
+
+      expect(texts).toEqual(['a', 'bcde'])
+      await host.close()
+    },
+  )
 
   it('keeps the model context that an earlier middleware set, with a steer and a signal', async () => {
     const persistence = durablePersistence()
