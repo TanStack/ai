@@ -593,6 +593,11 @@ export class StreamProcessor {
    */
   setMessages(messages: Array<UIMessage>): void {
     this.pendingStructuredDeltas.clear()
+    // A message the app removed takes no more events that name no message:
+    // with no stream state, it is never the active message.
+    const kept = new Set(messages.map((message) => message.id))
+    for (const [id] of this.messageStates)
+      if (!kept.has(id)) this.messageStates.delete(id)
     this.messages = [...messages]
     this.rebuildMessageIndexes()
     this.settle()
@@ -1463,8 +1468,6 @@ export class StreamProcessor {
     const ids = Array.from(this.activeMessageIds).reverse()
     for (const id of ids) {
       if (this.sealedMessageIds.has(id)) continue
-      // A message the app removed (setMessages) takes no more events.
-      if (findMessageIndex(this.messages, id) === -1) continue
       const state = this.messageStates.get(id)
       if (state && state.role === 'assistant' && belongsToCurrentCall(id)) {
         return id
@@ -1477,7 +1480,6 @@ export class StreamProcessor {
     // so the next model call opens its own message.
     for (const [id, state] of [...this.messageStates].reverse()) {
       if (this.sealedMessageIds.has(id)) continue
-      if (findMessageIndex(this.messages, id) === -1) continue
       if (state.role === 'assistant' && belongsToCurrentCall(id)) {
         return id
       }
@@ -1923,7 +1925,7 @@ export class StreamProcessor {
     )
     const messageId =
       caller?.id ??
-      this.ensureAssistantMessage(undefined, true, chunk.parentMessageId, false)
+      this.ensureAssistantMessage(undefined, true, chunk.parentMessageId)
         .messageId
     // A card that opens the call's message (a harness child that comes
     // before the call's own output) belongs to that call: the call's
@@ -2032,18 +2034,13 @@ export class StreamProcessor {
     subagentRunId: string,
     patch: (subagent: SubagentPart['subagent']) => void,
   ): void {
-    const holds = (message: UIMessage | undefined) =>
-      message?.parts.some(
+    const holds = (message: UIMessage) =>
+      message.parts.some(
         (part) =>
           part.type === 'subagent' && part.subagent.id === subagentRunId,
-      ) === true
-    const indexed = this.subagentIndex.get(subagentRunId)
-    let msgIndex = indexed
-      ? findMessageIndex(this.messages, indexed.messageId)
-      : -1
-    // A card can move to another message (a takeover): find it there.
-    if (!holds(this.messages[msgIndex]))
-      msgIndex = this.messages.findLastIndex(holds)
+      )
+    // A card can move to another message (a takeover): find it where it is.
+    const msgIndex = this.messages.findLastIndex(holds)
     const message = this.messages[msgIndex]
     if (!message) return
     const index = message.parts.findIndex(
@@ -2056,8 +2053,16 @@ export class StreamProcessor {
       subagent: { ...part.subagent },
     }
     patch(next.subagent)
-    // A card is plain data: a patch that leaves it equal is no change.
-    if (sameCard(next.subagent, part.subagent)) return
+    // A patch that leaves the card equal is no change. updateChild sets a new
+    // transcript only when the child's changed, so the transcript compares by
+    // reference and the rest of the card (small) as data.
+    const { messages: nextTranscript, ...nextCard } = next.subagent
+    const { messages: transcript, ...card } = part.subagent
+    if (
+      nextTranscript === transcript &&
+      JSON.stringify(nextCard) === JSON.stringify(card)
+    )
+      return
     const parts = [...message.parts]
     parts[index] = next
     const nextMessages = this.messages.slice()
@@ -2643,10 +2648,10 @@ export class StreamProcessor {
     for (let i = 0; i < out.length; i++) {
       const m = out[i]
       if (!m) continue
-      if (!outById.has(m.id)) outById.set(m.id, i)
+      outById.set(m.id, i)
       if (m.role === 'assistant') lastAssistantIndex = i
       for (const p of m.parts) {
-        if (p.type === 'tool-call' && !toolCallToMsgIndex.has(p.id)) {
+        if (p.type === 'tool-call') {
           toolCallToMsgIndex.set(p.id, i)
         }
       }
@@ -4472,7 +4477,6 @@ export class StreamProcessor {
    */
   private restoreBlankCardHosts(): void {
     for (const message of [...this.messages]) {
-      if (!this.wroteThisTurn(message)) continue
       const hostId = routedHostId(message)
       const isBlankAnswer =
         hostId !== undefined &&
@@ -4670,25 +4674,4 @@ export function createReplayStream(
       }
     },
   }
-}
-
-/**
- * Whether two cards hold equal data. Shared references end the walk early, so
- * a long child transcript costs a walk down its changed messages only, not a
- * serialisation of the whole card per chunk.
- */
-function sameCard(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
-  if (Array.isArray(a) !== Array.isArray(b)) return false
-  const keys = Object.keys(a)
-  if (keys.length !== Object.keys(b).length) return false
-  return keys.every(
-    (key) =>
-      Object.hasOwn(b, key) &&
-      sameCard(
-        (a as Record<string, unknown>)[key],
-        (b as Record<string, unknown>)[key],
-      ),
-  )
 }

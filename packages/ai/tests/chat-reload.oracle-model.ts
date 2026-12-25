@@ -257,7 +257,7 @@ export interface History {
    * subagentRunId (with or without thinking), SUBAGENT_FINISHED. A child
    * that makes a client call ends on a call of the client tool, which the
    * client answers with `addToolResult` after the run. */
-  harnessChild: 'none' | 'text' | 'thinking' | 'client call'
+  harnessChild: 'none' | 'text' | 'thinking' | 'client call' | 'repeated finish'
   /** The adapter passes the harness child through before its call's own
    * output (else after it), so the call's first output names the message
    * that holds the card. */
@@ -410,7 +410,11 @@ function approvals(asides: ReadonlyArray<Aside>) {
 
 /**
  * One step of a foreign AG-UI stream (a server that is not `chat()`): a new
- * assistant message `a<n>` that may own tool call `c<n>`, or a ui-resource
+ * assistant message `a<n>` that may own tool call `c<n>` and may think first
+ * (its reasoning content carries `tanstack.thought: 'a<n>'`; its TEXT_MESSAGE_END
+ * carries `tanstack.ended: 'a<n>'`). Nothing seals a message inside one call,
+ * so the reasoning joins the open message: the one before, or its own when it
+ * is the first. A step can also be a ui-resource
  * event that names its own tool call id. `c0` and `c1` are mapped once
  * message 0 or 1 owns them; `f1` and `f2` are never mapped. A node step is
  * an AG-UI step of the server's own (one graph node, as LangGraph sends
@@ -421,7 +425,7 @@ function approvals(asides: ReadonlyArray<Aside>) {
  * its end.
  */
 type ForeignStep =
-  | { kind: 'message'; call: boolean; late: boolean }
+  | { kind: 'message'; call: boolean; late: boolean; thinks: boolean }
   | { kind: 'ui'; toolCallId: string; uri: string; broken: Broken | null }
   | { kind: 'node'; inside: boolean }
   | { kind: 'stray'; removed: boolean }
@@ -694,6 +698,7 @@ const foreignStep: fc.Arbitrary<ForeignStep> = fc.oneof(
     kind: fc.constant('message' as const),
     call: fc.boolean(),
     late: fc.boolean(),
+    thinks: fc.boolean(),
   }),
   fc.record({
     kind: fc.constant('ui' as const),
@@ -725,6 +730,7 @@ const historyFields = {
         'text' as const,
         'thinking' as const,
         'client call' as const,
+        'repeated finish' as const,
       ),
       weight: 1,
     },
@@ -1272,6 +1278,7 @@ const STATES = [
   'the chat reopens through setMessages, then the model answers blank',
   'the chat reopens as an older page, then the model answers blank',
   'a foreign stream ends a message that it never started',
+  'a harness adapter sends its child run finish twice',
 ] as const
 
 /** The client fails its call beside the gate, with or without an output. */
@@ -1414,6 +1421,8 @@ function reachedStates(planned: History): Array<string> {
   if (hasHarnessChild(planned)) states.push(STATES[40])
   if (hasHarnessChild(planned) && plan.harnessChild === 'client call')
     states.push(STATES[64])
+  if (hasHarnessChild(planned) && plan.harnessChild === 'repeated finish')
+    states.push(STATES[86])
   if (plan.crowdedIds) states.push(STATES[41])
   if (namesNoMessage(planned)) states.push(STATES[42])
   // Odd stored shapes: a run that finishes stores a transcript to change.
@@ -2116,6 +2125,16 @@ const constructedHistories = [
     }),
   },
   {
+    name: 'a harness adapter sends its child run finish twice',
+    enters: [STATES[40], STATES[86]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [],
+      ending: plainAnswer,
+      harnessChild: 'repeated finish',
+    }),
+  },
+  {
     // The answer's message holds the card and blank text.
     name: 'a harness child, then a blank answer',
     enters: [STATES[13], STATES[40]],
@@ -2575,11 +2594,11 @@ const constructedHistories = [
       ...g,
       foreign: [
         foreignUi('f1', 'ui://a'),
-        { kind: 'message', call: true, late: true },
+        { kind: 'message', call: true, late: true, thinks: true },
         { kind: 'stray', removed: false },
         { kind: 'stray', removed: true },
         foreignUi('f1', 'ui://a'),
-        { kind: 'message', call: false, late: false },
+        { kind: 'message', call: false, late: false, thinks: false },
         foreignUi('c0', 'ui://b'),
         foreignUi('f2', 'ui://b'),
       ],
@@ -3103,16 +3122,29 @@ function foreignModel(steps: Array<ForeignStep>): Expected['foreign'] {
   // call made. A step that chat() did not make (a graph node) neither ends a
   // message nor drops the call's metadata: each message keeps its whole
   // text, 'hi' once more for each node step inside it.
+  // Each message keeps the metadata of its own events: the `ended` of its
+  // TEXT_MESSAGE_END, and the `thought` of the reasoning that joined it.
   const texts: Array<string> = []
+  const thought: Array<string | undefined> = []
   for (const step of steps) {
-    if (step.kind === 'message') texts.push('hi')
-    else if (step.kind === 'node' && step.inside && texts.length > 0)
+    if (step.kind === 'message') {
+      const n = texts.length
+      texts.push('hi')
+      // The reasoning joins the open message; a later reasoning wins.
+      if (step.thinks) thought[Math.max(n - 1, 0)] = `a${n}`
+    } else if (step.kind === 'node' && step.inside && texts.length > 0)
       texts[texts.length - 1] += 'hi'
   }
   const calls = Object.fromEntries(
     texts.map((text, n) => [
       `a${n}`,
-      { model: 'foreign', responseId: FOREIGN_RESPONSE, text },
+      {
+        model: 'foreign',
+        responseId: FOREIGN_RESPONSE,
+        text,
+        ended: `a${n}`,
+        thought: thought[n],
+      },
     ]),
   )
   return { parts, dropped, calls }
@@ -3237,6 +3269,7 @@ function childRun(kind: History['harnessChild'], threadId: string | undefined) {
     { ...at, type: EventType.TOOL_CALL_END, toolCallId: CHILD_CALL },
   ]
   const finishReason = asks ? 'tool_calls' : 'stop'
+  const finished: StreamChunk = { ...at, type: EventType.SUBAGENT_FINISHED }
   const events: Array<StreamChunk> = [
     {
       ...at,
@@ -3271,7 +3304,9 @@ function childRun(kind: History['harnessChild'], threadId: string | undefined) {
       metadata: { tanstack: { finishReason } },
     },
     { ...at, ...run, type: EventType.RUN_FINISHED, finishReason },
-    { ...at, type: EventType.SUBAGENT_FINISHED },
+    finished,
+    // A resend (after a reconnect) of the finish changes nothing.
+    ...(kind === 'repeated finish' ? [finished] : []),
   ]
   return events
 }
@@ -4651,10 +4686,35 @@ function runForeign(
       messageId,
       delta: 'hi',
     }
+    const reasoningId = `r${n}`
+    const thinking: Array<StreamChunk> = [
+      { ...at, type: EventType.REASONING_START, messageId: reasoningId },
+      {
+        ...at,
+        type: EventType.REASONING_MESSAGE_START,
+        messageId: reasoningId,
+        role: 'reasoning',
+      },
+      {
+        ...at,
+        type: EventType.REASONING_MESSAGE_CONTENT,
+        messageId: reasoningId,
+        delta: 'think',
+        metadata: { tanstack: { thought: messageId } },
+      },
+      { ...at, type: EventType.REASONING_MESSAGE_END, messageId: reasoningId },
+      { ...at, type: EventType.REASONING_END, messageId: reasoningId },
+    ]
     // A late start: the text arrives before TEXT_MESSAGE_START names it.
     return [
+      ...(step.thinks ? thinking : []),
       ...(step.late ? [content, start] : [start, content]),
-      { ...at, type: EventType.TEXT_MESSAGE_END, messageId },
+      {
+        ...at,
+        type: EventType.TEXT_MESSAGE_END,
+        messageId,
+        metadata: { tanstack: { ended: messageId } },
+      },
       ...(step.call ? toolCall(`c${n}`, messageId) : []),
     ]
   }

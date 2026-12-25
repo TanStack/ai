@@ -74,6 +74,8 @@ import { EventType } from '../src/types'
 import type { AnyTextAdapter } from '../src/activities/chat/adapter'
 import type { StreamChunk } from '../src/types'
 import { asStoredReplay } from '../src/utilities/stored-replay'
+import { uiMessagesToWire } from '../src/utilities/ag-ui-wire'
+import { StreamProcessor } from '../src/activities/chat/stream/processor'
 import {
   CROWDED_CHAT_LIMIT,
   CHILD_ANSWER,
@@ -207,9 +209,9 @@ oracleProperty<History, Expected>({
   id: 'chat-reload/foreign-ui-resource',
   law: {
     statement:
-      'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning. Each assistant message of the stream carries the model and response id that its call RUN_FINISHED names, and a step that chat() did not make (one per graph node, as AG-UI allows) neither ends a message nor drops that metadata: each TEXT_MESSAGE_START is one message with its whole text. A TEXT_MESSAGE_END of a message the chat does not hold changes nothing and never throws: it warns once when the stream never started that message, and is silent when the app removed it.',
+      'For every ui-resource event of an AG-UI stream, the resource attaches once per key (tool call id, tool name, uri) to the message that owns its tool call, or, when no message owns it, to the active assistant message; with no message to attach to, the event is dropped with a console warning. Each assistant message of the stream carries the model and response id that its call RUN_FINISHED names, and the metadata of its own events (its TEXT_MESSAGE_END, and the reasoning that joins it: inside one call, reasoning joins the open message), and a step that chat() did not make (one per graph node, as AG-UI allows) neither ends a message nor drops that metadata: each TEXT_MESSAGE_START is one message with its whole text. A TEXT_MESSAGE_END of a message the chat does not hold changes nothing and never throws: it warns once when the stream never started that message, and is silent when the app removed it.',
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part. 2026-12-16: the foreign-stream law checks the per-call message metadata (model, responseId) merged from RUN_FINISHED. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-25: StreamProcessor seals a message only at the STEP_FINISHED of a chat() model call; AG-UI says a step can be any node of a framework, so another step changes no message. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-26: an end of a message the chat does not hold is ignored, with a warning only when the stream never started it, because an app that clears the chat during a run is not an error.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-15: keep the fallback; a ui-resource event of a foreign AG-UI stream whose tool call is unmapped attaches to the active assistant message, once per key; the fallback paths, including the warning for a dropped event, are covered. docs/mcp/apps.md: the widget goes on the assistant message as a ui-resource part. 2026-12-16: the foreign-stream law checks the per-call message metadata (model, responseId) merged from RUN_FINISHED. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-25: StreamProcessor seals a message only at the STEP_FINISHED of a chat() model call; AG-UI says a step can be any node of a framework, so another step changes no message. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-26: an end of a message the chat does not hold is ignored, with a warning only when the stream never started it, because an app that clears the chat during a run is not an error. 2026-12-26: the metadata of the own events of a message (its TEXT_MESSAGE_END, and the reasoning content that joins it) merges onto that message.',
     limits: [
       'Foreign streams have one run (one call) with plain text messages and tool-call starts; every event has tool name "w". The warning is counted, not read. The only event of a message the chat does not hold is a TEXT_MESSAGE_END with metadata; the app removes a message only between its start and its end.',
       CROWDED_CHAT_LIMIT,
@@ -260,6 +262,8 @@ oracleProperty<History, Expected>({
               {
                 model: m.metadata?.tanstack?.model,
                 responseId: m.metadata?.tanstack?.responseId,
+                ended: m.metadata?.tanstack?.ended,
+                thought: m.metadata?.tanstack?.thought,
                 text: m.parts
                   .map((p) => (p.type === 'text' ? p.content : ''))
                   .join(''),
@@ -267,7 +271,7 @@ oracleProperty<History, Expected>({
             ]),
         ),
         expected.foreign.calls,
-        'a message lacks the model or response id of the call that made it, or a step that chat() did not make split or ended it',
+        'a message lacks the model or response id of the call that made it, or the metadata of its own events, or a step that chat() did not make split or ended it',
       ) ??
       pass
     )
@@ -1860,6 +1864,177 @@ oracleProperty<NamedRun, NamedExpected>({
                   ...(o.value as { usages: Array<unknown> }),
                   inputs: [undefined],
                 },
+              }
+            : o,
+        ),
+    },
+  ],
+})
+
+const SNAPSHOT_MID = 'a snapshot during a structured answer holds its text once'
+
+/** A structured answer that a MESSAGES_SNAPSHOT of the chat interrupts. */
+interface MidSnapshot {
+  /** The bytes of filler in the answer's JSON. */
+  filler: number
+  /** The answer comes in deltas of this many bytes. */
+  deltaBytes: number
+  /** The snapshot comes after this many deltas (modulo their count). */
+  after: number
+}
+
+const midSnapshot: fc.Arbitrary<MidSnapshot> = fc.record({
+  filler: fc.integer({ min: 0, max: 600 }),
+  deltaBytes: fc.integer({ min: 1, max: 24 }),
+  after: fc.nat(),
+})
+
+/** The answer's JSON, its deltas, and the text sent before the snapshot. */
+function midSnapshotScript(plan: MidSnapshot) {
+  const answer = JSON.stringify({ words: 'x'.repeat(plan.filler) })
+  const deltas = Array.from(
+    { length: Math.ceil(answer.length / plan.deltaBytes) },
+    (_, i) => answer.slice(i * plan.deltaBytes, (i + 1) * plan.deltaBytes),
+  )
+  const before = (plan.after % deltas.length) + 1
+  return { answer, deltas, before, sent: deltas.slice(0, before).join('') }
+}
+
+// A long answer sends more than this many bytes before the snapshot.
+const LONG_ANSWER_BYTES = 256
+
+const MID_STATES = [
+  'the snapshot comes early in the answer',
+  'the snapshot comes after the first 256 bytes of a long answer',
+] as const
+
+const midStates = (plan: MidSnapshot) => [
+  midSnapshotScript(plan).sent.length > LONG_ANSWER_BYTES
+    ? MID_STATES[1]
+    : MID_STATES[0],
+]
+
+async function midSnapshotDriver(
+  plan: MidSnapshot,
+  observe: (checkpoint: string, value: unknown) => void,
+) {
+  const { deltas, before, sent } = midSnapshotScript(plan)
+  const processor = new StreamProcessor()
+  processor.addUserMessage('Go', 'user-1')
+  const chat = uiMessagesToWire(processor.getMessages())
+  const at = { timestamp: 0 }
+  const run = { runId: 'run-1', threadId: 'desk' }
+  const structured = () =>
+    processor
+      .getMessages()
+      .find((message) => message.id === 'answer')
+      ?.parts.find((part) => part.type === 'structured-output')
+  const events: Array<StreamChunk> = [
+    { ...at, ...run, type: EventType.RUN_STARTED },
+    {
+      ...at,
+      type: EventType.CUSTOM,
+      name: 'structured-output.start',
+      value: { messageId: 'answer' },
+    },
+    {
+      ...at,
+      type: EventType.TEXT_MESSAGE_START,
+      messageId: 'answer',
+      role: 'assistant',
+    },
+  ]
+  for (const event of events) processor.processChunk(event)
+  for (const [i, delta] of deltas.entries()) {
+    processor.processChunk({
+      ...at,
+      type: EventType.TEXT_MESSAGE_CONTENT,
+      messageId: 'answer',
+      delta,
+    })
+    // The server's chat at this point: its answer holds the text so far.
+    if (i + 1 === before)
+      processor.processChunk({
+        ...at,
+        type: EventType.MESSAGES_SNAPSHOT,
+        messages: [
+          ...chat,
+          {
+            id: 'answer',
+            role: 'assistant',
+            content: '',
+            metadata: {
+              tanstack: {
+                structuredOutput: { status: 'streaming', raw: sent },
+              },
+            },
+          },
+        ],
+      })
+  }
+  processor.processChunk({
+    ...at,
+    type: EventType.TEXT_MESSAGE_END,
+    messageId: 'answer',
+  })
+  observe('streamed answer', structured()?.raw ?? null)
+}
+
+oracleProperty<MidSnapshot, string>({
+  id: 'chat-reload/structured-snapshot',
+  law: {
+    statement:
+      'When a MESSAGES_SNAPSHOT comes while StreamProcessor streams a structured answer, and the snapshot holds the text of that answer so far, the structured-output part then holds each byte of the answer once: the text of the snapshot, then each delta that comes after it.',
+    authority:
+      'docs/chat/stream-events.md: a MESSAGES_SNAPSHOT replaces the streamed messages. AG-UI: MESSAGES_SNAPSHOT is the complete list of messages at that point. Text that the processor holds back to batch its updates is part of the streamed messages, so the snapshot replaces it too.',
+    limits:
+      'One structured answer with no tools and no other message, one snapshot that holds the user message and the answer so far, and no onStructuredOutputChange listener. The answer is observed when its TEXT_MESSAGE_END comes, before structured-output.complete sets the final raw text.',
+  },
+  owns: [
+    'src/activities/chat/stream/processor.ts#StreamProcessor.handleMessagesSnapshotEvent',
+  ],
+  histories: {
+    arbitrary: midSnapshot,
+    states: [...MID_STATES],
+    runs: 30,
+    fixedSeeds: [20261226],
+    constructed: [
+      {
+        name: 'a snapshot after the first 256 bytes of a long answer',
+        enters: [MID_STATES[1]],
+        build: (): MidSnapshot => ({ filler: 380, deltaBytes: 10, after: 30 }),
+      },
+      {
+        name: 'a snapshot early in a short answer',
+        enters: [MID_STATES[0]],
+        build: (): MidSnapshot => ({ filler: 20, deltaBytes: 5, after: 1 }),
+      },
+    ],
+  },
+  model: (plan) => midSnapshotScript(plan).answer,
+  driver: midSnapshotDriver,
+  reached: midStates,
+  check: (_plan, observations, expected) =>
+    differs(
+      'streamed answer',
+      SNAPSHOT_MID,
+      seen(observations, 'streamed answer')?.value,
+      expected,
+      'the structured-output part does not hold each byte of the answer once',
+    ) ?? pass,
+  calibrations: [
+    {
+      name: 'the buffered text comes again after the snapshot',
+      law: SNAPSHOT_MID,
+      history: {
+        constructed: 'a snapshot after the first 256 bytes of a long answer',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'streamed answer'
+            ? {
+                ...o,
+                value: `${String(o.value).slice(0, 60)}${String(o.value)}`,
               }
             : o,
         ),
