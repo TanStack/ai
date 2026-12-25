@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   aguiSnapshotMessageToUIMessage,
   convertMessagesToModelMessages,
+  freeMessageId,
   uiMessageToModelMessages,
 } from '../src/activities/chat/messages'
 import type { ModelMessage, UIMessage } from '../src/types'
+import { uiMessagesToWire } from '../src/utilities/ag-ui-wire'
 
 describe('convertMessagesToModelMessages — AG-UI dedup pre-pass', () => {
   it('drops fan-out tool message when an anchor UIMessage already represents the tool result', () => {
@@ -386,5 +388,221 @@ describe('convertMessagesToModelMessages — MCP Apps ui-resource exclusion', ()
     })
     expect(content).toContain('Here is the weather')
     expect(result.some((msg) => msg.role === 'tool')).toBe(true)
+  })
+})
+
+describe('freeMessageId', () => {
+  it('numbers a taken id', () => {
+    expect(freeMessageId('m1', [{ id: 'm1' }, { id: 'm1-2' }])).toBe('m1-3')
+  })
+
+  it('finds a free id past 1000 taken names', () => {
+    const messages = [
+      { id: 'm1' },
+      ...Array.from({ length: 1500 }, (_, i) => ({ id: `m1-${i + 2}` })),
+    ]
+
+    expect(freeMessageId('m1', messages)).toBe('m1-1502')
+  })
+})
+
+describe('convertMessagesToModelMessages: subagent cards', () => {
+  const card = (metadata?: Record<string, unknown>): UIMessage => ({
+    id: 'a1',
+    role: 'assistant',
+    parts: [
+      {
+        type: 'subagent',
+        subagent: {
+          id: 'sa-1',
+          name: 'helper',
+          status: 'finished',
+          ...(metadata && { metadata }),
+          messages: [
+            {
+              id: 'c1',
+              role: 'assistant',
+              parts: [{ type: 'text', content: 'Child says hi.' }],
+            },
+          ],
+        },
+      },
+    ],
+  })
+
+  it("folds a native child's text into the parent's message", () => {
+    expect(JSON.stringify(convertMessagesToModelMessages([card()]))).toContain(
+      'Child says hi.',
+    )
+  })
+
+  it('marks the text it folds from a card on the row', () => {
+    const [row] = convertMessagesToModelMessages([card()])
+
+    expect(row?.metadata?.tanstack?.subagentText).toEqual([
+      'helper:\nChild says hi.',
+    ])
+  })
+
+  it("keeps an adapter child's text out of the parent's message", () => {
+    expect(
+      JSON.stringify(
+        convertMessagesToModelMessages([
+          card({ tanstack: { adapterChild: true } }),
+        ]),
+      ),
+    ).not.toContain('Child says hi.')
+  })
+
+  it('gives a user message with no parts content null on the AG-UI wire too', () => {
+    const chat: Array<UIMessage> = [{ id: 'u1', role: 'user', parts: [] }]
+    const wire = uiMessagesToWire(chat) as Array<UIMessage | ModelMessage>
+
+    // As from the UI message itself.
+    expect(convertMessagesToModelMessages(chat)[0]?.content).toBeNull()
+    expect(convertMessagesToModelMessages(wire)[0]?.content).toBeNull()
+  })
+
+  it("gives the parent's history the card block, a blank line, then main's text, as UI messages and on the wire", () => {
+    // A handoff: the card sits on main's answer, before main's text.
+    const chat: Array<UIMessage> = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', content: 'Go' }] },
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'subagent',
+            subagent: {
+              id: 'sa-1',
+              name: 'helper',
+              status: 'finished',
+              messages: [
+                {
+                  id: 'c1',
+                  role: 'assistant',
+                  parts: [{ type: 'text', content: 'Notes.' }],
+                },
+              ],
+            },
+          },
+          { type: 'text', content: 'Main' },
+        ],
+      },
+    ]
+    const wire = uiMessagesToWire(chat) as Array<UIMessage | ModelMessage>
+    const text = (messages: Array<ModelMessage>) =>
+      messages.find((m) => m.role === 'assistant')?.content
+
+    expect(text(convertMessagesToModelMessages(chat))).toBe(
+      'helper:\nNotes.\n\nMain',
+    )
+    expect(text(convertMessagesToModelMessages(wire))).toBe(
+      'helper:\nNotes.\n\nMain',
+    )
+  })
+
+  it("keeps the text of a grandchild that a child's tool call started out of the history", () => {
+    // The child's agent tool call started the grandchild: its result is the
+    // grandchild's report, as for a child that a tool call starts.
+    const chat: Array<UIMessage> = [
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'subagent',
+            subagent: {
+              id: 'sa-1',
+              name: 'helper',
+              status: 'finished',
+              messages: [
+                {
+                  id: 'c1',
+                  role: 'assistant',
+                  parts: [
+                    {
+                      type: 'subagent',
+                      subagent: {
+                        id: 'sa-2',
+                        name: 'grand',
+                        status: 'finished',
+                        parentToolCallId: 'call-1',
+                        messages: [
+                          {
+                            id: 'g1',
+                            role: 'assistant',
+                            parts: [{ type: 'text', content: 'Grand note.' }],
+                          },
+                        ],
+                      },
+                    },
+                    { type: 'text', content: 'Child says hi.' },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ]
+    const wire = uiMessagesToWire(chat) as Array<UIMessage | ModelMessage>
+
+    expect(convertMessagesToModelMessages(chat)[0]?.content).toBe(
+      'helper:\nChild says hi.',
+    )
+    expect(convertMessagesToModelMessages(wire)[0]?.content).toBe(
+      'helper:\nChild says hi.',
+    )
+  })
+
+  it("keeps a nested adapter child's text out on the AG-UI wire too", () => {
+    // A native child whose own adapter passed a child run through.
+    const chat: Array<UIMessage> = [
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'subagent',
+            subagent: {
+              id: 'sa-1',
+              name: 'helper',
+              status: 'finished',
+              messages: [
+                {
+                  id: 'c1',
+                  role: 'assistant',
+                  parts: [
+                    {
+                      type: 'subagent',
+                      subagent: {
+                        id: 'sa-2',
+                        name: 'harness',
+                        status: 'finished',
+                        metadata: { tanstack: { adapterChild: true } },
+                        messages: [
+                          {
+                            id: 'h1',
+                            role: 'assistant',
+                            parts: [{ type: 'text', content: 'Harness note.' }],
+                          },
+                        ],
+                      },
+                    },
+                    { type: 'text', content: 'Child says hi.' },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ]
+    const wire = uiMessagesToWire(chat) as Array<UIMessage | ModelMessage>
+
+    expect(convertMessagesToModelMessages(wire)[0]?.content).toBe(
+      'helper:\nChild says hi.',
+    )
   })
 })

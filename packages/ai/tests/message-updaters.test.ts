@@ -388,6 +388,26 @@ describe('message-updaters', () => {
       })
     })
 
+    it('keeps no metadata when the bag holds only an empty tanstack bag', () => {
+      const result = updateToolResultPart(
+        [createMessage('msg-1')],
+        'msg-1',
+        'call-1',
+        '{"temperature":20}',
+        'complete',
+        undefined,
+        undefined,
+        { tanstack: {} },
+      )
+
+      expect(result[0]?.parts[0]).toEqual({
+        type: 'tool-result',
+        toolCallId: 'call-1',
+        content: '{"temperature":20}',
+        state: 'complete',
+      })
+    })
+
     it('should include metadata on a new tool result', () => {
       const messages = [createMessage('msg-1')]
       const metadata = { displayType: 'account-assets', accountId: 'A001' }
