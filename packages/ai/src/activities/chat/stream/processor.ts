@@ -1176,7 +1176,7 @@ export class StreamProcessor {
   }
 
   /** Latest unsealed assistant message written by `runId`. */
-  private openMessageOfRun(runId: string): string | null {
+  openMessageOfRun(runId: string): string | null {
     const ids = this.callMessageIds.get(runId)
     if (!ids) return null
     for (const id of [...ids].reverse()) {

@@ -468,6 +468,23 @@ function rebuildsAssistantMessage(chunk: StreamChunk): boolean {
   return REJOIN_REBUILD_TRIGGERS.has(chunk.type)
 }
 
+function markPartialReplyAborted(message: UIMessage): UIMessage {
+  const metadata = tanstackMetadata(message)
+  if (
+    metadata?.stopReason ||
+    metadata?.finishReason ||
+    metadata?.modelCallCompleted
+  ) {
+    return message
+  }
+  return {
+    ...message,
+    metadata: mergeMetadata(message.metadata, {
+      tanstack: { stopReason: 'aborted' },
+    }),
+  }
+}
+
 function messageRunIdOf(message: UIMessage): string | undefined {
   const tanstack = message.metadata?.tanstack
   if (!tanstack || typeof tanstack !== 'object') return undefined
@@ -1736,6 +1753,28 @@ export class ChatClient<
       this.applyHydrationPage(result.page)
       if (result.messages.length > 0) {
         const windowMessages = normalizeMessagesDates(result.messages)
+        // A stop before attach() can race a server snapshot of the partial reply.
+        const cancelledRunId = this.cancelledRunId
+        if (cancelledRunId) {
+          const stopped = this.processor
+            .getMessages()
+            .findLast(
+              (message) =>
+                message.role === 'assistant' &&
+                messageRunIdOf(message) === cancelledRunId &&
+                tanstackMetadata(message)?.stopReason === 'aborted',
+            )
+          if (stopped) {
+            const index = windowMessages.findIndex(
+              (message) =>
+                message.id === stopped.id &&
+                message.role === 'assistant' &&
+                (messageRunIdOf(message) ?? cancelledRunId) === cancelledRunId,
+            )
+            const reply = windowMessages[index]
+            if (reply) windowMessages[index] = markPartialReplyAborted(reply)
+          }
+        }
         this.processor.setMessages(windowMessages)
         this.rememberServerMessageIds(windowMessages)
       }
@@ -3797,14 +3836,16 @@ export class ChatClient<
     // This aborts the local request. A durable server run keeps going.
     this.continuationGeneration++
     const hadLocalStream = this.abortController !== null
-    const stoppedAssistantId = hadLocalStream
-      ? this.processor.getCurrentAssistantMessageId()
-      : null
-
     // `isLoading` without a stream is a seeded run that `attach()` has not
     // joined yet. It is still the run the user stops.
     const stoppedRunId =
       hadLocalStream || this.isLoading ? this.currentRunId : null
+    // Streamed messages can lack run metadata. Capture only this run's
+    // open assistant before cancellation clears the stream state.
+    const stoppedAssistantId =
+      hadLocalStream && stoppedRunId
+        ? this.processor.openMessageOfRun(stoppedRunId)
+        : null
     if (stoppedRunId) {
       this.cancelledRunId = stoppedRunId
       // Opt-in server cancel (`cancelUrl`). Best effort: the local stop is done.
@@ -3828,40 +3869,32 @@ export class ChatClient<
     this.interruptManager.reset()
 
     const messages = this.processor.getMessages()
-    const lastIndex = messages.findLastIndex(
+    let lastIndex = messages.findLastIndex(
       (message) =>
         message.role === 'assistant' &&
-        (stoppedAssistantId !== null
-          ? message.id === stoppedAssistantId
-          : stoppedRunId !== null && messageRunIdOf(message) === stoppedRunId),
+        stoppedRunId !== null &&
+        messageRunIdOf(message) === stoppedRunId,
     )
+    if (lastIndex === -1 && stoppedAssistantId !== null) {
+      lastIndex = messages.findLastIndex(
+        (message) =>
+          message.role === 'assistant' &&
+          message.id === stoppedAssistantId &&
+          messageRunIdOf(message) === undefined,
+      )
+    }
 
     const last = messages[lastIndex]
-    const metadata = last && tanstackMetadata(last)
     if (hadLocalStream) {
       this.resetSessionGenerating()
     }
     // Record the stop even when a seeded run has no local stream.
     // Preserve completed model calls and unrelated run history.
-
-    const lastRunId = last && messageRunIdOf(last)
-    if (
-      last?.role === 'assistant' &&
-      stoppedRunId &&
-      (lastRunId === stoppedRunId ||
-        (hadLocalStream && lastRunId === undefined)) &&
-      !metadata?.stopReason &&
-      !metadata?.finishReason &&
-      !metadata?.modelCallCompleted
-    ) {
+    const stopped = last && markPartialReplyAborted(last)
+    if (stopped && stopped !== last) {
       this.processor.setMessages([
         ...messages.slice(0, lastIndex),
-        {
-          ...last,
-          metadata: mergeMetadata(last.metadata, {
-            tanstack: { stopReason: 'aborted' },
-          }),
-        },
+        stopped,
         ...messages.slice(lastIndex + 1),
       ])
     }

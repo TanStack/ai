@@ -101,26 +101,51 @@ describe('ChatClient seeded in-flight run (persistence: true)', () => {
     expect(client.getSnapshot()).toMatchObject({ runId: null })
   })
 
-  it('marks the partial reply as aborted when stopped before attach()', () => {
-    const assistant = {
-      ...createUIMessage('a1', 'Partial answer', 'assistant'),
-      metadata: { tanstack: { run: { id: 'r1' } } },
-    }
-    const { client } = seededClient({
-      initialMessages: [user, assistant],
-      hydrate: () => new Promise(() => {}),
-    })
+  it.each([
+    [{}, { stopReason: 'aborted' }],
+    [{ finishReason: 'stop' }, { finishReason: 'stop' }],
+    [{ stopReason: 'error' }, { stopReason: 'error' }],
+    [{ modelCallCompleted: true }, { modelCallCompleted: true }],
+  ])(
+    'hydrates a stopped reply with server metadata %j',
+    async (server, expected) => {
+      const assistant = {
+        ...createUIMessage('a1', 'Partial answer', 'assistant'),
+        metadata: { tanstack: { run: { id: 'r1' } } },
+      }
+      const { client } = seededClient({
+        initialMessages: [user, assistant],
+        hydrate: async () => ({
+          messages: [
+            user,
+            {
+              ...createUIMessage('a1', 'Updated answer', 'assistant'),
+              metadata: { tanstack: { runId: 'r1', ...server } },
+            },
+          ],
+          activeRun: { runId: 'r1' },
+          interrupts: null,
+        }),
+      })
 
-    client.stop()
+      client.stop()
 
-    expect(client.getSnapshot().messages).toEqual([
-      user,
-      {
-        ...assistant,
-        metadata: { tanstack: { run: { id: 'r1' }, stopReason: 'aborted' } },
-      },
-    ])
-  })
+      expect(client.getSnapshot().messages).toEqual([
+        user,
+        {
+          ...assistant,
+          metadata: { tanstack: { run: { id: 'r1' }, stopReason: 'aborted' } },
+        },
+      ])
+      client.attach()
+      await vi.waitFor(() => expect(client.getIsHydrating()).toBe(false))
+      expect(client.getMessages()[1]).toEqual({
+        ...createUIMessage('a1', 'Updated answer', 'assistant'),
+        metadata: { tanstack: { runId: 'r1', ...expected } },
+      })
+      client.dispose()
+    },
+  )
 
   it.each([
     { run: { id: 'r1' }, finishReason: 'stop' },
