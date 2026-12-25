@@ -15,6 +15,12 @@ TanStack AI Code Mode web example using React and TanStack Start.
 pnpm install
 ```
 
+### PsychoScript (experimental)
+
+Run `CODE_MODE_DEFAULT_VM=psychoscript pnpm dev` to start with PsychoScript selected. In Database Demo or NPM/GitHub Chat, use **Isolate VM** to switch drivers. Enable Code Mode to see the picker.
+
+Use this option for local testing. PsychoScript shares the server heap and ignores `memoryLimit`. A regular expression can block the server past the timeout. Outside development, set `CODE_MODE_DEFAULT_VM=psychoscript` at build and server startup to enable it.
+
 ### `isolated-vm` (native module)
 
 `@tanstack/ai-isolate-node` depends on [`isolated-vm`](https://github.com/laverdet/isolated-vm), a native Node.js addon. It supports Node.js 24 and 26, with prebuilt binaries for macOS arm64, Linux x64, Linux arm64, and Windows x64. On these platforms there is no build step.
@@ -37,7 +43,7 @@ A successful build ends with `gyp info ok`. Rebuild after `pnpm install --force`
 ## Development
 
 ```bash
-# Node (default) — Node isolate / QuickJS WASM / Cloudflare drivers
+# Node (default) — Node isolate / PsychoScript / QuickJS WASM / Cloudflare drivers
 pnpm dev   # http://localhost:3001
 
 # Bun — native QuickJS via bun:ffi (@tanstack/ai-isolate-quickjs-bun)
@@ -56,10 +62,10 @@ When set (or when the process is Bun), this example:
 
 Optional overrides:
 
-| Env                                                           | Effect                                                       |
-| ------------------------------------------------------------- | ------------------------------------------------------------ |
-| `CODE_MODE_BUN=1`                                             | Bun defaults + Nitro bun preset (also set by `pnpm dev:bun`) |
-| `CODE_MODE_DEFAULT_VM=node\|quickjs\|quickjs-bun\|cloudflare` | Force default isolate regardless of Bun                      |
+| Env                                                                         | Effect                                                       |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `CODE_MODE_BUN=1`                                                           | Bun defaults + Nitro bun preset (also set by `pnpm dev:bun`) |
+| `CODE_MODE_DEFAULT_VM=node\|psychoscript\|quickjs\|quickjs-bun\|cloudflare` | Force default isolate regardless of Bun                      |
 
 ## Build
 

@@ -1,3 +1,5 @@
+import type { ControlSession } from './control-plan'
+
 /** A mouse button a driver can press. */
 export type MouseButton = 'left' | 'right' | 'middle' | 'back' | 'forward'
 
@@ -19,7 +21,31 @@ export type ComputerEnvironment = 'browser' | 'linux' | 'mac' | 'windows'
  * when it aborts, if the machine can. `keyUp` and `mouseUp` get no signal,
  * because they release what an aborted action held down.
  */
+/** A rectangle in driver coordinates. */
+export interface ScreenRegion {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface ComputerDriver {
+  /** Start the native observer ahead of a task. Release it with close(). */
+  warmup?: () => void
+  /**
+   * Screen areas that change on their own, such as the macOS menu bar clock.
+   * The screenshot guard accepts a change there, but then refuses any click,
+   * move or scroll into these areas until the next screenshot.
+   */
+  volatileRegions?: ReadonlyArray<ScreenRegion>
+  /** Expose select_menu only for paths approved by the host. */
+  allowMenu?: (path: ReadonlyArray<string>) => boolean
+  /** Open a fresh foreground session for a plan or an accessibility observation. */
+  openControls?: () => ControlSession
+  /** Separate browser target for run and runPlan. */
+  browser?: ComputerDriverFactory
+  /** Borrowed controls for prediction and runPlan. The driver owns their lifetime. */
+  controls?: ControlSession
   /** The screen size in pixels. Screenshots have this size. */
   display: { width: number; height: number }
   /** The kind of computer the driver controls. */
@@ -93,7 +119,13 @@ export interface ComputerDriverFactory {
   /** The kind of computer. Every created driver has this `environment`. */
   environment: ComputerEnvironment
   /** The optional methods that every created driver has. */
-  capabilities: { zoom: boolean; cursorPosition: boolean; navigate: boolean }
+  capabilities: {
+    zoom: boolean
+    cursorPosition: boolean
+    navigate: boolean
+    /** Set false to skip control planning. Omit to inspect the created driver. */
+    controls?: boolean
+  }
   /**
    * Make the machine for one thread. `signal` is the abort signal of the
    * tool call that needs the machine. Stop the setup when it aborts.

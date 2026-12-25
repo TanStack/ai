@@ -17,7 +17,13 @@ describe('tool outputSchema without JSON Schema representation', () => {
     }).server(({ id }) => ({ id: `rec_${id}` as const }))
 
     const fake = fakeText()
-    fake.setResponses([{ text: 'Hello.' }])
+    let seenOutputSchema: unknown = 'missing'
+    fake.setResponses([
+      ({ request }) => {
+        seenOutputSchema = request.tools?.[0]?.outputSchema
+        return { text: 'Hello.' }
+      },
+    ])
 
     const result = await chat({
       adapter: fake,
@@ -28,6 +34,38 @@ describe('tool outputSchema without JSON Schema representation', () => {
     })
 
     expect(result.text).toBe('Hello.')
+    expect(seenOutputSchema).toBeUndefined()
+  })
+
+  it('sends a JSON output schema for a server tool the adapter can read', async () => {
+    const lookupTool = toolDefinition({
+      name: 'lookup',
+      description: 'Looks up a record.',
+      inputSchema: z.object({ id: z.string() }),
+      outputSchema: z.object({ id: z.string() }),
+    }).server(() => ({ id: 'rec_1' }))
+
+    const fake = fakeText()
+    let seenOutputSchema: unknown
+    fake.setResponses([
+      ({ request }) => {
+        seenOutputSchema = request.tools?.[0]?.outputSchema
+        return { text: 'Hello.' }
+      },
+    ])
+
+    await chat({
+      adapter: fake,
+      threadId: 'test-thread',
+      messages: [{ role: 'user', content: 'Hi' }],
+      tools: [lookupTool],
+      stream: false,
+    })
+
+    expect(seenOutputSchema).toMatchObject({
+      type: 'object',
+      properties: { id: { type: 'string' } },
+    })
   })
 
   it('still validates tool execution output at runtime when outputSchema contains z.custom()', async () => {

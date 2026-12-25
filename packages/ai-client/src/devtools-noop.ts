@@ -5,7 +5,7 @@
 // heavy preview/fixture machinery in `./devtools`. This keeps `./devtools`
 // outside the main-entry import graph — consumers opt into functional
 // devtools via `@tanstack/ai-client/devtools` (see `package.json#exports`).
-import { ChatClientEventEmitter } from './events'
+import { ChatClientEventEmitter } from './events-base'
 import type {
   AIDevtoolsToolFixture,
   ChatDevtoolsBridge,
@@ -19,7 +19,7 @@ import type { StreamChunk } from '@tanstack/ai/client'
 import type {
   ChatClientEventContext,
   ChatClientRunEventContext,
-} from './events'
+} from './events-base'
 
 export type ChatDevtoolsBridgeFactory = (
   options: ChatDevtoolsBridgeOptions,
@@ -42,6 +42,22 @@ class NoOpChatClientEventEmitter extends ChatClientEventEmitter {
   protected emitEvent(): void {
     // intentionally empty
   }
+
+  override clientCreated(): void {}
+  override loadingChanged(): void {}
+  override errorChanged(): void {}
+  override textUpdated(): void {}
+  override toolCallStateChanged(): void {}
+  override thinkingUpdated(): void {}
+  override structuredOutputChanged(): void {}
+  override approvalRequested(): void {}
+  override messageAppended(): void {}
+  override messageSent(): void {}
+  override reloaded(): void {}
+  override stopped(): void {}
+  override messagesCleared(): void {}
+  override toolResultAdded(): void {}
+  override toolFixtureApplied(): void {}
 }
 
 // ===========================================================================
@@ -50,6 +66,7 @@ class NoOpChatClientEventEmitter extends ChatClientEventEmitter {
 // ===========================================================================
 
 export class NoOpChatDevtoolsBridge {
+  readonly isEnabled: boolean = false
   readonly events: ChatClientEventEmitter
 
   constructor(options: ChatDevtoolsBridgeOptions) {
@@ -107,6 +124,7 @@ export class NoOpChatDevtoolsBridge {
 }
 
 export class NoOpGenerationDevtoolsBridge<TOutput> {
+  readonly isEnabled: boolean = false
   constructor(_options: GenerationDevtoolsBridgeOptions<TOutput>) {}
 
   // base bridge surface

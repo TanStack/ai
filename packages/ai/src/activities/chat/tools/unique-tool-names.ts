@@ -47,6 +47,20 @@ function duplicateNameMessage(toolName: string) {
  * adapter `metadata.__kind` (set by a provider factory) and another does not.
  */
 export function assertUniqueToolNames(tools: ReadonlyArray<Tool>): void {
+  if (tools.length < 2) return
+  const seen = new Map<string, Tool>()
+  let hasDuplicate = false
+  for (const tool of tools) {
+    if (seen.has(tool.name)) {
+      hasDuplicate = true
+      break
+    }
+    seen.set(tool.name, tool)
+  }
+  if (!hasDuplicate) return
+
+  // Slow path only on duplicate: preserve exact insertion-order first collision
+  // and native-vs-custom detection.
   const byName = new Map<string, Array<Tool>>()
   for (const tool of tools) {
     const group = byName.get(tool.name)
