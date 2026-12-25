@@ -323,9 +323,7 @@ describe('{ op: "tool" }', () => {
     const [wait] = session.snapshot().pendingWaits
     if (!wait) throw new Error('No approval.')
     const receipt = await session.resolve({
-      resume: [
-        { interruptId: wait.waitId, status: 'resolved', payload: true },
-      ],
+      resume: [{ interruptId: wait.waitId, status: 'resolved', payload: true }],
     })
     const result = await session.operation(receipt.operationId ?? '')
     expect(result?.text).toBe('')
