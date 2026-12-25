@@ -55,7 +55,7 @@
     "@tanstack/ai-sandbox-vercel": "workspace:*",
     "@tanstack/ai-worldlabs": "workspace:*",
     "@tanstack/ai-zai": "workspace:*",
-    "@tanstack/react-devtools": "^0.10.17",
+    "@tanstack/react-devtools": "^0.9.10",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-router-devtools": "^1.167.7",
     "@tanstack/react-router-ssr-query": "^1.167.4",

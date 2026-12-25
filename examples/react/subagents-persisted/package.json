@@ -14,7 +14,7 @@
     "@tanstack/ai-persistence": "workspace:*",
     "@tanstack/ai-react": "workspace:*",
     "@tanstack/react-ai-devtools": "workspace:*",
-    "@tanstack/react-devtools": "^0.10.17",
+    "@tanstack/react-devtools": "^0.9.10",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
     "@tanstack/router-plugin": "^1.170.3",

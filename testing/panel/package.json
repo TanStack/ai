@@ -27,7 +27,7 @@
     "@tanstack/ai-skills": "workspace:*",
     "@tanstack/nitro-v2-vite-plugin": "^1.155.2",
     "@tanstack/react-ai-devtools": "workspace:*",
-    "@tanstack/react-devtools": "^0.10.17",
+    "@tanstack/react-devtools": "^0.9.10",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
     "highlight.js": "^11.13.0",
