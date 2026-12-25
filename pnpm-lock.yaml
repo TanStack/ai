@@ -6,6 +6,8 @@ settings:
 
 overrides:
   abbrev: ^5.0.0
+  zod@4.3.6: 4.6.7
+  openai>ws: 8.23.4
 
 packageExtensionsChecksum: sha256-Yvb1LUsmRyUMOuuPZZuw8x2NsB9CxcCil6Wr/znTDRs=
 
@@ -212,10 +214,10 @@ importers:
         version: 7.1.1(@cfworker/json-schema@4.2.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(supports-color@10.2.2)
       '@modelcontextprotocol/ext-apps':
         specifier: ^1.7.4
-        version: 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.2.0)(supports-color@10.2.2)(zod@4.6.7))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.5)
+        version: 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.2.0)(supports-color@10.2.2)(zod@4.6.7))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.7)
       '@standard_ui/a2ui':
         specifier: ^0.7.1
-        version: 0.7.1(zod@4.6.5)
+        version: 0.7.1(zod@4.6.7)
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -2814,7 +2816,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@aws-crypto/sha256-js':
         specifier: ^5.2.0
@@ -2848,7 +2850,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@tanstack/ai':
         specifier: workspace:*
@@ -2932,7 +2934,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.20260702.1
@@ -3292,7 +3294,7 @@ importers:
     devDependencies:
       '@modelcontextprotocol/ext-apps':
         specifier: ^1.7.4
-        version: 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.2.0)(supports-color@10.2.2)(zod@4.6.7))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.5)
+        version: 1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.2.0)(supports-color@10.2.2)(zod@4.6.7))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.7)
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../ai
@@ -3334,7 +3336,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@tanstack/ai':
         specifier: workspace:*
@@ -3381,7 +3383,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@vitest/coverage-v8':
         specifier: 4.1.12
@@ -3593,7 +3595,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@tanstack/ai':
         specifier: workspace:*
@@ -3615,7 +3617,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@tanstack/ai':
         specifier: workspace:*
@@ -3789,7 +3791,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@tanstack/ai':
         specifier: workspace:*
@@ -4409,17 +4411,17 @@ importers:
     dependencies:
       '@standard_ui/ag-ui':
         specifier: ^0.7.1
-        version: 0.7.1(@ag-ui/core@1.0.7(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)
+        version: 0.7.1(@ag-ui/core@1.0.7(zod@4.6.7))(rxjs@7.8.2)(zod@4.6.7)
       '@standard_ui/client':
         specifier: ^0.7.1
-        version: 0.7.1(zod@4.6.5)
+        version: 0.7.1(zod@4.6.7)
       zod:
-        specifier: ^3.25.18 || ^4.0.0
-        version: 4.6.5
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@standard_ui/a2ui':
         specifier: ^0.7.1
-        version: 0.7.1(zod@4.6.5)
+        version: 0.7.1(zod@4.6.7)
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../ai
@@ -4577,7 +4579,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@vitest/coverage-v8':
         specifier: 4.1.12
@@ -4686,7 +4688,7 @@ importers:
         version: link:../openai-base
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@vitest/coverage-v8':
         specifier: 4.1.12
@@ -4702,7 +4704,7 @@ importers:
         version: link:../ai-utils
       openai:
         specifier: ^7.30.0
-        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.6.7)
+        version: 7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
     devDependencies:
       '@tanstack/ai':
         specifier: workspace:*
@@ -5272,7 +5274,7 @@ packages:
   '@ag-ui/core@1.0.7':
     resolution: {integrity: sha512-yN4ArEmnS+Asm9WTOuKIi1XXakaciKa71DlRoYo4PamtrbaEnwfCzqo2lAwcQxl6fxrxGZ2jSWqdMLTMjbh4Xw==}
     peerDependencies:
-      zod: ^3.25.18 || ^4.0.0
+      zod: 4.6.7
     peerDependenciesMeta:
       zod:
         optional: true
@@ -5281,7 +5283,7 @@ packages:
     resolution: {integrity: sha512-mB6TH8bRutv8sIO6/nfUzPbTGU+8wYgrK/YCl77CZppBw+LJngYIWVqho5W5ZdkUc7gApjw973HrRIAwfu6Cbg==}
     peerDependencies:
       '@modelcontextprotocol/server': ^2.4.0
-      zod: ^3.25.76 || ^4.0.0
+      zod: 4.6.7
     peerDependenciesMeta:
       '@modelcontextprotocol/server':
         optional: true
@@ -5290,25 +5292,25 @@ packages:
     resolution: {integrity: sha512-cPNXvQ4B5OkmVAm98Dxe1fHdMthyqqqAG0HJx3D92NUa9FpcvkNxdAqiuZdeAhNAodFb9lBrslzzzEwxuVS53A==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
+      zod: 4.6.7
 
   '@ai-sdk/mcp@2.0.81':
     resolution: {integrity: sha512-2ZqfHLu1K93uPse+QWbcNjkznCtM6UHMoNWjUDpmM9kCr+y9bWcf5VWfNAWi4ziQoncZPJo2qUWeDIXgrqLsKg==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
+      zod: 4.6.7
 
   '@ai-sdk/openai@4.0.99':
     resolution: {integrity: sha512-XRHUiXgxhVEe0smSp537lzCqMsOVg6jvGTWDbTZeGMTc+iHeOwgHgZMFBvOiNWXZ8n125Jta72m+64PtU1WNJA==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
+      zod: 4.6.7
 
   '@ai-sdk/provider-utils@5.0.65':
     resolution: {integrity: sha512-LCugcsP8oWmdeI3BASf4Fuo1wiC6Qx0YrefFssl7n12s+LV4DNi5RdwWQrtrB4oek3GGNQRN/h/NSwVZM2eHKw==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
+      zod: 4.6.7
 
   '@ai-sdk/provider@4.0.31':
     resolution: {integrity: sha512-3wJnwVTFg8SwOyoZCv+ov7Re2GB+7IQnU5a5MYJACrtiWDDUHgqTBeeesq2MB2ddgojzL8hgWleltwpAgtUqfg==}
@@ -5489,7 +5491,7 @@ packages:
     resolution: {integrity: sha512-+PVwSJ2XXWG53wqqq0Wqr2s45t3Pk3vqAFvHLuAEJbjyw0kCZwwJcvBZZ8QGRUWv+5D2yn3T9N2rCUBTnoWESA==}
     hasBin: true
     peerDependencies:
-      zod: ^3.25.0 || ^4.0.0
+      zod: 4.6.7
     peerDependenciesMeta:
       zod:
         optional: true
@@ -7983,7 +7985,7 @@ packages:
       '@modelcontextprotocol/sdk': ^1.29.0
       react: ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-      zod: ^3.25.0 || ^4.0.0
+      zod: 4.6.7
     peerDependenciesMeta:
       react:
         optional: true
@@ -7995,7 +7997,7 @@ packages:
     engines: {node: '>=18'}
     peerDependencies:
       '@cfworker/json-schema': ^4.1.1
-      zod: ^3.25 || ^4.0
+      zod: 4.6.7
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
@@ -12450,7 +12452,7 @@ packages:
       '@ag-ui/client': ^1.0.0
       '@ag-ui/core': ^1.0.0
       rxjs: ^7.8.0
-      zod: ^3.25.18 || ^4.0.0
+      zod: 4.6.7
     peerDependenciesMeta:
       '@ag-ui/client':
         optional: true
@@ -12461,13 +12463,13 @@ packages:
     resolution: {integrity: sha512-Z2QoYzhYVeNmq+0iSgLRImCDFPcdyhKtf0f8T/MX9t+OMGP6595OTIM0K70nyQRGN3RX5ze/rpBjQqOAA/sM1A==}
     engines: {node: '>=20'}
     peerDependencies:
-      zod: ^3.25.18 || ^4.0.0
+      zod: 4.6.7
 
   '@standard_ui/core@0.7.1':
     resolution: {integrity: sha512-OdPafwmcarqY2okoIB2uOJpDad5Dr9fyY1/C1MInQG8e6/dOcMiNEnR/eUQjILYLevnrAlhi7hOo5V64uuzLLg==}
     engines: {node: '>=20'}
     peerDependencies:
-      zod: ^3.25.18 || ^4.0.0
+      zod: 4.6.7
     peerDependenciesMeta:
       zod:
         optional: true
@@ -13517,7 +13519,7 @@ packages:
     resolution: {integrity: sha512-7dHGqm5xkqqJyRsdnPg1ID2RWil5xNWqgPoRyzBaizTeJM8569sL6TS/n00DM6ezDfFHtfvk/uACLwxNBoFR3Q==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      zod: ^3.25.0 || ^4.0.0
+      zod: 4.6.7
 
   '@vectorize-io/hindsight-client@0.10.3':
     resolution: {integrity: sha512-bCBIeZVIEUftC4PX20cHaqgxN+NOm4XOhHWYtmfPMIEuVs39vdMMq3LX7Z0dSunVKVlnVWB9BSWr5I5ZDtDtVA==}
@@ -13947,7 +13949,7 @@ packages:
     resolution: {integrity: sha512-FPgfIAhz/FrlzcvqTN7pGGibahR5rD19NXZWX9WQ1tskTic+CN+jxvubpreyq8uN1maIEHPwvZmil/3IYN8FIw==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
+      zod: 4.6.7
 
   ajv-draft-04@1.0.0:
     resolution: {integrity: sha512-mv00Te6nmYbRp5DCwclxtt7yV/joXJPGS7nM+97GdxvuttCOfgI3K4U25zboyeX0O+myI8ERluxQe5wljMmVIw==}
@@ -17941,8 +17943,8 @@ packages:
       '@smithy/hash-node': '>=4.3.0 <5'
       '@smithy/signature-v4': '>=5.4.0 <6'
       undici: '>=5 <9'
-      ws: ^8.21.0
-      zod: ^3.25 || ^4.0
+      ws: 8.23.4
+      zod: 4.6.7
     peerDependenciesMeta:
       '@aws-sdk/credential-provider-node':
         optional: true
@@ -21129,19 +21131,13 @@ packages:
   zod-to-json-schema@3.25.2:
     resolution: {integrity: sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==}
     peerDependencies:
-      zod: ^3.25.28 || ^4
+      zod: 4.6.7
 
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
   zod@4.0.0:
     resolution: {integrity: sha512-9diLdTPc/L7w/5jI4C3gHYNiGHDV9IZYxo1e5LSD8cabi65WVTWWb+g2BGPEpUUCOxR4D+6O5B0AzyMdUAXwrw==}
-
-  zod@4.3.6:
-    resolution: {integrity: sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==}
-
-  zod@4.6.5:
-    resolution: {integrity: sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q==}
 
   zod@4.6.6:
     resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
@@ -21158,10 +21154,6 @@ packages:
 snapshots:
 
   '@acemir/cssom@0.9.31': {}
-
-  '@ag-ui/core@1.0.7(zod@4.6.5)':
-    optionalDependencies:
-      zod: 4.6.5
 
   '@ag-ui/core@1.0.7(zod@4.6.7)':
     optionalDependencies:
@@ -24634,11 +24626,11 @@ snapshots:
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
 
-  '@modelcontextprotocol/ext-apps@1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.2.0)(supports-color@10.2.2)(zod@4.6.7))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.5)':
+  '@modelcontextprotocol/ext-apps@1.7.4(@modelcontextprotocol/sdk@1.29.0(@cfworker/json-schema@4.2.0)(supports-color@10.2.2)(zod@4.6.7))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.29.0(@cfworker/json-schema@4.2.0)(supports-color@10.2.2)(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
-      zod: 4.6.5
+      zod: 4.6.7
     optionalDependencies:
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
@@ -29058,35 +29050,25 @@ snapshots:
 
   '@standard-schema/utils@0.3.0': {}
 
-  '@standard_ui/a2ui@0.7.1(zod@4.6.5)':
-    dependencies:
-      '@standard_ui/core': 0.7.1(zod@4.6.5)
-    transitivePeerDependencies:
-      - zod
-
   '@standard_ui/a2ui@0.7.1(zod@4.6.7)':
     dependencies:
       '@standard_ui/core': 0.7.1(zod@4.6.7)
     transitivePeerDependencies:
       - zod
 
-  '@standard_ui/ag-ui@0.7.1(@ag-ui/core@1.0.7(zod@4.6.5))(rxjs@7.8.2)(zod@4.6.5)':
+  '@standard_ui/ag-ui@0.7.1(@ag-ui/core@1.0.7(zod@4.6.7))(rxjs@7.8.2)(zod@4.6.7)':
     dependencies:
-      '@ag-ui/core': 1.0.7(zod@4.6.5)
-      '@standard_ui/client': 0.7.1(zod@4.6.5)
-      '@standard_ui/core': 0.7.1(zod@4.6.5)
-      zod: 4.6.5
+      '@ag-ui/core': 1.0.7(zod@4.6.7)
+      '@standard_ui/client': 0.7.1(zod@4.6.7)
+      '@standard_ui/core': 0.7.1(zod@4.6.7)
+      zod: 4.6.7
     optionalDependencies:
       rxjs: 7.8.2
 
-  '@standard_ui/client@0.7.1(zod@4.6.5)':
+  '@standard_ui/client@0.7.1(zod@4.6.7)':
     dependencies:
-      '@standard_ui/core': 0.7.1(zod@4.6.5)
-      zod: 4.6.5
-
-  '@standard_ui/core@0.7.1(zod@4.6.5)':
-    optionalDependencies:
-      zod: 4.6.5
+      '@standard_ui/core': 0.7.1(zod@4.6.7)
+      zod: 4.6.7
 
   '@standard_ui/core@0.7.1(zod@4.6.7)':
     optionalDependencies:
@@ -35057,7 +35039,7 @@ snapshots:
       typescript: '@typescript/typescript6@6.0.2'
       unbash: 4.0.2
       yaml: 2.9.0
-      zod: 4.3.6
+      zod: 4.6.7
 
   knitwork@1.3.0: {}
 
@@ -36778,22 +36760,6 @@ snapshots:
     dependencies:
       is-docker: 2.2.1
       is-wsl: 2.2.0
-
-  openai@7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.3.6):
-    optionalDependencies:
-      '@aws-sdk/credential-provider-node': 3.973.2
-      '@smithy/signature-v4': 5.7.6
-      undici: 8.14.1
-      ws: 8.21.3
-      zod: 4.3.6
-
-  openai@7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.21.3)(zod@4.6.7):
-    optionalDependencies:
-      '@aws-sdk/credential-provider-node': 3.973.2
-      '@smithy/signature-v4': 5.7.6
-      undici: 8.14.1
-      ws: 8.21.3
-      zod: 4.6.7
 
   openai@7.30.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(undici@8.14.1)(ws@8.23.4)(zod@4.6.7):
     optionalDependencies:
@@ -40984,10 +40950,6 @@ snapshots:
   zod@3.25.76: {}
 
   zod@4.0.0: {}
-
-  zod@4.3.6: {}
-
-  zod@4.6.5: {}
 
   zod@4.6.6: {}
 
