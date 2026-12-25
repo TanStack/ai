@@ -140,6 +140,15 @@ blockquote { border-left: 4px solid #0ea5e9; margin: 1em 0; padding-left: 1em; c
           const browser = await puppeteer.launch({ headless: true })
           try {
             const page = await browser.newPage()
+            // Message text is untrusted. Chrome must not run it or call out.
+            await page.setJavaScriptEnabled(false)
+            page.on('request', (request) => {
+              const url = request.url()
+              const allowed = url === 'about:blank' || url.startsWith('data:')
+              const settled = allowed ? request.continue() : request.abort()
+              void settled.catch(() => {})
+            })
+            await page.setRequestInterception(true)
             await page.setContent(html, { waitUntil: 'load' })
             const pdfBuffer = await page.pdf({
               format: 'A4',
