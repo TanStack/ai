@@ -13,13 +13,13 @@
           "label": "Overview",
           "to": "getting-started/overview",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Quick Start",
           "to": "getting-started/quick-start",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Quick Start: React Native",
@@ -133,6 +133,11 @@
           "addedAt": "2026-11-06"
         },
         {
+          "label": "Workflow listing",
+          "to": "tutorials/workflow-listing",
+          "addedAt": "2026-12-25"
+        },
+        {
           "label": "Generate Motion",
           "to": "tutorials/generate-motion",
           "addedAt": "2026-11-19"
@@ -217,6 +222,11 @@
           "label": "Effect Chat",
           "to": "framework/react/examples/effect-chat",
           "addedAt": "2026-11-06"
+        },
+        {
+          "label": "Workflow listing",
+          "to": "framework/react/examples/workflow-listing",
+          "addedAt": "2026-12-25"
         },
         {
           "label": "Generate Motion",
@@ -487,6 +497,18 @@
           "to": "tools/tool-architecture",
           "addedAt": "2026-04-15",
           "updatedAt": "2026-10-22"
+        }
+      ],
+      "tab": "guides"
+    },
+    {
+      "label": "Workflows",
+      "children": [
+        {
+          "label": "Run an AI agent in a Workflow",
+          "to": "advanced/workflow",
+          "addedAt": "2026-12-15",
+          "updatedAt": "2026-12-25"
         }
       ],
       "tab": "guides"

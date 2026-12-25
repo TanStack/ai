@@ -41,6 +41,7 @@ Later, when you need them:
 - **Approvals.** Pause a tool call until a person says yes. See [Tool Approval](../tools/tool-approval).
 - **Typed decisions.** Ask `choice`, `score`, and `boolean` questions with `decide()`. See [Evaluate](../evaluate/evaluate).
 - **Bring your own key.** Users paste their own provider key in the browser. See [Bring Your Own Key](../advanced/byok).
+- **A durable process.** Run an agent, then wait for approval and an external event. See [Workflow listing](../tutorials/workflow-listing).
 
 ## How it works
 
