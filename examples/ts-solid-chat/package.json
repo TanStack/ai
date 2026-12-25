@@ -10,7 +10,7 @@
     "test:types": "tsc --noEmit"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.1.18",
+    "@tailwindcss/vite": "^4.3.5",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-anthropic": "workspace:*",
     "@tanstack/ai-client": "workspace:*",
@@ -23,22 +23,22 @@
     "@tanstack/ai-openrouter": "workspace:*",
     "@tanstack/ai-solid": "workspace:*",
     "@tanstack/ai-zai": "workspace:*",
-    "@tanstack/nitro-v2-vite-plugin": "^1.155.0",
-    "@tanstack/router-plugin": "^1.168.42",
+    "@tanstack/nitro-v2-vite-plugin": "^1.155.2",
+    "@tanstack/router-plugin": "^1.170.3",
     "@tanstack/solid-ai-devtools": "workspace:*",
     "@tanstack/solid-devtools": "^0.7.15",
-    "@tanstack/solid-router": "^1.170.38",
-    "@tanstack/solid-router-devtools": "^1.139.10",
-    "@tanstack/solid-router-ssr-query": "^1.139.10",
-    "@tanstack/solid-start": "^1.168.57",
-    "@tanstack/solid-store": "^0.11.1",
-    "@tanstack/store": "^0.11.1",
-    "highlight.js": "^11.11.1",
+    "@tanstack/solid-router": "^1.171.1",
+    "@tanstack/solid-router-devtools": "^1.167.7",
+    "@tanstack/solid-router-ssr-query": "^1.167.4",
+    "@tanstack/solid-start": "^1.170.3",
+    "@tanstack/solid-store": "^0.11.3",
+    "@tanstack/store": "^0.11.3",
+    "highlight.js": "^11.13.0",
     "lucide-solid": "^0.554.0",
-    "solid-js": "^1.9.19",
+    "solid-js": "^1.9.21",
     "solid-markdown": "^2.1.1",
-    "tailwindcss": "^4.1.18",
-    "zod": "^4.2.0"
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@solidjs/testing-library": "^0.8.10",
@@ -48,9 +48,9 @@
     "@types/node": "^24.10.1",
     "jsdom": "^27.4.0",
     "typescript": "5.9.3",
-    "vite": "^8.4.0",
+    "vite": "^8.4.6",
     "vite-plugin-solid": "^2.11.17",
     "vitest": "^4.1.12",
-    "web-vitals": "^5.1.0"
+    "web-vitals": "^5.3.0"
   }
 }

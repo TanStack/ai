@@ -161,6 +161,17 @@
       "matchPackageNames": ["@types/**"],
       "groupName": "type definitions",
       "groupSlug": "type-definitions"
+    },
+    {
+      "description": "A 0.x minor is a breaking range. Keep it in the group PR, but never automerge it.",
+      "matchUpdateTypes": ["minor"],
+      "matchCurrentVersion": "<1.0.0",
+      "automerge": false
+    },
+    {
+      "description": "Runtime support floors (package.json engines, the go directive) are raised by hand, not by Renovate.",
+      "matchDepTypes": ["engines", "golang"],
+      "enabled": false
     }
   ]
 }
