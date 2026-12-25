@@ -6,6 +6,7 @@ import { ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS } from '../src/model-meta'
 import { applyAnthropicPromptCache } from '../src/prompt-cache'
 import { webSearchTool } from '../src/tools'
 import { convertToolsToProviderFormat } from '../src/tools/tool-converter'
+import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages'
 import type {
   MidConversationChanges,
   ModelMessage,
@@ -48,7 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs()
 })
-const PLACEHOLDER = {
+const PLACEHOLDER: BetaTool = {
   name: '__tanstack_deferred_placeholder__',
   description: 'Reserved placeholder. Never available. Never call this.',
   input_schema: { type: 'object', properties: {}, required: [] },
@@ -502,12 +503,12 @@ describe('Anthropic mid-conversation request', () => {
       { retention: 'short' },
     )
 
-    expect(
-      body.tools?.some(
-        (tool) => 'cache_control' in tool && tool.cache_control,
-      ),
-    ).toBe(false)
-    expect(body.system?.filter((block) => block.cache_control)).toHaveLength(3)
+    expect(JSON.stringify(body.tools)).not.toContain('cache_control')
+    expect(body.system).toEqual([
+      { type: 'text', text: 'system 1', cache_control: SHORT },
+      { type: 'text', text: 'system 2', cache_control: SHORT },
+      { type: 'text', text: 'system 3', cache_control: SHORT },
+    ])
     expect(body.messages[0]?.content).toEqual([
       { type: 'text', text: 'hi', cache_control: SHORT },
     ])
