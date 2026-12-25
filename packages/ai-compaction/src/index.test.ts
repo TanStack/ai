@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type {
   ChatMiddlewareConfig,
@@ -134,15 +133,6 @@ const call: ToolCall = {
 }
 
 describe('withCompaction', () => {
-  it('does not strongly retain native inputs by thread', () => {
-    const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
-    expect(source).toMatch(
-      /const nativeInputs = new WeakMap<\s*ChatMiddlewareContext,/,
-    )
-    expect(source).toContain('nativeInputs.set(ctx, {')
-    expect(source).toContain('nativeInputs.get(ctx)')
-  })
-
   it('passes through when under the token budget', async () => {
     const mw = withCompaction({ maxTokens: 1000 })
     const result = await runOnConfig(mw, [
@@ -1848,6 +1838,35 @@ describe('after-turn check', () => {
     ctx.messages = [...list, reply]
     await mw.onFinish?.(ctx, finish)
   }
+
+  it('gives native compact the inputs of its own run', async () => {
+    const compact = vi.fn(async (_options: TextCompactOptions) => [
+      text('user', 'cut'),
+    ])
+    const mw = withCompaction({
+      maxTokens: 1000,
+      contextWindow: 100,
+      countTokens: 'usage',
+      durable: true,
+      native: { compact },
+    })
+    const configOf = (name: string): ChatMiddlewareConfig => ({
+      messages: covered(),
+      systemPrompts: [name],
+      tools: [{ name, description: name }],
+    })
+    // Two runs of one thread that overlap.
+    const first = durableContext([]).ctx
+    const second = durableContext([]).ctx
+    await mw.onConfig?.(first, configOf('first'))
+    await mw.onConfig?.(second, configOf('second'))
+    await finishTurn(mw, first, 110)
+
+    const { systemPrompts, tools } = configOf('first')
+    expect(compact).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ systemPrompts, tools }),
+    )
+  })
 
   it('compacts after a silent overflow, even with auto: false', async () => {
     const appended: Array<unknown> = []
