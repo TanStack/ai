@@ -325,8 +325,9 @@ describe('{ op: "tool" }', () => {
     const receipt = await session.resolve({
       resume: [{ interruptId: wait.waitId, status: 'resolved', payload: true }],
     })
-    const result = await session.operation(receipt.operationId ?? '')
-    expect(result?.text).toBe('')
+    await expect(session.operation(receipt.operationId ?? '')).resolves.toEqual(
+      { text: '', media: [] },
+    )
     expect(execute).toHaveBeenCalledTimes(1)
     expect(calls).toHaveLength(0)
     expect((await session.transcript()).map((message) => message.role)).toEqual(
@@ -370,8 +371,9 @@ describe('{ op: "tool" }', () => {
     const receipt = await session.resolve({
       resume: [{ interruptId: wait.waitId, status: 'cancelled' }],
     })
-    const result = await session.operation(receipt.operationId ?? '')
-    expect(result?.text).toBe('')
+    await expect(session.operation(receipt.operationId ?? '')).resolves.toEqual(
+      { text: '', media: [] },
+    )
     expect(execute).not.toHaveBeenCalled()
     expect(calls).toHaveLength(0)
     expect(JSON.stringify(await session.transcript())).not.toContain(
@@ -427,8 +429,9 @@ describe('{ op: "tool" }', () => {
     const receipt = await session.resolve({
       resume: [{ interruptId: waitId, status: 'resolved', payload: true }],
     })
-    const result = await session.operation(receipt.operationId ?? '')
-    expect(result?.text).toBe('')
+    await expect(session.operation(receipt.operationId ?? '')).resolves.toEqual(
+      { text: '', media: [] },
+    )
     expect(execute).toHaveBeenCalledTimes(1)
     expect(nextModel.calls).toHaveLength(0)
     expect(firstModel.calls).toHaveLength(0)
@@ -475,8 +478,9 @@ describe('{ op: "tool" }', () => {
     const steer = await session.send('are you there?', { mode: 'steer' })
       .receipt
     release.open()
-    const resumed = await session.operation(resolved.operationId ?? '')
-    expect(resumed?.text).toBe('')
+    await expect(
+      session.operation(resolved.operationId ?? ''),
+    ).resolves.toEqual({ text: '', media: [] })
 
     const toolTurn = await session.settled({
       inputId: resolved.inputId ?? '',
